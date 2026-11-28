@@ -1,19 +1,9 @@
-using System;
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
-using System.Windows;
-
-using Nexaflow.Markdown.Layout;
-using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
-
-namespace Nexaflow.Visuals.Text.Editing.Paged;
+namespace Nexaflow.Markdown.Layout.Paged;
 
 /// <summary>
 /// Content that comes as fixed pages, each laid out on its own as a <see cref="LayoutTree"/> — a PDF, a printed preview.
-/// A <see cref="PagedLayoutElement"/> shows it, asking for the pages near what is on screen and letting go of the rest,
-/// so a document of any length costs what a screen of it costs.
+/// A paged host shows it, asking for the pages near what is on screen and letting go of the rest, so a document of any
+/// length costs what a screen of it costs.
 /// </summary>
 public interface IPagedLayoutSource
 {
@@ -24,10 +14,10 @@ public interface IPagedLayoutSource
     /// How big page <paramref name="index"/> (0-based) is, in device-independent pixels at full size, before it is laid —
     /// what the scroll range is built from. A page laid at another size says so in <see cref="LaidPage.Size"/>.
     /// </summary>
-    Size PageSize(int index);
+    LayoutSize PageSize(int index);
 
     /// <summary>
-    /// Page <paramref name="index"/> laid out. Called from the element's thread and expected to do its work off it; the tree
+    /// Page <paramref name="index"/> laid out. Called from the host's thread and expected to do its work off it; the tree
     /// it returns is frozen, as every layout tree is.
     /// </summary>
     Task<LaidPage> LayAsync(int index, CancellationToken ct);
@@ -73,7 +63,7 @@ public sealed record PageLink(int Page, string Href);
 /// <param name="Tree">The page's layout, in device-independent pixels at full size, its origin the page's top left.</param>
 /// <param name="Size">The page's size as laid.</param>
 /// <param name="Text">The text its pieces' parts stand for: a part's start and length are offsets into this.</param>
-public sealed record LaidPage(LayoutTree Tree, Size Size, string Text);
+public sealed record LaidPage(LayoutTree Tree, LayoutSize Size, string Text);
 
 /// <summary>A place in paged text: a page, and an offset into that page's text.</summary>
 public readonly record struct PagePlace(int Page, int Offset) : IComparable<PagePlace>

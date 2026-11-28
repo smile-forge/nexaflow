@@ -11,6 +11,8 @@ using Nexaflow.Features.Pdf.Reading;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Visuals.Text.Editing.Paged;
 using UglyToad.PdfPig.Core;
+using Nexaflow.Markdown.Layout.Paged;
+using Nexaflow.Markdown.Layout;
 
 namespace Nexaflow.Features.Pdf.Rendering;
 
@@ -105,7 +107,7 @@ internal sealed class PdfPageSource : IRearrangingPagedSource
 
     public int PageCount => Arrangement.Count;
 
-    public Size PageSize(int index) => Dips(Arrangement[index].Sheet.ShownSize(ShownSize));
+    public LayoutSize PageSize(int index) => Dips(Arrangement[index].Sheet.ShownSize(ShownSize));
 
     public async Task<LaidPage> LayAsync(int index, CancellationToken ct)
     {
@@ -134,7 +136,7 @@ internal sealed class PdfPageSource : IRearrangingPagedSource
     public async Task<BitmapSource?> PaintedAsync(int index, int width, CancellationToken ct)
     {
         var laid = await LayAsync(index, ct).ConfigureAwait(false);
-        return await Task.Run(() => WpfPainter.Painted(laid.Tree.Root, new Rect(laid.Size), width / laid.Size.Width, Brushes.Black, _paper), ct)
+        return await Task.Run(() => WpfPainter.Painted(laid.Tree.Root, new Rect(laid.Size.ToWpf()), width / laid.Size.Width, Brushes.Black, _paper), ct)
             .ConfigureAwait(false);
     }
 
@@ -347,6 +349,6 @@ internal sealed class PdfPageSource : IRearrangingPagedSource
         }
     }
 
-    private static Size Dips(Size points) =>
+    private static LayoutSize Dips(Size points) =>
         new(points.Width * PdfPageLayout.DipsPerPoint, points.Height * PdfPageLayout.DipsPerPoint);
 }

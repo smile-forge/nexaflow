@@ -1,0 +1,202 @@
+{
+  "branch": "claude/markdown-boundary",
+  "nodes": {
+    "markdown-paste": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Markdown/Prose/HtmlToMarkdown.cs",
+          "class": "HtmlToMarkdown",
+          "method": "Convert"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Visuals.Text/Markdown/MarkdownClipboard.cs",
+          "class": "MarkdownClipboard",
+          "method": "ReadBestMarkdown"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Markdown/NexaTextSurface.History.cs",
+          "class": "NexaTextSurface",
+          "method": "OnPaste"
+        },
+        {
+          "type": "node",
+          "target": "markdown-from-html"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Markdown/NexaTextSurface.Writing.cs",
+          "class": "NexaTextSurface",
+          "method": "PasteAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Prose/HtmlToMarkdownTests.cs",
+            "class": "HtmlToMarkdownTests"
+          }
+        ]
+      }
+    },
+    "email-body": {
+      "links": [
+        {
+          "type": "node",
+          "target": "markdown-from-html"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/ViewModels/EmailViewModel.cs",
+          "class": "EmailViewModel",
+          "method": "LoadAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Prose/HtmlToMarkdown.cs",
+          "class": "HtmlToMarkdown"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/Views/EmailView.xaml"
+        }
+      ]
+    },
+    "markdown-from-html": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Prose/HtmlToMarkdown.cs",
+          "class": "HtmlToMarkdown"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Prose/HtmlToMarkdownTests.cs",
+            "class": "HtmlToMarkdownTests"
+          }
+        ]
+      }
+    },
+    "code-role-palette": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Markdown/Code/SyntaxTokenMap.cs",
+          "class": "SyntaxTokenMap",
+          "method": "ResourceKey"
+        },
+        {
+          "type": "markdown",
+          "status": "done",
+          "doc": "docs/syntax-highlighting.md",
+          "title_path": [
+            "Syntax Highlighting",
+            "The role palette (\u0060TextSwatch.*\u0060)"
+          ]
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Code/SyntaxTokenMapTests.cs",
+            "class": "SyntaxTokenMapTests",
+            "method": "EveryCapture_ResolvesToATextSwatchToken"
+          }
+        ]
+      }
+    },
+    "theme-textswatch-palette": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Core/Themes/Tokens.xaml",
+          "ast": "K:TextSwatch.Keyword"
+        },
+        {
+          "type": "markdown",
+          "status": "done",
+          "doc": "docs/syntax-highlighting.md",
+          "title_path": [
+            "Syntax Highlighting",
+            "The role palette (\u0060TextSwatch.*\u0060)"
+          ]
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Code/SyntaxTokenMap.cs",
+          "class": "SyntaxTokenMap"
+        }
+      ]
+    },
+    "vtext-highlighting": {
+      "concerns": {
+        "theming": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Markdown/Code/SyntaxTokenMap.cs"
+          }
+        ]
+      }
+    },
+    "paged-layout": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Editing/Paged/PagedLayoutElement.cs",
+          "class": "PagedLayoutElement"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Paged/IPagedLayoutSource.cs",
+          "class": "IPagedLayoutSource"
+        }
+      ]
+    },
+    "latex-smart-paste": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Latex/LatexPaste.cs",
+          "class": "LatexPaste",
+          "method": "AsFormula"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Latex/LatexPasteTests.cs",
+            "class": "LatexPasteTests",
+            "method": "PastingFromAPageThatShowedTheFormulaAsCodeStripsTheFence"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 12,
+  "touched_nodes": [
+    "code-role-palette",
+    "email-body",
+    "latex-smart-paste",
+    "markdown-from-html",
+    "markdown-paste",
+    "paged-layout",
+    "theme-textswatch-palette",
+    "vtext-highlighting"
+  ]
+}

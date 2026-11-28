@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace Nexaflow.Visuals.Text.Editor.Highlighting;
+namespace Nexaflow.Markdown.Code;
 
 /// <summary>
 /// The role palette: the single source of truth mapping a syntax role onto its <c>TextSwatch.*</c> theme
@@ -8,7 +8,7 @@ namespace Nexaflow.Visuals.Text.Editor.Highlighting;
 /// Roles resolve to brushes at paint/build time so a theme switch retints code; an unrecognised role maps to null
 /// (no colour → default text brush).
 /// </summary>
-internal static class SyntaxTokenMap
+public static class SyntaxTokenMap
 {
     private static readonly Dictionary<string, string> CaptureToToken = new()
     {

@@ -397,6 +397,10 @@ public static class WpfLayout
 
     public static LayoutRect ToLayout(this Rect rect) => rect.IsEmpty ? LayoutRect.Empty : new LayoutRect(rect.X, rect.Y, rect.Width, rect.Height);
 
+    public static Size ToWpf(this LayoutSize size) => new(size.Width, size.Height);
+
+    public static LayoutSize ToLayout(this Size size) => new(size.Width, size.Height);
+
     public static Point ToWpf(this LayoutPoint point) => new(point.X, point.Y);
 
     public static LayoutPoint ToLayout(this Point point) => new(point.X, point.Y);

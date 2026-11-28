@@ -9,6 +9,7 @@ using Nexaflow.Visuals.Icons;
 using Nexaflow.Visuals.Text.Editor.Highlighting;
 using Nexaflow.Visuals.Text.Markdown;
 using Nexaflow.Visuals.Common.Theming;
+using Nexaflow.Markdown.Code;
 
 namespace Nexaflow.Visuals.Text.Painting;
 

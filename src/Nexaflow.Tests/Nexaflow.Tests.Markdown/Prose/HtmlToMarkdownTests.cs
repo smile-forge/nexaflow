@@ -1,7 +1,7 @@
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
 
-namespace Nexaflow.Tests.Visuals.Markdown;
+namespace Nexaflow.Tests.Markdown.Prose;
 
 /// <summary>
 /// Tests for HTML→markdown conversion used when pasting / dropping rich content

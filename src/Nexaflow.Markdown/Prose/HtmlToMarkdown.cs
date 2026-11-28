@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Text;
 using HtmlAgilityPack;
-using Nexaflow.Markdown.Prose;
 
-namespace Nexaflow.Visuals.Text.Markdown;
+
+namespace Nexaflow.Markdown.Prose;
 
 /// <summary>
 /// Converts an HTML fragment to markdown. Handles the common inline and block

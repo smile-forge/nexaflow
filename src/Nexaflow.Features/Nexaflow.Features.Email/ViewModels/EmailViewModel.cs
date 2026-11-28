@@ -16,6 +16,7 @@ using Nexaflow.Markdown.Rtf;
 using Nexaflow.Localization.Formatting;
 using Nexaflow.Localization;
 using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Markdown.Prose;
 
 namespace Nexaflow.Features.Email.ViewModels;
 

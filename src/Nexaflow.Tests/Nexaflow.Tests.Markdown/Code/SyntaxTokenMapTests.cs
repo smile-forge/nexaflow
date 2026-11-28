@@ -1,7 +1,7 @@
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Editor.Highlighting;
+using Nexaflow.Markdown.Code;
 
-namespace Nexaflow.Tests.Visuals.Editor;
+namespace Nexaflow.Tests.Markdown.Code;
 
 /// <summary>
 /// The role palette — the one map from a tree-sitter capture to a <c>TextSwatch.*</c> theme token. It is what

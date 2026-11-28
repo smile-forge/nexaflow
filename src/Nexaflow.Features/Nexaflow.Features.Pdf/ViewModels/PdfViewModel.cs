@@ -29,6 +29,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using UglyToad.PdfPig;
 using Nexaflow.Markdown.Layout.Printing;
+using Nexaflow.Markdown.Layout.Paged;
 
 namespace Nexaflow.Features.Pdf.ViewModels;
 
