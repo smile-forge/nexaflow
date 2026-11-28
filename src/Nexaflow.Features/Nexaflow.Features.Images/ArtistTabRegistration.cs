@@ -7,6 +7,7 @@ using Nexaflow.Localization;
 using System.Collections.Generic;
 using System.IO;
 using Nexaflow.Interaction;
+using Nexaflow.Markdown.Layout.Printing;
 
 namespace Nexaflow.Features.Images;
 
@@ -26,6 +27,7 @@ public sealed class ArtistTabRegistration : IPageRegistration
     private readonly IPictureErasing? _erasing;
     private readonly ImageEditingServices _editing;
     private readonly ImagesConfig _config;
+    private readonly IPrinting _printing;
 
     /// <param name="ai">The workspace's AI, which draws a picture into a canvas where it has a model for it.</param>
     /// <param name="editing">The runtime's editing engine — codecs, renderer and the recipe store — shared with its viewer tabs.</param>
@@ -33,10 +35,12 @@ public sealed class ArtistTabRegistration : IPageRegistration
     /// <param name="selection">Picture selection, which picks things out of a picture — Cut out, Erase — where the app has it.</param>
     /// <param name="erasing">Picture erasing, which fills what Erase takes out, where the app has it.</param>
     /// <param name="config">The Images settings: what a layered picture's history may hold, the canvases opened lately.</param>
-    public ArtistTabRegistration(IShellServices shell, IAIService ai, ImageEditingServices editing, IPictureTools? pictures = null,
+    /// <param name="printing">The platform's printer, which prints the picture as edited, or the canvas.</param>
+    public ArtistTabRegistration(IShellServices shell, IAIService ai, ImageEditingServices editing, IPrinting printing, IPictureTools? pictures = null,
                                  IPictureSelection? selection = null, IPictureErasing? erasing = null, ImagesConfig? config = null)
     {
         _shell     = shell;
+        _printing  = printing;
         _ai        = ai;
         _editing   = editing;
         _config    = config ?? new ImagesConfig();
@@ -74,7 +78,7 @@ public sealed class ArtistTabRegistration : IPageRegistration
         page.ViewModelFactory = () =>
         {
             ArtistViewModel? artist = null;
-            artist = new ArtistViewModel(path, _shell, _editing, _ai, _pictures, _selection, _erasing, _config)
+            artist = new ArtistViewModel(path, _shell, _editing, _ai, _pictures, _selection, _erasing, _config, _printing)
             {
                 MakeDraft = (picture, folder) => Drafted(page, artist!, picture, folder),
             };

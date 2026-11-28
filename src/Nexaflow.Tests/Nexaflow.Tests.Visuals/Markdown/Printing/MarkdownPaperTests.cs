@@ -13,6 +13,7 @@ using Nexaflow.Visuals.Text.Markdown.Printing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Text.Printing;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Printing;
 
@@ -144,7 +145,7 @@ public class MarkdownPaperTests
     [TestMethod]
     public void NothingWritten_IsOneBlankSheet() => UiThread.Run(() =>
     {
-        var paper = new MarkdownPaginator(string.Empty, new Size(816, 1056), WpfStyles.Light);
+        var paper = Paper(string.Empty, new LayoutSize(816, 1056));
 
         Assert.AreEqual(1, paper.PageCount);
         Assert.AreNotSame(DocumentPage.Missing, paper.GetPage(0));
@@ -153,13 +154,14 @@ public class MarkdownPaperTests
     [TestMethod]
     public void EverySheetIsPaintedAtTheSizeOfTheSheet_TheDocumentInsideItsMargins() => UiThread.Run(() =>
     {
-        var sheet = new Size(Room.Width + (2 * MarkdownPaginator.Margin), Room.Height + (2 * MarkdownPaginator.Margin));
-        var inside = new Rect(new Point(MarkdownPaginator.Margin, MarkdownPaginator.Margin), Room);
-        var paper = new MarkdownPaginator(Prose(20), sheet, WpfStyles.Light);
+        var sheet = new Size(Room.Width + (2 * MarkdownPrint.Margin), Room.Height + (2 * MarkdownPrint.Margin));
+        var inside = new Rect(new Point(MarkdownPrint.Margin, MarkdownPrint.Margin), Room);
+        var sheets = new MarkdownPrint("Notes", Prose(20), WpfStyles.Light).Lay(new LayoutSize(sheet.Width, sheet.Height), WpfMedium.OnThisThread);
+        var paper = new SheetPaginator(sheets, new LayoutSize(sheet.Width, sheet.Height), default);
 
         Assert.IsTrue(paper.IsPageCountValid);
-        Assert.AreEqual(paper.Pages.Count, paper.PageCount);
-        Assert.AreEqual(Room, paper.Room);
+        Assert.AreEqual(sheets.Pages.Count, paper.PageCount);
+        Assert.AreEqual(new LayoutSize(Room.Width, Room.Height), sheets.Room);
         Assert.AreSame(DocumentPage.Missing, paper.GetPage(paper.PageCount));
 
         for (var at = 0; at < paper.PageCount; at++)
@@ -167,8 +169,9 @@ public class MarkdownPaperTests
             var page = paper.GetPage(at);
 
             Assert.AreEqual(sheet, page.Size);
-            Assert.AreEqual(inside, page.ContentBox);
             Assert.IsTrue(Colours(page.Visual, inside).Any(colour => colour.A > 0), $"sheet {at + 1} has the document on it");
+            Assert.IsTrue(Colours(page.Visual, new Rect(0, 0, sheet.Width, MarkdownPrint.Margin)).All(colour => colour.A == 0),
+                          $"and nothing of it is printed in sheet {at + 1}'s top margin: each band shows its own stretch of the page and no more");
         }
     });
 
@@ -176,8 +179,9 @@ public class MarkdownPaperTests
     public void ASurfacePrintsOnWhitePaper_WhateverItIsDrawnIn() => UiThread.Run(() =>
     {
         var surface = new NexaTextSurface { Palette = WpfStyles.Dark, Document = new EditedDocument(Prose(3)) };
-        var sheet = new Size(Room.Width + (2 * MarkdownPaginator.Margin), Room.Height + (2 * MarkdownPaginator.Margin));
-        var ink = Colours(surface.Paginator(sheet).GetPage(0).Visual, new Rect(sheet)).Where(colour => colour.A > 200).ToList();
+        var sheet = new LayoutSize(Room.Width + (2 * MarkdownPrint.Margin), Room.Height + (2 * MarkdownPrint.Margin));
+        var printed = new SheetPaginator(surface.Printable("Notes").Lay(sheet, WpfMedium.OnThisThread), sheet, default).GetPage(0);
+        var ink = Colours(printed.Visual, new Rect(0, 0, sheet.Width, sheet.Height)).Where(colour => colour.A > 200).ToList();
 
         Assert.IsTrue(ink.Count > 0, "the sheet has words on it");
         Assert.IsTrue(ink.Average(colour => (colour.R + colour.G + colour.B) / 3.0) < 128, "and they are dark, as words on white paper are");
@@ -216,6 +220,10 @@ public class MarkdownPaperTests
         pages.SelectMany(page => page.Bands).Single(band => band.Top <= drawn.Top + Hair && drawn.Bottom <= band.Bottom + Hair);
 
     // ── What a sheet is painted with ─────────────────────────────────────────
+
+    /// <summary><paramref name="markdown"/> on sheets whose printable area is <paramref name="sheet"/>, as WPF's print system takes them.</summary>
+    private static SheetPaginator Paper(string markdown, LayoutSize sheet) =>
+        new(new MarkdownPrint("Notes", markdown, WpfStyles.Light).Lay(sheet, WpfMedium.OnThisThread), sheet, default);
 
     private static List<Color> Colours(Visual visual, Rect within)
     {

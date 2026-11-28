@@ -2,6 +2,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Images.Editing;
 using Nexaflow.Features.Images.ViewModels;
 using Nexaflow.Localization;
+using Nexaflow.Markdown.Layout.Printing;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -23,6 +24,7 @@ public sealed class ImageTabRegistration : IPageRegistration
 
     private readonly IPageReading? _reading;
     private readonly IPictureErasing? _erasing;
+    private readonly IPrinting _printing;
 
     /// <summary>The editing engine this workspace's Images and Artist tabs share: codecs, renderer and the recipe store.</summary>
     private readonly ImageEditingServices _editing;
@@ -33,10 +35,12 @@ public sealed class ImageTabRegistration : IPageRegistration
     /// <param name="reading">Page reading, which reads a picture of a page into Markdown, where the app has it.</param>
     /// <param name="erasing">Picture erasing, which fills what a photo's edits erase, where the app has it.</param>
     /// <param name="editing">The runtime's editing engine, shared by its Images and Artist tabs: codecs, renderer and the recipe store.</param>
-    public ImageTabRegistration(IShellServices shell, IAIService ai, ImageEditingServices editing, IPictureTools? pictures = null,
+    /// <param name="printing">The platform's printer, which prints the picture shown.</param>
+    public ImageTabRegistration(IShellServices shell, IAIService ai, ImageEditingServices editing, IPrinting printing, IPictureTools? pictures = null,
                                 IPictureSelection? selection = null, IPageReading? reading = null, IPictureErasing? erasing = null)
     {
         _editing   = editing;
+        _printing  = printing;
         _shell     = shell;
         _ai        = ai;
         _pictures  = pictures;
@@ -81,7 +85,7 @@ public sealed class ImageTabRegistration : IPageRegistration
             Icon  = "🖼",
         };
         page.ViewModelFactory = () =>
-            new ImageViewModel(paths, _shell, mode, _editing, _ai, _pictures, _selection, _reading, _erasing) { Host = page };
+            new ImageViewModel(paths, _shell, mode, _editing, _ai, _pictures, _selection, _reading, _erasing, _printing) { Host = page };
 
         // Single image → "folder › name"; a folder view → "folder › all image files"; a selection → "folder › N images".
         if (paths.Count > 1)

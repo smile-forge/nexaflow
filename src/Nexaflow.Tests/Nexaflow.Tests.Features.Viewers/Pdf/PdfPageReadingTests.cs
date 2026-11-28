@@ -19,6 +19,8 @@ using UglyToad.PdfPig.PdfFonts;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Markdown.Layout.Printing;
+using Nexaflow.Visuals.Text.Printing;
 
 namespace Nexaflow.Tests.Features.Pdf;
 
@@ -262,12 +264,13 @@ public class PdfPageReadingTests
                 using var scope = PdfDocumentScope.TryOpen(File.OpenRead(path), CancellationToken.None);
                 Assert.IsNotNull(scope);
                 var source = PdfPageSource.Of(new OpenScope(scope), scope.Pages.ReadDocument(CancellationToken.None), Brushes.White);
-                var sheet = new Size(400, 600);
-                var paginator = new PdfPaginator(source, sheet, CancellationToken.None);
+                var sheet = new LayoutSize(400, 600);
+                using var sheets = new PdfPrint("square.pdf", source).LayAsync(new PrintSheet(sheet, 600), WpfMedium.OnThisThread, CancellationToken.None)
+                                                                     .GetAwaiter().GetResult()!;
 
-                Assert.AreEqual(1, paginator.PageCount);
-                var printed = paginator.GetPage(0);
-                Assert.AreEqual(sheet, printed.Size);
+                Assert.AreEqual(1, sheets.Count);
+                var printed = new SheetPaginator(sheets, sheet, CancellationToken.None).GetPage(0);
+                Assert.AreEqual(new Size(400, 600), printed.Size);
 
                 // A square page on a tall sheet: as wide as the sheet, centred down it.
                 var bounds = VisualTreeHelper.GetDescendantBounds(printed.Visual);

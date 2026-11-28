@@ -2,6 +2,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Pdf.ViewModels;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
+using Nexaflow.Markdown.Layout.Printing;
 using System.Collections.Generic;
 using System.IO;
 
@@ -14,7 +15,7 @@ namespace Nexaflow.Features.Pdf;
 /// published on the runtime's file system while its tab is open, for the image editor to open and save.
 /// </summary>
 public sealed class PdfTabRegistration(IShellServices shell, PdfConfig config, IAIService ai, IVirtualFileSystem vfs,
-                                       ILocationPublisher publisher, IPageReading? reading = null) : IPageRegistration
+                                       ILocationPublisher publisher, IPrinting printing, IPageReading? reading = null) : IPageRegistration
 {
     public static string StaticPageKind => "Pdf";
     public string PageKind => StaticPageKind;
@@ -38,7 +39,7 @@ public sealed class PdfTabRegistration(IShellServices shell, PdfConfig config, I
 
         page.ViewModelFactory = () =>
         {
-            var vm = new PdfViewModel(path, shell, vfs, config, reading, ai, publisher, page);
+            var vm = new PdfViewModel(path, shell, vfs, config, reading, ai, publisher, page, printing);
 
             // Unsaved page edits ride on the tab's title; a Save As makes the tab that file.
             vm.DirtyChanged += dirty => page.Title = (dirty ? "*" : string.Empty) + vm.FileName;

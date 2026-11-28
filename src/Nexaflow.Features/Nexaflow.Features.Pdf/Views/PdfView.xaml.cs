@@ -224,24 +224,6 @@ public partial class PdfView : UserControl
         if (reveal && index >= 0 && index < hits.Count) _ = Pages.RevealAsync(hits[index]);
     }
 
-    private void Print_Click(object sender, RoutedEventArgs e)
-    {
-        var dialog = new PrintDialog { UserPageRangeEnabled = false };
-        if (dialog.ShowDialog() != true) return;
-
-        var sheet = new Size(dialog.PrintableAreaWidth, dialog.PrintableAreaHeight);
-        if (ViewModel.Paginator(sheet) is not { } paginator) return;
-
-        try
-        {
-            dialog.PrintDocument(paginator, ViewModel.FileName);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            ViewModel.ShowPrintFailure(ex);
-        }
-    }
-
     /// <summary>
     /// Fills the pages' menu for what is under the pointer: over an image the document holds, Edit image, which opens it in
     /// the image editor; over anything else the menu does not open.

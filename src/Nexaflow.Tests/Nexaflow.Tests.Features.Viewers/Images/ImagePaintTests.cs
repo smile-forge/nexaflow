@@ -20,6 +20,9 @@ using NSubstitute;
 using SkiaSharp;
 using static Nexaflow.Tests.Features.Images.EditingFixtures;
 using Nexaflow.Localization;
+using Nexaflow.Markdown.Layout;
+using Nexaflow.Markdown.Layout.Printing;
+using Nexaflow.Visuals.Text.Painting;
 
 namespace Nexaflow.Tests.Features.Images;
 
@@ -513,4 +516,27 @@ public class ImagePaintTests
         Assert.IsTrue(PicturePrintLayout.Landscape(picture, new PrintOptions(PrintSize.Fit, 0, PrintOrientation.Auto, 0, true)), "a wide picture turns the page");
         Assert.IsFalse(PicturePrintLayout.Landscape(picture, new PrintOptions(PrintSize.Fit, 0, PrintOrientation.Portrait, 0, true)), "unless portrait is chosen");
     }
+
+    [TestMethod]
+    [CoversNode("images-print")]
+    public void APrintedPicture_IsDrawnFromItsFullSizeRendering_WhereItsTileIsLaid() => UiThread.Run(() =>
+    {
+        using var surface = SKSurface.Create(new SKImageInfo(400, 300));
+        surface.Canvas.Clear(SKColors.Red);
+        var rendered = surface.Snapshot();
+        var print = new PicturePrint("red.png", landscape: false, new SKSizeI(400, 300), 96,
+                                     new PrintOptions(PrintSize.Fit, 0, PrintOrientation.Auto, 0, Centre: true), () => Task.FromResult<SKImage?>(rendered));
+
+        using var sheets = print.LayAsync(new PrintSheet(new LayoutSize(800, 1100), 600), WpfMedium.OnThisThread, CancellationToken.None)
+                                .GetAwaiter().GetResult()!;
+        Assert.AreEqual(1, sheets.Count);
+
+        var sheet = sheets.SheetAsync(0, CancellationToken.None).AsTask().GetAwaiter().GetResult();
+        var mark = sheet.SelfAndDescendants().SelectMany(piece => piece.Marks.ToArray()).OfType<PictureMark>().Single();
+        Assert.AreEqual(new LayoutRect(0, 250, 800, 600), mark.Bounds, "as large as fits, centred down the sheet");
+
+        var pixels = mark.Picture.Pixels(double.MaxValue)!;
+        Assert.AreEqual((400, 300), (pixels.Across, pixels.Down), "drawn from every pixel rendered: fewer than the printer lays down at that size");
+        Assert.AreEqual(((byte)0, (byte)0, (byte)255, (byte)255), (pixels.Bgra[0], pixels.Bgra[1], pixels.Bgra[2], pixels.Bgra[3]), "and it is the picture");
+    });
 }

@@ -10,8 +10,9 @@
 6. [Elevation / Privilege Bridge](#elevation--privilege-bridge)
 7. [Core Flows](#core-flows)
 8. [Large-file reading](#large-file-reading)
-9. [Installer](#installer)
-10. [Architectural Findings](#architectural-findings)
+9. [Printing](#printing)
+10. [Installer](#installer)
+11. [Architectural Findings](#architectural-findings)
 
 ---
 
@@ -996,6 +997,26 @@ re-rolling them.
 | Full-rescan per window (no byte anchors) | `Tabular/RowWindowReader.cs` | row data; `StreamReader` buffering makes `BaseStream.Position` unreliable for cross-call seeks |
 | Seek-by-item via byte-offset index | `Json/JsonFileLoader.cs` | random access to structured items |
 | One rectangular selection per window | `IO.Hdf5/PureHdf/PureHdfSource.cs` (`ReadBlock`) | N-D arrays: a table window is one hyperslab read, and `Hdf5Selection.Walk` streams a whole dataset in C order through bounded memory |
+
+---
+
+## Printing
+
+Everything printed goes through one contract, `Nexaflow.Markdown/Layout/Printing/Printing.cs`. A page never opens a print
+dialog: its view-model hands an `IPrintable` to the `IPrinting` it was given, and the platform does the rest.
+
+- **`IPrintable`** — what a page offers: a title, which way up its sheets want to be, and `LayAsync(PrintSheet, ILayoutMedium)`,
+  which lays its sheets as layout trees for the printable area the printer leaves, with the medium the printer hands it. It
+  never chooses how a sheet is drawn. `MarkdownPrint` (a document cut by `PaperPages`), `PdfPrint` (each page fitted to its
+  sheet) and `PicturePrint` (a picture's tiles) are the three there are.
+- **`IPrintedSheets`** — the sheets, asked for one at a time as the printer takes them, so a long document holds one sheet's
+  tree at a time.
+- **`IPrinting`** — the platform's printer, supplied by the UI app in `ShellPlatform.Printing` and given to features as an
+  app-wide tool. Under WPF it is `WpfPrinting`: the print dialog, then `SheetPaginator`, which paints each sheet with
+  `WpfPainter`, the painter the screen uses.
+
+A new kind of page that prints writes an `IPrintable` and takes `IPrinting` in its registration; a new UI toolkit writes an
+`IPrinting` and nothing else changes.
 
 ---
 

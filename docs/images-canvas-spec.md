@@ -53,7 +53,7 @@ and the non-destructive photo edit.
 | Zip packages | the VFS opens `.docx`, `.epub`, `.odt` and the rest through `ZipArchiveHandler`; every write — `CreateArchive`, `Replace`'s rebuild — compresses each entry at one archive-wide level | `.ora` not registered; a package whose `mimetype` must stay stored (OpenRaster, and EPUB and ODF today) has it deflated on any write |
 | Opening | `paths` required; empty paths tolerated but shows nothing; `ImageEditSession` needs a path | no start screen |
 | Generation | `IAIService.MakePicture(PictureAsked)` saves to `PictureAsked.Path` and opens it; fire-and-forget | a page cannot receive what it asked for |
-| Print | PDF (`PdfPaginator`) and Markdown (`MarkdownPaginator`) each own theirs | Images has none |
+| Print | PDF and Markdown each offer an `IPrintable` to the platform's printer (`IPrinting`) | Images has none |
 
 ## 4. The document
 
@@ -540,9 +540,8 @@ the layer fitted, unmasked. Where no model edits, none of them is offered.
 
 ## 10. Print
 
-**Print** (Ctrl+P) on the Images toolbar, for a picture (as edited) and a canvas (its composite), through WPF's
-`PrintDialog` and a `PicturePaginator : DocumentPaginator` in the Images feature — as PDF and Markdown each own
-theirs.
+**Print** (Ctrl+P) on the Images toolbar, for a picture (as edited) and a canvas (its composite): `PicturePrint` lays a
+sheet for each of the picture's tiles and hands them to the platform's printer (`IPrinting`), as PDF and Markdown do.
 
 - **Size**: fit to page (default), fill page (cropped), actual size at the picture's dpi (tiled across pages when
   larger), or a set width.
@@ -566,7 +565,7 @@ None.
 | 2 | **Layered document**: `LayeredPicture`, `TiledPixels`, `LayerCompositor`, layer kinds, clip to below, layer masks made from selections and transparency, layers panel (thumbnails, drag to reorder, visibility, opacity, blend, lock, group, duplicate, merge down, flatten, rasterize, mask actions), Canvas size, Export flattened; selection actions on layers (§6.3) | M | 1 |
 | 3 | **OpenRaster**: per-entry stored compression and method-preserving rebuild in the VFS (fixing EPUB and ODF too), `.ora` in `ZipArchiveHandler`, `OpenRasterPackage` in `IO.Common`, `OpenRasterFormat` with masks and Krita's attributes, `ILayeredPictureFormat`, merged-image decoder, file map, New picker entry | S–M | 2 |
 | 4 | **Start screen and generation**: optional `paths`, New picture, draft `.ora`, `PictureJob`, Generate layer, paste, drop files as layers | S–M | 2, 3 |
-| 5 | **Paint, move, transform, print**: brush, eraser, eyedropper, fill — on pixels and on masks — move, transform; Print and `PicturePaginator` | S–M | 2 (print: none) |
+| 5 | **Paint, move, transform, print**: brush, eraser, eyedropper, fill — on pixels and on masks — move, transform; Print and `PicturePrint` | S–M | 2 (print: none) |
 
 Print has no dependency and can ship with phase 1.
 

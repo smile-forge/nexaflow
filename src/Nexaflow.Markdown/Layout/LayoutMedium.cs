@@ -186,6 +186,9 @@ public interface ILayoutMedium
     /// each figure the points it passes through, from where it starts.
     /// </summary>
     IReadOnlyList<LayoutFigure> Flattened(LayoutShape shape, double tolerance);
+
+    /// <summary><paramref name="pixels"/> as a picture this medium draws, a pixel of it to a device-independent pixel where nothing sizes it.</summary>
+    LayoutPicture Picture(LayoutPixels pixels);
 }
 
 /// <summary>

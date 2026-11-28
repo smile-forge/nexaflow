@@ -10,6 +10,7 @@ using Nexaflow.Features.Images.Editing.Rendering;
 using Nexaflow.Features.Images.Editing.Wpf;
 using Nexaflow.Features.Images.Services.Printing;
 using Nexaflow.Localization;
+using Nexaflow.Markdown.Layout.Printing;
 using SkiaSharp;
 
 namespace Nexaflow.Features.Images.ViewModels;
@@ -24,12 +25,15 @@ public sealed partial class PicturePrinting : ObservableObject
     private readonly PictureStage _stage;
     private readonly ImageEditingServices _editing;
     private readonly IShellServices? _shell;
+    private readonly IPrinting? _printing;
 
-    internal PicturePrinting(PictureStage stage, ImageEditingServices editing, IShellServices? shell)
+    /// <param name="printing">The platform's printer; none where the page is made without one, when there is nothing to print with.</param>
+    internal PicturePrinting(PictureStage stage, ImageEditingServices editing, IShellServices? shell, IPrinting? printing)
     {
-        _stage   = stage;
-        _editing = editing;
-        _shell   = shell;
+        _stage    = stage;
+        _editing  = editing;
+        _shell    = shell;
+        _printing = printing;
         stage.PropertyChanged += OnStageChanged;
     }
 
@@ -95,37 +99,25 @@ public sealed partial class PicturePrinting : ObservableObject
     public string Title => _editing.FileSystem.GetDisplayName(_stage.CurrentDocument?.Path ?? _stage.CurrentSession?.Path ?? string.Empty);
 
     /// <summary>
-    /// The pages to print on a printable area of <paramref name="printable"/> device-independent pixels at
-    /// <paramref name="printerDpi"/>: the picture rendered at full size — no more pixels than the printer lays down — and laid out as
-    /// set. Null where it cannot be yet: a picture tool it waits on, the user told so.
+    /// The picture through the printer: laid out as set for the sheet the printer is given, and rendered at full size for its resolution.
+    /// A picture tool it waits on, the user is told so.
     /// </summary>
-    public async Task<PicturePaginator?> PaginatorAsync(Size printable, double printerDpi)
+    [RelayCommand]
+    private async Task PrintAsync()
     {
-        if (PictureSize is not { } size) return null;
-        var tiles = PicturePrintLayout.Tiles(size, Dpi, Options, new SKSize((float)printable.Width, (float)printable.Height));
-        if (tiles.Count == 0) return null;
-        using var rendered = await RenderAsync();
-        if (rendered is null)
-        {
-            _shell?.ShowNotification(Str.Get("Images.Print.WaitForTools"));
-            return null;
-        }
+        IsOpen = false;
+        if (_printing is null || PictureSize is not { } size) return;
 
-        // No more pixels than the printer lays down at the printed size.
-        double ratio = Math.Min(1, PicturePrintLayout.Scale(tiles) / 96 * Math.Max(72, printerDpi));
-        if (ratio < 1)
+        var outcome = await _printing.PrintAsync(new PicturePrint(Title, PrintsLandscape, size, Dpi, Options, RenderAsync), CancellationToken.None);
+        switch (outcome)
         {
-            int w = Math.Max(1, (int)Math.Round(rendered.Width * ratio)), h = Math.Max(1, (int)Math.Round(rendered.Height * ratio));
-            using var reduced = await Task.Run(() => Reduced(rendered, w, h));
-            double sx = (double)w / rendered.Width, sy = (double)h / rendered.Height;
-            tiles = [.. tiles.Select(t => t with
-            {
-                Source = new SKRectI((int)Math.Floor(t.Source.Left * sx), (int)Math.Floor(t.Source.Top * sy),
-                                     (int)Math.Ceiling(t.Source.Right * sx), (int)Math.Ceiling(t.Source.Bottom * sy)),
-            })];
-            return new PicturePaginator(SkiaWpf.ToFrozenBitmap(reduced), tiles, printable);
+            case { End: PrintEnd.NothingToPrint }:
+                _shell?.ShowNotification(Str.Get("Images.Print.WaitForTools"));
+                break;
+            case { End: PrintEnd.Failed, Why: { } why }:
+                Failed(why);
+                break;
         }
-        return new PicturePaginator(SkiaWpf.ToFrozenBitmap(rendered), tiles, printable);
     }
 
     // The picture at full size, through the same path a save takes; null where a picture tool it needs has not made its part yet.
@@ -138,15 +130,6 @@ public sealed partial class PicturePrinting : ObservableObject
         }
         if (_stage.CurrentSession is not { } session || !session.Made.Serves(session.Recipe)) return null;
         return await _editing.Exporter.RenderAsync(session.Path, session.Recipe, session.Made);
-    }
-
-    private static SKImage Reduced(SKImage image, int width, int height)
-    {
-        using var surface = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul))
-                            ?? throw new InvalidOperationException("No memory to make the picture the printer's size.");
-        using var paint = new SKPaint { IsAntialias = true };
-        surface.Canvas.DrawImage(image, SKRect.Create(width, height), new SKSamplingOptions(SKCubicResampler.Mitchell), paint);
-        return surface.Snapshot();
     }
 
     /// <summary>A print that failed, told to the user.</summary>

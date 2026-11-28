@@ -26,6 +26,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Controls;
 using System.Windows.Media.Imaging;
+using Nexaflow.Markdown.Layout.Printing;
 
 namespace Nexaflow.Features.Images.ViewModels;
 
@@ -455,7 +456,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     /// <param name="editing">The editing engine the registration shares across its tabs; the viewer does not own it.</param>
     public ImageViewModel(IReadOnlyList<string> paths, IShellServices shell, ImageViewMode initialMode, ImageEditingServices editing,
     IAIService? ai = null, IPictureTools? pictures = null, IPictureSelection? selection = null,
-    IPageReading? reading = null, IPictureErasing? erasing = null)
+    IPageReading? reading = null, IPictureErasing? erasing = null, IPrinting? printing = null)
     {
         _paths      = [.. paths];   // mutable copy — images can be deleted from the viewer
         _shell      = shell;
@@ -475,7 +476,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
             EncodeCurrentPng);
         ReadPage = new ReadPageViewModel(reading, ai, shell, _editing, runOnUi, Stage.KeptByTools, () => Host);
         Details = new ImageDetailsViewModel(new PhotoDetailsReader(_editing.Metadata, _editing.FileSystem), runOnUi);
-        Printing = new PicturePrinting(Stage, _editing, shell);
+        Printing = new PicturePrinting(Stage, _editing, shell, printing);
 
         AddPictureItems();
 

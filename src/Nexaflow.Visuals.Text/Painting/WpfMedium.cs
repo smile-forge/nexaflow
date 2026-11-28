@@ -320,6 +320,15 @@ public sealed class WpfMedium : ILayoutMedium
     public LayoutPicture Picture(ImageSource picture) => WpfPicture.Of(picture);
 
     /// <inheritdoc/>
+    public LayoutPicture Picture(LayoutPixels pixels)
+    {
+        var picture = BitmapSource.Create(pixels.Across, pixels.Down, 96, 96, PixelFormats.Bgra32, null, pixels.Bgra, pixels.Across * 4);
+        picture.Freeze();
+
+        return WpfPicture.Of(picture);
+    }
+
+    /// <inheritdoc/>
     public LayoutPicture? Decoded(EmbeddedPicture picture, double textSize) =>
         EmbeddedPictures.Drawn(picture, textSize) is { } drawn ? WpfPicture.Of(drawn) : null;
 
