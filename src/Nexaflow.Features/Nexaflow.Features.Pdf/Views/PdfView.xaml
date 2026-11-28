@@ -909,7 +909,7 @@
                         </Button>
                         <Button Style="{StaticResource PdfToolbarBtn}"
                                 AutomationProperties.AutomationId="Pdf_Print"
-                                Click="Print_Click"
+                                Command="{Binding PrintCommand}"
                                 ToolTip="{loc:Str Pdf.Toolbar.PrintTip}">
                             <TextBlock Text="⎙" FontSize="13" Foreground="{DynamicResource TextMutedBrush}"/>
                         </Button>

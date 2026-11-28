@@ -27,6 +27,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Media.Imaging;
+using Nexaflow.Markdown.Layout.Printing;
 
 namespace Nexaflow.Features.Images.ViewModels;
 
@@ -65,7 +66,7 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
     /// <param name="editing">The editing engine the registration shares across its tabs; the page does not own it.</param>
     public ArtistViewModel(string? path, IShellServices shell, ImageEditingServices editing, IAIService? ai = null,
                            IPictureTools? pictures = null, IPictureSelection? selection = null, IPictureErasing? erasing = null,
-                           ImagesConfig? config = null)
+                           ImagesConfig? config = null, IPrinting? printing = null)
     {
         _shell   = shell;
         _editing = editing;
@@ -107,7 +108,7 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
         Painting = new LayerPainting(this, Editor, _config);
         Colours = new PictureColours(Editor, Depth, _config, shell);
         Arranging = new LayerArranging(this, editing);
-        Printing = new PicturePrinting(Stage, editing, shell);
+        Printing = new PicturePrinting(Stage, editing, shell, printing);
         Editor.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ImageEditorViewModel.Tool))

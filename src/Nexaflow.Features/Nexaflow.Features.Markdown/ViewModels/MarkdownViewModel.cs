@@ -21,6 +21,8 @@ using Nexaflow.Markdown.Ast;
 using System.Collections.ObjectModel;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.IO.Documents;
+using Nexaflow.Markdown.Layout.Printing;
+using System.Threading;
 
 namespace Nexaflow.Features.Markdown.ViewModels;
 
@@ -222,12 +224,13 @@ public sealed partial class MarkdownViewModel : ObservableObject, IPageViewModel
     // ── Construction ──────────────────────────────────────────────────────
 
     public MarkdownViewModel(string filePath, IShellServices shell, IVirtualFileSystem vfs, IReadOnlyList<string>? initialHeading = null,
-                             string? draftFolder = null, IAIService? ai = null, string? initialPlace = null)
+                             string? draftFolder = null, IAIService? ai = null, string? initialPlace = null, IPrinting? printing = null)
     {
         FilePath       = filePath;
         _shell         = shell;
         _vfs           = vfs;
         _ai            = ai;
+        _printing      = printing;
         _documentModel = ai?.Gate(AiAbility.Documents);
         if (_documentModel is { } documents)
         {
@@ -342,6 +345,33 @@ public sealed partial class MarkdownViewModel : ObservableObject, IPageViewModel
         Document.MarkSaved();
         Moved?.Invoke(target);
         NotFound(lost);
+    }
+
+    // ── Printing ──────────────────────────────────────────────────────────
+
+    /// <summary>The platform's printer; none where the page is made without one, when there is nothing to print with.</summary>
+    private readonly IPrinting? _printing;
+
+    /// <summary>
+    /// The document as it is drawn, as something to print. Set by the view: the surface knows the faces, pictures and data it is drawn with
+    /// (public because the view's hooks are page surface, like <see cref="FindInRendered"/>).
+    /// </summary>
+    public Func<IPrintable>? Printable { get; set; }
+
+    /// <summary>Whether there is a printer to print with.</summary>
+    public bool CanPrint => _printing is not null;
+
+    /// <summary>
+    /// The document on paper: the printer and its sheet are asked for, then the whole document is laid out for that sheet and printed as it
+    /// is drawn — whichever surface is showing, since both hold the one document.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanPrint))]
+    private async Task PrintAsync()
+    {
+        if (_printing is null || Printable is not { } printable) return;
+
+        var outcome = await _printing.PrintAsync(printable(), CancellationToken.None);
+        if (outcome is { End: PrintEnd.Failed, Why: { } why }) PrintFailed(why);
     }
 
     /// <summary>Says printing the document failed, and why — the printer would not take it, or went away.</summary>

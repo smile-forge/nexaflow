@@ -153,7 +153,14 @@ public static class WpfPainter
         var pushed = Enter(dc, painting, ref offset);
 
         if (painting?.Turn is { Count: > 0 }) near = null;
-        else if (offset != standing) near = Moved(near, offset - standing);
+        else
+        {
+            if (offset != standing) near = Moved(near, offset - standing);
+
+            // A piece drawn larger or smaller holds a frame scaled by as much, so what is near is that much smaller or larger in it.
+            if (painting is { Scale: > 0 and not 1 } && near is { } scaled)
+                near = new Rect(scaled.X / painting.Scale, scaled.Y / painting.Scale, scaled.Width / painting.Scale, scaled.Height / painting.Scale);
+        }
 
         // A tree put down whole — a unit of a long document, a line of code — that stands nowhere near what is painted is not gone into: what
         // it holds stands where it does, so none of it is near either, however much it holds.

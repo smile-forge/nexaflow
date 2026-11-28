@@ -11,6 +11,7 @@ using Nexaflow.Localization;
 using System.IO;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Common.Audio;
+using Nexaflow.Markdown.Layout.Printing;
 
 namespace Nexaflow.Host;
 
@@ -35,6 +36,7 @@ public sealed record ShellHostOptions(AppDataFolders Folders, string Version, bo
 /// chart, a formula — by the toolkit's renderer: what a help page's searchable text leaves out.</param>
 /// <param name="Framing">Fits a picture to the frame a video model starts its clip from, with the toolkit's imaging.</param>
 /// <param name="Speech">Opens the microphone and speakers a spoken conversation is held through, the platform's devices.</param>
+/// <param name="Printing">Prints what a page offers to print, through the platform's print system.</param>
 
 /// <param name="ApplyAppearance">Applies the shell settings that decide how windows look — theme, animations, text size — before
 /// the first window is built and before any feature folds its theme into the one applied.</param>
@@ -51,6 +53,7 @@ public sealed record ShellPlatform(
     Func<string?, bool> FenceDrawn,
     IPictureFitting Framing,
     ISpeechDevices Speech,
+    IPrinting Printing,
     Action<ShellConfig> ApplyAppearance,
     Func<FeatureCatalog, ExternalDependencyRegistry, Action, ShellLogging, IPageViews> Views);
 
@@ -295,13 +298,15 @@ public sealed class ShellHost : IAsyncDisposable
         // feature's own setup for the session (IFeatureStartup) — the file system's file map and registries among them.
         Features = new FeatureManager(Catalog, Config, platform.Ui, platform.Themes, LocationProviders, logs);
 
-        // The app-wide tools every workspace's features are given by their contract: the help pages, and the local tools above.
+        // The app-wide tools every workspace's features are given by their contract: the help pages, the local tools above, and the
+        // platform's printer.
         Features.ProvideTool(help);
         Features.ProvideTool<IPictureTools>(pictureTools);
         Features.ProvideTool<IPictureSelection>(pictureSelection);
         Features.ProvideTool<IPageReading>(pageReading);
         Features.ProvideTool<IPictureErasing>(pictureErasing);
         Features.ProvideTool<ISceneDepth>(sceneDepth);
+        Features.ProvideTool(platform.Printing);
 
         // UI-test automation (--uiTest) drives the app far faster than a human and would outrun the
         // post-paint background warm-up, racing features that haven't loaded yet. Force every feature

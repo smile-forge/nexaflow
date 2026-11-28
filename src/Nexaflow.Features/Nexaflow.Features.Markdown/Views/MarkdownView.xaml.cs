@@ -60,6 +60,10 @@ public partial class MarkdownView : UserControl
         viewModel.RenderedMarkPositions = Editor.SearchMarkPositions;
         viewModel.SourceMarkPositions   = SourceBox.SearchMarkPositions;
         viewModel.SourceSelectionRequested += SelectInSource;
+
+        // What is printed is the document as the surface draws it, in the faces, pictures and data it is drawn with.
+        viewModel.Printable = () => Editor.Printable(viewModel.FileName);
+
         viewModel.PropertyChanged += OnSearchPropertyChanged;
 
         // Laid out again — folded, opened, laid further, written in — so where the matches stand is read again.
@@ -96,7 +100,7 @@ public partial class MarkdownView : UserControl
         {
             if (e.Key != Key.P || Keyboard.Modifiers != ModifierKeys.Control) return;
 
-            Print();
+            ViewModel.PrintCommand.Execute(null);
             e.Handled = true;
         };
 
@@ -160,27 +164,6 @@ public partial class MarkdownView : UserControl
         using var png = new MemoryStream();
         encoder.Save(png);
         return png.ToArray();
-    }
-
-    private void Print_Click(object sender, RoutedEventArgs e) => Print();
-
-    /// <summary>
-    /// The document on paper: the printer and its sheet are asked for, then the whole document is laid out for that sheet and
-    /// printed as it is drawn here — whichever surface is showing, since both hold the one document.
-    /// </summary>
-    private void Print()
-    {
-        var dialog = new PrintDialog { UserPageRangeEnabled = false };
-        if (dialog.ShowDialog() != true) return;
-
-        try
-        {
-            dialog.PrintDocument(Editor.Paginator(new Size(dialog.PrintableAreaWidth, dialog.PrintableAreaHeight)), ViewModel.FileName);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            ViewModel.PrintFailed(ex.Message);
-        }
     }
 
     /// <summary>

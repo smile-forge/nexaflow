@@ -28,6 +28,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using UglyToad.PdfPig;
+using Nexaflow.Markdown.Layout.Printing;
 
 namespace Nexaflow.Features.Pdf.ViewModels;
 
@@ -132,7 +133,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     }
 
     /// <summary>Says printing the document failed, and why.</summary>
-    public void ShowPrintFailure(Exception ex) => _shell.ShowError(Str.Format("Pdf.Error.PrintFormat", ex.Message));
+    public void ShowPrintFailure(string why) => _shell.ShowError(Str.Format("Pdf.Error.PrintFormat", why));
 
     /// <summary>Reads what the file system says of the file now — after it is opened, saved or moved.</summary>
     private async Task DescribeFileAsync()
@@ -259,7 +260,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     /// <param name="publisher">Where the document's images are published for the image editor; none, and Edit image is not offered.</param>
     /// <param name="tab">The tab showing the document, which what opens beside it — its scans' Markdown — opens beside.</param>
     public PdfViewModel(string path, IShellServices shell, IVirtualFileSystem vfs, PdfConfig config, IPageReading? reading = null,
-                        IAIService? ai = null, ILocationPublisher? publisher = null, Page? tab = null)
+                        IAIService? ai = null, ILocationPublisher? publisher = null, Page? tab = null, IPrinting? printing = null)
     {
         _path    = path;
         _tab     = tab;
@@ -267,6 +268,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
         _vfs     = vfs;
         _config  = config;
         _publisher = publisher;
+        _printing = printing;
         FileName = vfs.GetDisplayName(path);
         Conversion = new PageConversion(reading, ai, shell);
         Conversion.TextRead += () => _readPages = _askedPages;
@@ -1959,10 +1961,22 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
 
     // ── Printing ──────────────────────────────────────────────────────────
 
+    /// <summary>The platform's printer; none where the page is made without one, when there is nothing to print with.</summary>
+    private readonly IPrinting? _printing;
+
+    /// <summary>Whether there is a printer to print with.</summary>
+    public bool CanPrint => _printing is not null;
+
     /// <summary>
-    /// The document's pages for a printer whose sheets print <paramref name="sheet"/> (device-independent pixels); a print
-    /// still going when the tab closes is abandoned with it.
+    /// The document through the printer: each page laid as the reader lays it, centred on its sheet as large as fits; a print still going
+    /// when the tab closes is abandoned with it.
     /// </summary>
-    internal System.Windows.Documents.DocumentPaginator? Paginator(System.Windows.Size sheet) =>
-        _source is null ? null : new PdfPaginator(_source, sheet, _cts.Token);
+    [RelayCommand(CanExecute = nameof(CanPrint))]
+    private async Task PrintAsync()
+    {
+        if (_printing is null || _source is not { } source) return;
+
+        var outcome = await _printing.PrintAsync(new PdfPrint(FileName, source), _cts.Token);
+        if (outcome is { End: PrintEnd.Failed, Why: { } why }) ShowPrintFailure(why);
+    }
 }

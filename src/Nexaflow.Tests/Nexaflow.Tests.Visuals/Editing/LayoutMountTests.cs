@@ -204,4 +204,29 @@ public class LayoutMountTests
         CollectionAssert.AreEqual(want.Placed().Select(placed => placed.Where).ToList(), got.Placed().Select(placed => placed.Where).ToList(),
                                   "placed as a walk carries the frame down");
     }
+
+    [TestMethod]
+    public void ATreeMountedInAPieceDrawnSmaller_IsPaintedWhereItLands_AsMuchAsOneDrawnAtItsSize() => UiThread.Run(() =>
+    {
+        // A tree whose one mark is a thousand down it, put down in a piece drawn a quarter of its size: on the page it lands 250 down.
+        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        build.Open("far", stops: LayoutStops.None);
+        build.Open("line", at: new LayoutPoint(0, 1000));
+        build.Draw(new RuleMark(new LayoutRect(0, 0, 40, 40), null));
+        build.Close();
+        build.Close();
+        var far = build.Seal();
+
+        var page = Page(put =>
+        {
+            put.Open("smaller", stops: LayoutStops.None, paints: new LayoutPaint(Scale: 0.25));
+            put.Mount(new LayoutMount(far));
+            put.Close();
+        });
+
+        var drawn = new DrawingGroup();
+        using (var dc = drawn.Open()) WpfPainter.Paint(dc, page, Brushes.Black, new Rect(0, 0, 100, 300));
+
+        Assert.AreEqual(new Rect(0, 250, 10, 10), drawn.Bounds, "on what is showing, a quarter of the way down a thousand, a quarter of its size");
+    });
 }

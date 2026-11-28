@@ -14,8 +14,10 @@ using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Audio;
 using Nexaflow.IO.Common.Locations;
+using Nexaflow.Markdown.Layout.Printing;
 using Nexaflow.Visuals.Common.Viewing;
 using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Printing;
 using NSubstitute;
 
 namespace Nexaflow.Tests.Core;
@@ -136,6 +138,7 @@ internal static class TestRuntimes
         var help     = new HelpLibrary(language, ContentLanguages.Draws);
         features.ProvideTool(help);
         features.ProvideTool(new HelpPictures(help, language));
+        features.ProvideTool<IPrinting>(new WpfPrinting());
         return features;
     });
 
