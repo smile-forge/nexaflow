@@ -8,6 +8,7 @@ using Nexaflow.Search;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Markdown;
 using NSubstitute;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Features.Email;
 

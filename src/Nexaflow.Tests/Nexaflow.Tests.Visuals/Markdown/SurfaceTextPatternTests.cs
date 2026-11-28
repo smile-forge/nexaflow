@@ -5,6 +5,7 @@ using System.Windows.Automation.Provider;
 using System.Windows.Automation.Text;
 
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Markdown;
 

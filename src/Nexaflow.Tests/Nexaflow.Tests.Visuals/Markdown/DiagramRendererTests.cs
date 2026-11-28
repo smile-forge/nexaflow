@@ -1,15 +1,16 @@
 using Nexaflow.Visuals.Text.Markdown;
 using System.Windows;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown.Mermaid;
+using Nexaflow.Markdown.Engine.Mermaid;
 using System.Linq;
-using Nexaflow.Visuals.Text.Markdown.Mermaid.Pie;
-using Nexaflow.Visuals.Text.Markdown.Mermaid.Sequence;
+using Nexaflow.Markdown.Engine.Mermaid.Pie;
+using Nexaflow.Markdown.Engine.Mermaid.Sequence;
 using Nexaflow.Markdown.Mermaid.Pie;
 using Nexaflow.Markdown.Mermaid.Sequence;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 

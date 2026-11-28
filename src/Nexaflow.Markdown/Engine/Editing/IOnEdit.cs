@@ -6,7 +6,7 @@ using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 
-namespace Nexaflow.Visuals.Text.Editing;
+namespace Nexaflow.Markdown.Engine.Editing;
 
 /// <summary>
 /// An edit, told to the language it landed in: what it is, the piece of layout it applied to, and the part of that language's

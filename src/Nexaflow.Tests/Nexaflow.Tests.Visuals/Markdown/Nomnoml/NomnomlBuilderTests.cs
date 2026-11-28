@@ -4,9 +4,9 @@ using Nexaflow.Markdown.Mermaid.Class;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Tests.Visuals.Markdown.Mermaid;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown.Languages;
-using Nexaflow.Visuals.Text.Markdown.Mermaid;
-using Nexaflow.Visuals.Text.Markdown.Mermaid.Class;
+using Nexaflow.Markdown.Engine.Languages;
+using Nexaflow.Markdown.Engine.Mermaid;
+using Nexaflow.Markdown.Engine.Mermaid.Class;
 using Nexaflow.Markdown.Layout.Nomnoml;
 using System;
 using System.Linq;
@@ -14,6 +14,7 @@ using System.Windows;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Markdown.Engine.Editing;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Nomnoml;
 

@@ -19,7 +19,7 @@ using Nexaflow.IO.Common;
 using Nexaflow.Visuals.Common.Controls;
 using Nexaflow.Localization.Formatting;
 using Nexaflow.Visuals.Text.Editor.Commands;
-using Nexaflow.Visuals.Text.Markdown.Code;
+using Nexaflow.Markdown.Engine.Code;
 using Nexaflow.Localization;
 using Nexaflow.Interaction;
 

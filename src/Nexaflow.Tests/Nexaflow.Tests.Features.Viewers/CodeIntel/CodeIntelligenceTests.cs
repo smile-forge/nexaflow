@@ -6,7 +6,7 @@ using Nexaflow.Features.Code.FileActions;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Text.FileActions;
 using Nexaflow.Syntax;
-using Nexaflow.Visuals.Text.Markdown.Mermaid.Class;
+using Nexaflow.Markdown.Engine.Mermaid.Class;
 using NSubstitute;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Markdown;
@@ -14,6 +14,8 @@ using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Mermaid.Class;
 using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Engine.Editing;
 
 namespace Nexaflow.Tests.Features.CodeIntel;
 

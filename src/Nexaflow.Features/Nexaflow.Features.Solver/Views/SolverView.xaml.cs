@@ -4,6 +4,8 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Nexaflow.Features.Solver.Palette;
 using Nexaflow.Features.Solver.ViewModels;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Engine.Latex;
 using Nexaflow.Visuals.Common.Controls;
 using Nexaflow.Visuals.Common.Viewing;
 using Nexaflow.Visuals.Text.Markdown;

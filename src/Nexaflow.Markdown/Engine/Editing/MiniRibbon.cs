@@ -4,7 +4,7 @@ using Nexaflow.Markdown.Layout;
 
 using Nexaflow.Markdown.Editing;
 
-namespace Nexaflow.Visuals.Text.Editing;
+namespace Nexaflow.Markdown.Engine.Editing;
 
 /// <summary>Something done at once, drawn as its picture where it has one and as its name where it has none.</summary>
 /// <param name="Pressed">The change pressing it makes, given the content as it stands — or null for none.</param>

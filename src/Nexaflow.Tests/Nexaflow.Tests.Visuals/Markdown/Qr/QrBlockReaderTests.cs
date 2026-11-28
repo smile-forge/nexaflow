@@ -4,6 +4,7 @@ using Nexaflow.Visuals.Text.Markdown;
 using Nexaflow.Markdown.Matrix;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Settings;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Qr;
 

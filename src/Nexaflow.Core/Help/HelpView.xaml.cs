@@ -6,7 +6,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Localization;
 using Nexaflow.Visuals.Common.Locate;
 using Nexaflow.Visuals.Common.Viewing;
-using Nexaflow.Visuals.Text.Markdown.Stages;
+using Nexaflow.Markdown.Engine.Stages;
 
 namespace Nexaflow.Core.Help;
 

@@ -1,6 +1,6 @@
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Editor.Highlighting;
+using Nexaflow.Markdown.Engine.Editor.Highlighting;
 
 namespace Nexaflow.Tests.Visuals.Editor;
 

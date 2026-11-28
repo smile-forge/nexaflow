@@ -1,6 +1,6 @@
 using Nexaflow.Markdown.Editing;
 
-namespace Nexaflow.Visuals.Text.Editing;
+namespace Nexaflow.Markdown.Engine.Editing;
 
 /// <summary>
 /// What moving part of some content came to: the content as it reads with what is carried let go there — a version made from the

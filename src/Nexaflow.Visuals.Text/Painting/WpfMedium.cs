@@ -13,6 +13,8 @@ using Nexaflow.Visuals.Text.Markdown;
 using Nexaflow.Visuals.Text.Markdown.Latex.Tex.Fonts;
 using Nexaflow.Visuals.Text.Markdown.Music.Rendering;
 using Nexaflow.Markdown.Prose;
+using Nexaflow.Markdown.Engine.Editing;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Visuals.Text.Painting;
 

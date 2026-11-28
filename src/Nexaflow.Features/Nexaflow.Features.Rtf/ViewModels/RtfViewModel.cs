@@ -11,6 +11,7 @@ using Nexaflow.Localization.Formatting;
 using Nexaflow.Localization;
 using Nexaflow.Visuals.Common.Theming;
 using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Features.Rtf.ViewModels;
 

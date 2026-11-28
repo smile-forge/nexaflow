@@ -275,7 +275,7 @@ shared thing it uses. `InternalsVisibleTo` stops being load-bearing.
 **Where it stands.** The layout tree, every builder and the engine are WPF-free and in `Nexaflow.Markdown`, so R7's
 "internal to the assembly its stages live in" is held by one assembly; only painting, the surface and its element are in
 `Nexaflow.Visuals.Text`. A language is still not one folder: its parser, kinds and stages stand in its own folder, its
-builder under `Layout/`, and its edits and ribbon model under `Engine/Markdown/`.
+builder under `Layout/`, and its edits and ribbon model under `Engine/`.
 
 **Benefit.** A language becomes reviewable in one place — the thing that makes a new one cheap to add and an existing
 one safe to change.

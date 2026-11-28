@@ -1,5 +1,5 @@
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown.Mermaid;
+using Nexaflow.Markdown.Engine.Mermaid;
 using System.Windows.Media;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;

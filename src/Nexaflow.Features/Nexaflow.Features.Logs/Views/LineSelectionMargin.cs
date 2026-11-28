@@ -1,5 +1,6 @@
 using Nexaflow.Features.Logs.ViewModels;
 using Nexaflow.Localization;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Visuals.Text.Markdown;
 using System.Windows;
 using System.Windows.Input;

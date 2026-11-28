@@ -1,8 +1,9 @@
 using Nexaflow.Visuals.Common.Theming;
-using Nexaflow.Visuals.Text.Markdown.Printing;
+using Nexaflow.Markdown.Engine.Printing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Visuals.Text.Markdown;
 

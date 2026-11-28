@@ -12,6 +12,8 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine.Editing;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Features.Markdown.ViewModels;
 

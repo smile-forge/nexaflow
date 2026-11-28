@@ -6,6 +6,8 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 
 using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Visuals.Text.Editing;

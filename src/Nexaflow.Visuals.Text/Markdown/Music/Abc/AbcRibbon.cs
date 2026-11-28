@@ -4,6 +4,9 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Nexaflow.Localization;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Engine.Music;
+using Nexaflow.Markdown.Engine.Music.Abc;
 
 namespace Nexaflow.Visuals.Text.Markdown.Music.Abc;
 

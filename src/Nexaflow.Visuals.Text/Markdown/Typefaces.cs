@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Windows;
 using System.Windows.Media;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Visuals.Text.Markdown;
 

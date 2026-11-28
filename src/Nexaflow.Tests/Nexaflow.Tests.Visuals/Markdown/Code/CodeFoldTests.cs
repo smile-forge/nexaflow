@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading;
 
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout.Lines;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Markdown;

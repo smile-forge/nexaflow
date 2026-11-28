@@ -5,6 +5,8 @@ using System.Threading;
 using System.Windows;
 using System.Windows.Media;
 
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Visuals.Text.Editing;
 
 namespace Nexaflow.Visuals.Text.Markdown;

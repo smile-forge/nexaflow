@@ -9,6 +9,9 @@ using Nexaflow.Visuals.Text.Markdown;
 using Nexaflow.Visuals.Text.Markdown.Prose;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Engine.Editing;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Engine.Prose;
 
 namespace Nexaflow.Tests.Core.Unit;
 

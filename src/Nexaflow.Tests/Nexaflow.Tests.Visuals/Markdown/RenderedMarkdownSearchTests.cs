@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Nexaflow.Features.Common.Search;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Search;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Markdown;

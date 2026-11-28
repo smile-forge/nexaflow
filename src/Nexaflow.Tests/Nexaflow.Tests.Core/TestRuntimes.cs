@@ -14,6 +14,7 @@ using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Audio;
 using Nexaflow.IO.Common.Locations;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout.Printing;
 using Nexaflow.Visuals.Common.Viewing;
 using Nexaflow.Visuals.Text.Markdown;

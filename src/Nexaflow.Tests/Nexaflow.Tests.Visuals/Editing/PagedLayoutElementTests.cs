@@ -14,6 +14,7 @@ using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Layout.Paged;
+using Nexaflow.Markdown.Engine.Editing;
 
 namespace Nexaflow.Tests.Visuals.Editing;
 

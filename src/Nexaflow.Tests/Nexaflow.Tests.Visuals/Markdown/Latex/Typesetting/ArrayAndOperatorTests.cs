@@ -7,6 +7,7 @@ using static Nexaflow.Tests.Visuals.Markdown.Latex.Typesetting.Typeset;
 
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Latex;
+using Nexaflow.Markdown.Engine.Editing;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Latex.Typesetting;
 

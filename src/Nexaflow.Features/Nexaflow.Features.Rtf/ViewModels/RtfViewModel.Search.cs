@@ -2,6 +2,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common.Search;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Search;
 using Nexaflow.Visuals.Text.Markdown;
 

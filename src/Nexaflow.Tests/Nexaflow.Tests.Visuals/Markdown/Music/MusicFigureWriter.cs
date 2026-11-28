@@ -6,12 +6,13 @@ using System.Windows.Media.Imaging;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Markdown;
 using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
-using Nexaflow.Visuals.Text.Markdown.Music;
+using Nexaflow.Markdown.Engine.Music;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Music;
 

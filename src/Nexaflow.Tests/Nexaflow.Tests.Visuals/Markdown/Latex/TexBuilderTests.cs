@@ -12,6 +12,8 @@ using Nexaflow.Visuals.Text.Markdown.Latex.Tex;
 using Nexaflow.Markdown.Layout.Maths;
 using Nexaflow.Visuals.Text.Markdown.Latex;
 using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Engine.Editing;
+using Nexaflow.Markdown.Engine.Latex;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Latex;
 

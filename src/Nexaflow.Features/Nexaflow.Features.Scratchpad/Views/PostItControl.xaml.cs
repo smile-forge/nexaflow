@@ -14,6 +14,7 @@ using Nexaflow.Interaction;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Visuals.Common.Dropping;
 using Nexaflow.Localization;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Features.Scratchpad.Views;
 

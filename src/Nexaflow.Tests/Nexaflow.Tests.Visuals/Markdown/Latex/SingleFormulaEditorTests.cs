@@ -7,6 +7,9 @@ using Nexaflow.Visuals.Text.Markdown;
 using Nexaflow.Visuals.Text.Markdown.Latex;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Markdown.Layout;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Engine.Latex;
+using Nexaflow.Markdown.Engine.Editing;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Latex;
 

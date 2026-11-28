@@ -2,6 +2,8 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Markdown.ViewModels;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Visuals.Common.Viewing;
 using Nexaflow.Visuals.Text.Editing;

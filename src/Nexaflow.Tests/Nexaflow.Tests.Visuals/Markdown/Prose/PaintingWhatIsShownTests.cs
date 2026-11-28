@@ -12,6 +12,9 @@ using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
 using System;
 using System.Runtime.CompilerServices;
+using Nexaflow.Markdown.Engine.Editing;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Engine.Prose;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Prose;
 

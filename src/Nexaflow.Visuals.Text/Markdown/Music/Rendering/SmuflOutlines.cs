@@ -6,6 +6,8 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Media;
 using Nexaflow.IO.Common;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Engine.Music;
 
 namespace Nexaflow.Visuals.Text.Markdown.Music.Rendering;
 

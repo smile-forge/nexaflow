@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown.Mermaid;
+using Nexaflow.Markdown.Engine.Mermaid;
 using Circle = Nexaflow.Markdown.Layout.Mermaid.Venn.VennLayout.Circle;
 using Nexaflow.Markdown.Layout.Mermaid.Venn;
 using Nexaflow.Markdown.Layout;

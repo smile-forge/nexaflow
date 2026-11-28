@@ -8,8 +8,9 @@ using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Code;
+using Nexaflow.Markdown.Engine.Code;
 using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Code;
 

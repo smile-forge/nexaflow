@@ -3,6 +3,9 @@ using System.Linq;
 using System.Windows;
 
 using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Engine.Editing;
+using Nexaflow.Markdown.Engine.Prose;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;

@@ -13,6 +13,8 @@ using Nexaflow.Visuals.Common.Dropping;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Visuals.Text.Markdown.Latex;
+using Nexaflow.Markdown.Engine.Latex;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Visuals.Text.Markdown;
 

@@ -3,6 +3,7 @@ using System.IO;
 using Nexaflow.Features.Scratchpad.Services;
 using Nexaflow.Interaction;
 
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Markdown;
 

@@ -8,6 +8,7 @@ using NSubstitute;
 using System.IO;
 using System.IO.Compression;
 using Nexaflow.IO.Documents;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Features.Markdown;
 

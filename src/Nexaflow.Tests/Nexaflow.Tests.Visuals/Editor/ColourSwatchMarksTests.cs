@@ -3,7 +3,7 @@ using System.Linq;
 
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown.Code;
+using Nexaflow.Markdown.Engine.Code;
 
 namespace Nexaflow.Tests.Visuals.Editor;
 

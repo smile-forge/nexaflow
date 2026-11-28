@@ -4,11 +4,12 @@ using Nexaflow.Markdown.Mermaid.Flowchart;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Common.Layout;
 using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Mermaid;
-using Nexaflow.Visuals.Text.Markdown.Mermaid.Flowchart;
+using Nexaflow.Markdown.Engine.Mermaid;
+using Nexaflow.Markdown.Engine.Mermaid.Flowchart;
 using System;
 using System.Linq;
 using System.Windows;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Visuals.Layout;
 

@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 using Nexaflow.IO.Documents;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown.Export;
+using Nexaflow.Markdown.Engine.Export;
 using Nexaflow.Visuals.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Export;

@@ -5,6 +5,7 @@ using Nexaflow.IO.Common;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Markdown;
 using Nexaflow.IO.Documents;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Features.Markdown;
 

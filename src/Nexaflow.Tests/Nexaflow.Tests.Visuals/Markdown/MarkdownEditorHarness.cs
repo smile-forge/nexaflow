@@ -20,6 +20,10 @@ using Nexaflow.Markdown.Layout.Maths;
 using Nexaflow.Interaction;
 using Nexaflow.Visuals.Common.Dropping;
 using Nexaflow.Tests.Visuals.Dropping;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Engine.Editing;
+using Nexaflow.Markdown.Engine.Prose;
+using Nexaflow.Markdown.Engine.Latex;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -149,7 +153,7 @@ internal static class MarkdownEditorHarness
     private static (int Start, int Length) Blocked(NexaTextSurface editor, int index)
     {
         var source = editor.Shown.Markdown;
-        var blocks = Nexaflow.Visuals.Text.Markdown.MarkdownBlocks.Split(source);
+        var blocks = Nexaflow.Markdown.Engine.MarkdownBlocks.Split(source);
         var from = 0;
 
         for (var at = 0; at < blocks.Count; at++)

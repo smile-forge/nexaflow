@@ -38,12 +38,12 @@
       "links": [
         {
           "type": "code",
-          "doc": "src/Nexaflow.Markdown/Engine/Markdown/Printing/PaperPages.cs",
+          "doc": "src/Nexaflow.Markdown/Engine/Printing/PaperPages.cs",
           "class": "PaperPages"
         },
         {
           "type": "code",
-          "doc": "src/Nexaflow.Markdown/Engine/Markdown/Printing/MarkdownPrint.cs",
+          "doc": "src/Nexaflow.Markdown/Engine/Printing/MarkdownPrint.cs",
           "class": "MarkdownPrint"
         },
         {
@@ -54,7 +54,7 @@
         },
         {
           "type": "code",
-          "doc": "src/Nexaflow.Markdown/Engine/Markdown/Export/LayoutExport.cs",
+          "doc": "src/Nexaflow.Markdown/Engine/Export/LayoutExport.cs",
           "class": "LayoutExport",
           "method": "IsPicture"
         }

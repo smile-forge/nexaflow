@@ -8,6 +8,7 @@ using Nexaflow.Features.Rtf.ViewModels;
 using Nexaflow.Search;
 using Nexaflow.Visuals.Text.Markdown;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Features.Search;
 

@@ -16,6 +16,7 @@ using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Layout.Paged;
 using PageRange = Nexaflow.Markdown.Layout.Paged.PageRange;
+using Nexaflow.Markdown.Engine.Editing;
 
 namespace Nexaflow.Visuals.Text.Editing.Paged;
 

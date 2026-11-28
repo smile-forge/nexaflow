@@ -1,9 +1,11 @@
 using Nexaflow.Markdown.Latex;
+using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Markdown.Latex;
 
 /// <summary>Pasted text made the formula it is meant to be: what said "this is maths" taken off, the lines folded into one.</summary>
 [TestClass]
+[CoversNode("latex-smart-paste")]
 public class LatexPasteTests
 {
     [TestMethod]

@@ -8,7 +8,7 @@
              xmlns:loc="clr-namespace:Nexaflow.Visuals.Common.Localization;assembly=Nexaflow.Visuals.Common"
              AutomationProperties.AutomationId="MarkdownView"
              Background="{StaticResource BgBrush}"
-             xmlns:engine="clr-namespace:Nexaflow.Visuals.Text.Markdown;assembly=Nexaflow.Markdown">
+             xmlns:engine="clr-namespace:Nexaflow.Markdown.Engine;assembly=Nexaflow.Markdown">
 
     <UserControl.InputBindings>
         <KeyBinding Key="D0"       Modifiers="Control" Command="{Binding Zoom.ResetZoomCommand}"/>

@@ -14,6 +14,7 @@ using Nexaflow.Markdown.Typesetting.Tex.Fonts;
 using Nexaflow.Markdown.Typesetting.Tex.Rendering;
 
 using Nexaflow.Markdown.Layout;
+using Nexaflow.Markdown.Engine.Latex;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Latex.Typesetting;
 

@@ -13,6 +13,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Features.Email.ViewModels;
 

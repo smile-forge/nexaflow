@@ -23,6 +23,7 @@ using Nexaflow.Markdown.Prose;
 using Nexaflow.IO.Documents;
 using Nexaflow.Markdown.Layout.Printing;
 using System.Threading;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Features.Markdown.ViewModels;
 

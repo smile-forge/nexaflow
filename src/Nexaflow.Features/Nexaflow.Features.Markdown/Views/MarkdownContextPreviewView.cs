@@ -1,6 +1,7 @@
 
 using Nexaflow.Features.Markdown.ViewModels;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Visuals.Common.Viewing;
 using Nexaflow.Visuals.Text.Markdown;
 using System.Windows.Controls;

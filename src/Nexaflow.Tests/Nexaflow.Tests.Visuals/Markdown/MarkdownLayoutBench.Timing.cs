@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Windows.Input;
 
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Markdown;
 
@@ -81,7 +82,7 @@ public partial class MarkdownLayoutBench
     private static Dictionary<string, object> TimedCode(string code, bool barred)
     {
         var editor = new ContentEditor(new EditedDocument(code));
-        if (barred) editor.Marks.Add(new Nexaflow.Visuals.Text.Markdown.Code.ColourSwatchMarks("c-sharp"));
+        if (barred) editor.Marks.Add(new Nexaflow.Markdown.Engine.Code.ColourSwatchMarks("c-sharp"));
 
         var surface = new NexaTextSurface
         {

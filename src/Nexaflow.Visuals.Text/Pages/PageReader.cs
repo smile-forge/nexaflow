@@ -7,6 +7,7 @@ using Nexaflow.Markdown.Mermaid;
 using Nexaflow.IO.Common;
 using Nexaflow.Visuals.Text.Markdown;
 using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Visuals.Text.Pages;
 
