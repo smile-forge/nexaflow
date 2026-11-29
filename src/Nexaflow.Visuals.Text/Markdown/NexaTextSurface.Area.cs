@@ -196,7 +196,7 @@ public sealed partial class NexaTextSurface
         private LayoutStyle Palette { get; set; }
 
         /// <summary>What is laid out. Always something: a builder always makes a layout.</summary>
-        public Laid Laid => _engine.Laid;
+        public Laid Laid => _engine.Frame.Laid;
 
         /// <summary>
         /// Nothing of its own to automation: the surface is the document a screen reader reads, and it puts the links of what this draws
@@ -588,7 +588,7 @@ public sealed partial class NexaTextSurface
         {
             var pixelsPerDip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
             // Through the engine's own runner, so a language that falls over costs the picture its drawing rather than the window.
-            var laid = _engine.LaidOut(State with { Selected = null, Raw = null }, readOnly: true);
+            var laid = _engine.Frame.LaidOut(State with { Selected = null, Raw = null }, readOnly: true);
             var size = new Size(Math.Max(1, Math.Ceiling(laid.Size.Width * Scale)), Math.Max(1, Math.Ceiling(laid.Size.Height * Scale)));
 
             var drawing = new DrawingVisual();
@@ -631,7 +631,7 @@ public sealed partial class NexaTextSurface
 
             // While something is being carried, what is on screen is what it would become, so that is what has
             // to fit — otherwise the preview is clipped at the settled content's width.
-            var size = _engine.Preview?.Laid.Size ?? Laid.Size;
+            var size = _engine.Frame.Preview?.Laid.Size ?? Laid.Size;
             var (wide, tall) = (Math.Ceiling(size.Width * Scale), Math.Ceiling(size.Height * Scale));
 
             // Content that scrolls itself is as large as its view, which it draws the part of the page under: as large as it is given.
@@ -667,11 +667,11 @@ public sealed partial class NexaTextSurface
             Slide(_paintedFrom);
             var by = ViewShift;
 
-            if (_engine.Preview is { } preview) PaintPreview(dc, preview.Laid, by);
+            if (_engine.Frame.Preview is { } preview) PaintPreview(dc, preview.Laid, by);
             else PaintContent(dc, by);
 
             // Over everything, the buttons in the corner of the block the pointer is over.
-            if (_engine.Corner is { } corner)
+            if (_engine.Frame.Corner is { } corner)
             {
                 if (!_onCorner) dc.PushOpacity(Faint);
                 WpfPainter.Paint(dc, corner.Root, Palette.Text.Brush(), by: by);
@@ -705,7 +705,7 @@ public sealed partial class NexaTextSurface
             // What of content a binding supplied is picked out stands for no source, so it is washed piece by piece —
             // over the shape it stands in where it has one, as a range of source is (see RangeRegions). A box is right
             // for a box, and wrong for an arrow: the box round a diagonal one is mostly not the arrow.
-            foreach (var picked in _engine.PickedWhole)
+            foreach (var picked in _engine.Frame.PickedWhole)
             {
                 if (picked.OnPage(by) is WpfShape standing) dc.DrawGeometry(_wash, null, standing.Geometry);
                 else if (picked.Ink() is { IsEmpty: false } ink) dc.DrawRectangle(_wash, null, Rect.Inflate(LayoutRect.Offset(ink, by).ToWpf(), WashPad, WashPad));
@@ -717,13 +717,13 @@ public sealed partial class NexaTextSurface
             PaintMarks(dc, laid, state, by);
 
             // What a carry would go into, outlined on the content as it stands: the drop is chosen against what is on screen.
-            if (_engine.Marking is { } marked)
+            if (_engine.Frame.Marking is { } marked)
                 dc.DrawRectangle(null, new Pen(Palette.Accent.Brush(), MarkThickness), Rect.Inflate(LayoutRect.Offset(marked, by).ToWpf(), MarkThickness, MarkThickness));
 
-            if (!_engine.ShowsCaret || !_caretVisible) return;
+            if (!_engine.Frame.ShowsCaret || !_caretVisible) return;
 
             // Where the engine says the carets stand: where something carried would land, and a caret on every line of a block of columns.
-            foreach (var caret in _engine.CaretsShown()) DrawCaret(dc, caret.X + by.X, caret.Y + by.Y, caret.Height);
+            foreach (var caret in _engine.Frame.CaretsShown()) DrawCaret(dc, caret.X + by.X, caret.Y + by.Y, caret.Height);
         }
 
         /// <summary>The theme token the line the caret is on is washed in.</summary>
@@ -751,10 +751,10 @@ public sealed partial class NexaTextSurface
         /// </summary>
         private void PaintMarks(DrawingContext dc, Laid laid, EditState state, LayoutVector by)
         {
-            if (_engine.NearScreen(_painted) is not { } near) return;
+            if (_engine.Frame.NearScreen(_painted) is not { } near) return;
 
             var caretLine = HighlightsCaretLine && !state.HasSelection;
-            var marks = _engine.MarksNear(near);
+            var marks = _engine.Frame.MarksNear(near);
             if ((marks is null || marks.Count == 0) && !caretLine) return;
 
             // A wash across the page runs from its left edge on screen to past the end of its longest line, however far it has slid.
@@ -762,7 +762,7 @@ public sealed partial class NexaTextSurface
             var inks = new Dictionary<string, Brush>(StringComparer.Ordinal);
 
             if (caretLine)
-                foreach (var (top, tall) in _engine.RowsOfLines(state.Caret, state.Caret, near))
+                foreach (var (top, tall) in _engine.Frame.RowsOfLines(state.Caret, state.Caret, near))
                     dc.DrawRectangle(Ink(inks, CaretLineToken, Palette.TextMuted), null, new Rect(0, top + by.Y, width, tall));
 
             if (marks is null || marks.Count == 0) return;
@@ -796,7 +796,7 @@ public sealed partial class NexaTextSurface
 
                     case ContentMarkKind.LineWash or ContentMarkKind.Veil:
                         var ground = Ink(inks, mark.Token, Palette.TextMuted);
-                        foreach (var (top, tall) in _engine.RowsOfLines(mark.Start, mark.End, near))
+                        foreach (var (top, tall) in _engine.Frame.RowsOfLines(mark.Start, mark.End, near))
                             dc.DrawRectangle(ground, null, new Rect(0, top + by.Y, width, tall));
                         break;
                 }
@@ -852,7 +852,7 @@ public sealed partial class NexaTextSurface
         /// </summary>
         private void Waves(DrawingContext dc, LayoutVector by)
         {
-            foreach (var wave in _engine.WavesNear(_painted))
+            foreach (var wave in _engine.Frame.WavesNear(_painted))
                 dc.DrawGeometry(null, wave.Severity == LayoutSeverity.Error ? ErrorWave : WarningWave,
                                 Squiggle.Under(wave.Runs.Select(run => LayoutRect.Offset(run, by).ToWpf())));
         }
@@ -902,7 +902,7 @@ public sealed partial class NexaTextSurface
 
             // Over the top rather than instead of: painting all of it and then the carried part again is what
             // keeps this to two calls, and the second colour is the one that shows.
-            foreach (var piece in _engine.PiecesCarried())
+            foreach (var piece in _engine.Frame.PiecesCarried())
                 WpfPainter.PaintOne(dc, piece, Palette.Accent.Brush(), by);
         }
 

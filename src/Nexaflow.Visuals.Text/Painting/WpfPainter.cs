@@ -166,7 +166,7 @@ public static class WpfPainter
         // it holds stands where it does, so none of it is near either, however much it holds.
         var box = piece.Box.IsEmpty ? Rect.Empty : Rect.Offset(piece.Box.ToWpf(), offset);
 
-        if (piece is { At: 0, Within: not null } && near is { } around && !box.IsEmpty && !around.IntersectsWith(box))
+        if (piece.IsMountRoot && near is { } around && !box.IsEmpty && !around.IntersectsWith(box))
         {
             for (var at = 0; at < pushed; at++) dc.Pop();
             return;
