@@ -677,7 +677,7 @@ public sealed partial class ContentEngine
     /// is the engine's to work out. Words as the reader means them are put into the language's own syntax before any is written.
     /// </para>
     /// </summary>
-    public bool Used(LayoutPoint at, Func<ContentEdit, ContentChange?> made)
+    internal bool Used(LayoutPoint at, Func<ContentEdit, ContentChange?> made)
     {
         var edit = Walked(EditKind.Choosing, string.Empty, Landing, _laid.Root.PieceAt(at));
 

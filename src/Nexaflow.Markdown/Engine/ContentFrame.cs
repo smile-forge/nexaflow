@@ -37,6 +37,9 @@ public sealed class ContentFrame
     /// <summary>The buttons in the corner of the block the pointer is over, or null where there are none.</summary>
     public Laid? Corner => _engine.Corner;
 
+    /// <summary>Whether the pointer is on the corner's buttons: drawn whole while it is, and faint otherwise.</summary>
+    public bool PointerOnCorner => _engine.PointerOnCorner;
+
     /// <summary>What of content a binding supplied is picked out, piece by piece — it stands for no source, so it is washed as it is drawn.</summary>
     public IReadOnlyList<LayoutPiece> PickedWhole => _engine.PickedWhole;
 

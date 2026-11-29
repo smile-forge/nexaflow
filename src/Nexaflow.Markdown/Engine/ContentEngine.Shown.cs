@@ -201,7 +201,7 @@ public sealed partial class ContentEngine
     /// over what can be written in and an arrow elsewhere — and what the piece there says while it is pointed at: the tip its builder put in the
     /// tree for it, or for what it is drawn in, else all of its words, where they are set cut short to fit. Read off the layout alone.
     /// </summary>
-    public (PointerShape Shape, string? Tip) PointedAt(LayoutPoint at)
+    internal (PointerShape Shape, string? Tip) PointedAt(LayoutPoint at)
     {
         var piece = _laid.Root.PieceAt(at);
         var tip = Says(piece);
@@ -225,7 +225,7 @@ public sealed partial class ContentEngine
     }
 
     /// <summary>Whether <paramref name="at"/> is over the buttons in the corner of the block the pointer is over.</summary>
-    public bool OnCorner(LayoutPoint at) => Corner?.Root.Bounds.Contains(at) == true;
+    internal bool OnCorner(LayoutPoint at) => Corner?.Root.Bounds.Contains(at) == true;
 
     /// <summary>
     /// Whether the caret belongs in this content at all. Asked of the tree rather than declared, since a piece naming a stretch of source is one
@@ -240,7 +240,7 @@ public sealed partial class ContentEngine
     /// The pieces that answer to a gesture and are covered by what is picked out — empty where nothing is, which is what makes "for one item"
     /// and "for a selection of them" the same question asked twice.
     /// </summary>
-    public IReadOnlyList<LayoutPiece> ActsSelected() =>
+    internal IReadOnlyList<LayoutPiece> ActsSelected() =>
         [.. _laid.Root.SelfAndDescendants().Where(piece => piece.Acts is not null && piece.Sits() is { Length: > 0 } sits && Covers(sits.Start))];
 }
 

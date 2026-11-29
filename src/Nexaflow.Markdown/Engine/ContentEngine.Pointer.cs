@@ -66,10 +66,10 @@ public sealed partial class ContentEngine
     private ILayoutActions? _answers;
 
     /// <summary>Whether the host answered the gesture, which is the end of it.</summary>
-    public bool Answered(LayoutAct act) => _answers?.Invoke(act) == true;
+    internal bool Answered(LayoutAct act) => _answers?.Invoke(act) == true;
 
     /// <summary>What the host offers where a gesture landed, beside what the content itself offers.</summary>
-    public IReadOnlyList<LayoutIntent> Hosted(LayoutAct act) => _answers?.Menu(act) ?? [];
+    internal IReadOnlyList<LayoutIntent> Hosted(LayoutAct act) => _answers?.Menu(act) ?? [];
 
     /// <summary>Brings <paramref name="at"/> onto the page: whatever shows the content scrolls to it, and the page is not held still meanwhile.</summary>
     private void Reveal(LayoutRect at)
@@ -109,8 +109,9 @@ public sealed partial class ContentEngine
             return true;
 
             case ContentHover hover:
-            Hover(hover.At);
-            return true;
+                Hover(hover.At);
+                PointerOver(hover.At);
+                return true;
 
             case ContentSlide slide:
                 return Slide(slide.At, slide.By);
@@ -118,6 +119,47 @@ public sealed partial class ContentEngine
             default:
                 return false;
         }
+    }
+
+    /// <summary>What the pointer over the content shows now (<see cref="ContentChanged.Pointer"/>).</summary>
+    public ContentPointer Pointer => _pointerShows;
+
+    private ContentPointer _pointerShows = new(PointerShape.Arrow, null);
+
+    /// <summary>Whether the pointer is on the buttons in the corner of the block it is over, which are drawn faint until it is.</summary>
+    internal bool PointerOnCorner { get; private set; }
+
+    /// <summary>
+    /// The pointer at <paramref name="at"/>, or off the content where that is null: asked once of what is there, and told only where it comes to
+    /// something else — another shape or another tip (<see cref="ContentChanged.Pointer"/>), or onto or off the corner's buttons, which is drawn
+    /// again — so a pointer moving over the one piece costs nothing told and nothing painted.
+    /// </summary>
+    private void PointerOver(LayoutPoint? at)
+    {
+        var (shows, onCorner) = at is { } where ? (PointerAt(where), OnCorner(where)) : (new ContentPointer(PointerShape.Arrow, null), false);
+
+        if (onCorner != PointerOnCorner)
+        {
+            PointerOnCorner = onCorner;
+            Tell(ContentChanged.Drawn);
+        }
+
+        if (shows == _pointerShows) return;
+
+        _pointerShows = shows;
+        Tell(new ContentChanges(ContentChanged.Pointer) { Pointer = shows });
+    }
+
+    /// <summary>
+    /// What the pointer at <paramref name="at"/> shows: a hand over a piece that answers to a press, saying what it leads to; otherwise what is
+    /// there says (<see cref="PointedAt"/>).
+    /// </summary>
+    private ContentPointer PointerAt(LayoutPoint at)
+    {
+        if (Offered(at, LayoutGesture.Click) is { } act) return new ContentPointer(PointerShape.Hand, act.Intent.Tip ?? act.Intent.Target);
+
+        var (shape, tip) = PointedAt(at);
+        return new ContentPointer(shape, tip);
     }
 
     // ── A press ─────────────────────────────────────────────────────────────
@@ -594,7 +636,7 @@ _preview = carried is { } laid && _marked is null ? LaidOut(new EditState(laid.S
     /// What the piece under a point means by <paramref name="gesture"/>: the innermost one that means anything by it, or null
     /// where none does. The corner's buttons stand over the content, so they answer first — each for the block it is the corner of.
     /// </summary>
-    public LayoutAct? Offered(LayoutPoint at, LayoutGesture gesture)
+    internal LayoutAct? Offered(LayoutPoint at, LayoutGesture gesture)
     {
         if (_corner is { } corner && _over is { } block && Answering(corner, at, gesture) is var (button, _)
             && _cornerOffers.TryGetValue(button.At, out var offer))

@@ -49,7 +49,13 @@ public enum ContentChanged
 
     /// <summary>What is laid of a long document moved under the view, by <see cref="ContentChanges.Shift"/>.</summary>
     Shifted = 1 << 12,
+
+    /// <summary>What the pointer over the content shows is different — its shape, or what the piece under it says: <see cref="ContentChanges.Pointer"/>.</summary>
+    Pointer = 1 << 13,
 }
+
+/// <summary>What the pointer over content shows: its shape, and what the piece under it says while it rests there — null where it says nothing.</summary>
+public readonly record struct ContentPointer(PointerShape Shape, string? Tip);
 
 /// <summary>
 /// One telling of what changed about content as it is shown — <see cref="What"/>, and what goes with the parts that carry something. Always
@@ -68,6 +74,9 @@ public readonly record struct ContentChanges(ContentChanged What)
 
     /// <summary>With <see cref="ContentChanged.Shifted"/>: how far what is laid moved down under the view, in the content's own units.</summary>
     public double Shift { get; init; }
+
+    /// <summary>With <see cref="ContentChanged.Pointer"/>: what the pointer over the content shows now.</summary>
+    public ContentPointer Pointer { get; init; }
 
     /// <summary>Whether any of <paramref name="parts"/> changed.</summary>
     public bool Has(ContentChanged parts) => (What & parts) != 0;

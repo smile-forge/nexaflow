@@ -114,7 +114,7 @@ public sealed partial class ContentEngine
     /// from the piece under the point to its part and that part's root, that language's <see cref="IContentLanguage.Ribbon"/> asked,
     /// and beside it the clipboard's ways it allows.
     /// </summary>
-    public IReadOnlyList<MiniRibbonControl> Asked(LayoutPoint at)
+    internal IReadOnlyList<MiniRibbonControl> Asked(LayoutPoint at)
     {
         var edit = Walked(EditKind.Choosing, string.Empty, Landing, _laid.Root.PieceAt(at));
         if (edit.Part is null || ContentLanguages.WrittenIn(edit.Root) is not { } language) return [];

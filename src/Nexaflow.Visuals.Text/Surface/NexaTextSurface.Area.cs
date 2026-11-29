@@ -59,9 +59,6 @@ public sealed partial class NexaTextSurface
         /// <summary>Whether a press is held, so a move far enough from it is a drag.</summary>
         private bool _pressing;
 
-        /// <summary>Whether the pointer is on the corner's buttons, which are faint until it is.</summary>
-        private bool _onCorner;
-
         /// <summary>How faint the corner is until the pointer is on it.</summary>
         private const double Faint = 0.55;
         /// <summary>Draws for <paramref name="owner"/>, whose engine holds the content, its layout and the state of writing it.</summary>
@@ -110,7 +107,8 @@ public sealed partial class NexaTextSurface
 
         /// <summary>
         /// What the engine says changed, shown: measured again where it was laid again, the caret's blinking started or stopped, what was painted
-        /// slid under a moved view, a stretch brought onto the screen of whatever holds this, and painted again where anything drawn is different.
+        /// slid under a moved view, a stretch brought onto the screen of whatever holds this, the pointer's shape and tip where it comes onto
+        /// something else, and painted again where anything drawn is different.
         /// </summary>
         private void OnChanged(object? sender, ContentChanges changes)
         {
@@ -118,10 +116,19 @@ public sealed partial class NexaTextSurface
             if (changes.Has(ContentChanged.CaretTaken)) OnCaretTaken();
             if (changes.Has(ContentChanged.View)) OnViewMoved();
             if (changes.Has(ContentChanged.Bring)) OnBringing(changes.Bring);
+            if (changes.Has(ContentChanged.Pointer)) OnPointer(changes.Pointer);
 
             // Never blinked out mid-keystroke.
             if (changes.Has(ContentChanged.Typed)) HoldCaretVisible();
             if (changes.Has(ContentChanged.Drawn | ContentChanged.Marks)) InvalidateVisual();
+        }
+
+        /// <summary>The pointer came onto something else: the shape the engine says, and what it says beside it once it has rested there.</summary>
+        private void OnPointer(ContentPointer pointer)
+        {
+            Cursor = WpfInput.Pointer(pointer.Shape);
+            ForceCursor = true;
+            Tip(pointer.Tip);
         }
 
         private void OnLaid()
@@ -334,24 +341,6 @@ public sealed partial class NexaTextSurface
             return true;
         }
 
-        /// <summary>
-        /// What the pointer is over <paramref name="at"/>: a hand over a piece that answers to a press, saying what it leads to; otherwise what
-        /// the engine says is there, and whatever that piece says while it is pointed at (<see cref="ContentEngine.PointedAt"/>).
-        /// </summary>
-        private Cursor Pointing(LayoutPoint at)
-        {
-            if (Offered(at, LayoutGesture.Click) is { } act)
-            {
-                Tip(act.Intent.Tip ?? act.Intent.Target);
-                return Cursors.Hand;
-            }
-
-            var (shape, tip) = _engine.PointedAt(at);
-            Tip(tip);
-
-            return WpfInput.Pointer(shape);
-        }
-
         /// <summary>What the piece under the pointer says while it is pointed at (<see cref="Tip"/>); null where it says nothing.</summary>
         public string? Saying { get; private set; }
 
@@ -403,11 +392,12 @@ public sealed partial class NexaTextSurface
         private DispatcherTimer? _resting;
         private ToolTip? _tip;
 
-        /// <summary>What the pointer is over a point on this content: a bar only where something can be written in.</summary>
-        public Cursor? PointerCursor(Point pointInElement) => Pointing(Unscaled(pointInElement));
-
-        /// <summary>The pieces that answer to a gesture and are covered by what is picked out (<see cref="ContentEngine.ActsSelected"/>).</summary>
-        private IReadOnlyList<LayoutPiece> Selected() => _engine.ActsSelected();
+        /// <summary>What the pointer is over a point on this content: the shape the engine says, once it is told the pointer is there.</summary>
+        public Cursor? PointerCursor(Point pointInElement)
+        {
+            _engine.Input(new ContentHover(Unscaled(pointInElement)));
+            return WpfInput.Pointer(_engine.Pointer.Shape);
+        }
 
         /// <summary>The pointer moved while pressed.</summary>
         public void ExtendPointerSelect(Point pointInElement)
@@ -497,21 +487,6 @@ public sealed partial class NexaTextSurface
             return IntPtr.Zero;
         }
 
-        /// <summary>What the piece under a point means by <paramref name="gesture"/>, or null where nothing there means anything by it.</summary>
-        private LayoutAct? Offered(LayoutPoint at, LayoutGesture gesture) => _engine.Offered(at, gesture);
-
-        /// <summary>Whether the host answered the gesture, which is the end of it.</summary>
-        private bool Answered(LayoutAct act) => _engine.Answered(act);
-
-        /// <summary>What the host offers where a gesture landed, beside what the content itself offers.</summary>
-        private IReadOnlyList<LayoutIntent> Hosted(LayoutAct act) => _engine.Hosted(act);
-
-        /// <summary>What the language drawn at a point on the content offers there — see <see cref="ContentEngine.Asked"/>.</summary>
-        private IReadOnlyList<MiniRibbonControl> Asked(LayoutPoint at) => _engine.Asked(at);
-
-        /// <summary>Uses a control of the ribbon opened at a point, its callback run against the content as it stands — see <see cref="ContentEngine.Used"/>.</summary>
-        private bool Use(LayoutPoint at, Func<ContentEdit, ContentChange?> made) => _engine.Used(at, made);
-
         // Hosted in a plain panel (the read-only markdown view), the element does get its own mouse events.
         protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
         {
@@ -543,17 +518,8 @@ public sealed partial class NexaTextSurface
         {
             base.OnMouseMove(e);
 
-            // The pointer says what can be done where it is: a bar over what can be written in, an arrow over a wedge of a
-            // pie, a barcode, a staff line — drawing nobody types into.
-            Cursor = Pointing(Unscaled(e.GetPosition(this)));
-            ForceCursor = true;
-
-            var over = Unscaled(e.GetPosition(this));
-            _engine.Input(new ContentHover(over));
-
-            // The corner is faint until the pointer is on it, and whole once it is.
-            var onCorner = _engine.OnCorner(over);
-            if (onCorner != _onCorner) { _onCorner = onCorner; InvalidateVisual(); }
+            // Where the pointer is, told the engine — which says what it shows, and what is drawn differently, only where that changes.
+            _engine.Input(new ContentHover(Unscaled(e.GetPosition(this))));
 
             if (_pressing) ExtendPointerSelect(e.GetPosition(this));
         }
@@ -570,7 +536,6 @@ public sealed partial class NexaTextSurface
             base.OnMouseLeave(e);
             Tip(null);
 
-            _onCorner = false;
             _engine.Input(new ContentHover(null));
         }
 
@@ -667,9 +632,10 @@ public sealed partial class NexaTextSurface
             // Over everything, the buttons in the corner of the block the pointer is over.
             if (_engine.Frame.Corner is { } corner)
             {
-                if (!_onCorner) dc.PushOpacity(Faint);
+                var faint = !_engine.Frame.PointerOnCorner;
+                if (faint) dc.PushOpacity(Faint);
                 WpfPainter.Paint(dc, corner.Root, Palette.Text.Brush(), by: by);
-                if (!_onCorner) dc.Pop();
+                if (faint) dc.Pop();
             }
 
             if (scaled) dc.Pop();
@@ -917,75 +883,8 @@ public sealed partial class NexaTextSurface
                 : new LayoutPoint((point.X / Scale) - by.X, (point.Y / Scale) - by.Y);
         }
 
-        /// <summary>
-        /// The mini ribbon a right-click opens where the pointer is: what the piece under it answers to, what the language drawn there
-        /// offers and the clipboard's ways it allows, and what the host adds — or, where the press landed inside a selection, only what
-        /// every chosen piece answers to, so a control appears when it means the same thing for all of them.
-        /// </summary>
-        public FrameworkElement? BuildRibbon(Point? at = null)
-        {
-            if (at is not { } pointer) return null;
-
-            var where = Unscaled(pointer);
-            var over = Selected();
-            var under = Offered(where, LayoutGesture.ContextMenu) ?? Offered(where, LayoutGesture.Click);
-
-            // A press outside what is picked out means the thing it landed on, which is what every editor does.
-            if (under is { } one && !over.Any(piece => piece.At == one.Piece.At)) over = [one.Piece];
-
-            // Over words that answer to nothing themselves, the ribbon is still about where the caret is: what the content
-            // and the host offer there.
-            if (over.Count == 0 && Laid.Root.PieceAt(where) is { Exists: true } there) over = [there];
-            if (over.Count == 0) return null;
-
-            var act = new LayoutAct(LayoutGesture.ContextMenu, under?.Intent ?? default, over[0],
-                                    over[0].Naming(), over[0].Naming().TreePart(), over, where);
-
-            var controls = Shared(over).Select(intent => Answering(intent, over, where))
-                .Concat(Asked(where))
-                .Concat(Hosted(act).Select(intent => Answering(intent, over, where)))
-                .DistinctBy(control => control.Id)
-                .ToList();
-
-            return controls.Count == 0 ? null : new DiagramRibbon(controls, made => Use(where, made));
-        }
-
-        /// <summary>What every one of <paramref name="over"/> offers, by verb, in the order the first of them says it.</summary>
-        private static List<LayoutIntent> Shared(IReadOnlyList<LayoutPiece> over)
-        {
-            var first = Offers(over[0]);
-            return [.. first.Where(offer => over.All(piece => Offers(piece).Any(other => other.Verb == offer.Verb)))];
-        }
-
-        /// <summary>Everything a piece says can be done to it: what a press on it means.</summary>
-        private static IEnumerable<LayoutIntent> Offers(LayoutPiece piece) =>
-            LayoutAnswers.Offer(piece.Acts?.Click) is { } press ? [press] : [];
-
-        /// <summary>
-        /// A button for what a piece answers to, or the host adds: pressed, it is told to each piece it was offered for, or — where no piece
-        /// offered it, because the host did — once, for where the ribbon was opened. Answered by whoever hosts the content, so it writes
-        /// nothing itself.
-        /// </summary>
-        private MiniRibbonButton Answering(LayoutIntent meant, IReadOnlyList<LayoutPiece> over, LayoutPoint where) =>
-            new(meant.Verb, RibbonMarks.Names(meant), _ =>
-            {
-                var told = false;
-
-                foreach (var piece in over)
-                    if (Offers(piece).FirstOrDefault(offer => offer.Verb == meant.Verb) is { Verb.Length: > 0 } theirs)
-                    {
-                        var part = piece.Naming();
-                        Answered(new LayoutAct(LayoutGesture.ContextMenu, theirs, piece, part, part.TreePart(), over, where));
-                        told = true;
-                    }
-
-                if (!told && over.Count > 0)
-                {
-                    var named = over[0].Naming();
-                    Answered(new LayoutAct(LayoutGesture.ContextMenu, meant, over[0], named, named.TreePart(), over, where));
-                }
-
-                return null;
-            }) { Shape = RibbonMarks.Marked(WpfMedium.OnThisThread, meant) };
+        /// <summary>The mini ribbon a right-click opens where the pointer is, as the engine builds it (<see cref="ContentEngine.RibbonAt"/>) — drawn here, and nothing more.</summary>
+        public FrameworkElement? BuildRibbon(Point? at = null) =>
+            at is { } pointer && _engine.RibbonAt(Unscaled(pointer)) is { } ribbon ? new DiagramRibbon(ribbon.Controls, ribbon.Use) : null;
     }
 }
