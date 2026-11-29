@@ -301,39 +301,23 @@ public sealed partial class ContentEngine : IContentEditorView
     // ── Shown as written ────────────────────────────────────────────────────
 
     /// <summary>
-    /// Whether the whole content is held shown as the characters written rather than what they draw — for when the drawing
-    /// itself is the trouble, a formula that will not set. Everything else about writing in it carries on as it was.
+    /// Holds the whole content shown as the characters written rather than what they draw, or lets go of it (<see cref="ShownAs.AsWritten"/>) —
+    /// for when the drawing itself is the trouble, a formula that will not set. Everything else about writing in it carries on as it was.
     /// </summary>
-    public bool HoldsWritten
+    private void HoldWritten(bool holds)
     {
-        get => _holdsWritten;
-        set
-        {
-            if (_holdsWritten == value) return;
+        if (_holdsWritten == holds) return;
 
-            _holdsWritten = value;
+        _holdsWritten = holds;
 
-            // Let go of only what this held open: a command being spelled is the writer's, and stays shown as they spell it.
-            Apply(value || this.State.Raw != Whole(this.State) ? this.State : this.State with { Raw = null }, notify: false);
-        }
+        // Let go of only what this held open: a command being spelled is the writer's, and stays shown as they spell it.
+        Apply(holds || this.State.Raw != Whole(this.State) ? this.State : this.State with { Raw = null }, notify: false);
     }
 
     /// <summary>
     /// Whether a line of the content shown too long for the room carries on in rows beneath (<see cref="LayoutHost.WrapsLines"/>): text
-    /// shown as typed, rather than laid as its language lays it. What was laid the other way is laid again.
+    /// shown as typed, rather than laid as its language lays it (<see cref="ShownAs.WrapsLines"/>).
     /// </summary>
-    public bool WrapsLines
-    {
-        get => _wrapsLines;
-        set
-        {
-            if (_wrapsLines == value) return;
-
-            _wrapsLines = value;
-            Forget();
-        }
-    }
-
     private bool _wrapsLines;
 
     /// <summary><paramref name="next"/>, held shown as written where the whole content is.</summary>
@@ -560,7 +544,7 @@ public sealed partial class ContentEngine : IContentEditorView
     }
 
     /// <summary>What is here now is where the next step starts from, whatever was written before it.</summary>
-    public void Begin()
+    private void Begin()
     {
         this.History.Break();
         _last = this.State;

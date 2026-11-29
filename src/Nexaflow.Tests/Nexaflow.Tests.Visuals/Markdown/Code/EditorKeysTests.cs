@@ -124,9 +124,9 @@ public class EditorKeysTests
 
     private static ContentEngine Typed(string text, int caret, string? language = ContentLanguages.AsTyped)
     {
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark) { WrapsLines = language is not null };
-        engine.Show(language, WpfStyles.Dark);
-        engine.Start(text);
+        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+        engine.EditedDocument = new EditedDocument(text);
+        engine.Show(new ShownAs(WpfStyles.Dark) { Language = language, WrapsLines = language is not null });
         engine.Fit(400);
         engine.Apply(engine.State.MoveCaretTo(caret), notify: false);
 

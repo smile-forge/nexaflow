@@ -49,9 +49,6 @@ public sealed partial class NexaTextSurface : IDropTarget, IPasteTarget
         return _engine.TakeFirstBlock();
     }
 
-    /// <summary>Reads and draws the content again, for a host that has changed the source underneath it.</summary>
-    public void Refresh() => _shown.Refresh();
-
     /// <summary>
     /// Writes <paramref name="change"/> as though the reader typed it here — more of their writing, joining the step it carries on
     /// from, the caret after it. What another view of the same document hands over: the raw half of a page beside this one. The page
@@ -147,4 +144,10 @@ public sealed partial class NexaTextSurface : IDropTarget, IPasteTarget
     }
 
     // ── The formula the caret is in ─────────────────────────────────────────
+
+    /// <summary>
+    /// Lays the document again, because something it reads and nothing watches has moved on — the data its bindings read
+    /// (<see cref="DataSource"/>) — so it draws what that now says.
+    /// </summary>
+    public void Refresh() => _engine.Refresh();
 }

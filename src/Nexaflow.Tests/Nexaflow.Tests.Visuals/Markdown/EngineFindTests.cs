@@ -84,8 +84,8 @@ public class EngineFindTests
     private static ContentEngine Laid(string text, string? language)
     {
         var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        engine.Show(language, WpfStyles.Dark);
-        engine.Start(text);
+        engine.EditedDocument = new EditedDocument(text);
+        engine.Show(new ShownAs(WpfStyles.Dark) { Language = language });
         engine.Fit(400);
 
         return engine;

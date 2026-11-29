@@ -15,7 +15,7 @@ public sealed partial class NexaTextSurface
     /// reads it with and the faces it is written in. The zoom, the theme and what is on screen have no say.
     /// </summary>
     public MarkdownPrint Printable(string title) =>
-        new(title, Document.ToString(), Paper, Asked, Named);
+        new(title, Document.ToString(), Paper, _asked, Named);
 
     /// <summary>What paper is printed in: white, in this surface's faces, at the size a document is read at.</summary>
     private LayoutStyle Paper =>

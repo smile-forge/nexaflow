@@ -8,6 +8,7 @@ using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Markdown.Editing;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Code;
 
@@ -91,8 +92,8 @@ public class LineSettingTests
     private static ContentEngine Laid(string text, LayoutStyle style)
     {
         var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        engine.Show(ContentLanguages.AsTyped, style);
-        engine.Start(text);
+        engine.EditedDocument = new EditedDocument(text);
+        engine.Show(new ShownAs(style) { Language = ContentLanguages.AsTyped });
         engine.Fit(400);
 
         return engine;

@@ -7,6 +7,7 @@ using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Markdown.Editing;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -143,8 +144,8 @@ public class SlidingBoxTests
     public void OnPaper_NothingSlides_AndTheLinesWrapInsideTheBox() => UiThread.Run(() =>
     {
         var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark) { Slides = false };
-        engine.Show(null, WpfStyles.Dark);
-        engine.Start(Document);
+        engine.EditedDocument = new EditedDocument(Document);
+        engine.Show(new ShownAs(WpfStyles.Dark));
         engine.Fit(Room);
 
         Assert.IsFalse(Slides(engine).Any(), "paper slides nothing");
@@ -156,8 +157,8 @@ public class SlidingBoxTests
     private static ContentEngine Written(string document)
     {
         var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        engine.Show(null, WpfStyles.Dark);
-        engine.Start(document);
+        engine.EditedDocument = new EditedDocument(document);
+        engine.Show(new ShownAs(WpfStyles.Dark));
         engine.Fit(Room);
 
         return engine;

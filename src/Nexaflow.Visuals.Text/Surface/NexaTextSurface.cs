@@ -128,7 +128,8 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
 
         _shown = new ShownArea(this, Drawn);
         _frame.Child = _shown;
-        Showing(string.Empty);
+        _asked = Asked();
+        Reshown();
 
         _down.ValueChanged += (_, args) =>
         {
@@ -358,7 +359,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     /// <summary>Whether it is only read. A read document can still be selected, searched and copied from.</summary>
     public static readonly DependencyProperty IsReadOnlyProperty = DependencyProperty.Register(
         nameof(IsReadOnly), typeof(bool), typeof(NexaTextSurface),
-        new PropertyMetadata(true, (surface, _) => ((NexaTextSurface)surface).Remake()));
+        new PropertyMetadata(true, (surface, _) => ((NexaTextSurface)surface).Reshown()));
 
     public bool IsReadOnly
     {
@@ -373,7 +374,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     /// </summary>
     public static readonly DependencyProperty WrittenInProperty = DependencyProperty.Register(
         nameof(WrittenIn), typeof(string), typeof(NexaTextSurface),
-        new PropertyMetadata(null, (surface, _) => ((NexaTextSurface)surface).Rewritten()));
+        new PropertyMetadata(null, (surface, _) => ((NexaTextSurface)surface).Reshown()));
 
     public string? WrittenIn
     {
@@ -390,7 +391,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     /// </summary>
     public static readonly DependencyProperty EditAsSourceProperty = DependencyProperty.Register(
         nameof(EditAsSource), typeof(bool), typeof(NexaTextSurface),
-        new PropertyMetadata(false, (surface, _) => ((NexaTextSurface)surface).HoldAsWritten()));
+        new PropertyMetadata(false, (surface, _) => ((NexaTextSurface)surface).Reshown()));
 
     public bool EditAsSource
     {
@@ -404,7 +405,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     /// </summary>
     public static readonly DependencyProperty WrapsLinesProperty = DependencyProperty.Register(
         nameof(WrapsLines), typeof(bool), typeof(NexaTextSurface),
-        new PropertyMetadata(false, (surface, _) => ((NexaTextSurface)surface).Wrapped()));
+        new PropertyMetadata(false, (surface, _) => ((NexaTextSurface)surface).Reshown()));
 
     public bool WrapsLines
     {
@@ -420,7 +421,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     /// </summary>
     public static readonly DependencyProperty PaletteProperty = DependencyProperty.Register(
         nameof(Palette), typeof(LayoutStyle), typeof(NexaTextSurface),
-        new PropertyMetadata(null, (surface, _) => ((NexaTextSurface)surface).Remake()));
+        new PropertyMetadata(null, (surface, _) => ((NexaTextSurface)surface).Reshown()));
 
     public LayoutStyle? Palette
     {
@@ -434,7 +435,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     /// </summary>
     public static readonly DependencyProperty BaseFontSizeProperty = DependencyProperty.Register(
         nameof(BaseFontSize), typeof(double), typeof(NexaTextSurface),
-        new PropertyMetadata(double.NaN, (surface, _) => ((NexaTextSurface)surface).Remake()));
+        new PropertyMetadata(double.NaN, (surface, _) => ((NexaTextSurface)surface).Reshown()));
 
     public double BaseFontSize
     {
@@ -488,7 +489,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     /// </summary>
     public static readonly DependencyProperty UnlimitedWidthProperty = DependencyProperty.Register(
         nameof(UnlimitedWidth), typeof(bool), typeof(NexaTextSurface),
-        new PropertyMetadata(false, (surface, _) => ((NexaTextSurface)surface).Remake()));
+        new PropertyMetadata(false, (surface, _) => ((NexaTextSurface)surface).Reshown()));
 
     public bool UnlimitedWidth
     {
@@ -525,7 +526,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     public ILayoutActions? Host
     {
         get => _host;
-        set { _host = value; _engine.Answers(value); }
+        set { _host = value; Reshown(); }
     }
 
     private ILayoutActions? _host;
@@ -585,7 +586,6 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     public void ResetDiagramViews()
     {
         _engine.CloseDiagrams();
-        _shown.Refresh();
     }
 
     // ── Showing it ──────────────────────────────────────────────────────────
@@ -604,71 +604,44 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
     {
         base.OnDpiChanged(oldDpi, newDpi);
-        Remake();
+        Reshown();
     }
 
-    /// <summary>What the host said about what the document holds, as the engine is told it.</summary>
-    private ContentInputs Asked => new(WpfPicture.Finding(MarkdownPictures.Found(_pictures, BaseDirectory)), _links, _data);
+    /// <summary>What the host says about what the document holds, as the engine is told it — said again each time the host says something new (<see cref="Hosted"/>).</summary>
+    private ContentInputs _asked;
 
-    /// <summary>Tells the engine what the host now says, and lays the document out again by it.</summary>
+    /// <summary>What the host says about what the document holds, as it now stands.</summary>
+    private ContentInputs Asked() => new(WpfPicture.Finding(MarkdownPictures.Found(_pictures, BaseDirectory)), _links, _data);
+
+    /// <summary>The host said something new about what the document holds: the engine is told, and lays it again by it.</summary>
     private void Hosted()
     {
         if (_shown is null) return;
 
-        _engine.Inputs = Asked;
-        _shown.Refresh();
-    }
-
-    /// <summary>After a different document is shown: nothing of the last one can be taken back, found or held open.</summary>
-    private void Settled()
-    {
-
-
-        _engine.CaretWhereReadingStarts();
-
-        HoldAsWritten();
-        _engine.Begin();
-
-        Stop();
-        Prompted();
+        _asked = Asked();
+        Reshown();
     }
 
     /// <summary>
-    /// Shows the document again over the same engine, keeping what is being written and where — for what it is drawn by and laid out for
-    /// and cannot change while it is: its colours, its size, whether it may be written in, and what the host said about what it holds.
+    /// Tells the engine how the content is shown now — what it is written in, drawn in, whether it may be written in, and what the host says and
+    /// answers — which works out itself what that comes to; and the element it is drawn on what it is drawn in.
     /// </summary>
-    private void Remake()
+    private void Reshown()
     {
         if (_shown is null) return;
 
-        var state = Editor.State;
-        var caret = _engine.HasCaret;
-
-        // What was laid in the old colours, at the old size or for the old reader is not set down again as it was.
-        _engine.Forget();
-
-        Showing(null);
-        Editor.Restore(state);
-
-        // Laid now rather than at the next layout pass, so what is asked of it in between — a selection, a search, the
-        // formula under the caret — has a tree to ask.
-        _shown.Refresh();
-        if (caret) Editor.TakeCaret(state.Caret);
-    }
-
-    /// <summary>Tells the engine what it shows and how, and the element it is drawn on what it is drawn in.</summary>
-    /// <param name="source">What to show, loaded in place of what the document holds — or null to show what it holds as it is.</param>
-    private void Showing(string? source)
-    {
         var style = Drawn;
-
         _drawnIn = style;
-        _engine.Inputs = Asked;
 
-        _engine.Show(Named, style);
-        _engine.Start(source);
-        _engine.Answers(Host);
-        _engine.IsReadOnly = IsReadOnly;
+        _engine.Show(new ShownAs(style)
+        {
+            Language = Named,
+            IsReadOnly = IsReadOnly,
+            WrapsLines = WrapsLines,
+            AsWritten = EditAsSource,
+            Actions = Host,
+            Inputs = _asked,
+        });
 
         _shown.Restyle(style);
         _shown.UnlimitedWidth = UnlimitedWidth;
@@ -677,6 +650,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
 
         Padded();
         Shows(_shown);
+        Prompted();
     }
 
     /// <summary>
@@ -722,31 +696,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
         _prompt.Visibility = !string.IsNullOrEmpty(Placeholder) && Document.Current.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    // ── What it is written in ───────────────────────────────────────────────
 
-    /// <summary>Reads the same text again as what it now is — a document, or content in one language.</summary>
-    private void Rewritten()
-    {
-        if (_shown is null) return;
-
-        Remake();
-        Settled();
-    }
-
-    /// <summary>Keeps the whole text shown as it was written while <see cref="EditAsSource"/> says so.</summary>
-    private void HoldAsWritten()
-    {
-        if (_shown is null) return;
-
-        _engine.HoldsWritten = EditAsSource;
-    }
-
-    /// <summary>Lays what is shown again with its lines wrapped, or kept whole, as <see cref="WrapsLines"/> now says.</summary>
-    private void Wrapped()
-    {
-        _engine.WrapsLines = WrapsLines;
-        Remake();
-    }
 
     protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => new NexaTextSurfaceAutomationPeer(this);
 

@@ -10,7 +10,6 @@ using Nexaflow.Visuals.Text.Editing;
 
 using Nexaflow.Visuals.Text.Fonts;
 using Nexaflow.Markdown.Layout.Maths;
-using Nexaflow.Markdown.Latex;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine.Latex;

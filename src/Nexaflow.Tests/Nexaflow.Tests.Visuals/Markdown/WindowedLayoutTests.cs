@@ -834,8 +834,8 @@ public class WindowedLayoutTests
     /// <summary><paramref name="engine"/> showing <paramref name="text"/> at the room, as an element showing it does.</summary>
     private static ContentEngine Shown(string text, string? named, ContentEngine engine)
     {
-        engine.Show(named, Style);
-        engine.Start(text);
+        engine.EditedDocument = new EditedDocument(text);
+        engine.Show(new ShownAs(Style) { Language = named });
         engine.Fit(Room);
 
         return engine;

@@ -133,10 +133,9 @@ public class EngineContractTests
         var told = new List<ContentChanges>();
         engine.Changed += (_, change) => told.Add(change);
 
-        engine.Show(null, style);
-        engine.Start(markdown);
+        engine.EditedDocument = new EditedDocument(markdown);
+        engine.Show(new ShownAs(style));
         home.Run();
-        engine.IsReadOnly = false;
         engine.View.Scrolls = scrolls;
 
         var room = engine.View.RoomOffered(400, unlimited: false);

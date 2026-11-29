@@ -98,6 +98,8 @@ public sealed partial class NexaTextSurface
         /// </summary>
         public void Restyle(LayoutStyle palette)
         {
+            if (Equals(Palette, palette)) return;
+
             Palette = palette;
             _wash = Wash(palette);
             _errorPen = _warningPen = _caretPen = null;
@@ -573,14 +575,6 @@ public sealed partial class NexaTextSurface
         }
 
         // ── Applying an edit ────────────────────────────────────────────────────
-
-        /// <summary>Lays the content out again, because something outside it changed.</summary>
-        public void Refresh()
-        {
-            _engine.Refresh();
-            InvalidateMeasure();
-            InvalidateVisual();
-        }
 
         /// <summary>A picture of the content at its shown size/density, with nothing drawn only for the writer: no caret, selection, hole, trouble squiggle or raw-typed text.</summary>
         /// <param name="ground">What it is drawn on, or null for nothing behind what the content draws.</param>

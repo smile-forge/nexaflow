@@ -7,6 +7,7 @@ using Nexaflow.Markdown.Layout.Lines;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Markdown.Editing;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Code;
 
@@ -63,8 +64,8 @@ public class CodeFoldTests
     private static ContentEngine Coded(string source)
     {
         var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        engine.Show("csharp", WpfStyles.Dark);
-        engine.Start(source);
+        engine.EditedDocument = new EditedDocument(source);
+        engine.Show(new ShownAs(WpfStyles.Dark) { Language = "csharp" });
 
         engine.Fit(480);
         for (var tries = 0; tries < 50 && engine.Foldable().Count == 0; tries++)

@@ -56,8 +56,7 @@ public sealed partial class NexaTextSurface
     /// </summary>
     private void Written(ContentSourceChange change)
     {
-        if (change.Kind == ContentChangeKind.Loaded) Settled();
-        else Prompted();
+        Prompted();
 
         RaiseEvent(new ContentSourceChangedEventArgs(SourceChangedEvent, change) { Source = this });
     }

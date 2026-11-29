@@ -15,7 +15,7 @@ public sealed partial class NexaTextSurface
     /// <summary>How many characters' advance apart tab stops stand in content laid line by line. Four, unless the host says otherwise.</summary>
     public static readonly DependencyProperty TabWidthProperty = DependencyProperty.Register(
         nameof(TabWidth), typeof(int), typeof(NexaTextSurface),
-        new PropertyMetadata(4, (surface, _) => ((NexaTextSurface)surface).Remake()), width => width is int value && value > 0);
+        new PropertyMetadata(4, (surface, _) => ((NexaTextSurface)surface).Reshown()), width => width is int value && value > 0);
 
     public int TabWidth
     {
@@ -26,7 +26,7 @@ public sealed partial class NexaTextSurface
     /// <summary>Whether the spaces, tabs and line ends of content laid line by line are drawn as faint marks.</summary>
     public static readonly DependencyProperty ShowsWhitespaceProperty = DependencyProperty.Register(
         nameof(ShowsWhitespace), typeof(bool), typeof(NexaTextSurface),
-        new PropertyMetadata(false, (surface, _) => ((NexaTextSurface)surface).Remake()));
+        new PropertyMetadata(false, (surface, _) => ((NexaTextSurface)surface).Reshown()));
 
     public bool ShowsWhitespace
     {

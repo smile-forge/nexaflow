@@ -195,9 +195,9 @@ public class SourceHalfTests
     {
         bool Offered(bool page)
         {
-            var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark) { WrapsLines = page };
-            engine.Show(ContentLanguages.AsTyped, Nexaflow.Visuals.Text.Painting.WpfStyles.Dark);
-            engine.Start("one\ntwo\n");
+            var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+            engine.EditedDocument = new EditedDocument("one\ntwo\n");
+            engine.Show(new ShownAs(WpfStyles.Dark) { Language = ContentLanguages.AsTyped, WrapsLines = page });
             engine.Fit(400);
 
             var box = engine.Where(engine.Blocked(1)!);

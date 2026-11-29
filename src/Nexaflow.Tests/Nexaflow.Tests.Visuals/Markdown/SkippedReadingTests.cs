@@ -147,8 +147,8 @@ public class SkippedReadingTests
     private static ContentEngine Opened(string text)
     {
         var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        engine.Show(NoGrammar, WpfStyles.Dark);
-        engine.Start(text);
+        engine.EditedDocument = new EditedDocument(text);
+        engine.Show(new ShownAs(WpfStyles.Dark) { Language = NoGrammar });
         engine.Fit(600);
         engine.OnScreen = new LayoutRect(0, 0, 600, 800);
         for (var pass = 0; pass < 5; pass++) engine.Relay();

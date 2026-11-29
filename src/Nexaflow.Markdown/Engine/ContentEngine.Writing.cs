@@ -56,46 +56,100 @@ public sealed partial class ContentEngine
         Tell(ContentChanged.Laid);
     }
 
-    /// <summary>Says what the content being written is written in, what it is drawn in, and whether anybody may write in it.</summary>
-    /// <param name="named">The language, or null for markdown.</param>
-    public void Show(string? named, LayoutStyle style)
+    /// <summary>How the content is shown, as whatever shows it last said (<see cref="Show"/>); null until it first says.</summary>
+    private ShownAs? _shownAs;
+
+    /// <summary>
+    /// Shows the content as <paramref name="shown"/> says, said whole every time by whatever shows it — and works out from what differs what
+    /// that comes to. The first time, the document held is taken up as it stands, with the caret where reading starts. Written in another
+    /// language, it is read again the same way, with nothing of the last reading to take back or find. Another look, another say in whether
+    /// it may be written in, lines wrapped or kept whole, or another word from the host about what it holds lays it again, keeping what is
+    /// being written and where. Shown as written or not, the stretch held open changes; and who answers its verbs changes nothing drawn.
+    /// </summary>
+    public void Show(ShownAs shown)
     {
-        _named = named;
-        _style = style;
+        var was = _shownAs;
+        if (shown == was) return;
+
+        _shownAs = shown;
+        _named = shown.Language;
+        _style = shown.Style;
+        _readOnly = shown.IsReadOnly;
+        _answers = shown.Actions;
+        _wrapsLines = shown.WrapsLines;
+        Heard(shown.Inputs);
+
+        if (was is null)
+        {
+            TakenUp();
+        }
+        else
+        {
+            var reread = was.Language != shown.Language;
+            if (reread || was.Style != shown.Style || was.IsReadOnly != shown.IsReadOnly || was.WrapsLines != shown.WrapsLines || was.Inputs != shown.Inputs)
+                Relaid();
+            if (reread) FreshStart();
+        }
+
+        HoldWritten(shown.AsWritten);
     }
 
+    /// <summary>How the content is shown, as whatever shows it last said; null until it first says (<see cref="Show"/>).</summary>
+    public ShownAs? ShownAs => _shownAs;
+
     /// <summary>Whether nobody may write in the content: what is read can still be picked out and copied.</summary>
-    public bool IsReadOnly
+    public bool IsReadOnly => _readOnly;
+
+    /// <summary>
+    /// Lays what is shown again, because something it reads and nothing watches has moved on — the data a binding in it reads — and says it
+    /// is to be drawn again. Nothing laid yet is laid by the first room it is given.
+    /// </summary>
+    public void Refresh()
     {
-        get => _readOnly;
-        set => _readOnly = value;
+        Forget();
+        if (_laidFor <= 0) return;
+
+        Relay();
+        Tell(ContentChanged.Drawn);
     }
 
     /// <summary>
-    /// Starts writing <paramref name="source"/>, with nothing laid for it yet. Where the document held already says exactly that, or
-    /// nothing is said — a control made again for new colours, showing what was being written — it is taken up as it is, with what can
-    /// be taken back, whether it was saved and where its caret stood; otherwise it is loaded in its place.
+    /// The document held taken up as it stands, the first time the content is shown — what can be taken back, whether it was saved, and where its
+    /// view stood in it where a page put the caret before anything showed it — and laid once something says how much room it has.
     /// </summary>
-    public void Start(string? source)
+    private void TakenUp()
     {
-    _shows = true;
-    var loads = source is not null && !this.EditedDocument.Current.HoldsExactly(source);
-    if (loads)
-    {
-        this.Taking(() =>
-        {
-            this.EditedDocument.Load(source!);
-            return true;
-        });
+        _shows = true;
+
+        // Whatever was laid before it was shown was laid for no look and no say in how lines wrap: none of it is set down again as it was.
+        Forget();
+
+        var (view, current) = (this.Editor, this.EditedDocument.Current);
+        if (!ReferenceEquals(view.State.Document, current)) view.Stood(new EditState(current, current.Length));
+        _at = null;
+
+        FreshStart();
     }
 
-    // A document taken up as it is keeps where its view stood in it — where a page put the caret before anything showed it, or where it stood
-    // before this was made again; what is loaded here starts with the caret at its end, where the first thing written goes.
-    var (view, current) = (this.Editor, this.EditedDocument.Current);
-    if (loads || !ReferenceEquals(view.State.Document, current)) view.Stood(new EditState(current, current.Length));
-    _at = null;
+    /// <summary>
+    /// The content read as it now stands, from the start: a document taken up or loaded, or the same one read as another language — the caret where
+    /// reading starts, and nothing of what came before to take back or find.
+    /// </summary>
+    private void FreshStart()
+    {
+        CaretWhereReadingStarts();
+        Begin();
+        StopFinding();
+    }
 
-    Begin();
+    /// <summary>
+    /// The content laid again for how it is now shown, keeping what is being written and where — once something has said how much room it has;
+    /// before that, the first room it is given lays it.
+    /// </summary>
+    private void Relaid()
+    {
+        Refresh();
+        if (_laidFor > 0 && HasCaret) TakeCaret(this.State.Caret);
     }
 
     /// <summary>
@@ -125,12 +179,7 @@ public sealed partial class ContentEngine
         Relay();
     }
 
-    /// <summary>Lays the content out again, because something the source does not say has changed.</summary>
-    public void Refresh()
-    {
-        Forget();
-        Relay();
-    }
+
 
     /// <summary>Lays it out again from the state as it now stands.</summary>
     internal void Relay()

@@ -14,6 +14,7 @@ using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
+using Nexaflow.Markdown.Editing;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Prose;
 
@@ -206,8 +207,8 @@ public class RtfDrawingTests
 
         // Decoded by the medium as it is laid: the same reading laid again in other room draws the same picture, not one decoded afresh.
         var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        engine.Show(RtfParser.Language, WpfStyles.Light);
-        engine.Start(@"{\rtf1 before {\pict\pngblip\picwgoal480\pichgoal480 " + png + @"} after\par}");
+        engine.EditedDocument = new EditedDocument(@"{\rtf1 before {\pict\pngblip\picwgoal480\pichgoal480 " + png + @"} after\par}");
+        engine.Show(new ShownAs(WpfStyles.Light) { Language = RtfParser.Language });
         engine.Fit(480);
         var first = Drawn(engine.Laid);
         engine.Fit(300);

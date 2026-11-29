@@ -26,7 +26,7 @@ public sealed partial class ContentEngine
     private void Tell(ContentChanges changes) => Changed?.Invoke(this, changes);
 
     /// <summary>
-    /// Whether this shows content it keeps laid — started on a document (<see cref="Start"/>) — rather than laying something off screen once,
+    /// Whether this shows content it keeps laid — shown (<see cref="Show"/>) — rather than laying something off screen once,
     /// which nothing follows up.
     /// </summary>
     private bool _shows;

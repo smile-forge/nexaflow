@@ -124,7 +124,7 @@ public partial class PostItControl : System.Windows.Controls.UserControl, IDropT
         return url;
     }
 
-    /// <summary>Writes <paramref name="markdown"/> over the one bare <paramref name="url"/> in the note, and shows it again.</summary>
+    /// <summary>Writes <paramref name="markdown"/> over the one bare <paramref name="url"/> in the note, which the note's surface shows as it is written.</summary>
     private void Previewed(string url, string markdown)
     {
         var text = Vm.Content ?? string.Empty;
@@ -132,7 +132,6 @@ public partial class PostItControl : System.Windows.Controls.UserControl, IDropT
         if (at < 0) return;
 
         Vm.Document.Write(ContentChange.Write(at, url.Length, markdown));
-        Editor.Refresh();
     }
 
     /// <summary>Builds the markdown block(s) for dropped/pasted content: images are copied into this

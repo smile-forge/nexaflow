@@ -16,7 +16,7 @@ public sealed partial class ContentEngine
     /// document, text shown as a page, and anything only read, is read from its top — unless a page handed over its view of the document,
     /// whose caret stands where the page put it.
     /// </summary>
-    public void CaretWhereReadingStarts()
+    private void CaretWhereReadingStarts()
     {
         if (ViewHandedOver) return;
 
@@ -106,6 +106,9 @@ public sealed partial class ContentEngine
     private void RaiseSourceChanged(ContentSourceChange change)
     {
         if (change.Kind != ContentChangeKind.Written && _keyboard) ShowCaret();
+
+        // Another document altogether, once the content is shown: read from the start, as one first shown is.
+        if (change.Kind == ContentChangeKind.Loaded && _shownAs is not null) FreshStart();
 
         SourceChanged?.Invoke(this, change);
     }

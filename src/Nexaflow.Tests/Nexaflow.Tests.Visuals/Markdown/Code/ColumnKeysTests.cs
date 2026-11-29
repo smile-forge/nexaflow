@@ -80,8 +80,8 @@ public class ColumnKeysTests
     private static ContentEngine Typed(string text, int caret)
     {
         var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        engine.Show(ContentLanguages.AsTyped, WpfStyles.Dark);
-        engine.Start(text);
+        engine.EditedDocument = new EditedDocument(text);
+        engine.Show(new ShownAs(WpfStyles.Dark) { Language = ContentLanguages.AsTyped });
         engine.Fit(400);
         engine.Apply(engine.State.MoveCaretTo(caret), notify: false);
 
