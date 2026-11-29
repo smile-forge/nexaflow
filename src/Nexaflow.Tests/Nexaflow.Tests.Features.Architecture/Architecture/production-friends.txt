@@ -3,6 +3,5 @@
 Nexaflow.AiHost.Contracts -> Nexaflow.AiHost
 Nexaflow.AiHost.Contracts -> Nexaflow.AiHost.Client
 Nexaflow.Assistant -> Nexaflow.Host
-Nexaflow.Markdown -> Nexaflow.Visuals.Text
 Nexaflow.Session -> Nexaflow.Assistant
 Nexaflow.Session -> Nexaflow.Host

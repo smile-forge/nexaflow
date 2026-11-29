@@ -51,7 +51,6 @@
     references are read. So they are internal, seen by the builders and by the tests of the stages writing them.
   -->
   <ItemGroup>
-    <InternalsVisibleTo Include="Nexaflow.Visuals.Text" />
     <InternalsVisibleTo Include="Nexaflow.Tests.Markdown" />
     <!-- And the codes' encoders: their layouts, codeword tables and fields, which the tests that draw a symbol and read it
          back assert on. -->
