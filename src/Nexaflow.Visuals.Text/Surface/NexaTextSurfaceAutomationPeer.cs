@@ -142,7 +142,7 @@ internal sealed class NexaTextSurfaceAutomationPeer(NexaTextSurface owner) : Use
         protected override bool IsRequiredForFormCore() => false;
     }
 
-    internal NexaTextSurface Owner => owner;
+    internal NexaTextSurface TextSurface => owner;
 
     /// <inheritdoc/>
     public ITextRangeProvider DocumentRange => new SurfaceTextRange(this, 0, owner.Document.Current.Length);
@@ -275,7 +275,7 @@ internal sealed class SurfaceTextRange(NexaTextSurfaceAutomationPeer peer, int s
     private int _start = start;
     private int _end = end;
 
-    private ContentDocument Document => peer.Owner.Document.Current;
+    private ContentDocument Document => peer.TextSurface.Document.Current;
 
     /// <summary>Both ends kept inside the document as it now reads, and in order.</summary>
     private (int Start, int End) Ends
@@ -312,12 +312,12 @@ internal sealed class SurfaceTextRange(NexaTextSurfaceAutomationPeer peer, int s
     }
 
     public object GetAttributeValue(int attribute) =>
-        attribute == TextPattern.IsReadOnlyAttribute.Id ? peer.Owner.IsReadOnly : AutomationElementIdentifiers.NotSupported;
+        attribute == TextPattern.IsReadOnlyAttribute.Id ? peer.TextSurface.IsReadOnly : AutomationElementIdentifiers.NotSupported;
 
     public double[] GetBoundingRectangles()
     {
         var (from, to) = this.Ends;
-        var shown = peer.Owner;
+        var shown = peer.TextSurface;
         var rects = to > from ? shown.Root.RangeRects(from, to - from) : [shown.Root.CaretRect(from)];
         var bounds = new List<double>(rects.Count * 4);
 
@@ -373,7 +373,7 @@ internal sealed class SurfaceTextRange(NexaTextSurfaceAutomationPeer peer, int s
     public void Select()
     {
         var (from, to) = this.Ends;
-        peer.Owner.Editor.Select(from, to - from);
+        peer.TextSurface.Editor.Select(from, to - from);
     }
 
     public void AddToSelection() => throw new InvalidOperationException("Only one stretch is picked out at a time.");
@@ -381,7 +381,7 @@ internal sealed class SurfaceTextRange(NexaTextSurfaceAutomationPeer peer, int s
     public void RemoveFromSelection() => throw new InvalidOperationException("Only one stretch is picked out at a time.");
 
     public void ScrollIntoView(bool alignToTop) =>
-        peer.Owner.ScrollToLine(this.Document.LineOf(this.Ends.Start), alignToTop ? ShownPlace.Top : ShownPlace.Nearest);
+        peer.TextSurface.ScrollToLine(this.Document.LineOf(this.Ends.Start), alignToTop ? ShownPlace.Top : ShownPlace.Nearest);
 
     public IRawElementProviderSimple[] GetChildren() => [];
 

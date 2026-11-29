@@ -11,7 +11,6 @@ using Nexaflow.Markdown.Layout;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Visuals.Text.Fonts;
-using Nexaflow.Visuals.Text.Fonts;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;

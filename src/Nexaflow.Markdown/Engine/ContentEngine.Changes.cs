@@ -4,32 +4,22 @@ using System.Threading;
 namespace Nexaflow.Markdown.Engine;
 
 /// <summary>
-/// What the engine tells whatever shows its content, and where: on the thread it was made on, whatever thread found it out.
+/// What the engine tells whatever shows its content, and where: on the thread that shows it, whatever thread found it out.
 /// </summary>
 public sealed partial class ContentEngine
 {
     /// <summary>
     /// What changed about the content as it is shown — laid again, the caret moved or taken, the view moved, a place to bring onto a screen
-    /// — told to whatever shows it, always on the thread the engine was made on.
+    /// — told to whatever shows it, always on the thread that shows it.
     /// </summary>
     public event EventHandler<ContentChanges>? Changed;
 
     /// <summary>
-    /// The thread the engine lays out on, as it posts work: what a slower reading, a longer document or bound content says on a thread of its
-    /// own is followed up there, never in the middle of what runs there now. Null where nothing runs posted work — content read or laid off
-    /// screen — which is laid once and never again after the fact.
+    /// The thread whatever shows the content runs on, as its toolkit posts work there: what a slower reading, a longer document or bound
+    /// content says on a thread of its own is followed up there, never in the middle of what runs there now. Null for content read or laid
+    /// where nothing shows it, which is laid once and never again after the fact.
     /// </summary>
-    private readonly SynchronizationContext? _home = SynchronizationContext.Current;
-
-    /// <summary>
-    /// Where the engine's own follow-ups run: the thread whatever shows it is on, as that thread's host posts work there — said by the host,
-    /// which knows it. Unsaid, the thread the engine was made on, where that posts work at all.
-    /// </summary>
-    public SynchronizationContext? Home
-    {
-        get => _home;
-        init => _home = value;
-    }
+    private readonly SynchronizationContext? _home;
 
     private void Tell(ContentChanged what) => Changed?.Invoke(this, new ContentChanges(what));
 

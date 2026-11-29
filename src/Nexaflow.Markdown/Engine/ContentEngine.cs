@@ -18,6 +18,7 @@ using System.Runtime.CompilerServices;
 
 using Nexaflow.Markdown.Engine.Stages;
 using Nexaflow.Markdown.Engine.WordCloud.Stages;
+using System.Threading;
 
 namespace Nexaflow.Markdown.Engine;
 
@@ -45,11 +46,34 @@ namespace Nexaflow.Markdown.Engine;
 /// in a paragraph does not read the diagram under it again.
 /// </para>
 /// </summary>
-/// <param name="medium">What the content is shaped, measured, inked and pictured in — whatever shows it says, so nothing here names a toolkit.</param>
-/// <param name="style">The look content is laid out in until it is shown in another (<see cref="Show"/>), and what it is read in.</param>
-/// <param name="inputs">What the host says about the content it shows — see <see cref="Inputs"/>.</param>
-public sealed partial class ContentEngine(ILayoutMedium medium, LayoutStyle style, ContentInputs? inputs = null)
+public sealed partial class ContentEngine
 {
+    /// <summary>An engine for content something shows, made by whatever shows it.</summary>
+    /// <param name="medium">What the content is shaped, measured, inked and pictured in — whatever shows it says, so nothing here names a toolkit.</param>
+    /// <param name="style">The look content is laid out in until it is shown in another (<see cref="Show"/>), and what it is read in.</param>
+    /// <param name="uiThread">
+    /// The thread whatever shows the content runs on, as its toolkit posts work there: what a slower reading, a longer document or bound
+    /// content says on a thread of its own is followed up there, never in the middle of what runs there now.
+    /// </param>
+    /// <param name="inputs">What the host says about the content it shows — see <see cref="Inputs"/>.</param>
+    public ContentEngine(ILayoutMedium medium, LayoutStyle style, SynchronizationContext uiThread, ContentInputs? inputs = null)
+        : this(medium, style, inputs)
+    {
+        _home = uiThread ?? throw new ArgumentNullException(nameof(uiThread));
+    }
+
+    /// <summary>
+    /// An engine for content read or laid once where nothing shows it (<see cref="OffScreen"/>): with no thread to follow anything up on, what
+    /// a slower reading or a longer document says after the fact waits until it is asked for.
+    /// </summary>
+    internal ContentEngine(ILayoutMedium medium, LayoutStyle style, ContentInputs? inputs = null)
+    {
+        _medium = medium;
+        _style = style;
+        _inputs = inputs ?? ContentInputs.None;
+        _laid = Laid.Nothing(medium);
+        PaperStyle = style;
+    }
     /// <summary>What a piece of content read to: its language's tree, a block in that language.</summary>
     private sealed record Parsed(ContentLanguage Language, string Named, ContentDocument Document, ContentNode Tree);
 
@@ -86,7 +110,7 @@ public sealed partial class ContentEngine(ILayoutMedium medium, LayoutStyle styl
     /// </summary>
     private readonly DiagramViewState _sections = new();
 
-    private ContentInputs _inputs = inputs ?? ContentInputs.None;
+    private ContentInputs _inputs;
 
     /// <summary>
     /// <paramref name="state"/>'s source laid out at <paramref name="room"/>, written in the language called

@@ -103,7 +103,7 @@ public sealed partial class ContentEngine
     /// The look what is copied out of the content is laid out in, to be spelled for a clipboard: a white page's, whatever the content
     /// is shown in, so what is pasted reads on the page it lands on. The look the content was first laid out in, where nobody says.
     /// </summary>
-    public LayoutStyle PaperStyle { get; init; } = style;
+    public LayoutStyle PaperStyle { get; init; }
 
     /// <summary>
     /// What a copy of <paramref name="chosen"/> out of <paramref name="document"/> holds — of the whole document where nothing is

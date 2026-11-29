@@ -335,7 +335,8 @@ public class WindowedLayoutTests
     public void TheScreenMovingWithinAUnitLaidInPart_AsksForMore_AndOnceItIsLaidAsksNoMore()
     {
         var text = MarkdownLayoutBench.GeneratedCode(400 * 1024);
-        var engine = Shown(text, NoGrammar, EngineHome.Made(() => new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark), out var home));
+        var home = new EngineHome();
+        var engine = Shown(text, NoGrammar, new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark, home));
         engine.OnScreen = new LayoutRect(0, 0, Room, 400);
         for (var pass = 0; pass < 20; pass++) engine.Relay();
 
@@ -404,7 +405,8 @@ public class WindowedLayoutTests
     [CoversNode("windowed-reading")]
     public void TheReaderComingNearWhatIsNotLaid_AsksForMore_AndMoreIsLaid()
     {
-        var engine = Shown(Paragraphs(4000), null, EngineHome.Made(() => new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark), out var home));
+        var home = new EngineHome();
+        var engine = Shown(Paragraphs(4000), null, new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark, home));
         home.Drop();
 
         var laid = engine.Laid.Root.SelfAndDescendants().Count();

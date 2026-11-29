@@ -127,13 +127,15 @@ public class EngineContractTests
     {
         medium ??= new HeadlessMedium();
         var style = HeadlessStyle.Of(medium);
-        var engine = new ContentEngine(medium, style);
+        var home = new HeadlessHome();
+        var engine = new ContentEngine(medium, style, home);
 
         var told = new List<ContentChanges>();
         engine.Changed += (_, change) => told.Add(change);
 
         engine.Show(null, style);
         engine.Start(markdown);
+        home.Run();
         engine.IsReadOnly = false;
         engine.View.Scrolls = scrolls;
 

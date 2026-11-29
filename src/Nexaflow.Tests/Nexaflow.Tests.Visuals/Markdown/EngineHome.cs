@@ -15,23 +15,6 @@ internal sealed class EngineHome : SynchronizationContext
     private readonly ConcurrentQueue<(SendOrPostCallback Work, object? State)> _posted = new();
     private readonly SemaphoreSlim _arrived = new(0);
 
-    /// <summary>The engine <paramref name="make"/> makes, at home here.</summary>
-    public static ContentEngine Made(Func<ContentEngine> make, out EngineHome home)
-    {
-        var was = Current;
-        home = new EngineHome();
-        SetSynchronizationContext(home);
-
-        try
-        {
-            return make();
-        }
-        finally
-        {
-            SetSynchronizationContext(was);
-        }
-    }
-
     public override void Post(SendOrPostCallback d, object? state)
     {
         _posted.Enqueue((d, state));
