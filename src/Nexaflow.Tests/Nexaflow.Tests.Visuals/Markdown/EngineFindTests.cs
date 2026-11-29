@@ -24,18 +24,18 @@ public class EngineFindTests
     {
         var engine = Laid("# Title\n\nalpha beta\n\ngamma alpha\n", language: null);
 
-        engine.FindWord("alpha");
+        engine.Find.Word("alpha");
 
-        Assert.AreEqual(2, engine.Found.Count, "every place the word is written is found");
-        Assert.AreEqual(0, engine.FoundAt, "the first is the one looked at");
-        Assert.AreEqual("gamma alpha", engine.FoundPreview(1), "a place is quoted by the line it is on");
+        Assert.AreEqual(2, engine.Find.Found.Count, "every place the word is written is found");
+        Assert.AreEqual(0, engine.Find.At, "the first is the one looked at");
+        Assert.AreEqual("gamma alpha", engine.Find.Preview(1), "a place is quoted by the line it is on");
 
-        var marks = engine.FoundMarkPositions();
+        var marks = engine.Find.MarkPositions();
         Assert.AreEqual(2, marks.Count, "every place has its mark");
         Assert.IsTrue(marks[0] < marks[1] && marks.All(mark => mark is >= 0 and <= 1), "marks run down the page in order");
 
-        engine.StopFinding();
-        Assert.AreEqual(0, engine.Found.Count, "stopping forgets what was found");
+        engine.Find.Stop();
+        Assert.AreEqual(0, engine.Find.Found.Count, "stopping forgets what was found");
     });
 
     [TestMethod]
@@ -68,11 +68,11 @@ public class EngineFindTests
             if (told.Has(ContentChanged.Bring)) asked = told.Bring;
         };
 
-        Assert.IsTrue(engine.ShowPlace((engine.State.Document.OffsetOf(1), 4), choose: false), "the second line is there to show");
+        Assert.IsTrue(engine.Places.Go((engine.State.Document.OffsetOf(1), 4), choose: false), "the second line is there to show");
         Assert.IsNull(asked, "a place on the screen already is left where it stands");
 
         var far = engine.State.Document.OffsetOf(49);
-        Assert.IsTrue(engine.ShowPlace((far, 4)), "line fifty is there to show");
+        Assert.IsTrue(engine.Places.Go((far, 4)), "line fifty is there to show");
         Assert.IsNotNull(asked, "a place off the screen is asked of whatever holds the content");
         Assert.AreEqual(100, asked!.Value.Height, 0.001, "a place shorter than the screen is brought with the screen round it");
 

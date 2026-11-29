@@ -139,7 +139,7 @@ public sealed partial class ContentEngine
     {
         CaretWhereReadingStarts();
         Begin();
-        StopFinding();
+        _find?.Stop();
     }
 
     /// <summary>

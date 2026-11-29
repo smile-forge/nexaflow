@@ -744,7 +744,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     /// painted from the page's own tree, cut to where the block came out, so nothing is read again to make it.
     /// </summary>
     public System.Windows.Media.Imaging.BitmapSource? CapturePicture(ContentPart block, Brush? ground = null) =>
-        Pictured(_engine.Where(block).ToWpf(), _shown.Zoom, ground);
+        Pictured(_engine.Places.Where(block).ToWpf(), _shown.Zoom, ground);
 
     /// <summary>
     /// A picture of the whole document as it stands, no bigger than <paramref name="within"/> — for a host showing an

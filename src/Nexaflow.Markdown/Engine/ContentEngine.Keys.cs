@@ -234,7 +234,7 @@ public sealed partial class ContentEngine : IContentEditorView
     }
 
     /// <summary>Whether the content is laid line by line — code, or text shown as typed — where a block of columns can be picked out.</summary>
-    private bool Lined => Language(_named).Builder.IsSubclassOf(typeof(LinedBuilder));
+    internal bool Lined => Language(_named).Builder.IsSubclassOf(typeof(LinedBuilder));
 
     /// <summary>The block of columns picked out stretched a column across or a line up or down — begun at the caret, where none is picked out.</summary>
     private void ColumnStep(EditingKey key)

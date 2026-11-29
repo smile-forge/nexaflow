@@ -88,12 +88,12 @@ public class EngineContractTests
     {
         var (engine, _) = Shown(Document);
 
-        Assert.AreEqual(2, engine.FindWord("needle"), "both of them");
-        Assert.AreEqual(2, engine.Found.Count);
+        Assert.AreEqual(2, engine.Find.Word("needle"), "both of them");
+        Assert.AreEqual(2, engine.Find.Found.Count);
 
-        var first = engine.FoundAt;
-        Assert.IsTrue(engine.NextFound());
-        Assert.AreNotEqual(first, engine.FoundAt, "a step goes to the other one");
+        var first = engine.Find.At;
+        Assert.IsTrue(engine.Find.Next());
+        Assert.AreNotEqual(first, engine.Find.At, "a step goes to the other one");
     }
 
     [TestMethod]
