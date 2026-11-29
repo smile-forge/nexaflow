@@ -46,7 +46,10 @@ public sealed class ContentFrame
     /// <summary>Where the carets stand: where something carried would land, and one on every line of a block of columns.</summary>
     public IReadOnlyList<LayoutRect> CaretsShown() => _engine.CaretsShown();
 
-    /// <summary>The stretch of the source drawn near <paramref name="painted"/> — all of it where nothing says what is painted — or null where nothing is.</summary>
+    /// <summary>
+    /// The stretch of the source drawn near <paramref name="painted"/>, what marks and rows are asked about; null where nothing says what is
+    /// painted, or nothing laid stands near it yet.
+    /// </summary>
     public (int Start, int End)? NearScreen(LayoutRect? painted) => _engine.NearScreen(painted);
 
     /// <summary>The rows the lines from <paramref name="from"/> to <paramref name="to"/> stand in, near what is painted: where each starts and how tall it is.</summary>

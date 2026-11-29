@@ -180,6 +180,7 @@ jobs:
             'Nexaflow.Tests.Components'        = 'net10.0-windows'
             'Nexaflow.Tests.Initiatives'       = 'net10.0'
             'Nexaflow.Tests.Maths'             = 'net10.0'
+            'Nexaflow.Tests.EngineContract'    = 'net10.0'
             'Nexaflow.Tests.IO'                = 'net10.0-windows'
             'Nexaflow.Tests.Providers'         = 'net10.0-windows'
             'Nexaflow.Tests.AiHost'            = 'net10.0-windows'

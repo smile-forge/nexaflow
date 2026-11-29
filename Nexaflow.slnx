@@ -299,6 +299,9 @@
     <Project Path="src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Nexaflow.Tests.Markdown.csproj">
       <Platform Project="x64" />
     </Project>
+    <Project Path="src/Nexaflow.Tests/Nexaflow.Tests.EngineContract/Nexaflow.Tests.EngineContract.csproj">
+      <Platform Project="x64" />
+    </Project>
     <Project Path="src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Nexaflow.Tests.UIJourneys.csproj">
       <Platform Project="x64" />
     </Project>
