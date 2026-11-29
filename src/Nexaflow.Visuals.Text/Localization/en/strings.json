@@ -103,7 +103,6 @@
   "Text.Requirement.DocRef": "Doc Ref",
   "Text.Smiles.NoMolecule": "Nothing here is a molecule: no atom is written in it.",
   "Text.Latex.Undrawable": "This was read, and nothing here knows how to draw it.",
-  "Text.Latex.NotAFormula": "This is not a formula.",
   "Text.Mermaid.NothingDrawn": "Nothing written here is something a {0} draws, so it is shown as it is written.",
   "Text.Mermaid.NothingDrawnUnnamed": "Nothing written here is something a diagram draws, so it is shown as it is written.",
   "Text.Plot.Empty": "An empty plot. It takes a row of values for each point — two columns for where it goes — and settings written as `key: value` above them.",

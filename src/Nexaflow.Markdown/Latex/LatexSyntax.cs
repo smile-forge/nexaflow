@@ -56,7 +56,7 @@ public static class LatexSyntax
         catch
         {
             // Nothing at all could be made of it, which is the strongest kind of "not yet".
-            return [new LayoutDiagnostic(0, latex.Length, Str.Get("Text.Latex.NotAFormula"))];
+            return [new LayoutDiagnostic(0, latex.Length, Str.Get("Markdown.Latex.NotAFormula"))];
         }
     }
 
