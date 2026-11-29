@@ -191,7 +191,7 @@ public sealed partial class ContentEngine
     }
 
     /// <summary>Where an edit is landing, for the language it lands in to make what it will of it.</summary>
-    internal Landing Landing => new(this.State, _laid, this.At);
+    internal Landing Landing => new(this.State, _laid, this.At) { WrittenIn = _named is null ? null : Language(_named) };
 
     // ── Applying an edit ────────────────────────────────────────────────────
 

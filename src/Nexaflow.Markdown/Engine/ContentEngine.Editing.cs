@@ -49,8 +49,9 @@ public sealed partial class ContentEngine
     private static ContentChange? Said(EditKind kind, string text, Landing landing, LayoutPiece from)
     {
         var edit = Walked(kind, text, landing, from);
-        // Nothing on the way up named a part of any tree, so there is no language to ask.
-        var language = edit.Part is null ? null : ContentLanguages.WrittenIn(edit.Root);
+        // Nothing on the way up named a part of any tree: content written in one language is that language's even where nothing of it is laid,
+        // and a document has no language to ask.
+        var language = edit.Part is null ? landing.WrittenIn : ContentLanguages.WrittenIn(edit.Root);
         var said = language?.Editing.OnEdit?.Edit(edit) ?? Ordinary(edit, language);
 
         return said is { Asked: not null } ? said

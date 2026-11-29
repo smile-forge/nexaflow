@@ -52,9 +52,9 @@
         },
         {
           "type": "code",
-          "doc": "src/Nexaflow.Visuals.Text/Markdown/NexaTextSurface.Content.cs",
-          "class": "NexaTextSurface",
-          "method": "Show"
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Find.cs",
+          "class": "ContentEngine",
+          "method": "ShowPlace"
         },
         {
           "type": "code",
@@ -386,12 +386,40 @@
           "class": "ContentLayouts"
         }
       ]
+    },
+    "latex-smart-paste": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Latex/LatexPaste.cs",
+          "class": "LatexPaste",
+          "method": "AsFormula"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Latex/LatexEdits.cs",
+          "class": "LatexEdits",
+          "method": "Edit"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Latex/LatexPasteTests.cs",
+            "class": "LatexPasteTests",
+            "method": "PastingFromAPageThatShowedTheFormulaAsCodeStripsTheFence"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 9,
+  "changed_sets": 11,
   "touched_nodes": [
     "latex-caret",
+    "latex-smart-paste",
     "markdown-caret-crossing",
     "markdown-context-menu",
     "markdown-finding",
