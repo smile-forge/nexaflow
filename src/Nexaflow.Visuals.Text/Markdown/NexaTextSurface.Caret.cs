@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Visuals.Text.Markdown;
 

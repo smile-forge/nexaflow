@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Nexaflow.IO.Common;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Visuals.Text.Markdown;
 

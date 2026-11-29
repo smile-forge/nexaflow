@@ -1,7 +1,7 @@
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 
-namespace Nexaflow.Visuals.Text.Editing;
+namespace Nexaflow.Markdown.Engine.Editing;
 
 /// <summary>
 /// What a key comes to where the language it landed in says nothing of its own — the answer the engine makes, offered to a

@@ -2,7 +2,7 @@ using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Flowchart;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown.Mermaid.Flowchart;
+using Nexaflow.Markdown.Engine.Mermaid.Flowchart;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Mermaid;
 

@@ -5,6 +5,8 @@ using Nexaflow.Markdown.Latex;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Localization;
 using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Markdown.Engine.Latex;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Visuals.Text.Markdown.Latex;
 

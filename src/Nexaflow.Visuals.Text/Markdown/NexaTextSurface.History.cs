@@ -7,6 +7,8 @@ using System.Windows.Media.Imaging;
 using Nexaflow.Interaction;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Visuals.Common.Dropping;
 using Nexaflow.Visuals.Text.Editing;

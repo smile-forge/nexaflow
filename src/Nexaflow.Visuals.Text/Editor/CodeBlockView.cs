@@ -3,8 +3,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using Nexaflow.Markdown.Code;
 using Nexaflow.Syntax;
-using Nexaflow.Visuals.Text.Editor.Highlighting;
+using Nexaflow.Markdown.Engine.Editor.Highlighting;
 
 namespace Nexaflow.Visuals.Text.Editor;
 

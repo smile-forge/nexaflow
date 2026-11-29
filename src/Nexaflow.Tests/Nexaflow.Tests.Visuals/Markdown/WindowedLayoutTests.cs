@@ -18,7 +18,9 @@ using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Code;
 using Nexaflow.Markdown.Layout.Code;
-using Nexaflow.Visuals.Text.Markdown.Code;
+using Nexaflow.Markdown.Engine.Code;
+using Nexaflow.Markdown.Engine.Editing;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 

@@ -4,18 +4,20 @@ using System.Windows;
 using System.Windows.Media;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown.Mermaid;
+using Nexaflow.Markdown.Engine.Mermaid;
 using System;
 using System.Windows.Input;
 using System.Windows.Controls;
 using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Mermaid.Pie;
+using Nexaflow.Markdown.Engine.Mermaid.Pie;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Pie;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Interaction;
+using Nexaflow.Markdown.Engine.Editing;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Mermaid;
 

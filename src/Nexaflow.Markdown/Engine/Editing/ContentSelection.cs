@@ -4,7 +4,7 @@ using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 
-namespace Nexaflow.Visuals.Text.Editing;
+namespace Nexaflow.Markdown.Engine.Editing;
 
 /// <summary>
 /// What a drag from one piece of content to another selected: a set of whole pieces, and the source ranges

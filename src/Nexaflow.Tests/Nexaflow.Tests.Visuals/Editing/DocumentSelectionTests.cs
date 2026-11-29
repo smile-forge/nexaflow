@@ -1,4 +1,5 @@
 using System.Linq;
+using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
 

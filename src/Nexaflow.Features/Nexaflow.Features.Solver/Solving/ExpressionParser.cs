@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using AngouriMath;
+using Nexaflow.Markdown.Engine.Latex;
 using Nexaflow.Visuals.Text.Markdown.Latex;
 
 namespace Nexaflow.Features.Solver.Solving;

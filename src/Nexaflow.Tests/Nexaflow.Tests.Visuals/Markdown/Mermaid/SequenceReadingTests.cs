@@ -4,12 +4,14 @@ using Nexaflow.Markdown.Mermaid.Sequence;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Mermaid.Sequence;
+using Nexaflow.Markdown.Engine.Mermaid.Sequence;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Layout.Mermaid.Sequence;
 using Nexaflow.Markdown.Layout.Mermaid;
+using Nexaflow.Markdown.Engine.Editing;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Mermaid;
 

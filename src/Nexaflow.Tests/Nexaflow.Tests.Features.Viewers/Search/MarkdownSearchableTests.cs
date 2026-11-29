@@ -7,6 +7,7 @@ using Nexaflow.Search;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Markdown;
 using Nexaflow.IO.Common;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Features.Search;
 

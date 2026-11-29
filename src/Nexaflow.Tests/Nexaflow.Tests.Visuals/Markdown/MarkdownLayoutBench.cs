@@ -17,7 +17,7 @@ using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Mermaid;
+using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Visuals.Text.Markdown.Prose;
 using System.Diagnostics.Tracing;
 using System.Threading;
@@ -28,6 +28,9 @@ using Nexaflow.Markdown.Rtf;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Markdown.Engine.Editing;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Engine.Prose;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -162,8 +165,8 @@ public partial class MarkdownLayoutBench
             ? [.. spoken.Stages(read, new ContentShowing(language!, style, false, null, 0, inputs) { Reads = ContentLanguages.Reads }).OfType<IAstStage>()]
             :
         [
-            new Nexaflow.Visuals.Text.Markdown.Stages.WithImages(inputs.Pictures),
-            new Nexaflow.Visuals.Text.Markdown.Stages.WithLinks(inputs.Links),
+            new Nexaflow.Markdown.Engine.Stages.WithImages(inputs.Pictures),
+            new Nexaflow.Markdown.Engine.Stages.WithLinks(inputs.Links),
 
             // Timed against itself: from the second run every block is the one it was, so every block is compared whole.
             new Nexaflow.Markdown.Layout.Prose.WithUnchanged(),

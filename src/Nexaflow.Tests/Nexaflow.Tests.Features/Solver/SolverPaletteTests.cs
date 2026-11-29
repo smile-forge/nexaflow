@@ -7,6 +7,7 @@ using Nexaflow.Features.Solver.Solving;
 using Nexaflow.Features.Solver.Views;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Markdown;

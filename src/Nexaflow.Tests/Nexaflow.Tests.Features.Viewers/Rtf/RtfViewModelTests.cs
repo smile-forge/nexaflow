@@ -13,6 +13,7 @@ using Nexaflow.Tests.Fixtures;
 using Nexaflow.Localization.Formatting;
 using Nexaflow.Visuals.Text.Markdown;
 using NSubstitute;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Features.Rtf;
 

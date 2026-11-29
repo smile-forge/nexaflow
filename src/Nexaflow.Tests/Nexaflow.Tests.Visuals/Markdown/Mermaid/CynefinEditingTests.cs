@@ -7,9 +7,11 @@ using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Markdown;
 using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
-using Nexaflow.Visuals.Text.Markdown.Mermaid.Cynefin;
+using Nexaflow.Markdown.Engine.Mermaid.Cynefin;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Engine.Editing;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Mermaid;
 

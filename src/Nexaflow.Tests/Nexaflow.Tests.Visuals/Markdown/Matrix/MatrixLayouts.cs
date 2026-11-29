@@ -9,6 +9,7 @@ using Nexaflow.Markdown.Layout.Matrix;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Markdown.Engine.Editing;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Matrix;
 

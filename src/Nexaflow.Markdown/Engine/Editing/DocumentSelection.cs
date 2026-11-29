@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Nexaflow.Markdown.Ast;
 
-namespace Nexaflow.Visuals.Text.Editing;
+namespace Nexaflow.Markdown.Engine.Editing;
 
 /// <summary>One stretch of a document a selection can run through: a run of prose, or a rendered block.</summary>
 /// <param name="Length">How much of it there is — characters of prose, or of the block's own source.</param>

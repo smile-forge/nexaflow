@@ -8,8 +8,10 @@ using Nexaflow.Markdown.Mermaid.Xy;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Mermaid;
-using Nexaflow.Visuals.Text.Markdown.Mermaid.Xy;
+using Nexaflow.Markdown.Engine.Mermaid;
+using Nexaflow.Markdown.Engine.Mermaid.Xy;
+using Nexaflow.Markdown.Engine.Editing;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Mermaid;
 

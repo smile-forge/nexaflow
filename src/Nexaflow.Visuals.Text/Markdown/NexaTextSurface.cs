@@ -10,7 +10,7 @@ using Nexaflow.Markdown.Prose;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Markdown.Prose;
 using System.Windows.Media;
-using Nexaflow.Visuals.Text.Markdown.Stages;
+using Nexaflow.Markdown.Engine.Stages;
 using Nexaflow.Visuals.Common.Theming;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
@@ -20,6 +20,9 @@ using System.Windows.Threading;
 using System.Collections.ObjectModel;
 using System.Windows.Controls.Primitives;
 using System.Windows.Automation.Peers;
+using Nexaflow.Markdown.Engine.Editing;
+using Nexaflow.Markdown.Engine.Prose;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Visuals.Text.Markdown;
 

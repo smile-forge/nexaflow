@@ -21,6 +21,7 @@ using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Layout.Printing;
 using Nexaflow.Visuals.Text.Printing;
+using Nexaflow.Markdown.Engine.Editing;
 
 namespace Nexaflow.Tests.Features.Pdf;
 

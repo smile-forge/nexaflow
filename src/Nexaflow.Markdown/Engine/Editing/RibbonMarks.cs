@@ -6,7 +6,7 @@ using Nexaflow.Localization;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 
-namespace Nexaflow.Visuals.Text.Editing;
+namespace Nexaflow.Markdown.Engine.Editing;
 
 /// <summary>
 /// What the renderer's own verbs are called and drawn as, and the icons a language draws a control of its own as — each a shape in the

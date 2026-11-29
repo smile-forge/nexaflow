@@ -13,6 +13,8 @@ using Nexaflow.Visuals.Text.Editing.Paged;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Markdown.Layout.Paged;
+using Nexaflow.Markdown.Engine.Editing;
 
 namespace Nexaflow.Tests.Visuals.Editing;
 
@@ -208,7 +210,7 @@ public class PagedLayoutElementTests
 
         public int PageCount => count;
 
-        public Size PageSize(int index) => size;
+        public LayoutSize PageSize(int index) => size.ToLayout();
 
         public Task<LaidPage> LayAsync(int index, CancellationToken ct)
         {
@@ -225,7 +227,7 @@ public class PagedLayoutElementTests
             into.Covers(new LayoutRect(0, 0, words.WidthWithSpace, words.Height));
             into.Close();
             into.Close();
-            return Task.FromResult(new LaidPage(into.Seal(), laidSize, text));
+            return Task.FromResult(new LaidPage(into.Seal(), laidSize.ToLayout(), text));
         }
 
         public Task<string> TextAsync(int index, CancellationToken ct)
@@ -248,7 +250,7 @@ public class PagedLayoutElementTests
 
         public int PageCount => _order.Count;
 
-        public Size PageSize(int index) => size;
+        public LayoutSize PageSize(int index) => size.ToLayout();
 
         /// <summary>
         /// Puts the pages made as <paramref name="order"/>, a number not made before being a new page — made, where
@@ -273,7 +275,7 @@ public class PagedLayoutElementTests
             into.Open("page");
             into.Draw(new WashMark(new Rect(size).ToLayout(), Brushes.White.Ink()));
             into.Close();
-            return Task.FromResult(new LaidPage(into.Seal(), size, $"page {_order[index]}"));
+            return Task.FromResult(new LaidPage(into.Seal(), size.ToLayout(), $"page {_order[index]}"));
         }
 
         public Task<string> TextAsync(int index, CancellationToken ct) => Task.FromResult($"page {_order[index]}");

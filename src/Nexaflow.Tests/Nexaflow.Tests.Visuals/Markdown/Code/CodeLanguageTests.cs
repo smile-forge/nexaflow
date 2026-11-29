@@ -9,14 +9,17 @@ using Nexaflow.Tests.Fixtures;
 using Nexaflow.Tests.Markdown.Ast;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Code;
-using Nexaflow.Visuals.Text.Markdown.Languages;
+using Nexaflow.Markdown.Engine.Code;
+using Nexaflow.Markdown.Engine.Languages;
 using Nexaflow.Visuals.Text.Markdown.Prose;
-using Nexaflow.Visuals.Text.Markdown.Stages;
+using Nexaflow.Markdown.Engine.Stages;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Layout.Code;
+using Nexaflow.Markdown.Engine.Editing;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Engine.Prose;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Code;
 

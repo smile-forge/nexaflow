@@ -5,7 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using Nexaflow.Syntax;
-using Nexaflow.Visuals.Text.Editor.Highlighting;
+using Nexaflow.Markdown.Engine.Editor.Highlighting;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Visuals.Editor;

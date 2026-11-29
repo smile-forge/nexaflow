@@ -7,13 +7,16 @@ using System.Windows.Media;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Markdown;
 using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
-using Nexaflow.Visuals.Text.Markdown.Languages;
-using Nexaflow.Visuals.Text.Markdown.Music;
+using Nexaflow.Markdown.Engine.Languages;
+using Nexaflow.Markdown.Engine.Music;
 using Nexaflow.Visuals.Text.Markdown.Music.Abc;
 using Nexaflow.Markdown.Layout.Scores;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Markdown.Engine.Editing;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Engine.Music.Abc;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 

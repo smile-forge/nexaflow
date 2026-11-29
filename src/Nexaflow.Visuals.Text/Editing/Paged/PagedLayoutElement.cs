@@ -14,6 +14,9 @@ using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Markdown.Layout.Paged;
+using PageRange = Nexaflow.Markdown.Layout.Paged.PageRange;
+using Nexaflow.Markdown.Engine.Editing;
 
 namespace Nexaflow.Visuals.Text.Editing.Paged;
 
@@ -243,7 +246,7 @@ public sealed class PagedLayoutElement : FrameworkElement, IScrollInfo
         var source = Source;
         var count = source?.PageCount ?? 0;
         _sizes = new Size[count];
-        for (var i = 0; i < count; i++) _sizes[i] = source!.PageSize(i);
+        for (var i = 0; i < count; i++) _sizes[i] = source!.PageSize(i).ToWpf();
         _offset = default;
         Arranged();
     }
@@ -296,7 +299,7 @@ public sealed class PagedLayoutElement : FrameworkElement, IScrollInfo
         foreach (var shown in kept) _shown[shown.Key] = shown.Value;
 
         _sizes = new Size[source.PageCount];
-        for (var i = 0; i < _sizes.Length; i++) _sizes[i] = source.PageSize(i);
+        for (var i = 0; i < _sizes.Length; i++) _sizes[i] = source.PageSize(i).ToWpf();
         Arranged();
 
         if (reading is not { } page || page >= _sizes.Length) return;
@@ -522,13 +525,13 @@ public sealed class PagedLayoutElement : FrameworkElement, IScrollInfo
         if (!ReferenceEquals(source, Source)) return;
 
         Keep(index, laid);
-        if (laid.Size != _sizes[index])
+        if (laid.Size.ToWpf() != _sizes[index])
         {
             // The page is not the size its slot said. Everything below it moves, so the reader's view is held by the page
             // they are reading rather than by the scroll offset.
             var anchorPage = CurrentPage;
             var into = _offset.Y / Zoom - _tops[anchorPage];
-            _sizes[index] = laid.Size;
+            _sizes[index] = laid.Size.ToWpf();
             Arranged();
             SetVerticalOffset((_tops[anchorPage] + into) * Zoom);
         }

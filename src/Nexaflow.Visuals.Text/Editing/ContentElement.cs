@@ -17,6 +17,8 @@ using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
 using System.Windows.Interop;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Engine.Editing;
 
 namespace Nexaflow.Visuals.Text.Editing;
 

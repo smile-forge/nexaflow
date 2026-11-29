@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Windows.Data;
 
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Visuals.Text.Markdown;
 

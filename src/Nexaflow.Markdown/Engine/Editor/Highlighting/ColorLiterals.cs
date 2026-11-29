@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Linq;
 using Nexaflow.Markdown.Layout;
 
-namespace Nexaflow.Visuals.Text.Editor.Highlighting;
+namespace Nexaflow.Markdown.Engine.Editor.Highlighting;
 
 /// <summary>
 /// Recognises a colour written in source — <c>#FF3B30</c>, <c>rgb(255 59 48)</c>, <c>hsl(4 100% 59%)</c>,

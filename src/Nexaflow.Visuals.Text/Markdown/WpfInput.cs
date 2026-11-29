@@ -1,6 +1,7 @@
 using System.Windows.Input;
 
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Visuals.Text.Markdown;
 

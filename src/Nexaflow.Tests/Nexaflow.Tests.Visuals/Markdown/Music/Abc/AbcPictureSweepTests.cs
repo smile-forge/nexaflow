@@ -14,10 +14,12 @@ using Nexaflow.Visuals.Text.Markdown;
 using Nexaflow.Markdown.Music.Abc;
 using Nexaflow.Visuals.Text.Markdown.Music.Abc;
 using Nexaflow.Markdown.Scores.Rendering;
-using Nexaflow.Visuals.Text.Markdown.Music;
+using Nexaflow.Markdown.Engine.Music;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Engine.Music.Abc;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Music.Abc;
 

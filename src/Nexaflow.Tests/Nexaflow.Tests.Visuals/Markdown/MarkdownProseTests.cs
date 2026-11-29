@@ -1,6 +1,7 @@
 using Nexaflow.Visuals.Text.Markdown;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Prose;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 

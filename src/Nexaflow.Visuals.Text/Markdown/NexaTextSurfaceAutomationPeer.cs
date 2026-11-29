@@ -8,6 +8,7 @@ using System.Windows.Automation.Provider;
 using System.Windows.Automation.Text;
 
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout;
 
 namespace Nexaflow.Visuals.Text.Markdown;

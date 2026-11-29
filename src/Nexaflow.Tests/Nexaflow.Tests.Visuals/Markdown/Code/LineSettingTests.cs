@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Windows.Controls;
 
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Lines;
 using Nexaflow.Markdown.Layout.Prose;

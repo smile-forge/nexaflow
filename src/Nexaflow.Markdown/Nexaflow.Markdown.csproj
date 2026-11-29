@@ -41,6 +41,11 @@
     <ProjectReference Include="..\Nexaflow.Syntax\Nexaflow.Syntax.csproj" />
   </ItemGroup>
 
+  <!-- HTML read into markdown — a page pasted or dropped, a mail's body — parsed by HtmlAgilityPack, which is plain .NET. -->
+  <ItemGroup>
+    <PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
+  </ItemGroup>
+
   <!--
     A diagram's own nodes are what its stages tell its builder, and nobody else: once a tree is laid out, only its source
     references are read. So they are internal, seen by the builders and by the tests of the stages writing them.

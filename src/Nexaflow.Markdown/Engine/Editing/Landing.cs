@@ -3,7 +3,7 @@ using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 
-namespace Nexaflow.Visuals.Text.Editing;
+namespace Nexaflow.Markdown.Engine.Editing;
 
 /// <summary>Where an edit landed: state, layout, and which place the caret sits at.</summary>
 /// <param name="State">Source, caret, selection, and the stretch shown as its own characters.</param>
