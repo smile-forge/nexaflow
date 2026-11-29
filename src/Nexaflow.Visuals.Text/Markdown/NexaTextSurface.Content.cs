@@ -59,7 +59,7 @@ public sealed partial class NexaTextSurface
     internal bool Open(LaidLink link) => _engine.Open(link);
 
     /// <summary>Whether any of a stretch of the content is on screen — everything is, where nothing has said what the screen is.</summary>
-    internal bool ReachesScreen(LayoutRect content) => _engine.OnScreen is not { } screen || screen.IntersectsWith(content);
+    internal bool ReachesScreen(LayoutRect content) => _engine.View.OnScreen is not { } screen || screen.IntersectsWith(content);
 
     // ── The pointer, at a point on this surface ─────────────────────────────
 

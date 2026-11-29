@@ -51,7 +51,7 @@ public sealed partial class NexaTextSurface
 
     private void Scrolled(int line, ShownPlace place)
     {
-        if (_engine.ScrollToLine(line, place, Seen.Height) is { } box) HolderBrings(box);
+        if (_engine.View.ScrollToLine(line, place, Seen.Height) is { } box) HolderBrings(box);
     }
 
     /// <summary>Tells the view of the document which lines are on the page, where anything holds a view to be told.</summary>

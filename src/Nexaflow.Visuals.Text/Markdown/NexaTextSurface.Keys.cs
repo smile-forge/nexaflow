@@ -89,6 +89,6 @@ public sealed partial class NexaTextSurface
         if (!_engine.HasCaret || _writingGiven) return;
 
         // Content shown whole asks whatever holds it to.
-        if (_engine.RevealCaret() is { } at) _shown.BringIntoView(_shown.FromContent(at));
+        if (_engine.View.RevealCaret() is { } at) _shown.BringIntoView(_shown.FromContent(at));
     }
 }

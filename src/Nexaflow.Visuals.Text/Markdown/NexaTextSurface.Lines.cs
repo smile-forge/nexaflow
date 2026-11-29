@@ -46,7 +46,7 @@ public sealed partial class NexaTextSurface
             if (_horizontal == value) return;
 
             _horizontal = value;
-            _engine.ViewSlides = value != ScrollBarVisibility.Disabled;
+            _engine.View.Slides = value != ScrollBarVisibility.Disabled;
 
             Slid();
             Synced();

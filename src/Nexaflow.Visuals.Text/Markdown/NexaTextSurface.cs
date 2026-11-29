@@ -133,11 +133,11 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
 
         _down.ValueChanged += (_, args) =>
         {
-            if (!_syncing) _engine.ScrollTo(args.NewValue / _shown.Zoom);
+            if (!_syncing) _engine.View.ScrollTo(args.NewValue / _shown.Zoom);
         };
         _across.ValueChanged += (_, args) =>
         {
-            if (!_syncing) _engine.SlideViewTo(args.NewValue / _shown.Zoom);
+            if (!_syncing) _engine.View.SlideTo(args.NewValue / _shown.Zoom);
         };
 
         // The page between what stands beside it on either side, each stack in the order it stands outward from the page.
@@ -174,7 +174,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
         if (changes.Has(ContentChanged.Reread)) RaiseEvent(new RoutedEventArgs(RereadEvent, this));
         if (changes.Has(ContentChanged.Outline)) Outlined();
         if (changes.Has(ContentChanged.View)) Synced();
-        if (changes.Has(ContentChanged.Revealed) && !_engine.Scrolls) PageMoving();
+        if (changes.Has(ContentChanged.Revealed) && !_engine.View.Scrolls) PageMoving();
         if (changes.Has(ContentChanged.Line)) ScrollToLine(changes.Line.Line, changes.Line.Place);
     }
 
@@ -193,16 +193,16 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     /// </summary>
     private void Synced()
     {
-        if (_engine.Scrolls && _engine.OnScreen is { } view)
+        if (_engine.View.Scrolls && _engine.View.OnScreen is { } view)
         {
-            var (zoom, extent) = (_shown.Zoom, _engine.Extent);
+            var (zoom, extent) = (_shown.Zoom, _engine.View.Extent);
 
             _syncing = true;
 
             try
             {
-                Barred(_down, _vertical, extent.Height * zoom, view.Height * zoom, _engine.ScrolledDown * zoom);
-                Barred(_across, _horizontal, extent.Width * zoom, view.Width * zoom, _engine.ScrolledAcross * zoom);
+                Barred(_down, _vertical, extent.Height * zoom, view.Height * zoom, _engine.View.ScrolledDown * zoom);
+                Barred(_across, _horizontal, extent.Width * zoom, view.Width * zoom, _engine.View.ScrolledAcross * zoom);
             }
             finally
             {
@@ -240,18 +240,18 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     /// </summary>
     private void Wheeled(object sender, MouseWheelEventArgs args)
     {
-        if (args.Handled || !_engine.Scrolls) return;
+        if (args.Handled || !_engine.View.Scrolls) return;
 
         var notches = -args.Delta / (double)Mouse.MouseWheelDeltaForOneLine;
         var by = (SystemParameters.WheelScrollLines < 0 ? _shown.ActualHeight : Notch) * notches / _shown.Zoom;
 
         if (Keyboard.Modifiers == ModifierKeys.Shift)
         {
-            if (_engine.ViewSlides && _engine.SlideViewBy(by)) args.Handled = true;
+            if (_engine.View.Slides && _engine.View.SlideBy(by)) args.Handled = true;
             return;
         }
 
-        if (_engine.CanScroll(by)) args.Handled = _engine.ScrollBy(by);
+        if (_engine.View.CanScroll(by)) args.Handled = _engine.View.ScrollBy(by);
     }
 
     /// <summary>
@@ -260,8 +260,8 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     /// </summary>
     private void PageMoving()
     {
-        _engine.ScreenMoving = true;
-        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => _engine.ScreenMoving = false);
+        _engine.View.Moving = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => _engine.View.Moving = false);
     }
 
     // ── Beside the page ─────────────────────────────────────────────────────
@@ -309,13 +309,13 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
         if (height <= 0) return [];
 
         var zoom = _shown.Zoom;
-        var top = _engine.ViewOrigin.Y;
+        var top = _engine.View.Origin.Y;
 
         // Where the page's top stands as it is laid out, not as it is slid while the view moves within what was painted: the lines are counted
         // from the view, which is where that top stands however far the drawing under it is slid.
         var at = _shown.TranslatePoint(_shown.RenderTransform.Inverse?.Transform(default) ?? default, this).Y;
 
-        return [.. _engine.LinesBetween(top, top + (height / zoom))
+        return [.. _engine.View.LinesBetween(top, top + (height / zoom))
                          .Select(line => line with { Top = at + ((line.Top - top) * zoom), Height = line.Height * zoom })];
     }
 
@@ -510,7 +510,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
             if (_vertical == value) return;
 
             _vertical = value;
-            _engine.Scrolls = value != ScrollBarVisibility.Disabled;
+            _engine.View.Scrolls = value != ScrollBarVisibility.Disabled;
 
             Padded();
             _shown.InvalidateMeasure();
@@ -553,34 +553,34 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     internal ContentEngine Engine => _engine;
 
     /// <summary>Where the view's top stands, as its bar counts it, in this surface's pixels — for a test or a bench moving through the document as a reader does.</summary>
-    internal double VerticalOffset => _engine.ScrolledDown * _shown.Zoom;
+    internal double VerticalOffset => _engine.View.ScrolledDown * _shown.Zoom;
 
     /// <summary>How far down the view's top can go, as its bar counts it.</summary>
-    internal double ScrollableHeight => Math.Max(0, (_engine.Extent.Height * _shown.Zoom) - ViewportHeight);
+    internal double ScrollableHeight => Math.Max(0, (_engine.View.Extent.Height * _shown.Zoom) - ViewportHeight);
 
     /// <summary>How tall the view is, in this surface's pixels.</summary>
     internal double ViewportHeight => _shown.ActualHeight;
 
     /// <summary>How tall the page is, room round it and all, as the view's bar counts it.</summary>
-    internal double ExtentHeight => _engine.Extent.Height * _shown.Zoom;
+    internal double ExtentHeight => _engine.View.Extent.Height * _shown.Zoom;
 
     /// <summary>How wide the page is, its widest line and the room round it, as the view's sideways bar counts it.</summary>
-    internal double ExtentWidth => _engine.Extent.Width * _shown.Zoom;
+    internal double ExtentWidth => _engine.View.Extent.Width * _shown.Zoom;
 
     /// <summary>How wide the view is, in this surface's pixels.</summary>
     internal double ViewportWidth => _shown.ActualWidth;
 
     /// <summary>Scrolls the view so its top stands <paramref name="offset"/> down, as its bar counts it.</summary>
-    internal void ScrollToVerticalOffset(double offset) => _engine.ScrollTo(offset / _shown.Zoom);
+    internal void ScrollToVerticalOffset(double offset) => _engine.View.ScrollTo(offset / _shown.Zoom);
 
     /// <summary>Where the view's left edge stands, as its sideways bar counts it, in this surface's pixels.</summary>
-    internal double HorizontalOffset => _engine.ScrolledAcross * _shown.Zoom;
+    internal double HorizontalOffset => _engine.View.ScrolledAcross * _shown.Zoom;
 
     /// <summary>How far along the view's left edge can go, as its sideways bar counts it.</summary>
     internal double ScrollableWidth => Math.Max(0, ExtentWidth - ViewportWidth);
 
     /// <summary>Slides the view so its left edge stands <paramref name="offset"/> along, as its sideways bar counts it.</summary>
-    internal void ScrollToHorizontalOffset(double offset) => _engine.SlideViewTo(offset / _shown.Zoom);
+    internal void ScrollToHorizontalOffset(double offset) => _engine.View.SlideTo(offset / _shown.Zoom);
 
     /// <summary>Forgets what the reader had opened and chosen in every diagram here, and draws them as their sources say.</summary>
     public void ResetDiagramViews()
@@ -686,7 +686,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     /// </summary>
     private void Shows(ShownArea? element)
     {
-        if (element is null || _engine.Scrolls || element.ActualHeight <= 0 || element.ActualWidth <= 0) return;
+        if (element is null || _engine.View.Scrolls || element.ActualHeight <= 0 || element.ActualWidth <= 0) return;
 
         element.OnScreen = new Rect(0, 0, element.ActualWidth, element.ActualHeight);
     }
@@ -700,15 +700,15 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
         var padding = ContentPadding;
         var zoom = _shown.Zoom;
 
-        if (_engine.Scrolls)
+        if (_engine.View.Scrolls)
         {
             _shown.Margin = default;
-            _engine.Inset(padding.Left / zoom, padding.Top / zoom, padding.Right / zoom, padding.Bottom / zoom);
+            _engine.View.Inset(padding.Left / zoom, padding.Top / zoom, padding.Right / zoom, padding.Bottom / zoom);
         }
         else
         {
             _shown.Margin = padding;
-            _engine.Inset(0, 0, 0, 0);
+            _engine.View.Inset(0, 0, 0, 0);
         }
 
         // The prompt stands where the first word would, so it is inset as the document is.

@@ -137,7 +137,7 @@ public sealed partial class NexaTextSurface
     /// Where the page stands: the character of the source that the first thing it has not scrolled past was drawn from
     /// (<see cref="ContentEngine.ShownFrom"/>), or -1 before there is a laid-out page to be anywhere in.
     /// </summary>
-    public int ShownFrom => _shown.ActualHeight <= 0 ? -1 : _engine.ShownFrom;
+    public int ShownFrom => _shown.ActualHeight <= 0 ? -1 : _engine.View.ShownFrom;
 
     /// <summary>
     /// Puts the character at <paramref name="offset"/> at the top of the page, which is what <see cref="ShownFrom"/> then reads back
@@ -146,10 +146,10 @@ public sealed partial class NexaTextSurface
     public bool ShowFrom(int offset)
     {
         if (offset < 0 || _shown.ActualHeight <= 0) return false;
-        if (_engine.StandFrom(offset) is not { } at) return false;
+        if (_engine.View.StandFrom(offset) is not { } at) return false;
 
         // Content shown whole has whatever holds it bring the place onto its screen.
-        if (!_engine.Scrolls) HolderBrings(at);
+        if (!_engine.View.Scrolls) HolderBrings(at);
 
         return true;
     }
@@ -175,12 +175,12 @@ public sealed partial class NexaTextSurface
     /// <summary>
     /// Whether the whole of this page's drawing of <paramref name="block"/> stands on the page at once (<see cref="ContentEngine.ShowsWhole"/>).
     /// </summary>
-    public bool ShowsWhole((int Start, int Length) block) => _shown.ActualHeight > 0 && _engine.ShowsWhole(block, Seen.Height);
+    public bool ShowsWhole((int Start, int Length) block) => _shown.ActualHeight > 0 && _engine.View.ShowsWhole(block, Seen.Height);
 
     /// <summary>
     /// Whether every row <paramref name="stretch"/> of the source is drawn on stands on the page at once (<see cref="ContentEngine.ShowsAtOnce"/>).
     /// </summary>
-    public bool ShowsAtOnce((int Start, int Length) stretch) => _shown.ActualHeight > 0 && _engine.ShowsAtOnce(stretch, Seen.Height);
+    public bool ShowsAtOnce((int Start, int Length) stretch) => _shown.ActualHeight > 0 && _engine.View.ShowsAtOnce(stretch, Seen.Height);
 
     /// <summary>
     /// The stretch of source the block after the one holding <paramref name="offset"/> was written as, or nothing

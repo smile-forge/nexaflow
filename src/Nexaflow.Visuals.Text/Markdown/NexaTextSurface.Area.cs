@@ -146,9 +146,9 @@ public sealed partial class NexaTextSurface
         /// </summary>
         private void OnViewMoved()
         {
-            var origin = _engine.ViewOrigin;
+            var origin = _engine.View.Origin;
 
-            if (_painted is { } painted && _engine.OnScreen is { } view && painted.Contains(view))
+            if (_painted is { } painted && _engine.View.OnScreen is { } view && painted.Contains(view))
             {
                 Slide(origin);
                 return;
@@ -614,8 +614,8 @@ public sealed partial class NexaTextSurface
         /// <summary>The width the content is laid in while what holds it slides sideways (<see cref="ContentEngine.SlidingRoom"/>).</summary>
         internal double? SlidingRoom
         {
-            get => _engine.SlidingRoom;
-            set => _engine.SlidingRoom = value;
+            get => _engine.View.SlidingRoom;
+            set => _engine.View.SlidingRoom = value;
         }
 
         /// <summary>A point in this element's own pixels as a point in the content, measured from the view where there is one.</summary>
@@ -623,10 +623,10 @@ public sealed partial class NexaTextSurface
 
         protected override Size MeasureOverride(Size availableSize)
         {
-            var room = _engine.RoomOffered(availableSize.Width, UnlimitedWidth);
+            var room = _engine.View.RoomOffered(availableSize.Width, UnlimitedWidth);
 
             _measuring = true;
-            try { _engine.Fit(room); }
+            try { _engine.View.Fit(room); }
             finally { _measuring = false; }
 
             // While something is being carried, what is on screen is what it would become, so that is what has
@@ -635,7 +635,7 @@ public sealed partial class NexaTextSurface
             var (wide, tall) = (Math.Ceiling(size.Width * Scale), Math.Ceiling(size.Height * Scale));
 
             // Content that scrolls itself is as large as its view, which it draws the part of the page under: as large as it is given.
-            if (_engine.Scrolls)
+            if (_engine.View.Scrolls)
                 return new Size(double.IsPositiveInfinity(availableSize.Width) ? wide : availableSize.Width,
                                 double.IsPositiveInfinity(availableSize.Height) ? tall : availableSize.Height);
 
@@ -645,7 +645,7 @@ public sealed partial class NexaTextSurface
         /// <summary>Content that scrolls itself tells the engine how large its view is, in the content's own units.</summary>
         protected override Size ArrangeOverride(Size finalSize)
         {
-            if (_engine.Scrolls) _engine.ViewSized(finalSize.Width / Scale, finalSize.Height / Scale);
+            if (_engine.View.Scrolls) _engine.View.Sized(finalSize.Width / Scale, finalSize.Height / Scale);
 
             return finalSize;
         }
@@ -655,7 +655,7 @@ public sealed partial class NexaTextSurface
             // A transparent fill makes the whole element hit-testable, gaps between glyphs included — and, for content that scrolls itself, the
             // screen above and below it that is painted with it, which a slide can bring under the view before it is painted again.
             var (wide, tall) = (RenderSize.Width, RenderSize.Height);
-            dc.DrawRectangle(Brushes.Transparent, null, _engine.Scrolls ? new Rect(0, -tall, wide, tall * 3) : new Rect(0, 0, wide, tall));
+            dc.DrawRectangle(Brushes.Transparent, null, _engine.View.Scrolls ? new Rect(0, -tall, wide, tall * 3) : new Rect(0, 0, wide, tall));
 
             // Everything below is in the content's own coordinates. The scale is pushed once, here, so nothing
             // that reads the tree has to know about it — and a pointer coming the other way is divided by it.
@@ -663,7 +663,7 @@ public sealed partial class NexaTextSurface
             if (scaled) dc.PushTransform(new ScaleTransform(Scale, Scale));
 
             // Measured from where the view stands as it is painted — whatever asked for the paint — and slid back under it: see ViewShift.
-            _paintedFrom = _engine.ViewOrigin;
+            _paintedFrom = _engine.View.Origin;
             Slide(_paintedFrom);
             var by = ViewShift;
 
@@ -692,7 +692,7 @@ public sealed partial class NexaTextSurface
 
             // Only what is near the part on screen, where something says which part that is — in the content's own units, which is what the
             // tree is measured in.
-            var shown = _engine.OnScreen is { } showing ? showing.ToWpf() : (Rect?)null;
+            var shown = _engine.View.OnScreen is { } showing ? showing.ToWpf() : (Rect?)null;
 
             _painted = shown is { } near ? WpfPainter.Around(near).ToLayout() : null;
             WpfPainter.Paint(dc, laid.Root, Palette.Text.Brush(), shown, by);
@@ -881,7 +881,7 @@ public sealed partial class NexaTextSurface
                 if (_onScreen == value) return;
                 _onScreen = value;
 
-                _engine.OnScreen = value is { } seen ? new LayoutRect(seen.X / Scale, seen.Y / Scale, seen.Width / Scale, seen.Height / Scale) : null;
+                _engine.View.OnScreen = value is { } seen ? new LayoutRect(seen.X / Scale, seen.Y / Scale, seen.Width / Scale, seen.Height / Scale) : null;
 
                 // Painted again only once what is shown leaves what was painted round it last time.
                 if (value is not { } shown || _painted is not { } painted

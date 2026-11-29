@@ -35,7 +35,7 @@ internal sealed class NexaTextSurfaceAutomationPeer(NexaTextSurface owner) : Use
     public override object? GetPattern(PatternInterface patternInterface) => patternInterface switch
     {
         PatternInterface.Value or PatternInterface.Text => this,
-        PatternInterface.Scroll when owner.Engine.Scrolls => this,
+        PatternInterface.Scroll when owner.Engine.View.Scrolls => this,
         _ => base.GetPattern(patternInterface),
     };
 
