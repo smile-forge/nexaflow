@@ -32,6 +32,9 @@ public interface IContentEditorView
 
     /// <summary>What the content says can be folded, in order: each stretch's start and end — nothing, for content that folds nothing.</summary>
     IReadOnlyList<(int Start, int End)> Foldable();
+
+    /// <summary>Makes <paramref name="edit"/> as the content where the caret is says it is made — as it makes a key.</summary>
+    void Make(ContentEditing edit);
 }
 
 /// <summary>
@@ -178,6 +181,45 @@ public sealed class ContentEditor : IDisposable
 
     /// <summary>Opens everything folded.</summary>
     public void UnfoldAll() => this.Folds.UnfoldAll();
+
+    // ── Edits the content has its say in ───────────────────────────────────
+
+    /// <summary>
+    /// Makes <paramref name="edit"/>: what shows this makes it as the content where the caret is says it is made, as it makes a key; with
+    /// nothing showing it, it is made as it plainly reads.
+    /// </summary>
+    public void Make(ContentEditing edit)
+    {
+        if (_view is { } view)
+        {
+            view.Make(edit);
+            return;
+        }
+
+        var (next, written) = edit.Plainly(_state);
+        this.Take(next, written);
+    }
+
+    /// <summary>Writes <paramref name="text"/> at the caret over what is picked out, the caret walked <paramref name="caretBack"/> back into it.</summary>
+    public void Insert(string text, int caretBack = 0) => this.Make(new ContentEditing.Insert(text, caretBack));
+
+    /// <summary>Wraps what is picked out in <paramref name="before"/> and <paramref name="after"/>, or writes the pair at the caret.</summary>
+    public void Wrap(string before, string after) => this.Make(new ContentEditing.Wrap(before, after));
+
+    /// <summary>Writes what was pasted where the caret is (<see cref="ContentEditing.Paste"/>).</summary>
+    public void WritePasted(string words, string markdown) => this.Make(new ContentEditing.Paste(words, markdown));
+
+    /// <summary>Writes <paramref name="change"/> as it was given, the caret after it.</summary>
+    public void WriteAsGiven(ContentChange change) => this.Make(new ContentEditing.WriteAsGiven(change));
+
+    /// <summary>Gives the content the caret at <paramref name="offset"/>.</summary>
+    public void TakeCaret(int offset) => this.Make(new ContentEditing.TakeCaret(offset));
+
+    /// <summary>
+    /// Puts the view back as <paramref name="state"/> had it, telling nobody it was written in — a host holding it open while what shows it
+    /// is made again, which already knows.
+    /// </summary>
+    public void Restore(EditState state) => this.Take(state, written: false);
 
     // ── What shows it says ──────────────────────────────────────────────────
 

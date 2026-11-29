@@ -222,7 +222,7 @@ public sealed partial class NexaTextSurface
         internal Rect FromContent(LayoutRect content) => FromContent(content.ToWpf());
 
         /// <summary>The editing model — source, caret, selection, and what is shown as written.</summary>
-        private EditState State => _engine.State;
+        private EditState State => _engine.Editor.State;
 
         /// <summary>The surface this draws for.</summary>
         private readonly NexaTextSurface _owner;

@@ -29,7 +29,7 @@ public sealed partial class ContentEngine
     /// first, which is what every editor does — a reader right-clicking a word means that word. A press on something picked out keeps all of
     /// it picked out — a tile among the boxes Ctrl+clicked — though the place a caret would go there may be outside it.
     /// </summary>
-    internal void MeantAt(LayoutPoint point)
+    public void MeantAt(LayoutPoint point)
     {
         var offset = _laid.Root.OffsetAt(point);
         var pressed = _laid.Root.PieceAt(point).Selectable().Sits();

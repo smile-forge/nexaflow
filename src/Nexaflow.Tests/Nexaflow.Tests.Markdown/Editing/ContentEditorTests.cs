@@ -257,6 +257,35 @@ public class ContentEditorTests
         Assert.AreEqual("Hello", editor.SelectedText(), "what the view made of it is where the editor stands");
     }
 
+    [TestMethod]
+    public void WithNothingShowingIt_AnEditTheContentHasItsSayIn_IsMadeAsItPlainlyReads()
+    {
+        var document = new EditedDocument();
+        document.Load("ab");
+        var editor = new ContentEditor(document);
+
+        editor.MoveCaretTo(1);
+        editor.Insert("()", caretBack: 1);
+
+        Assert.AreEqual("a()b", document.ToString(), "written where the caret was");
+        Assert.AreEqual(2, editor.Caret, "the caret walked back into the pair");
+    }
+
+    [TestMethod]
+    public void WithSomethingShowingIt_AnEditTheContentHasItsSayIn_IsAskedOfWhatShowsIt()
+    {
+        var document = new EditedDocument();
+        document.Load("ab");
+        var editor = new ContentEditor(document);
+        var view = new View { Editor = editor };
+        editor.Attach(view);
+
+        editor.Wrap("(", ")");
+
+        Assert.AreEqual(new ContentEditing.Wrap("(", ")"), view.Made.Single(), "what shows it makes it, by the content's rules");
+        Assert.AreEqual("ab", document.ToString(), "and nothing is written here meanwhile");
+    }
+
     /// <summary>What shows an editor, as far as the editor can tell: it makes what it is handed and says so.</summary>
     private sealed class View : IContentEditorView
     {
@@ -275,5 +304,10 @@ public class ContentEditorTests
         public void ShowLine(int line, ShownPlace place) => this.Shown.Add((line, place));
 
         public IReadOnlyList<(int Start, int End)> Foldable() => [];
+
+        /// <summary>Every edit the editor asked this to make, in order.</summary>
+        public List<ContentEditing> Made { get; } = [];
+
+        public void Make(ContentEditing edit) => this.Made.Add(edit);
     }
 }

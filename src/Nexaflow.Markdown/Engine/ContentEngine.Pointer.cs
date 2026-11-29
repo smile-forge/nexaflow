@@ -69,10 +69,10 @@ public sealed partial class ContentEngine
     internal void Answers(ILayoutActions? actions) => _answers = actions;
 
     /// <summary>Whether the host answered the gesture, which is the end of it.</summary>
-    internal bool Answered(LayoutAct act) => _answers?.Invoke(act) == true;
+    public bool Answered(LayoutAct act) => _answers?.Invoke(act) == true;
 
     /// <summary>What the host offers where a gesture landed, beside what the content itself offers.</summary>
-    internal IReadOnlyList<LayoutIntent> Hosted(LayoutAct act) => _answers?.Menu(act) ?? [];
+    public IReadOnlyList<LayoutIntent> Hosted(LayoutAct act) => _answers?.Menu(act) ?? [];
 
     /// <summary>Brings <paramref name="at"/> onto the page: whatever shows the content scrolls to it, and the page is not held still meanwhile.</summary>
     private void Reveal(LayoutRect at)
@@ -597,7 +597,7 @@ _preview = carried is { } laid && _marked is null ? LaidOut(new EditState(laid.S
     /// What the piece under a point means by <paramref name="gesture"/>: the innermost one that means anything by it, or null
     /// where none does. The corner's buttons stand over the content, so they answer first — each for the block it is the corner of.
     /// </summary>
-    internal LayoutAct? Offered(LayoutPoint at, LayoutGesture gesture)
+    public LayoutAct? Offered(LayoutPoint at, LayoutGesture gesture)
     {
         if (_corner is { } corner && _over is { } block && Answering(corner, at, gesture) is var (button, _)
             && _cornerOffers.TryGetValue(button.At, out var offer))

@@ -350,7 +350,7 @@ public sealed partial class ContentEngine : IContentEditorView
     /// The document this shows and writes in. Handed over by the page that holds it, it is taken up as it stands — shown afresh, as
     /// a document loaded is — and a change the page makes to it later is taken up as it comes (<see cref="Elsewhere"/>).
     /// </summary>
-    internal EditedDocument EditedDocument
+    public EditedDocument EditedDocument
     {
         get => _edited ?? this.Holding(new EditedDocument());
         set
@@ -405,7 +405,7 @@ public sealed partial class ContentEngine : IContentEditorView
     /// The view of the document this shows — where the caret is, what is picked out, which lines are on the page — which a page holds to read
     /// and move them. Handed over, it is taken up with the document it is a view of; otherwise one is made the first time it is asked for.
     /// </summary>
-    internal ContentEditor Editor
+    public ContentEditor Editor
     {
         get
         {
@@ -428,7 +428,7 @@ public sealed partial class ContentEngine : IContentEditorView
     }
 
     /// <summary>The view of the document this shows, where one has been asked for or handed over — null where nothing has.</summary>
-    internal ContentEditor? EditorIfAny => _editor;
+    public ContentEditor? EditorIfAny => _editor;
 
     /// <summary>Whether the view of the document was handed over by a page that holds it, rather than made here — so where its caret is, is the page's to say.</summary>
     internal bool ViewHandedOver => _editor is not null && !_ownsEditor;
@@ -460,6 +460,32 @@ public sealed partial class ContentEngine : IContentEditorView
     {
         if (written) this.Replace(next);
         else this.Apply(next, notify: false);
+    }
+
+    void IContentEditorView.Make(ContentEditing edit)
+    {
+        switch (edit)
+        {
+            case ContentEditing.Insert insert:
+                Insert(insert.Text, insert.CaretBack);
+                break;
+
+            case ContentEditing.Wrap wrap:
+                Wrap(wrap.Before, wrap.After);
+                break;
+
+            case ContentEditing.Paste pasted:
+                WritePasted(pasted.Words, pasted.Markdown);
+                break;
+
+            case ContentEditing.WriteAsGiven given:
+                WriteAsGiven(given.Change);
+                break;
+
+            case ContentEditing.TakeCaret taking:
+                TakeCaret(taking.Offset);
+                break;
+        }
     }
 
     void IContentEditorView.ShowLine(int line, ShownPlace place) => Tell(new ContentChanges(ContentChanged.Line) { Line = (line, place) });

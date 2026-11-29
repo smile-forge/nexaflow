@@ -427,7 +427,7 @@ public sealed partial class ContentEngine
     /// Puts the caret in the first thing written, whatever language that is written in — for focus arriving without a press, or
     /// a host opening straight onto the content. False where nothing is written.
     /// </summary>
-    internal bool TakeFirstBlock()
+    public bool TakeFirstBlock()
     {
         // Content written in one language is one block of it, so this is that; a document of blocks gives the first.
         if (Blocked(0) is not { } first) return false;
@@ -441,7 +441,7 @@ public sealed partial class ContentEngine
     /// what a drop on that piece comes to; failing that, the markdown it came as, written at the nearest place to it.
     /// </summary>
     /// <param name="at">Where it was let go, in the content's own units — which piece that is, is this to work out.</param>
-    internal bool Brought(string words, string markdown, LayoutPoint at)
+    public bool Brought(string words, string markdown, LayoutPoint at)
     {
         if (_readOnly) return false;
 

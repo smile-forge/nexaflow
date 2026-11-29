@@ -36,19 +36,19 @@ namespace Nexaflow.Visuals.Text.Markdown;
 public sealed partial class NexaTextSurface
 {
     /// <summary>What was written here, which a host with buttons for undo and redo asks whether either can be done.</summary>
-    public EditHistory History => _engine.History;
+    public EditHistory History => _engine.EditedDocument.History;
 
     /// <summary>Whether there is anything to take back.</summary>
-    public bool CanUndo => _engine.History.CanUndo;
+    public bool CanUndo => History.CanUndo;
 
     /// <summary>Whether anything taken back could be written again.</summary>
-    public bool CanRedo => _engine.History.CanRedo;
+    public bool CanRedo => History.CanRedo;
 
     /// <summary>Takes back the last thing written.</summary>
-    public void Undo() => _engine.Undo();
+    public void Undo() => _engine.Input(new ContentKey(EditingKey.Z, HeldKeys.Control));
 
     /// <summary>Writes again what was last taken back.</summary>
-    public void Redo() => _engine.Redo();
+    public void Redo() => _engine.Input(new ContentKey(EditingKey.Y, HeldKeys.Control));
 
     /// <summary>
     /// What the engine says happened to what is written, said again to the page. A document loaded in its place is shown from where
@@ -125,10 +125,10 @@ public sealed partial class NexaTextSurface
     /// Asks for what is chosen to be put on the clipboard — the whole of it, where nothing is — and says whether it was. What
     /// a copy holds is the engine's to say, because what is chosen and the language it is written in are both its.
     /// </summary>
-    public bool CopySelection() => _engine.Copied();
+    public bool CopySelection() => _engine.Input(new ContentKey(EditingKey.C, HeldKeys.Control));
 
     /// <summary>Copies what is chosen, then takes it away — but only once it has been put somewhere, so nothing is lost.</summary>
-    public bool Cut() => _engine.Cut();
+    public bool Cut() => _engine.Input(new ContentKey(EditingKey.X, HeldKeys.Control));
 
     // ── What the engine asks of this ────────────────────────────────────────
 
@@ -174,7 +174,7 @@ public sealed partial class NexaTextSurface
         var markdown = asked.Handled ? asked.Markdown : MarkdownClipboard.ReadBestMarkdown(pasted);
         if (!asked.Handled && string.IsNullOrEmpty(words) && string.IsNullOrEmpty(markdown)) return false;
 
-        _engine.WritePasted(words ?? string.Empty, markdown ?? string.Empty);
+        Editor.WritePasted(words ?? string.Empty, markdown ?? string.Empty);
         return true;
     }
 

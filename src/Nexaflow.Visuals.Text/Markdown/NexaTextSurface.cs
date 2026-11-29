@@ -642,19 +642,19 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     {
         if (_shown is null) return;
 
-        var state = _engine.State;
+        var state = Editor.State;
         var caret = _engine.HasCaret;
 
         // What was laid in the old colours, at the old size or for the old reader is not set down again as it was.
         _engine.Forget();
 
         Showing(null);
-        _engine.Apply(state, notify: false);
+        Editor.Restore(state);
 
         // Laid now rather than at the next layout pass, so what is asked of it in between — a selection, a search, the
         // formula under the caret — has a tree to ask.
         _shown.Refresh();
-        if (caret) _engine.TakeCaret(state.Caret, -1);
+        if (caret) Editor.TakeCaret(state.Caret);
     }
 
     /// <summary>Tells the engine what it shows and how, and the element it is drawn on what it is drawn in.</summary>

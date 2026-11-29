@@ -26,4 +26,9 @@ public sealed class ScrollRecorder : IContentEditorView
 
     public IReadOnlyList<(int Start, int End)> Foldable() => [];
 
+    /// <summary>Every edit the editor asked to be made, in the order it asked.</summary>
+    public List<ContentEditing> Made { get; } = [];
+
+    public void Make(ContentEditing edit) => Made.Add(edit);
+
 }

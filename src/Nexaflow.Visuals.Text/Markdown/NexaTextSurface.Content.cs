@@ -27,10 +27,10 @@ public sealed partial class NexaTextSurface
     /// Inserts <paramref name="text"/> at the caret, replacing any selection — how a palette key types itself. <paramref name="caretBack"/>
     /// walks the caret back into a template's first hole.
     /// </summary>
-    public void Insert(string text, int caretBack = 0) => _engine.Insert(text, caretBack);
+    public void Insert(string text, int caretBack = 0) => Editor.Insert(text, caretBack);
 
     /// <summary>Wraps the selection in <paramref name="before"/> and <paramref name="after"/>, or inserts the pair at the caret.</summary>
-    public void Wrap(string before, string after) => _engine.Wrap(before, after);
+    public void Wrap(string before, string after) => Editor.Wrap(before, after);
 
     /// <summary>How large what is laid out comes to, in the content's own units — for a host that fits a view to it.</summary>
     public LayoutSize LaidSize => _engine.Laid.Size;
@@ -60,90 +60,6 @@ public sealed partial class NexaTextSurface
 
     /// <summary>Whether any of a stretch of the content is on screen — everything is, where nothing has said what the screen is.</summary>
     internal bool ReachesScreen(LayoutRect content) => _engine.OnScreen is not { } screen || screen.IntersectsWith(content);
-
-    // ── The state of writing it ─────────────────────────────────────────────
-
-    /// <summary>The document as it is being written: its source, the caret, what is picked out, and what is shown as typed.</summary>
-    internal EditState Current => _engine.State;
-
-    /// <summary>
-    /// Puts the document back as <paramref name="state"/> had it, without telling anybody it was written in, because whoever asked for it
-    /// already knows.
-    /// </summary>
-    internal void Restore(EditState state) => _engine.Apply(state, notify: false);
-
-    /// <summary>The text shown, as it stands.</summary>
-    internal string Markdown => _engine.State.Document.ToString();
-
-    /// <summary>Where the caret sits, as an offset into the text.</summary>
-    internal int Caret => _engine.State.Caret;
-
-    /// <summary>The start of the selected stretch.</summary>
-    internal int SelectionStart => _engine.State.SelectionStart;
-
-    /// <summary>How much is selected; nought when nothing is.</summary>
-    internal int SelectionLength => _engine.State.SelectionLength;
-
-    /// <summary>The selected text, or empty.</summary>
-    internal string SelectedText => _engine.State.SelectedText;
-
-    /// <summary>Every stretch picked out.</summary>
-    internal IReadOnlyList<(int Start, int Length)> Selection => [.. _engine.State.Selection.Select(range => (range.Start, range.Length))];
-
-    /// <summary>The stretch shown as the characters written rather than set — a command mid-spelling — or null when all of it is read.</summary>
-    internal (int Start, int Length)? ShownAsWritten => _engine.State.Raw is { Length: > 0 } zone ? (zone.Start, zone.Length) : null;
-
-    /// <summary>Whether the caret belongs in this content at all.</summary>
-    internal bool AcceptsCaret => _engine.AcceptsCaret;
-
-    /// <summary>Where on the page what is being carried would go into stands, where its language outlines that rather than showing the result.</summary>
-    internal LayoutRect? Marking => _engine.Marking;
-
-    /// <summary>Whether what is being carried is shown as the content would read once let go.</summary>
-    internal bool ShowsCarriedResult => _engine.Preview is not null;
-
-    // ── The caret, and what is picked out ───────────────────────────────────
-
-    /// <summary>Gives the content the caret at <paramref name="offset"/> — at one particular place there, or the innermost where <paramref name="at"/> is -1.</summary>
-    internal void TakeCaret(int offset, int at = -1) => _engine.TakeCaret(offset, at);
-
-    /// <summary>Moves the caret one stop. False when it ran off an end.</summary>
-    internal bool MoveCaret(bool forward, bool extend = false) => _engine.MoveCaret(forward, extend);
-
-    /// <summary>Up and down — across a fraction bar, out of a script, from a note to the word under it.</summary>
-    internal bool MoveCaretVertically(bool up, bool extend = false) => _engine.MoveCaretVertically(up, extend);
-
-    /// <summary>Puts the caret at <paramref name="offset"/>, or stretches what is picked out to it.</summary>
-    internal void MoveCaretTo(int offset, bool extend = false) => _engine.MoveCaretTo(offset, extend);
-
-    /// <summary>Selects a stretch, snapped out to whole constructs.</summary>
-    internal void Select(int start, int length) => _engine.Select(start, length);
-
-    /// <summary>Picks nothing out.</summary>
-    internal void ClearSelection() => _engine.ClearSelection();
-
-    /// <summary>Selects the next place still waiting to be written in. False when there is none.</summary>
-    internal bool SelectNextPlaceholder(bool forward = true) => _engine.SelectNextPlaceholder(forward);
-
-    /// <summary>Brings a stretch into view and picks it out, and says whether the document had it to show.</summary>
-    internal bool Show((int Start, int Length) what, bool choose = true) => _engine.ShowPlace(what, choose);
-
-    // ── Keys, as the engine takes them ──────────────────────────────────────
-
-    /// <summary>Types one character at the caret, as the content makes of it.</summary>
-    internal void Type(char character) => _engine.Write(character.ToString());
-
-    /// <summary><paramref name="words"/> pasted at the caret as the language there writes them — and whether it said anything.</summary>
-    internal bool Paste(string words) => _engine.Pasted(words);
-
-    /// <summary>Backspace. False where there was nothing to delete.</summary>
-    internal bool Backspace() => _engine.Backspace();
-
-    /// <summary>Forward delete. False when the caret is already at the end.</summary>
-    internal bool Delete() => _engine.Delete();
-
-    /// <summary>Ends whatever is half-written — what Space and Enter mean, and the content's to say.</summary>
-    internal void Settle(string separator) => _engine.Settle(separator);
 
     // ── The pointer, at a point on this surface ─────────────────────────────
 

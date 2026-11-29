@@ -34,7 +34,7 @@ public sealed partial class NexaTextSurface : IDropTarget, IPasteTarget
         Focus();
         Keyboard.Focus(this);
 
-        _engine.TakeCaret(_engine.State.Document.Length, -1);
+        Editor.TakeCaret(Editor.State.Document.Length);
     }
 
     /// <summary>
@@ -62,7 +62,7 @@ public sealed partial class NexaTextSurface : IDropTarget, IPasteTarget
         _writingGiven = true;
         try
         {
-            _engine.WriteAsGiven(change);
+            Editor.WriteAsGiven(change);
         }
         finally
         {
