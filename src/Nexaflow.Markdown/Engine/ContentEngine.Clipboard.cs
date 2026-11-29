@@ -27,7 +27,7 @@ public sealed partial class ContentEngine
     /// Whoever is showing the content, which is the only thing the engine asks anything of
     /// (<see cref="IContentEvents"/>). Null where nothing is showing it — a reading taken for its own sake.
     /// </summary>
-    internal IContentEvents? Events { get; set; }
+    public IContentEvents? Events { get; set; }
 
     /// <summary>Asks for what is picked out to go on the clipboard — the whole content where nothing is — and says whether anybody took it.</summary>
     internal bool Copied() => this.Events?.OnCopy(Copy()) is not null;

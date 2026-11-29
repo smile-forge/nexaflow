@@ -28,10 +28,10 @@ namespace Nexaflow.Markdown.Engine;
 public sealed partial class ContentEngine
 {
     /// <summary>Everywhere the document says what was looked for, in the order a reader comes to them.</summary>
-    internal IReadOnlyList<(int Start, int Length)> Found => _finding?.Places ?? [];
+    public IReadOnlyList<(int Start, int Length)> Found => _finding?.Places ?? [];
 
     /// <summary>Which of them is being looked at, or -1 for none.</summary>
-    internal int FoundAt => _finding?.At ?? -1;
+    public int FoundAt => _finding?.At ?? -1;
 
     /// <summary>
     /// What was looked for and found, a place at a time — the shared search over a document held whole, washed over the view by its own
@@ -45,7 +45,7 @@ public sealed partial class ContentEngine
     /// Looks for <paramref name="term"/> and goes to the first place it is — both where it is written and where it is only drawn, which is
     /// what a reader means by what the page says.
     /// </summary>
-    internal int FindWord(string? term) => Finding.Find(() => ReadsAsDrawn
+    public int FindWord(string? term) => Finding.Find(() => ReadsAsDrawn
         ? MarkdownFind.Drawn(DrawnWords, term)
         : MarkdownFind.In(_laid, this.State.Document.ToString(), term));
 
@@ -54,7 +54,7 @@ public sealed partial class ContentEngine
     /// <paramref name="from"/> in the source, and round to the first where none is. Content laid line by line — code, text — is searched a
     /// line at a time, and after an edit only on the lines it touched (<see cref="ContentSearch"/>).
     /// </summary>
-    internal int FindIn(Func<string, IReadOnlyList<(int Index, int Length)>>? occurrences, int from = 0) =>
+    public int FindIn(Func<string, IReadOnlyList<(int Index, int Length)>>? occurrences, int from = 0) =>
         Lined && occurrences is { } inLines
             ? Finding.Find(new LineQuery(inLines), from)
             : Finding.Find(() => ReadsAsDrawn
@@ -70,31 +70,31 @@ public sealed partial class ContentEngine
     private void Refound() => _finding?.Refind();
 
     /// <summary>Narrows what is shown to the places named by their order in <see cref="Found"/>, and says how many are left.</summary>
-    internal int RestrictFound(IReadOnlySet<int> keep) => Finding.Restrict(keep);
+    public int RestrictFound(IReadOnlySet<int> keep) => Finding.Restrict(keep);
 
     /// <summary>
     /// Shows <paramref name="places"/>, which a host found itself, with the one at <paramref name="at"/> the one being looked at — moving
     /// nothing, since the host says when to go to one. They are carried through each edit, not found again: the host found them.
     /// </summary>
-    internal void ShowFound(IReadOnlyList<(int Start, int Length)> places, int at) => Finding.Show(places, at);
+    public void ShowFound(IReadOnlyList<(int Start, int Length)> places, int at) => Finding.Show(places, at);
 
     /// <summary>The next place, coming back round to the first.</summary>
-    internal bool NextFound() => Finding.Next();
+    public bool NextFound() => Finding.Next();
 
     /// <summary>The one before, coming back round to the last.</summary>
-    internal bool PreviousFound() => Finding.Previous();
+    public bool PreviousFound() => Finding.Previous();
 
     /// <summary>Steps to the next place (<paramref name="delta"/> of one or more) or the one before.</summary>
-    internal void StepFound(int delta) => Finding.Step(delta >= 0 ? +1 : -1);
+    public void StepFound(int delta) => Finding.Step(delta >= 0 ? +1 : -1);
 
     /// <summary>Stops looking, which is a repaint and nothing else.</summary>
-    internal void StopFinding() => Finding.Clear();
+    public void StopFinding() => Finding.Clear();
 
     /// <summary>
     /// What a place found reads as, for a host listing them — the line it is on, tidied; and, for a page read as what it draws, what it
     /// draws there, since its source is formatting nobody would recognise.
     /// </summary>
-    internal string FoundPreview(int at)
+    public string FoundPreview(int at)
     {
         if (at < 0 || at >= Found.Count) return string.Empty;
 
@@ -112,7 +112,7 @@ public sealed partial class ContentEngine
     /// marking where they are. Every place has its mark, since the reader is told how many were found and each of them is somewhere
     /// (<see cref="Standing"/>).
     /// </summary>
-    internal IReadOnlyList<double> FoundMarkPositions()
+    public IReadOnlyList<double> FoundMarkPositions()
     {
         var height = _laid.Size.Height;
         var found = Found;
@@ -188,7 +188,7 @@ public sealed partial class ContentEngine
     /// (<see cref="ShownWhole"/>).
     /// </para>
     /// </summary>
-    internal bool ShowPlace((int Start, int Length) what, bool choose = true)
+    public bool ShowPlace((int Start, int Length) what, bool choose = true)
     {
         var found = _laid.Root.RangeRects(what.Start, what.Length);
 
@@ -239,13 +239,13 @@ public sealed partial class ContentEngine
     }
 
     /// <summary>Goes to a line, counting from one — and to the whole of whatever drew it, where a line is inside a picture.</summary>
-    internal bool GoToLine(int line) => ShowPlace(MarkdownFind.Line(this.State.Document, line), choose: false);
+    public bool GoToLine(int line) => ShowPlace(MarkdownFind.Line(this.State.Document, line), choose: false);
 
     /// <summary>
     /// Goes where a deep link leads (<see cref="ContentPath"/>) — a heading by the name it answers to, and what the link says under it in its
     /// section — or as far as it still does, and says whether the document had any of it.
     /// </summary>
-    internal bool GoToPath(ContentPath path)
+    public bool GoToPath(ContentPath path)
     {
         if (Located(path) is not { } place) return false;
 
@@ -255,7 +255,7 @@ public sealed partial class ContentEngine
     }
 
     /// <summary>Goes to a heading a list of them handed on, wherever it now stands; false where no heading answers to it any more.</summary>
-    internal bool ShowHeading(OutlineHeading heading)
+    public bool ShowHeading(OutlineHeading heading)
     {
         if (Placed(heading) is not { } place) return false;
 
@@ -268,7 +268,7 @@ public sealed partial class ContentEngine
     /// Goes to the heading whose headings above it say <paramref name="titles"/>, outermost first — matched on the whole path, so two headings
     /// of one name under different parents stay apart, and each title read as the markdown it was written as. False where there is none.
     /// </summary>
-    internal bool ShowTitled(IReadOnlyList<string> titles)
+    public bool ShowTitled(IReadOnlyList<string> titles)
     {
         if (titles.Count == 0 || Titled([.. titles.Select(WithOutline.Titled)]) is not { } place) return false;
 
@@ -281,7 +281,7 @@ public sealed partial class ContentEngine
     /// A deep link to what is in the middle of the page — a view <paramref name="seen"/> large, in the content's own units, standing where the
     /// view does — to find it again later, after the document has been written in.
     /// </summary>
-    internal ContentPath ReferenceAt(LayoutSize seen)
+    public ContentPath ReferenceAt(LayoutSize seen)
     {
         var middle = new LayoutPoint(ViewOrigin.X + (seen.Width / 2), ViewOrigin.Y + (seen.Height / 2));
 
@@ -404,5 +404,5 @@ public sealed partial class ContentEngine
     /// Whether the code shown is too long to be coloured, folded and read as code at the pace of typing, and is shown as written instead — for
     /// a host to say so where the reader would otherwise wonder where its colours went.
     /// </summary>
-    internal bool ColoursWithheld => Lined && Language(_named).Syntax is not null && this.State.Document.Length > Code.CodeSyntax.ColoursUpTo;
+    public bool ColoursWithheld => Lined && Language(_named).Syntax is not null && this.State.Document.Length > Code.CodeSyntax.ColoursUpTo;
 }

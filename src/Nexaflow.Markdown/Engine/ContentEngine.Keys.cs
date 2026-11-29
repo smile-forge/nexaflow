@@ -304,7 +304,7 @@ public sealed partial class ContentEngine : IContentEditorView
     /// Whether the whole content is held shown as the characters written rather than what they draw — for when the drawing
     /// itself is the trouble, a formula that will not set. Everything else about writing in it carries on as it was.
     /// </summary>
-    internal bool HoldsWritten
+    public bool HoldsWritten
     {
         get => _holdsWritten;
         set
@@ -322,7 +322,7 @@ public sealed partial class ContentEngine : IContentEditorView
     /// Whether a line of the content shown too long for the room carries on in rows beneath (<see cref="LayoutHost.WrapsLines"/>): text
     /// shown as typed, rather than laid as its language lays it. What was laid the other way is laid again.
     /// </summary>
-    internal bool WrapsLines
+    public bool WrapsLines
     {
         get => _wrapsLines;
         set
@@ -393,7 +393,7 @@ public sealed partial class ContentEngine : IContentEditorView
     /// What the content says can be folded — a code reading's own syntax, as last parsed and carried here — in order; nothing for content that
     /// folds nothing, or before anything is laid.
     /// </summary>
-    internal IReadOnlyList<(int Start, int End)> Foldable() =>
+    public IReadOnlyList<(int Start, int End)> Foldable() =>
         ShownSyntax is Code.CodeSyntax syntax ? syntax.Folds() : [];
 
     /// <summary>What the shown content was last read as, where one reading holds all of it — what the marks over it ask of it.</summary>
@@ -560,7 +560,7 @@ public sealed partial class ContentEngine : IContentEditorView
     }
 
     /// <summary>What is here now is where the next step starts from, whatever was written before it.</summary>
-    internal void Begin()
+    public void Begin()
     {
         this.History.Break();
         _last = this.State;

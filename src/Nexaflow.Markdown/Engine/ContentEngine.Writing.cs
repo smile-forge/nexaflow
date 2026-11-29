@@ -58,14 +58,14 @@ public sealed partial class ContentEngine
 
     /// <summary>Says what the content being written is written in, what it is drawn in, and whether anybody may write in it.</summary>
     /// <param name="named">The language, or null for markdown.</param>
-    internal void Show(string? named, LayoutStyle style)
+    public void Show(string? named, LayoutStyle style)
     {
         _named = named;
         _style = style;
     }
 
     /// <summary>Whether nobody may write in the content: what is read can still be picked out and copied.</summary>
-    internal bool IsReadOnly
+    public bool IsReadOnly
     {
         get => _readOnly;
         set => _readOnly = value;
@@ -76,7 +76,7 @@ public sealed partial class ContentEngine
     /// nothing is said — a control made again for new colours, showing what was being written — it is taken up as it is, with what can
     /// be taken back, whether it was saved and where its caret stood; otherwise it is loaded in its place.
     /// </summary>
-    internal void Start(string? source)
+    public void Start(string? source)
     {
     _shows = true;
     var loads = source is not null && !this.EditedDocument.Current.HoldsExactly(source);
@@ -126,7 +126,7 @@ public sealed partial class ContentEngine
     }
 
     /// <summary>Lays the content out again, because something the source does not say has changed.</summary>
-    internal void Refresh()
+    public void Refresh()
     {
         Forget();
         Relay();

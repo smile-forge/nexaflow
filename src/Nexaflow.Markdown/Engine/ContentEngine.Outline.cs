@@ -30,10 +30,10 @@ public sealed partial class ContentEngine
     private List<OutlineSection> _folded = [];
 
     /// <summary>Every heading of the content's own blocks read, in the order written — what an outline panel lists.</summary>
-    internal IReadOnlyList<OutlineHeading> Headings => [.. _outline.Headings()];
+    public IReadOnlyList<OutlineHeading> Headings => [.. _outline.Headings()];
 
     /// <summary>Where the heading a list of them handed on now stands, or null where no heading answers to its name any more.</summary>
-    internal (int Start, int Length)? Placed(OutlineHeading heading) =>
+    public (int Start, int Length)? Placed(OutlineHeading heading) =>
         _outline.Named(heading.Name) is { } at && PartAt(_outline.StartOf(at.Unit, at.Entry)) is { } part ? Stretch(part) : null;
 
     /// <summary>

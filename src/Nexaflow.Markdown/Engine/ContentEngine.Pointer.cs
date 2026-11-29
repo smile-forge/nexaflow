@@ -66,7 +66,7 @@ public sealed partial class ContentEngine
     private ILayoutActions? _answers;
 
     /// <summary>Takes what answers a gesture on the content's behalf, from whatever holds this engine.</summary>
-    internal void Answers(ILayoutActions? actions) => _answers = actions;
+    public void Answers(ILayoutActions? actions) => _answers = actions;
 
     /// <summary>Whether the host answered the gesture, which is the end of it.</summary>
     public bool Answered(LayoutAct act) => _answers?.Invoke(act) == true;

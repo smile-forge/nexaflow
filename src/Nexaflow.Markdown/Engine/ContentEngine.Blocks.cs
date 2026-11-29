@@ -151,7 +151,7 @@ public sealed partial class ContentEngine
     /// still on the diagram.
     /// </para>
     /// </summary>
-    internal ContentPart? Blocked(LayoutPoint at)
+    public ContentPart? Blocked(LayoutPoint at)
     {
         bool Holds(LayoutRect band) => !band.IsEmpty && at.Y >= band.Y && at.Y < band.Bottom;
 
@@ -177,13 +177,13 @@ public sealed partial class ContentEngine
     /// The written block <paramref name="offset"/> is in — the content itself, where it is content in one language — or null where it
     /// is in none.
     /// </summary>
-    internal ContentPart? Blocked(int offset) => _named is not null ? UnitHolding(offset) : WrittenAt(offset);
+    public ContentPart? Blocked(int offset) => _named is not null ? UnitHolding(offset) : WrittenAt(offset);
 
     /// <summary>
     /// The block after the one holding <paramref name="offset"/>, or null where none follows it. What a second
     /// showing of the document means when this one is partway through a block whose insides it cannot answer for.
     /// </summary>
-    internal ContentPart? BlockedAfter(int offset)
+    public ContentPart? BlockedAfter(int offset)
     {
         if (_named is not null || WrittenAt(offset) is not { } holding) return null;
 
@@ -213,7 +213,7 @@ public sealed partial class ContentEngine
     /// page, and widening one here would only make every picture of it as wide as the longest line in the document.
     /// </para>
     /// </summary>
-    internal LayoutRect Where(ContentPart block)
+    public LayoutRect Where(ContentPart block)
     {
         // Content in one language is one block, and all of what was laid is it.
         if (block.Parent is null) return new LayoutRect(_laid.Size);
