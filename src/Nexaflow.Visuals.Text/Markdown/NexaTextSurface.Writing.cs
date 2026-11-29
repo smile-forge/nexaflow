@@ -34,7 +34,7 @@ public sealed partial class NexaTextSurface : IDropTarget, IPasteTarget
         Focus();
         Keyboard.Focus(this);
 
-        _shown.TakeCaret(_shown.Markdown.Length);
+        _engine.TakeCaret(_engine.State.Document.Length, -1);
     }
 
     /// <summary>

@@ -271,7 +271,7 @@ public class PlotBuilderTests
     {
         var element = Alone.Drawn("scatter", Cars, WpfStyles.Dark);
 
-        Assert.IsInstanceOfType<ContentElement>(element,
+        Assert.IsInstanceOfType<NexaTextSurface>(element,
             "a plot is rendered content, not the source text it was written as");
     });
 

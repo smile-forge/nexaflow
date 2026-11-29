@@ -7,7 +7,6 @@ using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Prose;
 using Nexaflow.Markdown.Engine.Stages;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
@@ -205,16 +204,16 @@ public class MarkdownLinkTests
                  .OfType<LayoutAsk>()
                  .Distinct()];
 
-    private static MarkdownElement Element(string source, List<string> asked) =>
-        new(source, WpfStyles.Dark, new Host(asked)) { IsReadOnly = true };
+    private static NexaTextSurface Element(string source, List<string> asked) =>
+        Alone.Document(source, new Host(asked), readOnly: true);
 
     /// <summary>Presses the words of a link, the way the element's own mouse handler does.</summary>
-    private static void Press(MarkdownElement element, string words)
+    private static void Press(NexaTextSurface element, string words)
     {
         element.Measure(new System.Windows.Size(480, 2000));
         element.Arrange(new System.Windows.Rect(0, 0, 480, 2000));
 
-        var piece = element.Laid.Root.SelfAndDescendants()
+        var piece = element.LaidOut.Root.SelfAndDescendants()
             .First(one => one.Words is { } said && said.Glyphs.Text.Contains(words));
 
         element.BeginPointerSelect(new System.Windows.Point(piece.Bounds.X + (piece.Bounds.Width / 2),

@@ -34,10 +34,10 @@ public class MarkdownImageResolverTests
         view.Arrange(new Rect(0, 0, 640, 2000));
         view.UpdateLayout();
 
-        var shown = view.Shown;
+        var shown = view;
         var drawn = new List<System.Windows.Media.ImageSource>();
 
-        foreach (var piece in shown.Laid.Root.SelfAndDescendants())
+        foreach (var piece in shown.LaidOut.Root.SelfAndDescendants())
             foreach (var mark in piece.Marks)
                 if (mark is Nexaflow.Markdown.Layout.PictureMark picture) drawn.Add(((Nexaflow.Visuals.Text.Painting.WpfPicture)picture.Picture).Source);
 

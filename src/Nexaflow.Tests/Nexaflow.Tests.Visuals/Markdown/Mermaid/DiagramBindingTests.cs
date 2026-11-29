@@ -4,7 +4,6 @@ using Nexaflow.Visuals.Text.Markdown;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -30,9 +29,9 @@ public class DiagramBindingTests
 
     private const string Src = "graph TD\n  a[\"Owned by {{Name}}\"] --> b[\"Next\"]\n";
 
-    private static ContentElement Drawn(string source, IDataContext? data)
+    private static NexaTextSurface Drawn(string source, IDataContext? data)
     {
-        var element = (ContentElement)Alone.Drawn("mermaid", source, WpfStyles.Dark, new ContentInputs(Data: data));
+        var element = Alone.Drawn("mermaid", source, WpfStyles.Dark, data);
 
         element.Measure(new Size(900, 900));
         element.Arrange(new Rect(0, 0, 900, 900));
@@ -40,15 +39,15 @@ public class DiagramBindingTests
         return element;
     }
 
-    private static List<string> Words(ContentElement element) =>
-        [.. element.Laid.Root.SelfAndDescendants()
+    private static List<string> Words(NexaTextSurface element) =>
+        [.. element.LaidOut.Root.SelfAndDescendants()
                    .Select(piece => piece.Words?.Glyphs.Text)
                    .OfType<string>()];
 
     /// <summary>The middle of the first run of words saying <paramref name="says"/>.</summary>
-    private static Point Middle(ContentElement element, string says)
+    private static Point Middle(NexaTextSurface element, string says)
     {
-        var (_, where) = element.Laid.Tree.Root.Placed()
+        var (_, where) = element.LaidOut.Tree.Root.Placed()
             .First(at => at.Piece.Words?.Glyphs.Text == says);
 
         return new Point(where.X + (where.Width / 2), where.Y + (where.Height / 2));

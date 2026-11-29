@@ -166,7 +166,7 @@ public class EventModelingEditingTests
     private static DiagramRibbon Ribbon(NexaTextSurface editor, LayoutPiece frame)
     {
         var box = frame.Bounds.ToWpf();
-        var ribbon = editor.Shown.BuildRibbon(new Point(box.X + 3, box.Bottom - 3)) as DiagramRibbon;
+        var ribbon = editor.BuildRibbon(new Point(box.X + 3, box.Bottom - 3)) as DiagramRibbon;
         Assert.IsNotNull(ribbon, "a right-click opens the ribbon");
         return ribbon!;
     }

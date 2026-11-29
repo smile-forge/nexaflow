@@ -1,0 +1,404 @@
+{
+  "branch": "claude/engine-contract",
+  "nodes": {
+    "md-task-toggle": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Markdown/NexaTextSurface.cs",
+          "class": "NexaTextSurface"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Prose/MarkdownList.cs",
+          "class": "MarkdownList",
+          "method": "Task"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Writing.cs",
+          "class": "ContentEngine",
+          "method": "WriteOver"
+        }
+      ]
+    },
+    "markdown-caret-crossing": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Writing.cs",
+          "class": "ContentEngine",
+          "method": "MoveCaret"
+        }
+      ]
+    },
+    "markdown-finding": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Ast/ContentPath.cs",
+          "class": "ContentPath"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Markdown/MarkdownFind.cs",
+          "class": "MarkdownFind"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Markdown/MarkdownFind.cs",
+          "class": "MarkdownFind",
+          "method": "Shown"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Markdown/NexaTextSurface.Content.cs",
+          "class": "NexaTextSurface",
+          "method": "Show"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Markdown/ContentEngine.Outline.cs",
+          "class": "ContentEngine",
+          "method": "Located"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Markdown/ContentEngine.Outline.cs",
+          "class": "ContentEngine",
+          "method": "PathTo"
+        }
+      ]
+    },
+    "latex-caret": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Visuals.Text/Markdown/NexaTextSurface.Area.cs",
+          "class": "ShownArea",
+          "method": "DrawCaret"
+        }
+      ]
+    },
+    "markdown-surface": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Markdown/NexaTextSurface.cs",
+          "class": "NexaTextSurface"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Markdown/ContentEngine.Blocks.cs",
+          "class": "ContentEngine",
+          "method": "Blocked"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Markdown/Stages/ShowBlocksAsWritten.cs",
+          "class": "ShowBlocksAsWritten"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Markdown/NexaTextSurfaceAutomationPeer.cs",
+          "class": "NexaTextSurfaceAutomationPeer"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Markdown/ContentEngine.Links.cs",
+          "class": "ContentEngine",
+          "method": "LaidLinks"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Markdown/NexaTextSurface.Area.cs",
+          "class": "ShownArea",
+          "method": "PaintMarks"
+        }
+      ]
+    },
+    "markdown-long-reading": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Markdown/NexaTextSurface.Area.cs",
+          "class": "ShownArea",
+          "method": "Waves"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Markdown/ContentEngine.Blocks.cs",
+          "class": "ContentEngine",
+          "method": "Blocked"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/MarkdownLayoutBench.Reading.cs",
+          "class": "MarkdownLayoutBench",
+          "method": "Reading"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LayoutIndex.cs",
+          "class": "LayoutIndex"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LayoutQuery.cs",
+          "class": "LayoutQuery",
+          "method": "PlacedNear"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LayoutQuery.cs",
+          "class": "LayoutQuery",
+          "method": "SittingIn"
+        }
+      ]
+    },
+    "md-code-slide": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LayoutActions.cs",
+          "class": "LayoutSlide"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Prose/MarkdownBuilder.cs",
+          "class": "MarkdownBuilder",
+          "method": "SlidIn"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LayoutQuery.cs",
+          "class": "LayoutQuery",
+          "method": "SlideAt"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Markdown/ContentEngine.Slides.cs",
+          "class": "ContentEngine",
+          "method": "SlideOnto"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Markdown/NexaTextSurface.Area.cs",
+          "class": "ShownArea",
+          "method": "PointerSlid"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LayoutBuilder.cs",
+          "class": "LayoutBuilder",
+          "method": "Close"
+        }
+      ]
+    },
+    "markdown-context-menu": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Markdown/NexaTextSurface.Menu.cs",
+          "class": "NexaTextSurface",
+          "method": "ShowContextRibbon"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Markdown/NexaTextSurface.Area.cs",
+          "class": "ShownArea",
+          "method": "BuildRibbon"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Markdown/DiagramRibbon.cs",
+          "class": "DiagramRibbon"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Markdown/Prose/MarkdownEdits.cs",
+          "class": "MarkdownEdits",
+          "method": "Started"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Markdown/ContentLanguages.cs",
+          "class": "ContentLanguages",
+          "method": "Insertable"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Markdown/Languages/Languages.cs",
+          "class": "Shipped",
+          "method": "Starting"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Editing/MiniRibbon.cs",
+          "class": "MiniRibbonControl"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Markdown/Prose/MarkdownEdits.cs",
+          "class": "MarkdownEdits",
+          "method": "Ribbon"
+        }
+      ]
+    },
+    "mermaid-diagram-kit": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Mermaid/MermaidLine.cs",
+          "class": "MermaidLine"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Mermaid/MermaidParts.cs",
+          "class": "MermaidParts"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Mermaid/MermaidNumber.cs",
+          "class": "MermaidNumber"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Mermaid/MermaidStyle.cs",
+          "class": "MermaidStyle"
+        },
+        {
+          "type": "markdown",
+          "doc": "docs/mermaid-diagrams.md",
+          "title_path": [
+            "Diagrams written in Mermaid\u0027s syntax"
+          ]
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Mermaid/DiagramSpan.cs",
+          "class": "DiagramSpan"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Markdown/NexaTextSurface.Area.cs",
+          "class": "ShownArea"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Mermaid/DiagramShape.cs",
+          "class": "DiagramShape"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Mermaid/WithWordPieces.cs",
+          "class": "WithWordPieces"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Mermaid/MermaidWords.cs",
+          "class": "MermaidWords"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Editing/LayoutAction.cs",
+          "class": "LayoutAnswers"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Mermaid/DiagramAlignment.cs",
+          "class": "DiagramAlignment"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Mermaid/DiagramAxis.cs",
+          "class": "DiagramAxis"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Mermaid/DiagramAxis.cs",
+          "class": "DiagramGrid"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Mermaid/DiagramBar.cs",
+          "class": "DiagramBar"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Mermaid/DiagramBox.cs",
+          "class": "DiagramBox"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Mermaid/DiagramColours.cs",
+          "class": "DiagramColours"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Mermaid/DiagramConnector.cs",
+          "class": "DiagramConnector"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Mermaid/DiagramCurve.cs",
+          "class": "DiagramCurve"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Mermaid/DiagramGlyph.cs",
+          "class": "DiagramGlyphs"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Mermaid/DiagramLanes.cs",
+          "class": "DiagramLanes"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Mermaid/DiagramLayers.cs",
+          "class": "DiagramLayers"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Mermaid/DiagramLegend.cs",
+          "class": "DiagramLegend"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Mermaid/DiagramShapes.cs",
+          "class": "DiagramShapes"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Mermaid/DiagramShapes.cs",
+          "class": "DiagramShapes"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Mermaid/DiagramWords.cs",
+          "class": "DiagramWords"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/ContentLayouts.cs",
+          "class": "ContentLayouts"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 9,
+  "touched_nodes": [
+    "latex-caret",
+    "markdown-caret-crossing",
+    "markdown-context-menu",
+    "markdown-finding",
+    "markdown-long-reading",
+    "markdown-surface",
+    "md-code-slide",
+    "md-task-toggle",
+    "mermaid-diagram-kit"
+  ]
+}

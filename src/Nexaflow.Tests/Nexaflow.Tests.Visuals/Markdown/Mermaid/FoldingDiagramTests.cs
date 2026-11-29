@@ -11,7 +11,6 @@ using System;
 using Nexaflow.Markdown.Binding;
 using System.Threading.Tasks;
 using System.Windows.Threading;
-using Nexaflow.Visuals.Text.Markdown.Prose;
 using System.Text;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Flowchart;
@@ -78,20 +77,20 @@ public class FoldingDiagramTests
 
     /// <summary>Every word drawn anywhere in it.</summary>
     private static List<string> Words(NexaTextSurface surface) =>
-        [.. surface.Shown.Laid.Root.SelfAndDescendants()
+        [.. surface.LaidOut.Root.SelfAndDescendants()
                    .Select(piece => piece.Words?.Glyphs.Text)
                    .OfType<string>()];
 
     /// <summary>Where each piece of a kind was placed, in the order they were drawn.</summary>
     private static List<Rect> Placed(NexaTextSurface surface, string kind) =>
-        [.. surface.Shown.Laid.Tree.Root.Placed().Where(at => at.Piece.Kind == kind).Select(at => at.Where.ToWpf())];
+        [.. surface.LaidOut.Tree.Root.Placed().Where(at => at.Piece.Kind == kind).Select(at => at.Where.ToWpf())];
 
     private static Point Middle(Rect where) => new(where.X + (where.Width / 2), where.Y + (where.Height / 2));
 
     /// <summary>A press at the middle of <paramref name="where"/>, and the page as it then stands.</summary>
     private static void Press(NexaTextSurface surface, Rect where)
     {
-        surface.Shown.BeginPointerSelect(Middle(where));
+        surface.BeginPointerSelect(Middle(where));
         Settled(surface);
     }
 
@@ -136,7 +135,7 @@ public class FoldingDiagramTests
 
     /// <summary>Whether the node drawn at <paramref name="where"/> says <paramref name="words"/>.</summary>
     private static bool Says(NexaTextSurface surface, Rect where, string words) =>
-        surface.Shown.Laid.Tree.Root.Placed().Any(at => at.Piece.Words?.Glyphs.Text == words && where.Contains(at.Where.ToWpf()));
+        surface.LaidOut.Tree.Root.Placed().Any(at => at.Piece.Words?.Glyphs.Text == words && where.Contains(at.Where.ToWpf()));
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
@@ -186,7 +185,7 @@ public class FoldingDiagramTests
         Assert.AreEqual("lib.dll", picked?.Picked.Single(pick => pick.Id is not null).Id, "one press picks it out");
         Assert.IsNull(twice, "and one press is not two");
 
-        surface.Shown.PointerDoubleClick(Middle(node));
+        surface.PointerDoubleClick(Middle(node));
         Settled(surface);
 
         Assert.AreEqual("lib.dll", twice?.Picked.Single(pick => pick.Id is not null).Id,
@@ -224,7 +223,7 @@ public class FoldingDiagramTests
 
     /// <summary>What the menu offers where <paramref name="where"/> was pressed.</summary>
     private static List<string> Verbs(NexaTextSurface surface, Rect where) =>
-        surface.Shown.BuildRibbon(Middle(where)) is DiagramRibbon ribbon
+        surface.BuildRibbon(Middle(where)) is DiagramRibbon ribbon
             ? [.. ribbon.Controls.Select(control => control.Id)]
             : [];
 
@@ -267,7 +266,7 @@ public class FoldingDiagramTests
     public void ItIsDrawnAndNobodyWroteIt() => UiThread.Run(() =>
     {
         var surface = Shown(Wide(10));
-        var offering = surface.Shown.Laid.Root.SelfAndDescendants().First(piece => piece.Kind == MermaidPiece.More);
+        var offering = surface.LaidOut.Root.SelfAndDescendants().First(piece => piece.Kind == MermaidPiece.More);
 
         Assert.IsNull(offering.Part, "it stands for no part of the source, because there is none to stand for");
         Assert.AreEqual(LayoutVerbs.Expand, offering.Acts?.Click?.Verb, "and a press on it means what every chip means");
@@ -471,10 +470,10 @@ public class FoldingDiagramTests
     /// <summary>A point inside the drawing that nothing drawn covers — the empty part of it.</summary>
     private static Point Nowhere(NexaTextSurface surface)
     {
-        var drawn = surface.Shown.Laid.Tree.Root.Placed()
+        var drawn = surface.LaidOut.Tree.Root.Placed()
                            .Where(at => at.Piece.Region is not null || at.Piece.Words is not null)
                            .Select(at => at.Where.ToWpf()).ToList();
-        var size = surface.Shown.Laid.Size;
+        var size = surface.LaidOut.Size;
 
         for (var down = 3.0; down < size.Height; down += 4)
             for (var across = 3.0; across < size.Width; across += 4)
@@ -496,16 +495,16 @@ public class FoldingDiagramTests
         surface.Selected += (_, e) => told = e.Change;
 
         var node = Placed(surface, FlowchartPiece.Node).First();
-        Assert.IsTrue(surface.Shown.BeginPointerSelect(Middle(node), System.Windows.Input.ModifierKeys.None),
+        Assert.IsTrue(surface.BeginPointerSelect(Middle(node), System.Windows.Input.ModifierKeys.None),
                       "a press on a node is the drawing's");
-        surface.Shown.EndPointerSelect();
+        surface.EndPointerSelect();
         Assert.IsNotNull(told, "and it says what was picked out");
 
         told = null;
         var nowhere = Nowhere(surface);
         Assert.AreNotEqual(default, nowhere, "there is somewhere in it nothing was drawn");
 
-        Assert.IsFalse(surface.Shown.BeginPointerSelect(nowhere, System.Windows.Input.ModifierKeys.None),
+        Assert.IsFalse(surface.BeginPointerSelect(nowhere, System.Windows.Input.ModifierKeys.None),
                        $"a press at {nowhere} landed on nothing anybody drew, so it is not the drawing's");
         Assert.IsNull(told, "nothing is picked out by it, and nothing is said about a selection");
     });
@@ -519,16 +518,16 @@ public class FoldingDiagramTests
         var surface = Grown(out _);
         var node = Placed(surface, FlowchartPiece.Node).First();
 
-        Assert.IsTrue(surface.Shown.BeginPointerSelect(Middle(node), System.Windows.Input.ModifierKeys.None));
+        Assert.IsTrue(surface.BeginPointerSelect(Middle(node), System.Windows.Input.ModifierKeys.None));
 
-        surface.Shown.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0)
+        surface.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0)
         {
             RoutedEvent = System.Windows.UIElement.LostMouseCaptureEvent,
         });
 
         ContentSelectionChange? after = null;
         surface.Selected += (_, e) => after = e.Change;
-        surface.Shown.ExtendPointerSelect(new Point(Middle(node).X + 80, Middle(node).Y + 80));
+        surface.ExtendPointerSelect(new Point(Middle(node).X + 80, Middle(node).Y + 80));
 
         Assert.IsNull(after, "the press is over, so moving the pointer chooses nothing");
     });
@@ -544,21 +543,21 @@ public class FoldingDiagramTests
         var surface = Grown(out _);
         var header = Placed(surface, MermaidPiece.Words).FirstOrDefault(where => Says(surface, where, "graph"));
 
-        var written = surface.Shown.Document.ToString();
+        var written = surface.Document.ToString();
 
-        surface.Shown.BeginPointerSelect(new Point(header.X + 1, header.Y + (header.Height / 2)),
+        surface.BeginPointerSelect(new Point(header.X + 1, header.Y + (header.Height / 2)),
                                          System.Windows.Input.ModifierKeys.None);
-        surface.Shown.ExtendPointerSelect(new Point(header.Right - 1, header.Y + (header.Height / 2)));
-        surface.Shown.EndPointerSelect();
+        surface.ExtendPointerSelect(new Point(header.Right - 1, header.Y + (header.Height / 2)));
+        surface.EndPointerSelect();
 
         // Pressed on what was picked out, then carried out over the drawing.
         var over = Placed(surface, FlowchartPiece.Node).Last();
-        surface.Shown.BeginPointerSelect(new Point(header.X + 2, header.Y + (header.Height / 2)),
+        surface.BeginPointerSelect(new Point(header.X + 2, header.Y + (header.Height / 2)),
                                          System.Windows.Input.ModifierKeys.None);
-        surface.Shown.ExtendPointerSelect(Middle(over));
-        surface.Shown.EndPointerSelect();
+        surface.ExtendPointerSelect(Middle(over));
+        surface.EndPointerSelect();
         Settled(surface);
 
-        Assert.AreEqual(written, surface.Shown.Document.ToString(), "not a character of it is written");
+        Assert.AreEqual(written, surface.Document.ToString(), "not a character of it is written");
     });
 }

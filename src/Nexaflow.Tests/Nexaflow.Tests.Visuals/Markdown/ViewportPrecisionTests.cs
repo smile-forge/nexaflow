@@ -38,7 +38,7 @@ public class ViewportPrecisionTests
             Assert.IsTrue(surface.VerticalOffset > 1e7, $"the page is not long enough to test anything: the view stands {surface.VerticalOffset:0} down");
             Assert.AreEqual(Lines, lines[^1].Number, "the last line of the file is the last on the page");
 
-            var drawn = Glyphs(surface.Shown);
+            var drawn = Glyphs(surface);
             Assert.IsTrue(drawn.Count > 0, "nothing was drawn at the end of the file");
 
             var tall = surface.ViewportHeight;
@@ -55,9 +55,9 @@ public class ViewportPrecisionTests
         {
             var lines = AtTheEnd(surface);
             var on = lines[lines.Count / 2];
-            var point = surface.TranslatePoint(new Point(0, on.Top + (on.Height / 2)), surface.Shown) + new Vector(12, 0);
+            var point = new Point(12, on.Top + (on.Height / 2));
 
-            Assert.IsTrue(surface.Shown.PointerDoubleClick(point), "the press landed on nothing");
+            Assert.IsTrue(surface.PointerDoubleClick(point), "the press landed on nothing");
             MarkdownEditorHarness.Pump();
 
             var state = surface.Engine.State;
@@ -239,8 +239,15 @@ public class ViewportPrecisionTests
         return text.ToString(0, text.Length - 1);
     }
 
-    /// <summary>The runs of glyphs <paramref name="element"/> drew, where they stand on it.</summary>
-    private static List<GlyphRunDrawing> Glyphs(UIElement element) => [.. Runs(VisualTreeHelper.GetDrawing(element))];
+    /// <summary>Every run of glyphs drawn on <paramref name="root"/> and on everything inside it, each in its own visual's frame.</summary>
+    private static List<GlyphRunDrawing> Glyphs(Visual root)
+    {
+        var found = new List<GlyphRunDrawing>(Runs(VisualTreeHelper.GetDrawing(root)));
+        for (var at = 0; at < VisualTreeHelper.GetChildrenCount(root); at++)
+            if (VisualTreeHelper.GetChild(root, at) is Visual child) found.AddRange(Glyphs(child));
+
+        return found;
+    }
 
     private static IEnumerable<GlyphRunDrawing> Runs(Drawing? drawing) => drawing switch
     {

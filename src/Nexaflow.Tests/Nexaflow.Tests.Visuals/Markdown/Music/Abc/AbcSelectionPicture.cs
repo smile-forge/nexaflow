@@ -109,8 +109,8 @@ public class AbcSelectionPicture
         element.Measure(new Size(760, double.PositiveInfinity));
         element.Arrange(new Rect(new Point(0, 0), element.DesiredSize));
 
-        element.BeginPointerSelect(Middle(from(element.Laid.Root)));
-        element.ExtendPointerSelect(Middle(to(element.Laid.Root)));
+        element.BeginPointerSelect(Middle(from(element.LaidOut.Root)));
+        element.ExtendPointerSelect(Middle(to(element.LaidOut.Root)));
         element.EndPointerSelect();
 
         // The selection asked for a repaint and nothing has painted: off a live window there is no render

@@ -18,7 +18,6 @@ using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Markdown;
 using Nexaflow.Markdown.Engine.Mermaid;
-using Nexaflow.Visuals.Text.Markdown.Prose;
 using System.Diagnostics.Tracing;
 using System.Threading;
 using System.Windows;

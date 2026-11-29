@@ -401,7 +401,7 @@ public class TreemapEditingTests
 
     private static DiagramRibbon Ribbon(NexaTextSurface editor, Point at)
     {
-        var ribbon = editor.Shown.BuildRibbon(at) as DiagramRibbon;
+        var ribbon = editor.BuildRibbon(at) as DiagramRibbon;
         Assert.IsNotNull(ribbon, "a right-click opens the ribbon");
         return ribbon!;
     }

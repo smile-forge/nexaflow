@@ -39,7 +39,7 @@ public class SelectedTests
     {
         var (surface, told) = Shown("Hello brave world\n");
 
-        surface.Shown.Select(6, 5);
+        surface.Select(6, 5);
 
         var pick = told.Last().Picked.Single();
         Assert.AreEqual("brave", pick.Text);
@@ -52,11 +52,11 @@ public class SelectedTests
     {
         var (surface, told) = Shown(Chart);
 
-        var box = surface.Shown.Laid.Root.SelfAndDescendants().First(piece => piece.Acts?.Select?.Target == "child");
+        var box = surface.LaidOut.Root.SelfAndDescendants().First(piece => piece.Acts?.Select?.Target == "child");
         var middle = new Point(box.Bounds.X + (box.Bounds.Width / 2), box.Bounds.Y + (box.Bounds.Height / 2));
 
-        surface.Shown.BeginPointerSelect(middle, ModifierKeys.Control);
-        surface.Shown.EndPointerSelect();
+        surface.BeginPointerSelect(middle, ModifierKeys.Control);
+        surface.EndPointerSelect();
 
         var pick = told.Last().Picked.Single(one => one.Id is not null);
         Assert.AreEqual("child", pick.Id, "the node the drawing calls it");
@@ -69,7 +69,7 @@ public class SelectedTests
         const string tune = "```abc\nX:1\nL:1/4\nK:C\nCDEF|\n```\n";
         var (surface, told) = Shown(tune);
 
-        surface.Shown.Select(tune.IndexOf("CDEF", System.StringComparison.Ordinal), 1);
+        surface.Select(tune.IndexOf("CDEF", System.StringComparison.Ordinal), 1);
 
         var pick = told.Last().Picked.First();
         Assert.AreEqual("abc", pick.Language);
@@ -81,8 +81,8 @@ public class SelectedTests
     {
         var (surface, told) = Shown("Hello brave world\n");
 
-        surface.Shown.Select(6, 5);
-        surface.Shown.ClearSelection();
+        surface.Select(6, 5);
+        surface.ClearSelection();
 
         Assert.IsTrue(told.Last().IsEmpty, "a page showing detail beside the document hears that nothing is chosen");
     });

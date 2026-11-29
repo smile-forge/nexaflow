@@ -457,7 +457,7 @@ public class PacketEditingTests
     /// <summary>The ribbon a right-click in the middle of <paramref name="over"/> opens.</summary>
     private static DiagramRibbon Ribbon(NexaTextSurface editor, Rect over)
     {
-        var ribbon = editor.Shown.BuildRibbon(Middle(over)) as DiagramRibbon;
+        var ribbon = editor.BuildRibbon(Middle(over)) as DiagramRibbon;
         Assert.IsNotNull(ribbon, "a right-click opens the ribbon");
         return ribbon!;
     }

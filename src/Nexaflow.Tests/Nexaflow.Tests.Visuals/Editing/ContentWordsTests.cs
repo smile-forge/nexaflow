@@ -6,7 +6,6 @@ using Nexaflow.Markdown.Ast;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Markdown;
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
@@ -64,7 +63,7 @@ public class ContentWordsTests
     private static IShapedText Set(string text) =>
         WpfMedium.OnThisThread.Shape(text, new Typeface("Segoe UI"), 12, Brushes.Black, null, CultureInfo.InvariantCulture);
 
-    private static ContentElement Element(bool readOnly = false)
+    private static NexaTextSurface Element(bool readOnly = false)
     {
         var element = HandLaid.Element(Source, (state, _) => Lay(state), readOnly);
 
@@ -73,8 +72,8 @@ public class ContentWordsTests
         return element;
     }
 
-    private static LayoutPiece Run(ContentElement element, string kind) =>
-        element.Laid.Root.SelfAndDescendants().Single(piece => piece.Kind == kind);
+    private static LayoutPiece Run(NexaTextSurface element, string kind) =>
+        element.LaidOut.Root.SelfAndDescendants().Single(piece => piece.Kind == kind);
 
     /// <summary>Where the middle of a letter of a run is, in the element's own coordinates.</summary>
     private static Point Middle(LayoutPiece run, int index)

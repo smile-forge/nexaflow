@@ -10,7 +10,6 @@ using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Markdown;
 using Nexaflow.Markdown.Engine.Code;
-using Nexaflow.Visuals.Text.Markdown.Prose;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -69,7 +68,7 @@ public class LaidBlocksTests
 
     /// <summary>
     /// <paramref name="engine"/> having laid <paramref name="text"/>, with every slower reading of it landed and
-    /// whatever was laid without them forgotten — which is what a host does when one lands (<c>ContentElement.OnReread</c>
+    /// whatever was laid without them forgotten — which is what a host does when one lands (<c>NexaTextSurface.OnReread</c>
     /// calls <c>Refresh</c>, and refreshing is forgetting and laying again).
     ///
     /// <para>

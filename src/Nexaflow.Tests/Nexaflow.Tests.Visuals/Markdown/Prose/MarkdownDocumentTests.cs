@@ -5,7 +5,6 @@ using Nexaflow.Markdown.Editing;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Prose;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -140,7 +139,7 @@ public class MarkdownDocumentTests
     public void AnAbbreviationSaysWhatItStandsForWhilePointedAt() => UiThread.Run(() =>
     {
         var element = Laid("*[HTML]: HyperText Markup Language\n\nHTML is a thing\n");
-        var word = element.Laid.Root.SelfAndDescendants().First(piece => piece.Words?.Glyphs.Text == "HTML");
+        var word = element.LaidOut.Root.SelfAndDescendants().First(piece => piece.Words?.Glyphs.Text == "HTML");
 
         element.PointerCursor(Middle(word));
 
@@ -152,8 +151,8 @@ public class MarkdownDocumentTests
     public void AndWordsThatStandForNothingElseSayNothing() => UiThread.Run(() =>
     {
         var element = Laid("*[HTML]: HyperText Markup Language\n\nHTML is a thing\n");
-        var abbreviation = element.Laid.Root.SelfAndDescendants().First(piece => piece.Words?.Glyphs.Text == "HTML");
-        var plain = element.Laid.Root.SelfAndDescendants().First(piece => piece.Words?.Glyphs.Text.Contains("is a thing") == true);
+        var abbreviation = element.LaidOut.Root.SelfAndDescendants().First(piece => piece.Words?.Glyphs.Text == "HTML");
+        var plain = element.LaidOut.Root.SelfAndDescendants().First(piece => piece.Words?.Glyphs.Text.Contains("is a thing") == true);
 
         element.PointerCursor(Middle(abbreviation));
         element.PointerCursor(Middle(plain));
@@ -168,7 +167,7 @@ public class MarkdownDocumentTests
 
         foreach (var words in new[] { "Short.", "quoted", "End." })
         {
-            var piece = element.Laid.Root.SelfAndDescendants().First(one => one.Words?.Glyphs.Text == words);
+            var piece = element.LaidOut.Root.SelfAndDescendants().First(one => one.Words?.Glyphs.Text == words);
 
             Assert.AreEqual(System.Windows.Input.Cursors.IBeam, element.PointerCursor(Middle(piece)), $"over '{words}'");
             Assert.AreEqual(System.Windows.Input.Cursors.Arrow,
@@ -184,12 +183,12 @@ public class MarkdownDocumentTests
 
         element.TakeCaret(1);
 
-        Assert.IsFalse(element.Laid.Root.CaretRect(element.Caret).IsEmpty);
+        Assert.IsFalse(element.LaidOut.Root.CaretRect(element.Caret).IsEmpty);
     });
 
-    private static MarkdownElement Laid(string source)
+    private static NexaTextSurface Laid(string source)
     {
-        var element = new MarkdownElement(source, WpfStyles.Dark);
+        var element = Alone.Document(source);
         element.Measure(new System.Windows.Size(480, 2000));
         element.Arrange(new System.Windows.Rect(0, 0, 480, 2000));
         return element;
@@ -199,14 +198,14 @@ public class MarkdownDocumentTests
         new(piece.Bounds.X + (piece.Bounds.Width / 2), piece.Bounds.Y + (piece.Bounds.Height / 2));
 
     /// <summary>A document laid out, and its <paramref name="box"/>th task box pressed as a reader presses it.</summary>
-    private static MarkdownElement Pressed(string source, int box, bool readOnly = false, System.Action<MarkdownElement>? before = null)
+    private static NexaTextSurface Pressed(string source, int box, bool readOnly = false, System.Action<NexaTextSurface>? before = null)
     {
-        var element = new MarkdownElement(source, WpfStyles.Dark) { IsReadOnly = readOnly };
+        var element = Alone.Document(source, readOnly: readOnly);
         element.Measure(new System.Windows.Size(480, 2000));
         element.Arrange(new System.Windows.Rect(0, 0, 480, 2000));
         before?.Invoke(element);
 
-        var tick = element.Laid.Root.SelfAndDescendants().Where(piece => piece.Kind == LayoutPieces.Tick).ElementAt(box);
+        var tick = element.LaidOut.Root.SelfAndDescendants().Where(piece => piece.Kind == LayoutPieces.Tick).ElementAt(box);
 
         element.BeginPointerSelect(new System.Windows.Point(tick.Bounds.X + (tick.Bounds.Width / 2), tick.Bounds.Y + (tick.Bounds.Height / 2)));
         element.EndPointerSelect();

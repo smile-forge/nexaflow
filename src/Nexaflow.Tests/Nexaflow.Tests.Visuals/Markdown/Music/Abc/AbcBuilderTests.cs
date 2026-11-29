@@ -399,7 +399,7 @@ public class AbcBuilderTests
     });
 
     /// <summary>A score, measured and arranged into a given width at a given zoom.</summary>
-    private static Nexaflow.Visuals.Text.Editing.ContentElement Engraved(string abc, double available, double zoom)
+    private static NexaTextSurface Engraved(string abc, double available, double zoom)
     {
         var element = Alone.Engraved(MusicDialect.Abc, abc, WpfStyles.Dark, zoom);
         element.Measure(new Size(available, double.PositiveInfinity));

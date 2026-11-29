@@ -9,9 +9,7 @@ using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Markdown;
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
 using Nexaflow.Tests.Visuals.Editing;
-using Nexaflow.Visuals.Text.Markdown.Prose;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
@@ -48,8 +46,8 @@ public class BlockCornerTests
     public void OverABlockItsButtonsStandInItsCorner_AndPressingOneTellsTheHostWhichBlock() => UiThread.Run(() =>
     {
         var asked = new List<LayoutAct>();
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        var element = new MarkdownElement(Document, WpfStyles.Dark, new Keeper(asked), engine);
+        var element = Alone.Document(Document, new Keeper(asked));
+        var engine = element.Engine;
         element.Measure(new Size(600, double.PositiveInfinity));
         element.Arrange(new Rect(element.DesiredSize));
 
@@ -90,8 +88,8 @@ public class BlockCornerTests
         // The corner is worked out inside laying out but past the catch that covers it, and worked out again on every
         // hover, out of code the language wrote. Moving the pointer must not be able to cost the reader the document.
         var document = $"Pets:\n\n```{HandLaid.Uncornering}\nx\n```\n\nThe end.\n";
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        var element = new MarkdownElement(document, WpfStyles.Dark, engine: engine);
+        var element = Alone.Document(document);
+        var engine = element.Engine;
         element.Measure(new Size(600, double.PositiveInfinity));
         element.Arrange(new Rect(element.DesiredSize));
 
@@ -191,9 +189,9 @@ public class BlockCornerTests
         MarkdownEditorHarness.Run(document, editor =>
         {
             var pie = MarkdownEditorHarness.Blocks(editor)[0];
-            var box = editor.Shown.Laid.Root.RangeRects(pie.Start, pie.Length).Aggregate(LayoutRect.Union);
+            var box = editor.LaidOut.Root.RangeRects(pie.Start, pie.Length).Aggregate(LayoutRect.Union);
 
-            Assert.IsTrue(box.Width < editor.Shown.Laid.Size.Width - 40,
+            Assert.IsTrue(box.Width < editor.LaidOut.Size.Width - 40,
                           "precondition: the paragraph made the document much wider than the chart");
 
             var picture = editor.CapturePicture(pie, Brushes.White)!;
@@ -210,8 +208,8 @@ public class BlockCornerTests
             var pie = MarkdownEditorHarness.Blocks(editor)[0];
             var plain = Pixels(editor.CapturePicture(pie, Brushes.White)!);
 
-            editor.Shown.Select(editor.Shown.Markdown.IndexOf("Dogs", StringComparison.Ordinal), 4);
-            Assert.IsTrue(editor.Shown.SelectionLength > 0, "precondition: something is chosen");
+            editor.Select(editor.Markdown.IndexOf("Dogs", StringComparison.Ordinal), 4);
+            Assert.IsTrue(editor.SelectionLength > 0, "precondition: something is chosen");
 
             CollectionAssert.AreEqual(plain, Pixels(editor.CapturePicture(MarkdownEditorHarness.Blocks(editor)[0], Brushes.White)!),
                 "a selection is not in the picture");
@@ -236,8 +234,8 @@ public class BlockCornerTests
         // the block the corner belongs to or over the corner itself, so the corner has to survive all of them — arriving on
         // a button without having travelled there is not something a hand can do.
         var asked = new List<LayoutAct>();
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        var element = new MarkdownElement(Document, WpfStyles.Dark, new Keeper(asked), engine);
+        var element = Alone.Document(Document, new Keeper(asked));
+        var engine = element.Engine;
         element.Measure(new Size(600, double.PositiveInfinity));
         element.Arrange(new Rect(element.DesiredSize));
 
@@ -267,8 +265,8 @@ public class BlockCornerTests
     {
         // Whether the corner is faint is the whole corner's business and the element draws it. Which of its buttons a press
         // would answer is a different question, and marking them all would answer it wrongly for every button but one.
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        var element = new MarkdownElement(Document, WpfStyles.Dark, engine: engine);
+        var element = Alone.Document(Document);
+        var engine = element.Engine;
         element.Measure(new Size(900, double.PositiveInfinity));
         element.Arrange(new Rect(new Size(900, element.DesiredSize.Height)));
 
@@ -296,8 +294,8 @@ public class BlockCornerTests
         // The empty corners of a diagram's card — the ones a pie's disc never reaches — have nothing of the diagram drawn
         // in them, so the piece nearest them is the paragraph above or below. A reader crossing one of those corners on the
         // way to the buttons has not left the diagram, and must not lose them.
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        var element = new MarkdownElement(Document, WpfStyles.Dark, engine: engine);
+        var element = Alone.Document(Document);
+        var engine = element.Engine;
         element.Measure(new Size(900, double.PositiveInfinity));
         element.Arrange(new Rect(new Size(1168, element.DesiredSize.Height)));
 
@@ -332,8 +330,8 @@ public class BlockCornerTests
         // would stand wherever the longest paragraph happened to reach, and would move when one was typed into.
         const double Panel = 1000;
 
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        var element = new MarkdownElement(Document, WpfStyles.Dark, engine: engine);
+        var element = Alone.Document(Document);
+        var engine = element.Engine;
         element.Measure(new Size(Panel, double.PositiveInfinity));
         element.Arrange(new Rect(new Size(Panel, element.DesiredSize.Height)));
 
@@ -359,7 +357,7 @@ public class BlockCornerTests
     private static LayoutRect Box(NexaTextSurface editor, int index)
     {
         var block = MarkdownEditorHarness.Blocks(editor)[index];
-        var rects = editor.Shown.Laid.Root.RangeRects(block.Start, block.Length);
+        var rects = editor.LaidOut.Root.RangeRects(block.Start, block.Length);
         Assert.IsTrue(rects.Count > 0, "the block was drawn");
 
         return rects.Aggregate(LayoutRect.Union);
@@ -384,8 +382,8 @@ public class BlockCornerTests
     /// <summary>A document laid out as a reader is shown it, with the engine that laid it ready to be pointed at.</summary>
     private static ContentEngine LaidOut(string document, ILayoutActions? host = null)
     {
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        var element = new MarkdownElement(document, WpfStyles.Dark, host, engine);
+        var element = Alone.Document(document, host);
+        var engine = element.Engine;
 
         element.Measure(new Size(600, double.PositiveInfinity));
         element.Arrange(new Rect(element.DesiredSize));
@@ -438,7 +436,7 @@ public class BlockCornerTests
     }
 
     /// <summary>An element measured and arranged, as it would be on a page.</summary>
-    private static ContentElement Shown(ContentElement element)
+    private static NexaTextSurface Shown(NexaTextSurface element)
     {
         element.Measure(new Size(200, double.PositiveInfinity));
         element.Arrange(new Rect(element.DesiredSize));
@@ -446,7 +444,7 @@ public class BlockCornerTests
     }
 
     /// <summary>The block as the page shows it, on white — caret, holes and all.</summary>
-    private static BitmapSource OnPage(ContentElement element)
+    private static BitmapSource OnPage(NexaTextSurface element)
     {
         var scale = VisualTreeHelper.GetDpi(element).PixelsPerDip;
         var size = element.RenderSize;

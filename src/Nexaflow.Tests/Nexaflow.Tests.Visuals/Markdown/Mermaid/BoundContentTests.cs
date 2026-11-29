@@ -8,7 +8,6 @@ using System.Windows.Threading;
 using Nexaflow.Markdown.Binding;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Markdown;
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -36,9 +35,9 @@ public class BoundContentTests
         public string Two { get; set; } = "b --> c[\"Gamma\"]\nc --> d[\"Delta\"]\n";
     }
 
-    private static ContentElement Drawn(string source, IDataContext? data)
+    private static NexaTextSurface Drawn(string source, IDataContext? data)
     {
-        var element = Alone.Drawn("mermaid", source, WpfStyles.Dark, new ContentInputs(Data: data));
+        var element = Alone.Drawn("mermaid", source, WpfStyles.Dark, data);
 
         element.Measure(new Size(900, 900));
         element.Arrange(new Rect(0, 0, 900, 900));
@@ -46,21 +45,21 @@ public class BoundContentTests
         return element;
     }
 
-    private static List<string> Words(ContentElement element) =>
-        [.. element.Laid.Root.SelfAndDescendants().Select(piece => piece.Words?.Glyphs.Text).OfType<string>()];
+    private static List<string> Words(NexaTextSurface element) =>
+        [.. element.LaidOut.Root.SelfAndDescendants().Select(piece => piece.Words?.Glyphs.Text).OfType<string>()];
 
     /// <summary>The middle of the run of words saying <paramref name="says"/>.</summary>
-    private static Point Middle(ContentElement element, string says)
+    private static Point Middle(NexaTextSurface element, string says)
     {
-        var (_, where) = element.Laid.Tree.Root.Placed().First(at => at.Piece.Words?.Glyphs.Text == says);
+        var (_, where) = element.LaidOut.Tree.Root.Placed().First(at => at.Piece.Words?.Glyphs.Text == says);
         return new Point(where.X + (where.Width / 2), where.Y + (where.Height / 2));
     }
 
     /// <summary>What is picked out after <paramref name="act"/>, as the element tells whoever follows it.</summary>
-    private static IReadOnlyList<ContentPick> Picked(ContentElement element, Action act)
+    private static IReadOnlyList<ContentPick> Picked(NexaTextSurface element, Action act)
     {
         IReadOnlyList<ContentPick> picked = [];
-        element.SelectionChanged += (_, change) => picked = change.Picked;
+        element.Selected += (_, selected) => picked = selected.Change.Picked;
 
         act();
         return picked;
@@ -69,7 +68,7 @@ public class BoundContentTests
     private const string Grown = "graph TD\n  a[\"Alpha\"] --> b[\"Beta\"]\n  {{More}}\n";
 
     /// <summary>Lets whatever was handed to the element's dispatcher happen.</summary>
-    private static void Settle(ContentElement element)
+    private static void Settle(NexaTextSurface element)
     {
         Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background);
         element.UpdateLayout();
@@ -82,8 +81,8 @@ public class BoundContentTests
         {
             var element = Drawn("{{Graph}}\n", new ReflectionDataContext(new Host()));
 
-            Assert.IsTrue(element.Laid.ShowsSource, "the header names the diagram, so nothing before it can be all of one");
-            Assert.IsTrue(element.Laid.Trouble.Any(trouble => trouble.Message.Contains("not bound whole")), "and it says why");
+            Assert.IsTrue(element.LaidOut.ShowsSource, "the header names the diagram, so nothing before it can be all of one");
+            Assert.IsTrue(element.LaidOut.Trouble.Any(trouble => trouble.Message.Contains("not bound whole")), "and it says why");
         });
     }
 
@@ -105,8 +104,8 @@ public class BoundContentTests
         {
             var element = Drawn("graph TD\n  {{Nowhere}}\n", new ReflectionDataContext(new Host()));
 
-            Assert.IsTrue(element.Laid.ShowsSource, "something is always drawn: what was written");
-            Assert.IsTrue(element.Laid.Trouble.Count > 0, "with why");
+            Assert.IsTrue(element.LaidOut.ShowsSource, "something is always drawn: what was written");
+            Assert.IsTrue(element.LaidOut.Trouble.Count > 0, "with why");
         });
     }
 

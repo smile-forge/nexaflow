@@ -4,7 +4,6 @@ using System.Windows;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Prose;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -43,8 +42,8 @@ public class FlowchartRenameTests
     /// </summary>
     private static string Typed(string markdown, string says, string text)
     {
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        var element = new MarkdownElement(markdown, WpfStyles.Dark, engine: engine) { IsReadOnly = false };
+        var element = Alone.Document(markdown);
+        var engine = element.Engine;
 
         element.Measure(new Size(900, double.PositiveInfinity));
         element.Arrange(new Rect(element.DesiredSize));

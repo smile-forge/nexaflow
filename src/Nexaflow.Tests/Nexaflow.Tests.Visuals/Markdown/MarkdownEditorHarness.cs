@@ -11,7 +11,6 @@ using System.Collections.Generic;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown.Prose;
 using Nexaflow.Visuals.Text.Markdown.Latex;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
@@ -137,22 +136,22 @@ internal static class MarkdownEditorHarness
 
     /// <summary>Puts the caret <paramref name="at"/> characters into the markdown the editor was handed.</summary>
     public static void PlaceCaret(NexaTextSurface editor, int at) =>
-        editor.Shown.TakeCaret(Math.Clamp(at, 0, editor.Document.ToString().Length));
+        editor.TakeCaret(Math.Clamp(at, 0, editor.Document.ToString().Length));
 
     /// <summary>Puts the caret at the start of the <paramref name="block"/>th block of the document.</summary>
-    public static void CaretAtStartOf(NexaTextSurface editor, int block) => editor.Shown.TakeCaret(Blocked(editor, block).Start);
+    public static void CaretAtStartOf(NexaTextSurface editor, int block) => editor.TakeCaret(Blocked(editor, block).Start);
 
     /// <summary>Puts the caret at the end of the <paramref name="block"/>th block of the document.</summary>
     public static void CaretAtEndOf(NexaTextSurface editor, int block)
     {
         var (start, length) = Blocked(editor, block);
-        editor.Shown.TakeCaret(start + length);
+        editor.TakeCaret(start + length);
     }
 
     /// <summary>Where the <paramref name="index"/>th block of the document is written, its line endings left off.</summary>
     private static (int Start, int Length) Blocked(NexaTextSurface editor, int index)
     {
-        var source = editor.Shown.Markdown;
+        var source = editor.Markdown;
         var blocks = Nexaflow.Markdown.Engine.MarkdownBlocks.Split(source);
         var from = 0;
 
@@ -179,22 +178,22 @@ internal static class MarkdownEditorHarness
 
     /// <summary>The text the editor is showing, as a reader reads it — every run of words on the page, in order.</summary>
     public static string Showing(NexaTextSurface editor) =>
-        string.Join("\n", editor.Shown.Laid.Root.SelfAndDescendants()
+        string.Join("\n", editor.LaidOut.Root.SelfAndDescendants()
             .Where(piece => piece.Words is not null)
             .Select(piece => piece.Words!.Glyphs.Text));
 
     /// <summary>How tall a line of the document's body text is drawn — what a change of text size shows up as.</summary>
     public static double BodyHeight(NexaTextSurface editor) =>
-        editor.Shown.Laid.Root.SelfAndDescendants()
+        editor.LaidOut.Root.SelfAndDescendants()
             .First(piece => piece.Kind == LayoutPieces.Words && piece.Words is { Maps: true })
-            .Bounds.Height * editor.Shown.Zoom;
+            .Bounds.Height * editor.Zoom;
 
     /// <summary>Sweeps a selection over everything the editor is showing.</summary>
     public static void SelectAll(NexaTextSurface editor) => editor.SelectAll();
 
     /// <summary>What is picked out in the editor, and whether anything is.</summary>
     public static (bool Any, string Text) Picked(NexaTextSurface editor) =>
-        (editor.Shown.Current.HasSelection, editor.Shown.SelectedText);
+        (editor.Current.HasSelection, editor.SelectedText);
 
     /// <summary>The first thing of its kind the editor drew, or null where it drew none.</summary>
     public static T? Drawn<T>(DependencyObject root) where T : DependencyObject
@@ -213,7 +212,7 @@ internal static class MarkdownEditorHarness
     /// <summary>Every block of another language the document drew, in the order written — or the whole of it, where it is written in one.</summary>
     internal static IReadOnlyList<ContentPart> Blocks(NexaTextSurface editor)
     {
-        var drawn = editor.Shown.Laid.Root.SelfAndDescendants()
+        var drawn = editor.LaidOut.Root.SelfAndDescendants()
             .Select(piece => piece.Part switch { ContentPart part => part, TexPart tex => tex.Of, _ => null })
             .OfType<ContentPart>()
             .ToList();
@@ -245,7 +244,7 @@ internal static class MarkdownEditorHarness
 /// </summary>
 internal sealed class DocumentBlock(NexaTextSurface editor, int index)
 {
-    private MarkdownElement Element => editor.Shown;
+    private NexaTextSurface Element => editor;
 
     /// <summary>The part of the document the block was written as, delimiters and all.</summary>
     public ContentPart Holder
@@ -287,7 +286,7 @@ internal sealed class DocumentBlock(NexaTextSurface editor, int index)
     public string Latex => string.IsNullOrEmpty(editor.WrittenIn) ? Element.Markdown.Substring(Start, End - Start) : editor.Document.ToString();
 
     /// <summary>What is laid, which a block is pieces of.</summary>
-    public Laid Laid => Element.Laid;
+    public Laid Laid => Element.LaidOut;
 
     /// <summary>What the block could not read.</summary>
     public IReadOnlyList<LayoutDiagnostic> Diagnostics
@@ -295,7 +294,7 @@ internal sealed class DocumentBlock(NexaTextSurface editor, int index)
         get
         {
             var holder = Holder;
-            return [.. Element.Laid.Trouble.Where(trouble => trouble.Start >= holder.Start && trouble.Start + trouble.Length <= holder.End)];
+            return [.. Element.LaidOut.Trouble.Where(trouble => trouble.Start >= holder.Start && trouble.Start + trouble.Length <= holder.End)];
         }
     }
 

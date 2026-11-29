@@ -7,7 +7,6 @@ using Nexaflow.Visuals.Text.Markdown;
 using Nexaflow.Markdown.Layout.Matrix;
 using Nexaflow.Markdown.Matrix.Aztec;
 using Nexaflow.Markdown.Matrix.Aztec.Stages;
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;

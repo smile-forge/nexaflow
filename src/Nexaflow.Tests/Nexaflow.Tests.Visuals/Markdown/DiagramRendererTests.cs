@@ -66,12 +66,12 @@ public class DiagramRendererTests
     {
         // A config front-matter block used to defeat routing → the diagram rendered as raw text.
         const string src = "---\nconfig:\n  pie:\n    textPosition: 0.5\n---\npie title T\n  \"A\" : 1\n  \"B\" : 2\n";
-        var content = Alone.Drawn("mermaid", src, WpfStyles.Dark) as Nexaflow.Visuals.Text.Editing.ContentElement;
+        var content = Alone.Drawn("mermaid", src, WpfStyles.Dark) as NexaTextSurface;
 
         Assert.IsNotNull(content, "a pie is drawn on the shared layout tree");
         content!.Measure(new Size(700, double.PositiveInfinity));
 
-        Assert.AreEqual(2, content.Laid.Root.SelfAndDescendants().Count(piece => piece.Kind == PiePiece.Wedge),
+        Assert.AreEqual(2, content.LaidOut.Root.SelfAndDescendants().Count(piece => piece.Kind == PiePiece.Wedge),
                         "a wedge each, not the source-text fallback");
     });
 
@@ -105,12 +105,12 @@ public class DiagramRendererTests
     [TestMethod]
     public void Class_RendersOnTheSharedTreeNotSourceText() => UiThread.Run(() =>
     {
-        var content = Alone.Drawn("mermaid", ClassSrc, WpfStyles.Dark) as Nexaflow.Visuals.Text.Editing.ContentElement;
+        var content = Alone.Drawn("mermaid", ClassSrc, WpfStyles.Dark) as NexaTextSurface;
 
         Assert.IsNotNull(content, "a class diagram is drawn on the shared layout tree");
         content!.Measure(new Size(900, double.PositiveInfinity));
 
-        Assert.IsTrue(content.Laid.Tree.Count > 0, "and it drew something");
+        Assert.IsTrue(content.LaidOut.Tree.Count > 0, "and it drew something");
         Assert.AreEqual(0, content.Diagnostics.Count, "with nothing wrong in it");
     });
 
@@ -134,12 +134,12 @@ public class DiagramRendererTests
     [TestMethod]
     public void Requirement_RendersOnTheSharedTreeNotSourceText() => UiThread.Run(() =>
     {
-        var content = Alone.Drawn("mermaid", RequirementSrc, WpfStyles.Dark) as Nexaflow.Visuals.Text.Editing.ContentElement;
+        var content = Alone.Drawn("mermaid", RequirementSrc, WpfStyles.Dark) as NexaTextSurface;
 
         Assert.IsNotNull(content, "a requirement diagram is drawn on the shared layout tree");
         content!.Measure(new Size(900, double.PositiveInfinity));
 
-        Assert.IsTrue(content.Laid.Tree.Count > 0, "and it drew something");
+        Assert.IsTrue(content.LaidOut.Tree.Count > 0, "and it drew something");
         Assert.AreEqual(0, content.Diagnostics.Count, "with nothing wrong in it");
     });
 
@@ -172,12 +172,12 @@ public class DiagramRendererTests
     [TestMethod]
     public void Er_RendersOnTheSharedTreeNotSourceText() => UiThread.Run(() =>
     {
-        var content = Alone.Drawn("mermaid", ErSrc, WpfStyles.Dark) as Nexaflow.Visuals.Text.Editing.ContentElement;
+        var content = Alone.Drawn("mermaid", ErSrc, WpfStyles.Dark) as NexaTextSurface;
 
         Assert.IsNotNull(content, "an ER diagram is drawn on the shared layout tree");
         content!.Measure(new Size(900, double.PositiveInfinity));
 
-        Assert.IsTrue(content.Laid.Tree.Count > 0, "and it drew something");
+        Assert.IsTrue(content.LaidOut.Tree.Count > 0, "and it drew something");
         Assert.AreEqual(0, content.Diagnostics.Count, "with nothing wrong in it");
     });
 

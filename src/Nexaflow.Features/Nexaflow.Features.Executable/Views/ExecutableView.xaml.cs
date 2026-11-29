@@ -91,7 +91,7 @@ public partial class ExecutableView : UserControl
 
     /// <summary>How much room the diagram came out needing, for the viewport to fit and to draw its overview against.</summary>
     private CanvasBounds? Spread() =>
-        DependencyDiagram.Shown.Laid.Size is { Width: > 0, Height: > 0 } size
+        DependencyDiagram.LaidSize is { Width: > 0, Height: > 0 } size
             ? new CanvasBounds(0, 0, size.Width, size.Height)
             : null;
 

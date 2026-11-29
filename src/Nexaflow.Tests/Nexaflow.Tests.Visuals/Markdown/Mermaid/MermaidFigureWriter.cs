@@ -6,7 +6,6 @@ using System.Windows;
 using System.Windows.Media.Imaging;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Markdown;
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -99,9 +98,9 @@ public class MermaidFigureWriter
     }
 
     /// <summary>A block drawn as the help page's own figures are: in the dark theme, laid out for the page's width.</summary>
-    private static ContentElement Drawn(string source)
+    private static NexaTextSurface Drawn(string source)
     {
-        var block = (ContentElement)Alone.Drawn("mermaid", source, WpfStyles.Dark);
+        var block = (NexaTextSurface)Alone.Drawn("mermaid", source, WpfStyles.Dark);
         block.Measure(new Size(720, double.PositiveInfinity));
         block.Arrange(new Rect(block.DesiredSize));
         return block;

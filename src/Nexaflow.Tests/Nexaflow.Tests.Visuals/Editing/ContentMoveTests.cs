@@ -8,13 +8,13 @@ using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Prose;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
+using Nexaflow.Tests.Visuals.Markdown;
 
 namespace Nexaflow.Tests.Visuals.Editing;
 
@@ -128,9 +128,9 @@ public class ContentMoveTests
         return new ContentMove(carried, to, new Landing(new EditState(source, to), Laid.Nothing(WpfMedium.OnThisThread), -1), default, root, root);
     }
 
-    private static MarkdownElement Element(bool readOnly = false)
+    private static NexaTextSurface Element(bool readOnly = false)
     {
-        var element = new MarkdownElement(Source, WpfStyles.Dark) { IsReadOnly = readOnly };
+        var element = Alone.Document(Source, readOnly: readOnly);
 
         element.Measure(new Size(400, double.PositiveInfinity));
         element.Arrange(new Rect(0, 0, 400, element.DesiredSize.Height));
@@ -140,11 +140,11 @@ public class ContentMoveTests
     }
 
     /// <summary>The piece the words of the one paragraph were drawn as.</summary>
-    private static LayoutPiece Words(MarkdownElement element) =>
-        element.Laid.Root.SelfAndDescendants().First(piece => piece.Words is { Maps: true });
+    private static LayoutPiece Words(NexaTextSurface element) =>
+        element.LaidOut.Root.SelfAndDescendants().First(piece => piece.Words is { Maps: true });
 
     /// <summary>A press, a drag and a release, which is one gesture whether it picks out or carries.</summary>
-    private static void Sweep(MarkdownElement element, Point from, Point to)
+    private static void Sweep(NexaTextSurface element, Point from, Point to)
     {
         element.BeginPointerSelect(from);
         element.ExtendPointerSelect(new Point((from.X + to.X) / 2, (from.Y + to.Y) / 2));
@@ -152,7 +152,7 @@ public class ContentMoveTests
         element.EndPointerSelect();
     }
 
-    private static string Picked(MarkdownElement element) => element.SelectedText;
+    private static string Picked(NexaTextSurface element) => element.SelectedText;
 
     private static Point Left(LayoutPiece piece) => new(piece.Bounds.X + 1, piece.Bounds.Y + (piece.Bounds.Height / 2));
 

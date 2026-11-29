@@ -10,7 +10,6 @@ using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Prose;
 using Nexaflow.Visuals.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Prose;
@@ -57,7 +56,7 @@ public class DragThroughWordsTests
                 Assert.IsTrue(chosen.Start + chosen.Length > at && chosen.Start + chosen.Length <= at + reached.Length + 1,
                     $"reaching into '{reached}' chose '{said}', not as far as the symbol reached");
             else
-                Assert.AreEqual(element.Laid.OffsetAt(to.ToLayout()), chosen.Start + chosen.Length, $"reaching '{reached}' chose '{said}'");
+                Assert.AreEqual(element.LaidOut.OffsetAt(to.ToLayout()), chosen.Start + chosen.Length, $"reaching '{reached}' chose '{said}'");
         }
 
         element.EndPointerSelect();
@@ -117,9 +116,9 @@ public class DragThroughWordsTests
         foreach (var cell in new[] { "beta", "two" }) Assert.IsFalse(chosen.Any(text => text.Contains(cell)), $"and not {cell}: {said}");
     });
 
-    private static MarkdownElement Element(string source)
+    private static NexaTextSurface Element(string source)
     {
-        var element = new MarkdownElement(source, WpfStyles.Dark);
+        var element = Alone.Document(source);
 
         element.Measure(new Size(360, double.PositiveInfinity));
         element.Arrange(new Rect(0, 0, 360, element.DesiredSize.Height));
@@ -129,21 +128,21 @@ public class DragThroughWordsTests
     }
 
     /// <summary>Just inside the left edge of the character at <paramref name="offset"/>: the place before it.</summary>
-    private static Point Before(MarkdownElement element, int offset)
+    private static Point Before(NexaTextSurface element, int offset)
     {
-        var drawn = element.Laid.Root.RangeRects(offset, 1)[0];
+        var drawn = element.LaidOut.Root.RangeRects(offset, 1)[0];
         return new Point(drawn.Left + 0.5, drawn.Y + (drawn.Height / 2));
     }
 
     /// <summary>A little past half way along what is drawn for the stretch at <paramref name="offset"/>.</summary>
-    private static Point Within(MarkdownElement element, int offset, int length)
+    private static Point Within(NexaTextSurface element, int offset, int length)
     {
-        var drawn = element.Laid.Root.RangeRects(offset, length)[0];
+        var drawn = element.LaidOut.Root.RangeRects(offset, length)[0];
         return new Point(drawn.X + (drawn.Width * 0.6), drawn.Y + (drawn.Height / 2));
     }
 
     /// <summary>A press, a drag and a release.</summary>
-    private static void Sweep(MarkdownElement element, Point from, Point to)
+    private static void Sweep(NexaTextSurface element, Point from, Point to)
     {
         element.BeginPointerSelect(from);
         element.ExtendPointerSelect(new Point((from.X + to.X) / 2, (from.Y + to.Y) / 2));
@@ -159,7 +158,7 @@ public class DragThroughWordsTests
         const string text = "Diese Gesetze werden in den Vorlesungen Technische Mechanik (ITET, 1. Semester), Physik I (RW, 1. Semester) und "
             + "Fluiddynamik I (RW, 4. Semester, Grundlagenfach) behandelt. Durch Kombinieren dieser Gesetze erhalten wir\n";
         var element = Element(text);
-        var lines = element.Laid.Root.SelfAndDescendants().Where(piece => piece.Words is { Maps: true }).ToList();
+        var lines = element.LaidOut.Root.SelfAndDescendants().Where(piece => piece.Words is { Maps: true }).ToList();
         Assert.IsTrue(lines.Count >= 2, "wrapped over several lines");
 
         var (first, second) = (lines[0].Bounds, lines[1].Bounds);
@@ -167,7 +166,7 @@ public class DragThroughWordsTests
         var (pressed, reached) = (first.Left + (first.Width / 2), first.Left + (first.Width * 0.7));
 
         Sweep(element, new Point(pressed, across), new Point(reached, down));
-        var wash = element.Laid.Root.Wash([.. element.Selection.Select(range => new EditRange(range.Start, range.Length))], 2);
+        var wash = element.LaidOut.Root.Wash([.. element.Selection.Select(range => new EditRange(range.Start, range.Length))], 2);
 
 
         Assert.IsTrue(wash!.Contains(new LayoutPoint(first.Right - 4, across)), "the rest of the first line is chosen");

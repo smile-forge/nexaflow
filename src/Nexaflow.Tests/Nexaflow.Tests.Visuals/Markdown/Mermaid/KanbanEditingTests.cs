@@ -6,7 +6,6 @@ using System.Windows.Media;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Markdown;
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
 using Nexaflow.Markdown.Engine.Mermaid.Kanban;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Ast;

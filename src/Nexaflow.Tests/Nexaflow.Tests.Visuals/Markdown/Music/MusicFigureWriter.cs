@@ -5,7 +5,6 @@ using System.Windows;
 using System.Windows.Media.Imaging;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Markdown;
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
 using Nexaflow.Markdown.Engine.Music;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -94,7 +93,7 @@ public class MusicFigureWriter
     }
 
     /// <summary>Engraved as the help page's own figures are drawn: in the dark theme, laid out for the page's width.</summary>
-    private static ContentElement Drawn(string source)
+    private static NexaTextSurface Drawn(string source)
     {
         var block = Alone.Engraved(MusicDialect.Abc, source, WpfStyles.Dark);
         block.Measure(new Size(720, double.PositiveInfinity));

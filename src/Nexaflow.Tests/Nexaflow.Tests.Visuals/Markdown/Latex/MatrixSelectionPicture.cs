@@ -11,7 +11,6 @@ using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Markdown;
 using Nexaflow.Visuals.Text.Markdown.Latex;
 
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -106,8 +105,8 @@ public class MatrixSelectionPicture
         return shot;
     }
 
-    private static LayoutPiece Cell(ContentElement formula, string digit) =>
-        formula.Laid.Root.Leaves()
+    private static LayoutPiece Cell(NexaTextSurface formula, string digit) =>
+        formula.LaidOut.Root.Leaves()
             .Single(n => n.Sits() is { Length: > 0 } at && Latex.Substring(at.Start, at.Length) == digit);
 
     private static Point Middle(LayoutPiece node) =>

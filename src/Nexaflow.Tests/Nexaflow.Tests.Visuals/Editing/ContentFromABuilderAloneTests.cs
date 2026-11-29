@@ -4,7 +4,7 @@ using Nexaflow.Visuals.Text.Markdown;
 
 using Nexaflow.Tests.Visuals.Markdown;
 
-using Content = Nexaflow.Visuals.Text.Editing.ContentElement;
+using Content = Nexaflow.Visuals.Text.Markdown.NexaTextSurface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -41,7 +41,7 @@ public class ContentFromABuilderAloneTests
         var tune = Laid(Alone.Drawn("abc", "X:1\nL:1/8\nK:C\nCDEF|\n", WpfStyles.Dark));
 
         Assert.IsTrue(tune.AcceptsCaret, "the engraver named parts of the source, so there is somewhere to stand");
-        Assert.IsTrue(tune.Laid.Places.Count > 0);
+        Assert.IsTrue(tune.LaidOut.Places.Count > 0);
 
         tune.TakeCaret(0);
         Assert.IsTrue(tune.Engine.HasCaret);

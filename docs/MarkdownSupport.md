@@ -1656,7 +1656,7 @@ reads the fence into a tree, and the code's own stage (`EncodeQr`, `EncodeAztec`
 `EncodePdf417`) reads its fields, encodes them and names the parts the symbol is made of, because each
 code reads its own fields, encodes its own way and is made of its own parts. What it leaves is only what a
 picture needs (`MatrixSymbolNode`), so one builder, `MatrixBuilder`, lays out all four. The layout is hosted
-read-only in the shared `ContentElement`, which the caret arrows over like a word.
+read-only in the shared `NexaTextSurface`, which the caret arrows over like a word.
 
 | Piece | Does |
 |---|---|

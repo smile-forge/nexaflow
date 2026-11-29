@@ -39,13 +39,13 @@ public class DocumentTypingTests
 
         MarkdownEditorHarness.Run(original, editor =>
         {
-            var drawn = editor.Shown;
+            var drawn = editor.Document;
 
             MarkdownEditorHarness.PlaceCaret(editor, original.IndexOf("An installed", StringComparison.Ordinal));
             MarkdownEditorHarness.Type(editor, "A font viewer. ");
 
             Assert.AreEqual("A live Process Explorer. A font viewer. An installed-apps manager.", editor.Document.ToString());
-            Assert.AreSame(drawn, editor.Shown, "the same document, written in — nothing swapped under the reader");
+            Assert.AreSame(drawn, editor.Document, "the same document, written in — nothing swapped under the reader");
         });
     });
 
@@ -130,7 +130,7 @@ public class DocumentTypingTests
             Press(ribbon, Inserting + ".pie");
 
             Assert.AreEqual("Below:\n\n" + Pie + "\n\nAfter.\n", editor.Document.ToString());
-            Assert.AreEqual("Below:\n\n".Length + Pie.LastIndexOf("\n```", System.StringComparison.Ordinal), editor.Shown.Current.Caret,
+            Assert.AreEqual("Below:\n\n".Length + Pie.LastIndexOf("\n```", System.StringComparison.Ordinal), editor.Current.Caret,
                 "the caret where the block goes on being written");
             Assert.AreEqual(0, MarkdownEditorHarness.Block(editor).Diagnostics.Count, "and the block reads");
         }));
@@ -154,9 +154,9 @@ public class DocumentTypingTests
     private static DiagramRibbon Ribbon(NexaTextSurface editor, string over)
     {
         var at = editor.Document.ToString().IndexOf(over, System.StringComparison.Ordinal);
-        var box = editor.Shown.Laid.Root.SelfAndDescendants().Last(piece => piece.Words is not null && piece.Sits().Start <= at && at < piece.Sits().End).Bounds;
+        var box = editor.LaidOut.Root.SelfAndDescendants().Last(piece => piece.Words is not null && piece.Sits().Start <= at && at < piece.Sits().End).Bounds;
 
-        var ribbon = editor.Shown.BuildRibbon(new Point(box.X + (box.Width / 2), box.Y + (box.Height / 2))) as DiagramRibbon;
+        var ribbon = editor.BuildRibbon(new Point(box.X + (box.Width / 2), box.Y + (box.Height / 2))) as DiagramRibbon;
         Assert.IsNotNull(ribbon, "a right-click opens the ribbon");
         return ribbon!;
     }

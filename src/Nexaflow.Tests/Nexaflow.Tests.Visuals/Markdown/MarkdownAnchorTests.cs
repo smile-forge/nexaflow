@@ -4,7 +4,6 @@ using Nexaflow.Markdown.Mermaid.Flowchart;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Prose;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -104,12 +103,12 @@ public class MarkdownAnchorTests
     /// <summary>Presses the words of a link on the surface the view is showing.</summary>
     private static void Press(NexaTextSurface view, string words)
     {
-        var shown = view.Shown;
+        var shown = view;
 
         shown.Measure(new Size(640, 2000));
         shown.Arrange(new Rect(0, 0, 640, 2000));
 
-        var piece = shown.Laid.Root.SelfAndDescendants()
+        var piece = shown.LaidOut.Root.SelfAndDescendants()
             .First(one => one.Words is { } said && said.Glyphs.Text.Contains(words));
 
         shown.BeginPointerSelect(new Point(piece.Bounds.X + (piece.Bounds.Width / 2),

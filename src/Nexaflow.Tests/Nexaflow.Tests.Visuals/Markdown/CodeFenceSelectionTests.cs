@@ -37,7 +37,7 @@ public class CodeFenceSelectionTests
 
         Sweep(surface, Before(surface, "x = 1"), After(surface, "2;"));
 
-        Assert.AreEqual(Dragged, surface.Shown.Current.SelectedText,
+        Assert.AreEqual(Dragged, surface.Current.SelectedText,
             "the characters dragged over, from one token into the next and one line into the next — not the whole fence");
     });
 
@@ -62,14 +62,14 @@ public class CodeFenceSelectionTests
         Sweep(surface, Before(surface, "x = 1"), After(surface, "2;"));
         surface.Pressed(Key.C, ModifierKeys.Control);
 
-        Assert.AreEqual(Dragged, surface.Shown.Current.SelectedText, "a reader who may not write may still pick code out");
+        Assert.AreEqual(Dragged, surface.Current.SelectedText, "a reader who may not write may still pick code out");
         Assert.AreEqual(Dragged, MarkdownClipboard.PlainWords(asked.Single()).ReplaceLineEndings("\n"), "and copy it");
     });
 
     /// <summary>A press, a move half way and a move the rest of the way, and letting go — as a hand drags.</summary>
     private static void Sweep(NexaTextSurface surface, Point from, Point to)
     {
-        var element = surface.Shown;
+        var element = surface;
         element.BeginPointerSelect(from);
         element.ExtendPointerSelect(new Point((from.X + to.X) / 2, (from.Y + to.Y) / 2));
         element.ExtendPointerSelect(to);
@@ -95,8 +95,8 @@ public class CodeFenceSelectionTests
     {
         Assert.IsTrue(offset >= 0, "precondition: the text is in the document");
 
-        var box = surface.Shown.Laid.Root.RangeRects(offset, 1).First();
-        var zoom = surface.Shown.Zoom;
+        var box = surface.LaidOut.Root.RangeRects(offset, 1).First();
+        var zoom = surface.Zoom;
         return new Rect(box.X * zoom, box.Y * zoom, box.Width * zoom, box.Height * zoom);
     }
 

@@ -6,7 +6,6 @@ using System.Windows;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Prose;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -145,10 +144,10 @@ public class SectionFoldTests
     }
 
     /// <summary>The document laid out as a reader is shown it, and the engine that laid it.</summary>
-    private static (ContentEngine Engine, MarkdownElement Element) LaidOut(string document)
+    private static (ContentEngine Engine, NexaTextSurface Element) LaidOut(string document)
     {
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        var element = new MarkdownElement(document, WpfStyles.Dark, null, engine);
+        var element = Alone.Document(document);
+        var engine = element.Engine;
 
         element.Measure(new Size(600, double.PositiveInfinity));
         element.Arrange(new Rect(element.DesiredSize));

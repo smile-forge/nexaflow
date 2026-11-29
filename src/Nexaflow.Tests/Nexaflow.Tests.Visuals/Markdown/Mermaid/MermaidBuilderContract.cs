@@ -7,7 +7,6 @@ using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Markdown;
 using Nexaflow.Markdown.Engine.Mermaid;
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
 using System.Windows.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Localization;
@@ -130,9 +129,9 @@ public abstract class MermaidBuilderContract
         var (what, source) = Drawn.First();
         var element = Alone.Drawn(Language, source, WpfStyles.Dark);
 
-        Assert.IsInstanceOfType<ContentElement>(element, $"{what}: drawn on the shared layout tree");
+        Assert.IsInstanceOfType<NexaTextSurface>(element, $"{what}: drawn on the shared layout tree");
 
-        var block = (ContentElement)element;
+        var block = (NexaTextSurface)element;
         block.Measure(new Size(700, double.PositiveInfinity));
         block.Arrange(new Rect(block.DesiredSize));
         Assert.IsTrue(block.Picture().PixelWidth > 0, $"{what}: and has a picture to copy");

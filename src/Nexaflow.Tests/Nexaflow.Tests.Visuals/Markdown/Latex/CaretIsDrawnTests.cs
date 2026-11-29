@@ -6,7 +6,6 @@ using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Markdown;
 using Nexaflow.Visuals.Text.Markdown.Latex;
 
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -70,7 +69,7 @@ public class CaretIsDrawnTests
     });
 
     /// <summary>A formula laid out and measured, so it has a render size to draw into.</summary>
-    private static ContentElement Measured(string latex)
+    private static NexaTextSurface Measured(string latex)
     {
         var formula = Alone.Drawn("latex", latex, WpfStyles.Dark with { TextSize = 16 });
         formula.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -83,14 +82,7 @@ public class CaretIsDrawnTests
     /// and one more than whatever a written one draws for its own sake — which is why each case counts
     /// from its own baseline.
     /// </summary>
-    private static int LinesDrawnBy(ContentElement formula)
-    {
-        formula.InvalidateVisual();
-        formula.UpdateLayout();
-
-        var drawing = VisualTreeHelper.GetDrawing(formula);
-        return drawing is null ? 0 : Lines(drawing).Count();
-    }
+    private static int LinesDrawnBy(NexaTextSurface formula) => Alone.Painted(formula).Sum(drawing => Lines(drawing).Count());
 
     private static IEnumerable<GeometryDrawing> Lines(DrawingGroup group)
     {

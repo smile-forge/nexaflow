@@ -133,7 +133,7 @@ public class AbcDragTests
                         "the block is the page: it takes the whole width and puts the margins inside");
 
     // Where the ink is: every staff line runs the whole width of the music.
-        var music = score.Laid.Root.Leaves().Select(piece => piece.Bounds).Where(box => !box.IsEmpty).Aggregate(LayoutRect.Union);
+        var music = score.LaidOut.Root.Leaves().Select(piece => piece.Bounds).Where(box => !box.IsEmpty).Aggregate(LayoutRect.Union);
         var wanted = Given * 0.8;   // four fifths of the page, which a score keeps to
 
         Assert.IsTrue(music.Width > wanted * 0.9,

@@ -672,7 +672,7 @@ public class PieEditingTests
 
             // From inside a label into its value: past the quote that holds the slice together, so no one place takes the words.
             var from = before.IndexOf("Dogs", StringComparison.Ordinal) + 2;
-            editor.Shown.Select(from, before.IndexOf("30", StringComparison.Ordinal) + 1 - from);
+            editor.Select(from, before.IndexOf("30", StringComparison.Ordinal) + 1 - from);
             editor.Pressed(Key.V, ModifierKeys.Control);
 
             Assert.AreEqual(before, editor.Document.ToString(), "a paste over a label's end and a value's start writes nothing");
@@ -738,7 +738,7 @@ public class PieEditingTests
     /// <summary>The ribbon a right-click in the middle of <paramref name="over"/> opens.</summary>
     private static DiagramRibbon Ribbon(NexaTextSurface editor, Rect over)
     {
-        var ribbon = editor.Shown.BuildRibbon(new Point(over.X + (over.Width / 2), over.Y + (over.Height / 2))) as DiagramRibbon;
+        var ribbon = editor.BuildRibbon(new Point(over.X + (over.Width / 2), over.Y + (over.Height / 2))) as DiagramRibbon;
         Assert.IsNotNull(ribbon, "a right-click opens the ribbon");
         return ribbon!;
     }

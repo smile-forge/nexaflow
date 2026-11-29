@@ -8,7 +8,7 @@ using System.Windows.Input;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown.Prose;
+
 using System.Windows.Media;
 using Nexaflow.Markdown.Engine.Stages;
 using Nexaflow.Visuals.Common.Theming;
@@ -68,7 +68,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     private readonly ScrollBar _across;
     private readonly TextBlock _prompt;
 
-    private MarkdownElement _shown;
+    private readonly ShownArea _shown;
     /// <summary>What the element now on the page is drawn in.</summary>
     private LayoutStyle? _drawnIn;
 
@@ -86,6 +86,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
 
         // What the engine says happened, said again to the page.
         _engine.SourceChanged += (_, change) => Written(change);
+        _engine.CaretMoved += (_, _) => Reveal();
 
         _engine.PreRender += Laid;
         _engine.Reread += Landed;
@@ -138,7 +139,9 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
         };
         _page.PreviewMouseWheel += Wheeled;
 
-        _shown = Made(string.Empty);
+        _shown = new ShownArea(this, Drawn);
+        _frame.Child = _shown;
+        Showing(string.Empty);
 
         _down.ValueChanged += (_, args) =>
         {
@@ -475,7 +478,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
 
     /// <summary>
     /// Whether the document, given no width at all, is laid out with none to keep to — see
-    /// <see cref="ContentElement.UnlimitedWidth"/>. For a surface that is the whole of a pan and zoom viewport, which fits a
+    /// <see cref="ShownArea.UnlimitedWidth"/>. For a surface that is the whole of a pan and zoom viewport, which fits a
     /// diagram itself and wants it at its own size rather than drawn smaller to fit a page.
     /// </summary>
     public static readonly DependencyProperty UnlimitedWidthProperty = DependencyProperty.Register(
@@ -539,9 +542,6 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     public Nexaflow.Markdown.Binding.IDataContext? DataSource { get => _data; set { _data = value; Hosted(); } }
 
     private Nexaflow.Markdown.Binding.IDataContext? _data;
-
-    /// <summary>The element the document is drawn on — where the caret, what is picked out and the laid tree live.</summary>
-    public MarkdownElement Shown => _shown;
 
     /// <summary>What lays the document out — for a test asking what only the engine is told, a pointer resting on the page or the rest of a long document read.</summary>
     internal ContentEngine Engine => _engine;
@@ -629,62 +629,56 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     }
 
     /// <summary>
-    /// Makes the element again, keeping what is being written and where — for whatever the element is built with and
-    /// cannot change: its colours, its size, whether it may be written in, and what the host said about what it holds.
+    /// Shows the document again over the same engine, keeping what is being written and where — for what it is drawn by and laid out for
+    /// and cannot change while it is: its colours, its size, whether it may be written in, and what the host said about what it holds.
     /// </summary>
     private void Remake()
     {
         if (_shown is null) return;
 
-        var state = _shown.Current;
+        var state = _engine.State;
         var caret = _engine.HasCaret;
 
         // What was laid in the old colours, at the old size or for the old reader is not set down again as it was.
         _engine.Forget();
 
-        _shown.Release();
-        _shown = Made(null);
-        _shown.Restore(state);
+        Showing(null);
+        _engine.Apply(state, notify: false);
 
         // Laid now rather than at the next layout pass, so what is asked of it in between — a selection, a search, the
         // formula under the caret — has a tree to ask.
         _shown.Refresh();
-        if (caret) _shown.TakeCaret(state.Caret);
+        if (caret) _engine.TakeCaret(state.Caret, -1);
     }
 
+    /// <summary>Tells the engine what it shows and how, and the element it is drawn on what it is drawn in.</summary>
     /// <param name="source">What to show, loaded in place of what the document holds — or null to show what it holds as it is.</param>
-    private MarkdownElement Made(string? source)
+    private void Showing(string? source)
     {
         var style = Drawn;
 
         _drawnIn = style;
         _engine.Inputs = Asked;
 
-        var element = new MarkdownElement(source, style, Host, _engine, Named)
-        {
-            IsReadOnly = IsReadOnly,
-            UnlimitedWidth = UnlimitedWidth,
-            SlidingRoom = SlidingRoom(),
-            HighlightsCaretLine = HighlightsCaretLine,
-        };
+        _engine.Show(Named, style);
+        _engine.Start(source);
+        _engine.Answers(Host);
+        _engine.IsReadOnly = IsReadOnly;
 
+        _shown.Restyle(style);
+        _shown.UnlimitedWidth = UnlimitedWidth;
+        _shown.SlidingRoom = SlidingRoom();
+        _shown.HighlightsCaretLine = HighlightsCaretLine;
 
-        element.CaretMoved += (_, _) => Reveal();
-
-        _frame.Child = element;
-
-        _shown = element;
         Padded();
-        Shows(element);
-
-        return element;
+        Shows(_shown);
     }
 
     /// <summary>
     /// Tells <paramref name="element"/>, shown whole inside something that scrolls it, that all of it may be on screen — what that scrolls is not
     /// this one's to know. Content that scrolls itself is told nothing: the engine keeps its view.
     /// </summary>
-    private void Shows(MarkdownElement? element)
+    private void Shows(ShownArea? element)
     {
         if (element is null || _engine.Scrolls || element.ActualHeight <= 0 || element.ActualWidth <= 0) return;
 
@@ -750,6 +744,16 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     }
 
     protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => new NexaTextSurfaceAutomationPeer(this);
+
+    /// <summary>
+    /// The pointer's capture lost by what is drawn here — WPF bubbles the loss up from whatever held it — so a press it made is let go
+    /// (<see cref="ShownArea.LetGo"/>).
+    /// </summary>
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        base.OnLostMouseCapture(e);
+        _shown.LetGo();
+    }
 
     // ── Links ───────────────────────────────────────────────────────────────
 

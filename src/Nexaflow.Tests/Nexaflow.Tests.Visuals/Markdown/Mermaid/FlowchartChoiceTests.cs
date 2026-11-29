@@ -192,7 +192,7 @@ public class FlowchartChoiceTests
 
     /// <summary>The ribbon a right-click in the middle of somewhere opens, or nothing where it opens none.</summary>
     private static DiagramRibbon? Opened(NexaTextSurface editor, Rect over) =>
-        editor.Shown.BuildRibbon(new Point(over.X + (over.Width / 2), over.Y + (over.Height / 2))) as DiagramRibbon;
+        editor.BuildRibbon(new Point(over.X + (over.Width / 2), over.Y + (over.Height / 2))) as DiagramRibbon;
 
     private static DiagramRibbon Ribbon(NexaTextSurface editor, Rect over)
     {

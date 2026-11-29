@@ -7,7 +7,6 @@ using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Markdown;
 using Nexaflow.Visuals.Text.Markdown.Latex;
 
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -46,7 +45,7 @@ public class SelectionWashTests
         {
             formula.Select(offset, 1);
 
-            var glyph = formula.Laid.Root.Leaves().Single(n => n.Sits().Start == offset);
+            var glyph = formula.LaidOut.Root.Leaves().Single(n => n.Sits().Start == offset);
             var wash = RectanglesDrawnBy(formula)
                 .Where(r => r.Contains(glyph.Bounds.ToWpf()))
                 .OrderBy(r => r.Width * r.Height)
@@ -63,7 +62,7 @@ public class SelectionWashTests
     });
 
     /// <summary>A formula laid out and measured, so it has a render size to draw into.</summary>
-    private static ContentElement Measured(string latex)
+    private static NexaTextSurface Measured(string latex)
     {
         var formula = Alone.Drawn("latex", latex, WpfStyles.Dark with { TextSize = 22 });
         formula.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -72,14 +71,7 @@ public class SelectionWashTests
     }
 
     /// <summary>The box of every shape the element painted, in its own coordinates.</summary>
-    private static IEnumerable<Rect> RectanglesDrawnBy(ContentElement formula)
-    {
-        formula.InvalidateVisual();
-        formula.UpdateLayout();
-
-        var drawing = VisualTreeHelper.GetDrawing(formula);
-        return drawing is null ? [] : Rectangles(drawing).ToList();
-    }
+    private static IEnumerable<Rect> RectanglesDrawnBy(NexaTextSurface formula) => [.. Alone.Painted(formula).SelectMany(Rectangles)];
 
     private static IEnumerable<Rect> Rectangles(DrawingGroup group)
     {

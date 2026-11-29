@@ -11,7 +11,6 @@ using Nexaflow.Visuals.Text.Markdown;
 using Nexaflow.Markdown.Engine.Languages;
 using Nexaflow.Markdown.Engine.Music;
 using Nexaflow.Visuals.Text.Markdown.Music.Abc;
-using Nexaflow.Visuals.Text.Markdown.Prose;
 
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;

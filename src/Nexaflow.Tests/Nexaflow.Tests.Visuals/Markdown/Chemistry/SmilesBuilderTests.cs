@@ -6,7 +6,6 @@ using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Markdown;
 using Nexaflow.Markdown.Layout.Chemistry;
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
 using Nexaflow.Markdown.Chemistry;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
@@ -37,7 +36,7 @@ public class SmilesBuilderTests
     [TestMethod]
     public void ASmilesFenceIsDrawnByItsLanguage() => UiThread.Run(() =>
     {
-        var content = (ContentElement)Alone.Drawn("smiles", "chemistry\nCCO \"Ethanol\"", WpfStyles.Dark);
+        var content = (NexaTextSurface)Alone.Drawn("smiles", "chemistry\nCCO \"Ethanol\"", WpfStyles.Dark);
         content.Measure(new Size(600, double.PositiveInfinity));
 
         Assert.AreEqual(0, content.Diagnostics.Count);

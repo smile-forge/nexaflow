@@ -6,7 +6,6 @@ using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Markdown;
 using Nexaflow.Markdown.Engine.Mermaid;
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
@@ -155,7 +154,7 @@ public class MermaidBuilderTests
     public void AHeaderNamingNoTypeDispatchesToTheBlockAsWritten() => UiThread.Run(() =>
     {
         const string source = "---\ntitle: T\n---\nwibble TD\n  a --> b";
-        var content = (ContentElement)Alone.Drawn("mermaid", source, WpfStyles.Dark);
+        var content = (NexaTextSurface)Alone.Drawn("mermaid", source, WpfStyles.Dark);
 
         content.Measure(new Size(600, double.PositiveInfinity));
         Assert.IsTrue(content.DesiredSize.Width > 0 && content.DesiredSize.Height > 0);
@@ -188,8 +187,8 @@ public class MermaidBuilderTests
                      "---\nconfig:\n  nexaflow:\n    collapsed:\n      - b\n---\nflowchart TD\n  a --> b",
                  })
         {
-            var drawn = (ContentElement)Alone.Drawn("mermaid", source, WpfStyles.Dark);
-            Assert.IsFalse(drawn.Laid.Root.SelfAndDescendants().Any(piece => piece.Kind == LayoutText.SourceKind), source);
+            var drawn = (NexaTextSurface)Alone.Drawn("mermaid", source, WpfStyles.Dark);
+            Assert.IsFalse(drawn.LaidOut.Root.SelfAndDescendants().Any(piece => piece.Kind == LayoutText.SourceKind), source);
         }
     });
 

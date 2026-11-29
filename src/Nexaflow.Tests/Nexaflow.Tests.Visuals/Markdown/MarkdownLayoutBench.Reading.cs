@@ -81,7 +81,7 @@ public partial class MarkdownLayoutBench
             Settle();
 
             var scroller = surface;
-            var element = surface.Shown;
+            var element = surface;
 
             // Down from the top a screen at a time, as a reader goes through it: what laying further on the way costs.
             var paging = Steps(Pages, () => scroller.ScrollToVerticalOffset(scroller.VerticalOffset + (scroller.ViewportHeight * 0.9)));
@@ -133,8 +133,8 @@ public partial class MarkdownLayoutBench
             {
                 ["name"] = name,
                 ["kb"] = Math.Round(text.Length / 1024.0, 1),
-                ["pieces"] = element.Laid.Tree.Count,
-                ["trouble"] = element.Laid.Trouble.Count,
+                ["pieces"] = element.LaidOut.Tree.Count,
+                ["trouble"] = element.LaidOut.Trouble.Count,
                 ["opened"] = Round(opened),
                 ["pageDown"] = Summary(paging),
                 ["jump"] = Summary(jumping),

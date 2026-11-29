@@ -313,7 +313,7 @@ public class TreeViewEditingTests
 
     private static DiagramRibbon Ribbon(NexaTextSurface editor, Rect over)
     {
-        var ribbon = editor.Shown.BuildRibbon(new Point(over.Right - 3, over.Top + (over.Height / 2))) as DiagramRibbon;
+        var ribbon = editor.BuildRibbon(new Point(over.Right - 3, over.Top + (over.Height / 2))) as DiagramRibbon;
         Assert.IsNotNull(ribbon, "a right-click opens the ribbon");
         return ribbon!;
     }

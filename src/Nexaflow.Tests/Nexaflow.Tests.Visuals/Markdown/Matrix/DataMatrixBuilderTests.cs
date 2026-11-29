@@ -6,7 +6,6 @@ using Nexaflow.Visuals.Text.Markdown;
 using Nexaflow.Markdown.Layout.Matrix;
 using Nexaflow.Markdown.Matrix.DataMatrix;
 using Nexaflow.Markdown.Matrix.DataMatrix.Stages;
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
 using System.Windows;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Layout;

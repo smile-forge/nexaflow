@@ -11,7 +11,6 @@ using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Prose;
 using Nexaflow.Visuals.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Prose;
@@ -65,7 +64,7 @@ public class WrappedWordsTests
         foreach (var line in Lines(element))
         {
             var sits = line.Sits();
-            var offset = element.Laid.OffsetAt(Along(line, 0.5).ToLayout());
+            var offset = element.LaidOut.OffsetAt(Along(line, 0.5).ToLayout());
 
             Assert.IsTrue(offset > sits.Start && offset < sits.End,
                 $"pressed half way along '{line.Words!.Glyphs.Text}' and landed at {offset}, outside {sits.Start}..{sits.End}");
@@ -105,9 +104,9 @@ public class WrappedWordsTests
         Assert.IsNull(new SourceSpan(0, 3).TreePart(), "nor is a stretch no part names");
     }
 
-    private static MarkdownElement Element(string source)
+    private static NexaTextSurface Element(string source)
     {
-        var element = new MarkdownElement(source, WpfStyles.Dark);
+        var element = Alone.Document(source);
 
         element.Measure(new Size(360, double.PositiveInfinity));
         element.Arrange(new Rect(0, 0, 360, element.DesiredSize.Height));
@@ -117,14 +116,14 @@ public class WrappedWordsTests
     }
 
     /// <summary>Every piece drawing words as they were written, in the order they are read.</summary>
-    private static List<LayoutPiece> Lines(MarkdownElement element) =>
-        [.. element.Laid.Root.SelfAndDescendants().Where(piece => piece.Words is { Maps: true })];
+    private static List<LayoutPiece> Lines(NexaTextSurface element) =>
+        [.. element.LaidOut.Root.SelfAndDescendants().Where(piece => piece.Words is { Maps: true })];
 
     private static Point Along(LayoutPiece piece, double fraction) =>
         new(piece.Bounds.X + (piece.Bounds.Width * fraction), piece.Bounds.Y + (piece.Bounds.Height / 2));
 
     /// <summary>A press, a drag and a release.</summary>
-    private static void Sweep(MarkdownElement element, Point from, Point to)
+    private static void Sweep(NexaTextSurface element, Point from, Point to)
     {
         element.BeginPointerSelect(from);
         element.ExtendPointerSelect(new Point((from.X + to.X) / 2, (from.Y + to.Y) / 2));

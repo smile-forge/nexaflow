@@ -388,7 +388,7 @@ public class SingleFormulaEditorTests
         if (MarkdownEditorHarness.Blocks(editor).Count == 0) return null;
 
         var formula = MarkdownEditorHarness.Block(editor);
-        var shown = editor.Shown.ShownAsWritten;
+        var shown = editor.ShownAsWritten;
 
         return shown is { } all && all.Length >= editor.Document.ToString().Length && editor.Document.ToString().Length > 0 ? null : formula;
     }

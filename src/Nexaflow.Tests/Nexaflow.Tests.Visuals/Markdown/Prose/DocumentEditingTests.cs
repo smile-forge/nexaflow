@@ -4,7 +4,6 @@ using System.Windows;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Prose;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -174,9 +173,9 @@ public class DocumentEditingTests
 
     // ── Reading the answers ─────────────────────────────────────────────────
 
-    private static MarkdownElement Element(string source, int caret)
+    private static NexaTextSurface Element(string source, int caret)
     {
-        var element = new MarkdownElement(source, WpfStyles.Dark);
+        var element = Alone.Document(source);
 
         element.Measure(new Size(480, double.PositiveInfinity));
         element.Arrange(new Rect(0, 0, 480, element.DesiredSize.Height));
@@ -187,8 +186,8 @@ public class DocumentEditingTests
         return element;
     }
 
-    private static void Settle(MarkdownElement element, string separator) => element.Settle(separator);
+    private static void Settle(NexaTextSurface element, string separator) => element.Settle(separator);
 
-    private static bool Sourced(MarkdownElement element) =>
-        element.Laid.Root.SelfAndDescendants().Any(piece => piece.Kind == LayoutText.SourceKind);
+    private static bool Sourced(NexaTextSurface element) =>
+        element.LaidOut.Root.SelfAndDescendants().Any(piece => piece.Kind == LayoutText.SourceKind);
 }
