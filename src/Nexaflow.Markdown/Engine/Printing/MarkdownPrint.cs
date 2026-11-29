@@ -36,8 +36,7 @@ public sealed class MarkdownPrint(string title, string markdown, LayoutStyle sty
     public MarkdownSheets Lay(LayoutSize area, ILayoutMedium medium)
     {
         var room = Room(area);
-        var laid = new ContentEngine(medium, style, inputs ?? ContentInputs.None) { Slides = false }
-            .Lay(language, EditState.For(markdown), style, room.Width, readOnly: true);
+        var laid = OffScreen.Lay(medium, style, language, markdown, room.Width, inputs);
 
         return new MarkdownSheets(laid, PaperPages.Cut(laid, room), area, style, medium);
     }

@@ -97,22 +97,11 @@ public class AssemblyBoundaryRatchetTests
     [TestCategory("Unit")]
     public void Only_the_text_control_and_the_off_screen_service_make_a_ContentEngine()
     {
-        var fresh = EngineMakingFiles().Except(EngineMakers).Except(Baseline("engine-makers.txt")).Order(StringComparer.Ordinal).ToList();
+        var fresh = EngineMakingFiles().Except(EngineMakers).Order(StringComparer.Ordinal).ToList();
 
         Assert.AreEqual(0, fresh.Count,
             $"{fresh.Count} file(s) make a ContentEngine:\n  " + string.Join("\n  ", fresh)
           + "\nShow content with the text control, which makes and keeps its own engine; read or lay it off screen with the off-screen service.");
-    }
-
-    [TestMethod]
-    [TestCategory("Unit")]
-    public void The_engine_makers_baseline_has_no_stale_entries()
-    {
-        var found = EngineMakingFiles().ToHashSet(StringComparer.Ordinal);
-        var gone = Baseline("engine-makers.txt").Where(file => !found.Contains(file)).Order(StringComparer.Ordinal).ToList();
-
-        Assert.AreEqual(0, gone.Count,
-            "engine-makers.txt is out of date — these no longer make a ContentEngine; delete the lines:\n  " + string.Join("\n  ", gone));
     }
 
     /// <summary>Every production file under <c>src/</c> that makes a <c>ContentEngine</c>, repo-relative.</summary>

@@ -1,8 +1,0 @@
-# Production files that still make a ContentEngine of their own, besides the text control and the off-screen service
-# (AssemblyBoundaryRatchetTests). Only shrinks: delete a line when the file no longer makes one.
-src/Nexaflow.Markdown/Engine/Export/LayoutExport.cs
-src/Nexaflow.Markdown/Engine/Printing/MarkdownPrint.cs
-src/Nexaflow.Visuals.Text/Markdown/Latex/LatexSyntax.cs
-
-src/Nexaflow.Visuals.Text/Pages/DiagramPicture.cs
-src/Nexaflow.Visuals.Text/Pages/PageReader.cs
