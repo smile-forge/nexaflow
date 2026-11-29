@@ -7,8 +7,7 @@ using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine.Music.Abc;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Music.Abc;
+using Nexaflow.Visuals.Text.Surface;
 
 
 namespace Nexaflow.Tests.Visuals.Markdown;

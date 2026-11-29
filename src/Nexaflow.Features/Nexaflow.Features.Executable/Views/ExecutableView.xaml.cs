@@ -15,7 +15,7 @@ using Nexaflow.Markdown.Engine;
 using Nexaflow.Visuals.Common.Layout;
 using Nexaflow.Visuals.Common.Viewing;
 
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 
 namespace Nexaflow.Features.Executable.Views;
 

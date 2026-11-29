@@ -22,7 +22,7 @@ namespace Nexaflow.Visuals.Text.Editing.Paged;
 
 /// <summary>
 /// Fixed pages, one under another, read from an <see cref="IPagedLayoutSource"/> as the reader scrolls to them: the
-/// paged counterpart of <see cref="Nexaflow.Visuals.Text.Markdown.NexaTextSurface"/>, drawing and pressing the same layout trees through the same
+/// paged counterpart of <see cref="Nexaflow.Visuals.Text.Surface.NexaTextSurface"/>, drawing and pressing the same layout trees through the same
 /// <see cref="LayoutPainter"/> and <see cref="LayoutQuery"/>.
 /// <para>
 /// It scrolls itself (<see cref="IScrollInfo"/>) inside a <see cref="ScrollViewer"/>, so its extent is every page's

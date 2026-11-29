@@ -9,8 +9,7 @@ using Nexaflow.Markdown.Music.Abc;
 using Nexaflow.Tests.Features.Fixtures;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Music.Abc;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Engine.Music;
 
 using Nexaflow.Markdown.Layout;

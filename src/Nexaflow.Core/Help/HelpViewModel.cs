@@ -6,7 +6,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.Search;
 using Nexaflow.Search;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Core.Help;

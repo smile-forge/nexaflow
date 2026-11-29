@@ -3,7 +3,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 

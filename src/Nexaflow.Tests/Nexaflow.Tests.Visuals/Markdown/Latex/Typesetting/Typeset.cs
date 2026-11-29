@@ -4,7 +4,7 @@ using System.Linq;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Latex;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown.Latex;
+using Nexaflow.Markdown.Latex;
 
 using Nexaflow.Markdown.Layout.Maths;
 using Nexaflow.Markdown.Typesetting.Tex;

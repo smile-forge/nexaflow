@@ -5,7 +5,7 @@ using System.Windows;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Code;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Engine.Languages;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Engine;

@@ -1,7 +1,7 @@
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using System.IO;
-using Nexaflow.Visuals.Text.Markdown.Latex;
+using Nexaflow.Markdown.Latex;
 using Nexaflow.Visuals.Text.Editing;
 using System.Windows;
 using System.Windows.Controls;

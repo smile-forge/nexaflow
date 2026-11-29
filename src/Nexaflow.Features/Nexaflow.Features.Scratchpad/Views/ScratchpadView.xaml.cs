@@ -7,7 +7,7 @@ using Nexaflow.Visuals.Common.Dropping;
 using Nexaflow.Visuals.Common.Layout;
 using Nexaflow.Localization;
 using Nexaflow.Visuals.Common.Viewing;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using System.Collections.Specialized;
 using System.Globalization;
 using System.Windows;

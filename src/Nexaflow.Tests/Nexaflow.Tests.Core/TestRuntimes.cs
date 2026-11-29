@@ -17,7 +17,7 @@ using Nexaflow.IO.Common.Locations;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout.Printing;
 using Nexaflow.Visuals.Common.Viewing;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Visuals.Text.Printing;
 using NSubstitute;
 

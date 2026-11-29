@@ -1,4 +1,4 @@
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using System.Windows;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Engine.Mermaid;

@@ -1,5 +1,5 @@
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown.Latex.Tex;
+using Nexaflow.Visuals.Text.Fonts;
 
 using static Nexaflow.Tests.Visuals.Markdown.Latex.Typesetting.Typeset;
 

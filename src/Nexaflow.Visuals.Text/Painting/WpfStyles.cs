@@ -7,10 +7,11 @@ using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Localization;
 using Nexaflow.Visuals.Icons;
 using Nexaflow.Markdown.Engine.Editor.Highlighting;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Visuals.Common.Theming;
 using Nexaflow.Markdown.Code;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.Visuals.Text.Fonts;
 
 namespace Nexaflow.Visuals.Text.Painting;
 

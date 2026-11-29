@@ -8,8 +8,8 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Latex;
+using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Markdown.Latex;
 
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;

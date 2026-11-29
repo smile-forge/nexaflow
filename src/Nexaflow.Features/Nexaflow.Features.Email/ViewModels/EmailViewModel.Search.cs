@@ -5,7 +5,7 @@ using Nexaflow.Features.Email.Model;
 using Nexaflow.Markdown.Rtf;
 using Nexaflow.Search;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;

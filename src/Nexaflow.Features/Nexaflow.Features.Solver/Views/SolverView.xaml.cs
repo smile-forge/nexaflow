@@ -8,8 +8,8 @@ using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Latex;
 using Nexaflow.Visuals.Common.Controls;
 using Nexaflow.Visuals.Common.Viewing;
-using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Latex;
+using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Markdown.Latex;
 
 namespace Nexaflow.Features.Solver.Views;
 

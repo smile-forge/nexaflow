@@ -1,7 +1,7 @@
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Engine.Music;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;

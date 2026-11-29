@@ -6,7 +6,7 @@ using System.Windows.Controls;
 
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid.Flowchart;
 using Nexaflow.Markdown.Mermaid.Flowchart;
 using Nexaflow.Visuals.Text.Painting;

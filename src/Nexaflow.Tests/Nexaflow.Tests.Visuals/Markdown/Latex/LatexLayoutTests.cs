@@ -2,7 +2,7 @@
 using System.Linq;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown.Latex;
+using Nexaflow.Markdown.Latex;
 
 using Nexaflow.Markdown.Layout.Maths;
 using Nexaflow.Tests.Visuals.Markdown.Latex;

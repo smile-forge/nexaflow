@@ -1,7 +1,7 @@
 using Nexaflow.Features.Scratchpad.Converters;
 using Nexaflow.Features.Scratchpad.Services;
 using Nexaflow.Features.Scratchpad.ViewModels;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;

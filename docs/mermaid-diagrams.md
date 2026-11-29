@@ -38,7 +38,7 @@ lines list items with values and whose options share a line, xychart one with ax
 |---|---|---|
 | `src/Nexaflow.Markdown/Mermaid/<Type>/<Type>Parser.cs` | The diagram's reading, both ways (`ITranspile`). `Parse` drives the read: the frame every block in Mermaid's syntax shares through `MermaidParser`'s pieces (`Fences`, `FrontMatter`, `Row`, `Line`, `StatementLine`, `Directive`, `Accessibility`, `SpacedDescription`), its own header, every statement read through `MermaidLine`, ending where the diagram says a statement ends. `Holds` says where a hole stands, and `Rewrite` spells what is written into the diagram | `SankeyParser`, `VennParser`, `QuadrantParser`, `TimelineParser`, `PieParser`, `RadarParser`, `XyParser`, `IshikawaParser`, `ClassParser`, `ArchitectureParser`, `C4Parser`, `C4SequenceParser`, `SequenceParser`, `JourneyParser`, `CynefinParser`, `MindmapParser`, `KanbanParser`, `FlowchartParser`, `SwimlaneParser`, `ErParser`, `BlockParser`, `StateParser`, `RequirementParser`, `GanttParser`, `GitParser` |
 
-| `src/Nexaflow.Visuals.Text/Markdown/Mermaid/<Type>/<Type>Edits.cs` | The diagram's own `IOnEdit`, named by its language entry: what a key means in it — what typing a character a place cannot hold is written as (`Escaping`, through `DiagramWriting.Typed`); where the diagram has decided it, what Enter, Shift+Enter, Tab, Delete, Insert and a drop mean, and what its ribbon offers (`Offers`) and a choice on it writes, down the front matter's nodes; every other key left to do what it does anywhere | `PieEdits`, `VennEdits`, `RadarEdits` |
+| `src/Nexaflow.Markdown/Engine/Mermaid/<Type>/<Type>Edits.cs` | The diagram's own `IOnEdit`, named by its language entry: what a key means in it — what typing a character a place cannot hold is written as (`Escaping`, through `DiagramWriting.Typed`); where the diagram has decided it, what Enter, Shift+Enter, Tab, Delete, Insert and a drop mean, and what its ribbon offers (`Offers`) and a choice on it writes, down the front matter's nodes; every other key left to do what it does anywhere | `PieEdits`, `VennEdits`, `RadarEdits` |
 | `…/<Type>/<Type>Kinds.cs` | The kinds of the diagram's own lines, and their roles. The shapes lines are made of — names, labels, numbers, styles — are `MermaidKinds`' | `PieKinds`, `VennKinds`, `RadarKinds` |
 | `…/<Type>/Stages/*.cs` | `IAstStage`s: what lines mean together that the order they are written in does not already say, worked out and said in the diagram's own nodes — `PieSliceNode` — or, where it is only a word, hung underneath as a fact, as a message's `autonumber` number is; and what is wrong that only the whole block shows. The front matter goes on the block through `WithConfig` | `ResolveSlices`, `ResolveShares`; `GroupRegions`, `ResolveRegions`; `ResolveCurves`, `ResolveOptions` |
 | `…/<Type>/<Type>Config.cs` | The front matter's options, from `MermaidConfig.Diagram(name)`, `Theme`, `DiagramTheme(name)` and `Shared` | `PieConfig`, `VennConfig`, `RadarConfig` |
@@ -97,7 +97,7 @@ block is shown as written with a wave under the word and the reason beneath.
 
 The kit's files sit directly in `src/Nexaflow.Markdown/Mermaid/`, for reading, and `src/Nexaflow.Markdown/Layout/Mermaid/`,
 for drawing; a diagram's own code sits in a folder of its own under each, and its edit handler in one under
-`src/Nexaflow.Visuals.Text/Markdown/Mermaid/`.
+`src/Nexaflow.Markdown/Engine/Mermaid/`.
 
 ### Reading
 

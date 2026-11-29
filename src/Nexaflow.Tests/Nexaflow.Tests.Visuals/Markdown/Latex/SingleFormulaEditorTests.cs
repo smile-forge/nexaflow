@@ -3,13 +3,14 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Latex;
+using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Markdown.Latex;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Latex;
 using Nexaflow.Markdown.Engine.Editing;
+using Nexaflow.Visuals.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Latex;
 
@@ -226,7 +227,7 @@ public class SingleFormulaEditorTests
 
             Assert.IsTrue(formula.Laid.Exists, "drawn");
             Assert.AreEqual(1, formula.Diagnostics.Count, "and reported, once per hole");
-            Assert.IsFalse(LatexSyntax.IsWellFormed(formula.Latex),
+            Assert.IsFalse(LatexSyntax.IsWellFormed(WpfMedium.OnThisThread, WpfStyles.Light, formula.Latex),
                 "so a solver is never handed a formula with a hole in it");
         });
     }

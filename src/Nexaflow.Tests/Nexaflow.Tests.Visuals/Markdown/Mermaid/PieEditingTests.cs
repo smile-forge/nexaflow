@@ -8,7 +8,7 @@ using Nexaflow.Markdown.Engine.Mermaid;
 using System;
 using System.Windows.Input;
 using System.Windows.Controls;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid.Pie;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Pie;
@@ -26,7 +26,7 @@ namespace Nexaflow.Tests.Visuals.Markdown.Mermaid;
 /// puts the caret between its digits and a keystroke changes the chart.
 ///
 /// <para>
-/// Driven through a real <see cref="Nexaflow.Visuals.Text.Markdown.NexaTextSurface"/>, because that is the whole
+/// Driven through a real <see cref="Nexaflow.Visuals.Text.Surface.NexaTextSurface"/>, because that is the whole
 /// claim: the caret has to be adopted by the editor and the keystroke routed back into the block, neither of which the
 /// block can do for itself.
 /// </para>

@@ -86,7 +86,7 @@ public class AssemblyBoundaryRatchetTests
     /// </summary>
     private static readonly string[] EngineMakers =
     [
-        "src/Nexaflow.Visuals.Text/Markdown/NexaTextSurface.cs",
+        "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.cs",
         "src/Nexaflow.Markdown/Engine/OffScreen.cs",
     ];
 

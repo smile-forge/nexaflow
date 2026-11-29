@@ -3,7 +3,7 @@ using System.Linq;
 
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals;
 

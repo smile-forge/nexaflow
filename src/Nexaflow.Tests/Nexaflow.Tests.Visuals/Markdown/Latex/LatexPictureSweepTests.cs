@@ -9,7 +9,7 @@ using System.Windows.Media.Imaging;
 using Nexaflow.Markdown.Latex;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown.Latex;
+using Nexaflow.Markdown.Latex;
 
 using Rect = System.Windows.Rect;
 using Nexaflow.Tests.Visuals.Markdown.Latex;

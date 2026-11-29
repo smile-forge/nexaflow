@@ -9,7 +9,7 @@ using Nexaflow.Syntax;
 using Nexaflow.Markdown.Engine.Mermaid.Class;
 using NSubstitute;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Mermaid.Class;

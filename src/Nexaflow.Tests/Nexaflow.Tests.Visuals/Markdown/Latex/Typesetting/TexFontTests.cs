@@ -1,7 +1,7 @@
 using System;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown.Latex;
-using Nexaflow.Visuals.Text.Markdown.Latex.Tex.Fonts;
+using Nexaflow.Markdown.Latex;
+using Nexaflow.Visuals.Text.Fonts;
 using Nexaflow.Markdown.Typesetting.Tex;
 using Nexaflow.Markdown.Typesetting.Tex.Exceptions;
 using Nexaflow.Markdown.Typesetting.Tex.Rendering.Transformations;

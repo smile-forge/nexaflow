@@ -1,10 +1,10 @@
 using System.Windows;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 
 using Nexaflow.Tests.Visuals.Markdown;
 
-using Content = Nexaflow.Visuals.Text.Markdown.NexaTextSurface;
+using Content = Nexaflow.Visuals.Text.Surface.NexaTextSurface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;

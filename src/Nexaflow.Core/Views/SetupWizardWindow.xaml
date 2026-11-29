@@ -4,7 +4,7 @@
         xmlns:ctrl="clr-namespace:Nexaflow.Core.Controls"
         xmlns:vm="clr-namespace:Nexaflow.Core.ViewModels"
         xmlns:cv="clr-namespace:Nexaflow.Visuals.Common.Converters;assembly=Nexaflow.Visuals.Common"
-        xmlns:md="clr-namespace:Nexaflow.Visuals.Text.Markdown;assembly=Nexaflow.Visuals.Text"
+        xmlns:md="clr-namespace:Nexaflow.Visuals.Text.Surface;assembly=Nexaflow.Visuals.Text"
         xmlns:loc="clr-namespace:Nexaflow.Visuals.Common.Localization;assembly=Nexaflow.Visuals.Common"
         Title="{loc:Str Shell.Wizard.WindowTitle}"
         Width="780" Height="620"
