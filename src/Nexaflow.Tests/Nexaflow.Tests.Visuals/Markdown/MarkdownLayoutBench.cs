@@ -348,7 +348,7 @@ public partial class MarkdownLayoutBench
     private static ContentEngine Shown(string text, string? language, LayoutStyle style, ContentInputs inputs)
     {
         var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        engine.OnScreen = Screen.ToLayout();
+        engine.View.OnScreen = Screen.ToLayout();
         engine.EditedDocument = new EditedDocument(text);
         engine.Show(new ShownAs(style) { Language = language, Inputs = inputs });
         engine.Fit(Room);

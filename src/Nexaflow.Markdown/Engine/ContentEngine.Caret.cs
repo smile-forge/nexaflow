@@ -53,9 +53,9 @@ public sealed partial class ContentEngine
         var at = _laid.Root.CaretRect(caret);
         if (at.IsEmpty) return null;
 
-        if (!Scrolls) return at;
+        if (!View.Scrolls) return at;
 
-        KeepInView(at);
+        View.KeepInView(at);
         return null;
     }
 

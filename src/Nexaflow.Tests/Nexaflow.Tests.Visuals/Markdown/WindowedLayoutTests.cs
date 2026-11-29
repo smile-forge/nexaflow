@@ -270,7 +270,7 @@ public class WindowedLayoutTests
         Assert.IsNotNull(engine.UnlaidTop(line), "It was laid already.");
 
         var top = engine.Laid.Size.Height * line / text.Length;
-        engine.OnScreen = new LayoutRect(0, top - 200, Room, 400);
+        engine.View.OnScreen = new LayoutRect(0, top - 200, Room, 400);
         for (var pass = 0; pass < 20; pass++) engine.Relay();
 
         Assert.IsNull(engine.UnlaidTop(line), "What came on screen was never laid.");
@@ -279,7 +279,7 @@ public class WindowedLayoutTests
         Assert.IsTrue(before.Count < 400, $"Laid {before.Count} lines for a screen and a screen either side.");
 
         // Half a screen further: every line laid that the screen still reaches is set down as it was laid.
-        engine.OnScreen = new LayoutRect(0, top, Room, 400);
+        engine.View.OnScreen = new LayoutRect(0, top, Room, 400);
         for (var pass = 0; pass < 20; pass++) engine.Relay();
 
         var after = CodeLines(engine.Laid);
@@ -316,7 +316,7 @@ public class WindowedLayoutTests
         foreach (var (text, named) in new[] { (Paragraphs(4000), (string?)null), (MarkdownLayoutBench.GeneratedCode(400 * 1024), NoGrammar) })
         {
             var engine = Shown(text, named, new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark));
-            engine.OnScreen = new LayoutRect(0, 0, Room, 400);
+            engine.View.OnScreen = new LayoutRect(0, 0, Room, 400);
             engine.Relay();
 
             engine.Input(new ContentKey(EditingKey.End, HeldKeys.Control));
@@ -337,7 +337,7 @@ public class WindowedLayoutTests
         var text = MarkdownLayoutBench.GeneratedCode(400 * 1024);
         var home = new EngineHome();
         var engine = Shown(text, NoGrammar, new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark, home));
-        engine.OnScreen = new LayoutRect(0, 0, Room, 400);
+        engine.View.OnScreen = new LayoutRect(0, 0, Room, 400);
         for (var pass = 0; pass < 20; pass++) engine.Relay();
 
         // What it asked for on the way was laid by the passes above.
@@ -348,14 +348,14 @@ public class WindowedLayoutTests
         Assert.IsTrue(engine.UnlaidTop(line) is not null, "It was laid already.");
 
         var top = engine.UnlaidTop(line)!.Value;
-        engine.OnScreen = new LayoutRect(0, top - 200, Room, 400);
+        engine.View.OnScreen = new LayoutRect(0, top - 200, Room, 400);
 
         Assert.AreEqual(1, home.Waiting, "The screen came to lines of a unit laid in part, and nothing asked for them to be laid.");
 
         Assert.IsTrue(home.Run(TimeSpan.Zero), "what it asked for is laid where the engine lays");
         Assert.IsNull(engine.UnlaidTop(line), "What came on screen was not laid.");
 
-        engine.OnScreen = new LayoutRect(0, top - 190, Room, 400);
+        engine.View.OnScreen = new LayoutRect(0, top - 190, Room, 400);
         Assert.AreEqual(0, home.Waiting, "With what the screen reaches laid, it went on asking for more — laying again for ever.");
     }
 
@@ -412,7 +412,7 @@ public class WindowedLayoutTests
         var laid = engine.Laid.Root.SelfAndDescendants().Count();
         var bottom = engine.Laid.Root.Children.Max(piece => piece.Bounds.Bottom);
 
-        engine.OnScreen = new LayoutRect(0, bottom - 200, Room, 400);
+        engine.View.OnScreen = new LayoutRect(0, bottom - 200, Room, 400);
 
         Assert.IsTrue(home.Waiting > 0, "Nothing said there was more to lay.");
 
@@ -459,7 +459,7 @@ public class WindowedLayoutTests
         };
 
         // The reader looks at them, so what stands a screen above them, estimated so far, is laid.
-        engine.OnScreen = new LayoutRect(0, at.Y - 10, Room, 400);
+        engine.View.OnScreen = new LayoutRect(0, at.Y - 10, Room, 400);
         for (var pass = 0; pass < 20; pass++) engine.Relay();
 
         Assert.AreNotEqual(0, shifted, "What stands above it came to the height it was estimated at, to the hair.");
@@ -490,7 +490,7 @@ public class WindowedLayoutTests
     {
         var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark) { WindowedFrom = 0, StretchLength = 512 };
         Shown(Paragraphs(60), null, engine);
-        engine.OnScreen = new LayoutRect(0, 0, Room, 1e12);
+        engine.View.OnScreen = new LayoutRect(0, 0, Room, 1e12);
         Settled(engine);
 
         // A fence written in the middle, whose reading nothing has asked for: the one slower reading still to land.
@@ -736,7 +736,7 @@ public class WindowedLayoutTests
 
         // Where the middle of the fence stands, going by the lines above it, which say how tall they are laid or not.
         var top = engine.Laid.Size.Height * middle / text.Length;
-        engine.OnScreen = new LayoutRect(0, top - 200, Room, 400);
+        engine.View.OnScreen = new LayoutRect(0, top - 200, Room, 400);
         for (var pass = 0; pass < 20; pass++) engine.Relay();
 
         Assert.IsFalse(engine.Laid.Root.CaretRect(middle).IsEmpty, "What came on screen was never laid.");
@@ -764,7 +764,7 @@ public class WindowedLayoutTests
         };
 
         // The reader looks at it, so what stands a screen above it inside the fence, estimated so far, is laid.
-        engine.OnScreen = new LayoutRect(0, at.Y - 10, Room, 400);
+        engine.View.OnScreen = new LayoutRect(0, at.Y - 10, Room, 400);
         for (var pass = 0; pass < 20; pass++) engine.Relay();
 
         Assert.AreNotEqual(0, shifted, "What stands above it came to the height it was estimated at, to the hair.");
@@ -844,7 +844,7 @@ public class WindowedLayoutTests
     /// <summary>What <paramref name="engine"/> lays with the reader looking at all of it, once the reading of the rest has landed.</summary>
     private static Laid ToTheEnd(ContentEngine engine)
     {
-        engine.OnScreen = new LayoutRect(0, 0, Room, 1e12);
+        engine.View.OnScreen = new LayoutRect(0, 0, Room, 1e12);
 
         for (var round = 0; round < 2; round++)
         {

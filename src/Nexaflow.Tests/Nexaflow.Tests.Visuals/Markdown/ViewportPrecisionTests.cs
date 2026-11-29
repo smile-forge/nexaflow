@@ -111,7 +111,7 @@ public class ViewportPrecisionTests
 
             // Asked as the page asks while it paints: a screen above what is shown, what is shown, and a screen below it.
             var engine = surface.Engine;
-            var shown = engine.OnScreen!.Value;
+            var shown = engine.View.OnScreen!.Value;
             var near = engine.NearScreen(new LayoutRect(-1e9, shown.Y - shown.Height, 2e9, shown.Height * 3));
             Assert.IsNotNull(near, "the page stands on lines laid, so marks are asked for some");
 

@@ -63,19 +63,19 @@ public sealed partial class ContentEngine
     /// <summary>
     /// Brings <paramref name="shown"/> onto the page as a place gone to is brought: left where it stands where it is on the screen already,
     /// and otherwise stood half way down it, so what comes before and after it is there to read it by — or, taller than the screen, its top
-    /// at the top. Content that scrolls itself has its view moved here; content shown whole asks whatever holds it (<see cref="Bringing"/>).
+    /// at the top. Content that scrolls itself has its view moved here; content shown whole asks whatever holds it (<see cref="ContentChanged.Bring"/>).
     /// </summary>
     internal void BringOnto(LayoutRect shown)
     {
-        if (Scrolls)
+        if (View.Scrolls)
         {
-            BringToView(shown);
+            View.BringToView(shown);
             return;
         }
 
         var box = shown;
 
-        if (OnScreen is { } screen)
+        if (View.OnScreen is { } screen)
         {
             if (screen.Contains(box)) return;
             if (box.Height < screen.Height) box = new LayoutRect(box.X, box.Y + (box.Height / 2) - (screen.Height / 2), box.Width, screen.Height);
@@ -194,7 +194,7 @@ public sealed partial class ContentEngine
     /// </summary>
     internal ContentPath ReferenceAt(LayoutSize seen)
     {
-        var middle = new LayoutPoint(ViewOrigin.X + (seen.Width / 2), ViewOrigin.Y + (seen.Height / 2));
+        var middle = new LayoutPoint(View.Origin.X + (seen.Width / 2), View.Origin.Y + (seen.Height / 2));
 
         return _laid.Root.PieceAt(middle).Part.TreePart() is { } part ? PathTo(part.Start) : ContentPath.Nowhere;
     }
@@ -205,7 +205,7 @@ public sealed partial class ContentEngine
     /// Where the page stands: the character of the source that the first thing it has not scrolled past was drawn from. A page showing one
     /// document twice keeps its halves together by this, since a place in the source is the one thing both of them can say.
     /// </summary>
-    internal int ShownFrom => _laid.Root.StopBelow(ViewOrigin.Y);
+    internal int ShownFrom => _laid.Root.StopBelow(View.Origin.Y);
 
     /// <summary>
     /// Puts the character at <paramref name="offset"/> at the top of the page, which is what <see cref="ShownFrom"/> then reads back — and
@@ -244,7 +244,7 @@ public sealed partial class ContentEngine
         var at = root.CaretRect(stops[low]);
         if (at.IsEmpty) return null;
 
-        if (Scrolls) TopAt(at.Y);
+        if (View.Scrolls) View.TopAt(at.Y);
 
         return at;
     }
@@ -262,14 +262,14 @@ public sealed partial class ContentEngine
         switch (place)
         {
             case ShownPlace.Top:
-                return StandFrom(document.OffsetOf(at)) is { } top && !Scrolls ? top : null;
+                return StandFrom(document.OffsetOf(at)) is { } top && !View.Scrolls ? top : null;
 
             // At the top, and then up half a page: the line stands half way down.
             case ShownPlace.Centre:
                 if (StandFrom(document.OffsetOf(at)) is not { } centre) return null;
-                if (!Scrolls) return centre;
+                if (!View.Scrolls) return centre;
 
-                ScrollBy(-(pageHeight / 2));
+                View.ScrollBy(-(pageHeight / 2));
                 return null;
 
             default:

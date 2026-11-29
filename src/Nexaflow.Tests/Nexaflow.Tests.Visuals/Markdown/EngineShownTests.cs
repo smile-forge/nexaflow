@@ -35,12 +35,12 @@ public class EngineShownTests
     {
         var engine = Laid("words", null);
 
-        Assert.AreEqual(300, engine.RoomOffered(300, unlimited: false), "a width given is kept to");
-        Assert.AreEqual(680, engine.RoomOffered(double.PositiveInfinity, unlimited: false), "given none, a page of reading");
-        Assert.IsTrue(double.IsPositiveInfinity(engine.RoomOffered(double.PositiveInfinity, unlimited: true)), "or none to keep to");
+        Assert.AreEqual(300, engine.View.RoomOffered(300, unlimited: false), "a width given is kept to");
+        Assert.AreEqual(680, engine.View.RoomOffered(double.PositiveInfinity, unlimited: false), "given none, a page of reading");
+        Assert.IsTrue(double.IsPositiveInfinity(engine.View.RoomOffered(double.PositiveInfinity, unlimited: true)), "or none to keep to");
 
-        engine.SlidingRoom = 512;
-        Assert.AreEqual(512, engine.RoomOffered(double.PositiveInfinity, unlimited: true), "sliding sideways, the room it slides in");
+        engine.View.SlidingRoom = 512;
+        Assert.AreEqual(512, engine.View.RoomOffered(double.PositiveInfinity, unlimited: true), "sliding sideways, the room it slides in");
     });
 
     [TestMethod]
@@ -48,11 +48,11 @@ public class EngineShownTests
     {
         var engine = Laid(string.Join('\n', Enumerable.Range(1, 200).Select(line => $"line {line}")), ContentLanguages.AsTyped);
         engine.Show(engine.ShownAs! with { IsReadOnly = true });
-        engine.Scrolls = true;
-        engine.ViewSized(400, 100);
+        engine.View.Scrolls = true;
+        engine.View.Sized(400, 100);
 
         Assert.IsTrue(engine.Input(new ContentKey(EditingKey.PageDown)), "the key is the view's");
-        Assert.AreEqual(100, engine.ViewOrigin.Y, 0.5, "the view moved a screen down");
+        Assert.AreEqual(100, engine.View.Origin.Y, 0.5, "the view moved a screen down");
     });
 
     [TestMethod]

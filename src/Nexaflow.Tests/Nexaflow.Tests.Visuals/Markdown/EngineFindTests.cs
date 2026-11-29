@@ -43,8 +43,8 @@ public class EngineFindTests
     {
         var text = string.Join('\n', Enumerable.Range(1, 200).Select(line => $"line {line}"));
         var engine = Laid(text, ContentLanguages.AsTyped);
-        engine.Scrolls = true;
-        engine.ViewSized(400, 120);
+        engine.View.Scrolls = true;
+        engine.View.Sized(400, 120);
 
         var fifty = engine.State.Document.OffsetOf(49);
         Assert.IsNotNull(engine.StandFrom(fifty), "line fifty stands somewhere");
@@ -52,7 +52,7 @@ public class EngineFindTests
 
         Assert.IsNull(engine.ScrollToLine(99, ShownPlace.Centre, 120), "a view of its own is moved, not handed to a holder");
         var hundred = engine.Laid.Root.CaretRect(engine.State.Document.OffsetOf(99));
-        Assert.AreEqual(60, hundred.Y - engine.ViewOrigin.Y, hundred.Height, "the line stands half way down the view");
+        Assert.AreEqual(60, hundred.Y - engine.View.Origin.Y, hundred.Height, "the line stands half way down the view");
     });
 
     [TestMethod]
@@ -60,7 +60,7 @@ public class EngineFindTests
     {
         var text = string.Join('\n', Enumerable.Range(1, 60).Select(line => $"line {line}"));
         var engine = Laid(text, ContentLanguages.AsTyped);
-        engine.OnScreen = new LayoutRect(0, 0, 400, 100);
+        engine.View.OnScreen = new LayoutRect(0, 0, 400, 100);
 
         LayoutRect? asked = null;
         engine.Changed += (_, told) =>

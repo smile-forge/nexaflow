@@ -47,25 +47,23 @@ public sealed partial class ContentEngine
 
     /// <summary>What each button of the corner offers, by the piece it is — what a press on one is taken as meaning.</summary>
     private IReadOnlyDictionary<int, LayoutIntent> _cornerOffers = new Dictionary<int, LayoutIntent>();
-    private LayoutRect? _showing;
-
     /// <summary>The buttons in the corner of the block the pointer is over, laid out where they stand — or null where it is over none that offers any.</summary>
     internal Laid? Corner => _corner;
 
-    /// <summary>The part of the content on screen, in its own units, which the corner of a block taller than that stays inside — or null where all of it is.</summary>
-    internal LayoutRect? OnScreen
+    /// <summary>The screen moved: the corner of a block taller than it kept inside it, and what it has come near read and laid.</summary>
+    internal void ScreenMoved()
     {
-        get => _showing;
-        set
-        {
-            // Told where the screen is, wherever it was being moved to has been reached.
-            ScreenMoving = false;
-            if (_showing == value) return;
+        Recornered();
+        Approached();
+    }
 
-            _showing = value;
-            Recornered();
-            Approached();
-        }
+    /// <summary>The view moved, or the page under it came to another size: whatever shows the content is told.</summary>
+    internal void ViewMoved() => Tell(ContentChanged.View);
+
+    /// <summary>The room kept at the content's sides changed: laid again in what is left, where it is laid at all.</summary>
+    internal void Reroomed()
+    {
+        if (_laidFor > 0 && _laid.Tree.Count > 0) Relay();
     }
 
     /// <summary>The pointer moved over the content, or left it.</summary>
@@ -353,7 +351,7 @@ public sealed partial class ContentEngine
             var faces = offers.Select(offer => (Offer: offer, Face: Face(offer, medium))).ToList();
             var width = faces.Sum(face => Width(face.Face, face.Offer));
 
-            var top = Math.Max(box.Y, _showing?.Y ?? box.Y) + CornerDrop;
+            var top = Math.Max(box.Y, View.OnScreen?.Y ?? box.Y) + CornerDrop;
             // In from the right-hand edge of the panel, which is where a reader looks — not in from the widest line, which is
             // wherever the longest paragraph happens to reach and moves when one is typed into. The panel is the room the content
             // was last laid for; a block owns a band of the page rather than a box (see Blocked), so buttons standing out past the

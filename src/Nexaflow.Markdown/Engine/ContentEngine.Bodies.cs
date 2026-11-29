@@ -176,8 +176,8 @@ public sealed partial class ContentEngine
             return wanted;
         }
 
-        var reach = Math.Max(_showing?.Height ?? Room, 1);
-        var (top, bottom) = window.PageTop is { } stood && _showing is { } screen ? (screen.Y - reach - stood, screen.Bottom + reach - stood) : (0, reach * 2);
+        var reach = Math.Max(View.OnScreen?.Height ?? Room, 1);
+        var (top, bottom) = window.PageTop is { } stood && View.OnScreen is { } screen ? (screen.Y - reach - stood, screen.Bottom + reach - stood) : (0, reach * 2);
 
         for (var index = Reaching(tops, top); index < units.Count && tops[index] < bottom; index++) wanted.Add(index);
 

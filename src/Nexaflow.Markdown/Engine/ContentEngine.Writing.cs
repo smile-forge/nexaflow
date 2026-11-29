@@ -166,9 +166,9 @@ public sealed partial class ContentEngine
 
     /// <summary>
     /// How much room the content has, in its own coordinates: the room it was given — less, where it scrolls itself, the room kept round it at
-    /// either side (<see cref="Inset"/>), which is part of the view it scrolls through rather than of the page it is laid on.
+    /// either side (<see cref="ContentView.Inset"/>), which is part of the view it scrolls through rather than of the page it is laid on.
     /// </summary>
-    internal double Room => Math.Max(1, (_laidFor > 0 ? _laidFor : UnsaidRoom) - (Scrolls ? _inset.Left + _inset.Right : 0));
+    internal double Room => Math.Max(1, (_laidFor > 0 ? _laidFor : UnsaidRoom) - (View.Scrolls ? View.Sides : 0));
 
     /// <summary>Says how much room the content has, and lays it out again where that is not what it was laid for.</summary>
     internal void Fit(double room)
@@ -191,7 +191,7 @@ public sealed partial class ContentEngine
         _at = null;
 
         // The view kept inside the page as it is now laid, and what shows it told how long the page has come to, whether or not that moved it.
-        if (Scrolls) this.ViewKept();
+        if (View.Scrolls) View.Kept();
         Repick();
         Recornered();
 

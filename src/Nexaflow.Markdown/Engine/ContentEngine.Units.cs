@@ -426,7 +426,7 @@ public sealed partial class ContentEngine
         var (from, to) = band;
         var (top, bottom) = window.Placing is null ? (from, to)
                           : window.PageTop is { } stood ? (from - stood, to - stood)
-                          : (0.0, Math.Max(_showing?.Height ?? Room, 1) * 2);
+                          : (0.0, Math.Max(View.OnScreen?.Height ?? Room, 1) * 2);
 
         var (unit, start) = window.Listed[index];
         var (begins, ends) = (Where(window, start), Where(window, start + unit.Width));

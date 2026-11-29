@@ -130,7 +130,7 @@ public class WrappedLinesTests
     private static ContentEngine Shown(string text, bool wraps, string? language = ContentLanguages.AsTyped)
     {
         var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        engine.OnScreen = Screen.ToLayout();
+        engine.View.OnScreen = Screen.ToLayout();
         engine.Show(new ShownAs(WpfStyles.Dark) { Language = language, WrapsLines = wraps });
         engine.EditedDocument = new EditedDocument(text);
         // The caret at the end, where writing goes on: the end is laid from the first, and what stands between is what is said.

@@ -137,7 +137,7 @@ public class SkippedReadingTests
 
         for (var page = 0; page < 600; page++)
         {
-            engine.OnScreen = new LayoutRect(0, page * 40000.0, 600, 800);
+            engine.View.OnScreen = new LayoutRect(0, page * 40000.0, 600, 800);
             engine.Relay();
         }
 
@@ -150,7 +150,7 @@ public class SkippedReadingTests
         engine.EditedDocument = new EditedDocument(text);
         engine.Show(new ShownAs(WpfStyles.Dark) { Language = NoGrammar });
         engine.Fit(600);
-        engine.OnScreen = new LayoutRect(0, 0, 600, 800);
+        engine.View.OnScreen = new LayoutRect(0, 0, 600, 800);
         for (var pass = 0; pass < 5; pass++) engine.Relay();
 
         return engine;

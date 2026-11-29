@@ -74,7 +74,7 @@ public sealed partial class ContentEngine
     /// <summary>Brings <paramref name="at"/> onto the page: whatever shows the content scrolls to it, and the page is not held still meanwhile.</summary>
     private void Reveal(LayoutRect at)
     {
-        ScreenMoving = true;
+        View.Moving = true;
         Tell(new ContentChanges(ContentChanged.Revealed) { Bring = at });
         BringOnto(at);
     }
