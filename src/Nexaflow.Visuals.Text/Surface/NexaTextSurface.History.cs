@@ -45,10 +45,10 @@ public sealed partial class NexaTextSurface
     public bool CanRedo => History.CanRedo;
 
     /// <summary>Takes back the last thing written.</summary>
-    public void Undo() => _engine.Input(new ContentKey(EditingKey.Z, HeldKeys.Control));
+    public void Undo() => _engine.Input(new ContentCommanded(ContentCommand.Undo));
 
     /// <summary>Writes again what was last taken back.</summary>
-    public void Redo() => _engine.Input(new ContentKey(EditingKey.Y, HeldKeys.Control));
+    public void Redo() => _engine.Input(new ContentCommanded(ContentCommand.Redo));
 
     /// <summary>
     /// What the engine says happened to what is written, said again to the page. A document loaded in its place is shown from where
@@ -124,10 +124,10 @@ public sealed partial class NexaTextSurface
     /// Asks for what is chosen to be put on the clipboard — the whole of it, where nothing is — and says whether it was. What
     /// a copy holds is the engine's to say, because what is chosen and the language it is written in are both its.
     /// </summary>
-    public bool CopySelection() => _engine.Input(new ContentKey(EditingKey.C, HeldKeys.Control));
+    public bool CopySelection() => _engine.Input(new ContentCommanded(ContentCommand.Copy));
 
     /// <summary>Copies what is chosen, then takes it away — but only once it has been put somewhere, so nothing is lost.</summary>
-    public bool Cut() => _engine.Input(new ContentKey(EditingKey.X, HeldKeys.Control));
+    public bool Cut() => _engine.Input(new ContentCommanded(ContentCommand.Cut));
 
     // ── What the engine asks of this ────────────────────────────────────────
 

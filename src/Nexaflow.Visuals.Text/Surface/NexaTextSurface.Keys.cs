@@ -75,7 +75,7 @@ public sealed partial class NexaTextSurface
     /// Picks out everything written. Exactly that, rather than grown out to the constructs it covers, which in content shown
     /// inside another would reach its delimiters too.
     /// </summary>
-    public void SelectAll() => _engine.Input(new ContentKey(EditingKey.A, HeldKeys.Control));
+    public void SelectAll() => _engine.Input(new ContentCommanded(ContentCommand.SelectAll));
 
     /// <summary>
     /// Page Up or Page Down the engine left to this: content shown whole is scrolled by whatever holds it, so the key is taken and nothing more

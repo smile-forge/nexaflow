@@ -71,8 +71,8 @@ public sealed partial class NexaTextSurface
     {
         CommandBindings.Add(new CommandBinding(ApplicationCommands.Copy, (_, _) => CopySelection(), (_, args) => args.CanExecute = Editor.HasSelection));
         CommandBindings.Add(new CommandBinding(ApplicationCommands.Cut, (_, _) => Cut(), (_, args) => args.CanExecute = Writable && Editor.HasSelection));
-        CommandBindings.Add(new CommandBinding(ApplicationCommands.Paste, (_, _) => _engine.Input(new ContentKey(EditingKey.V, HeldKeys.Control)), (_, args) => args.CanExecute = Writable));
-        CommandBindings.Add(new CommandBinding(ApplicationCommands.Delete, (_, _) => _engine.Input(new ContentKey(EditingKey.Delete)), (_, args) => args.CanExecute = Writable));
+        CommandBindings.Add(new CommandBinding(ApplicationCommands.Paste, (_, _) => _engine.Input(new ContentCommanded(ContentCommand.Paste)), (_, args) => args.CanExecute = Writable));
+        CommandBindings.Add(new CommandBinding(ApplicationCommands.Delete, (_, _) => _engine.Input(new ContentCommanded(ContentCommand.Delete)), (_, args) => args.CanExecute = Writable));
         CommandBindings.Add(new CommandBinding(ApplicationCommands.Undo, (_, _) => Undo(), (_, args) => args.CanExecute = Writable && CanUndo));
         CommandBindings.Add(new CommandBinding(ApplicationCommands.Redo, (_, _) => Redo(), (_, args) => args.CanExecute = Writable && CanRedo));
         CommandBindings.Add(new CommandBinding(ApplicationCommands.SelectAll, (_, _) => SelectAll(), (_, args) => args.CanExecute = true));

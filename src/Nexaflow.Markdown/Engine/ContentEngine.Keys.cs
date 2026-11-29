@@ -52,6 +52,7 @@ public sealed partial class ContentEngine : IContentEditorView
     {
         ContentKey key => Pressed(key.Key, key.Modifiers),
         ContentText text => Typed(text.Text),
+        ContentCommanded commanded => Commanded(commanded.Command),
         _ => Pointed(input),
     };
 
@@ -162,8 +163,7 @@ public sealed partial class ContentEngine : IContentEditorView
         switch (key)
         {
             case EditingKey.A:
-                SelectAll();
-                return true;
+                return Commanded(ContentCommand.SelectAll);
 
             case EditingKey.Home or EditingKey.End:
                 MoveCaretTo(key == EditingKey.End ? this.State.Document.Length : 0, extend: shift);
@@ -176,7 +176,7 @@ public sealed partial class ContentEngine : IContentEditorView
 
             // Above the question of writing: what is only being looked at can still be picked out and copied.
             case EditingKey.C or EditingKey.Insert:
-                return Copied();
+                return Commanded(ContentCommand.Copy);
         }
 
         if (_readOnly) return false;
@@ -185,12 +185,10 @@ public sealed partial class ContentEngine : IContentEditorView
         {
             case EditingKey.Z when shift:
             case EditingKey.Y:
-                Redo();
-                return true;
+                return Commanded(ContentCommand.Redo);
 
             case EditingKey.Z:
-                Undo();
-                return true;
+                return Commanded(ContentCommand.Undo);
 
             // Strong and emphasised are the language's to write, where it has a way to say them.
             case EditingKey.B or EditingKey.I:
@@ -201,10 +199,52 @@ public sealed partial class ContentEngine : IContentEditorView
                 return Worded(forward: key == EditingKey.Delete);
 
             case EditingKey.X:
-                return Cut();
+                return Commanded(ContentCommand.Cut);
 
             case EditingKey.V:
+                return Commanded(ContentCommand.Paste);
+
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// A window's command (<see cref="ContentCommand"/>) done — whatever menu, button or key gave it. Picking out and copying are for content only
+    /// read too; everything that writes is not, and is refused there.
+    /// </summary>
+    private bool Commanded(ContentCommand command)
+    {
+        switch (command)
+        {
+            case ContentCommand.SelectAll:
+                SelectAll();
+                return true;
+
+            case ContentCommand.Copy:
+                return Copied();
+        }
+
+        if (_readOnly) return false;
+
+        switch (command)
+        {
+            case ContentCommand.Undo:
+                Undo();
+                return true;
+
+            case ContentCommand.Redo:
+                Redo();
+                return true;
+
+            case ContentCommand.Cut:
+                return Cut();
+
+            case ContentCommand.Paste:
                 return Paste();
+
+            case ContentCommand.Delete:
+                return Delete();
 
             default:
                 return false;
