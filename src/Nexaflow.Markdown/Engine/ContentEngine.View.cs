@@ -38,12 +38,6 @@ public sealed partial class ContentEngine
     internal bool ViewSlides { get; set; }
 
     /// <summary>
-    /// Raised when the view moved or changed its size — scrolled, brought to a place, held still while the page above it changed, or the content
-    /// under it laid again — and when the page under it came to another length or width, though the view stood still.
-    /// </summary>
-    internal event EventHandler? ViewMoved;
-
-    /// <summary>
     /// Where the view's corner stands on the page, in the content's own units — what everything drawn is measured from. Nought for content with
     /// no view of its own.
     /// </summary>
@@ -206,7 +200,7 @@ public sealed partial class ContentEngine
 
         if (moved) OnScreen = next;
         _extentTold = extent;
-        ViewMoved?.Invoke(this, EventArgs.Empty);
+        Tell(ContentChanged.View);
 
         return moved;
     }

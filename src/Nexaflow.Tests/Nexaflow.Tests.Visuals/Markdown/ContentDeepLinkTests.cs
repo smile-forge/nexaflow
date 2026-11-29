@@ -115,7 +115,10 @@ public class ContentDeepLinkTests
     {
         var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
         var said = 0;
-        engine.OutlineChanged += (_, _) => said++;
+        engine.Changed += (_, told) =>
+        {
+            if (told.Has(ContentChanged.Outline)) said++;
+        };
 
         Lay(engine, "# One\n\nwords\n\n## Two\n");
         Assert.AreEqual(1, said, "the first laying out has headings to list");

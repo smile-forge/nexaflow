@@ -76,7 +76,11 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     /// What lays the document out, for as long as this shows one: what it read, the blocks that read as they did, and what the
     /// reader opened in each diagram outlive every element made to show it.
     /// </summary>
-    private readonly ContentEngine _engine = new(WpfMedium.OnThisThread, WpfStyles.Dark) { PaperStyle = WpfStyles.Light };
+    private readonly ContentEngine _engine = new(WpfMedium.OnThisThread, WpfStyles.Dark)
+    {
+        PaperStyle = WpfStyles.Light,
+        Home = new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher),
+    };
 
     public NexaTextSurface()
     {
@@ -86,23 +90,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
 
         // What the engine says happened, said again to the page.
         _engine.SourceChanged += (_, change) => Written(change);
-        _engine.CaretMoved += (_, _) => Reveal();
-
-        _engine.PreRender += Laid;
-        _engine.Reread += Landed;
-        _engine.OutlineChanged += Outlined;
-
-        // The engine keeps the view: where it moves — scrolled, brought to a place, held still while what stands above the reader comes to its
-        // height — the bars, the margins and the page above are told. Content shown whole inside something that scrolls it has no view of its
-        // own, and a place brought onto it is brought by whatever holds it, which is not held to where it was meanwhile.
-        _engine.ViewMoved += (_, _) => Synced();
-        _engine.Revealing += (_, _) =>
-        {
-            if (!_engine.Scrolls) PageMoving();
-        };
-
-        // What the view of the document asks of the page, done here.
-        _engine.LineAsked += (_, asked) => ScrollToLine(asked.Line, asked.Place);
+        _engine.Changed += Told;
         Commanding();
 
         // And everything it asks of whatever shows the content, which is this: see IContentEvents.
@@ -170,6 +158,24 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
         if (!IsKeyboardFocusWithin) Focus();
         };
 
+    }
+
+    /// <summary>
+    /// What the engine says changed, done here: the caret kept in sight; the margins and the page above told the content was laid again, or that
+    /// a slower reading landed; the outline said to have changed. The engine keeps the view: where it moves — scrolled, brought to a place, held
+    /// still while what stands above the reader comes to its height — the bars, the margins and the page above are told. Content shown whole
+    /// inside something that scrolls it has no view of its own, and a place brought onto it is brought by whatever holds it, which is not held to
+    /// where it was meanwhile. And a line the view of the document asks for is scrolled to.
+    /// </summary>
+    private void Told(object? sender, ContentChanges changes)
+    {
+        if (changes.Has(ContentChanged.Caret)) Reveal();
+        if (changes.Has(ContentChanged.Laid)) Laid();
+        if (changes.Has(ContentChanged.Reread)) RaiseEvent(new RoutedEventArgs(RereadEvent, this));
+        if (changes.Has(ContentChanged.Outline)) Outlined();
+        if (changes.Has(ContentChanged.View)) Synced();
+        if (changes.Has(ContentChanged.Revealed) && !_engine.Scrolls) PageMoving();
+        if (changes.Has(ContentChanged.Line)) ScrollToLine(changes.Line.Line, changes.Line.Place);
     }
 
     /// <summary>Whether the bars are being set from the engine's view, so their moving is not taken as the reader moving them.</summary>
@@ -770,7 +776,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     private bool _outlineChanging;
 
     /// <summary>Says the outline changed, once the laying out that changed it is done.</summary>
-    private void Outlined(object? sender, EventArgs e)
+    private void Outlined()
     {
         if (_outlineChanging) return;
 

@@ -49,23 +49,11 @@ public sealed partial class ContentEngine
     /// </summary>
     private int? _at;
 
-    /// <summary>Raised whenever the content as it is being written changes at all — true where the caret moved or the source changed.</summary>
-    internal event EventHandler<bool>? Changed;
-
-    /// <summary>Raised whenever the caret moves inside the content.</summary>
-    internal event EventHandler? CaretMoved;
-
-    /// <summary>The caret was put at a place, shown where it stood or taken away: whether it is held now is <see cref="HasCaret"/>.</summary>
-    internal event EventHandler? CaretTaken;
-
-    /// <summary>Raised once the content has been laid out again, before anything is asked of the new layout or it is shown.</summary>
-    public event EventHandler? PreRender;
-
     /// <summary>Says the content was laid — what was being looked for found again in it first, so whoever is told reads it as it is.</summary>
     private void Prerendered()
     {
         Refound();
-        PreRender?.Invoke(this, EventArgs.Empty);
+        Tell(ContentChanged.Laid);
     }
 
     /// <summary>Says what the content being written is written in, what it is drawn in, and whether anybody may write in it.</summary>
@@ -90,6 +78,7 @@ public sealed partial class ContentEngine
     /// </summary>
     internal void Start(string? source)
     {
+    _shows = true;
     var loads = source is not null && !this.EditedDocument.Current.HoldsExactly(source);
     if (loads)
     {
@@ -261,9 +250,9 @@ public sealed partial class ContentEngine
 
         this.Editor.Told(before);
 
-        Changed?.Invoke(this, moved || changed);
+        Tell(moved || changed ? ContentChanged.Drawn | ContentChanged.Typed : ContentChanged.Drawn);
 
-        if (moved) CaretMoved?.Invoke(this, EventArgs.Empty);
+        if (moved) Tell(ContentChanged.Caret);
         if (notify && changed) RaiseSourceChanged(new ContentSourceChange(before, this.State, ContentChangeKind.Written));
     }
 
@@ -324,7 +313,7 @@ public sealed partial class ContentEngine
     {
         Apply(CaretPlaced(Snap(offset)), notify: false, at);
         HasCaret = true;
-        CaretTaken?.Invoke(this, EventArgs.Empty);
+        Tell(ContentChanged.CaretTaken);
     }
 
     /// <summary>Moves the caret one stop. False when it ran off an end, where there is nowhere further to go.</summary>

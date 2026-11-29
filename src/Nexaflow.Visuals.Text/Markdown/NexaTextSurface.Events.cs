@@ -118,20 +118,12 @@ public sealed partial class NexaTextSurface
     }
 
     /// <summary>Says to the page that the engine laid the content out — what was being looked for found again in it first.</summary>
-    private void Laid(object? sender, EventArgs args)
+    private void Laid()
     {
         Remargined();
         Reported();
         RaiseEvent(new RoutedEventArgs(PreRenderEvent, this));
     }
-
-    /// <summary>
-    /// Says to the page that a slower reading landed. Raised on this control's own thread, since the reading lands on
-    /// whatever thread read it, and after the content has been laid again for it — the element shown here answers the
-    /// same event by laying it out again, and does so first.
-    /// </summary>
-    private void Landed(object? sender, EventArgs args) =>
-        Dispatcher.BeginInvoke(() => RaiseEvent(new RoutedEventArgs(RereadEvent, this)));
 
     /// <summary>Says to the page that the document has moved under it.</summary>
     private void Moved() => RaiseEvent(new RoutedEventArgs(PlaceChangedEvent, this));

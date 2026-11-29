@@ -293,7 +293,10 @@ public class WindowedLayoutTests
         var text = MarkdownLayoutBench.GeneratedCode(400 * 1024);
         var engine = Shown(text, NoGrammar, new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark));
         var brought = new List<LayoutRect>();
-        engine.Revealing += (_, at) => brought.Add(at);
+        engine.Changed += (_, told) =>
+        {
+            if (told.Has(ContentChanged.Revealed)) brought.Add(told.Bring);
+        };
 
         // In the first unit, which is laid, on a line it did not lay.
         var far = text.IndexOf('\n', 24 * 1024) + 1;
@@ -332,12 +335,12 @@ public class WindowedLayoutTests
     public void TheScreenMovingWithinAUnitLaidInPart_AsksForMore_AndOnceItIsLaidAsksNoMore()
     {
         var text = MarkdownLayoutBench.GeneratedCode(400 * 1024);
-        var engine = Shown(text, NoGrammar, new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark));
+        var engine = Shown(text, NoGrammar, EngineHome.Made(() => new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark), out var home));
         engine.OnScreen = new LayoutRect(0, 0, Room, 400);
         for (var pass = 0; pass < 20; pass++) engine.Relay();
 
-        var grew = 0;
-        engine.Grew += (_, _) => Interlocked.Increment(ref grew);
+        // What it asked for on the way was laid by the passes above.
+        home.Drop();
 
         // Further down the first unit, past every line laid for the first screen.
         var line = text.IndexOf('\n', 24 * 1024) + 1;
@@ -346,14 +349,13 @@ public class WindowedLayoutTests
         var top = engine.UnlaidTop(line)!.Value;
         engine.OnScreen = new LayoutRect(0, top - 200, Room, 400);
 
-        Assert.AreEqual(1, grew, "The screen came to lines of a unit laid in part, and nothing asked for them to be laid.");
+        Assert.AreEqual(1, home.Waiting, "The screen came to lines of a unit laid in part, and nothing asked for them to be laid.");
 
-        engine.Relay();
+        Assert.IsTrue(home.Run(TimeSpan.Zero), "what it asked for is laid where the engine lays");
         Assert.IsNull(engine.UnlaidTop(line), "What came on screen was not laid.");
 
-        grew = 0;
         engine.OnScreen = new LayoutRect(0, top - 190, Room, 400);
-        Assert.AreEqual(0, grew, "With what the screen reaches laid, it went on asking for more — laying again for ever.");
+        Assert.AreEqual(0, home.Waiting, "With what the screen reaches laid, it went on asking for more — laying again for ever.");
     }
 
     /// <summary>The trees every line of code was laid as, as <paramref name="laid"/> puts them down, at any depth.</summary>
@@ -402,16 +404,15 @@ public class WindowedLayoutTests
     [CoversNode("windowed-reading")]
     public void TheReaderComingNearWhatIsNotLaid_AsksForMore_AndMoreIsLaid()
     {
-        var engine = Shown(Paragraphs(4000), null, new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark));
-        var grew = 0;
-        engine.Grew += (_, _) => Interlocked.Increment(ref grew);
+        var engine = Shown(Paragraphs(4000), null, EngineHome.Made(() => new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark), out var home));
+        home.Drop();
 
         var laid = engine.Laid.Root.SelfAndDescendants().Count();
         var bottom = engine.Laid.Root.Children.Max(piece => piece.Bounds.Bottom);
 
         engine.OnScreen = new LayoutRect(0, bottom - 200, Room, 400);
 
-        Assert.IsTrue(grew > 0, "Nothing said there was more to lay.");
+        Assert.IsTrue(home.Waiting > 0, "Nothing said there was more to lay.");
 
         engine.Relay();
         Assert.IsTrue(engine.Laid.Root.SelfAndDescendants().Count() > laid, "Laying again laid nothing more.");
@@ -450,7 +451,10 @@ public class WindowedLayoutTests
         var at = engine.Laid.Root.CaretRect(inside);
 
         var shifted = 0.0;
-        engine.Shifted += (_, by) => shifted += by;
+        engine.Changed += (_, told) =>
+        {
+            if (told.Has(ContentChanged.Shifted)) shifted += told.Shift;
+        };
 
         // The reader looks at them, so what stands a screen above them, estimated so far, is laid.
         engine.OnScreen = new LayoutRect(0, at.Y - 10, Room, 400);
@@ -632,7 +636,10 @@ public class WindowedLayoutTests
         var text = Paragraphs(4000);
         var engine = Shown(text, null, new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark));
         var brought = new List<LayoutRect>();
-        engine.Revealing += (_, at) => brought.Add(at);
+        engine.Changed += (_, told) =>
+        {
+            if (told.Has(ContentChanged.Revealed)) brought.Add(told.Bring);
+        };
 
         var far = text.IndexOf("Paragraph 3501 ", StringComparison.Ordinal);
         Assert.IsTrue(far > 0);
@@ -703,7 +710,10 @@ public class WindowedLayoutTests
         var text = Fence(512 * 1024);
         var engine = Shown(text, null, new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark));
         var brought = new List<LayoutRect>();
-        engine.Revealing += (_, at) => brought.Add(at);
+        engine.Changed += (_, told) =>
+        {
+            if (told.Has(ContentChanged.Revealed)) brought.Add(told.Bring);
+        };
 
         var far = text.IndexOf('\n', text.Length / 2) + 1;
         engine.Apply(engine.State.MoveCaretTo(far), notify: false);
@@ -746,7 +756,10 @@ public class WindowedLayoutTests
         Assert.IsFalse(at.IsEmpty, "It was never laid.");
 
         var shifted = 0.0;
-        engine.Shifted += (_, by) => shifted += by;
+        engine.Changed += (_, told) =>
+        {
+            if (told.Has(ContentChanged.Shifted)) shifted += told.Shift;
+        };
 
         // The reader looks at it, so what stands a screen above it inside the fence, estimated so far, is laid.
         engine.OnScreen = new LayoutRect(0, at.Y - 10, Room, 400);
@@ -799,17 +812,13 @@ public class WindowedLayoutTests
     private static Laid Whole(string text, string? named)
     {
         var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        using var landed = new ManualResetEventSlim();
-        engine.Reread += (_, _) => landed.Set();
-
         var laid = engine.Lay(named, EditState.For(text), Style, Room, false);
 
-        for (var settling = 0; settling < 8 && (engine.Rereading || landed.IsSet); settling++)
+        for (var settling = 0; settling < 8; settling++)
         {
-            if (engine.Rereading) landed.Wait(Patience);
+            SpinWait.SpinUntil(() => !engine.Rereading, Patience);
 
-            landed.Reset();
-            engine.MarkLanded();
+            if (!engine.MarkLanded()) break;
             laid = engine.Lay(named, EditState.For(text), Style, Room, false);
         }
 

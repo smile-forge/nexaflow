@@ -74,15 +74,6 @@ public sealed partial class NexaTextSurface
             _wash = Wash(palette);
 
             _engine.Changed += OnChanged;
-            _engine.PreRender += OnLaid;
-            _engine.CaretTaken += OnCaretTaken;
-            _engine.Remarked += OnRemarked;
-            _engine.Revealing += OnRevealing;
-            _engine.Rebound += OnRebound;
-            _engine.Reread += OnReread;
-            _engine.Grew += OnGrew;
-            _engine.ViewMoved += OnViewMoved;
-            _engine.Bringing += OnBringing;
             RenderTransform = _slid;
 
             SnapsToDevicePixels = true;
@@ -115,14 +106,23 @@ public sealed partial class NexaTextSurface
             InvalidateVisual();
         }
 
-        private void OnChanged(object? sender, bool held)
+        /// <summary>
+        /// What the engine says changed, shown: measured again where it was laid again, the caret's blinking started or stopped, what was painted
+        /// slid under a moved view, a stretch brought onto the screen of whatever holds this, and painted again where anything drawn is different.
+        /// </summary>
+        private void OnChanged(object? sender, ContentChanges changes)
         {
+            if (changes.Has(ContentChanged.Laid)) OnLaid();
+            if (changes.Has(ContentChanged.CaretTaken)) OnCaretTaken();
+            if (changes.Has(ContentChanged.View)) OnViewMoved();
+            if (changes.Has(ContentChanged.Bring)) OnBringing(changes.Bring);
+
             // Never blinked out mid-keystroke.
-            if (held) HoldCaretVisible();
-            InvalidateVisual();
+            if (changes.Has(ContentChanged.Typed)) HoldCaretVisible();
+            if (changes.Has(ContentChanged.Drawn | ContentChanged.Marks)) InvalidateVisual();
         }
 
-        private void OnLaid(object? sender, EventArgs args)
+        private void OnLaid()
         {
             if (!_measuring) InvalidateMeasure();
 
@@ -130,35 +130,7 @@ public sealed partial class NexaTextSurface
             UIElementAutomationPeer.FromElement(_owner)?.ResetChildrenCache();
         }
 
-        /// <summary>Bound content changed on whatever thread it walked on; it is laid out again here, on this element's.</summary>
-        private void OnRebound(object? sender, IBoundContent changed) =>
-            Dispatcher.BeginInvoke(() => _engine.Rebind(changed));
-
-        /// <summary>A slower reading of what is shown landed on whatever thread read it; the content is laid out again here, on this element's.</summary>
-        private void OnReread(object? sender, EventArgs args) => Dispatcher.BeginInvoke(Relanded);
-
-        /// <summary>Lays again what a slower reading that landed was asked for by, and nothing else.</summary>
-        private void Relanded()
-        {
-            _engine.RelayLanded();
-            InvalidateMeasure();
-            InvalidateVisual();
-        }
-
-        /// <summary>
-        /// A long document has more to lay — the reader came near what was not laid yet, or more of it has been read — on whatever
-        /// thread said so. It is laid here, on this element's, keeping everything already laid.
-        /// </summary>
-        private void OnGrew(object? sender, EventArgs args) => Dispatcher.BeginInvoke(Grown);
-
-        private void Grown()
-        {
-            _engine.Relay();
-            InvalidateMeasure();
-            InvalidateVisual();
-        }
-
-        private void OnCaretTaken(object? sender, EventArgs args)
+        private void OnCaretTaken()
         {
             // Whether the caret is held is the engine's to say; only the blinking is this element's.
             if (_engine.HasCaret) StartBlinking();
@@ -167,14 +139,12 @@ public sealed partial class NexaTextSurface
             InvalidateVisual();
         }
 
-        private void OnRemarked(object? sender, EventArgs args) => InvalidateVisual();
-
         /// <summary>
         /// The engine's view moved or was sized again. While it stays inside what was painted round it last time, the picture is only slid — a
         /// move of no more than a screen or two, which drawing keeps exactly — and nothing is painted; once it leaves that, the content is painted
         /// again, measured from where the view now stands.
         /// </summary>
-        private void OnViewMoved(object? sender, EventArgs args)
+        private void OnViewMoved()
         {
             var origin = _engine.ViewOrigin;
 
@@ -215,13 +185,11 @@ public sealed partial class NexaTextSurface
         /// </summary>
         private LayoutVector ViewShift => new(-_paintedFrom.X, -_paintedFrom.Y);
 
-        private void OnRevealing(object? sender, LayoutRect shown) => _engine.BringOnto(shown);
-
         /// <summary>
         /// The engine asks for a stretch of content shown whole, in the content's own units, to be brought onto the screen of whatever holds this
         /// (<see cref="ContentEngine.BringOnto"/>).
         /// </summary>
-        private void OnBringing(object? sender, LayoutRect box) =>
+        private void OnBringing(LayoutRect box) =>
             BringIntoView(new Rect(box.X * Zoom, box.Y * Zoom, Math.Max(box.Width * Zoom, 1), Math.Max(box.Height * Zoom, 1)));
 
         /// <summary>The theme, for the ink, the accent and the two colours trouble is drawn in.</summary>

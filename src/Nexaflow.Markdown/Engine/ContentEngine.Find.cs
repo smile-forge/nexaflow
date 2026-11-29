@@ -150,12 +150,6 @@ public sealed partial class ContentEngine
     // ── Going to a place ────────────────────────────────────────────────────
 
     /// <summary>
-    /// Raised for content shown whole, which has no view of its own: the stretch, in the content's own units, that whatever holds it is to
-    /// bring onto its screen as it is.
-    /// </summary>
-    internal event EventHandler<LayoutRect>? Bringing;
-
-    /// <summary>
     /// Brings <paramref name="shown"/> onto the page as a place gone to is brought: left where it stands where it is on the screen already,
     /// and otherwise stood half way down it, so what comes before and after it is there to read it by — or, taller than the screen, its top
     /// at the top. Content that scrolls itself has its view moved here; content shown whole asks whatever holds it (<see cref="Bringing"/>).
@@ -176,7 +170,7 @@ public sealed partial class ContentEngine
             if (box.Height < screen.Height) box = new LayoutRect(box.X, box.Y + (box.Height / 2) - (screen.Height / 2), box.Width, screen.Height);
         }
 
-        Bringing?.Invoke(this, box);
+        Tell(new ContentChanges(ContentChanged.Bring) { Bring = box });
     }
 
     /// <summary>

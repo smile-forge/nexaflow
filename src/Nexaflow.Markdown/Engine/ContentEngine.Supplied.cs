@@ -89,7 +89,7 @@ public sealed partial class ContentEngine
 
         _picked = pieces;
         Chosen();
-        Changed?.Invoke(this, false);
+        Tell(ContentChanged.Drawn);
     }
 
     /// <summary>A press on supplied content: the piece pressed, picked out whole.</summary>
@@ -113,7 +113,7 @@ public sealed partial class ContentEngine
         _picked = [.. picked];
 
         Chosen();
-        Changed?.Invoke(this, false);
+        Tell(ContentChanged.Drawn);
     }
 
     /// <summary>Lets go of what of supplied content was picked out. True where anything was.</summary>

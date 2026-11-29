@@ -28,12 +28,6 @@ public sealed partial class ContentEngine
     private readonly Dictionary<IBoundContent, HashSet<string>> _bound = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
-    /// Raised when bound content the content was read against has changed — on whatever thread it changed on, so whatever
-    /// shows the content moves to its own and hands it back to <see cref="Rebind"/>.
-    /// </summary>
-    internal event EventHandler<IBoundContent>? Rebound;
-
-    /// <summary>
     /// <paramref name="tree"/> with what each binding in it comes to read into its place — as its language reads bindings,
     /// where it reads any.
     /// </summary>
@@ -67,7 +61,7 @@ public sealed partial class ContentEngine
 
     private void OnBoundChanged(object? sender, EventArgs args)
     {
-        if (sender is IBoundContent bound) Rebound?.Invoke(this, bound);
+        if (sender is IBoundContent bound) AtHome(() => Rebind(bound));
     }
 
     /// <summary>

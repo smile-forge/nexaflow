@@ -81,7 +81,7 @@ public sealed partial class ContentEngine
             if (!moved || _over is not { } on) return;
 
             _corner = Cornered(on);
-            Changed?.Invoke(this, false);
+            Tell(ContentChanged.Drawn);
 
             return;
         }
@@ -94,7 +94,7 @@ public sealed partial class ContentEngine
         _over = block;
         _corner = block is null ? null : Cornered(block);
 
-        Changed?.Invoke(this, false);
+        Tell(ContentChanged.Drawn);
     }
 
     /// <summary>Where the button a point is on stands, or nothing where it is on none of them.</summary>
@@ -114,14 +114,14 @@ public sealed partial class ContentEngine
             if (_corner is null) return;
 
             (_over, _corner) = (null, null);
-            Changed?.Invoke(this, false);
+            Tell(ContentChanged.Drawn);
             return;
         }
 
         _over = Blocked(at);
         _corner = _over is null ? null : Cornered(_over);
 
-        Changed?.Invoke(this, false);
+        Tell(ContentChanged.Drawn);
     }
 
     // ── Blocks ──────────────────────────────────────────────────────────────

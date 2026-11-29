@@ -66,23 +66,11 @@ public class CodeFoldTests
         engine.Show("csharp", WpfStyles.Dark);
         engine.Start(source);
 
-        using var landed = new ManualResetEventSlim();
-        void Done(object? sender, EventArgs args) => landed.Set();
-        engine.Reread += Done;
-
-        try
+        engine.Fit(480);
+        for (var tries = 0; tries < 50 && engine.Foldable().Count == 0; tries++)
         {
-            engine.Fit(480);
-            for (var tries = 0; tries < 50 && engine.Foldable().Count == 0; tries++)
-            {
-                landed.Wait(TimeSpan.FromMilliseconds(200));
-                landed.Reset();
-                engine.Relay();
-            }
-        }
-        finally
-        {
-            engine.Reread -= Done;
+            SpinWait.SpinUntil(() => !engine.Rereading, TimeSpan.FromMilliseconds(200));
+            engine.Relay();
         }
 
         return engine;

@@ -29,9 +29,6 @@ public sealed partial class ContentEngine
     /// <summary>The sections folded away as last laid, in the order written — none inside another, whose heading is not laid.</summary>
     private List<OutlineSection> _folded = [];
 
-    /// <summary>Says that a heading of the content laid came, went, or now says or answers to something else.</summary>
-    internal event EventHandler? OutlineChanged;
-
     /// <summary>Every heading of the content's own blocks read, in the order written — what an outline panel lists.</summary>
     internal IReadOnlyList<OutlineHeading> Headings => [.. _outline.Headings()];
 
@@ -237,7 +234,7 @@ public sealed partial class ContentEngine
         _outlined.RemoveRange(first, _outlined.Count - last - first);
         _outlined.InsertRange(first, gathered);
 
-        if (renamed.Count > 0 || !was.SequenceEqual(gathered.SelectMany(Listed))) OutlineChanged?.Invoke(this, EventArgs.Empty);
+        if (renamed.Count > 0 || !was.SequenceEqual(gathered.SelectMany(Listed))) Tell(ContentChanged.Outline);
     }
 
     /// <summary>What <paramref name="unit"/>'s headings say and how high they rank — what a list of them shows.</summary>

@@ -87,7 +87,7 @@ public sealed partial class ContentEngine
     public void ShowCaret()
     {
         HasCaret = true;
-        CaretTaken?.Invoke(this, EventArgs.Empty);
+        Tell(ContentChanged.CaretTaken);
     }
 
     /// <summary>Takes the caret away, where this content held it.</summary>
@@ -96,7 +96,7 @@ public sealed partial class ContentEngine
         if (!HasCaret) return;
 
         HasCaret = false;
-        CaretTaken?.Invoke(this, EventArgs.Empty);
+        Tell(ContentChanged.CaretTaken);
     }
 
     /// <summary>

@@ -63,7 +63,10 @@ public class EngineFindTests
         engine.OnScreen = new LayoutRect(0, 0, 400, 100);
 
         LayoutRect? asked = null;
-        engine.Bringing += (_, box) => asked = box;
+        engine.Changed += (_, told) =>
+        {
+            if (told.Has(ContentChanged.Bring)) asked = told.Bring;
+        };
 
         Assert.IsTrue(engine.ShowPlace((engine.State.Document.OffsetOf(1), 4), choose: false), "the second line is there to show");
         Assert.IsNull(asked, "a place on the screen already is left where it stands");

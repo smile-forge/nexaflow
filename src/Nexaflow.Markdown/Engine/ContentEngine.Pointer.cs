@@ -74,14 +74,12 @@ public sealed partial class ContentEngine
     /// <summary>What the host offers where a gesture landed, beside what the content itself offers.</summary>
     internal IReadOnlyList<LayoutIntent> Hosted(LayoutAct act) => _answers?.Menu(act) ?? [];
 
-    /// <summary>Raised to bring a stretch of the laid content into view — the heading a link into the content goes to.</summary>
-    internal event EventHandler<LayoutRect>? Revealing;
-
     /// <summary>Brings <paramref name="at"/> onto the page: whatever shows the content scrolls to it, and the page is not held still meanwhile.</summary>
     private void Reveal(LayoutRect at)
     {
         ScreenMoving = true;
-        Revealing?.Invoke(this, at);
+        Tell(new ContentChanges(ContentChanged.Revealed) { Bring = at });
+        BringOnto(at);
     }
 
     /// <summary>The content as it would read if what is being carried were let go where it is now, with what is carried, or null.</summary>
@@ -388,7 +386,7 @@ public sealed partial class ContentEngine
             if (!BuildPreview() && _carry is not null) return;
 
             Prerendered();
-            Changed?.Invoke(this, true);
+            Tell(ContentChanged.Drawn | ContentChanged.Typed);
             return;
         }
 

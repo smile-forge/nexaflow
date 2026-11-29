@@ -67,20 +67,6 @@ public sealed partial class ContentEngine
     /// <summary>Whether the content is being laid where the reader is — so a body read a stretch at a time lays only what is near the screen too — rather than whole.</summary>
     private bool _windowing;
 
-    /// <summary>
-    /// Raised, on any thread, when there is more of a windowed document to lay — the reader has moved towards what is not laid
-    /// yet, or the background reading has landed. Whatever shows the content lays it again on its own thread (<see cref="Relay"/>),
-    /// which keeps everything already laid.
-    /// </summary>
-    internal event EventHandler? Grew;
-
-    /// <summary>
-    /// Raised as the content is laid when what the reader was looking at has moved down the page by as much as it says — up, where it
-    /// is less than nothing — because what stands above it came to another height than it was taken to. Whatever shows the content
-    /// scrolls by as much, so what the reader is looking at stays where it was on the screen. In the content's own units.
-    /// </summary>
-    internal event EventHandler<double>? Shifted;
-
     /// <summary>Whether a raised <see cref="Grew"/> is still to be answered, so the reader moving again does not raise it twice.</summary>
     private int _growing;
 
@@ -178,8 +164,8 @@ public sealed partial class ContentEngine
         // A background reading done since this began has handed back what it did: taken in before asking what is left to do.
         if (window.Read is { IsCompleted: true } && Received(window)) Grow();
         if (window.Read is not { IsCompleted: false } && (!window.Units.Done || this.Unworked(window))) Background(window, style);
-        if (shifted != 0) Shifted?.Invoke(this, shifted);
-        if (shifted != 0 && Scrolls) ViewMoved?.Invoke(this, EventArgs.Empty);
+        if (shifted != 0) Tell(new ContentChanges(ContentChanged.Shifted) { Shift = shifted });
+        if (shifted != 0 && Scrolls) Tell(ContentChanged.View);
 
         this.LetFarGo(window, state);
 
@@ -610,7 +596,7 @@ public sealed partial class ContentEngine
     /// <summary>Says there is more to lay, once until it is laid.</summary>
     private void Grow()
     {
-        if (Interlocked.Exchange(ref _growing, 1) == 0) Grew?.Invoke(this, EventArgs.Empty);
+        if (Interlocked.Exchange(ref _growing, 1) == 0) AtHome(Grown);
     }
 
     /// <summary>Says there is more to lay where what is on screen has come to a unit not laid, or past what is read.</summary>
@@ -766,7 +752,7 @@ public sealed partial class ContentEngine
                 arriving.Enqueue((reached, read[read.Count - 1].Unit));
             }
 
-            if (!cancel.IsCancellationRequested) Grew?.Invoke(this, EventArgs.Empty);
+            if (!cancel.IsCancellationRequested) AtHome(Grown);
         }, cancel.Token);
     }
 

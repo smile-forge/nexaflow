@@ -384,13 +384,7 @@ public sealed partial class ContentEngine : IContentEditorView
     /// <summary>Whether the view of the document was made here, and so is let go of here.</summary>
     private bool _ownsEditor;
 
-    /// <summary>Raised when the view of the document asks for a line to be brought onto the page — what moves the page is whatever shows the content.</summary>
-    internal event EventHandler<(int Line, ShownPlace Place)>? LineAsked;
-
-    /// <summary>Raised when what is marked over the view of the document has changed, so it is drawn again.</summary>
-    internal event EventHandler? Remarked;
-
-    private void OnRemarked(object? sender, EventArgs args) => this.Remarked?.Invoke(this, EventArgs.Empty);
+    private void OnRemarked(object? sender, EventArgs args) => Tell(ContentChanged.Marks);
 
     /// <summary>Something was folded away or opened in the view of the document: laid again, without what is folded.</summary>
     private void OnFolded(object? sender, EventArgs args) => this.Relay();
@@ -468,7 +462,7 @@ public sealed partial class ContentEngine : IContentEditorView
         else this.Apply(next, notify: false);
     }
 
-    void IContentEditorView.ShowLine(int line, ShownPlace place) => this.LineAsked?.Invoke(this, (line, place));
+    void IContentEditorView.ShowLine(int line, ShownPlace place) => Tell(new ContentChanges(ContentChanged.Line) { Line = (line, place) });
 
     /// <summary>
     /// The page wrote in the document, or loaded another into it: what it wrote is taken up, with the caret carried through the
