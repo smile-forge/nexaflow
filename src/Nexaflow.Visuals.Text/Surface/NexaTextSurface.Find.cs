@@ -4,7 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Threading;
 
-using Nexaflow.Features.Common.Search;
+
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
@@ -17,7 +17,9 @@ namespace Nexaflow.Visuals.Text.Surface;
 /// <summary>
 /// Finding a place in the document — a search, a line, a heading, a reference somebody saved — asked of the engine, which finds it and
 /// goes there (<see cref="ContentFinder.Word"/>, <see cref="ContentPlaces.Go"/>). What is left here is the page's: how much of
-/// the content it shows, and, for content shown whole, bringing a place onto the screen of whatever holds it.
+/// the content it shows, and, for content shown whole, bringing a place onto the screen of whatever holds it. What a search means is
+/// the page's own (its <c>ISearchable</c>): it hands the occurrences its query matches to <see cref="Find(Func{string, IReadOnlyList{ValueTuple{int, int}}}, int)"/>
+/// and reads back what was found.
 /// </summary>
 public sealed partial class NexaTextSurface
 {
@@ -38,23 +40,6 @@ public sealed partial class NexaTextSurface
     /// <paramref name="from"/> in the source, and round to the first where none is (<see cref="ContentFinder.In"/>).
     /// </summary>
     public int Find(Func<string, IReadOnlyList<(int Index, int Length)>>? occurrences, int from = 0) => _engine.Find.In(occurrences, from);
-
-    /// <summary>
-    /// Shows every place <paramref name="matcher"/> finds and goes to the first, handing back what was found so the host
-    /// can count them or say what each one reads.
-    /// </summary>
-    public IReadOnlyList<RenderedMatch> FindInRendered(TextSearchMatcher matcher) => FindInRendered(matcher, from: 0);
-
-    /// <summary>
-    /// The same, going to the first place at or after <paramref name="from"/> in the source — for a search taken up again, so it
-    /// goes on from the match the reader was on rather than starting over.
-    /// </summary>
-    public IReadOnlyList<RenderedMatch> FindInRendered(TextSearchMatcher matcher, int from)
-    {
-        Find(matcher.Occurrences, from);
-
-        return [.. Enumerable.Range(0, Found.Count).Select(at => new RenderedMatch(at, Preview(at)))];
-    }
 
     /// <summary>
     /// Narrows what is shown to the places named by their order in <see cref="Found"/>, and says how many are left — for a
@@ -87,17 +72,11 @@ public sealed partial class NexaTextSurface
     /// <summary>The one before, coming back round to the last.</summary>
     public bool Previous() => _engine.Find.Previous();
 
-    /// <summary>Steps to the next place (<paramref name="delta"/> of one) or the one before.</summary>
-    public void StepSearch(int delta) => _engine.Find.Step(delta);
+    /// <summary>Steps <paramref name="by"/> places on — back where it is less than nought — coming round at either end.</summary>
+    public void Step(int by) => _engine.Find.Step(by);
 
     /// <summary>Stops looking, which is a repaint and nothing else.</summary>
     public void Stop() => _engine.Find.Stop();
-
-    /// <summary>The same, as a host that has finished searching says it.</summary>
-    public void ClearSearch() => Stop();
-
-    /// <summary>Narrows what is shown to the given places; what a host with its own filtered list asks.</summary>
-    public int RestrictSearch(IReadOnlySet<int> keep) => Restrict(keep);
 
     // ── Going to a place ────────────────────────────────────────────────────
 
@@ -189,9 +168,3 @@ public sealed partial class NexaTextSurface
     public (int Start, int Length) BlockAfter(int offset) =>
         _engine.Places.BlockAfter(offset) is { } block ? (block.Start, block.Length) : default;
 }
-
-/// <summary>
-/// One place a search found in a document — its ordinal among them, which is the id a searchable page hands back and forth,
-/// and the line it is on, tidied, as a preview.
-/// </summary>
-public readonly record struct RenderedMatch(int Ordinal, string Preview);

@@ -7,6 +7,7 @@ using Nexaflow.Localization;
 using Nexaflow.Visuals.Common.Locate;
 using Nexaflow.Visuals.Common.Viewing;
 using Nexaflow.Markdown.Engine.Stages;
+using Nexaflow.Features.Common.Search;
 
 namespace Nexaflow.Features.Help;
 
@@ -28,9 +29,13 @@ public partial class HelpView : UserControl
             ? new LinkLook(Before: LocateLink.PinGlyph, Says: Str.Get("Help.Locate.Tooltip")) { MarkFont = LocateLink.IconFont.Source }
             : null;
         Doc.LinkNavigate += (_, e) => e.Handled = Locate(e.Url) || vm.FollowLink(e.Url);
-        vm.FindInRendered = Doc.FindInRendered;
-        vm.StepRendered   = Doc.StepSearch;
-        vm.ClearRendered  = Doc.ClearSearch;
+        vm.FindInRendered = matcher =>
+        {
+            Doc.Find(matcher.Occurrences);
+            return RenderedMatch.All(Doc.Found.Count, Doc.Preview);
+        };
+        vm.StepRendered   = Doc.Step;
+        vm.ClearRendered  = Doc.Stop;
 
         // A newly shown page lays out after the call that showed it returns. Once it has, the search is re-applied and
         // a heading a link asked for is scrolled to — after the search, which moves to its own first match.

@@ -1553,10 +1553,36 @@
           }
         ]
       }
+    },
+    "markdown-find": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Markdown/ViewModels/MarkdownViewModel.Search.cs",
+          "class": "MarkdownViewModel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Markdown/ViewModels/MarkdownViewModel.Search.cs",
+          "class": "MarkdownViewModel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.Find.cs",
+          "class": "NexaTextSurface",
+          "method": "Find"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Markdown/ViewModels/MarkdownViewModel.Search.cs",
+          "class": "MarkdownViewModel",
+          "method": "SourceLaidOut"
+        }
+      ]
     }
   },
   "is_empty": false,
-  "changed_sets": 85,
+  "changed_sets": 86,
   "touched_nodes": [
     "abc-editing",
     "code-ai-act",
@@ -1603,6 +1629,7 @@
     "markdown-block-picture",
     "markdown-context-menu",
     "markdown-copy",
+    "markdown-find",
     "markdown-finding",
     "markdown-heading-scroll",
     "markdown-inline-editor",
