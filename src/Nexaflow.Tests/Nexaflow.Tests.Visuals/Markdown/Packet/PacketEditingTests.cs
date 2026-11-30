@@ -13,7 +13,7 @@ using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Packet;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Engine.Packet;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
@@ -35,8 +35,8 @@ public class PacketEditingTests
     private const string Header = "0-7: \"Flags\"\n8-15: \"Length\"";
 
     /// <summary>The packet inside a document, fenced as itself, with the editor handing its keys to it.</summary>
-    private static void InADocument(Action<NexaTextSurface, DocumentBlock> test, string packet = Header) =>
-        MarkdownEditorHarness.Run("Header:\n\n```packet\n" + packet + "\n```\n", editor =>
+    private static void InADocument(Action<ShownEngine, DocumentBlock> test, string packet = Header) =>
+        MarkdownEditorHarness.Engine("Header:\n\n```packet\n" + packet + "\n```\n", editor =>
         {
             var block = MarkdownEditorHarness.Block(editor);
             Assert.IsNotNull(block, "the packet did not render as content");
@@ -55,7 +55,7 @@ public class PacketEditingTests
         packet.EndPointerSelect();
     }
 
-    private static void Write(NexaTextSurface editor, string text)
+    private static void Write(ShownEngine editor, string text)
     {
         MarkdownEditorHarness.RaiseTextInput(editor, text);
         MarkdownEditorHarness.Pump();
@@ -120,7 +120,7 @@ public class PacketEditingTests
 
     [TestMethod]
     public void AMermaidBlockHeadedPacketIsWrittenInTheSameWay() => UiThread.Run(() =>
-        MarkdownEditorHarness.Run("Header:\n\n```mermaid\npacket\n" + Header + "\n```\n", editor =>
+        MarkdownEditorHarness.Engine("Header:\n\n```mermaid\npacket\n" + Header + "\n```\n", editor =>
         {
             var packet = MarkdownEditorHarness.Block(editor)!;
 
@@ -367,8 +367,8 @@ public class PacketEditingTests
     public void ThePointerOverTheEndOfAFieldSaysItMovesAcross_AndOverItsBoxSaysNothingMore() => UiThread.Run(() =>
         InADocument((editor, packet) =>
         {
-            Assert.AreEqual(Cursors.SizeWE, packet.PointerCursor(Middle(End(packet, "A"))), "a field's end is taken hold of and moved across");
-            Assert.AreEqual(Cursors.Arrow, packet.PointerCursor(Inside(Box(packet, "B"))), "a box is pressed, not written in");
+            Assert.AreEqual(PointerShape.ResizeAcross, packet.PointerAt(Middle(End(packet, "A"))), "a field's end is taken hold of and moved across");
+            Assert.AreEqual(PointerShape.Arrow, packet.PointerAt(Inside(Box(packet, "B"))), "a box is pressed, not written in");
         }, Three));
 
     // ── The clipboard ───────────────────────────────────────────────────────
@@ -448,16 +448,16 @@ public class PacketEditingTests
         Assert.IsTrue(packet.SelectionLength > 0, $"pressing {label}'s box chooses its field");
     }
 
-    private static void Press(NexaTextSurface editor, Key key)
+    private static void Press(ShownEngine editor, Key key)
     {
         MarkdownEditorHarness.RaiseKey(editor, key);
         MarkdownEditorHarness.Pump();
     }
 
     /// <summary>The ribbon a right-click in the middle of <paramref name="over"/> opens.</summary>
-    private static DiagramRibbon Ribbon(NexaTextSurface editor, Rect over)
+    private static DiagramRibbon Ribbon(ShownEngine editor, Rect over)
     {
-        var ribbon = editor.Shown.BuildRibbon(Middle(over)) as DiagramRibbon;
+        var ribbon = editor.BuildRibbon(Middle(over)) as DiagramRibbon;
         Assert.IsNotNull(ribbon, "a right-click opens the ribbon");
         return ribbon!;
     }

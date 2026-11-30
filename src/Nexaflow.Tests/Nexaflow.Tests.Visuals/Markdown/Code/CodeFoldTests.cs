@@ -5,8 +5,9 @@ using System.Threading;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout.Lines;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Markdown.Editing;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Code;
 
@@ -63,26 +64,14 @@ public class CodeFoldTests
     private static ContentEngine Coded(string source)
     {
         var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        engine.Show("csharp", WpfStyles.Dark);
-        engine.Start(source);
+        engine.EditedDocument = new EditedDocument(source);
+        engine.Show(new ShownAs(WpfStyles.Dark) { Language = "csharp" });
 
-        using var landed = new ManualResetEventSlim();
-        void Done(object? sender, EventArgs args) => landed.Set();
-        engine.Reread += Done;
-
-        try
+        engine.Fit(480);
+        for (var tries = 0; tries < 50 && engine.Foldable().Count == 0; tries++)
         {
-            engine.Fit(480);
-            for (var tries = 0; tries < 50 && engine.Foldable().Count == 0; tries++)
-            {
-                landed.Wait(TimeSpan.FromMilliseconds(200));
-                landed.Reset();
-                engine.Relay();
-            }
-        }
-        finally
-        {
-            engine.Reread -= Done;
+            SpinWait.SpinUntil(() => !engine.Rereading, TimeSpan.FromMilliseconds(200));
+            engine.Relay();
         }
 
         return engine;

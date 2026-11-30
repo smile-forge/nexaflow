@@ -3,15 +3,15 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Latex;
+using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Markdown.Latex;
 
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Latex;
+using System.Windows.Input;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Latex;
 
@@ -64,13 +64,14 @@ public class CaretIsDrawnTests
     {
         var formula = Measured(string.Empty);
         formula.TakeCaret(0);
-        formula.Engine.ReleaseCaret();
+        // The keyboard gone elsewhere, as a reader clicking away takes it: the caret goes with it.
+        formula.RaiseEvent(new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, 0, formula, null) { RoutedEvent = Keyboard.LostKeyboardFocusEvent });
 
         Assert.AreEqual(0, LinesDrawnBy(formula), "one caret on the page, and only where it is");
     });
 
     /// <summary>A formula laid out and measured, so it has a render size to draw into.</summary>
-    private static ContentElement Measured(string latex)
+    private static NexaTextSurface Measured(string latex)
     {
         var formula = Alone.Drawn("latex", latex, WpfStyles.Dark with { TextSize = 16 });
         formula.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -83,14 +84,7 @@ public class CaretIsDrawnTests
     /// and one more than whatever a written one draws for its own sake — which is why each case counts
     /// from its own baseline.
     /// </summary>
-    private static int LinesDrawnBy(ContentElement formula)
-    {
-        formula.InvalidateVisual();
-        formula.UpdateLayout();
-
-        var drawing = VisualTreeHelper.GetDrawing(formula);
-        return drawing is null ? 0 : Lines(drawing).Count();
-    }
+    private static int LinesDrawnBy(NexaTextSurface formula) => Alone.Painted(formula).Sum(drawing => Lines(drawing).Count());
 
     private static IEnumerable<GeometryDrawing> Lines(DrawingGroup group)
     {

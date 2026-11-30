@@ -13,4 +13,10 @@ public readonly record struct Landing(EditState State, Laid Laid, int At)
 {
     /// <summary>True when the caret sits inside whatever ends at its offset, not stepped out past it — a 3 typed just inside the exponent of <c>x^2</c> makes it twenty-three; one mark to the right, it doesn't.</summary>
     public bool Innermost => At < 0 || At == Laid.Root.StopAt(State.Caret);
+
+    /// <summary>
+    /// The language the whole content is written in, where it is written in one rather than being a document — the one an edit is told to
+    /// where nothing laid names a part for it to land in, as in a formula with nothing written yet. Null for a document.
+    /// </summary>
+    public ContentLanguage? WrittenIn { get; init; }
 }

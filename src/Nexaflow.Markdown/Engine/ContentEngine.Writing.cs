@@ -29,16 +29,16 @@ public sealed partial class ContentEngine
     private const double UnsaidRoom = 680;
 
     private string? _named;
-    private LayoutStyle _style = style;
+    private LayoutStyle _style;
 
     /// <summary>
     /// What the content is shaped, measured and inked in as it is laid out — the one place the host's medium is named, so laying the content
     /// out turns on nothing but the medium it is handed.
     /// </summary>
-    private readonly ILayoutMedium _medium = medium;
+    private readonly ILayoutMedium _medium;
     private bool _readOnly;
     private double _laidFor;
-    private Laid _laid = Laid.Nothing(medium);
+    private Laid _laid;
 
     /// <summary>
     /// What the caret is standing at: an index into the layout's places, or -1 for a caret standing somewhere none of them
@@ -49,64 +49,107 @@ public sealed partial class ContentEngine
     /// </summary>
     private int? _at;
 
-    /// <summary>Raised whenever the content as it is being written changes at all — true where the caret moved or the source changed.</summary>
-    internal event EventHandler<bool>? Changed;
-
-    /// <summary>Raised whenever the caret moves inside the content.</summary>
-    internal event EventHandler? CaretMoved;
-
-    /// <summary>The caret was put at a place, shown where it stood or taken away: whether it is held now is <see cref="HasCaret"/>.</summary>
-    internal event EventHandler? CaretTaken;
-
-    /// <summary>Raised once the content has been laid out again, before anything is asked of the new layout or it is shown.</summary>
-    public event EventHandler? PreRender;
-
     /// <summary>Says the content was laid — what was being looked for found again in it first, so whoever is told reads it as it is.</summary>
     private void Prerendered()
     {
         Refound();
-        PreRender?.Invoke(this, EventArgs.Empty);
+        Tell(ContentChanged.Laid);
     }
 
-    /// <summary>Says what the content being written is written in, what it is drawn in, and whether anybody may write in it.</summary>
-    /// <param name="named">The language, or null for markdown.</param>
-    internal void Show(string? named, LayoutStyle style)
+    /// <summary>How the content is shown, as whatever shows it last said (<see cref="Show"/>); null until it first says.</summary>
+    private ShownAs? _shownAs;
+
+    /// <summary>
+    /// Shows the content as <paramref name="shown"/> says, said whole every time by whatever shows it — and works out from what differs what
+    /// that comes to. The first time, the document held is taken up as it stands, with the caret where reading starts. Written in another
+    /// language, it is read again the same way, with nothing of the last reading to take back or find. Another look, another say in whether
+    /// it may be written in, lines wrapped or kept whole, or another word from the host about what it holds lays it again, keeping what is
+    /// being written and where. Shown as written or not, the stretch held open changes; and who answers its verbs changes nothing drawn.
+    /// </summary>
+    public void Show(ShownAs shown)
     {
-        _named = named;
-        _style = style;
+        var was = _shownAs;
+        if (shown == was) return;
+
+        _shownAs = shown;
+        _named = shown.Language;
+        _style = shown.Style;
+        _readOnly = shown.IsReadOnly;
+        _answers = shown.Actions;
+        _wrapsLines = shown.WrapsLines;
+        Heard(shown.Inputs);
+
+        if (was is null)
+        {
+            TakenUp();
+        }
+        else
+        {
+            var reread = was.Language != shown.Language;
+            if (reread || was.Style != shown.Style || was.IsReadOnly != shown.IsReadOnly || was.WrapsLines != shown.WrapsLines || was.Inputs != shown.Inputs)
+                Relaid();
+            if (reread) FreshStart();
+        }
+
+        HoldWritten(shown.AsWritten);
     }
+
+    /// <summary>How the content is shown, as whatever shows it last said; null until it first says (<see cref="Show"/>).</summary>
+    public ShownAs? ShownAs => _shownAs;
 
     /// <summary>Whether nobody may write in the content: what is read can still be picked out and copied.</summary>
-    internal bool IsReadOnly
+    public bool IsReadOnly => _readOnly;
+
+    /// <summary>
+    /// Lays what is shown again, because something it reads and nothing watches has moved on — the data a binding in it reads — and says it
+    /// is to be drawn again. Nothing laid yet is laid by the first room it is given.
+    /// </summary>
+    public void Refresh()
     {
-        get => _readOnly;
-        set => _readOnly = value;
+        Forget();
+        if (_laidFor <= 0) return;
+
+        Relay();
+        Tell(ContentChanged.Drawn);
     }
 
     /// <summary>
-    /// Starts writing <paramref name="source"/>, with nothing laid for it yet. Where the document held already says exactly that, or
-    /// nothing is said — a control made again for new colours, showing what was being written — it is taken up as it is, with what can
-    /// be taken back, whether it was saved and where its caret stood; otherwise it is loaded in its place.
+    /// The document held taken up as it stands, the first time the content is shown — what can be taken back, whether it was saved, and where its
+    /// view stood in it where a page put the caret before anything showed it — and laid once something says how much room it has.
     /// </summary>
-    internal void Start(string? source)
+    private void TakenUp()
     {
-    var loads = source is not null && !this.EditedDocument.Current.HoldsExactly(source);
-    if (loads)
-    {
-        this.Taking(() =>
-        {
-            this.EditedDocument.Load(source!);
-            return true;
-        });
+        _shows = true;
+
+        // Whatever was laid before it was shown was laid for no look and no say in how lines wrap: none of it is set down again as it was.
+        Forget();
+
+        var (view, current) = (this.Editor, this.EditedDocument.Current);
+        if (!ReferenceEquals(view.State.Document, current)) view.Stood(new EditState(current, current.Length));
+        _at = null;
+
+        FreshStart();
     }
 
-    // A document taken up as it is keeps where its view stood in it — where a page put the caret before anything showed it, or where it stood
-    // before this was made again; what is loaded here starts with the caret at its end, where the first thing written goes.
-    var (view, current) = (this.Editor, this.EditedDocument.Current);
-    if (loads || !ReferenceEquals(view.State.Document, current)) view.Stood(new EditState(current, current.Length));
-    _at = null;
+    /// <summary>
+    /// The content read as it now stands, from the start: a document taken up or loaded, or the same one read as another language — the caret where
+    /// reading starts, and nothing of what came before to take back or find.
+    /// </summary>
+    private void FreshStart()
+    {
+        CaretWhereReadingStarts();
+        Begin();
+        _find?.Stop();
+    }
 
-    Begin();
+    /// <summary>
+    /// The content laid again for how it is now shown, keeping what is being written and where — once something has said how much room it has;
+    /// before that, the first room it is given lays it.
+    /// </summary>
+    private void Relaid()
+    {
+        Refresh();
+        if (_laidFor > 0 && HasCaret) TakeCaret(this.State.Caret);
     }
 
     /// <summary>
@@ -123,9 +166,9 @@ public sealed partial class ContentEngine
 
     /// <summary>
     /// How much room the content has, in its own coordinates: the room it was given — less, where it scrolls itself, the room kept round it at
-    /// either side (<see cref="Inset"/>), which is part of the view it scrolls through rather than of the page it is laid on.
+    /// either side (<see cref="ContentView.Inset"/>), which is part of the view it scrolls through rather than of the page it is laid on.
     /// </summary>
-    internal double Room => Math.Max(1, (_laidFor > 0 ? _laidFor : UnsaidRoom) - (Scrolls ? _inset.Left + _inset.Right : 0));
+    internal double Room => Math.Max(1, (_laidFor > 0 ? _laidFor : UnsaidRoom) - (View.Scrolls ? View.Sides : 0));
 
     /// <summary>Says how much room the content has, and lays it out again where that is not what it was laid for.</summary>
     internal void Fit(double room)
@@ -136,12 +179,7 @@ public sealed partial class ContentEngine
         Relay();
     }
 
-    /// <summary>Lays the content out again, because something the source does not say has changed.</summary>
-    internal void Refresh()
-    {
-        Forget();
-        Relay();
-    }
+
 
     /// <summary>Lays it out again from the state as it now stands.</summary>
     internal void Relay()
@@ -153,7 +191,7 @@ public sealed partial class ContentEngine
         _at = null;
 
         // The view kept inside the page as it is now laid, and what shows it told how long the page has come to, whether or not that moved it.
-        if (Scrolls) this.ViewKept();
+        if (View.Scrolls) View.Kept();
         Repick();
         Recornered();
 
@@ -202,7 +240,7 @@ public sealed partial class ContentEngine
     }
 
     /// <summary>Where an edit is landing, for the language it lands in to make what it will of it.</summary>
-    internal Landing Landing => new(this.State, _laid, this.At);
+    internal Landing Landing => new(this.State, _laid, this.At) { WrittenIn = _named is null ? null : Language(_named) };
 
     // ── Applying an edit ────────────────────────────────────────────────────
 
@@ -261,9 +299,9 @@ public sealed partial class ContentEngine
 
         this.Editor.Told(before);
 
-        Changed?.Invoke(this, moved || changed);
+        Tell(moved || changed ? ContentChanged.Drawn | ContentChanged.Typed : ContentChanged.Drawn);
 
-        if (moved) CaretMoved?.Invoke(this, EventArgs.Empty);
+        if (moved) Tell(ContentChanged.Caret);
         if (notify && changed) RaiseSourceChanged(new ContentSourceChange(before, this.State, ContentChangeKind.Written));
     }
 
@@ -324,7 +362,7 @@ public sealed partial class ContentEngine
     {
         Apply(CaretPlaced(Snap(offset)), notify: false, at);
         HasCaret = true;
-        CaretTaken?.Invoke(this, EventArgs.Empty);
+        Tell(ContentChanged.CaretTaken);
     }
 
     /// <summary>Moves the caret one stop. False when it ran off an end, where there is nowhere further to go.</summary>

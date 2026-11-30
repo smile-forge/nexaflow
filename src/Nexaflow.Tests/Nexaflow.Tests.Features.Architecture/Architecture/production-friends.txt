@@ -1,0 +1,7 @@
+# Production assemblies that still let another production assembly into their internals, as "owner -> friend"
+# (AssemblyBoundaryRatchetTests). Only shrinks: delete a line when its InternalsVisibleTo is gone.
+Nexaflow.AiHost.Contracts -> Nexaflow.AiHost
+Nexaflow.AiHost.Contracts -> Nexaflow.AiHost.Client
+Nexaflow.Assistant -> Nexaflow.Host
+Nexaflow.Session -> Nexaflow.Assistant
+Nexaflow.Session -> Nexaflow.Host

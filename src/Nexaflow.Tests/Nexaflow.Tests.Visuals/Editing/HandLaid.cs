@@ -7,8 +7,7 @@ using System.Windows.Media;
 
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Pipeline;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
@@ -16,6 +15,7 @@ using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.Tests.Visuals.Markdown;
 
 namespace Nexaflow.Tests.Visuals.Editing;
 
@@ -105,26 +105,35 @@ internal static class HandLaid
             });
     }
 
-    /// <summary>An element showing <paramref name="source"/> as <paramref name="lay"/> lays it, told the state and whether nobody can write in it.</summary>
-    public static ContentElement Element(string source, Func<EditState, bool, Laid> lay, bool readOnly = false)
+    /// <summary>A surface showing <paramref name="source"/> as <paramref name="lay"/> lays it, told the state and whether nobody can write in it.</summary>
+    public static NexaTextSurface Element(string source, Func<EditState, bool, Laid> lay, bool readOnly = false)
     {
         var named = Laying + Interlocked.Increment(ref _made).ToString(CultureInfo.InvariantCulture);
         Lays[named] = lay;
 
-        return new ContentElement(source, WpfStyles.Dark, new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark), named) { IsReadOnly = readOnly };
+        return Alone.Shown(source, named, WpfStyles.Dark, readOnly: readOnly);
     }
 
-    /// <summary>An element showing <paramref name="source"/> in a language whose reading falls over before anything is laid out.</summary>
-    public static ContentElement Unreadable(string source) => new(source, WpfStyles.Dark, new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark), Unreading);
+    /// <summary>The same, shown by an engine of the test's own and laid in <paramref name="room"/>, for a test of what the engine does with it.</summary>
+    public static ShownEngine Engine(string source, Func<EditState, bool, Laid> lay, bool readOnly = false, double room = 600)
+    {
+        var named = Laying + Interlocked.Increment(ref _made).ToString(CultureInfo.InvariantCulture);
+        Lays[named] = lay;
 
-    /// <summary>An element showing <paramref name="source"/> in a language one of whose stages falls over.</summary>
-    public static ContentElement Unstageable(string source) => new(source, WpfStyles.Dark, new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark), Unstaging);
+        return new ShownEngine(source, named, readOnly: readOnly, room: room);
+    }
 
-    /// <summary>An element showing <paramref name="source"/> in a language whose binding falls over.</summary>
-    public static ContentElement Unbindable(string source) => new(source, WpfStyles.Dark, new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark), Unbinding);
+    /// <summary>A surface showing <paramref name="source"/> in a language whose reading falls over before anything is laid out.</summary>
+    public static NexaTextSurface Unreadable(string source) => Alone.Shown(source, Unreading, WpfStyles.Dark);
 
-    /// <summary>An element showing <paramref name="source"/> in a language whose builder is not one.</summary>
-    public static ContentElement Unbuildable(string source) => new(source, WpfStyles.Dark, new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark), Unbuilding);
+    /// <summary>A surface showing <paramref name="source"/> in a language one of whose stages falls over.</summary>
+    public static NexaTextSurface Unstageable(string source) => Alone.Shown(source, Unstaging, WpfStyles.Dark);
+
+    /// <summary>A surface showing <paramref name="source"/> in a language whose binding falls over.</summary>
+    public static NexaTextSurface Unbindable(string source) => Alone.Shown(source, Unbinding, WpfStyles.Dark);
+
+    /// <summary>A surface showing <paramref name="source"/> in a language whose builder is not one.</summary>
+    public static NexaTextSurface Unbuildable(string source) => Alone.Shown(source, Unbuilding, WpfStyles.Dark);
 
     /// <summary>A fixed box, so a block in a test language is something drawn and something to hover over.</summary>
     private static Laid Boxed()

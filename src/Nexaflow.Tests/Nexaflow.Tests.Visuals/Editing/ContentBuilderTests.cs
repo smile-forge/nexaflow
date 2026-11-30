@@ -6,9 +6,7 @@ using System.Windows.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Prose;
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
@@ -16,6 +14,7 @@ using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
+using Nexaflow.Tests.Visuals.Markdown;
 
 namespace Nexaflow.Tests.Visuals.Editing;
 
@@ -119,7 +118,7 @@ public class ContentBuilderTests
         var element = HandLaid.Unreadable("a+b");
         element.Measure(new Size(400, double.PositiveInfinity));
 
-        Assert.IsTrue(element.HasError, "the element still stands, saying something is wrong");
+        Assert.IsTrue(element.LaidOut.Trouble.Count > 0, "the element still stands, saying something is wrong");
     });
 
     [TestMethod]
@@ -128,7 +127,7 @@ public class ContentBuilderTests
         // The builder's own promise covers a builder. These are the steps before it: reading the source, working the
         // reading over, binding what it refers to, and being handed something that is not a builder to lay it with. Each
         // of them lands in the engine's catch, and each of them has to come out as the source with a reason on it.
-        (string Where, ContentElement Element, string Says)[] falling =
+        (string Where, NexaTextSurface Element, string Says)[] falling =
         [
             ("reading it", HandLaid.Unreadable("a+b"), "no reader"),
             ("working it over", HandLaid.Unstageable("a+b"), "no stage"),
@@ -139,7 +138,7 @@ public class ContentBuilderTests
         foreach (var (where, element, says) in falling)
         {
             element.Measure(new Size(400, double.PositiveInfinity));
-            var laid = element.Laid;
+            var laid = element.LaidOut;
 
             Assert.IsTrue(laid.ShowsSource, $"{where}: the source is still on the page");
             Assert.AreEqual(3, laid.Root.SelfAndDescendants().Single(piece => piece.Kind == LayoutText.SourceKind).Sits().Length,
@@ -159,7 +158,7 @@ public class ContentBuilderTests
         var element = HandLaid.Unreadable("a+b");
         element.Measure(new Size(400, double.PositiveInfinity));
 
-        CollectionAssert.AreEqual(new[] { 0, 1, 2, 3 }, element.Laid.Stops.ToArray(), "a place to stand between every character");
+        CollectionAssert.AreEqual(new[] { 0, 1, 2, 3 }, element.LaidOut.Stops.ToArray(), "a place to stand between every character");
     });
 
     [TestMethod]
@@ -168,10 +167,10 @@ public class ContentBuilderTests
         // Content in another language is read while the document's own builder is part-way through laying it, so a throw
         // let out would be blamed on the only tree that builder has — all of it.
         var document = $"Pets:\n\n```{HandLaid.Unreading}\nx\n```\n\nThe end.\n";
-        var element = new MarkdownElement(document, WpfStyles.Dark);
+        var element = Alone.Document(document);
         element.Measure(new Size(400, double.PositiveInfinity));
 
-        var laid = element.Laid;
+        var laid = element.LaidOut;
         Assert.IsFalse(laid.ShowsSource, "the document is still a document, not one long quotation of itself");
 
         var trouble = laid.Trouble.Single();

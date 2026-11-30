@@ -5,12 +5,11 @@ using System.Linq;
 using System.Windows.Media;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown.Music.Abc;
 using Nexaflow.Markdown.Layout.Scores;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Media.Imaging;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -219,7 +218,7 @@ public class LilyPondCorpusParityTests
     /// <summary>A source engraved as the page shows it, at the sweep's width.</summary>
     private static RenderTargetBitmap Engraved(string source, string dialect)
     {
-        var element = new Nexaflow.Visuals.Text.Editing.ContentElement(source, WpfStyles.Light, new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark), dialect) { IsReadOnly = true };
+        var element = Alone.Shown(source, dialect, WpfStyles.Light, readOnly: true);
         element.Measure(new Size(Width, double.PositiveInfinity));
         element.Arrange(new Rect(new Point(0, 0), element.DesiredSize));
 

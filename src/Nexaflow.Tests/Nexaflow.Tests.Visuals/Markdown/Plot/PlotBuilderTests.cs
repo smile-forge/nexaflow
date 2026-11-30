@@ -3,7 +3,7 @@ using System.Windows.Media;
 using Nexaflow.Markdown.Plot;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Layout.Plot;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
@@ -271,7 +271,7 @@ public class PlotBuilderTests
     {
         var element = Alone.Drawn("scatter", Cars, WpfStyles.Dark);
 
-        Assert.IsInstanceOfType<ContentElement>(element,
+        Assert.IsInstanceOfType<NexaTextSurface>(element,
             "a plot is rendered content, not the source text it was written as");
     });
 

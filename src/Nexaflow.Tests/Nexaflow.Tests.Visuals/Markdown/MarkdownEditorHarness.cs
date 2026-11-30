@@ -4,15 +4,14 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Reflection;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using System.Linq;
 using System.Windows.Media;
 using System.Collections.Generic;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown.Prose;
-using Nexaflow.Visuals.Text.Markdown.Latex;
+using Nexaflow.Markdown.Latex;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -24,6 +23,7 @@ using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine.Prose;
 using Nexaflow.Markdown.Engine.Latex;
+using Nexaflow.Markdown.Editing;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -92,6 +92,73 @@ internal static class MarkdownEditorHarness
         finally { window.Close(); }
     }
 
+    /// <summary>
+    /// Shows <paramref name="markdown"/> — content in <paramref name="language"/>, where that is said — on an engine of the test's own that holds
+    /// the keyboard, and runs <paramref name="test"/>: for a test of what a key, a press or a drag comes to, said where it lands on the page.
+    /// </summary>
+    public static void Engine(string markdown, Action<ShownEngine> test, string? language = null, bool readOnly = false, double room = 600)
+    {
+        var shown = new ShownEngine(markdown, language, readOnly: readOnly, room: room);
+        shown.Engine.KeyboardHeld(true);
+
+        test(shown);
+    }
+
+    /// <summary>Raises <paramref name="text"/> on the engine, as the control hands it what the keyboard typed.</summary>
+    public static void RaiseTextInput(ShownEngine editor, string text) => editor.Engine.Input(new ContentText(text));
+
+    /// <summary>Types <paramref name="text"/> one character at a time.</summary>
+    public static void Type(ShownEngine editor, string text)
+    {
+        foreach (var character in text) RaiseTextInput(editor, character.ToString());
+    }
+
+    /// <summary>Presses <paramref name="key"/>, unmodified, as the control hands it a key.</summary>
+    public static void RaiseKey(ShownEngine editor, Key key) => editor.Engine.Input(new ContentKey(WpfInput.Editing(key)));
+
+    /// <summary>Puts the caret <paramref name="at"/> characters into what was shown.</summary>
+    public static void PlaceCaret(ShownEngine editor, int at) => editor.TakeCaret(Math.Clamp(at, 0, editor.Markdown.Length));
+
+    /// <summary>Puts the caret at the start of the <paramref name="block"/>th block of the document.</summary>
+    public static void CaretAtStartOf(ShownEngine editor, int block) => editor.TakeCaret(Blocked(editor.Markdown, block).Start);
+
+    /// <summary>Puts the caret at the end of the <paramref name="block"/>th block of the document.</summary>
+    public static void CaretAtEndOf(ShownEngine editor, int block)
+    {
+        var (start, length) = Blocked(editor.Markdown, block);
+        editor.TakeCaret(start + length);
+    }
+
+    /// <summary>What is picked out, and whether anything is.</summary>
+    public static (bool Any, string Text) Picked(ShownEngine editor) => (editor.Current.HasSelection, editor.SelectedText);
+
+    /// <summary>The words drawn, in the order laid.</summary>
+    public static string Showing(ShownEngine editor) =>
+        string.Join("\n", editor.Laid.Root.SelfAndDescendants()
+            .Where(piece => piece.Words is not null)
+            .Select(piece => piece.Words!.Glyphs.Text));
+
+    /// <summary>The <paramref name="index"/>th block of another language in the document — a diagram, a formula, a tune.</summary>
+    public static DocumentBlock Block(ShownEngine editor, int index = 0) => new(editor, index);
+
+    /// <summary>Every block of another language the document drew, in the order written — or the whole of it, where it is written in one.</summary>
+    internal static IReadOnlyList<ContentPart> Blocks(ShownEngine editor)
+    {
+        var drawn = editor.Laid.Root.SelfAndDescendants()
+            .Select(piece => piece.Part switch { ContentPart part => part, TexPart tex => tex.Of, _ => null })
+            .OfType<ContentPart>()
+            .ToList();
+
+        // Nothing written yet is still the one block, and the one about to be written.
+        if (!string.IsNullOrEmpty(editor.WrittenIn))
+            return [drawn.Count == 0 ? ContentPart.Of(ContentNode.Shown(editor.Markdown)) : drawn[0].Ancestors().LastOrDefault() ?? drawn[0]];
+
+        return [.. drawn
+            .Where(part => ContentNested.Language(part) is not null || part.Kind == MarkdownKinds.Formula)
+            .Distinct()
+            .OrderBy(part => part.Start)];
+    }
+
     /// <summary>The harness's own clipboard, which every editor it shows copies to and pastes from.</summary>
     private static readonly MemoryClipboard Memory = new();
 
@@ -137,22 +204,21 @@ internal static class MarkdownEditorHarness
 
     /// <summary>Puts the caret <paramref name="at"/> characters into the markdown the editor was handed.</summary>
     public static void PlaceCaret(NexaTextSurface editor, int at) =>
-        editor.Shown.TakeCaret(Math.Clamp(at, 0, editor.Document.ToString().Length));
+        editor.TakeCaret(Math.Clamp(at, 0, editor.Document.ToString().Length));
 
     /// <summary>Puts the caret at the start of the <paramref name="block"/>th block of the document.</summary>
-    public static void CaretAtStartOf(NexaTextSurface editor, int block) => editor.Shown.TakeCaret(Blocked(editor, block).Start);
+    public static void CaretAtStartOf(NexaTextSurface editor, int block) => editor.TakeCaret(Blocked(editor.Markdown, block).Start);
 
     /// <summary>Puts the caret at the end of the <paramref name="block"/>th block of the document.</summary>
     public static void CaretAtEndOf(NexaTextSurface editor, int block)
     {
-        var (start, length) = Blocked(editor, block);
-        editor.Shown.TakeCaret(start + length);
+        var (start, length) = Blocked(editor.Markdown, block);
+        editor.TakeCaret(start + length);
     }
 
     /// <summary>Where the <paramref name="index"/>th block of the document is written, its line endings left off.</summary>
-    private static (int Start, int Length) Blocked(NexaTextSurface editor, int index)
+    private static (int Start, int Length) Blocked(string source, int index)
     {
-        var source = editor.Shown.Markdown;
         var blocks = Nexaflow.Markdown.Engine.MarkdownBlocks.Split(source);
         var from = 0;
 
@@ -179,22 +245,34 @@ internal static class MarkdownEditorHarness
 
     /// <summary>The text the editor is showing, as a reader reads it — every run of words on the page, in order.</summary>
     public static string Showing(NexaTextSurface editor) =>
-        string.Join("\n", editor.Shown.Laid.Root.SelfAndDescendants()
+        string.Join("\n", editor.LaidOut.Root.SelfAndDescendants()
             .Where(piece => piece.Words is not null)
             .Select(piece => piece.Words!.Glyphs.Text));
 
     /// <summary>How tall a line of the document's body text is drawn — what a change of text size shows up as.</summary>
     public static double BodyHeight(NexaTextSurface editor) =>
-        editor.Shown.Laid.Root.SelfAndDescendants()
+        editor.LaidOut.Root.SelfAndDescendants()
             .First(piece => piece.Kind == LayoutPieces.Words && piece.Words is { Maps: true })
-            .Bounds.Height * editor.Shown.Zoom;
+            .Bounds.Height;
 
     /// <summary>Sweeps a selection over everything the editor is showing.</summary>
     public static void SelectAll(NexaTextSurface editor) => editor.SelectAll();
 
     /// <summary>What is picked out in the editor, and whether anything is.</summary>
     public static (bool Any, string Text) Picked(NexaTextSurface editor) =>
-        (editor.Shown.Current.HasSelection, editor.Shown.SelectedText);
+        (editor.Current.HasSelection, editor.SelectedText);
+
+    /// <summary>Picks out everything written.</summary>
+    public static void SelectAll(ShownEngine editor) => editor.Engine.Input(new ContentCommanded(ContentCommand.SelectAll));
+
+    /// <summary>Every block of another language the surface drew, in the order written.</summary>
+    internal static IReadOnlyList<ContentPart> Blocks(NexaTextSurface editor) =>
+        [.. editor.LaidOut.Root.SelfAndDescendants()
+            .Select(piece => piece.Part switch { ContentPart part => part, TexPart tex => tex.Of, _ => null })
+            .OfType<ContentPart>()
+            .Where(part => ContentNested.Language(part) is not null || part.Kind == MarkdownKinds.Formula)
+            .Distinct()
+            .OrderBy(part => part.Start)];
 
     /// <summary>The first thing of its kind the editor drew, or null where it drew none.</summary>
     public static T? Drawn<T>(DependencyObject root) where T : DependencyObject
@@ -205,27 +283,6 @@ internal static class MarkdownEditorHarness
             if (Drawn<T>(VisualTreeHelper.GetChild(root, at)) is { } found) return found;
 
         return null;
-    }
-
-    /// <summary>The <paramref name="index"/>th block of another language in the document — a diagram, a formula, a tune.</summary>
-    public static DocumentBlock Block(NexaTextSurface editor, int index = 0) => new(editor, index);
-
-    /// <summary>Every block of another language the document drew, in the order written — or the whole of it, where it is written in one.</summary>
-    internal static IReadOnlyList<ContentPart> Blocks(NexaTextSurface editor)
-    {
-        var drawn = editor.Shown.Laid.Root.SelfAndDescendants()
-            .Select(piece => piece.Part switch { ContentPart part => part, TexPart tex => tex.Of, _ => null })
-            .OfType<ContentPart>()
-            .ToList();
-
-        // Nothing written yet is still the one block, and the one about to be written.
-        if (!string.IsNullOrEmpty(editor.WrittenIn))
-            return [drawn.Count == 0 ? ContentPart.Of(ContentNode.Shown(editor.Document.ToString())) : drawn[0].Ancestors().LastOrDefault() ?? drawn[0]];
-
-        return [.. drawn
-            .Where(part => ContentNested.Language(part) is not null || part.Kind == MarkdownKinds.Formula)
-            .Distinct()
-            .OrderBy(part => part.Start)];
     }
 }
 
@@ -240,13 +297,12 @@ internal static class MarkdownEditorHarness
 /// </para>
 /// <para>
 /// Found again each time it is asked, by its place among the blocks: an edit reads the whole document again, and the
-/// parts it was read into last time are not the ones there now.
+/// parts it was read into last time are not the ones there now. Every point handed over is where something stands on the
+/// page, as the laid tree says.
 /// </para>
 /// </summary>
-internal sealed class DocumentBlock(NexaTextSurface editor, int index)
+internal sealed class DocumentBlock(ShownEngine editor, int index)
 {
-    private MarkdownElement Element => editor.Shown;
-
     /// <summary>The part of the document the block was written as, delimiters and all.</summary>
     public ContentPart Holder
     {
@@ -275,7 +331,7 @@ internal sealed class DocumentBlock(NexaTextSurface editor, int index)
     private ContentPart Body => Holder.Part(Roles.Body) ?? Holder;
 
     /// <summary>The whole document, as the block's offsets are counted.</summary>
-    public string Source => Element.Markdown;
+    public string Source => editor.Markdown;
 
     /// <summary>
     /// Where the text a host would call the block's begins: in one block of a language, the host's own text; in a
@@ -284,10 +340,10 @@ internal sealed class DocumentBlock(NexaTextSurface editor, int index)
     public int Origin => string.IsNullOrEmpty(editor.WrittenIn) ? Start : 0;
 
     /// <summary>The block's own text — a formula's LaTeX, a diagram's lines — as a host would be handed it.</summary>
-    public string Latex => string.IsNullOrEmpty(editor.WrittenIn) ? Element.Markdown.Substring(Start, End - Start) : editor.Document.ToString();
+    public string Latex => string.IsNullOrEmpty(editor.WrittenIn) ? editor.Markdown.Substring(Start, End - Start) : editor.Markdown;
 
     /// <summary>What is laid, which a block is pieces of.</summary>
-    public Laid Laid => Element.Laid;
+    public Laid Laid => editor.Laid;
 
     /// <summary>What the block could not read.</summary>
     public IReadOnlyList<LayoutDiagnostic> Diagnostics
@@ -295,58 +351,57 @@ internal sealed class DocumentBlock(NexaTextSurface editor, int index)
         get
         {
             var holder = Holder;
-            return [.. Element.Laid.Trouble.Where(trouble => trouble.Start >= holder.Start && trouble.Start + trouble.Length <= holder.End)];
+            return [.. editor.Laid.Trouble.Where(trouble => trouble.Start >= holder.Start && trouble.Start + trouble.Length <= holder.End)];
         }
     }
 
-    public bool IsReadOnly => Element.IsReadOnly;
+    public bool IsReadOnly => editor.IsReadOnly;
 
     /// <summary>Where the caret is, in the document.</summary>
-    public int Caret => Element.Caret;
+    public int Caret => editor.Caret;
 
     /// <summary>Whether the caret is in this block.</summary>
-    public bool HasCaret => Element.Engine.HasCaret && Caret >= Start && Caret <= End;
+    public bool HasCaret => editor.HasCaret && Caret >= Start && Caret <= End;
 
-    public bool ShowsCaret => Element.Engine.ShowsCaret && Caret >= Start && Caret <= End;
+    public bool ShowsCaret => editor.ShowsCaret && Caret >= Start && Caret <= End;
 
     /// <summary>The stretch shown as written, counted from <see cref="Origin"/>.</summary>
     public (int Start, int Length)? ShownAsWritten =>
-        Element.ShownAsWritten is { } shown ? (shown.Start - Origin, shown.Length) : null;
+        editor.ShownAsWritten is { } shown ? (shown.Start - Origin, shown.Length) : null;
 
     /// <summary>Where what is being carried would go into is outlined, where its language outlines it rather than showing the result.</summary>
-    public LayoutRect? Marking => Element.Marking;
+    public LayoutRect? Marking => editor.Marking;
 
     /// <summary>Whether what is being carried is shown as the content would read once let go.</summary>
-    public bool ShowsCarriedResult => Element.ShowsCarriedResult;
+    public bool ShowsCarriedResult => editor.ShowsCarriedResult;
 
-    public int SelectionLength => Element.SelectionLength;
+    public int SelectionLength => editor.SelectionLength;
 
-    public string SelectedText => Element.SelectedText;
+    public string SelectedText => editor.SelectedText;
 
-    public IReadOnlyList<(int Start, int Length)> Selection => Element.Selection;
+    public IReadOnlyList<(int Start, int Length)> Selection => editor.Selection;
 
-    public void TakeCaret(int offset) => Element.TakeCaret(offset);
+    public void TakeCaret(int offset) => editor.TakeCaret(offset);
 
-    public bool MoveCaret(bool forward, bool extend = false) => Element.MoveCaret(forward, extend);
+    public bool MoveCaret(bool forward, bool extend = false) => editor.MoveCaret(forward, extend);
 
-    public void Select(int start, int length) => Element.Select(start, length);
+    public void Select(int start, int length) => editor.Select(start, length);
 
     /// <summary>Picks out the whole of the block's own text.</summary>
-    public void SelectAll() => Element.Restore(Element.Current.Select(Origin, Latex.Length));
+    public void SelectAll() => editor.Restore(editor.Current.Select(Origin, Latex.Length));
 
-    // Every point a test hands over is where something stands on the page, as the laid tree says; the element is the view of the page, so
-    // each is put where it stands on the element first.
-    public void BeginPointerSelect(Point at) => Element.BeginPointerSelect(Element.FromContent(at));
+    public void BeginPointerSelect(Point at) => editor.BeginPointerSelect(at);
 
-    public void BeginPointerSelect(Point at, ModifierKeys modifiers) => Element.BeginPointerSelect(Element.FromContent(at), modifiers);
+    public void BeginPointerSelect(Point at, ModifierKeys modifiers) => editor.BeginPointerSelect(at, modifiers);
 
-    public void ExtendPointerSelect(Point at) => Element.ExtendPointerSelect(Element.FromContent(at));
+    public void ExtendPointerSelect(Point at) => editor.ExtendPointerSelect(at);
 
-    public void EndPointerSelect() => Element.EndPointerSelect();
+    public void EndPointerSelect() => editor.EndPointerSelect();
 
-    /// <summary>What the pointer is over a point on the page.</summary>
-    public Cursor? PointerCursor(Point at) => Element.PointerCursor(Element.FromContent(at));
+    /// <summary>What the pointer shows over a point on the page.</summary>
+    public PointerShape PointerAt(Point at) => editor.PointerAt(at);
 
     /// <summary>A picture of the block as it is on the page.</summary>
-    public System.Windows.Media.Imaging.BitmapSource? Picture(Brush? ground = null) => editor.CapturePicture(Holder, ground);
+    public System.Windows.Media.Imaging.BitmapSource? Picture(Brush? ground = null) =>
+        WpfPainter.Painted(editor.Laid.Root, editor.Engine.Places.Where(Holder).ToWpf(), 1, WpfStyles.Dark.Text.Brush(), ground, 96, 96);
 }

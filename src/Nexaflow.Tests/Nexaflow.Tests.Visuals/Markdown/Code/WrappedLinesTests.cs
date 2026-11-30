@@ -5,10 +5,11 @@ using System.Windows;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Code;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Engine.Languages;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Editing;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Code;
 
@@ -128,10 +129,12 @@ public class WrappedLinesTests
     /// <summary><paramref name="text"/> shown on a screen <see cref="Room"/> wide, read and laid — as typed unless a language is named.</summary>
     private static ContentEngine Shown(string text, bool wraps, string? language = ContentLanguages.AsTyped)
     {
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark) { WrapsLines = wraps };
-        engine.Show(language, WpfStyles.Dark);
-        engine.OnScreen = Screen.ToLayout();
-        engine.Start(text);
+        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+        engine.View.OnScreen = Screen.ToLayout();
+        engine.Show(new ShownAs(WpfStyles.Dark) { Language = language, WrapsLines = wraps });
+        engine.EditedDocument = new EditedDocument(text);
+        // The caret at the end, where writing goes on: the end is laid from the first, and what stands between is what is said.
+        engine.Apply(engine.State.MoveCaretTo(text.Length), notify: false);
         engine.Fit(Room);
 
         engine.ReadingRest.Wait(TimeSpan.FromMinutes(2));

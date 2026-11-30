@@ -9,8 +9,7 @@ using Nexaflow.Markdown.Engine.Prose;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Prose;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Visuals.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Prose;
@@ -117,33 +116,24 @@ public class DragThroughWordsTests
         foreach (var cell in new[] { "beta", "two" }) Assert.IsFalse(chosen.Any(text => text.Contains(cell)), $"and not {cell}: {said}");
     });
 
-    private static MarkdownElement Element(string source)
-    {
-        var element = new MarkdownElement(source, WpfStyles.Dark);
-
-        element.Measure(new Size(360, double.PositiveInfinity));
-        element.Arrange(new Rect(0, 0, 360, element.DesiredSize.Height));
-        element.UpdateLayout();
-
-        return element;
-    }
+    private static ShownEngine Element(string source) => new(source, room: 360);
 
     /// <summary>Just inside the left edge of the character at <paramref name="offset"/>: the place before it.</summary>
-    private static Point Before(MarkdownElement element, int offset)
+    private static Point Before(ShownEngine element, int offset)
     {
         var drawn = element.Laid.Root.RangeRects(offset, 1)[0];
         return new Point(drawn.Left + 0.5, drawn.Y + (drawn.Height / 2));
     }
 
     /// <summary>A little past half way along what is drawn for the stretch at <paramref name="offset"/>.</summary>
-    private static Point Within(MarkdownElement element, int offset, int length)
+    private static Point Within(ShownEngine element, int offset, int length)
     {
         var drawn = element.Laid.Root.RangeRects(offset, length)[0];
         return new Point(drawn.X + (drawn.Width * 0.6), drawn.Y + (drawn.Height / 2));
     }
 
     /// <summary>A press, a drag and a release.</summary>
-    private static void Sweep(MarkdownElement element, Point from, Point to)
+    private static void Sweep(ShownEngine element, Point from, Point to)
     {
         element.BeginPointerSelect(from);
         element.ExtendPointerSelect(new Point((from.X + to.X) / 2, (from.Y + to.Y) / 2));

@@ -3,8 +3,7 @@ using System.Windows;
 
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Prose;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -15,7 +14,7 @@ using Nexaflow.Markdown.Engine.Prose;
 namespace Nexaflow.Tests.Visuals.Markdown.Prose;
 
 /// <summary>
-/// Writing in a whole document on one element: what a key means depends on the language the caret is in.
+/// Writing in a whole document shown by one engine: what a key means depends on the language the caret is in.
 ///
 /// <para>
 /// <strong>Editing is shared, and a language may say otherwise for its own source.</strong> From the caret up the layout
@@ -174,12 +173,9 @@ public class DocumentEditingTests
 
     // ── Reading the answers ─────────────────────────────────────────────────
 
-    private static MarkdownElement Element(string source, int caret)
+    private static ShownEngine Element(string source, int caret)
     {
-        var element = new MarkdownElement(source, WpfStyles.Dark);
-
-        element.Measure(new Size(480, double.PositiveInfinity));
-        element.Arrange(new Rect(0, 0, 480, element.DesiredSize.Height));
+        var element = new ShownEngine(source, room: 480);
         element.TakeCaret(caret);
 
         Assert.AreEqual(caret, element.Caret, "precondition: the caret is where the test put it");
@@ -187,8 +183,8 @@ public class DocumentEditingTests
         return element;
     }
 
-    private static void Settle(MarkdownElement element, string separator) => element.Settle(separator);
+    private static void Settle(ShownEngine element, string separator) => element.Settle(separator);
 
-    private static bool Sourced(MarkdownElement element) =>
+    private static bool Sourced(ShownEngine element) =>
         element.Laid.Root.SelfAndDescendants().Any(piece => piece.Kind == LayoutText.SourceKind);
 }

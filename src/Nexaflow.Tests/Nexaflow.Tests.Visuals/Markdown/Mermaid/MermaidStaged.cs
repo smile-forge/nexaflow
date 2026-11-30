@@ -2,7 +2,7 @@ using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Pipeline;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Mermaid;
 

@@ -4,7 +4,7 @@ using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Visuals.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
@@ -22,12 +22,11 @@ public class EngineShownTests
     public void AFieldOfOneLanguageIsWrittenAtItsEnd_ADocumentIsReadFromItsTop() => UiThread.Run(() =>
     {
         var field = Laid("x + 1", "latex");
-        field.CaretWhereReadingStarts();
         Assert.AreEqual(5, field.State.Caret, "a field is written at the end of what it holds");
 
         var document = Laid("# Title\n\nWords.\n", null);
         document.Apply(document.State.MoveCaretTo(9), notify: false);
-        document.CaretWhereReadingStarts();
+        document.EditedDocument = new EditedDocument("# Another\n\nWords.\n");
         Assert.AreEqual(0, document.State.Caret, "a document is read from its top");
     });
 
@@ -36,24 +35,24 @@ public class EngineShownTests
     {
         var engine = Laid("words", null);
 
-        Assert.AreEqual(300, engine.RoomOffered(300, unlimited: false), "a width given is kept to");
-        Assert.AreEqual(680, engine.RoomOffered(double.PositiveInfinity, unlimited: false), "given none, a page of reading");
-        Assert.IsTrue(double.IsPositiveInfinity(engine.RoomOffered(double.PositiveInfinity, unlimited: true)), "or none to keep to");
+        Assert.AreEqual(300, engine.View.RoomOffered(300, unlimited: false), "a width given is kept to");
+        Assert.AreEqual(680, engine.View.RoomOffered(double.PositiveInfinity, unlimited: false), "given none, a page of reading");
+        Assert.IsTrue(double.IsPositiveInfinity(engine.View.RoomOffered(double.PositiveInfinity, unlimited: true)), "or none to keep to");
 
-        engine.SlidingRoom = 512;
-        Assert.AreEqual(512, engine.RoomOffered(double.PositiveInfinity, unlimited: true), "sliding sideways, the room it slides in");
+        engine.View.SlidingRoom = 512;
+        Assert.AreEqual(512, engine.View.RoomOffered(double.PositiveInfinity, unlimited: true), "sliding sideways, the room it slides in");
     });
 
     [TestMethod]
     public void PageDownOnAViewOfItsOwn_ScrollsItAScreen() => UiThread.Run(() =>
     {
         var engine = Laid(string.Join('\n', Enumerable.Range(1, 200).Select(line => $"line {line}")), ContentLanguages.AsTyped);
-        engine.IsReadOnly = true;
-        engine.Scrolls = true;
-        engine.ViewSized(400, 100);
+        engine.Show(engine.ShownAs! with { IsReadOnly = true });
+        engine.View.Scrolls = true;
+        engine.View.Sized(400, 100);
 
         Assert.IsTrue(engine.Input(new ContentKey(EditingKey.PageDown)), "the key is the view's");
-        Assert.AreEqual(100, engine.ViewOrigin.Y, 0.5, "the view moved a screen down");
+        Assert.AreEqual(100, engine.View.Origin.Y, 0.5, "the view moved a screen down");
     });
 
     [TestMethod]
@@ -77,8 +76,8 @@ public class EngineShownTests
         foreach (var perUnit in new[] { 1.0, 1.25, 1.5 })
         {
             var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-            engine.Show(ContentLanguages.AsTyped, WpfStyles.Dark with { DevicePixel = 1 / perUnit });
-            engine.Start(string.Join('\n', Enumerable.Range(1, 30).Select(line => $"line {line}")));
+            engine.EditedDocument = new EditedDocument(string.Join('\n', Enumerable.Range(1, 30).Select(line => $"line {line}")));
+            engine.Show(new ShownAs(WpfStyles.Dark with { DevicePixel = 1 / perUnit }) { Language = ContentLanguages.AsTyped });
             engine.Fit(400);
 
             var document = engine.State.Document;
@@ -136,7 +135,7 @@ public class EngineShownTests
         Assert.AreEqual(PointerShape.Text, engine.PointedAt(on).Shape, "a bar over words written in");
         Assert.AreEqual(PointerShape.Arrow, engine.PointedAt(away).Shape, "an arrow well away from any");
 
-        engine.IsReadOnly = true;
+        engine.Show(engine.ShownAs! with { IsReadOnly = true });
         Assert.AreEqual(PointerShape.Text, engine.PointedAt(on).Shape, "a bar over words only read too: they are picked out from the caret");
     });
 
@@ -166,7 +165,7 @@ public class EngineShownTests
         Assert.IsTrue(engine.HasCaret, "a change nobody typed, while the keyboard is held, shows the caret where it left it");
 
         engine.KeyboardHeld(false);
-        engine.IsReadOnly = true;
+        engine.Show(engine.ShownAs! with { IsReadOnly = true });
         engine.KeyboardHeld(true);
         Assert.IsTrue(engine.HasCaret, "content only read holds a caret too: it is where picking out starts, and the keys move it");
 
@@ -178,8 +177,8 @@ public class EngineShownTests
     private static ContentEngine Laid(string text, string? language)
     {
         var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        engine.Show(language, WpfStyles.Dark);
-        engine.Start(text);
+        engine.EditedDocument = new EditedDocument(text);
+        engine.Show(new ShownAs(WpfStyles.Dark) { Language = language });
         engine.Fit(400);
 
         return engine;

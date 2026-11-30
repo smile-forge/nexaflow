@@ -11,7 +11,7 @@ using Nexaflow.Features.Rtf.ViewModels;
 using Nexaflow.Search;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Localization.Formatting;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using NSubstitute;
 using Nexaflow.Markdown.Engine;
 

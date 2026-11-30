@@ -5,7 +5,7 @@ using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Visuals.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
@@ -24,18 +24,18 @@ public class EngineFindTests
     {
         var engine = Laid("# Title\n\nalpha beta\n\ngamma alpha\n", language: null);
 
-        engine.FindWord("alpha");
+        engine.Find.Word("alpha");
 
-        Assert.AreEqual(2, engine.Found.Count, "every place the word is written is found");
-        Assert.AreEqual(0, engine.FoundAt, "the first is the one looked at");
-        Assert.AreEqual("gamma alpha", engine.FoundPreview(1), "a place is quoted by the line it is on");
+        Assert.AreEqual(2, engine.Find.Found.Count, "every place the word is written is found");
+        Assert.AreEqual(0, engine.Find.At, "the first is the one looked at");
+        Assert.AreEqual("gamma alpha", engine.Find.Preview(1), "a place is quoted by the line it is on");
 
-        var marks = engine.FoundMarkPositions();
+        var marks = engine.Find.MarkPositions();
         Assert.AreEqual(2, marks.Count, "every place has its mark");
         Assert.IsTrue(marks[0] < marks[1] && marks.All(mark => mark is >= 0 and <= 1), "marks run down the page in order");
 
-        engine.StopFinding();
-        Assert.AreEqual(0, engine.Found.Count, "stopping forgets what was found");
+        engine.Find.Stop();
+        Assert.AreEqual(0, engine.Find.Found.Count, "stopping forgets what was found");
     });
 
     [TestMethod]
@@ -43,8 +43,8 @@ public class EngineFindTests
     {
         var text = string.Join('\n', Enumerable.Range(1, 200).Select(line => $"line {line}"));
         var engine = Laid(text, ContentLanguages.AsTyped);
-        engine.Scrolls = true;
-        engine.ViewSized(400, 120);
+        engine.View.Scrolls = true;
+        engine.View.Sized(400, 120);
 
         var fifty = engine.State.Document.OffsetOf(49);
         Assert.IsNotNull(engine.StandFrom(fifty), "line fifty stands somewhere");
@@ -52,7 +52,7 @@ public class EngineFindTests
 
         Assert.IsNull(engine.ScrollToLine(99, ShownPlace.Centre, 120), "a view of its own is moved, not handed to a holder");
         var hundred = engine.Laid.Root.CaretRect(engine.State.Document.OffsetOf(99));
-        Assert.AreEqual(60, hundred.Y - engine.ViewOrigin.Y, hundred.Height, "the line stands half way down the view");
+        Assert.AreEqual(60, hundred.Y - engine.View.Origin.Y, hundred.Height, "the line stands half way down the view");
     });
 
     [TestMethod]
@@ -60,16 +60,19 @@ public class EngineFindTests
     {
         var text = string.Join('\n', Enumerable.Range(1, 60).Select(line => $"line {line}"));
         var engine = Laid(text, ContentLanguages.AsTyped);
-        engine.OnScreen = new LayoutRect(0, 0, 400, 100);
+        engine.View.OnScreen = new LayoutRect(0, 0, 400, 100);
 
         LayoutRect? asked = null;
-        engine.Bringing += (_, box) => asked = box;
+        engine.Changed += (_, told) =>
+        {
+            if (told.Has(ContentChanged.Bring)) asked = told.Bring;
+        };
 
-        Assert.IsTrue(engine.ShowPlace((engine.State.Document.OffsetOf(1), 4), choose: false), "the second line is there to show");
+        Assert.IsTrue(engine.Places.Go((engine.State.Document.OffsetOf(1), 4), choose: false), "the second line is there to show");
         Assert.IsNull(asked, "a place on the screen already is left where it stands");
 
         var far = engine.State.Document.OffsetOf(49);
-        Assert.IsTrue(engine.ShowPlace((far, 4)), "line fifty is there to show");
+        Assert.IsTrue(engine.Places.Go((far, 4)), "line fifty is there to show");
         Assert.IsNotNull(asked, "a place off the screen is asked of whatever holds the content");
         Assert.AreEqual(100, asked!.Value.Height, 0.001, "a place shorter than the screen is brought with the screen round it");
 
@@ -81,8 +84,8 @@ public class EngineFindTests
     private static ContentEngine Laid(string text, string? language)
     {
         var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        engine.Show(language, WpfStyles.Dark);
-        engine.Start(text);
+        engine.EditedDocument = new EditedDocument(text);
+        engine.Show(new ShownAs(WpfStyles.Dark) { Language = language });
         engine.Fit(400);
 
         return engine;

@@ -8,10 +8,9 @@ using Nexaflow.Markdown.Editing;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Tests.Markdown.Ast;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Engine.Code;
 using Nexaflow.Markdown.Engine.Languages;
-using Nexaflow.Visuals.Text.Markdown.Prose;
 using Nexaflow.Markdown.Engine.Stages;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
@@ -218,27 +217,9 @@ public class CodeLanguageTests
         return Lay();
     }
 
-    /// <summary>
-    /// Lays out with <paramref name="lay"/> and waits for a slower reading of it to land — true at once where what
-    /// <paramref name="lay"/> says shows it already has.
-    /// </summary>
-    private static bool Reread(ContentEngine engine, Func<object> lay)
-    {
-        using var landed = new ManualResetEventSlim();
-
-        void Done(object? sender, EventArgs args) => landed.Set();
-
-        engine.Reread += Done;
-
-        try
-        {
-            return lay() is true || landed.Wait(TimeSpan.FromSeconds(10));
-        }
-        finally
-        {
-            engine.Reread -= Done;
-        }
-    }
+    /// <summary>Whether what <paramref name="lay"/> lays was read already, or its slower reading lands within ten seconds.</summary>
+    private static bool Reread(ContentEngine engine, Func<object> lay) =>
+        lay() is true || SpinWait.SpinUntil(() => !engine.Rereading, TimeSpan.FromSeconds(10));
 
     private static System.Collections.Generic.IEnumerable<string> Pieces(Laid laid) =>
         laid.Root.SelfAndDescendants().Where(piece => piece.Words is not null).Select(piece => piece.Kind);

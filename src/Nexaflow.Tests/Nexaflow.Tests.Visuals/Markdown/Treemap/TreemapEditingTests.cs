@@ -11,7 +11,7 @@ using Nexaflow.Markdown.Treemap;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Localization;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
@@ -32,8 +32,8 @@ public class TreemapEditingTests
     private const string Map = "\"S\"\n    \"A\": 10\n    \"B\": 20\n\"T\"\n    \"C\": 30";
 
     /// <summary>The treemap inside a document, fenced as itself, with the editor handing its keys to it.</summary>
-    private static void InADocument(Action<NexaTextSurface, DocumentBlock> test, string treemap = Map) =>
-        MarkdownEditorHarness.Run("Spending:\n\n```treemap\n" + treemap + "\n```\n", editor =>
+    private static void InADocument(Action<ShownEngine, DocumentBlock> test, string treemap = Map) =>
+        MarkdownEditorHarness.Engine("Spending:\n\n```treemap\n" + treemap + "\n```\n", editor =>
         {
             var block = MarkdownEditorHarness.Block(editor);
             Assert.IsNotNull(block, "the treemap did not render as content");
@@ -383,13 +383,13 @@ public class TreemapEditingTests
         MarkdownEditorHarness.Pump();
     }
 
-    private static void Write(NexaTextSurface editor, string text)
+    private static void Write(ShownEngine editor, string text)
     {
         MarkdownEditorHarness.RaiseTextInput(editor, text);
         MarkdownEditorHarness.Pump();
     }
 
-    private static void Press(NexaTextSurface editor, Key key)
+    private static void Press(ShownEngine editor, Key key)
     {
         MarkdownEditorHarness.RaiseKey(editor, key);
         MarkdownEditorHarness.Pump();
@@ -397,17 +397,17 @@ public class TreemapEditingTests
 
     private static string Trouble(DocumentBlock treemap) => string.Join(" | ", treemap.Diagnostics.Select(diagnostic => diagnostic.Message));
 
-    private static DiagramRibbon Ribbon(NexaTextSurface editor, Rect over) => Ribbon(editor, new Point(over.X + 4, over.Bottom - 4));
+    private static DiagramRibbon Ribbon(ShownEngine editor, Rect over) => Ribbon(editor, new Point(over.X + 4, over.Bottom - 4));
 
-    private static DiagramRibbon Ribbon(NexaTextSurface editor, Point at)
+    private static DiagramRibbon Ribbon(ShownEngine editor, Point at)
     {
-        var ribbon = editor.Shown.BuildRibbon(at) as DiagramRibbon;
+        var ribbon = editor.BuildRibbon(at) as DiagramRibbon;
         Assert.IsNotNull(ribbon, "a right-click opens the ribbon");
         return ribbon!;
     }
 
     /// <summary>A right-click at <paramref name="at"/> as the reader makes one, and the ribbon it opened.</summary>
-    private static DiagramRibbon RightClick(NexaTextSurface editor, Point at)
+    private static DiagramRibbon RightClick(ShownEngine editor, Point at)
     {
         Assert.IsTrue(editor.ShowContextRibbon(at), "a right-click opens the ribbon");
         MarkdownEditorHarness.Pump();

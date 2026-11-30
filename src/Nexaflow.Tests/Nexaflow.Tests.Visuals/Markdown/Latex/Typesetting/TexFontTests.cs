@@ -1,13 +1,12 @@
 using System;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown.Latex;
-using Nexaflow.Visuals.Text.Markdown.Latex.Tex.Fonts;
+using Nexaflow.Markdown.Latex;
+using Nexaflow.Visuals.Text.Fonts;
 using Nexaflow.Markdown.Typesetting.Tex;
 using Nexaflow.Markdown.Typesetting.Tex.Exceptions;
 using Nexaflow.Markdown.Typesetting.Tex.Rendering.Transformations;
 
 using static Nexaflow.Tests.Visuals.Markdown.Latex.Typesetting.Typeset;
-using Nexaflow.Markdown.Latex;
 using Nexaflow.Markdown.Layout.Maths;
 using Nexaflow.Markdown.Typesetting;
 using Nexaflow.Markdown.Typesetting.Tex.Fonts;

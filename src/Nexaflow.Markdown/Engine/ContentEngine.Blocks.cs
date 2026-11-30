@@ -47,25 +47,23 @@ public sealed partial class ContentEngine
 
     /// <summary>What each button of the corner offers, by the piece it is — what a press on one is taken as meaning.</summary>
     private IReadOnlyDictionary<int, LayoutIntent> _cornerOffers = new Dictionary<int, LayoutIntent>();
-    private LayoutRect? _showing;
-
     /// <summary>The buttons in the corner of the block the pointer is over, laid out where they stand — or null where it is over none that offers any.</summary>
     internal Laid? Corner => _corner;
 
-    /// <summary>The part of the content on screen, in its own units, which the corner of a block taller than that stays inside — or null where all of it is.</summary>
-    internal LayoutRect? OnScreen
+    /// <summary>The screen moved: the corner of a block taller than it kept inside it, and what it has come near read and laid.</summary>
+    internal void ScreenMoved()
     {
-        get => _showing;
-        set
-        {
-            // Told where the screen is, wherever it was being moved to has been reached.
-            ScreenMoving = false;
-            if (_showing == value) return;
+        Recornered();
+        Approached();
+    }
 
-            _showing = value;
-            Recornered();
-            Approached();
-        }
+    /// <summary>The view moved, or the page under it came to another size: whatever shows the content is told.</summary>
+    internal void ViewMoved() => Tell(ContentChanged.View);
+
+    /// <summary>The room kept at the content's sides changed: laid again in what is left, where it is laid at all.</summary>
+    internal void Reroomed()
+    {
+        if (_laidFor > 0 && _laid.Tree.Count > 0) Relay();
     }
 
     /// <summary>The pointer moved over the content, or left it.</summary>
@@ -81,7 +79,7 @@ public sealed partial class ContentEngine
             if (!moved || _over is not { } on) return;
 
             _corner = Cornered(on);
-            Changed?.Invoke(this, false);
+            Tell(ContentChanged.Drawn);
 
             return;
         }
@@ -94,7 +92,7 @@ public sealed partial class ContentEngine
         _over = block;
         _corner = block is null ? null : Cornered(block);
 
-        Changed?.Invoke(this, false);
+        Tell(ContentChanged.Drawn);
     }
 
     /// <summary>Where the button a point is on stands, or nothing where it is on none of them.</summary>
@@ -114,14 +112,14 @@ public sealed partial class ContentEngine
             if (_corner is null) return;
 
             (_over, _corner) = (null, null);
-            Changed?.Invoke(this, false);
+            Tell(ContentChanged.Drawn);
             return;
         }
 
         _over = Blocked(at);
         _corner = _over is null ? null : Cornered(_over);
 
-        Changed?.Invoke(this, false);
+        Tell(ContentChanged.Drawn);
     }
 
     // ── Blocks ──────────────────────────────────────────────────────────────
@@ -353,7 +351,7 @@ public sealed partial class ContentEngine
             var faces = offers.Select(offer => (Offer: offer, Face: Face(offer, medium))).ToList();
             var width = faces.Sum(face => Width(face.Face, face.Offer));
 
-            var top = Math.Max(box.Y, _showing?.Y ?? box.Y) + CornerDrop;
+            var top = Math.Max(box.Y, View.OnScreen?.Y ?? box.Y) + CornerDrop;
             // In from the right-hand edge of the panel, which is where a reader looks — not in from the widest line, which is
             // wherever the longest paragraph happens to reach and moves when one is typed into. The panel is the room the content
             // was last laid for; a block owns a band of the page rather than a box (see Blocked), so buttons standing out past the
@@ -427,7 +425,7 @@ public sealed partial class ContentEngine
     /// Puts the caret in the first thing written, whatever language that is written in — for focus arriving without a press, or
     /// a host opening straight onto the content. False where nothing is written.
     /// </summary>
-    internal bool TakeFirstBlock()
+    public bool TakeFirstBlock()
     {
         // Content written in one language is one block of it, so this is that; a document of blocks gives the first.
         if (Blocked(0) is not { } first) return false;
@@ -441,7 +439,7 @@ public sealed partial class ContentEngine
     /// what a drop on that piece comes to; failing that, the markdown it came as, written at the nearest place to it.
     /// </summary>
     /// <param name="at">Where it was let go, in the content's own units — which piece that is, is this to work out.</param>
-    internal bool Brought(string words, string markdown, LayoutPoint at)
+    public bool Brought(string words, string markdown, LayoutPoint at)
     {
         if (_readOnly) return false;
 

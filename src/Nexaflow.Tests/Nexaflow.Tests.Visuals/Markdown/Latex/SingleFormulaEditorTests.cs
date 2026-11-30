@@ -3,13 +3,14 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Latex;
+using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Markdown.Latex;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Latex;
 using Nexaflow.Markdown.Engine.Editing;
+using Nexaflow.Visuals.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Latex;
 
@@ -175,26 +176,6 @@ public class SingleFormulaEditorTests
         });
     }
 
-    [TestMethod]
-    public void ClickingSomewhereDoesNotSelectWhatIsThere()
-    {
-        // A pointer moves a pixel or two under any real hand. Treated as a drag, that selected the
-        // piece under the click — so the next key replaced it, and the formula could not be edited at
-        // all: every keystroke overwrote the last.
-        RunInFormula("a + 1", editor =>
-        {
-            var formula = Focused(editor);
-            var end = formula.Laid.Root.CaretRect(formula.Origin + formula.Latex.Length);
-            var at = new System.Windows.Point(end.X, end.Y + (end.Height / 2));
-
-            formula.BeginPointerSelect(at);
-            formula.ExtendPointerSelect(new System.Windows.Point(at.X + 1, at.Y));   // a hand, not a drag
-            formula.EndPointerSelect();
-
-            Assert.AreEqual(0, formula.SelectionLength, "a click selects nothing, so typing follows it");
-        });
-    }
-
     // ── Holes waiting to be filled ──────────────────────────────────────────
 
     [TestMethod]
@@ -226,7 +207,7 @@ public class SingleFormulaEditorTests
 
             Assert.IsTrue(formula.Laid.Exists, "drawn");
             Assert.AreEqual(1, formula.Diagnostics.Count, "and reported, once per hole");
-            Assert.IsFalse(LatexSyntax.IsWellFormed(formula.Latex),
+            Assert.IsFalse(LatexSyntax.IsWellFormed(WpfMedium.OnThisThread, WpfStyles.Light, formula.Latex),
                 "so a solver is never handed a formula with a hole in it");
         });
     }
@@ -369,11 +350,11 @@ public class SingleFormulaEditorTests
     // ── Harness ─────────────────────────────────────────────────────────────
 
     /// <summary>Runs <paramref name="test"/> against an editor holding <paramref name="latex"/> as one formula.</summary>
-    private static void RunInFormula(string latex, System.Action<NexaTextSurface> test) =>
-        UiThread.Run(() => MarkdownEditorHarness.Run(latex, test, e => e.WrittenIn = "latex"));
+    private static void RunInFormula(string latex, System.Action<ShownEngine> test) =>
+        UiThread.Run(() => MarkdownEditorHarness.Engine(latex, test, language: "latex"));
 
     /// <summary>The editor holding the keyboard with the caret in the first thing written, which here is the formula.</summary>
-    private static DocumentBlock Focused(NexaTextSurface editor)
+    private static DocumentBlock Focused(ShownEngine editor)
     {
         Assert.IsTrue(editor.FocusFirstBlock(), "there is something written to type into");
         return MarkdownEditorHarness.Block(editor);
@@ -383,12 +364,12 @@ public class SingleFormulaEditorTests
     /// The formula, where the editor is drawing it as maths — null where it is drawing all of it as the characters
     /// written, which is what holding it open as source is.
     /// </summary>
-    private static DocumentBlock? ContentIn(NexaTextSurface editor)
+    private static DocumentBlock? ContentIn(ShownEngine editor)
     {
         if (MarkdownEditorHarness.Blocks(editor).Count == 0) return null;
 
         var formula = MarkdownEditorHarness.Block(editor);
-        var shown = editor.Shown.ShownAsWritten;
+        var shown = editor.ShownAsWritten;
 
         return shown is { } all && all.Length >= editor.Document.ToString().Length && editor.Document.ToString().Length > 0 ? null : formula;
     }

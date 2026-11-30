@@ -5,7 +5,7 @@ using Nexaflow.Core.ViewModels;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Providers.Common;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 
 namespace Nexaflow.Core.Services;
 

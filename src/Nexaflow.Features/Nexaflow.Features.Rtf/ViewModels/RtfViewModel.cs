@@ -10,7 +10,7 @@ using Nexaflow.Markdown.Rtf;
 using Nexaflow.Localization.Formatting;
 using Nexaflow.Localization;
 using Nexaflow.Visuals.Common.Theming;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Features.Rtf.ViewModels;

@@ -3,7 +3,7 @@ using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Flowchart;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Common.Layout;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.Flowchart;
 using System;
@@ -47,7 +47,7 @@ public class DiagramInAViewportTests
         var viewport = new PanZoomSurface { ZoomOnPlainWheel = true, SurfaceContent = surface };
 
         viewport.ContentExtent = () =>
-            surface.Shown.Laid.Size is { Width: > 0, Height: > 0 } size
+            surface.LaidOut.Size is { Width: > 0, Height: > 0 } size
                 ? new CanvasBounds(0, 0, size.Width, size.Height)
                 : null;
 
@@ -64,7 +64,7 @@ public class DiagramInAViewportTests
     public void ADiagramOnAViewportTakesTheSizeItsOwnLayoutCameTo() => UiThread.Run(() =>
     {
         var (_, diagram) = Shown(Fanned(12));
-        var laid = diagram.Shown.Laid.Size;
+        var laid = diagram.LaidOut.Size;
 
         Assert.IsTrue(laid.Width > Panel.Width,
                       $"a twelve-way fan is {laid.Width} across, which no {Panel.Width} panel was ever going to hold");
@@ -79,7 +79,7 @@ public class DiagramInAViewportTests
         // A diagram given a page's width fits itself to it, as one in a document does; the viewport fits it instead, so the
         // surface gives it no width to keep to.
         var (_, diagram) = Shown(Fanned(12));
-        var laid = diagram.Shown.Laid;
+        var laid = diagram.LaidOut;
 
         Assert.IsFalse(laid.Root.SelfAndDescendants().Any(piece => piece.Kind == MermaidPiece.Reduced),
                        $"drawn at its own size, {laid.Size.Width} across, not set smaller to fit a page");
@@ -94,7 +94,7 @@ public class DiagramInAViewportTests
         // takes its lines as much as one fenced in a page.
         var lines = string.Concat(Enumerable.Range(0, 12).Select(at => $"  root --> c{at}[\"Child {at}\"]\n"));
         var (_, diagram) = Shown("graph LR\n{{Imports}}\n", surface => surface.DataSource = new ReflectionDataContext(new { Imports = lines }));
-        var laid = diagram.Shown.Laid;
+        var laid = diagram.LaidOut;
 
         Assert.AreEqual(13, laid.Root.SelfAndDescendants().Count(piece => piece.Kind == FlowchartPiece.Node), "the root and every child supplied");
         Assert.IsFalse(laid.Root.SelfAndDescendants().Any(piece => piece.Kind == MermaidPiece.Reduced), "at its own size");
@@ -105,7 +105,7 @@ public class DiagramInAViewportTests
     public void AndTheViewportScalesItToFit() => UiThread.Run(() =>
     {
         var (viewport, diagram) = Shown(Fanned(12));
-        var laid = diagram.Shown.Laid.Size;
+        var laid = diagram.LaidOut.Size;
         var (scale, _, _) = viewport.View;
 
         Assert.IsTrue(scale is > 0 and < 1, $"it is scaled down to fit, not shown at {scale:P0}");
@@ -144,7 +144,7 @@ public class DiagramInAViewportTests
     public void AndTheOverviewIsAPictureOfIt() => UiThread.Run(() =>
     {
         var (_, diagram) = Shown(Fanned(12));
-        var laid = diagram.Shown.Laid.Size;
+        var laid = diagram.LaidOut.Size;
 
         var picture = diagram.CapturePicture(new Size(168, 112));
 
@@ -176,7 +176,7 @@ public class DiagramInAViewportTests
         // What opening a module comes to: the reader asked about one part of the graph, not to see the whole of it
         // from further away. So the scale they were at is kept and the view moves the least that shows the part.
         var (viewport, diagram) = Shown(Fanned(12));
-        var laid = diagram.Shown.Laid.Size;
+        var laid = diagram.LaidOut.Size;
         var fitted = viewport.View.Scale;
 
         // Well off the bottom of what is on screen, as a graph that has just grown downward is.
@@ -196,7 +196,7 @@ public class DiagramInAViewportTests
     public void AndRevealingWhatIsAlreadyOnScreenMovesNothing() => UiThread.Run(() =>
     {
         var (viewport, diagram) = Shown(Fanned(12));
-        var laid = diagram.Shown.Laid.Size;
+        var laid = diagram.LaidOut.Size;
         var was = viewport.View;
 
         viewport.Reveal(new CanvasBounds(0, 0, laid.Width / 4, laid.Height / 4));

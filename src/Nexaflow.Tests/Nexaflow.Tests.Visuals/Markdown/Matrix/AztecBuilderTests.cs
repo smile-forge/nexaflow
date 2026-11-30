@@ -3,11 +3,10 @@ using System.Windows;
 using Nexaflow.Markdown.Matrix;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Layout.Matrix;
 using Nexaflow.Markdown.Matrix.Aztec;
 using Nexaflow.Markdown.Matrix.Aztec.Stages;
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
@@ -39,9 +38,8 @@ public class AztecBuilderTests
     [CoversNode("aztec-render")]
     public void AnAztecFenceIsDrawnByItsLanguageWithNowhereInItToWrite() => UiThread.Run(() =>
     {
-        var element = Alone.Drawn("aztec", "type: text\ntext: hello", WpfStyles.Dark);
+        var element = new ShownEngine("type: text\ntext: hello", "aztec");
 
-        element.Measure(new Size(600, double.PositiveInfinity));
         Assert.IsFalse(element.AcceptsCaret, "a symbol has nowhere in it to write");
     });
 

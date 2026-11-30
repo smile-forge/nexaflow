@@ -5,7 +5,7 @@ using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Code;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Engine.Code;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Engine;
@@ -137,7 +137,7 @@ public class SkippedReadingTests
 
         for (var page = 0; page < 600; page++)
         {
-            engine.OnScreen = new LayoutRect(0, page * 40000.0, 600, 800);
+            engine.View.OnScreen = new LayoutRect(0, page * 40000.0, 600, 800);
             engine.Relay();
         }
 
@@ -147,10 +147,10 @@ public class SkippedReadingTests
     private static ContentEngine Opened(string text)
     {
         var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        engine.Show(NoGrammar, WpfStyles.Dark);
-        engine.Start(text);
+        engine.EditedDocument = new EditedDocument(text);
+        engine.Show(new ShownAs(WpfStyles.Dark) { Language = NoGrammar });
         engine.Fit(600);
-        engine.OnScreen = new LayoutRect(0, 0, 600, 800);
+        engine.View.OnScreen = new LayoutRect(0, 0, 600, 800);
         for (var pass = 0; pass < 5; pass++) engine.Relay();
 
         return engine;

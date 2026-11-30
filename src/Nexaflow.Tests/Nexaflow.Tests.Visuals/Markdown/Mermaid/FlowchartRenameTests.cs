@@ -3,8 +3,7 @@ using System.Windows;
 
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Prose;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -43,11 +42,8 @@ public class FlowchartRenameTests
     /// </summary>
     private static string Typed(string markdown, string says, string text)
     {
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        var element = new MarkdownElement(markdown, WpfStyles.Dark, engine: engine) { IsReadOnly = false };
-
-        element.Measure(new Size(900, double.PositiveInfinity));
-        element.Arrange(new Rect(element.DesiredSize));
+        var element = new ShownEngine(markdown, room: 900);
+        var engine = element.Engine;
 
         var run = engine.Laid.Root.SelfAndDescendants()
                         .Where(piece => piece.Words?.Glyphs.Text == says)
@@ -55,7 +51,7 @@ public class FlowchartRenameTests
                         .OfType<ContentPart>()
                         .First();
 
-        var box = engine.Where(run);
+        var box = engine.Places.Where(run);
 
         engine.Input(new ContentPress(new LayoutPoint(box.Right - 0.5, box.Y + (box.Height / 2))));
         foreach (var letter in text) element.Type(letter);

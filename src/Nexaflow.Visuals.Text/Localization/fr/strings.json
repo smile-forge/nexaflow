@@ -101,7 +101,6 @@
   "Text.Requirement.DocRef": "Réf. doc",
   "Text.Smiles.NoMolecule": "Rien ici n'est une molécule : aucun atome n'y est écrit.",
   "Text.Latex.Undrawable": "Ceci a été lu, mais rien ici ne sait le dessiner.",
-  "Text.Latex.NotAFormula": "Ce n'est pas une formule.",
   "Text.Mermaid.NothingDrawn": "Rien de ce qui est écrit ici n'est dessiné par un {0} ; c'est donc affiché tel qu'écrit.",
   "Text.Mermaid.NothingDrawnUnnamed": "Rien de ce qui est écrit ici n'est dessiné par un diagramme ; c'est donc affiché tel qu'écrit.",
   "Text.Plot.Empty": "Un graphique vide. Il attend une ligne de valeurs par point — deux colonnes pour sa position — et des réglages écrits `clé: valeur` au-dessus.",

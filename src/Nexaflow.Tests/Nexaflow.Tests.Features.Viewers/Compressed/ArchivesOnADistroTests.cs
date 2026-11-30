@@ -10,7 +10,7 @@ using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.IO.Location.Wsl;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using NSubstitute;
 using Nexaflow.IO.Documents;
 using Nexaflow.Markdown.Engine;

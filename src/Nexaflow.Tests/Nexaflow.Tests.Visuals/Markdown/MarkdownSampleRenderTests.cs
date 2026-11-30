@@ -1,14 +1,13 @@
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using System.IO;
-using Nexaflow.Visuals.Text.Markdown.Latex;
+using Nexaflow.Markdown.Latex;
 using Nexaflow.Visuals.Text.Editing;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Prose;
-using Nexaflow.Visuals.Text.Markdown.Prose;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;

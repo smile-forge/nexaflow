@@ -2,11 +2,10 @@ using System.Linq;
 using Nexaflow.Markdown.Matrix;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Layout.Matrix;
 using Nexaflow.Markdown.Matrix.Pdf417;
 using Nexaflow.Markdown.Matrix.Pdf417.Stages;
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
 using System.Windows;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Layout;
@@ -38,9 +37,8 @@ public class Pdf417BuilderTests
     [CoversNode("pdf417-render")]
     public void APdf417FenceIsDrawnByItsLanguageWithNowhereInItToWrite() => UiThread.Run(() =>
     {
-        var element = Alone.Drawn("pdf417", "type: text\ntext: hello", WpfStyles.Dark);
+        var element = new ShownEngine("type: text\ntext: hello", "pdf417");
 
-        element.Measure(new Size(600, double.PositiveInfinity));
         Assert.IsFalse(element.AcceptsCaret, "a symbol has nowhere in it to write");
     });
 

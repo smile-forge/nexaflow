@@ -9,7 +9,7 @@ using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Radar;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.Radar;
 using Nexaflow.Markdown.Engine.Editing;
@@ -36,8 +36,8 @@ public class RadarEditingTests
     private const string Skills = "radar-beta\n  axis ui[\"UI\"], api\n  curve alice[\"Alice\"]{ ui: 3, api: 4 }\n  curve bob{2, 5}";
 
     /// <summary>The chart inside a document, fenced, with the editor handing its keys to it.</summary>
-    private static void InADocument(Action<NexaTextSurface, DocumentBlock> test, string diagram = Skills) =>
-        MarkdownEditorHarness.Run("Skills:\n\n```mermaid\n" + diagram + "\n```\n", editor =>
+    private static void InADocument(Action<ShownEngine, DocumentBlock> test, string diagram = Skills) =>
+        MarkdownEditorHarness.Engine("Skills:\n\n```mermaid\n" + diagram + "\n```\n", editor =>
         {
             var radar = MarkdownEditorHarness.Block(editor);
             Assert.IsNotNull(radar, "the diagram did not render as content");
@@ -56,13 +56,13 @@ public class RadarEditingTests
         radar.EndPointerSelect();
     }
 
-    private static void Press(NexaTextSurface editor, Key key)
+    private static void Press(ShownEngine editor, Key key)
     {
         MarkdownEditorHarness.RaiseKey(editor, key);
         MarkdownEditorHarness.Pump();
     }
 
-    private static void Write(NexaTextSurface editor, string text)
+    private static void Write(ShownEngine editor, string text)
     {
         MarkdownEditorHarness.RaiseTextInput(editor, text);
         MarkdownEditorHarness.Pump();

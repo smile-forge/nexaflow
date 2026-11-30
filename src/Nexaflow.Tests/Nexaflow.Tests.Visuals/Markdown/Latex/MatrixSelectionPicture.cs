@@ -8,10 +8,9 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Latex;
+using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Markdown.Latex;
 
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -92,9 +91,13 @@ public class MatrixSelectionPicture
         formula.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         formula.Arrange(new Rect(formula.DesiredSize));
 
-        formula.BeginPointerSelect(Middle(Cell(formula, from)));
-        formula.ExtendPointerSelect(Middle(Cell(formula, to)));
-        formula.EndPointerSelect();
+        // The drag is the engine's to take, on the same formula laid the same way; what it picked out is shown on the surface, which is
+        // what paints the wash.
+        var dragged = new ShownEngine(Latex, "latex", WpfStyles.Light with { TextSize = 26 }, room: double.PositiveInfinity);
+        dragged.BeginPointerSelect(Middle(Cell(dragged.Laid, from)));
+        dragged.ExtendPointerSelect(Middle(Cell(dragged.Laid, to)));
+        dragged.EndPointerSelect();
+        formula.Restore(formula.Current with { Caret = dragged.Caret, Selected = dragged.Current.Selected });
 
         // The selection asked for a repaint and nothing has painted: off a live window there is no render
         // pass, so the bitmap would show the drawing made during Arrange, with nothing selected.
@@ -106,8 +109,8 @@ public class MatrixSelectionPicture
         return shot;
     }
 
-    private static LayoutPiece Cell(ContentElement formula, string digit) =>
-        formula.Laid.Root.Leaves()
+    private static LayoutPiece Cell(Laid laid, string digit) =>
+        laid.Root.Leaves()
             .Single(n => n.Sits() is { Length: > 0 } at && Latex.Substring(at.Start, at.Length) == digit);
 
     private static Point Middle(LayoutPiece node) =>

@@ -9,7 +9,7 @@ using System.Windows.Controls;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Visuals.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
@@ -86,7 +86,7 @@ public class SourceHalfTests
         Halves(text, (_, source) =>
         {
             var from = source.ShownFrom;
-            var caret = source.Engine.State.Caret;
+            var caret = source.Current.Caret;
 
             source.ShowFound(places, 1);
             MarkdownEditorHarness.Pump();
@@ -94,12 +94,12 @@ public class SourceHalfTests
             CollectionAssert.AreEqual(places, source.Found.ToArray());
             Assert.AreEqual(1, source.At);
             Assert.AreEqual(from, source.ShownFrom, "washing what was found moved the page");
-            Assert.AreEqual(caret, source.Engine.State.Caret, "washing what was found moved the caret");
+            Assert.AreEqual(caret, source.Current.Caret, "washing what was found moved the caret");
 
             Assert.IsTrue(source.PickOut(places[1]));
             MarkdownEditorHarness.Pump();
 
-            var picked = source.Engine.State.Selection.Single();
+            var picked = source.Current.Selection.Single();
             Assert.AreEqual((places[1].Item1, places[1].Item1 + places[1].Item2), (picked.Start, picked.End), "the place is what is picked out");
             Assert.IsTrue(source.ShownFrom > from, "and it was brought onto the page");
         });
@@ -187,7 +187,7 @@ public class SourceHalfTests
 
     [TestMethod]
     public void TextShownAsAPage_IsReadFromItsTop() => UiThread.Run(() => Halves(Document, (_, source) =>
-        Assert.AreEqual(0, source.Engine.State.Caret, "a page of text is read from its top, not written at its end")));
+        Assert.AreEqual(0, source.Current.Caret, "a page of text is read from its top, not written at its end")));
 
     [TestMethod]
     [CoversNode("markdown-block-picture")]
@@ -195,9 +195,9 @@ public class SourceHalfTests
     {
         bool Offered(bool page)
         {
-            var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark) { WrapsLines = page };
-            engine.Show(ContentLanguages.AsTyped, Nexaflow.Visuals.Text.Painting.WpfStyles.Dark);
-            engine.Start("one\ntwo\n");
+            var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+            engine.EditedDocument = new EditedDocument("one\ntwo\n");
+            engine.Show(new ShownAs(WpfStyles.Dark) { Language = ContentLanguages.AsTyped, WrapsLines = page });
             engine.Fit(400);
 
             var box = engine.Where(engine.Blocked(1)!);

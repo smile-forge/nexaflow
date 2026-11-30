@@ -46,12 +46,6 @@ public sealed partial class ContentEngine
     /// <summary>Work taking turns, by what it takes turns with, the newest asked on top — held only while a piece of it is being done.</summary>
     private static readonly Dictionary<object, Stack<(Kept Key, Func<object?> Work)>> SlowTurns = [];
 
-    /// <summary>
-    /// Raised, on any thread, when slow work this engine asked for has landed. Whatever shows the content moves to its own thread and
-    /// lays again what waited on it (<see cref="RelayLanded"/>).
-    /// </summary>
-    internal event EventHandler? Reread;
-
     /// <summary>How many pieces of slow work this engine has asked for and has not yet been told the end of.</summary>
     private int _reading;
 
@@ -283,6 +277,6 @@ public sealed partial class ContentEngine
             while (LandedOrder.Count > SlowKept && LandedOrder.TryDequeue(out var oldest)) Landed.Remove(oldest);
         }
 
-        foreach (var engine in told ?? []) engine.Reread?.Invoke(engine, EventArgs.Empty);
+        foreach (var engine in told ?? []) engine.AtHome(engine.Relanded);
     }
 }

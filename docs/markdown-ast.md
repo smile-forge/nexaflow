@@ -19,7 +19,7 @@ STAGES      the language's stages     → AST      IAstStage actors, each handin
   │
 BUILD       the language's builder    → Laid     a layout tree, every piece saying what it was drawn from
   │
-PAINT       ContentElement            → pixels   painting what the engine says is shown; the pointer's pixels into the content's units
+PAINT       NexaTextSurface           → pixels   painting what the engine says is shown; the pointer's pixels into the content's units
 ```
 
 ## Ownership
@@ -584,7 +584,7 @@ and is asked at every point it crosses, the content laid out again only where th
 stays one (`EditKind.Dropping`, `ContentEngine.Brought`).
 
 **The rest is shared and comes with the element.** Shift chooses from where the choosing started and Ctrl adds or takes
-back what is pressed (`ContentElement.BeginPointerSelect`); up and down go to the nearest line with somewhere to stand,
+back what is pressed (`NexaTextSurface.BeginPointerSelect`); up and down go to the nearest line with somewhere to stand,
 at the place nearest the column (`LayoutQuery.StepVertical`); Ctrl+Left and Ctrl+Right go to the next start of a word, a run
 of punctuation or a line, and Ctrl+Backspace and Ctrl+Delete take that much out, each a step of its own (`ContentWordEdges`);
 Shift+Delete and Shift+Insert cut and paste; undo takes back a stretch of writing, each step the change it
@@ -598,8 +598,8 @@ markdown wraps what is picked out in its marks and code and plain text, which ha
 
 `NexaTextSurface` is the one control a page hosts, as many times as it shows content: it holds the bars that scroll the engine's
 view, the focus, and what a search turned up, and answers what the engine asks of a control — a copy to be put on the clipboard,
-what is on one, a picture of a block, a page. Inside it one element (`MarkdownElement`, a `ContentElement`) shows what its
-engine holds.
+what is on one, a picture of a block, a page. It makes its engine and keeps it: a page talks to the surface, never to an engine.
+Inside it a drawing child of its own, with nothing a page can reach, paints what the engine holds and hands it the pointer.
 
 **The view of the page is the engine's.** The engine decides what to read and lay from what is on screen, holds the reader still
 while what stands above them comes to its height, and brings a place onto the page — so where the view stands is its to keep too,

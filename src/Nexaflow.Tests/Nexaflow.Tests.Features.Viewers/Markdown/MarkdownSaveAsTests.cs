@@ -3,7 +3,7 @@ using Nexaflow.Features.Compressed.Handlers;
 using Nexaflow.Features.Markdown.ViewModels;
 using Nexaflow.IO.Common;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using NSubstitute;
 using System.IO;
 using System.IO.Compression;

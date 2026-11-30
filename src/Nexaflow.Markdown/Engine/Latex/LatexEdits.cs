@@ -20,6 +20,11 @@ namespace Nexaflow.Markdown.Engine.Latex;
 /// source nobody edited and could no longer tell where the caret was. A formula is one expression, so Enter adds no line: the
 /// line it was pressed on is the only one there is, and elsewhere Space and Enter write nothing.
 /// </para>
+/// <para>
+/// What is pasted into a formula is the formula it is meant to be (<see cref="LatexPaste.AsFormula"/>): whatever said "this is maths"
+/// where it was copied from — dollars, <c>\[ \]</c>, an equation environment, a code fence — comes off, and its lines fold into one,
+/// whichever way the paste arrived.
+/// </para>
 /// </summary>
 internal sealed class LatexEdits : IOnEdit, IOnMove
 {
@@ -30,6 +35,7 @@ internal sealed class LatexEdits : IOnEdit, IOnMove
     {
         EditKind.Typing when edit.Text.Length == 1 => Typing(edit.State, edit.Text[0]),
         EditKind.Settling => Settling(edit.State, edit.Text == "\n" ? " " : edit.Text),
+        EditKind.Pasting => ContentChange.Typed(edit.State, LatexPaste.AsFormula(edit.Text)) with { Raw = null },
         _ => null,
     };
 

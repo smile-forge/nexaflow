@@ -3,7 +3,7 @@ using Nexaflow.Core.Help;
 
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 
 namespace Nexaflow.Tests.Core.Unit;
 

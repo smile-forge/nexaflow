@@ -9,7 +9,7 @@ using Nexaflow.Markdown.EventModeling;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Visuals.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown.EventModeling;
@@ -27,8 +27,8 @@ public class EventModelingEditingTests
     private const string Model = "tf 01 ui CartUI\ntf 02 cmd AddItem\ntf 03 evt ItemAdded";
 
     /// <summary>The event model inside a document, fenced as itself, with the editor handing its keys to it.</summary>
-    private static void InADocument(Action<NexaTextSurface, DocumentBlock> test, string model = Model) =>
-        MarkdownEditorHarness.Run("Shopping:\n\n```eventmodeling\n" + model + "\n```\n", editor =>
+    private static void InADocument(Action<ShownEngine, DocumentBlock> test, string model = Model) =>
+        MarkdownEditorHarness.Engine("Shopping:\n\n```eventmodeling\n" + model + "\n```\n", editor =>
         {
             var block = MarkdownEditorHarness.Block(editor);
             Assert.IsNotNull(block, "the event model did not render as content");
@@ -148,13 +148,13 @@ public class EventModelingEditingTests
         Assert.IsTrue(model.HasCaret, $"a press on {name} takes the caret");
     }
 
-    private static void Write(NexaTextSurface editor, string text)
+    private static void Write(ShownEngine editor, string text)
     {
         MarkdownEditorHarness.RaiseTextInput(editor, text);
         MarkdownEditorHarness.Pump();
     }
 
-    private static void Press(NexaTextSurface editor, Key key)
+    private static void Press(ShownEngine editor, Key key)
     {
         MarkdownEditorHarness.RaiseKey(editor, key);
         MarkdownEditorHarness.Pump();
@@ -163,10 +163,10 @@ public class EventModelingEditingTests
     private static string Trouble(DocumentBlock model) => string.Join(" | ", model.Diagnostics.Select(diagnostic => diagnostic.Message));
 
     /// <summary>The ribbon a right-click inside <paramref name="frame"/>, clear of its words, opens.</summary>
-    private static DiagramRibbon Ribbon(NexaTextSurface editor, LayoutPiece frame)
+    private static DiagramRibbon Ribbon(ShownEngine editor, LayoutPiece frame)
     {
         var box = frame.Bounds.ToWpf();
-        var ribbon = editor.Shown.BuildRibbon(new Point(box.X + 3, box.Bottom - 3)) as DiagramRibbon;
+        var ribbon = editor.BuildRibbon(new Point(box.X + 3, box.Bottom - 3)) as DiagramRibbon;
         Assert.IsNotNull(ribbon, "a right-click opens the ribbon");
         return ribbon!;
     }

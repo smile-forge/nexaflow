@@ -4,8 +4,7 @@ using System.Windows;
 
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Prose;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -40,16 +39,7 @@ public class LongDocumentTests
         return text.ToString();
     }
 
-    private static ContentEngine LaidOut(string document)
-    {
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
-        var element = new MarkdownElement(document, WpfStyles.Dark, null, engine);
-
-        element.Measure(new Size(600, double.PositiveInfinity));
-        element.Arrange(new Rect(element.DesiredSize));
-
-        return engine;
-    }
+    private static ContentEngine LaidOut(string document) => ShownEngine.Page(document, room: 600).Engine;
 
     [TestMethod]
     public void EveryOffsetIsInTheBlockThatHoldsIt_AndTheOneAfterIsTheNextWritten() => UiThread.Run(() =>

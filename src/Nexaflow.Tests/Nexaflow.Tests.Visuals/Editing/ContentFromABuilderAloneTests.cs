@@ -1,14 +1,5 @@
-using System.Windows;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
-
 using Nexaflow.Tests.Visuals.Markdown;
-
-using Content = Nexaflow.Visuals.Text.Editing.ContentElement;
-using Nexaflow.Markdown.Layout;
-using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
-using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Visuals.Editing;
 
@@ -17,7 +8,7 @@ namespace Nexaflow.Tests.Visuals.Editing;
 ///
 /// <para>
 /// Neither a tune nor a barcode has an element, a caret, a selection or an edit model of its own any
-/// more; each is a <see cref="Content"/> handed a builder. So this asks the thing that claim rests on —
+/// more; each is content in its language handed a builder. So this asks the thing that claim rests on —
 /// that they take a caret, are typed into, and arrow along — of content assembled exactly as the
 /// document assembles it, rather than of a hand-built one.
 /// </para>
@@ -38,13 +29,13 @@ public class ContentFromABuilderAloneTests
     [CoversNode("abc-editing")]
     public void ATuneTakesACaretAndIsTypedInto() => UiThread.Run(() =>
     {
-        var tune = Laid(Alone.Drawn("abc", "X:1\nL:1/8\nK:C\nCDEF|\n", WpfStyles.Dark));
+        var tune = new ShownEngine("X:1\nL:1/8\nK:C\nCDEF|\n", "abc", room: 900);
 
         Assert.IsTrue(tune.AcceptsCaret, "the engraver named parts of the source, so there is somewhere to stand");
         Assert.IsTrue(tune.Laid.Places.Count > 0);
 
         tune.TakeCaret(0);
-        Assert.IsTrue(tune.Engine.HasCaret);
+        Assert.IsTrue(tune.HasCaret);
 
         var was = tune.Document.ToString();
         tune.Type('G');
@@ -57,7 +48,7 @@ public class ContentFromABuilderAloneTests
     public void ABarcodeTakesACaretAndIsTypedInto() => UiThread.Run(() =>
     {
         const string source = "format: CODE128\nvalue: HELLO123";
-        var barcode = Laid(Barcode(source));
+        var barcode = new ShownEngine(source, "barcode", room: 900);
 
         Assert.IsTrue(barcode.AcceptsCaret, "a CODE128 prints what was typed, so it can be typed into");
 
@@ -68,22 +59,14 @@ public class ContentFromABuilderAloneTests
         Assert.IsTrue(barcode.MoveCaret(forward: true));
     });
 
-    private static Content Barcode(string source) => Alone.Drawn("barcode", source, WpfStyles.Dark);
 
-    /// <summary>Measured and arranged, because a caret is a place on a page that has been laid out.</summary>
-    private static Content Laid(Content content)
-    {
-        content.Measure(new Size(900, double.PositiveInfinity));
-        content.Arrange(new Rect(new Point(0, 0), content.DesiredSize));
-        return content;
-    }
 
     [TestMethod]
     [CoversNode("barcode-editing")]
     public void ABarcodesEmptyValueIsAHoleTypedInto() => UiThread.Run(() =>
     {
         const string source = "format: CODE128\nvalue:";
-        var barcode = Laid(Barcode(source));
+        var barcode = new ShownEngine(source, "barcode", room: 900);
 
         Assert.IsTrue(barcode.AcceptsCaret, "the hole where the value goes is somewhere to stand");
 

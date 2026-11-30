@@ -5,8 +5,7 @@ using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -73,7 +72,7 @@ public class MermaidFigureWriter
         foreach (var (heading, _) in Figures)
         {
             var block = Drawn(Example(heading));
-            Assert.AreEqual(0, block.Diagnostics.Count, $"{heading}: {string.Join(" | ", block.Diagnostics.Select(d => d.Message))}");
+            Assert.AreEqual(0, block.LaidOut.Trouble.Count, $"{heading}: {string.Join(" | ", block.LaidOut.Trouble.Select(d => d.Message))}");
         }
     });
 
@@ -90,7 +89,7 @@ public class MermaidFigureWriter
             foreach (var (heading, file) in Figures)
             {
                 var encoder = new PngBitmapEncoder();
-                encoder.Frames.Add(BitmapFrame.Create(Drawn(Example(heading)).Picture()));
+                encoder.Frames.Add(BitmapFrame.Create(Drawn(Example(heading)).CapturePicture(new System.Windows.Size(double.MaxValue, double.MaxValue))!));
 
                 using var stream = File.Create(Path.Combine(folder, file));
                 encoder.Save(stream);
@@ -99,9 +98,9 @@ public class MermaidFigureWriter
     }
 
     /// <summary>A block drawn as the help page's own figures are: in the dark theme, laid out for the page's width.</summary>
-    private static ContentElement Drawn(string source)
+    private static NexaTextSurface Drawn(string source)
     {
-        var block = (ContentElement)Alone.Drawn("mermaid", source, WpfStyles.Dark);
+        var block = (NexaTextSurface)Alone.Drawn("mermaid", source, WpfStyles.Dark);
         block.Measure(new Size(720, double.PositiveInfinity));
         block.Arrange(new Rect(block.DesiredSize));
         return block;

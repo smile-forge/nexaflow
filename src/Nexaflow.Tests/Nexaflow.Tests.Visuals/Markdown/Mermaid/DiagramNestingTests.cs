@@ -1,12 +1,11 @@
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
@@ -30,9 +29,9 @@ public class DiagramNestingTests
     private const string Inner = "x^2 + y^2";
     private const string Src = "graph TD\n  a[\"```latex " + Inner + "\"] --> b[\"Next\"]\n";
 
-    private static ContentElement Drawn(string source)
+    private static NexaTextSurface Drawn(string source)
     {
-        var element = (ContentElement)Alone.Drawn("mermaid", source, WpfStyles.Dark);
+        var element = (NexaTextSurface)Alone.Drawn("mermaid", source, WpfStyles.Dark);
 
         element.Measure(new Size(900, 900));
         element.Arrange(new Rect(0, 0, 900, 900));
@@ -40,11 +39,11 @@ public class DiagramNestingTests
         return element;
     }
 
-    private static List<LayoutPiece> Pieces(ContentElement element, string kind) =>
-        [.. element.Laid.Root.SelfAndDescendants().Where(piece => piece.Kind == kind)];
+    private static List<LayoutPiece> Pieces(NexaTextSurface element, string kind) =>
+        [.. element.LaidOut.Root.SelfAndDescendants().Where(piece => piece.Kind == kind)];
 
-    private static List<string> Words(ContentElement element) =>
-        [.. element.Laid.Root.SelfAndDescendants()
+    private static List<string> Words(NexaTextSurface element) =>
+        [.. element.LaidOut.Root.SelfAndDescendants()
                    .Select(piece => piece.Words?.Glyphs.Text)
                    .OfType<string>()];
 
@@ -97,7 +96,7 @@ public class DiagramNestingTests
 
         Assert.IsTrue(from > 0, "the formula is written somewhere in the document");
 
-        var inside = surface.Shown.Laid.Root.SelfAndDescendants()
+        var inside = surface.LaidOut.Root.SelfAndDescendants()
             .Where(piece => piece.Kind == MermaidPiece.Nested)
             .SelectMany(piece => piece.SelfAndDescendants())
             .Where(piece => piece.Part is not null && piece.Sits() is { Length: > 0 })
@@ -136,7 +135,7 @@ public class DiagramNestingTests
         // and the branch never runs.
         const string document = "# Shapes\n\n```mermaid\n" + Src + "```\n";
 
-        var diagram = Settled(document).Shown.Laid.Root.SelfAndDescendants()
+        var diagram = Settled(document).LaidOut.Root.SelfAndDescendants()
             .First(piece => piece.Kind == MermaidPiece.Diagram);
 
         Assert.IsTrue(diagram.Bounds.Width < 400,

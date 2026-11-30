@@ -10,126 +10,37 @@ using Nexaflow.Markdown.Prose;
 namespace Nexaflow.Markdown.Engine;
 
 /// <summary>
-/// Finding a place in the content and going to it: a search, a line, a heading, a reference somebody saved — and where the page stands, as a
-/// place in the source both showings of one document can say.
+/// Going to a place in the content — a place found (<see cref="ContentFinder"/>), a line, a heading, a reference somebody saved — and where
+/// the page stands, as a place in the source both showings of one document can say. What a host asks of these is
+/// <see cref="ContentPlaces"/>.
 ///
 /// <para>
-/// <strong>Looking is done in the source and never in the drawing.</strong> The parser only ever copies, so the source is the one place the
-/// words are whole; the offsets come back out of it and the laid tree turns them into places on the page (<see cref="MarkdownFind"/>).
-/// Nothing in the tree is changed to mark what was found — the view's marks wash it at paint time — so stopping a search is a repaint; and
-/// what was looked for is asked again of the document each time it is laid again, so a search survives writing too (<see cref="Refound"/>).
-/// </para>
-/// <para>
 /// <strong>Going somewhere is the engine's; bringing it onto a screen is whatever holds the content's.</strong> Content that scrolls itself
-/// is moved here; content shown whole says which stretch its holder must bring onto its screen (<see cref="Bringing"/>), and these hand
-/// back the stretch where the holder brings it as it is.
+/// is moved here; content shown whole says which stretch its holder must bring onto its screen (<see cref="ContentChanged.Bring"/>), and
+/// these hand back the stretch where the holder brings it as it is.
 /// </para>
 /// </summary>
 public sealed partial class ContentEngine
 {
-    /// <summary>Everywhere the document says what was looked for, in the order a reader comes to them.</summary>
-    internal IReadOnlyList<(int Start, int Length)> Found => _finding?.Places ?? [];
+    /// <summary>Looking for something in the content, and going from one place it is to the next (<see cref="ContentFinder"/>).</summary>
+    public ContentFinder Find => _find ??= new ContentFinder(this);
 
-    /// <summary>Which of them is being looked at, or -1 for none.</summary>
-    internal int FoundAt => _finding?.At ?? -1;
+    private ContentFinder? _find;
 
-    /// <summary>
-    /// What was looked for and found, a place at a time — the shared search over a document held whole, washed over the view by its own
-    /// marks and gone to by bringing each place onto the page. Made the first time anything is looked for.
-    /// </summary>
-    private PlaceFind Finding => _finding ??= new PlaceFind(() => this.State.Document, () => this.Editor.Found, place => ShowPlace(place));
+    /// <summary>Going to a place in the content, and the blocks it is written in (<see cref="ContentPlaces"/>).</summary>
+    public ContentPlaces Places => _places ??= new ContentPlaces(this);
 
-    private PlaceFind? _finding;
+    private ContentPlaces? _places;
 
-    /// <summary>
-    /// Looks for <paramref name="term"/> and goes to the first place it is — both where it is written and where it is only drawn, which is
-    /// what a reader means by what the page says.
-    /// </summary>
-    internal int FindWord(string? term) => Finding.Find(() => ReadsAsDrawn
-        ? MarkdownFind.Drawn(DrawnWords, term)
-        : MarkdownFind.In(_laid, this.State.Document.ToString(), term));
-
-    /// <summary>
-    /// The same, for a question more complicated than a word — what a search box worked out — going to the first place at or after
-    /// <paramref name="from"/> in the source, and round to the first where none is. Content laid line by line — code, text — is searched a
-    /// line at a time, and after an edit only on the lines it touched (<see cref="ContentSearch"/>).
-    /// </summary>
-    internal int FindIn(Func<string, IReadOnlyList<(int Index, int Length)>>? occurrences, int from = 0) =>
-        Lined && occurrences is { } inLines
-            ? Finding.Find(new LineQuery(inLines), from)
-            : Finding.Find(() => ReadsAsDrawn
-                ? DrawnWords.Every(occurrences)
-                : MarkdownFind.In(_laid, this.State.Document.ToString(), occurrences), from);
-
-    /// <summary>
-    /// What was found, found again in the document as it now reads — written in here, written in somewhere else, taken back — with the one
-    /// being looked at kept to where its place went. Nothing is scrolled to or picked out: the reader is writing, not looking. Done before
-    /// anything is told the content was laid (<see cref="PreRender"/>), so whoever reads what was found then reads it as it is; and only where
-    /// the document is another version than the one searched, so laying out again to scroll costs nothing.
-    /// </summary>
-    private void Refound() => _finding?.Refind();
-
-    /// <summary>Narrows what is shown to the places named by their order in <see cref="Found"/>, and says how many are left.</summary>
-    internal int RestrictFound(IReadOnlySet<int> keep) => Finding.Restrict(keep);
-
-    /// <summary>
-    /// Shows <paramref name="places"/>, which a host found itself, with the one at <paramref name="at"/> the one being looked at — moving
-    /// nothing, since the host says when to go to one. They are carried through each edit, not found again: the host found them.
-    /// </summary>
-    internal void ShowFound(IReadOnlyList<(int Start, int Length)> places, int at) => Finding.Show(places, at);
-
-    /// <summary>The next place, coming back round to the first.</summary>
-    internal bool NextFound() => Finding.Next();
-
-    /// <summary>The one before, coming back round to the last.</summary>
-    internal bool PreviousFound() => Finding.Previous();
-
-    /// <summary>Steps to the next place (<paramref name="delta"/> of one or more) or the one before.</summary>
-    internal void StepFound(int delta) => Finding.Step(delta >= 0 ? +1 : -1);
-
-    /// <summary>Stops looking, which is a repaint and nothing else.</summary>
-    internal void StopFinding() => Finding.Clear();
-
-    /// <summary>
-    /// What a place found reads as, for a host listing them — the line it is on, tidied; and, for a page read as what it draws, what it
-    /// draws there, since its source is formatting nobody would recognise.
-    /// </summary>
-    internal string FoundPreview(int at)
-    {
-        if (at < 0 || at >= Found.Count) return string.Empty;
-
-        var (start, _) = Found[at];
-
-        if (ReadsAsDrawn) return DrawnWords.LineAt(start);
-        var document = this.State.Document;
-        var (from, length) = MarkdownFind.Line(document, MarkdownFind.LineAt(document, start));
-
-        return document.Slice(from, length).Trim();
-    }
-
-    /// <summary>
-    /// How far down the document each place found is, from nought at the top to one at the bottom — for a strip beside the scrollbar
-    /// marking where they are. Every place has its mark, since the reader is told how many were found and each of them is somewhere
-    /// (<see cref="Standing"/>).
-    /// </summary>
-    internal IReadOnlyList<double> FoundMarkPositions()
-    {
-        var height = _laid.Size.Height;
-        var found = Found;
-        if (height <= 0 || found.Count == 0) return [];
-
-        var positions = new double[found.Count];
-        for (var at = 0; at < found.Count; at++) positions[at] = Math.Clamp(Standing(found[at]) / height, 0, 1);
-
-        return positions;
-    }
+    /// <summary>What was found, found again in the document as it now reads (<see cref="ContentFinder.Refind"/>).</summary>
+    private void Refound() => _find?.Refind();
 
     /// <summary>
     /// How far down the page <paramref name="place"/> stands: where it is drawn; where it would come, in a long document not laid that far
     /// yet, going by what is laid; and where nothing on the page draws it — inside a section the reader folded — where what holds it is
     /// drawn, at the last place a caret can stand before it.
     /// </summary>
-    private double Standing((int Start, int Length) place)
+    internal double Standing((int Start, int Length) place)
     {
         if (_laid.Root.RangeRects(place.Start, place.Length) is { Count: > 0 } rects) return rects[0].Y;
         if (UnlaidTop(place.Start) is { } unlaid) return unlaid;
@@ -150,33 +61,27 @@ public sealed partial class ContentEngine
     // ── Going to a place ────────────────────────────────────────────────────
 
     /// <summary>
-    /// Raised for content shown whole, which has no view of its own: the stretch, in the content's own units, that whatever holds it is to
-    /// bring onto its screen as it is.
-    /// </summary>
-    internal event EventHandler<LayoutRect>? Bringing;
-
-    /// <summary>
     /// Brings <paramref name="shown"/> onto the page as a place gone to is brought: left where it stands where it is on the screen already,
     /// and otherwise stood half way down it, so what comes before and after it is there to read it by — or, taller than the screen, its top
-    /// at the top. Content that scrolls itself has its view moved here; content shown whole asks whatever holds it (<see cref="Bringing"/>).
+    /// at the top. Content that scrolls itself has its view moved here; content shown whole asks whatever holds it (<see cref="ContentChanged.Bring"/>).
     /// </summary>
     internal void BringOnto(LayoutRect shown)
     {
-        if (Scrolls)
+        if (View.Scrolls)
         {
-            BringToView(shown);
+            View.BringToView(shown);
             return;
         }
 
         var box = shown;
 
-        if (OnScreen is { } screen)
+        if (View.OnScreen is { } screen)
         {
             if (screen.Contains(box)) return;
             if (box.Height < screen.Height) box = new LayoutRect(box.X, box.Y + (box.Height / 2) - (screen.Height / 2), box.Width, screen.Height);
         }
 
-        Bringing?.Invoke(this, box);
+        Tell(new ContentChanges(ContentChanged.Bring) { Bring = box });
     }
 
     /// <summary>
@@ -289,7 +194,7 @@ public sealed partial class ContentEngine
     /// </summary>
     internal ContentPath ReferenceAt(LayoutSize seen)
     {
-        var middle = new LayoutPoint(ViewOrigin.X + (seen.Width / 2), ViewOrigin.Y + (seen.Height / 2));
+        var middle = new LayoutPoint(View.Origin.X + (seen.Width / 2), View.Origin.Y + (seen.Height / 2));
 
         return _laid.Root.PieceAt(middle).Part.TreePart() is { } part ? PathTo(part.Start) : ContentPath.Nowhere;
     }
@@ -300,7 +205,7 @@ public sealed partial class ContentEngine
     /// Where the page stands: the character of the source that the first thing it has not scrolled past was drawn from. A page showing one
     /// document twice keeps its halves together by this, since a place in the source is the one thing both of them can say.
     /// </summary>
-    internal int ShownFrom => _laid.Root.StopBelow(ViewOrigin.Y);
+    internal int ShownFrom => _laid.Root.StopBelow(View.Origin.Y);
 
     /// <summary>
     /// Puts the character at <paramref name="offset"/> at the top of the page, which is what <see cref="ShownFrom"/> then reads back — and
@@ -339,7 +244,7 @@ public sealed partial class ContentEngine
         var at = root.CaretRect(stops[low]);
         if (at.IsEmpty) return null;
 
-        if (Scrolls) TopAt(at.Y);
+        if (View.Scrolls) View.TopAt(at.Y);
 
         return at;
     }
@@ -357,14 +262,14 @@ public sealed partial class ContentEngine
         switch (place)
         {
             case ShownPlace.Top:
-                return StandFrom(document.OffsetOf(at)) is { } top && !Scrolls ? top : null;
+                return StandFrom(document.OffsetOf(at)) is { } top && !View.Scrolls ? top : null;
 
             // At the top, and then up half a page: the line stands half way down.
             case ShownPlace.Centre:
                 if (StandFrom(document.OffsetOf(at)) is not { } centre) return null;
-                if (!Scrolls) return centre;
+                if (!View.Scrolls) return centre;
 
-                ScrollBy(-(pageHeight / 2));
+                View.ScrollBy(-(pageHeight / 2));
                 return null;
 
             default:
@@ -410,5 +315,5 @@ public sealed partial class ContentEngine
     /// Whether the code shown is too long to be coloured, folded and read as code at the pace of typing, and is shown as written instead — for
     /// a host to say so where the reader would otherwise wonder where its colours went.
     /// </summary>
-    internal bool ColoursWithheld => Lined && Language(_named).Syntax is not null && this.State.Document.Length > Code.CodeSyntax.ColoursUpTo;
+    public bool ColoursWithheld => Lined && Language(_named).Syntax is not null && this.State.Document.Length > Code.CodeSyntax.ColoursUpTo;
 }

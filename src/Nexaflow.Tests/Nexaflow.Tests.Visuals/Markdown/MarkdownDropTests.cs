@@ -7,7 +7,7 @@ using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -44,8 +44,8 @@ public class MarkdownDropTests
         var sentence = Doc.IndexOf("Some words about", StringComparison.Ordinal);
 
         StringAssert.Contains(MarkdownEditorHarness.Showing(editor), "opera", "written in, not dropped on the floor");
-        Assert.IsTrue(editor.Shown.Caret > sentence && editor.Shown.Caret <= sentence + "Some words about chrome.opera".Length,
-                      $"in the sentence it was let go in, which left the caret at {editor.Shown.Caret}");
+        Assert.IsTrue(editor.Caret > sentence && editor.Caret <= sentence + "Some words about chrome.opera".Length,
+                      $"in the sentence it was let go in, which left the caret at {editor.Caret}");
     }));
 
     [TestMethod]
@@ -93,11 +93,11 @@ public class MarkdownDropTests
     private static Point Over(NexaTextSurface editor, string word)
     {
         var at = Doc.IndexOf(word, StringComparison.Ordinal);
-        var piece = editor.Shown.Laid.Root.SelfAndDescendants()
+        var piece = editor.LaidOut.Root.SelfAndDescendants()
             .First(one => one.IsLeaf && one.Sits().Start <= at && one.Sits().Start + one.Sits().Length > at);
 
         var box = piece.Bounds;
 
-        return editor.Shown.TranslatePoint(new Point(box.Left + (box.Width / 2), box.Top + (box.Height / 2)), editor);
+        return editor.TranslatePoint(new Point(box.Left + (box.Width / 2), box.Top + (box.Height / 2)), editor);
     }
 }

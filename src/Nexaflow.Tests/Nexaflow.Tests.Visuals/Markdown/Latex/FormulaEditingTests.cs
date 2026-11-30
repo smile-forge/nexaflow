@@ -6,7 +6,7 @@ using System.Windows.Input;
 
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -243,7 +243,7 @@ public class FormulaEditingTests
     public void APaletteKeyTakesWhatIsSelectedInsteadOfReplacingIt() => InFormula("3+7", (editor, formula) =>
     {
         formula.Select(formula.Origin, 3);
-        editor.Shown.Insert(@"\frac{}{}", caretBack: 3);
+        editor.Insert(@"\frac{}{}", caretBack: 3);
 
         Assert.AreEqual(@"\frac{3+7}{}", formula.Latex, "what was picked out went into the slot the key would have typed into");
     });
@@ -276,10 +276,9 @@ public class FormulaEditingTests
     // ── Harness ─────────────────────────────────────────────────────────────
 
     /// <summary>Runs <paramref name="test"/> against a surface holding <paramref name="latex"/> as its one formula.</summary>
-    private static void InFormula(string latex, Action<NexaTextSurface, DocumentBlock> test) =>
-        UiThread.Run(() => MarkdownEditorHarness.Run(latex,
-                                                     editor => test(editor, MarkdownEditorHarness.Block(editor)),
-                                                     editor => editor.WrittenIn = "latex"));
+    private static void InFormula(string latex, Action<ShownEngine, DocumentBlock> test) =>
+        UiThread.Run(() => MarkdownEditorHarness.Engine(latex,
+                                                     editor => test(editor, MarkdownEditorHarness.Block(editor)), language: "latex"));
 
     /// <summary>The caret <paramref name="at"/> characters into the formula's LaTeX.</summary>
     private static void At(DocumentBlock formula, int at) => formula.TakeCaret(formula.Origin + at);
@@ -287,7 +286,7 @@ public class FormulaEditingTests
     /// <summary>Where the caret is, counted in the formula's LaTeX.</summary>
     private static int Caret(DocumentBlock formula) => formula.Caret - formula.Origin;
 
-    private static void Back(NexaTextSurface editor) => MarkdownEditorHarness.RaiseKey(editor, Key.Back);
+    private static void Back(ShownEngine editor) => MarkdownEditorHarness.RaiseKey(editor, Key.Back);
 
     /// <summary>The one leaf that sits <paramref name="at"/> characters into the formula's LaTeX.</summary>
     private static LayoutPiece Leaf(DocumentBlock formula, int at) =>

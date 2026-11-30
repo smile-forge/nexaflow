@@ -1,7 +1,7 @@
 using System.Linq;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown.Latex;
+using Nexaflow.Markdown.Latex;
 
 using Point = System.Windows.Point;
 using Nexaflow.Markdown.Layout;

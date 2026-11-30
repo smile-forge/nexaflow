@@ -65,23 +65,18 @@ public sealed partial class ContentEngine
     /// <summary>What answers what the pieces of the content mean by a gesture — the host — or null where nothing does.</summary>
     private ILayoutActions? _answers;
 
-    /// <summary>Takes what answers a gesture on the content's behalf, from whatever holds this engine.</summary>
-    internal void Answers(ILayoutActions? actions) => _answers = actions;
-
     /// <summary>Whether the host answered the gesture, which is the end of it.</summary>
     internal bool Answered(LayoutAct act) => _answers?.Invoke(act) == true;
 
     /// <summary>What the host offers where a gesture landed, beside what the content itself offers.</summary>
     internal IReadOnlyList<LayoutIntent> Hosted(LayoutAct act) => _answers?.Menu(act) ?? [];
 
-    /// <summary>Raised to bring a stretch of the laid content into view — the heading a link into the content goes to.</summary>
-    internal event EventHandler<LayoutRect>? Revealing;
-
     /// <summary>Brings <paramref name="at"/> onto the page: whatever shows the content scrolls to it, and the page is not held still meanwhile.</summary>
     private void Reveal(LayoutRect at)
     {
-        ScreenMoving = true;
-        Revealing?.Invoke(this, at);
+        View.Moving = true;
+        Tell(new ContentChanges(ContentChanged.Revealed) { Bring = at });
+        BringOnto(at);
     }
 
     /// <summary>The content as it would read if what is being carried were let go where it is now, with what is carried, or null.</summary>
@@ -114,8 +109,9 @@ public sealed partial class ContentEngine
             return true;
 
             case ContentHover hover:
-            Hover(hover.At);
-            return true;
+                Hover(hover.At);
+                PointerOver(hover.At);
+                return true;
 
             case ContentSlide slide:
                 return Slide(slide.At, slide.By);
@@ -123,6 +119,47 @@ public sealed partial class ContentEngine
             default:
                 return false;
         }
+    }
+
+    /// <summary>What the pointer over the content shows now (<see cref="ContentChanged.Pointer"/>).</summary>
+    public ContentPointer Pointer => _pointerShows;
+
+    private ContentPointer _pointerShows = new(PointerShape.Arrow, null);
+
+    /// <summary>Whether the pointer is on the buttons in the corner of the block it is over, which are drawn faint until it is.</summary>
+    internal bool PointerOnCorner { get; private set; }
+
+    /// <summary>
+    /// The pointer at <paramref name="at"/>, or off the content where that is null: asked once of what is there, and told only where it comes to
+    /// something else — another shape or another tip (<see cref="ContentChanged.Pointer"/>), or onto or off the corner's buttons, which is drawn
+    /// again — so a pointer moving over the one piece costs nothing told and nothing painted.
+    /// </summary>
+    private void PointerOver(LayoutPoint? at)
+    {
+        var (shows, onCorner) = at is { } where ? (PointerAt(where), OnCorner(where)) : (new ContentPointer(PointerShape.Arrow, null), false);
+
+        if (onCorner != PointerOnCorner)
+        {
+            PointerOnCorner = onCorner;
+            Tell(ContentChanged.Drawn);
+        }
+
+        if (shows == _pointerShows) return;
+
+        _pointerShows = shows;
+        Tell(new ContentChanges(ContentChanged.Pointer) { Pointer = shows });
+    }
+
+    /// <summary>
+    /// What the pointer at <paramref name="at"/> shows: a hand over a piece that answers to a press, saying what it leads to; otherwise what is
+    /// there says (<see cref="PointedAt"/>).
+    /// </summary>
+    private ContentPointer PointerAt(LayoutPoint at)
+    {
+        if (Offered(at, LayoutGesture.Click) is { } act) return new ContentPointer(PointerShape.Hand, act.Intent.Tip ?? act.Intent.Target);
+
+        var (shape, tip) = PointedAt(at);
+        return new ContentPointer(shape, tip);
     }
 
     // ── A press ─────────────────────────────────────────────────────────────
@@ -388,7 +425,7 @@ public sealed partial class ContentEngine
             if (!BuildPreview() && _carry is not null) return;
 
             Prerendered();
-            Changed?.Invoke(this, true);
+            Tell(ContentChanged.Drawn | ContentChanged.Typed);
             return;
         }
 

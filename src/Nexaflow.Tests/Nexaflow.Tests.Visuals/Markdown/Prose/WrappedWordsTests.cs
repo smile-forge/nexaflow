@@ -10,8 +10,7 @@ using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Prose;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Visuals.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Prose;
@@ -105,26 +104,17 @@ public class WrappedWordsTests
         Assert.IsNull(new SourceSpan(0, 3).TreePart(), "nor is a stretch no part names");
     }
 
-    private static MarkdownElement Element(string source)
-    {
-        var element = new MarkdownElement(source, WpfStyles.Dark);
-
-        element.Measure(new Size(360, double.PositiveInfinity));
-        element.Arrange(new Rect(0, 0, 360, element.DesiredSize.Height));
-        element.UpdateLayout();
-
-        return element;
-    }
+    private static ShownEngine Element(string source) => new(source, room: 360);
 
     /// <summary>Every piece drawing words as they were written, in the order they are read.</summary>
-    private static List<LayoutPiece> Lines(MarkdownElement element) =>
+    private static List<LayoutPiece> Lines(ShownEngine element) =>
         [.. element.Laid.Root.SelfAndDescendants().Where(piece => piece.Words is { Maps: true })];
 
     private static Point Along(LayoutPiece piece, double fraction) =>
         new(piece.Bounds.X + (piece.Bounds.Width * fraction), piece.Bounds.Y + (piece.Bounds.Height / 2));
 
     /// <summary>A press, a drag and a release.</summary>
-    private static void Sweep(MarkdownElement element, Point from, Point to)
+    private static void Sweep(ShownEngine element, Point from, Point to)
     {
         element.BeginPointerSelect(from);
         element.ExtendPointerSelect(new Point((from.X + to.X) / 2, (from.Y + to.Y) / 2));

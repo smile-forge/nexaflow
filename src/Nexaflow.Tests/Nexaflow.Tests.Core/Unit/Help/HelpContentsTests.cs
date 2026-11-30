@@ -5,13 +5,13 @@ using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Prose;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
+using System.Windows.Threading;
 
 namespace Nexaflow.Tests.Core.Unit;
 
@@ -77,7 +77,7 @@ public class HelpContentsTests
     public void EveryLinkItAdds_LandsOnARenderedHeading() => UiThread.Run(() =>
     {
         var result = HelpContents.AddTopics(Page);
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark, new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
         var laid = engine.Lay(null, EditState.For(result), WpfStyles.Dark, 600, readOnly: true);
 
         foreach (Match link in Regex.Matches(result, @"\]\(#([^)]+)\)"))

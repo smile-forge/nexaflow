@@ -4,8 +4,7 @@ using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Prose;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -129,7 +128,7 @@ public class MarkdownDocumentTests
     {
         var told = 0;
 
-        Pressed("- [ ] to do\n", box: 0, before: element => element.SourceChanged += (_, _) => told++);
+        Pressed("- [ ] to do\n", box: 0, before: element => element.Engine.SourceChanged += (_, _) => told++);
 
         Assert.AreEqual(1, told, "whoever follows the document hears of it, as of any other edit");
     });
@@ -142,10 +141,9 @@ public class MarkdownDocumentTests
         var element = Laid("*[HTML]: HyperText Markup Language\n\nHTML is a thing\n");
         var word = element.Laid.Root.SelfAndDescendants().First(piece => piece.Words?.Glyphs.Text == "HTML");
 
-        element.PointerCursor(Middle(word));
+        element.PointerAt(Middle(word));
 
         Assert.AreEqual("HyperText Markup Language", element.Saying);
-        Assert.IsNull(element.ToolTip, "said by the element's own tip, which WPF would never look for on a property that changes mid-hover");
     });
 
     [TestMethod]
@@ -155,8 +153,8 @@ public class MarkdownDocumentTests
         var abbreviation = element.Laid.Root.SelfAndDescendants().First(piece => piece.Words?.Glyphs.Text == "HTML");
         var plain = element.Laid.Root.SelfAndDescendants().First(piece => piece.Words?.Glyphs.Text.Contains("is a thing") == true);
 
-        element.PointerCursor(Middle(abbreviation));
-        element.PointerCursor(Middle(plain));
+        element.PointerAt(Middle(abbreviation));
+        element.PointerAt(Middle(plain));
 
         Assert.IsNull(element.Saying, "moving off the word takes what it said away");
     });
@@ -170,9 +168,9 @@ public class MarkdownDocumentTests
         {
             var piece = element.Laid.Root.SelfAndDescendants().First(one => one.Words?.Glyphs.Text == words);
 
-            Assert.AreEqual(System.Windows.Input.Cursors.IBeam, element.PointerCursor(Middle(piece)), $"over '{words}'");
-            Assert.AreEqual(System.Windows.Input.Cursors.Arrow,
-                            element.PointerCursor(new System.Windows.Point(piece.Bounds.Right + 80, piece.Bounds.Y + (piece.Bounds.Height / 2))),
+            Assert.AreEqual(PointerShape.Text, element.PointerAt(Middle(piece)), $"over '{words}'");
+            Assert.AreEqual(PointerShape.Arrow,
+                            element.PointerAt(new System.Windows.Point(piece.Bounds.Right + 80, piece.Bounds.Y + (piece.Bounds.Height / 2))),
                             $"on the blank page beside '{words}'");
         }
     });
@@ -187,23 +185,15 @@ public class MarkdownDocumentTests
         Assert.IsFalse(element.Laid.Root.CaretRect(element.Caret).IsEmpty);
     });
 
-    private static MarkdownElement Laid(string source)
-    {
-        var element = new MarkdownElement(source, WpfStyles.Dark);
-        element.Measure(new System.Windows.Size(480, 2000));
-        element.Arrange(new System.Windows.Rect(0, 0, 480, 2000));
-        return element;
-    }
+    private static ShownEngine Laid(string source) => new(source, room: 480);
 
     private static System.Windows.Point Middle(LayoutPiece piece) =>
         new(piece.Bounds.X + (piece.Bounds.Width / 2), piece.Bounds.Y + (piece.Bounds.Height / 2));
 
     /// <summary>A document laid out, and its <paramref name="box"/>th task box pressed as a reader presses it.</summary>
-    private static MarkdownElement Pressed(string source, int box, bool readOnly = false, System.Action<MarkdownElement>? before = null)
+    private static ShownEngine Pressed(string source, int box, bool readOnly = false, System.Action<ShownEngine>? before = null)
     {
-        var element = new MarkdownElement(source, WpfStyles.Dark) { IsReadOnly = readOnly };
-        element.Measure(new System.Windows.Size(480, 2000));
-        element.Arrange(new System.Windows.Rect(0, 0, 480, 2000));
+        var element = new ShownEngine(source, readOnly: readOnly, room: 480);
         before?.Invoke(element);
 
         var tick = element.Laid.Root.SelfAndDescendants().Where(piece => piece.Kind == LayoutPieces.Tick).ElementAt(box);

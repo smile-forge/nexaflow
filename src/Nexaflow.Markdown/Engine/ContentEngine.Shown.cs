@@ -245,4 +245,4 @@ public sealed partial class ContentEngine
 }
 
 /// <summary>A wave to draw under what could not be read: how bad it is, and the runs on the page it is drawn under.</summary>
-internal readonly record struct ShownWave(LayoutSeverity Severity, IReadOnlyList<LayoutRect> Runs);
+public readonly record struct ShownWave(LayoutSeverity Severity, IReadOnlyList<LayoutRect> Runs);

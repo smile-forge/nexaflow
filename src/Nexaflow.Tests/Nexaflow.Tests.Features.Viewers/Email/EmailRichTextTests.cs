@@ -6,7 +6,7 @@ using Nexaflow.Features.Email.ViewModels;
 using Nexaflow.Markdown.Rtf;
 using Nexaflow.Search;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using NSubstitute;
 using Nexaflow.Markdown.Engine;
 

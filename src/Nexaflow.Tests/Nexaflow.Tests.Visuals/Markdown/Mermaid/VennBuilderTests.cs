@@ -4,9 +4,8 @@ using System.Windows.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
 using Nexaflow.Markdown.Layout.Mermaid.Venn;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Venn;
@@ -237,11 +236,11 @@ public class VennBuilderTests : MermaidBuilderContract
     [TestMethod]
     public void ItDispatchesThroughTheDiagramRenderer() => UiThread.Run(() =>
     {
-        var content = (ContentElement)Alone.Drawn("mermaid", Sized, WpfStyles.Dark);
+        var content = (NexaTextSurface)Alone.Drawn("mermaid", Sized, WpfStyles.Dark);
 
         content.Measure(new Size(700, double.PositiveInfinity));
         Assert.IsTrue(content.DesiredSize.Width > 0 && content.DesiredSize.Height > 0);
-        Assert.AreEqual(0, content.Diagnostics.Count);
+        Assert.AreEqual(0, content.LaidOut.Trouble.Count);
         Assert.IsFalse(content.IsReadOnly, "its labels are written in");
     });
 

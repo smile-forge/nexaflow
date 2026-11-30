@@ -2,11 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Media;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Tests.Features.Fixtures;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown.Music.Abc;
 using Nexaflow.Markdown.Engine.Music;
 using Nexaflow.Markdown.Engine.Languages;
 using Nexaflow.Markdown.Editing;
@@ -103,12 +102,14 @@ public class AbcDragTests
 
         const string One = "X:1\nL:1/8\nK:G\n{g}A {/g}B {^d}c {gAG}d |\n";
 
-        var element = Alone.Engraved(MusicDialect.Abc, One, WpfStyles.Light, zoom: 4.0);
-        element.Measure(new System.Windows.Size(1600, double.PositiveInfinity));
+        // Four times the pixels of the screen, so a grace's stroke can be looked at: the same score, drawn at a finer density.
+        const int Finer = 4;
+        var element = Alone.Engraved(MusicDialect.Abc, One, WpfStyles.Light);
+        element.Measure(new System.Windows.Size(400, double.PositiveInfinity));
         element.Arrange(new System.Windows.Rect(new System.Windows.Point(0, 0), element.DesiredSize));
 
         var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(
-            (int)element.DesiredSize.Width, (int)element.DesiredSize.Height, 96, 96, PixelFormats.Pbgra32);
+            (int)element.DesiredSize.Width * Finer, (int)element.DesiredSize.Height * Finer, 96 * Finer, 96 * Finer, PixelFormats.Pbgra32);
         bitmap.Render(element);
 
         var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
@@ -133,7 +134,7 @@ public class AbcDragTests
                         "the block is the page: it takes the whole width and puts the margins inside");
 
     // Where the ink is: every staff line runs the whole width of the music.
-        var music = score.Laid.Root.Leaves().Select(piece => piece.Bounds).Where(box => !box.IsEmpty).Aggregate(LayoutRect.Union);
+        var music = score.LaidOut.Root.Leaves().Select(piece => piece.Bounds).Where(box => !box.IsEmpty).Aggregate(LayoutRect.Union);
         var wanted = Given * 0.8;   // four fifths of the page, which a score keeps to
 
         Assert.IsTrue(music.Width > wanted * 0.9,

@@ -7,8 +7,7 @@ using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine.Music.Abc;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Music.Abc;
+using Nexaflow.Visuals.Text.Surface;
 
 
 namespace Nexaflow.Tests.Visuals.Markdown;
@@ -39,7 +38,7 @@ public class SingleBlockEditorTests
 
     [TestMethod]
     public void ATuneIsRenderedAsMusicWithoutTheFenceBeingInTheText() => UiThread.Run(() =>
-        MarkdownEditorHarness.Run(Tune, editor =>
+        MarkdownEditorHarness.Engine(Tune, editor =>
         {
             // Engraved, so the fence went on…
             Assert.AreEqual(1, MarkdownEditorHarness.Blocks(editor).Count, "the block did not render as music");
@@ -47,18 +46,17 @@ public class SingleBlockEditorTests
             // …and came off again, so what the host holds is the tune and nothing else.
             Assert.AreEqual(Tune, editor.Document.ToString());
             Assert.IsFalse(editor.Document.ToString().Contains("```"), $"a fence leaked into the text: {editor.Document.ToString()}");
-        },
-        e => e.WrittenIn = "abc"));
+        }, language: "abc"));
 
     [TestMethod]
     public void AndTheLanguageIsWhatDecidesTheFence() => UiThread.Run(() =>
     {
         // The same text, told it is two different things. With a language it engraves; without one it is a
         // markdown document, and four lines of ABC are four lines of prose.
-        MarkdownEditorHarness.Run(Tune, editor =>
-            Assert.AreEqual(1, MarkdownEditorHarness.Blocks(editor).Count), e => e.WrittenIn = "abc");
+        MarkdownEditorHarness.Engine(Tune, editor =>
+            Assert.AreEqual(1, MarkdownEditorHarness.Blocks(editor).Count), language: "abc");
 
-        MarkdownEditorHarness.Run(Tune, editor =>
+        MarkdownEditorHarness.Engine(Tune, editor =>
         {
             Assert.AreEqual(0, MarkdownEditorHarness.Blocks(editor).Count, "with no language it should not have engraved anything");
             Assert.AreEqual(Tune, editor.Document.ToString(), "and the text is untouched either way");

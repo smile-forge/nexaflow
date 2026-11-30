@@ -52,10 +52,9 @@ public static class LayoutExport
     public static ExportDocument Exported(string markdown, ExportOccasion occasion, ILayoutMedium medium)
     {
         // A document written out shows every line it holds: nothing it is written to slides.
-        var engine = new ContentEngine(medium, occasion.Style) { Slides = false };
-        var laid = engine.Lay(null, EditState.For(markdown), occasion.Style, occasion.Width, readOnly: true);
+        var (laid, nameOf) = OffScreen.LayNamed(medium, occasion.Style, markdown, occasion.Width);
 
-        return laid.Root.Part is ContentPart document ? new Walk(laid, engine.NameOf, occasion, medium).Document(document) : new ExportDocument([]);
+        return laid.Root.Part is ContentPart document ? new Walk(laid, nameOf, occasion, medium).Document(document) : new ExportDocument([]);
     }
 
     /// <summary>

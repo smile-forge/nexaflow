@@ -4,8 +4,7 @@ using System.Windows;
 
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Prose;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -91,17 +90,9 @@ public class MarkdownElementTests
 
     // ── Reading the answers ─────────────────────────────────────────────────
 
-    private static MarkdownElement Element(bool readOnly = false)
-    {
-        var element = new MarkdownElement(Source, WpfStyles.Dark) { IsReadOnly = readOnly };
+    private static ShownEngine Element(bool readOnly = false) => new(Source, readOnly: readOnly, room: 400);
 
-        element.Measure(new Size(400, double.PositiveInfinity));
-        element.Arrange(new Rect(0, 0, 400, element.DesiredSize.Height));
-
-        return element;
-    }
-
-    private static List<LayoutPiece> Ticks(MarkdownElement element) =>
+    private static List<LayoutPiece> Ticks(ShownEngine element) =>
         [.. element.Laid.Root.SelfAndDescendants().Where(piece => piece.Kind == LayoutPieces.Tick)];
 
     private static Point Middle(LayoutPiece piece) =>

@@ -3,7 +3,7 @@ using Nexaflow.Features.Markdown.ViewModels;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Visuals.Common.Viewing;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using System.Windows.Controls;
 
 namespace Nexaflow.Features.Markdown.Views;

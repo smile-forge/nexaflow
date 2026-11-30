@@ -7,8 +7,7 @@ using System.Windows.Threading;
 
 using Nexaflow.Markdown.Binding;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -36,43 +35,33 @@ public class BoundContentTests
         public string Two { get; set; } = "b --> c[\"Gamma\"]\nc --> d[\"Delta\"]\n";
     }
 
-    private static ContentElement Drawn(string source, IDataContext? data)
-    {
-        var element = Alone.Drawn("mermaid", source, WpfStyles.Dark, new ContentInputs(Data: data));
+    private static ShownEngine Drawn(string source, IDataContext? data) => new(source, "mermaid", data: data, room: 900);
 
-        element.Measure(new Size(900, 900));
-        element.Arrange(new Rect(0, 0, 900, 900));
-        element.UpdateLayout();
-        return element;
-    }
-
-    private static List<string> Words(ContentElement element) =>
+    private static List<string> Words(ShownEngine element) =>
         [.. element.Laid.Root.SelfAndDescendants().Select(piece => piece.Words?.Glyphs.Text).OfType<string>()];
 
     /// <summary>The middle of the run of words saying <paramref name="says"/>.</summary>
-    private static Point Middle(ContentElement element, string says)
+    private static Point Middle(ShownEngine element, string says)
     {
         var (_, where) = element.Laid.Tree.Root.Placed().First(at => at.Piece.Words?.Glyphs.Text == says);
         return new Point(where.X + (where.Width / 2), where.Y + (where.Height / 2));
     }
 
     /// <summary>What is picked out after <paramref name="act"/>, as the element tells whoever follows it.</summary>
-    private static IReadOnlyList<ContentPick> Picked(ContentElement element, Action act)
+    private static IReadOnlyList<ContentPick> Picked(ShownEngine element, Action act)
     {
-        IReadOnlyList<ContentPick> picked = [];
-        element.SelectionChanged += (_, change) => picked = change.Picked;
+        var before = element.Selected.Count;
 
         act();
-        return picked;
+        return element.Selected.Count > before ? element.Selected[^1].Picked : [];
     }
 
     private const string Grown = "graph TD\n  a[\"Alpha\"] --> b[\"Beta\"]\n  {{More}}\n";
 
     /// <summary>Lets whatever was handed to the element's dispatcher happen.</summary>
-    private static void Settle(ContentElement element)
+    private static void Settle(ShownEngine element)
     {
         Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background);
-        element.UpdateLayout();
     }
 
     [TestMethod]

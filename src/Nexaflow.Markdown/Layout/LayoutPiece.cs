@@ -33,6 +33,9 @@ public readonly record struct LayoutPiece
     /// <summary>The mount it is seen through, or null for a piece of the tree it is asked of.</summary>
     internal LayoutMounted? Within => _in;
 
+    /// <summary>Whether this is the root of a tree mounted in a piece of another — where a painter may leave the whole mounted tree unpainted.</summary>
+    public bool IsMountRoot => _at == 0 && _in is not null;
+
     /// <summary>
     /// Where its frame begins, relative to its parent's — for the top of a tree seen through its mount, relative to whatever holds the
     /// mount, since the mount is no piece of its own.
@@ -146,10 +149,10 @@ public readonly record struct LayoutPiece
     /// than being gone through — a top is drawn as it was laid, its frame, paint and marks, though no question of the layout meets it as a
     /// piece (<see cref="Children"/>).
     /// </summary>
-    internal PieceDrawn DrawnChildren => new(_tree, _at, _in);
+    public PieceDrawn DrawnChildren => new(_tree, _at, _in);
 
     /// <summary>What holds it as it is drawn — <see cref="Parent"/>, except that the top of a tree put down inside another is not gone through.</summary>
-    internal LayoutPiece DrawnHolder
+    public LayoutPiece DrawnHolder
     {
         get
         {
@@ -342,7 +345,7 @@ public readonly record struct LayoutPiece
     }
 
     /// <summary>The pieces one piece holds as they are drawn (<see cref="DrawnChildren"/>), walked without allocating unless a tree is put down among them.</summary>
-    internal readonly struct PieceDrawn
+    public readonly struct PieceDrawn
     {
         private readonly LayoutTree? _tree;
         private readonly int _at;

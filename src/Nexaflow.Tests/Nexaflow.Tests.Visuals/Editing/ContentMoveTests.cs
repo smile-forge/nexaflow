@@ -7,14 +7,14 @@ using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Prose;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
+using Nexaflow.Tests.Visuals.Markdown;
 
 namespace Nexaflow.Tests.Visuals.Editing;
 
@@ -51,7 +51,6 @@ public class ContentMoveTests
         Assert.IsTrue(picked.Length > 0, "the sweep picked something out to carry");
 
         Sweep(element, Middle(words, 2), Right(words));
-        element.UpdateLayout();
 
         // Said without depending on exactly which letter the pointer landed between: a move writes the characters
         // carried and nothing else, so the same characters are there and they are not where they were.
@@ -67,7 +66,6 @@ public class ContentMoveTests
         var words = Words(element);
 
         Sweep(element, Left(words), Right(words));
-        element.UpdateLayout();
 
         Assert.AreEqual(Source, element.Document.ToString(), "a press that picked nothing out wrote nothing");
     });
@@ -128,23 +126,14 @@ public class ContentMoveTests
         return new ContentMove(carried, to, new Landing(new EditState(source, to), Laid.Nothing(WpfMedium.OnThisThread), -1), default, root, root);
     }
 
-    private static MarkdownElement Element(bool readOnly = false)
-    {
-        var element = new MarkdownElement(Source, WpfStyles.Dark) { IsReadOnly = readOnly };
-
-        element.Measure(new Size(400, double.PositiveInfinity));
-        element.Arrange(new Rect(0, 0, 400, element.DesiredSize.Height));
-        element.UpdateLayout();
-
-        return element;
-    }
+    private static ShownEngine Element(bool readOnly = false) => new(Source, readOnly: readOnly, room: 400);
 
     /// <summary>The piece the words of the one paragraph were drawn as.</summary>
-    private static LayoutPiece Words(MarkdownElement element) =>
+    private static LayoutPiece Words(ShownEngine element) =>
         element.Laid.Root.SelfAndDescendants().First(piece => piece.Words is { Maps: true });
 
     /// <summary>A press, a drag and a release, which is one gesture whether it picks out or carries.</summary>
-    private static void Sweep(MarkdownElement element, Point from, Point to)
+    private static void Sweep(ShownEngine element, Point from, Point to)
     {
         element.BeginPointerSelect(from);
         element.ExtendPointerSelect(new Point((from.X + to.X) / 2, (from.Y + to.Y) / 2));
@@ -152,7 +141,7 @@ public class ContentMoveTests
         element.EndPointerSelect();
     }
 
-    private static string Picked(MarkdownElement element) => element.SelectedText;
+    private static string Picked(ShownEngine element) => element.SelectedText;
 
     private static Point Left(LayoutPiece piece) => new(piece.Bounds.X + 1, piece.Bounds.Y + (piece.Bounds.Height / 2));
 
@@ -180,7 +169,6 @@ public class ContentMoveTests
 
             // Pressed on what is picked out and carried across it, which is the gesture that begins a move.
             Sweep(element, Middle(words, 2), Right(words));
-            element.UpdateLayout();
 
             Assert.AreEqual(Source, element.Document.ToString(), "and not a character of it is moved");
         });

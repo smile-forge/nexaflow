@@ -29,7 +29,7 @@ copied in as test data (`Tests.Markdown/Prose/Corpus/Specs`), each extension's a
   the tree into the shared layout tree; another language's content is laid by that language's builder when the
   markdown builder asks for it, and grafted in where its fence was, so its pieces are selectable in the document that
   holds them.
-- **Surface:** [`NexaTextSurface`](../src/Nexaflow.Visuals.Text/Markdown/NexaTextSurface.cs) is the one control every
+- **Surface:** [`NexaTextSurface`](../src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.cs) is the one control every
   markdown host uses — read-only or written in, a whole document or content in one language (`WrittenIn`). It
   draws the whole document on one element; there is no text box underneath. What it shows is the page's
   [`EditedDocument`](../src/Nexaflow.Markdown/Editing/EditedDocument.cs) (`Document`), which says what changed and whether it
@@ -1054,7 +1054,7 @@ the diagram it was pressed in: the engine's view state for that diagram, and wha
 content is told, because what that content supplies is read into the diagram again once it has walked (the PE inspector
 walks one module further) and an opening made here has to survive that; where nothing is bound, the diagram lays itself
 out again and opens the node from its own source. A right-click asks the piece under the pointer, and the language drawn there,
-what can be done to it and offers exactly that ([`DiagramRibbon`](../src/Nexaflow.Visuals.Text/Markdown/DiagramRibbon.cs)).
+what can be done to it and offers exactly that ([`DiagramRibbon`](../src/Nexaflow.Visuals.Text/Surface/DiagramRibbon.cs)).
 In the document's own words that is Insert, which opens a row of icons, one for every language a block can be started in —
 each diagram, barcode and QR-style symbol, tune, formula, chemical structure, plot and word cloud — and writes a small block of it that already draws, to start from.
 
@@ -1066,7 +1066,7 @@ sits under its parent — and a rank too wide for the room wraps onto further ro
 **A graph shown on its own is laid out at its own size.** In a page a diagram fits the room it is given — reshaped to it
 first, drawn smaller last — and there is no honest way to wrap a twelve-way fan into a panel, so set into one it only
 comes out too small to read. A host showing nothing but a graph writes it in alone
-([`NexaTextSurface.WrittenIn`](../src/Nexaflow.Visuals.Text/Markdown/NexaTextSurface.cs)) with its width unlimited
+([`NexaTextSurface.WrittenIn`](../src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.cs)) with its width unlimited
 (`UnlimitedWidth`), so it is laid out as the graph it is, stops making the panel hold it, and puts the surface on the shared
 [`PanZoomSurface`](../src/Nexaflow.Visuals.Common/Layout/PanZoomSurface.cs) instead — the one the scratchpad's
 corkboard and the image viewer's collage use. The surface asks for its layout's full size, the viewport fits that
@@ -1656,7 +1656,7 @@ reads the fence into a tree, and the code's own stage (`EncodeQr`, `EncodeAztec`
 `EncodePdf417`) reads its fields, encodes them and names the parts the symbol is made of, because each
 code reads its own fields, encodes its own way and is made of its own parts. What it leaves is only what a
 picture needs (`MatrixSymbolNode`), so one builder, `MatrixBuilder`, lays out all four. The layout is hosted
-read-only in the shared `ContentElement`, which the caret arrows over like a word.
+read-only in the shared `NexaTextSurface`, which the caret arrows over like a word.
 
 | Piece | Does |
 |---|---|
@@ -2089,7 +2089,7 @@ maths is one of them.
 | Which extensions are one block, and in what language | [`SingleBlockFiles`](../src/Nexaflow.Features/Nexaflow.Features.Markdown/SingleBlockFiles.cs) — one row per file type |
 | The tab that opens | [`ShowMusicAction`](../src/Nexaflow.Features/Nexaflow.Features.Markdown/FileActions/ShowMusicAction.cs), experience `/text/music` |
 | The extension → experience mapping | `default-filemap.json` |
-| The editor property | [`NexaTextSurface.WrittenIn`](../src/Nexaflow.Visuals.Text/Markdown/NexaTextSurface.cs) |
+| The editor property | [`NexaTextSurface.WrittenIn`](../src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.cs) |
 
 Adding another notation is a row in `SingleBlockFiles`, a filemap entry, and nothing else — the reading,
 the rendering, the inline editing, the dirty tracking and the saving are the markdown tab's, unchanged.

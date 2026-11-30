@@ -1,5 +1,6 @@
 {
   "Markdown.Content.CouldNotRead": "This could not be read: {0}",
+  "Markdown.Latex.NotAFormula": "This is not a formula.",
   "Markdown.Ribbon.Insert": "Insert",
   "Markdown.Ribbon.OpenLink": "Open link",
   "Markdown.Ribbon.Expand": "Show what is behind this",

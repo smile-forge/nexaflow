@@ -11,7 +11,8 @@ using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -37,7 +38,7 @@ public class CodeFenceSelectionTests
 
         Sweep(surface, Before(surface, "x = 1"), After(surface, "2;"));
 
-        Assert.AreEqual(Dragged, surface.Shown.Current.SelectedText,
+        Assert.AreEqual(Dragged, surface.Current.SelectedText,
             "the characters dragged over, from one token into the next and one line into the next — not the whole fence");
     });
 
@@ -45,7 +46,7 @@ public class CodeFenceSelectionTests
     public void AndACopyOfThemIsThoseCharacters() => UiThread.Run(() =>
     {
         var surface = Shown(Document);
-        var asked = Copies(surface);
+        var asked = surface.Copied;
 
         Sweep(surface, Before(surface, "x = 1"), After(surface, "2;"));
         surface.Pressed(Key.C, ModifierKeys.Control);
@@ -57,19 +58,19 @@ public class CodeFenceSelectionTests
     public void AndSoInADocumentThatIsOnlyRead() => UiThread.Run(() =>
     {
         var surface = Shown(Document, readOnly: true);
-        var asked = Copies(surface);
+        var asked = surface.Copied;
 
         Sweep(surface, Before(surface, "x = 1"), After(surface, "2;"));
         surface.Pressed(Key.C, ModifierKeys.Control);
 
-        Assert.AreEqual(Dragged, surface.Shown.Current.SelectedText, "a reader who may not write may still pick code out");
+        Assert.AreEqual(Dragged, surface.Current.SelectedText, "a reader who may not write may still pick code out");
         Assert.AreEqual(Dragged, MarkdownClipboard.PlainWords(asked.Single()).ReplaceLineEndings("\n"), "and copy it");
     });
 
     /// <summary>A press, a move half way and a move the rest of the way, and letting go — as a hand drags.</summary>
-    private static void Sweep(NexaTextSurface surface, Point from, Point to)
+    private static void Sweep(ShownEngine surface, Point from, Point to)
     {
-        var element = surface.Shown;
+        var element = surface;
         element.BeginPointerSelect(from);
         element.ExtendPointerSelect(new Point((from.X + to.X) / 2, (from.Y + to.Y) / 2));
         element.ExtendPointerSelect(to);
@@ -77,63 +78,37 @@ public class CodeFenceSelectionTests
     }
 
     /// <summary>Just inside the first character of <paramref name="text"/>, where a press means the place before it.</summary>
-    private static Point Before(NexaTextSurface surface, string text)
+    private static Point Before(ShownEngine surface, string text)
     {
         var box = Character(surface, surface.Document.ToString().IndexOf(text, StringComparison.Ordinal));
         return new Point(box.Left + 0.5, box.Top + (box.Height / 2));
     }
 
     /// <summary>Just inside the right edge of the first character of <paramref name="text"/>, where a press means the place after it.</summary>
-    private static Point After(NexaTextSurface surface, string text)
+    private static Point After(ShownEngine surface, string text)
     {
         var box = Character(surface, surface.Document.ToString().IndexOf(text, StringComparison.Ordinal));
         return new Point(box.Right - 0.5, box.Top + (box.Height / 2));
     }
 
     /// <summary>Where the character at <paramref name="offset"/> is drawn, in the element's own units.</summary>
-    private static Rect Character(NexaTextSurface surface, int offset)
+    private static Rect Character(ShownEngine surface, int offset)
     {
         Assert.IsTrue(offset >= 0, "precondition: the text is in the document");
 
-        var box = surface.Shown.Laid.Root.RangeRects(offset, 1).First();
-        var zoom = surface.Shown.Zoom;
-        return new Rect(box.X * zoom, box.Y * zoom, box.Width * zoom, box.Height * zoom);
-    }
-
-    private static List<ContentCopy> Copies(NexaTextSurface surface)
-    {
-        var asked = new List<ContentCopy>();
-        surface.Copying += (_, e) => { asked.Add(e.Copy); e.Handled = true; };
-        return asked;
+        var box = surface.Laid.Root.RangeRects(offset, 1).First();
+        return box.ToWpf();
     }
 
     /// <summary>
     /// The document laid out, and laid again once its code's grammar has read it — what a reader has in front of them by the time
     /// they drag. A drag begun on the first laying would be begun on pieces the second one replaces.
     /// </summary>
-    private static NexaTextSurface Shown(string markdown, bool readOnly = false)
+    private static ShownEngine Shown(string markdown, bool readOnly = false)
     {
-        var surface = new NexaTextSurface { Document = new EditedDocument(markdown), IsReadOnly = readOnly };
+        var shown = new ShownEngine(markdown, readOnly: readOnly, room: 640);
 
-        surface.Measure(new Size(640, 2000));
-        surface.Arrange(new Rect(0, 0, 640, 2000));
-        surface.UpdateLayout();
-
-        if (surface.Rereading)
-        {
-            var frame = new DispatcherFrame();
-            void Landed(object sender, RoutedEventArgs args) { if (!surface.Rereading) frame.Continue = false; }
-            var patience = new DispatcherTimer(TimeSpan.FromSeconds(10), DispatcherPriority.Normal, (_, _) => frame.Continue = false, surface.Dispatcher);
-
-            surface.Reread += Landed;
-            try { Dispatcher.PushFrame(frame); }
-            finally { surface.Reread -= Landed; patience.Stop(); }
-        }
-
-        MarkdownEditorHarness.Pump();
-        surface.UpdateLayout();
-
-        Assert.IsFalse(surface.Rereading, "precondition: the code's grammar has read it");
-        return surface;
+        Assert.IsTrue(shown.Reread(TimeSpan.FromSeconds(10)), "precondition: the code's grammar has read it");
+        return shown;
     }
 }

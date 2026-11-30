@@ -52,6 +52,7 @@ public sealed partial class ContentEngine : IContentEditorView
     {
         ContentKey key => Pressed(key.Key, key.Modifiers),
         ContentText text => Typed(text.Text),
+        ContentCommanded commanded => Commanded(commanded.Command),
         _ => Pointed(input),
     };
 
@@ -100,7 +101,7 @@ public sealed partial class ContentEngine : IContentEditorView
             // A step up or down of whatever the content makes one of — an octave, in a tune — and failing that a page of
             // whatever shows it. Above the question of writing, because paging a document nobody may write in still pages it.
             case EditingKey.PageUp or EditingKey.PageDown:
-                return Stepped(key == EditingKey.PageUp) || PagedView(key == EditingKey.PageUp) || this.Events?.OnPage(key == EditingKey.PageUp) == true;
+                return Stepped(key == EditingKey.PageUp) || View.Paged(key == EditingKey.PageUp) || this.Events?.OnPage(key == EditingKey.PageUp) == true;
         }
 
         if (_readOnly) return false;
@@ -162,8 +163,7 @@ public sealed partial class ContentEngine : IContentEditorView
         switch (key)
         {
             case EditingKey.A:
-                SelectAll();
-                return true;
+                return Commanded(ContentCommand.SelectAll);
 
             case EditingKey.Home or EditingKey.End:
                 MoveCaretTo(key == EditingKey.End ? this.State.Document.Length : 0, extend: shift);
@@ -176,7 +176,7 @@ public sealed partial class ContentEngine : IContentEditorView
 
             // Above the question of writing: what is only being looked at can still be picked out and copied.
             case EditingKey.C or EditingKey.Insert:
-                return Copied();
+                return Commanded(ContentCommand.Copy);
         }
 
         if (_readOnly) return false;
@@ -185,12 +185,10 @@ public sealed partial class ContentEngine : IContentEditorView
         {
             case EditingKey.Z when shift:
             case EditingKey.Y:
-                Redo();
-                return true;
+                return Commanded(ContentCommand.Redo);
 
             case EditingKey.Z:
-                Undo();
-                return true;
+                return Commanded(ContentCommand.Undo);
 
             // Strong and emphasised are the language's to write, where it has a way to say them.
             case EditingKey.B or EditingKey.I:
@@ -201,10 +199,52 @@ public sealed partial class ContentEngine : IContentEditorView
                 return Worded(forward: key == EditingKey.Delete);
 
             case EditingKey.X:
-                return Cut();
+                return Commanded(ContentCommand.Cut);
 
             case EditingKey.V:
+                return Commanded(ContentCommand.Paste);
+
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// A window's command (<see cref="ContentCommand"/>) done — whatever menu, button or key gave it. Picking out and copying are for content only
+    /// read too; everything that writes is not, and is refused there.
+    /// </summary>
+    private bool Commanded(ContentCommand command)
+    {
+        switch (command)
+        {
+            case ContentCommand.SelectAll:
+                SelectAll();
+                return true;
+
+            case ContentCommand.Copy:
+                return Copied();
+        }
+
+        if (_readOnly) return false;
+
+        switch (command)
+        {
+            case ContentCommand.Undo:
+                Undo();
+                return true;
+
+            case ContentCommand.Redo:
+                Redo();
+                return true;
+
+            case ContentCommand.Cut:
+                return Cut();
+
+            case ContentCommand.Paste:
                 return Paste();
+
+            case ContentCommand.Delete:
+                return Delete();
 
             default:
                 return false;
@@ -234,7 +274,7 @@ public sealed partial class ContentEngine : IContentEditorView
     }
 
     /// <summary>Whether the content is laid line by line — code, or text shown as typed — where a block of columns can be picked out.</summary>
-    private bool Lined => Language(_named).Builder.IsSubclassOf(typeof(LinedBuilder));
+    internal bool Lined => Language(_named).Builder.IsSubclassOf(typeof(LinedBuilder));
 
     /// <summary>The block of columns picked out stretched a column across or a line up or down — begun at the caret, where none is picked out.</summary>
     private void ColumnStep(EditingKey key)
@@ -301,39 +341,23 @@ public sealed partial class ContentEngine : IContentEditorView
     // ── Shown as written ────────────────────────────────────────────────────
 
     /// <summary>
-    /// Whether the whole content is held shown as the characters written rather than what they draw — for when the drawing
-    /// itself is the trouble, a formula that will not set. Everything else about writing in it carries on as it was.
+    /// Holds the whole content shown as the characters written rather than what they draw, or lets go of it (<see cref="ShownAs.AsWritten"/>) —
+    /// for when the drawing itself is the trouble, a formula that will not set. Everything else about writing in it carries on as it was.
     /// </summary>
-    internal bool HoldsWritten
+    private void HoldWritten(bool holds)
     {
-        get => _holdsWritten;
-        set
-        {
-            if (_holdsWritten == value) return;
+        if (_holdsWritten == holds) return;
 
-            _holdsWritten = value;
+        _holdsWritten = holds;
 
-            // Let go of only what this held open: a command being spelled is the writer's, and stays shown as they spell it.
-            Apply(value || this.State.Raw != Whole(this.State) ? this.State : this.State with { Raw = null }, notify: false);
-        }
+        // Let go of only what this held open: a command being spelled is the writer's, and stays shown as they spell it.
+        Apply(holds || this.State.Raw != Whole(this.State) ? this.State : this.State with { Raw = null }, notify: false);
     }
 
     /// <summary>
     /// Whether a line of the content shown too long for the room carries on in rows beneath (<see cref="LayoutHost.WrapsLines"/>): text
-    /// shown as typed, rather than laid as its language lays it. What was laid the other way is laid again.
+    /// shown as typed, rather than laid as its language lays it (<see cref="ShownAs.WrapsLines"/>).
     /// </summary>
-    internal bool WrapsLines
-    {
-        get => _wrapsLines;
-        set
-        {
-            if (_wrapsLines == value) return;
-
-            _wrapsLines = value;
-            Forget();
-        }
-    }
-
     private bool _wrapsLines;
 
     /// <summary><paramref name="next"/>, held shown as written where the whole content is.</summary>
@@ -350,7 +374,7 @@ public sealed partial class ContentEngine : IContentEditorView
     /// The document this shows and writes in. Handed over by the page that holds it, it is taken up as it stands — shown afresh, as
     /// a document loaded is — and a change the page makes to it later is taken up as it comes (<see cref="Elsewhere"/>).
     /// </summary>
-    internal EditedDocument EditedDocument
+    public EditedDocument EditedDocument
     {
         get => _edited ?? this.Holding(new EditedDocument());
         set
@@ -363,7 +387,10 @@ public sealed partial class ContentEngine : IContentEditorView
             this.Holding(value);
             this.Unadopted(value);
 
-            this.Apply(new EditState(value.Current, 0), notify: false, from: before);
+            // Once the content is shown, taken up where reading starts — as a fresh start puts it (RaiseSourceChanged) — so the document is
+            // laid once, there, rather than at its top and then again where the caret goes.
+            var caret = _shownAs is not null && !ViewHandedOver ? WhereReadingStarts(value.Current) : 0;
+            this.Apply(new EditState(value.Current, caret), notify: false, from: before);
             _last = this.State;
 
             RaiseSourceChanged(new ContentSourceChange(before, this.State, ContentChangeKind.Loaded));
@@ -384,13 +411,7 @@ public sealed partial class ContentEngine : IContentEditorView
     /// <summary>Whether the view of the document was made here, and so is let go of here.</summary>
     private bool _ownsEditor;
 
-    /// <summary>Raised when the view of the document asks for a line to be brought onto the page — what moves the page is whatever shows the content.</summary>
-    internal event EventHandler<(int Line, ShownPlace Place)>? LineAsked;
-
-    /// <summary>Raised when what is marked over the view of the document has changed, so it is drawn again.</summary>
-    internal event EventHandler? Remarked;
-
-    private void OnRemarked(object? sender, EventArgs args) => this.Remarked?.Invoke(this, EventArgs.Empty);
+    private void OnRemarked(object? sender, EventArgs args) => Tell(ContentChanged.Marks);
 
     /// <summary>Something was folded away or opened in the view of the document: laid again, without what is folded.</summary>
     private void OnFolded(object? sender, EventArgs args) => this.Relay();
@@ -399,7 +420,7 @@ public sealed partial class ContentEngine : IContentEditorView
     /// What the content says can be folded — a code reading's own syntax, as last parsed and carried here — in order; nothing for content that
     /// folds nothing, or before anything is laid.
     /// </summary>
-    internal IReadOnlyList<(int Start, int End)> Foldable() =>
+    public IReadOnlyList<(int Start, int End)> Foldable() =>
         ShownSyntax is Code.CodeSyntax syntax ? syntax.Folds() : [];
 
     /// <summary>What the shown content was last read as, where one reading holds all of it — what the marks over it ask of it.</summary>
@@ -411,7 +432,7 @@ public sealed partial class ContentEngine : IContentEditorView
     /// The view of the document this shows — where the caret is, what is picked out, which lines are on the page — which a page holds to read
     /// and move them. Handed over, it is taken up with the document it is a view of; otherwise one is made the first time it is asked for.
     /// </summary>
-    internal ContentEditor Editor
+    public ContentEditor Editor
     {
         get
         {
@@ -434,7 +455,7 @@ public sealed partial class ContentEngine : IContentEditorView
     }
 
     /// <summary>The view of the document this shows, where one has been asked for or handed over — null where nothing has.</summary>
-    internal ContentEditor? EditorIfAny => _editor;
+    public ContentEditor? EditorIfAny => _editor;
 
     /// <summary>Whether the view of the document was handed over by a page that holds it, rather than made here — so where its caret is, is the page's to say.</summary>
     internal bool ViewHandedOver => _editor is not null && !_ownsEditor;
@@ -464,11 +485,42 @@ public sealed partial class ContentEngine : IContentEditorView
 
     void IContentEditorView.Take(EditState next, bool written)
     {
+        var picked = this.State.Selection;
+
         if (written) this.Replace(next);
         else this.Apply(next, notify: false);
+
+        // What the page picks out through its editor is said as what the reader picks out is: one report, whoever chose it.
+        if (!written && !this.State.Selection.SequenceEqual(picked)) Chosen();
     }
 
-    void IContentEditorView.ShowLine(int line, ShownPlace place) => this.LineAsked?.Invoke(this, (line, place));
+    void IContentEditorView.Make(ContentEditing edit)
+    {
+        switch (edit)
+        {
+            case ContentEditing.Insert insert:
+                Insert(insert.Text, insert.CaretBack);
+                break;
+
+            case ContentEditing.Wrap wrap:
+                Wrap(wrap.Before, wrap.After);
+                break;
+
+            case ContentEditing.Paste pasted:
+                WritePasted(pasted.Words, pasted.Markdown);
+                break;
+
+            case ContentEditing.WriteAsGiven given:
+                WriteAsGiven(given.Change);
+                break;
+
+            case ContentEditing.TakeCaret taking:
+                TakeCaret(taking.Offset);
+                break;
+        }
+    }
+
+    void IContentEditorView.ShowLine(int line, ShownPlace place) => Tell(new ContentChanges(ContentChanged.Line) { Line = (line, place) });
 
     /// <summary>
     /// The page wrote in the document, or loaded another into it: what it wrote is taken up, with the caret carried through the
@@ -540,7 +592,7 @@ public sealed partial class ContentEngine : IContentEditorView
     }
 
     /// <summary>What is here now is where the next step starts from, whatever was written before it.</summary>
-    internal void Begin()
+    private void Begin()
     {
         this.History.Break();
         _last = this.State;

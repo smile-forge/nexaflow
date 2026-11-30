@@ -5,7 +5,7 @@ using Nexaflow.Features.Common.Search;
 using Nexaflow.Features.Markdown.ViewModels;
 using Nexaflow.Search;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.IO.Common;
 using Nexaflow.Markdown.Engine;
 

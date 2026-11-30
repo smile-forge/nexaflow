@@ -8,8 +8,8 @@ using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Latex;
 using Nexaflow.Visuals.Common.Controls;
 using Nexaflow.Visuals.Common.Viewing;
-using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Latex;
+using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Markdown.Latex;
 
 namespace Nexaflow.Features.Solver.Views;
 
@@ -148,8 +148,8 @@ public partial class SolverView : UserControl
 
         // A wrapping key over a selection takes it as its argument; over nothing it writes the pair, and an argument left empty
         // becomes a hole when it is parsed. Nothing is written that the reader did not ask for.
-        if (key.InsertKind == KeyInsert.Wrapping) editor.Shown.Wrap(key.Insert, key.Close);
-        else editor.Shown.Insert(key.Insert, key.CaretBack);
+        if (key.InsertKind == KeyInsert.Wrapping) editor.Wrap(key.Insert, key.Close);
+        else editor.Insert(key.Insert, key.CaretBack);
 
         editor.Focus();
     }

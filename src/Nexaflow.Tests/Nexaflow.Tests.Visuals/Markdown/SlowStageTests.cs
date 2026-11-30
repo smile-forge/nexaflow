@@ -8,7 +8,7 @@ using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Pipeline;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -98,13 +98,12 @@ public class SlowStageTests
         var source = $"Nothing checked teh words of {Guid.NewGuid():N} yet.";
         bool Marked() => engine.Readings.SelectMany(unit => unit.SelfAndDescendants()).Any(part => part.Trouble == "Misspelt.");
 
-        using var landed = new ManualResetEventSlim();
-        engine.Reread += (_, _) => landed.Set();
+
 
         engine.Lay(Named, EditState.For(source), WpfStyles.Dark, 600, readOnly: true);
         Assert.IsFalse(Marked(), "laid at once, before anything was found");
 
-        Assert.IsTrue(landed.Wait(TimeSpan.FromSeconds(10)), "and told when it was");
+        Assert.IsTrue(SpinWait.SpinUntil(() => !engine.Rereading, TimeSpan.FromSeconds(10)), "and found in the end");
 
         engine.Forget();
         engine.Lay(Named, EditState.For(source), WpfStyles.Dark, 600, readOnly: true);

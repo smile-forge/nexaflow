@@ -40,3 +40,34 @@ public sealed record ContentSlide(LayoutPoint At, double By) : ContentInput;
 
 /// <summary>Characters typed — what a key, a composition or a dictation comes to.</summary>
 public sealed record ContentText(string Text) : ContentInput;
+
+/// <summary>
+/// A command the window gives whatever has focus, asked of the content — from a menu, a toolbar or a key the window binds it to, the same
+/// command whichever, and the same as the key the content answers to itself.
+/// </summary>
+public sealed record ContentCommanded(ContentCommand Command) : ContentInput;
+
+/// <summary>The commands a window gives whatever holds its focus, as content answers them.</summary>
+public enum ContentCommand
+{
+    /// <summary>Takes back the last step written.</summary>
+    Undo,
+
+    /// <summary>Writes again the last step taken back.</summary>
+    Redo,
+
+    /// <summary>Copies what is picked out and takes it out.</summary>
+    Cut,
+
+    /// <summary>Copies what is picked out — content only read included.</summary>
+    Copy,
+
+    /// <summary>Writes what the clipboard holds where the caret is.</summary>
+    Paste,
+
+    /// <summary>Takes out what is picked out, or what is after the caret.</summary>
+    Delete,
+
+    /// <summary>Picks out all of it — content only read included.</summary>
+    SelectAll,
+}

@@ -1,4 +1,4 @@
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Engine;
 

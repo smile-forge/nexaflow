@@ -3,8 +3,7 @@ using System.Windows.Controls;
 using Nexaflow.Markdown.Mermaid.Flowchart;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Prose;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -43,17 +42,14 @@ public class MarkdownAnchorTests
     [TestMethod]
     public void AnInPageLink_IsTheViewsToResolve_NeverTheHosts() => UiThread.Run(() =>
     {
-        var handed = new List<string>();
-        var view = new NexaTextSurface();
-        view.LinkNavigate += (_, e) => { handed.Add(e.Url); e.Handled = true; };
-
-        view.Document.Load(Doc);
+        var view = new ShownEngine(Doc, room: 640);
+        var handed = view.Navigated;
 
         Press(view, "Go to searching");
         Assert.AreEqual(0, handed.Count, "a bare #anchor means nothing outside the document");
 
         Press(view, "the web");
-        CollectionAssert.AreEqual(new[] { "https://example.com/x" }, handed, "any other link is still the host's");
+        CollectionAssert.AreEqual(new[] { "https://example.com/x" }, handed.ToList(), "any other link is still the host's");
     });
 
     [TestMethod]
@@ -76,17 +72,14 @@ public class MarkdownAnchorTests
     [TestMethod]
     public void PressingAChartsNodeGoesWhereItsClickLineSaid() => UiThread.Run(() =>
     {
-        var handed = new List<string>();
-        var view = new NexaTextSurface();
-        view.LinkNavigate += (_, e) => { handed.Add(e.Url); e.Handled = true; };
-
-        view.Document.Load("```mermaid\nflowchart LR\n  a[\"Apples\"] --> b[\"Bananas\"]\n  click a href \"https://example.com/a\"\n```\n");
+        var view = new ShownEngine("```mermaid\nflowchart LR\n  a[\"Apples\"] --> b[\"Bananas\"]\n  click a href \"https://example.com/a\"\n```\n", room: 640);
+        var handed = view.Navigated;
 
         Press(view, "Bananas");
         Assert.AreEqual(0, handed.Count, "a node no click line names leads nowhere");
 
         Press(view, "Apples");
-        CollectionAssert.AreEqual(new[] { "https://example.com/a" }, handed, "and one it names is followed like any other link");
+        CollectionAssert.AreEqual(new[] { "https://example.com/a" }, handed.ToList(), "and one it names is followed like any other link");
     });
 
     [TestMethod]
@@ -101,32 +94,22 @@ public class MarkdownAnchorTests
         Assert.IsFalse(view.ScrollToAnchor("nowhere"));
     });
 
-    /// <summary>Presses the words of a link on the surface the view is showing.</summary>
-    private static void Press(NexaTextSurface view, string words)
+    /// <summary>Presses the words of a link on the page.</summary>
+    private static void Press(ShownEngine view, string words)
     {
-        var shown = view.Shown;
-
-        shown.Measure(new Size(640, 2000));
-        shown.Arrange(new Rect(0, 0, 640, 2000));
-
-        var piece = shown.Laid.Root.SelfAndDescendants()
+        var piece = view.Laid.Root.SelfAndDescendants()
             .First(one => one.Words is { } said && said.Glyphs.Text.Contains(words));
 
-        shown.BeginPointerSelect(new Point(piece.Bounds.X + (piece.Bounds.Width / 2),
-                                           piece.Bounds.Y + (piece.Bounds.Height / 2)));
-        shown.EndPointerSelect();
+        view.BeginPointerSelect(new Point(piece.Bounds.X + (piece.Bounds.Width / 2), piece.Bounds.Y + (piece.Bounds.Height / 2)));
+        view.EndPointerSelect();
     }
 
     [TestMethod]
     public void ARelativeLinkThatIsNotAnAnchor_StaysInert() => UiThread.Run(() =>
     {
-        var handed = new List<string>();
-        var view = new NexaTextSurface();
-        view.LinkNavigate += (_, e) => { handed.Add(e.Url); e.Handled = true; };
-
-        view.Document.Load("[notes](notes.md)\n");
+        var view = new ShownEngine("[notes](notes.md)\n", room: 640);
         Press(view, "notes");
 
-        Assert.AreEqual(0, handed.Count, "nothing to navigate to, so nothing is handed to the host");
+        Assert.AreEqual(0, view.Navigated.Count, "nothing to navigate to, so nothing is handed to the host");
     });
 }

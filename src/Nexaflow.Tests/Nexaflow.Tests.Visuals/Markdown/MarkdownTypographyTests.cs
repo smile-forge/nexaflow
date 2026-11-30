@@ -5,8 +5,7 @@ using System.Windows;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Common.Theming;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
-using Nexaflow.Visuals.Text.Markdown.Prose;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -104,6 +103,6 @@ public class MarkdownTypographyTests
 
     /// <summary>How large the body is set on a surface.</summary>
     private static double Body(NexaTextSurface surface) =>
-        surface.Shown.Laid.Root.SelfAndDescendants().First(piece => piece.Words is { } said && said.Glyphs.Text.Contains("Body"))
+        surface.LaidOut.Root.SelfAndDescendants().First(piece => piece.Words is { } said && said.Glyphs.Text.Contains("Body"))
                .Words!.Glyphs.Baseline;
 }

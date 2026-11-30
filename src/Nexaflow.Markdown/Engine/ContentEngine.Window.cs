@@ -21,7 +21,7 @@ namespace Nexaflow.Markdown.Engine;
 /// laid out only where the reader is — the screen and a screen either side of it, the caret, and wherever the reader went.
 ///
 /// <para>
-/// <strong>The window is the engine's.</strong> The element says what is on screen (<see cref="OnScreen"/>) and nothing else; how much
+/// <strong>The window is the engine's.</strong> The element says what is on screen (<see cref="ContentView.OnScreen"/>) and nothing else; how much
 /// is read, which units are laid and when more are, are decided here.
 /// </para>
 /// <para>
@@ -67,20 +67,6 @@ public sealed partial class ContentEngine
     /// <summary>Whether the content is being laid where the reader is — so a body read a stretch at a time lays only what is near the screen too — rather than whole.</summary>
     private bool _windowing;
 
-    /// <summary>
-    /// Raised, on any thread, when there is more of a windowed document to lay — the reader has moved towards what is not laid
-    /// yet, or the background reading has landed. Whatever shows the content lays it again on its own thread (<see cref="Relay"/>),
-    /// which keeps everything already laid.
-    /// </summary>
-    internal event EventHandler? Grew;
-
-    /// <summary>
-    /// Raised as the content is laid when what the reader was looking at has moved down the page by as much as it says — up, where it
-    /// is less than nothing — because what stands above it came to another height than it was taken to. Whatever shows the content
-    /// scrolls by as much, so what the reader is looking at stays where it was on the screen. In the content's own units.
-    /// </summary>
-    internal event EventHandler<double>? Shifted;
-
     /// <summary>Whether a raised <see cref="Grew"/> is still to be answered, so the reader moving again does not raise it twice.</summary>
     private int _growing;
 
@@ -92,14 +78,6 @@ public sealed partial class ContentEngine
 
     /// <summary>Where, once laid, what the reader moved to stands — brought onto the page as soon as it is shown (<see cref="Relay"/>).</summary>
     private int? _revealed;
-
-    /// <summary>
-    /// Whether whatever shows the content is moving the screen — a place brought onto the page, or the page put somewhere — and has not said
-    /// where it came to: the page is not held still by what was on screen, which the reader is leaving. Set where the engine brings a place
-    /// onto the page, and by whatever moves the screen itself; let go when the screen is next said (<see cref="OnScreen"/>), and by whatever
-    /// shows the content once the move is done.
-    /// </summary>
-    internal bool ScreenMoving { get; set; }
 
     /// <summary>
     /// Whether content shown a stretch at a time has more to lay than it has laid — a unit not laid, or not read — false once it is all
@@ -150,16 +128,16 @@ public sealed partial class ContentEngine
             {
                 this.ReadFurther(window, state);
 
-                var anchor = ScreenMoving ? null : this.StillPoint(window);
+                var anchor = View.Moving ? null : this.StillPoint(window);
                 laid = LaidFrom(language, _named, window, state, style, room, readOnly, new KeptInContent(window, state.Document), tops => this.Wanted(window, state, tops));
 
                 // Where each body laid a stretch at a time stands on the page now, so what of it the screen reaches is asked of that.
                 this.FoundOnPage(laid.Tree);
 
                 // The screen moves with what the reader is looking at, so what it reaches is asked of the page as it now stands.
-                if (this.Moved(window, anchor) is var by && by != 0 && _showing is { } screen)
+                if (this.Moved(window, anchor) is var by && by != 0 && View.OnScreen is not null)
                 {
-                    _showing = new LayoutRect(screen.X, screen.Y + by, screen.Width, screen.Height);
+                    View.Carried(by);
                     shifted += by;
                 }
 
@@ -178,8 +156,8 @@ public sealed partial class ContentEngine
         // A background reading done since this began has handed back what it did: taken in before asking what is left to do.
         if (window.Read is { IsCompleted: true } && Received(window)) Grow();
         if (window.Read is not { IsCompleted: false } && (!window.Units.Done || this.Unworked(window))) Background(window, style);
-        if (shifted != 0) Shifted?.Invoke(this, shifted);
-        if (shifted != 0 && Scrolls) ViewMoved?.Invoke(this, EventArgs.Empty);
+        if (shifted != 0) Tell(new ContentChanges(ContentChanged.Shifted) { Shift = shifted });
+        if (shifted != 0 && View.Scrolls) Tell(ContentChanged.View);
 
         this.LetFarGo(window, state);
 
@@ -395,7 +373,7 @@ public sealed partial class ContentEngine
     private (int Start, double Top)? StillPoint(ContentWindow window)
     {
         var (units, tops, standing) = (window.Listed, window.Tops, window.Standing);
-        if (_showing is not { } screen || standing.Length != units.Count || units.Count == 0) return null;
+        if (View.OnScreen is not { } screen || standing.Length != units.Count || units.Count == 0) return null;
 
         for (var inner = _onPage.Count - 1; inner >= 0; inner--)
         {
@@ -493,10 +471,10 @@ public sealed partial class ContentEngine
     /// top where nothing has said what is on screen yet.
     /// </summary>
     private (double Top, double Bottom) Reach() =>
-        _showing is { } showing ? (showing.Y - Math.Max(showing.Height, 1), showing.Bottom + Math.Max(showing.Height, 1)) : (0, Room * 2);
+        View.OnScreen is { } showing ? (showing.Y - Math.Max(showing.Height, 1), showing.Bottom + Math.Max(showing.Height, 1)) : (0, Room * 2);
 
     /// <summary>Where on the page the screen is, as what shows the content last said — or where the first screen would be, before it has.</summary>
-    private (double Top, double Bottom) ScreenBand() => _showing is { } showing ? (showing.Y, showing.Bottom) : (0, Room);
+    private (double Top, double Bottom) ScreenBand() => View.OnScreen is { } showing ? (showing.Y, showing.Bottom) : (0, Room);
 
     /// <summary>Starts showing <paramref name="document"/> a stretch at a time, stopping whatever was reading the content before.</summary>
     private ContentWindow Opened(ContentLanguage language, ContentDocument document)
@@ -610,13 +588,13 @@ public sealed partial class ContentEngine
     /// <summary>Says there is more to lay, once until it is laid.</summary>
     private void Grow()
     {
-        if (Interlocked.Exchange(ref _growing, 1) == 0) Grew?.Invoke(this, EventArgs.Empty);
+        if (Interlocked.Exchange(ref _growing, 1) == 0) AtHome(Grown);
     }
 
     /// <summary>Says there is more to lay where what is on screen has come to a unit not laid, or past what is read.</summary>
     private void Approached()
     {
-        if (_window is not { } window || _showing is null) return;
+        if (_window is not { } window || View.OnScreen is null) return;
 
         // A body the screen has come into the part of that is not laid has its holder laid again, so it lays that part.
         var bodiesShort = this.BodiesShort();
@@ -766,7 +744,7 @@ public sealed partial class ContentEngine
                 arriving.Enqueue((reached, read[read.Count - 1].Unit));
             }
 
-            if (!cancel.IsCancellationRequested) Grew?.Invoke(this, EventArgs.Empty);
+            if (!cancel.IsCancellationRequested) AtHome(Grown);
         }, cancel.Token);
     }
 

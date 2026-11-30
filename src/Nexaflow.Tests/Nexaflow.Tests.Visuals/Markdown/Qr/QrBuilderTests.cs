@@ -5,11 +5,10 @@ using Nexaflow.Markdown.Matrix;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Tests.Visuals.Markdown.Matrix;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Layout.Matrix;
 using Nexaflow.Markdown.Matrix.Qr;
 using Nexaflow.Markdown.Matrix.Qr.Stages;
-using ContentElement = Nexaflow.Visuals.Text.Editing.ContentElement;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
@@ -46,12 +45,10 @@ public class QrBuilderTests
     [TestMethod]
     public void AQrFenceIsDrawnByItsLanguageWithNowhereInItToWrite() => UiThread.Run(() =>
     {
-        var element = Alone.Drawn("qr", Source, WpfStyles.Dark);
+        var content = new ShownEngine(Source, "qr", room: double.PositiveInfinity);
 
-        var content = (ContentElement)element;
-        content.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         Assert.IsFalse(content.AcceptsCaret, "nothing drawn is anything typed, so the caret arrows over it");
-        Assert.AreEqual(0, content.Diagnostics.Count);
+        Assert.AreEqual(0, content.Laid.Trouble.Count);
     });
 
     [TestMethod]

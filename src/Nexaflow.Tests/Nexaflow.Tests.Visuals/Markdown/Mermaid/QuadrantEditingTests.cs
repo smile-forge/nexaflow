@@ -8,7 +8,7 @@ using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Mermaid;
 
@@ -24,8 +24,8 @@ public class QuadrantEditingTests
 {
     private const string Plan = "quadrantChart\n  x-axis Urgent --> Later\n  quadrant-1 Plan\n  Task A:::hot: [0.3, 0.6]\n  classDef hot color: #ff0000";
 
-    private static void InADocument(Action<NexaTextSurface, DocumentBlock> test) =>
-        MarkdownEditorHarness.Run("Plan:\n\n```mermaid\n" + Plan + "\n```\n", editor =>
+    private static void InADocument(Action<ShownEngine, DocumentBlock> test) =>
+        MarkdownEditorHarness.Engine("Plan:\n\n```mermaid\n" + Plan + "\n```\n", editor =>
         {
             var chart = MarkdownEditorHarness.Block(editor);
             Assert.IsNotNull(chart, "the diagram did not render as content");
@@ -42,7 +42,7 @@ public class QuadrantEditingTests
         chart.EndPointerSelect();
     }
 
-    private static void Write(NexaTextSurface editor, string text)
+    private static void Write(ShownEngine editor, string text)
     {
         MarkdownEditorHarness.RaiseTextInput(editor, text);
         MarkdownEditorHarness.Pump();

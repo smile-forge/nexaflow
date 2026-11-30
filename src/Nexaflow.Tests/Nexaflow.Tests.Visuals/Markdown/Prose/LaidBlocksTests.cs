@@ -8,9 +8,8 @@ using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Engine.Code;
-using Nexaflow.Visuals.Text.Markdown.Prose;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -69,7 +68,7 @@ public class LaidBlocksTests
 
     /// <summary>
     /// <paramref name="engine"/> having laid <paramref name="text"/>, with every slower reading of it landed and
-    /// whatever was laid without them forgotten — which is what a host does when one lands (<c>ContentElement.OnReread</c>
+    /// whatever was laid without them forgotten — which is what a host does when one lands (<c>NexaTextSurface.OnReread</c>
     /// calls <c>Refresh</c>, and refreshing is forgetting and laying again).
     ///
     /// <para>
@@ -85,32 +84,18 @@ public class LaidBlocksTests
     /// </summary>
     private static Laid Settled(ContentEngine engine, string text, LayoutStyle style)
     {
-        using var landed = new ManualResetEventSlim();
+        var laid = engine.Lay(null, EditState.For(text), style, Room, false);
 
-        void Done(object? sender, EventArgs args) => landed.Set();
-
-        engine.Reread += Done;
-
-        try
+        for (var settling = 0; settling < Readings; settling++)
         {
-            var laid = engine.Lay(null, EditState.For(text), style, Room, false);
+            SpinWait.SpinUntil(() => !engine.Rereading, Patience);
 
-            for (var settling = 0; settling < Readings && (engine.Rereading || landed.IsSet); settling++)
-            {
-                if (engine.Rereading) landed.Wait(Patience);
-
-                // What landed is laid again, and nothing else: every block that reads as it did is still set down as it was laid.
-                landed.Reset();
-                engine.MarkLanded();
-                laid = engine.Lay(null, EditState.For(text), style, Room, false);
-            }
-
-            return laid;
+            // What landed is laid again, and nothing else: every block that reads as it did is still set down as it was laid.
+            if (!engine.MarkLanded()) break;
+            laid = engine.Lay(null, EditState.For(text), style, Room, false);
         }
-        finally
-        {
-            engine.Reread -= Done;
-        }
+
+        return laid;
     }
 
     /// <summary>How many times a document is laid again while its slower readings land, before waiting is given up on.</summary>

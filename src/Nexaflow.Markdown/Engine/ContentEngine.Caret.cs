@@ -16,20 +16,26 @@ public sealed partial class ContentEngine
     /// document, text shown as a page, and anything only read, is read from its top — unless a page handed over its view of the document,
     /// whose caret stands where the page put it.
     /// </summary>
-    internal void CaretWhereReadingStarts()
+    private void CaretWhereReadingStarts()
     {
         if (ViewHandedOver) return;
 
         var state = this.State;
-        Apply(state.MoveCaretTo(_named is null || _readOnly || _wrapsLines ? 0 : state.Document.Length), notify: false);
+        Apply(state.MoveCaretTo(WhereReadingStarts(state.Document)), notify: false);
     }
+
+    /// <summary>
+    /// Where reading <paramref name="document"/> starts: its top for a document, for anything only read and for lines that wrap; its end for a
+    /// field holding one language, where the next thing written goes.
+    /// </summary>
+    private int WhereReadingStarts(ContentDocument document) => _named is null || _readOnly || _wrapsLines ? 0 : document.Length;
 
     /// <summary>
     /// What a right-click at <paramref name="point"/> means for the caret: a press outside what is picked out puts the caret where it landed
     /// first, which is what every editor does — a reader right-clicking a word means that word. A press on something picked out keeps all of
     /// it picked out — a tile among the boxes Ctrl+clicked — though the place a caret would go there may be outside it.
     /// </summary>
-    internal void MeantAt(LayoutPoint point)
+    public void MeantAt(LayoutPoint point)
     {
         var offset = _laid.Root.OffsetAt(point);
         var pressed = _laid.Root.PieceAt(point).Selectable().Sits();
@@ -53,9 +59,9 @@ public sealed partial class ContentEngine
         var at = _laid.Root.CaretRect(caret);
         if (at.IsEmpty) return null;
 
-        if (!Scrolls) return at;
+        if (!View.Scrolls) return at;
 
-        KeepInView(at);
+        View.KeepInView(at);
         return null;
     }
 
@@ -87,7 +93,7 @@ public sealed partial class ContentEngine
     public void ShowCaret()
     {
         HasCaret = true;
-        CaretTaken?.Invoke(this, EventArgs.Empty);
+        Tell(ContentChanged.CaretTaken);
     }
 
     /// <summary>Takes the caret away, where this content held it.</summary>
@@ -96,7 +102,7 @@ public sealed partial class ContentEngine
         if (!HasCaret) return;
 
         HasCaret = false;
-        CaretTaken?.Invoke(this, EventArgs.Empty);
+        Tell(ContentChanged.CaretTaken);
     }
 
     /// <summary>
@@ -106,6 +112,9 @@ public sealed partial class ContentEngine
     private void RaiseSourceChanged(ContentSourceChange change)
     {
         if (change.Kind != ContentChangeKind.Written && _keyboard) ShowCaret();
+
+        // Another document altogether, once the content is shown: read from the start, as one first shown is.
+        if (change.Kind == ContentChangeKind.Loaded && _shownAs is not null) FreshStart();
 
         SourceChanged?.Invoke(this, change);
     }

@@ -7,7 +7,7 @@ using System.Windows.Threading;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Mermaid;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Engine;
 
@@ -41,7 +41,7 @@ public static class DiagramPicture
     /// </summary>
     public static Task<byte[]> SideBySideAsync(byte[] figure, string mermaid) => OnThreadOfItsOwn(() => SideBySide(figure, Laid(mermaid)));
 
-    private static Laid Laid(string mermaid) => new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Light).Lay("mermaid", EditState.For(mermaid), WpfStyles.Light, Room, readOnly: true);
+    private static Laid Laid(string mermaid) => OffScreen.Lay(WpfMedium.OnThisThread, WpfStyles.Light, "mermaid", mermaid, Room);
 
     private static IReadOnlyList<string> Words(Laid laid) =>
         [.. laid.Root.SelfAndDescendants().Where(piece => piece.Kind == MermaidPiece.Words && piece.Words is not null).Select(piece => piece.Words!.Glyphs.Text)];

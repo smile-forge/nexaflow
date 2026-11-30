@@ -16,9 +16,8 @@ using Nexaflow.Markdown.Pipeline;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Editing;
-using Nexaflow.Visuals.Text.Markdown;
+using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
-using Nexaflow.Visuals.Text.Markdown.Prose;
 using System.Diagnostics.Tracing;
 using System.Threading;
 using System.Windows;
@@ -348,11 +347,12 @@ public partial class MarkdownLayoutBench
 
     private static ContentEngine Shown(string text, string? language, LayoutStyle style, ContentInputs inputs)
     {
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark, inputs);
-        engine.Show(language, style);
-        engine.OnScreen = Screen.ToLayout();
-        engine.Start(text);
+        // In the order a surface does it: told how to show it, given its room as the window lays it out, and then handed the document.
+        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+        engine.View.OnScreen = Screen.ToLayout();
+        engine.Show(new ShownAs(style) { Language = language, Inputs = inputs });
         engine.Fit(Room);
+        engine.EditedDocument = new EditedDocument(text);
 
         return engine;
     }

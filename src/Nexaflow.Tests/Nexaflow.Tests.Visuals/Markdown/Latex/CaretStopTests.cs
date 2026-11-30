@@ -1,7 +1,7 @@
 using System.Linq;
 using Nexaflow.Markdown.Engine.Latex;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Markdown.Latex;
+using Nexaflow.Markdown.Latex;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Latex;
 
