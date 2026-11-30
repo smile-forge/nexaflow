@@ -29,7 +29,7 @@
         {
           "type": "code",
           "status": "done",
-          "doc": "src/Nexaflow.Visuals.Text/Editor/EncodingOption.cs",
+          "doc": "src/Nexaflow.IO.Common/EncodingOption.cs",
           "class": "EncodingOption"
         }
       ],
@@ -624,6 +624,14 @@
       ]
     },
     "code-eol": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.IO.Common/LineEndingOption.cs",
+          "class": "LineEndingOption"
+        }
+      ],
       "concerns": {
         "tests": [
           {
@@ -1582,7 +1590,7 @@
     }
   },
   "is_empty": false,
-  "changed_sets": 86,
+  "changed_sets": 87,
   "touched_nodes": [
     "abc-editing",
     "code-ai-act",

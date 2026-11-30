@@ -9,7 +9,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.IO.Common;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Features.Code.ViewModels;
-using Nexaflow.Visuals.Text.Editor;
+
 using NSubstitute;
 using Nexaflow.Markdown.Editing;
 
