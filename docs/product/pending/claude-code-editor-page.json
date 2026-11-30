@@ -1520,12 +1520,43 @@
           "type": "code",
           "doc": "src/Nexaflow.Markdown/Engine/Music/Abc/AbcEdits.cs",
           "class": "AbcEdits"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Music/Abc/AbcEdits.cs",
+          "class": "AbcEdits",
+          "method": "Ribbon"
         }
-      ]
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Music/Abc/AbcEditTests.cs",
+            "class": "AbcEditTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Editing/ContentFromABuilderAloneTests.cs",
+            "class": "ContentFromABuilderAloneTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Music/Abc/AbcEditsTests.cs",
+            "class": "AbcEditsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Music/Abc/AbcEditsTests.cs",
+            "class": "AbcEditsTests",
+            "method": "ARightClickOverTheStaffOffersWhatTheKeysReach_AndAButtonChangesTheNoteBeforeTheCaret"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 84,
+  "changed_sets": 85,
   "touched_nodes": [
     "abc-editing",
     "code-ai-act",

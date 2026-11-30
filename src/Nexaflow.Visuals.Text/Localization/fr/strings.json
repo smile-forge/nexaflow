@@ -23,12 +23,7 @@
   "Text.Content.CouldNotSet": "Ceci n'a pas pu être composé : {0}",
   "Text.Markdown.TaskDone": "Fait",
   "Text.Markdown.TaskUndone": "Pas fait, finalement",
-  "Text.Abc.OctaveUp": "Une octave plus haut (Page préc.)",
-  "Text.Abc.OctaveDown": "Une octave plus bas (Page suiv.)",
-  "Text.Abc.Longer": "Plus long (+)",
-  "Text.Abc.Shorter": "Plus court (-)",
-  "Text.Abc.Sharpen": "Dièse (#)",
-  "Text.Abc.Flatten": "Bémol (_)",
+
   
   "Text.EventModeling.Automation": "UI/Automatisation",
   "Text.EventModeling.Commands": "Commande/Modèle de lecture",

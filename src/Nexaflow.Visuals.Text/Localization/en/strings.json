@@ -23,12 +23,7 @@
   "Text.Content.CouldNotSet": "This could not be set: {0}",
   "Text.Markdown.TaskDone": "Done",
   "Text.Markdown.TaskUndone": "Not done after all",
-  "Text.Abc.OctaveUp": "Up an octave (Page Up)",
-  "Text.Abc.OctaveDown": "Down an octave (Page Down)",
-  "Text.Abc.Longer": "Longer (+)",
-  "Text.Abc.Shorter": "Shorter (-)",
-  "Text.Abc.Sharpen": "Sharpen (#)",
-  "Text.Abc.Flatten": "Flatten (_)",
+
 
   "Text.EventModeling.Automation": "UI/Automation",
   "Text.EventModeling.Commands": "Command/Read Model",

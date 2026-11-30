@@ -150,6 +150,13 @@
   "Markdown.Pie.Legend.Right": "Droite",
   "Markdown.Pie.Legend.Bottom": "Bas",
   "Markdown.Pie.Legend.Centre": "Centre",
+
+  "Markdown.Abc.OctaveUp": "Une octave plus haut (Page préc.)",
+  "Markdown.Abc.OctaveDown": "Une octave plus bas (Page suiv.)",
+  "Markdown.Abc.Longer": "Plus long (+)",
+  "Markdown.Abc.Shorter": "Plus court (-)",
+  "Markdown.Abc.Sharpen": "Dièse (#)",
+  "Markdown.Abc.Flatten": "Bémol (_)",
   "Markdown.Pie.Hole": "Trou",
   "Markdown.Pie.Hole.None": "Aucun",
   "Markdown.Pie.Hole.Share": "{0:P0}",
