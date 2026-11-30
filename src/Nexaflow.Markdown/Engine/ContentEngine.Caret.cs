@@ -21,8 +21,14 @@ public sealed partial class ContentEngine
         if (ViewHandedOver) return;
 
         var state = this.State;
-        Apply(state.MoveCaretTo(_named is null || _readOnly || _wrapsLines ? 0 : state.Document.Length), notify: false);
+        Apply(state.MoveCaretTo(WhereReadingStarts(state.Document)), notify: false);
     }
+
+    /// <summary>
+    /// Where reading <paramref name="document"/> starts: its top for a document, for anything only read and for lines that wrap; its end for a
+    /// field holding one language, where the next thing written goes.
+    /// </summary>
+    private int WhereReadingStarts(ContentDocument document) => _named is null || _readOnly || _wrapsLines ? 0 : document.Length;
 
     /// <summary>
     /// What a right-click at <paramref name="point"/> means for the caret: a press outside what is picked out puts the caret where it landed

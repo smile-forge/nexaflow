@@ -387,7 +387,10 @@ public sealed partial class ContentEngine : IContentEditorView
             this.Holding(value);
             this.Unadopted(value);
 
-            this.Apply(new EditState(value.Current, 0), notify: false, from: before);
+            // Once the content is shown, taken up where reading starts — as a fresh start puts it (RaiseSourceChanged) — so the document is
+            // laid once, there, rather than at its top and then again where the caret goes.
+            var caret = _shownAs is not null && !ViewHandedOver ? WhereReadingStarts(value.Current) : 0;
+            this.Apply(new EditState(value.Current, caret), notify: false, from: before);
             _last = this.State;
 
             RaiseSourceChanged(new ContentSourceChange(before, this.State, ContentChangeKind.Loaded));

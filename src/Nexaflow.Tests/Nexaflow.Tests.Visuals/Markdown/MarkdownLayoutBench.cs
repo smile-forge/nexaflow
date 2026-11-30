@@ -347,11 +347,12 @@ public partial class MarkdownLayoutBench
 
     private static ContentEngine Shown(string text, string? language, LayoutStyle style, ContentInputs inputs)
     {
+        // In the order a surface does it: told how to show it, given its room as the window lays it out, and then handed the document.
         var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
         engine.View.OnScreen = Screen.ToLayout();
-        engine.EditedDocument = new EditedDocument(text);
         engine.Show(new ShownAs(style) { Language = language, Inputs = inputs });
         engine.Fit(Room);
+        engine.EditedDocument = new EditedDocument(text);
 
         return engine;
     }
