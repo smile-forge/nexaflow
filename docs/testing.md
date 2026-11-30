@@ -466,7 +466,7 @@ folder is held only by a live host. `TempHygieneRulesTests` (Architecture) fails
     journey that meets a model without being about one — Convert to Markdown in the PDF and image viewers — starts its app
     on an `EmptyModelStore` instead: a model folder and a temp folder of its own, empty, so it meets the same app on every
       machine whatever that machine's store holds. A reading under way is not driven there: a real one ends sooner than a
-      journey can be sure to press Stop, so `PageConversionTests` holds one open.
+      journey can be sure to press Pause, so `PagesToMarkdownTests` holds one open.
     - **Apps sharing the AI host** *(`SharedHostMeasurements` in `Tests.AiHost`, `TestCategory("OwnedModel")`)* — on the GPU,
       with the test store's CUDA pack, and `NEXAFLOW_TEST_ARIA_MODEL` naming the background app's model where one is used.
       Several apps join one service run in the test (`ServiceUnderTest`: its supervisor in the test process, its worker the

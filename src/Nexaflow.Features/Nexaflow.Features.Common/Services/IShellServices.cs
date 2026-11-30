@@ -76,6 +76,13 @@ public interface IShellServices
     void StartWorkspaceJob(IWorkspaceJob job);
 
     /// <summary>
+    /// <paramref name="models"/> — what some work runs on — offered as one until they are here: what fetching the rest costs, how far
+    /// it has come, or why it stopped, for a page to say beside the work it offers, and to go on with that work once they are ready.
+    /// Dispose it once the page is done with it.
+    /// </summary>
+    IModelsOffer OfferModels(IReadOnlyList<IToolModels> models);
+
+    /// <summary>
     /// Registers a user-mediated background task: the shell shows <paramref name="registration"/>'s control just
     /// left of the background-activity ticker so the user can keep driving a page's work (e.g. audio transport)
     /// after switching away from its tab. Shared across the workspace's windows (each realizes its own control

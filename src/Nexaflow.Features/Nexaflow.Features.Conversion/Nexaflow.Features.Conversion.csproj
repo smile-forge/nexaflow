@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Converting content into other content: pictured pages into Markdown — read by page reading, their figures drawn again as
+    diagrams where the drawing holds what the picture does. Each conversion is an IContentConversion a page finds by the kind of
+    content it offers, run as a workspace job. Nothing here draws: the pages offer the content, the workspace's pill shows the
+    job, and the platform measures and paints the diagrams (IDiagramPictures), so the feature needs no UI toolkit.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
+    <!-- The page pictures decoded and their figures cut, and the readings kept in the app's cache. -->
+    <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.Media\Nexaflow.Media.csproj" />
+    <!-- A table read as HTML written as Markdown, the figures a draft links to, and the diagram contract the platform serves. -->
+    <ProjectReference Include="..\..\Nexaflow.Markdown\Nexaflow.Markdown.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.Localization\Nexaflow.Localization.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The pipeline is driven over page reading of the test's own, and the readings kept in the test's folder. -->
+    <InternalsVisibleTo Include="Nexaflow.Tests.Features" />
+    <!-- The PDF and image viewers are driven over the real conversion and page texts, kept in the test's folder. -->
+    <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
+  </ItemGroup>
+
+</Project>

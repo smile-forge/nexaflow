@@ -31,9 +31,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Page reading (Pages\) is a page workflow over the shell's contracts and the IO leaves. None of these reference
-         Visuals.Text, so there is no cycle. -->
-    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
+
     <ProjectReference Include="..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
         <ProjectReference Include="..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
     <!-- The formal syntax tree every rendered language is read into, and the pipeline of stages that

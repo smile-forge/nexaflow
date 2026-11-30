@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:paged="clr-namespace:Nexaflow.Visuals.Text.Editing.Paged;assembly=Nexaflow.Visuals.Text"
              xmlns:cv="clr-namespace:Nexaflow.Visuals.Common.Converters;assembly=Nexaflow.Visuals.Common"
-             xmlns:pages="clr-namespace:Nexaflow.Visuals.Text.Pages;assembly=Nexaflow.Visuals.Text"
+
              xmlns:bh="clr-namespace:Nexaflow.Visuals.Common.Behaviors;assembly=Nexaflow.Visuals.Common"
              AutomationProperties.AutomationId="PdfView"
              PreviewKeyDown="View_PreviewKeyDown"
@@ -894,13 +894,32 @@
                                 ToolTip="{loc:Str Pdf.Toolbar.SaveAsTip}">
                             <TextBlock Text="&#xE792;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
                         </Button>
-                        <Button Style="{StaticResource PdfToolbarBtn}" Margin="0,0,4,0"
+                        <Button x:Name="ConvertButton" Style="{StaticResource PdfToolbarBtn}" Margin="0,0,4,0"
                                 AutomationProperties.AutomationId="Pdf_ConvertDocument"
-                                Command="{Binding ConvertDocumentCommand}"
-                                Visibility="{Binding Conversion.Available, Converter={StaticResource BoolToVis}}"
+                                Command="{Binding OpenConvertCommand}"
+                                Visibility="{Binding CanConvert, Converter={StaticResource BoolToVis}}"
                                 ToolTip="{loc:Str Pdf.Toolbar.ConvertTip}">
                             <TextBlock Text="M↓" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}"/>
                         </Button>
+                        <!-- What the document converts into: each conversion the features register for pages. -->
+                        <Popup IsOpen="{Binding IsConvertOpen, Mode=TwoWay}" StaysOpen="False" PlacementTarget="{Binding ElementName=ConvertButton}"
+                               Placement="Bottom" AllowsTransparency="True" PopupAnimation="Fade">
+                            <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                    CornerRadius="6" Padding="4">
+                                <StackPanel>
+                                    <TextBlock Text="{loc:Str Pdf.Convert.To}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" Margin="8,4"/>
+                                    <ItemsControl ItemsSource="{Binding Conversions}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Content="{Binding Title}" AutomationProperties.AutomationId="Pdf_ConvertTo" AutomationProperties.Name="{Binding Title}"
+                                                        Command="{Binding DataContext.ConvertCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding}" Style="{StaticResource RowButton}" HorizontalContentAlignment="Left" Padding="10,4"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
                         <Button Style="{StaticResource PdfToolbarBtn}" Margin="0,0,4,0"
                                 AutomationProperties.AutomationId="Pdf_ExtractImages"
                                 Command="{Binding ExtractImagesCommand}"
@@ -923,8 +942,8 @@
                 </Grid>
             </Border>
 
-<!-- Scanned pages: that their text can't be searched or copied, and converting the document to Markdown; then how
-     the conversion is getting on. -->
+<!-- Scanned pages: that their text can't be searched or copied, and converting the document; then, while a conversion
+     asked for waits on its download, that download. The conversion itself is the workspace's, in the AI bar's pill. -->
 <StackPanel Grid.Row="1">
     <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
             Padding="12,6" Visibility="{Binding ShowsScansNotice, Converter={StaticResource BoolToVis}}">
@@ -934,14 +953,30 @@
                     AutomationProperties.AutomationId="Pdf_ScansNoticeDismiss">
                 <TextBlock Text="✕" FontSize="11"/>
             </Button>
-            <Button DockPanel.Dock="Right" Command="{Binding ConvertDocumentCommand}" Style="{StaticResource RowButton}" Margin="12,0,0,0"
+            <Button DockPanel.Dock="Right" Command="{Binding OpenConvertCommand}" Style="{StaticResource RowButton}" Margin="12,0,0,0"
                     ToolTip="{loc:Str Pdf.Scans.ConvertTip}" AutomationProperties.AutomationId="Pdf_ConvertScans">
                 <TextBlock Text="{loc:Str Pdf.Scans.Convert}"/>
             </Button>
             <TextBlock Text="{Binding ScansSummary}" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" VerticalAlignment="Center"/>
         </DockPanel>
     </Border>
-    <pages:PageConversionBar DataContext="{Binding Conversion}"/>
+    <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
+            Padding="12,6" Visibility="{Binding ShowsConversionOffer, Converter={StaticResource BoolToVis}}">
+        <DockPanel>
+            <Button DockPanel.Dock="Right" Command="{Binding DismissConversionOfferCommand}" Style="{StaticResource RowButton}" Margin="8,0,0,0"
+                    ToolTip="{loc:Str Pdf.Convert.DismissTip}" AutomationProperties.Name="{loc:Str Pdf.Convert.DismissTip}"
+                    AutomationProperties.AutomationId="Pdf_ConversionOfferDismiss">
+                <TextBlock Text="✕" FontSize="11"/>
+            </Button>
+            <Button DockPanel.Dock="Right" Command="{Binding DownloadForConversionCommand}" Style="{StaticResource RowButton}" Margin="12,0,0,0"
+                    Visibility="{Binding ConversionOffer.CanDownload, Converter={StaticResource BoolToVis}}"
+                    AutomationProperties.AutomationId="Pdf_ConversionDownload">
+                <TextBlock Text="{loc:Str Pdf.Convert.Download}"/>
+            </Button>
+            <TextBlock Text="{Binding ConversionNotice}" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" VerticalAlignment="Center"
+                       AutomationProperties.AutomationId="Pdf_ConversionNotice" AutomationProperties.Name="{Binding ConversionNotice}"/>
+        </DockPanel>
+    </Border>
 </StackPanel>
 
 <!-- The pages, drawn natively from the document: a paged host over the shared layout tree, scrolling itself

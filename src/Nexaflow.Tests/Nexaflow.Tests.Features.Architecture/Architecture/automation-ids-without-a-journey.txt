@@ -205,15 +205,15 @@ Editor_ReadOnlyBanner
 Editor_ReadOnlyIndicator
 Editor_UnsavedIndicator
 
-# src/Nexaflow.Visuals.Text/Pages/PageConversionBar.xaml
-# These show only while page reading reads, and a real reading ends once its pages are read — on a fast GPU a page in
-# about a second, sooner than a journey can be sure to press Stop. Holding one open takes a page reading that waits,
-# which only a test double can be, and the app carries none; PageConversionTests drives all five on one instead.
-PageConversion_Stop
-PageConversion_StopAsk
-PageConversion_KeepReading
-PageConversion_Discard
-PageConversion_ShowSoFar
+# src/Nexaflow.Core/MainWindow.xaml
+# Pause, Resume, Open and Delete show only for a job that can pause, and the one the app has — converting pages — runs on
+# page reading, which no journey's model folder holds; where it does, a reading ends sooner than a journey can be sure to
+# press Pause. Holding one open takes a page reading that waits, which only a test double can be; WorkspaceJobsTests drives
+# all four over a job of its own, and PagesToMarkdownTests the conversion's pause, Open and Delete.
+AiBar_BackgroundTaskPause
+AiBar_BackgroundTaskResume
+AiBar_BackgroundTaskOpen
+AiBar_BackgroundTaskDelete
 
 # src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Views/FileOperationsPanel.xaml
 # Renders only inside the row template of a FAILED operation. Reaching it means making a real copy fail

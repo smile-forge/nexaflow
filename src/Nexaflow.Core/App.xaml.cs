@@ -42,6 +42,7 @@ using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.IO.Common.Audio;
 using Nexaflow.Visuals.Text.Printing;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.Visuals.Text.Painting;
 
 
 namespace Nexaflow.Core;
@@ -285,7 +286,7 @@ public partial class App : Application
     private ShellHost OpenSession(WpfUiThread ui, AppDataFolders folders)
     {
         var host = new ShellHost(new ShellHostOptions(folders, Version, _resetRequested, UiTest, _logging),
-                                 new ShellPlatform(ui, _clipboard = new ShellClipboard(this), new WpfFilePickers(), new WpfThemeHost(), typeof(ViewForAttribute), typeof(App).Assembly, ContentLanguages.Draws, new WpfPictureFitting(), new WasapiSpeechDevices(), new WpfPrinting(), ApplyAppearance,
+                                 new ShellPlatform(ui, _clipboard = new ShellClipboard(this), new WpfFilePickers(), new WpfThemeHost(), typeof(ViewForAttribute), typeof(App).Assembly, ContentLanguages.Draws, new WpfPictureFitting(), new WasapiSpeechDevices(), new WpfPrinting(), new WpfDiagramPictures(), ApplyAppearance,
                                                                      (catalog, dependencies, showComponents, logging) => _pageViews = PageViews.FromCatalog(catalog, dependencies, showComponents, logging)),
                                                    _updates);
         _host = host;

@@ -1,11 +1,9 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using Nexaflow.Features.Common;
-using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Prose;
-using Nexaflow.Visuals.Text.Surface;
 
-namespace Nexaflow.Visuals.Text.Pages;
+namespace Nexaflow.Features.Conversion.Pages;
 
 /// <summary>
 /// Pages read into blocks (<see cref="IPageReading"/>) written as one Markdown document — the text as one flow, as a

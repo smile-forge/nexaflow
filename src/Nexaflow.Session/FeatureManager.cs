@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Features.Common.Conversion;
 using Nexaflow.Features.Common.ThisPc;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
@@ -94,6 +95,21 @@ public sealed class FeatureManager
                 try { return Supplied.With(Injector.Instantiate(asked, runtime)); }
                 finally { runtime.Features.EndService(asked); }
             });
+        // A contract one feature serves the others: the runtime's one instance of the one type that implements it, in whichever
+        // feature ships it; none where no feature ships one.
+        injectables.Add("a contract one feature serves the others ([ServedByAFeature])",
+            asked => asked.IsInterface && asked.IsDefined(typeof(ServedByAFeatureAttribute), inherit: false),
+            (asked, runtime) => Catalog.TypesImplementing(asked) switch
+            {
+                [] => Supplied.With(null),
+                [var only] => Supplied.With(Injector.Instantiate(only, runtime)),
+                var several => Supplied.Refused($"{several.Count} features serve '{asked.Name}', which only one may"),
+            });
+        // What content converts into: the conversions every feature registers, found by the kind of content a page offers, and
+        // built for the runtime the first time a page asks.
+        injectables.Add<IContentConversions>(nameof(IContentConversions),
+            runtime => (IContentConversions)runtime.Features.GetOrBuild(typeof(ContentConversions),
+                                                                        () => new ContentConversions(() => GetContentConversions(runtime))));
         injectables.Add<IReadOnlyDictionary<Type, IFeatureConfig>>("the configs as IReadOnlyDictionary<Type, IFeatureConfig>",
             runtime => Configs.ViewFor(runtime));
         injectables.Add("IFeatureConfig",
@@ -155,6 +171,10 @@ public sealed class FeatureManager
     /// </summary>
     public IReadOnlyList<IClientTool> GetStandingClientTools(WorkspaceRuntime ctx)
         => [.. Injector.Instantiate<IStandingClientTools>(Catalog.TypesImplementing<IStandingClientTools>(), ctx).SelectMany(source => source.Tools)];
+
+    /// <summary>The conversions the features register, built for <paramref name="ctx"/>.</summary>
+    public IReadOnlyList<IContentConversion> GetContentConversions(WorkspaceRuntime ctx)
+        => Injector.Instantiate<IContentConversion>(Catalog.TypesImplementing<IContentConversion>(), ctx);
 
     /// <summary>The tab-pin handler that snapshots tabs of <paramref name="tabPageKind"/>, or null.</summary>
     public ITabPinHandler? GetTabPinHandler(string tabPageKind, WorkspaceRuntime ctx)

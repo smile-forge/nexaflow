@@ -287,28 +287,40 @@ on a page read; the viewer offers Convert to Markdown only for a page.
 
 **For features.** `IPageReading` finds text (`TextOnPicture`: its regions, and whether they make a page —
 `PageReading.IsPage`, 15 regions over 3 % of the picture) and reads a page into `PageBlock`s as it goes (`PageMarks`).
-`Visuals.Text`'s `PageReader` reads pages into Markdown (`PageMarkdown`), `IPageReading.PagesAtOnce` of them at once and
-written in page order, cuts the figures (`PageFigures`), numbered in page order too, and asks
+**Converting pages.** Pages are read into Markdown by the `Conversion` feature, which needs no UI toolkit. A page offers
+its pages as `PagePictures` — named by a key, each page's picture made when the reading reaches it — and finds what they
+convert into with `IContentConversions.For` (Features.Common): `PagesToMarkdown`, available where page reading runs. The
+page makes sure what the conversion runs on is here — `IShellServices.OfferModels` offers the download, and the page says
+so above what it shows — then hands `IContentConversion.Convert`'s job to the workspace (`IShellServices.StartWorkspaceJob`).
+From then on it is the workspace's: `PagesToMarkdownJob` is listed in the AI bar's pill, saying the page it is on and about
+how long the rest should take, and goes on whether or not the page stays open — a PDF holds its document open for it
+(`PdfDocumentSession.Hold`), drawn as it stood when the conversion began. It pauses (`IPauseViewableJob`): the pages under
+way are let go and read again on resuming, and Open writes what was read whole as a draft of its own; Delete lets go of
+what it read.
+
+`PageReader` reads pages into Markdown (`PageMarkdown`), `IPageReading.PagesAtOnce` of them at once and written in page
+order, cuts the figures (`PageFigures`, decoded and encoded without a UI toolkit), numbered in page order too, and asks
 `IAIService.AskAboutPictureAsync` for each as Mermaid (`DiagramDrawing`). A figure is cut whole — the blocks read inside
 it, and panels read one after another over one caption, are one picture (`PageFigures.Whole`) — and described by its
 caption. Its drawing replaces it only once shown to hold what it does, and every step can only keep the picture: the
 model names its kind from a list that includes what Mermaid cannot draw (a circuit, a sketch, a plot), and only a kind
-Mermaid draws is drawn; the drawing must be one `ContentEngine.Troubles` finds nothing wrong with; the words the model
-reads in the picture must be the words the drawing draws (`DiagramPicture.WordsAsync`, laid out by the engine); and shown
-the two side by side as one picture (`DiagramPicture.SideBySideAsync`), the model must list nothing that differs — asked
-what differs, never whether they match. An accepted drawing has the picture linked under it; `PagesRead.Drawings` says
-why each stays a picture, and `PageConversion` keeps that beside the reading as `figures.json`. `PageMarkdown` writes a
-heading said again and again in one chapter as the bold title of its box, and a numbered item or step of a section
-(Beispiel 1.4, 1. Schritt within 3.10) under that section. `PageConversion` converts a feature's pages (`PageSource`): the reading kept in the temp folder by
-what was read and the models, a draft written from it — `<source>.md`, only the figures its text shows in
-`<source>.figures` — and opened in the Markdown editor in the right-hand pane (`IShellServices.OpenTab`, `inRightPane`)
-with a `draft` param, so its first save asks where, a Markdown Package by default; `OriginBreadcrumbs` leads it back to
-its source. `PageConversionBar` says how far it has got, offers the download and stops it; what was asked waits for the
-download and goes on when it arrives.
+Mermaid draws is drawn; the drawing must be one Nexaflow draws as written (`IDiagramPictures.Draws`); the words the model
+reads in the picture must be the words the drawing draws (`IDiagramPictures.WordsAsync`); and shown the two side by side
+as one picture (`IDiagramPictures.SideBySideAsync`), the model must list nothing that differs — asked what differs, never
+whether they match. `IDiagramPictures` (Nexaflow.Markdown) is the platform's — the WPF app's is `WpfDiagramPictures`,
+measured and painted as the text surface does — so the feature lays out and paints nothing itself. An accepted drawing
+has the picture linked under it; `FigureDrawing` says why each stays a picture, kept beside the reading as
+`figures.json`. `PageMarkdown` writes a heading said again and again in one chapter as the bold title of its box, and a
+numbered item or step of a section (Beispiel 1.4, 1. Schritt within 3.10) under that section. `PageReadings` keeps each
+reading in the app's cache by what was read and the models, so the same pages convert again at once and `IPageTexts` —
+the assistant's text of pictured pages — finds what a conversion read. The draft is written from it — `<source>.md`, only
+the figures its text shows in `<source>.figures` — and opened in the Markdown editor in the right-hand pane beside the page
+that asked (`IShellServices.OpenTab`, `inRightPane`), or as a tab of its own once that page is closed, with a `draft`
+param, so its first save asks where, a Markdown Package by default; `OriginBreadcrumbs` leads it back to its source.
 
 **In the image viewer.** `ReadPageViewModel` looks at each picture once it is decoded, at up to 1,280 pixels, and offers
-Convert to Markdown for a page; it reads the picture as shown, edits and all, at full size (`ImageExporter`). `read_page`
-reads it for the assistant.
+Convert for a page; it hands the picture as shown, edits and all, at full size (`ImageExporter`). `read_page` reads it for
+the assistant through `IPageTexts`.
 
 **In the PDF reader.** `PdfScans` finds the scanned pages — no text, one picture over each — and their pictures, JPEG as
 stored or decoded to PNG, turned as the page is shown; a notice above the document says so and converts them.

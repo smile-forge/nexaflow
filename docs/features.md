@@ -194,7 +194,7 @@ reference.
 ## Calling the shell — `IShellServices`
 
 The active runtime's handle (injected into registrations and file actions): `OpenTab` / `CloseTab` /
-`FindTab`, notifications + prompts, `QueueBackgroundTask`, `StartWorkspaceJob`, `WatchFile`, `WatchFolder`, `RunOnUiAsync`,
+`FindTab`, notifications + prompts, `QueueBackgroundTask`, `StartWorkspaceJob`, `OfferModels`, `WatchFile`, `WatchFolder`, `RunOnUiAsync`,
 `DiscoverImplementations<T>`. To change a tab's own title/breadcrumbs/params, mutate the observable `Page`
 directly. The full, documented surface is in `Services/IShellServices.cs`.
 
@@ -356,6 +356,26 @@ recipe store writing its sidecar; and the file browser's tabs, object handler an
 other. A class that is not marked is not supplied: the DI builds only what a feature asks it to.
 
 ---
+
+## What one feature serves the others — `[ServedByAFeature]`
+
+A contract in Features.Common marked `[ServedByAFeature]` is served by whichever one feature ships an implementation of it:
+the feature DI builds that one per `WorkspaceRuntime` and hands it to any feature's constructor that asks for the
+contract — null where no feature ships one, so the asker takes it as optional, and refused where two do. `IPageTexts`
+is one: the Conversion feature serves the text of pictured pages, and the PDF and image viewers hand it to their
+assistants without referencing that feature.
+
+## Converting content — `IContentConversion`
+
+What one kind of content converts into is a feature's registration: an `IContentConversion` names the content record it
+takes (`From`, a `ConvertibleContent` such as `PagePictures`), what it makes (`To`), its title, whether this machine can
+run it, and the models it runs on. A page asks for `IContentConversions` and lists `For` the kind of content it offers —
+building them only then, so a converting feature loads once something offers it content. Before converting, the page
+makes sure the models are here — `IShellServices.OfferModels` gives an `IModelsOffer` to show and fetch — and then hands
+`Convert`'s job to `IShellServices.StartWorkspaceJob`; from there the conversion is the workspace's. Content that holds
+something open while it is read — a document its tab may close first — passes it as `Holding`, which the job lets go of
+when it ends. A new conversion — Markdown into a Word document, say — is a class implementing the contract in a feature,
+its file format in `Nexaflow.IO.Documents` (`IDocumentWriter`); the pages that offer that content need no change.
 
 ## A feature's log — `ILogger<T>`
 

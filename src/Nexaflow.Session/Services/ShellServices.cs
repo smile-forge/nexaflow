@@ -176,6 +176,9 @@ public sealed class ShellServices : IShellServices, IDisposable
         }
     }
 
+    /// <summary><paramref name="models"/> offered as one, telling of themselves on the UI thread.</summary>
+    public IModelsOffer OfferModels(IReadOnlyList<IToolModels> models) => new ModelsOffer(models, _ui);
+
     // ── User-mediated background tasks (chrome controls shown beside the activity ticker) ──
 
     /// <summary>

@@ -86,11 +86,348 @@
           }
         ]
       }
+    },
+    "conversion": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Conversion/Nexaflow.Features.Conversion.csproj"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Common/Conversion/IContentConversion.cs",
+          "class": "IContentConversion"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Conversion/PagesToMarkdown.cs",
+          "class": "PagesToMarkdown"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Conversion/PagesToMarkdownJob.cs",
+          "class": "PagesToMarkdownJob"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Conversion/PageTexts.cs",
+          "class": "PageTexts"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Conversion/PageReadings.cs",
+          "class": "PageReadings"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Session/Services/ContentConversions.cs",
+          "class": "ContentConversions"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Session/Services/ModelsOffer.cs",
+          "class": "ModelsOffer"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Mermaid/IDiagramPictures.cs",
+          "class": "IDiagramPictures"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Painting/WpfDiagramPictures.cs",
+          "class": "WpfDiagramPictures"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Conversion/PagesToMarkdownTests.cs",
+            "class": "PagesToMarkdownTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/ConversionWiringTests.cs",
+            "class": "ConversionWiringTests"
+          }
+        ],
+        "i18n": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Features/Nexaflow.Features.Conversion/Localization/en/strings.json"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Features/Nexaflow.Features.Conversion/Localization/fr/strings.json"
+          }
+        ]
+      }
+    },
+    "page-reading": {
+      "links": [
+        {
+          "type": "markdown",
+          "doc": "tools/ai-models/unlimited-ocr/README.md",
+          "title_path": [
+            "Unlimited-OCR for llama.cpp, with a text finder"
+          ]
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Common/ToolModels.cs",
+          "class": "IPageReading"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost.Contracts/ReadingMessages.cs",
+          "class": "FindTextInPicture"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost.Contracts/ModelMessages.cs",
+          "class": "ReplyDecoding"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Generation/LiveConversation.cs",
+          "class": "LiveConversation",
+          "method": "KeepWritten"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Llama/LlamaSampler.cs",
+          "class": "LlamaSampler",
+          "method": "Banned"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Reading/FindTextHandler.cs",
+          "class": "FindTextHandler"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Reading/TextFinding.cs",
+          "class": "TextFinding"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Providers/Nexaflow.Providers.AiHost/OwnedPageReading.cs",
+          "class": "OwnedPageReading"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Session/Services/Tools/PageReading.cs",
+          "class": "PageReading"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Session/Services/Tools/PageReading.cs",
+          "class": "PageMarks"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Conversion/Pages/PageReader.cs",
+          "class": "PageReader"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Conversion/Pages/DiagramDrawing.cs",
+          "class": "DiagramDrawing"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Conversion/Pages/PageMarkdown.cs",
+          "class": "PageMarkdown"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Conversion/PagesToMarkdownJob.cs",
+          "class": "PagesToMarkdownJob"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Painting/WpfDiagramPictures.cs",
+          "class": "WpfDiagramPictures"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Conversion/Pages/PageFigures.cs",
+          "class": "PageFigures"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.AiHost/PageReadingTests.cs",
+            "class": "PageReadingTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.AiHost/RepeatBanTests.cs",
+            "class": "RepeatBanTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Providers/OwnedPageReadingTests.cs",
+            "class": "OwnedPageReadingTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Conversion/PageMarkdownTests.cs",
+            "class": "PageMarkdownTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Conversion/PagesToMarkdownTests.cs",
+            "class": "PagesToMarkdownTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.AiHost/PageReadingTests.cs",
+            "class": "PageReadingTests",
+            "method": "PagesReadTogether_ReadAsEachDoesAlone"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Conversion/PageMarkdownTests.cs",
+            "class": "DiagramDrawingTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Conversion/PageMarkdownTests.cs",
+            "class": "PageFiguresTests"
+          }
+        ]
+      }
+    },
+    "pdf-convert-markdown": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/ViewModels/PdfViewModel.cs",
+          "class": "PdfViewModel",
+          "method": "Convert"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/Rendering/PdfPagePictures.cs",
+          "class": "PdfPagePictures",
+          "method": "PictureAsync"
+        },
+        {
+          "type": "markdown",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/Localization/en/help/Pdf.md",
+          "title_path": [
+            "PDF reader",
+            "Converting the document"
+          ]
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/Editing/PdfDocumentSession.cs",
+          "class": "PdfDocumentSession",
+          "method": "Hold"
+        }
+      ]
+    },
+    "pdf-scans-notice": {
+      "links": [
+        {
+          "type": "markdown",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/Localization/en/help/Pdf.md",
+          "title_path": [
+            "PDF reader",
+            "Converting the document"
+          ]
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/ViewModels/PdfViewModel.cs",
+          "class": "PdfViewModel",
+          "method": "OpenConvert"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Pdf/PdfJourneyTests.cs",
+            "class": "PdfJourneyTests",
+            "method": "Pdf_Controls_RespondInOnePass"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Pdf/PdfViewModelAiTests.cs",
+            "class": "PdfViewModelAiTests",
+            "method": "AScannedDocument_OffersItsScansForReading_WherePageReadingRuns"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Pdf/PdfViewModelAiTests.cs",
+            "class": "PdfViewModelAiTests",
+            "method": "TheScansNotice_GivesWayToTheDownloadAConversionWaitsOn_AndTheConversionBeginsOnceItHasCome"
+          }
+        ]
+      }
+    },
+    "images-read-page": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ReadPageViewModel.cs",
+          "class": "ReadPageViewModel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ReadPageViewModel.cs",
+          "class": "ReadPageViewModel",
+          "method": "Convert"
+        },
+        {
+          "type": "markdown",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Localization/en/help/Images.md",
+          "title_path": [
+            "Images",
+            "Converting a page"
+          ]
+        },
+        {
+          "type": "markdown",
+          "doc": "docs/ai-tools.md",
+          "title_path": [
+            "AI tools",
+            "Page reading"
+          ]
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Images/ImagesEditJourneyTests.cs",
+            "class": "ImagesEditJourneyTests",
+            "method": "Images_Journey"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImageReadPageTests.cs",
+            "class": "ImageReadPageTests",
+            "method": "APictureOfAPage_IsOfferedToBeRead_OnceItHasArrived"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 2,
+  "changed_sets": 12,
   "touched_nodes": [
-    "aibar-background-tasks"
+    "aibar-background-tasks",
+    "conversion",
+    "images-read-page",
+    "page-reading",
+    "pdf-convert-markdown",
+    "pdf-scans-notice"
   ]
 }

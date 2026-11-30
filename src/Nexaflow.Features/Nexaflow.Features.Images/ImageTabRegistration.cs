@@ -1,4 +1,5 @@
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.Conversion;
 using Nexaflow.Features.Images.Editing;
 using Nexaflow.Features.Images.ViewModels;
 using Nexaflow.Localization;
@@ -23,6 +24,8 @@ public sealed class ImageTabRegistration : IPageRegistration
     private readonly IPictureSelection? _selection;
 
     private readonly IPageReading? _reading;
+    private readonly IContentConversions _conversions;
+    private readonly IPageTexts? _texts;
     private readonly IPictureErasing? _erasing;
     private readonly IPrinting _printing;
 
@@ -32,13 +35,18 @@ public sealed class ImageTabRegistration : IPageRegistration
     /// <param name="ai">The workspace's AI, which makes a video from the picture on screen where it has a model for it.</param>
     /// <param name="pictures">The picture tools, which restore a photo whose edits ask for it, where the app has them.</param>
     /// <param name="selection">Picture selection, which removes the background a photo's edits ask to, where the app has it.</param>
-    /// <param name="reading">Page reading, which reads a picture of a page into Markdown, where the app has it.</param>
+    /// <param name="reading">Page reading, which tells a picture of a page from any other, where the app has it.</param>
+    /// <param name="conversions">What the features convert content into: a picture of a page is offered to those that take pages.</param>
+    /// <param name="texts">The text page reading reads off a picture of a page, for the assistant; none where the app cannot read pages.</param>
     /// <param name="erasing">Picture erasing, which fills what a photo's edits erase, where the app has it.</param>
     /// <param name="editing">The runtime's editing engine, shared by its Images and Artist tabs: codecs, renderer and the recipe store.</param>
     /// <param name="printing">The platform's printer, which prints the picture shown.</param>
-    public ImageTabRegistration(IShellServices shell, IAIService ai, ImageEditingServices editing, IPrinting printing, IPictureTools? pictures = null,
-                                IPictureSelection? selection = null, IPageReading? reading = null, IPictureErasing? erasing = null)
+    public ImageTabRegistration(IShellServices shell, IAIService ai, ImageEditingServices editing, IPrinting printing, IContentConversions conversions,
+                                IPictureTools? pictures = null, IPictureSelection? selection = null, IPageReading? reading = null,
+                                IPictureErasing? erasing = null, IPageTexts? texts = null)
     {
+        _conversions = conversions;
+        _texts     = texts;
         _editing   = editing;
         _printing  = printing;
         _shell     = shell;
@@ -85,7 +93,7 @@ public sealed class ImageTabRegistration : IPageRegistration
             Icon  = "🖼",
         };
         page.ViewModelFactory = () =>
-            new ImageViewModel(paths, _shell, mode, _editing, _ai, _pictures, _selection, _reading, _erasing, _printing) { Host = page };
+            new ImageViewModel(paths, _shell, mode, _editing, _ai, _pictures, _selection, _reading, _erasing, _printing, _conversions, _texts) { Host = page };
 
         // Single image → "folder › name"; a folder view → "folder › all image files"; a selection → "folder › N images".
         if (paths.Count > 1)

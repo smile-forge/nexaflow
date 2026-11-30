@@ -15,7 +15,7 @@ using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
 using Nexaflow.Localization.Formatting;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Text.Pages;
+using Nexaflow.Features.Common.Conversion;
 using SkiaSharp;
 using System;
 using System.Collections.Generic;
@@ -456,7 +456,8 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     /// <param name="editing">The editing engine the registration shares across its tabs; the viewer does not own it.</param>
     public ImageViewModel(IReadOnlyList<string> paths, IShellServices shell, ImageViewMode initialMode, ImageEditingServices editing,
     IAIService? ai = null, IPictureTools? pictures = null, IPictureSelection? selection = null,
-    IPageReading? reading = null, IPictureErasing? erasing = null, IPrinting? printing = null)
+    IPageReading? reading = null, IPictureErasing? erasing = null, IPrinting? printing = null,
+    IContentConversions? conversions = null, IPageTexts? texts = null)
     {
         _paths      = [.. paths];   // mutable copy — images can be deleted from the viewer
         _shell      = shell;
@@ -474,7 +475,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         MakeVideo = new MakeVideoViewModel(ai,
             () => CurrentSession is { } session && session.OutputSize(session.Recipe) is { } size && size.Height > size.Width,
             EncodeCurrentPng);
-        ReadPage = new ReadPageViewModel(reading, ai, shell, _editing, runOnUi, Stage.KeptByTools, () => Host);
+        ReadPage = new ReadPageViewModel(reading, conversions, texts, shell, _editing, runOnUi, Stage.KeptByTools, () => Host);
         Details = new ImageDetailsViewModel(new PhotoDetailsReader(_editing.Metadata, _editing.FileSystem), runOnUi);
         Printing = new PicturePrinting(Stage, _editing, shell, printing);
 
@@ -793,12 +794,17 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     /// <summary>The picture on screen read as a page — or found read before — for the assistant.</summary>
     private async Task<ToolResult> ReadPageToolAsync(CancellationToken ct)
     {
-        if (ReadPage.Conversion is not { Available: true } conversion) return ToolResult.Error("Page reading cannot run on this machine.");
+        if (!ReadPage.CanReadText) return ToolResult.Error("Page reading cannot run on this machine.");
         if (CurrentSession is null) return ToolResult.Error("No image is loaded.");
-        var read = _shell is null ? await ReadPage.ReadAsync(ct) : await _shell.RunOnUiAsync(() => ReadPage.ReadAsync(ct));
-        return read is null
-            ? ToolResult.Error(conversion.Status ?? "The page could not be read.")
-            : ToolResult.Ok($"Read '{CurrentFileName}' as a page.", read.Markdown.Trim().Length > 0 ? read.Markdown : "(no text was read from it)");
+        try
+        {
+            var read = _shell is null ? await ReadPage.ReadAsync(ct) : await _shell.RunOnUiAsync(() => ReadPage.ReadAsync(ct));
+            return ToolResult.Ok($"Read '{CurrentFileName}' as a page.", read.Markdown.Trim().Length > 0 ? read.Markdown : "(no text was read from it)");
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ToolResult.Error(ex.Message);
+        }
     }
 
     /// <summary>Shared body for next_image / previous_image: steps the viewer and reports the new position.
@@ -891,6 +897,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         _sessions.Dispose();
         Stage.Dispose();
         MakeVideo.Dispose();
+        ReadPage.Dispose();
         _cts.Dispose();
     }
 }

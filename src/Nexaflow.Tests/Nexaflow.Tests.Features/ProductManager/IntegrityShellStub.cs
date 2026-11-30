@@ -103,4 +103,6 @@ internal sealed class IntegrityShellStub : IShellServices
     public Task<ElevatedResult> RunElevatedAsync(ElevatedRequest request, CancellationToken ct = default) => throw new NotSupportedException();
 
     public void StartWorkspaceJob(IWorkspaceJob job) => throw new NotSupportedException();
+
+    public IModelsOffer OfferModels(IReadOnlyList<IToolModels> models) => throw new NotSupportedException();
 }

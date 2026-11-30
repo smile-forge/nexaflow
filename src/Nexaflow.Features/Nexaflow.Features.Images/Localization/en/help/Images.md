@@ -62,13 +62,13 @@ When a tab holds more than one image, pick a view from the switch at the top lef
 
 - **Print** (Ctrl+P) on the toolbar prints the picture as edited. Fit it to the page, fill the page — cropping what overflows — print it at actual size, at its resolution, or at a width in millimetres; a picture larger than the page runs across pages. The page turns to suit the picture unless you choose portrait or landscape; set the margins and whether it sits in the middle. **Print…** then chooses the printer. The picture is drawn at full size for the printer, never from what is on screen. [Show me](locate:Image_Print)
 
-## Converting a page to Markdown
+## Converting a page
 
-- A picture of a page of writing — a scan, a photographed page, a form, a receipt — can be converted to Markdown. **Convert to Markdown** sits at the top right whenever the picture is one; until page reading is on this PC every picture offers it, with the download. [Show me](locate:Image_ConvertToMarkdown)
-- A tinted line above the picture says how far the reading has got. **Stop** asks first: **Show what's converted** opens what has been read so far, **Discard** lets it go, and **Keep converting** carries on. Once it is read, the Markdown opens in the Markdown editor in the right-hand pane: columns as one text, headings, formulas as LaTeX, tables, and the page's figures cut out of it. A figure the workspace's image model can draw again as a diagram comes back as one.
+- A picture of a page of writing — a scan, a photographed page, a form, a receipt — can be converted. **Convert** sits at the top right whenever the picture is one, and lists what a page converts into — Markdown, read on this PC with page reading; until page reading is on this PC every picture offers it. [Show me](locate:Image_Convert)
+- The conversion is one of the workspace's background tasks, listed from the AI bar's pill, saying how far it has got: **Pause**, then **Open** for what has been read so far, **Resume** or **Delete**; **Stop** while it runs. Once it is read, the Markdown opens in the Markdown editor in the right-hand pane: columns as one text, headings, formulas as LaTeX, tables, and the page's figures cut out of it. A figure the workspace's image model can draw again as a diagram comes back as one.
 - It reads the picture as you see it, edits and all, at its full size: crop to the page or straighten it first and it reads better. The reading is kept, so converting the same picture again opens at once.
 - The Markdown is a draft to edit as you like. Its first save asks where to keep it — a Markdown Package, with its figures inside it, unless you pick a Markdown file.
-- Page reading runs on this PC. The first time it is a download of about 4 GB, offered above the picture. [Show me](locate:Image_ConvertToMarkdown,PageConversion_Download)
+- Page reading runs on this PC. The first time it is a download of about 4 GB, offered above the picture when you convert; the conversion begins once it has come. [Show me](locate:Image_Convert,Image_ConversionDownload)
 
 ## Deleting and the assistant
 

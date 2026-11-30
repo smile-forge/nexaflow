@@ -1,0 +1,12 @@
+{
+  "Conversion.Markdown.Title": "Markdown",
+  "Conversion.Markdown.DescriptionFormat": "Conversion de {0} en Markdown",
+  "Conversion.Preparing": "Préparation des pages…",
+  "Conversion.Reading": "Page {0} sur {1}",
+  "Conversion.Left": "{0} · {1} restant",
+  "Conversion.Drawing": "Nouveau tracé de la figure {0} en diagramme",
+  "Conversion.Nothing": "Aucun texte n'a été lu sur les pages.",
+  "Conversion.NotReady": "La lecture de pages n'est pas encore téléchargée.",
+  "Conversion.Unavailable": "Cette machine ne peut pas exécuter la lecture de pages.",
+  "Conversion.Busy": "Ces pages sont en cours de lecture. Redemandez une fois que c'est fait."
+}

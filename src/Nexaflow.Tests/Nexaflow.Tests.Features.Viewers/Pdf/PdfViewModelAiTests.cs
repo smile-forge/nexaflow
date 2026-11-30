@@ -9,7 +9,9 @@ using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Pdf;
 using Nexaflow.Features.Pdf.ViewModels;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Pages;
+using Nexaflow.Features.Common.Conversion;
+using Nexaflow.Features.Common.Jobs;
+using Nexaflow.Features.Conversion;
 using NSubstitute;
 
 namespace Nexaflow.Tests.Features.Pdf;
@@ -77,11 +79,38 @@ public class PdfViewModelAiTests
         return reading;
     }
 
+    /// <summary>
+    /// The reader over <paramref name="sample"/>, offered what pages convert into — Markdown, read by <paramref name="reading"/> — and
+    /// handed their text, as the app's conversion feature does both; the readings and drafts kept in a test folder of their own.
+    /// </summary>
+    private static PdfViewModel Converting(string sample, IShellServices shell, IPageReading reading)
+    {
+        var folder = TestTemp.CreateSubdirectory("nexaflow-pdf-conversion-").FullName;
+        var readings = new PageReadings(System.IO.Path.Combine(folder, "readings"));
+        var ai = Substitute.For<IAIService>();
+        var markdown = new PagesToMarkdown(shell, ai, readings, null, reading, System.IO.Path.Combine(folder, "drafts"));
+        // Asked before it is handed to the substitute: reading the page reading's state inside Returns would answer that call instead.
+        IReadOnlyList<IContentConversion> offered = markdown.Available ? [markdown] : [];
+        var conversions = Substitute.For<IContentConversions>();
+        conversions.For(typeof(PagePictures)).Returns(offered);
+        return new PdfViewModel(Sample(sample), shell, VirtualFileSystem.Instance, new PdfConfig(), conversions, new PageTexts(readings, ai, null, reading));
+    }
+
+    /// <summary>An offer of models that are not here yet, to be fetched.</summary>
+    private static IModelsOffer Missing()
+    {
+        var offer = Substitute.For<IModelsOffer>();
+        offer.CanRun.Returns(true);
+        offer.CanDownload.Returns(true);
+        offer.MissingBytes.Returns(4L << 30);
+        return offer;
+    }
+
     private static IShellServices RunningShell()
     {
         var shell = Substitute.For<IShellServices>();
         shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => { call.Arg<Action>()(); return Task.CompletedTask; });
-        shell.RunOnUiAsync(Arg.Any<Func<Task<PagesRead?>>>()).Returns(call => call.Arg<Func<Task<PagesRead?>>>()());
+
         return shell;
     }
 
@@ -244,7 +273,7 @@ public class PdfViewModelAiTests
     [CoversNode("pdf-scans-notice")]
     public void AScannedDocument_OffersItsScansForReading_WherePageReadingRuns()
     {
-        var offered = new PdfViewModel(Sample("image-only.pdf"), RunningShell(), VirtualFileSystem.Instance, new PdfConfig(), Reading(ToolModelsState.NotDownloaded));
+        var offered = Converting("image-only.pdf", RunningShell(), Reading(ToolModelsState.NotDownloaded));
         var none = new PdfViewModel(Sample("image-only.pdf"), RunningShell(), VirtualFileSystem.Instance, new PdfConfig());
         try
         {
@@ -262,13 +291,19 @@ public class PdfViewModelAiTests
         }
     }
 
-    /// <summary>Once a conversion is asked for, its banner says how it is getting on and the scans notice offering it gives
-    /// way, coming back when the banner has nothing left to say.</summary>
+    /// <summary>
+    /// Converting to Markdown before page reading is here offers its download above the document, the scans notice giving way to it;
+    /// fetched, the conversion begins as the workspace's job; put away, the notice comes back.
+    /// </summary>
     [TestMethod]
     [CoversNode("pdf-scans-notice")]
-    public async Task TheScansNotice_GivesWayToTheConversionsBanner()
+    public async Task TheScansNotice_GivesWayToTheDownloadAConversionWaitsOn_AndTheConversionBeginsOnceItHasCome()
     {
-        var vm = new PdfViewModel(Sample("image-only.pdf"), RunningShell(), VirtualFileSystem.Instance, new PdfConfig(), Reading(ToolModelsState.NotDownloaded));
+        var shell = RunningShell();
+        var offer = Missing();
+        shell.OfferModels(Arg.Any<IReadOnlyList<IToolModels>>()).Returns(offer);
+        var reading = Reading(ToolModelsState.NotDownloaded);
+        var vm = Converting("image-only.pdf", shell, reading);
         try
         {
             await vm.LoadAsync(System.Windows.Media.Brushes.White);
@@ -276,14 +311,27 @@ public class PdfViewModelAiTests
             var told = new List<string?>();
             vm.PropertyChanged += (_, e) => told.Add(e.PropertyName);
 
-            await vm.ConvertDocumentCommand.ExecuteAsync(null);
+            vm.OpenConvertCommand.Execute(null);
+            Assert.IsTrue(vm.IsConvertOpen, "Convert lists what the document converts into");
+            vm.ConvertCommand.Execute(vm.Conversions.Single(c => c.To == "markdown"));
 
-            Assert.IsTrue(vm.Conversion.HasStatus, "the banner offers page reading's download");
-            Assert.IsFalse(vm.ShowsScansNotice, "the offer gives way to the banner");
+            Assert.IsTrue(vm.ShowsConversionOffer, "the download it waits on is offered above the document");
+            StringAssert.Contains(vm.ConversionNotice, "Markdown");
+            Assert.IsFalse(vm.ShowsScansNotice, "the scans notice gives way to it");
             CollectionAssert.Contains(told, nameof(PdfViewModel.ShowsScansNotice));
+            vm.DownloadForConversionCommand.Execute(null);
+            offer.Received(1).Download();
 
-            vm.Conversion.Forget();
-            Assert.IsTrue(vm.ShowsScansNotice, "back once the banner has nothing to say");
+            reading.State.Returns(ToolModelsState.Ready);
+            offer.Ready += Raise.Event();
+            shell.Received(1).StartWorkspaceJob(Arg.Any<IWorkspaceJob>());
+            Assert.IsFalse(vm.ShowsConversionOffer, "once it has come, the conversion is the workspace's");
+            Assert.IsTrue(vm.ShowsScansNotice);
+
+            vm.ConvertCommand.Execute(vm.Conversions.Single());
+            vm.DismissConversionOfferCommand.Execute(null);
+            Assert.IsTrue(vm.ShowsScansNotice, "put away, the notice comes back");
+            shell.Received(1).StartWorkspaceJob(Arg.Any<IWorkspaceJob>());
         }
         finally
         {
@@ -295,7 +343,7 @@ public class PdfViewModelAiTests
     [CoversNode("pdf-ai-act-read-scans")]
     public async Task ReadScans_ReadsThemWithPageReading_AndReadTextThenIncludesTheirText()
     {
-        var vm = new PdfViewModel(Sample("image-only.pdf"), RunningShell(), VirtualFileSystem.Instance, new PdfConfig(), Reading(ToolModelsState.Ready));
+        var vm = Converting("image-only.pdf", RunningShell(), Reading(ToolModelsState.Ready));
         try
         {
             await vm.LoadAsync(System.Windows.Media.Brushes.White);
@@ -328,18 +376,27 @@ public class PdfViewModelAiTests
             pictures.Add((frame.PixelWidth, frame.PixelHeight));
             return Task.FromResult<IReadOnlyList<PageBlock>>([new PageBlock(PageBlockKind.Text, 0, 0, 1, 1, "A page of its own.")]);
         });
-        var vm = new PdfViewModel(Sample("outline.pdf"), RunningShell(), VirtualFileSystem.Instance, new PdfConfig(), reading);
+        var shell = RunningShell();
+        var ready = Substitute.For<IModelsOffer>();
+        ready.IsReady.Returns(true);
+        shell.OfferModels(Arg.Any<IReadOnlyList<IToolModels>>()).Returns(ready);
+        IWorkspaceJob? job = null;
+        shell.When(s => s.StartWorkspaceJob(Arg.Any<IWorkspaceJob>())).Do(call => job = call.Arg<IWorkspaceJob>());
+        var vm = Converting("outline.pdf", shell, reading);
         try
         {
             await vm.LoadAsync(System.Windows.Media.Brushes.White);
             Assert.IsTrue(vm.PageCount > 1, "a document of several pages");
-
-            await vm.ConvertDocumentCommand.ExecuteAsync(null);
-
-            Assert.AreEqual(vm.PageCount, pictures.Count, "every page read, though none is a scan");
             var size = vm.Pages!.PageSize(0);
+
+            vm.ConvertCommand.Execute(vm.Conversions.Single());
+            Assert.IsNotNull(job, "what it runs on is here: the conversion is handed to the workspace at once");
+            vm.Dispose();
+            await job!.RunAsync(Substitute.For<IJobRun>(), CancellationToken.None);
+
+            Assert.AreEqual(vm.PageCount, pictures.Count, "every page read, though none is a scan — the tab closed first");
             Assert.AreEqual(Math.Round(size.Width * 0.75 * 200 / 72), pictures[0].Width, 1, "drawn at 200 dots an inch");
-            Assert.IsNull(vm.Conversion.Status, vm.Conversion.Status);
+            shell.Received(1).OpenTab("Markdown", Arg.Any<Dictionary<string, string>?>());
         }
         finally { vm.Dispose(); }
     }
@@ -348,7 +405,7 @@ public class PdfViewModelAiTests
     [CoversNode("pdf-scan-reading")]
     public async Task AScannedDocument_SaysSoAboveIt_UntilTheReaderPutsTheNoticeAway()
     {
-        var vm = new PdfViewModel(Sample("image-only.pdf"), RunningShell(), VirtualFileSystem.Instance, new PdfConfig(), Reading(ToolModelsState.Ready));
+        var vm = Converting("image-only.pdf", RunningShell(), Reading(ToolModelsState.Ready));
         try
         {
             await vm.LoadAsync(System.Windows.Media.Brushes.White);
@@ -365,7 +422,7 @@ public class PdfViewModelAiTests
     [CoversNode("pdf-scan-reading")]
     public async Task ADocumentWithText_HasNoScansNotice()
     {
-        var vm = new PdfViewModel(Sample("outline.pdf"), RunningShell(), VirtualFileSystem.Instance, new PdfConfig(), Reading(ToolModelsState.Ready));
+        var vm = Converting("outline.pdf", RunningShell(), Reading(ToolModelsState.Ready));
         try
         {
             await vm.LoadAsync(System.Windows.Media.Brushes.White);
@@ -378,7 +435,7 @@ public class PdfViewModelAiTests
     [CoversNode("pdf-ai-act-read-scans")]
     public async Task ReadScans_OnADocumentWithNone_SaysSo()
     {
-        var vm = new PdfViewModel(Sample("outline.pdf"), RunningShell(), VirtualFileSystem.Instance, new PdfConfig(), Reading(ToolModelsState.Ready));
+        var vm = Converting("outline.pdf", RunningShell(), Reading(ToolModelsState.Ready));
         try
         {
             await vm.LoadAsync(System.Windows.Media.Brushes.White);

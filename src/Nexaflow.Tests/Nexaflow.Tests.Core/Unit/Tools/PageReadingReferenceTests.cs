@@ -2,7 +2,7 @@ using System.IO;
 
 using Nexaflow.Features.Common;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Pages;
+using Nexaflow.Features.Conversion.Pages;
 
 namespace Nexaflow.Tests.Core.Unit.Tools;
 
