@@ -38,9 +38,8 @@ public class AztecBuilderTests
     [CoversNode("aztec-render")]
     public void AnAztecFenceIsDrawnByItsLanguageWithNowhereInItToWrite() => UiThread.Run(() =>
     {
-        var element = Alone.Drawn("aztec", "type: text\ntext: hello", WpfStyles.Dark);
+        var element = new ShownEngine("type: text\ntext: hello", "aztec");
 
-        element.Measure(new Size(600, double.PositiveInfinity));
         Assert.IsFalse(element.AcceptsCaret, "a symbol has nowhere in it to write");
     });
 

@@ -77,12 +77,6 @@ public sealed partial class NexaTextSurface
     /// </summary>
     public void SelectAll() => _engine.Input(new ContentCommanded(ContentCommand.SelectAll));
 
-    /// <summary>
-    /// Page Up or Page Down the engine left to this: content shown whole is scrolled by whatever holds it, so the key is taken and nothing more
-    /// is done (<see cref="ContentEngine.PagedView"/> pages content that scrolls itself).
-    /// </summary>
-    private static bool Paged(bool up) => true;
-
     /// <summary>Brings the caret onto the page, wherever an edit or a key left it (<see cref="ContentEngine.RevealCaret"/>).</summary>
     private void Reveal()
     {

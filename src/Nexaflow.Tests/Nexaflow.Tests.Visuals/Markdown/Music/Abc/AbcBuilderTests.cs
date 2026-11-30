@@ -379,28 +379,20 @@ public class AbcBuilderTests
     });
 
     [TestMethod]
-    public void ZoomingShrinksThePictureRatherThanReEngravingIt() => UiThread.Run(() =>
+    public void LessRoomIsADifferentPage_BecauseASystemBreaksWhereItRunsOut() => UiThread.Run(() =>
     {
-        // The same room, so the same page: zooming settles nothing about where the systems break, only how big
-        // the page is drawn. A reader zooming out is looking at more of what is there, not at a different setting
-        // of it — which is what stops a zoom costing a re-engraving.
-        var big = Engraved(SpeedThePlough, 840, zoom: 1.0);
-        var small = Engraved(SpeedThePlough, 840, zoom: 0.5);
+        // A system breaks where it runs out of room, so less room is another page — the one thing that sets a score again.
+        var roomy = Engraved(SpeedThePlough, 840);
+        var cramped = Engraved(SpeedThePlough, 420);
 
-        Assert.AreEqual(big.DesiredSize.Width / 2, small.DesiredSize.Width, 1.5, "the same page, half the size");
-        Assert.AreEqual(big.DesiredSize.Height / 2, small.DesiredSize.Height, 1.5);
-
-        // …and the half worth stating: less room is a different page, because a system breaks where it runs out.
-        // That is the one thing that does re-engrave, and it is the room that does it.
-        var cramped = Engraved(SpeedThePlough, 420, zoom: 1.0);
-        Assert.IsTrue(cramped.DesiredSize.Height > big.DesiredSize.Height,
-            $"in 420px it came to {cramped.DesiredSize.Height:F0} and in 840px to {big.DesiredSize.Height:F0}");
+        Assert.IsTrue(cramped.DesiredSize.Height > roomy.DesiredSize.Height,
+            $"in 420px it came to {cramped.DesiredSize.Height:F0} and in 840px to {roomy.DesiredSize.Height:F0}");
     });
 
-    /// <summary>A score, measured and arranged into a given width at a given zoom.</summary>
-    private static NexaTextSurface Engraved(string abc, double available, double zoom)
+    /// <summary>A score, measured and arranged into a given width.</summary>
+    private static NexaTextSurface Engraved(string abc, double available)
     {
-        var element = Alone.Engraved(MusicDialect.Abc, abc, WpfStyles.Dark, zoom);
+        var element = Alone.Engraved(MusicDialect.Abc, abc, WpfStyles.Dark);
         element.Measure(new Size(available, double.PositiveInfinity));
         element.Arrange(new Rect(new Point(0, 0), element.DesiredSize));
         return element;

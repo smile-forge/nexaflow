@@ -21,7 +21,9 @@ namespace Nexaflow.Tests.Visuals.Markdown;
 /// What reading a long document costs once it is open — scrolling it, pointing at it, dragging across it, picking all of it
 /// out. A layout timed on its own leaves all of that out: painting a screen of it again, laying further as the reader moves,
 /// and asking the layout what is under the pointer every time it moves, each of which grows with the document rather than the
-/// screen if anything in it walks the whole of what was laid. So these are timed on a surface in a window, as a page shows it.
+/// screen if anything in it walks the whole of what was laid. So scrolling, painting and picking all of it out are timed on a surface in a
+/// window, as a page shows it; what the pointer is over and a drag across it, which only the engine answers, on an engine of the bench's own
+/// holding the same document with a view the window's size.
 /// </summary>
 public partial class MarkdownLayoutBench
 {
@@ -72,16 +74,9 @@ public partial class MarkdownLayoutBench
             Settle();
             var opened = clock.Elapsed.TotalMilliseconds;
 
-            while (!surface.Engine.ReadingRest.IsCompleted)
-            {
-                Settle();
-                Thread.Sleep(10);
-            }
-
-            Settle();
+            PageSettled(surface);
 
             var scroller = surface;
-            var element = surface;
 
             // Down from the top a screen at a time, as a reader goes through it: what laying further on the way costs.
             var paging = Steps(Pages, () => scroller.ScrollToVerticalOffset(scroller.VerticalOffset + (scroller.ViewportHeight * 0.9)));
@@ -98,43 +93,47 @@ public partial class MarkdownLayoutBench
                 wheel[$"{depth * 100:0}%"] = Summary(Steps(Turns, () => scroller.ScrollToVerticalOffset(scroller.VerticalOffset + Notch)));
             }
 
-            // Halfway down, the pointer moving over a screen of it: the cursor it shows, the block it is over, and a drag down
-            // the screen from its top.
-            To(scroller, 0.5);
-            // The element is the view, so a point on it is measured from the view's top.
-            var top = new Point(120, 80);
+            // Halfway down, the pointer moving over a screen of it: what it shows, the block it is over, and a drag down the screen from its
+            // top — the engine's to answer, so asked of an engine of the bench's own holding the same document, its view halfway down too.
+            var shown = OnItsOwn(text);
+            ReadAll(shown);
+
+            var view = shown.Engine.View;
+            view.ScrollTo(Math.Max(0, view.Extent.Height - Screen.Height) * 0.5);
+            Settle();
+
+            var top = new Point(120, view.Origin.Y + 80);
             Point Along(int step, int across) => new(top.X + (step * across % 500), top.Y + (step * 18));
 
             var pointed = 0;
-            var pointing = Steps(Moves, () => element.PointerCursor(Along(++pointed, 13)));
+            var pointing = Steps(Moves, () => shown.PointerAt(Along(++pointed, 13)));
 
             var hovered = 0;
-            var hovering = Steps(Moves, () => surface.Engine.Input(new ContentHover(Along(++hovered, 11).ToLayout())));
+            var hovering = Steps(Moves, () => shown.Engine.Input(new ContentHover(Along(++hovered, 11).ToLayout())));
 
-            element.BeginPointerSelect(top);
+            shown.BeginPointerSelect(top);
             Settle();
 
             var dragged = 0;
-            var dragging = Steps(Moves, () => element.ExtendPointerSelect(Along(++dragged, 7)));
-            var selected = element.SelectionLength;
+            var dragging = Steps(Moves, () => shown.ExtendPointerSelect(Along(++dragged, 7)));
+            var selected = shown.SelectionLength;
 
-            element.EndPointerSelect();
-            element.ClearSelection();
+            shown.EndPointerSelect();
             Settle();
 
             // Everything picked out, and the wheel turned with all of it picked out.
-            var all = Steps(1, element.SelectAll)[0];
+            var all = Steps(1, surface.SelectAll)[0];
             var wheelSelected = Steps(Turns, () => scroller.ScrollToVerticalOffset(scroller.VerticalOffset + Notch));
 
-            element.ClearSelection();
+            surface.Editor.MoveCaretTo(surface.Editor.Caret);
             Settle();
 
             return new Dictionary<string, object>
             {
                 ["name"] = name,
                 ["kb"] = Math.Round(text.Length / 1024.0, 1),
-                ["pieces"] = element.LaidOut.Tree.Count,
-                ["trouble"] = element.LaidOut.Trouble.Count,
+                ["pieces"] = shown.Laid.Tree.Count,
+                ["trouble"] = shown.Laid.Trouble.Count,
                 ["opened"] = Round(opened),
                 ["pageDown"] = Summary(paging),
                 ["jump"] = Summary(jumping),
@@ -196,6 +195,57 @@ public partial class MarkdownLayoutBench
 
     /// <summary>Waits until the window has done everything it was asked to before going idle.</summary>
     private static void Settle() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+
+    /// <summary>
+    /// Waits until the page a surface shows stops growing — what it had not read yet read, each estimate become the height it reads to — and
+    /// says how long it grew for, or null where it was still growing after <see cref="ReadBudget"/>. The control says nothing of what it has
+    /// read; how long its page is, which its scrollbar stands for, is what a reader sees settle: still for a second is taken as settled.
+    /// </summary>
+    private static TimeSpan? PageSettled(NexaTextSurface surface)
+    {
+        var waited = Stopwatch.StartNew();
+        var grew = TimeSpan.Zero;
+        var was = surface.ExtentHeight;
+
+        while (waited.Elapsed < ReadBudget)
+        {
+            Settle();
+            Thread.Sleep(20);
+
+            if (surface.ExtentHeight != was)
+            {
+                was = surface.ExtentHeight;
+                grew = waited.Elapsed;
+            }
+            else if (waited.Elapsed - grew > TimeSpan.FromSeconds(1))
+            {
+                return grew;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Waits while an engine of the bench's own reads what it has not read yet, up to <see cref="ReadBudget"/>, and says whether it finished.</summary>
+    private static bool ReadAll(ShownEngine shown)
+    {
+        var reading = Stopwatch.StartNew();
+        while (!shown.Engine.ReadingRest.IsCompleted && reading.Elapsed < ReadBudget)
+        {
+            Settle();
+            Thread.Sleep(10);
+        }
+
+        Settle();
+        return shown.Engine.ReadingRest.IsCompleted;
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> shown by an engine of the bench's own, as the surface in the bench's window shows it — in its language, with a
+    /// view of its own the window's size — for what the engine alone answers: what is under the pointer, a drag, a carry.
+    /// </summary>
+    private static ShownEngine OnItsOwn(string text, string? writtenIn = null) =>
+        new(text, writtenIn, WpfStyles.Dark, room: Room, view: new Size(Room, Screen.Height));
 
     /// <summary>
     /// The middle of a run of timings, the one nine in ten come under, and the worst — a reader notices the worst, and a step that

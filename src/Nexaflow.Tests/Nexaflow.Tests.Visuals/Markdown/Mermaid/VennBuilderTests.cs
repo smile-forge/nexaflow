@@ -240,7 +240,7 @@ public class VennBuilderTests : MermaidBuilderContract
 
         content.Measure(new Size(700, double.PositiveInfinity));
         Assert.IsTrue(content.DesiredSize.Width > 0 && content.DesiredSize.Height > 0);
-        Assert.AreEqual(0, content.Diagnostics.Count);
+        Assert.AreEqual(0, content.LaidOut.Trouble.Count);
         Assert.IsFalse(content.IsReadOnly, "its labels are written in");
     });
 

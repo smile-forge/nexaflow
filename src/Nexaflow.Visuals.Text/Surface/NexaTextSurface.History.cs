@@ -192,8 +192,11 @@ public sealed partial class NexaTextSurface
     /// <inheritdoc/>
     bool IContentEvents.OnNavigate(string url) => OpenLink(url);
 
-    /// <inheritdoc/>
-    bool IContentEvents.OnPage(bool up) => Paged(up);
+    /// <summary>
+    /// Page Up or Page Down the engine left to this: content shown whole is scrolled by whatever holds it, so the key is taken and nothing more
+    /// is done — content that scrolls itself is paged by the engine and never asks.
+    /// </summary>
+    bool IContentEvents.OnPage(bool up) => true;
 
     /// <inheritdoc/>
     bool IContentEvents.OnBeforeChange(EditState from, EditState to)

@@ -27,8 +27,8 @@ public class XyEditingTests
 {
     private const string Sales = "xychart\n  x-axis \"Month\" [jan, feb]\n  bar \"Sold\" [1, 2]";
 
-    private static void InADocument(Action<NexaTextSurface, DocumentBlock> test, string diagram = Sales) =>
-        MarkdownEditorHarness.Run("Sales:\n\n```mermaid\n" + diagram + "\n```\n", editor =>
+    private static void InADocument(Action<ShownEngine, DocumentBlock> test, string diagram = Sales) =>
+        MarkdownEditorHarness.Engine("Sales:\n\n```mermaid\n" + diagram + "\n```\n", editor =>
         {
             var chart = MarkdownEditorHarness.Block(editor);
             Assert.IsNotNull(chart, "the diagram did not render as content");
@@ -46,13 +46,13 @@ public class XyEditingTests
         chart.EndPointerSelect();
     }
 
-    private static void Press(NexaTextSurface editor, Key key)
+    private static void Press(ShownEngine editor, Key key)
     {
         MarkdownEditorHarness.RaiseKey(editor, key);
         MarkdownEditorHarness.Pump();
     }
 
-    private static void Write(NexaTextSurface editor, string text)
+    private static void Write(ShownEngine editor, string text)
     {
         MarkdownEditorHarness.RaiseTextInput(editor, text);
         MarkdownEditorHarness.Pump();

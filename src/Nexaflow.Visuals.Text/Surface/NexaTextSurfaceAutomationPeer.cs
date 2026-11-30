@@ -7,6 +7,7 @@ using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Automation.Text;
 
+using System.Windows.Controls;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout;
@@ -35,7 +36,7 @@ internal sealed class NexaTextSurfaceAutomationPeer(NexaTextSurface owner) : Use
     public override object? GetPattern(PatternInterface patternInterface) => patternInterface switch
     {
         PatternInterface.Value or PatternInterface.Text => this,
-        PatternInterface.Scroll when owner.Engine.View.Scrolls => this,
+        PatternInterface.Scroll when owner.VerticalScrollBarVisibility != ScrollBarVisibility.Disabled => this,
         _ => base.GetPattern(patternInterface),
     };
 

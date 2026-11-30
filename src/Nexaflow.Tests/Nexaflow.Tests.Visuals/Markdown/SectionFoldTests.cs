@@ -96,14 +96,13 @@ public class SectionFoldTests
         var filler = string.Concat(Enumerable.Repeat("Filler words here.\n\n", 60));
         var document = "# One\n\nA zebra up top.\n\n" + filler + "# Two\n\n" + filler + "A zebra folded away.\n\n# Three\n\n" + filler;
 
-        MarkdownEditorHarness.Run(document, editor =>
+        MarkdownEditorHarness.Engine(document, editor =>
         {
             FoldAt(editor.Engine, "# Two");
-            editor.UpdateLayout();
 
-            Assert.AreEqual(2, editor.Find("zebra"), "both are found");
+            Assert.AreEqual(2, editor.Engine.Find.Word("zebra"), "both are found");
 
-            var marks = editor.SearchMarkPositions();
+            var marks = editor.Engine.Find.MarkPositions();
             Assert.AreEqual(2, marks.Count, "and both are marked, the folded one too");
             Assert.IsTrue(marks[1] > marks[0], $"the folded one where its section is, below the first: {string.Join(", ", marks)}");
         });
@@ -144,15 +143,11 @@ public class SectionFoldTests
     }
 
     /// <summary>The document laid out as a reader is shown it, and the engine that laid it.</summary>
-    private static (ContentEngine Engine, NexaTextSurface Element) LaidOut(string document)
+    private static (ContentEngine Engine, ShownEngine Element) LaidOut(string document)
     {
-        var element = Alone.Document(document);
-        var engine = element.Engine;
+        var element = new ShownEngine(document);
 
-        element.Measure(new Size(600, double.PositiveInfinity));
-        element.Arrange(new Rect(element.DesiredSize));
-
-        return (engine, element);
+        return (element.Engine, element);
     }
 
     /// <summary>Where the block holding <paramref name="written"/> came out on the page.</summary>

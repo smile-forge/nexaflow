@@ -51,44 +51,33 @@ public class FoldingDiagramTests
         """;
 
     /// <summary>The diagram fenced in a document, as a reader is shown it, measured and arranged.</summary>
-    private static NexaTextSurface Shown(string diagram, Action<NexaTextSurface>? host = null)
-    {
-        var surface = new NexaTextSurface();
-        host?.Invoke(surface);
-        surface.Document.Load("```mermaid\n" + diagram.TrimEnd('\n') + "\n```\n");
-
-        return Settled(surface);
-    }
+    private static ShownEngine Shown(string diagram, IDataContext? data = null) =>
+        Settled(new ShownEngine("```mermaid\n" + diagram.TrimEnd('\n') + "\n```\n", data: data, readOnly: true, room: 900));
 
     /// <summary>
-    /// The page measured, arranged and settled. Pumped first: a producer answering a press says so on whatever thread
-    /// it answered on, and the element moves that onto this one — so without pumping, the page is read back before
-    /// anything a press set in motion has reached it.
+    /// The page settled. Pumped: a producer answering a press says so on whatever thread it answered on, and the engine moves that onto this one
+    /// — so without pumping, the page is read back before anything a press set in motion has reached it.
     /// </summary>
-    private static NexaTextSurface Settled(NexaTextSurface surface)
+    private static ShownEngine Settled(ShownEngine shown)
     {
         Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background);
-
-        surface.Measure(new Size(900, 900));
-        surface.Arrange(new Rect(0, 0, 900, 900));
-        surface.UpdateLayout();
-        return surface;
+        return shown;
     }
 
     /// <summary>Every word drawn anywhere in it.</summary>
-    private static List<string> Words(NexaTextSurface surface) =>
-        [.. surface.LaidOut.Root.SelfAndDescendants()
+    private static List<string> Words(ShownEngine surface) =>
+        [.. surface.Laid.Root.SelfAndDescendants()
                    .Select(piece => piece.Words?.Glyphs.Text)
                    .OfType<string>()];
 
     /// <summary>Where each piece of a kind was placed, in the order they were drawn.</summary>
-    private static List<Rect> Placed(NexaTextSurface surface, string kind) =>
-        [.. surface.LaidOut.Tree.Root.Placed().Where(at => at.Piece.Kind == kind).Select(at => at.Where.ToWpf())];
+    private static List<Rect> Placed(ShownEngine surface, string kind) =>
+        [.. surface.Laid.Tree.Root.Placed().Where(at => at.Piece.Kind == kind).Select(at => at.Where.ToWpf())];
 
     private static Point Middle(Rect where) => new(where.X + (where.Width / 2), where.Y + (where.Height / 2));
 
     /// <summary>A press at the middle of <paramref name="where"/>, and the page as it then stands.</summary>
-    private static void Press(NexaTextSurface surface, Rect where)
+    private static void Press(ShownEngine surface, Rect where)
     {
         surface.BeginPointerSelect(Middle(where));
         Settled(surface);
@@ -123,10 +112,10 @@ public class FoldingDiagramTests
     [CoversNode("diagram-bound-content")]
     public void PickingOutASuppliedNodeSaysWhichNode() => UiThread.Run(() =>
     {
-        var surface = Shown(Src + "\n  {{More}}", host => host.DataSource = new ReflectionDataContext(new { More = "root --> other[\"Other\"]\n" }));
+        var surface = Shown(Src + "\n  {{More}}",  new ReflectionDataContext(new { More = "root --> other[\"Other\"]\n" }));
 
         ContentSelectionChange? told = null;
-        surface.Selected += (_, e) => told = e.Change;
+        surface.SelectionSaid += change => told = change;
 
         Press(surface, Placed(surface, FlowchartPiece.Node).First(where => Says(surface, where, "Other")));
 
@@ -134,8 +123,8 @@ public class FoldingDiagramTests
     });
 
     /// <summary>Whether the node drawn at <paramref name="where"/> says <paramref name="words"/>.</summary>
-    private static bool Says(NexaTextSurface surface, Rect where, string words) =>
-        surface.LaidOut.Tree.Root.Placed().Any(at => at.Piece.Words?.Glyphs.Text == words && where.Contains(at.Where.ToWpf()));
+    private static bool Says(ShownEngine surface, Rect where, string words) =>
+        surface.Laid.Tree.Root.Placed().Any(at => at.Piece.Words?.Glyphs.Text == words && where.Contains(at.Where.ToWpf()));
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
@@ -144,7 +133,7 @@ public class FoldingDiagramTests
         var surface = Shown(Src);
 
         Press(surface, Placed(surface, MermaidPiece.Chip)[1]);
-        surface.ResetDiagramViews();
+        surface.Engine.CloseDiagrams();
         Settled(surface);
 
         Assert.IsFalse(Words(surface).Contains("Hidden"), "the diagram is drawn as its source says again");
@@ -154,13 +143,11 @@ public class FoldingDiagramTests
     [CoversNode("graph-expandable-nodes")]
     public void AClickLineIsFollowedOnOnePressWithNoChipInSight() => UiThread.Run(() =>
     {
-        var followed = new List<string>();
-        var surface = Shown("graph TD\n  a[\"A\"] --> b[\"B\"]\n  click a \"https://example.com/a\"\n",
-                            host => host.LinkNavigate += (_, e) => { followed.Add(e.Url); e.Handled = true; });
+        var surface = Shown("graph TD\n  a[\"A\"] --> b[\"B\"]\n  click a \"https://example.com/a\"\n");
 
         Press(surface, Placed(surface, FlowchartPiece.Node).First());
 
-        CollectionAssert.Contains(followed, "https://example.com/a",
+        CollectionAssert.Contains(surface.Navigated.ToList(), "https://example.com/a",
                                   "a flowchart says where its nodes lead, and one press follows it");
     });
 
@@ -175,8 +162,8 @@ public class FoldingDiagramTests
 
         ContentSelectionChange? picked = null;
         ContentSelectionChange? twice = null;
-        surface.Selected      += (_, e) => picked = e.Change;
-        surface.DoubleClicked += (_, e) => twice = e.Change;
+        surface.SelectionSaid += change => picked = change;
+        surface.DoubleClickSaid += change => twice = change;
 
         var node = Placed(surface, FlowchartPiece.Node).First(where => Says(surface, where, "lib.dll"));
 
@@ -222,7 +209,7 @@ public class FoldingDiagramTests
     });
 
     /// <summary>What the menu offers where <paramref name="where"/> was pressed.</summary>
-    private static List<string> Verbs(NexaTextSurface surface, Rect where) =>
+    private static List<string> Verbs(ShownEngine surface, Rect where) =>
         surface.BuildRibbon(Middle(where)) is DiagramRibbon ribbon
             ? [.. ribbon.Controls.Select(control => control.Id)]
             : [];
@@ -266,7 +253,7 @@ public class FoldingDiagramTests
     public void ItIsDrawnAndNobodyWroteIt() => UiThread.Run(() =>
     {
         var surface = Shown(Wide(10));
-        var offering = surface.LaidOut.Root.SelfAndDescendants().First(piece => piece.Kind == MermaidPiece.More);
+        var offering = surface.Laid.Root.SelfAndDescendants().First(piece => piece.Kind == MermaidPiece.More);
 
         Assert.IsNull(offering.Part, "it stands for no part of the source, because there is none to stand for");
         Assert.AreEqual(LayoutVerbs.Expand, offering.Acts?.Click?.Verb, "and a press on it means what every chip means");
@@ -305,7 +292,7 @@ public class FoldingDiagramTests
     [CoversNode("graph-expandable-nodes")]
     public void AndEverythingElseOnThePageIsLeftWhereItWas() => UiThread.Run(() =>
     {
-        var surface = new NexaTextSurface { Document = new EditedDocument("Before it.\n\n```mermaid\n" + Src + "\n```\n\nAfter it.\n") };
+        var surface = new ShownEngine("Before it.\n\n```mermaid\n" + Src + "\n```\n\nAfter it.\n", readOnly: true, room: 900);
         Settled(surface);
 
         var before = Placed(surface, LayoutPieces.Whole)[0];
@@ -408,12 +395,12 @@ public class FoldingDiagramTests
     }
 
     /// <summary>The diagram one of those supplies the whole body of, as the PE inspector's dependency tab is.</summary>
-    private static NexaTextSurface Grown(out Walker walker)
+    private static ShownEngine Grown(out Walker walker)
     {
         var walking = new Walker();
         walker = walking;
 
-        return Shown("graph LR\n{{Imports}}", host => host.DataSource = new ReflectionDataContext(new { Imports = walking }));
+        return Shown("graph LR\n{{Imports}}",  new ReflectionDataContext(new { Imports = walking }));
     }
 
     /// <summary>What a producer was told, in order, so a test that is wrong about it says what it got.</summary>
@@ -455,7 +442,7 @@ public class FoldingDiagramTests
         var surface = Grown(out _);
 
         ContentSelectionChange? told = null;
-        surface.Selected += (_, e) => told = e.Change;
+        surface.SelectionSaid += change => told = change;
 
         Press(surface, Placed(surface, FlowchartPiece.Node).First(where => Says(surface, where, "lib.dll")));
 
@@ -468,12 +455,12 @@ public class FoldingDiagramTests
     // ── Whose press it is ───────────────────────────────────────────────────
 
     /// <summary>A point inside the drawing that nothing drawn covers — the empty part of it.</summary>
-    private static Point Nowhere(NexaTextSurface surface)
+    private static Point Nowhere(ShownEngine surface)
     {
-        var drawn = surface.LaidOut.Tree.Root.Placed()
+        var drawn = surface.Laid.Tree.Root.Placed()
                            .Where(at => at.Piece.Region is not null || at.Piece.Words is not null)
                            .Select(at => at.Where.ToWpf()).ToList();
-        var size = surface.LaidOut.Size;
+        var size = surface.Laid.Size;
 
         for (var down = 3.0; down < size.Height; down += 4)
             for (var across = 3.0; across < size.Width; across += 4)
@@ -492,7 +479,7 @@ public class FoldingDiagramTests
         var surface = Grown(out _);
 
         ContentSelectionChange? told = null;
-        surface.Selected += (_, e) => told = e.Change;
+        surface.SelectionSaid += change => told = change;
 
         var node = Placed(surface, FlowchartPiece.Node).First();
         Assert.IsTrue(surface.BeginPointerSelect(Middle(node), System.Windows.Input.ModifierKeys.None),
@@ -520,13 +507,11 @@ public class FoldingDiagramTests
 
         Assert.IsTrue(surface.BeginPointerSelect(Middle(node), System.Windows.Input.ModifierKeys.None));
 
-        surface.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0)
-        {
-            RoutedEvent = System.Windows.UIElement.LostMouseCaptureEvent,
-        });
+        // What the control tells the engine when the capture is taken from it (ShownEngine.OnLostMouseCapture): the press let go.
+        surface.EndPointerSelect();
 
         ContentSelectionChange? after = null;
-        surface.Selected += (_, e) => after = e.Change;
+        surface.SelectionSaid += change => after = change;
         surface.ExtendPointerSelect(new Point(Middle(node).X + 80, Middle(node).Y + 80));
 
         Assert.IsNull(after, "the press is over, so moving the pointer chooses nothing");

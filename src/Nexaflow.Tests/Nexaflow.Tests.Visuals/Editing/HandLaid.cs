@@ -114,6 +114,15 @@ internal static class HandLaid
         return Alone.Shown(source, named, WpfStyles.Dark, readOnly: readOnly);
     }
 
+    /// <summary>The same, shown by an engine of the test's own and laid in <paramref name="room"/>, for a test of what the engine does with it.</summary>
+    public static ShownEngine Engine(string source, Func<EditState, bool, Laid> lay, bool readOnly = false, double room = 600)
+    {
+        var named = Laying + Interlocked.Increment(ref _made).ToString(CultureInfo.InvariantCulture);
+        Lays[named] = lay;
+
+        return new ShownEngine(source, named, readOnly: readOnly, room: room);
+    }
+
     /// <summary>A surface showing <paramref name="source"/> in a language whose reading falls over before anything is laid out.</summary>
     public static NexaTextSurface Unreadable(string source) => Alone.Shown(source, Unreading, WpfStyles.Dark);
 

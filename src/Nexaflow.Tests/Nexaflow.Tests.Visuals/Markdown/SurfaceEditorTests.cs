@@ -56,7 +56,7 @@ public class SurfaceEditorTests
             MarkdownEditorHarness.Pump();
 
             Assert.AreEqual(put, editor.Caret, "the caret the page put was moved by setting up what shows it");
-            Assert.AreEqual(put, surface.Engine.State.Caret, "the surface shows the caret somewhere else than the page put it");
+            Assert.AreEqual(put, surface.Current.Caret, "the surface shows the caret somewhere else than the page put it");
             Assert.AreEqual(0, surface.VerticalOffset, "the page opened away from where its caret is");
         }
         finally { window.Close(); }

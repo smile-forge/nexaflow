@@ -72,7 +72,7 @@ public class MermaidFigureWriter
         foreach (var (heading, _) in Figures)
         {
             var block = Drawn(Example(heading));
-            Assert.AreEqual(0, block.Diagnostics.Count, $"{heading}: {string.Join(" | ", block.Diagnostics.Select(d => d.Message))}");
+            Assert.AreEqual(0, block.LaidOut.Trouble.Count, $"{heading}: {string.Join(" | ", block.LaidOut.Trouble.Select(d => d.Message))}");
         }
     });
 
@@ -89,7 +89,7 @@ public class MermaidFigureWriter
             foreach (var (heading, file) in Figures)
             {
                 var encoder = new PngBitmapEncoder();
-                encoder.Frames.Add(BitmapFrame.Create(Drawn(Example(heading)).Picture()));
+                encoder.Frames.Add(BitmapFrame.Create(Drawn(Example(heading)).CapturePicture(new System.Windows.Size(double.MaxValue, double.MaxValue))!));
 
                 using var stream = File.Create(Path.Combine(folder, file));
                 encoder.Save(stream);

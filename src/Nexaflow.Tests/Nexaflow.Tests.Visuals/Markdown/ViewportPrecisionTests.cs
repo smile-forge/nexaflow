@@ -51,18 +51,15 @@ public class ViewportPrecisionTests
     [TestMethod]
     public void APressFarDownAVeryLongFile_MeansTheLineUnderIt() => UiThread.Run(() =>
     {
-        ContentMarginTests.Shown(Numbered(Lines), surface =>
-        {
-            var lines = AtTheEnd(surface);
-            var on = lines[lines.Count / 2];
-            var point = new Point(12, on.Top + (on.Height / 2));
+        var shown = Scrolled();
+        var lines = AtTheEnd(shown);
+        var on = lines[lines.Count / 2];
 
-            Assert.IsTrue(surface.PointerDoubleClick(point), "the press landed on nothing");
-            MarkdownEditorHarness.Pump();
+        Assert.IsTrue(shown.PointerDoubleClick(new Point(12, on.Top + (on.Height / 2))), "the press landed on nothing");
+        MarkdownEditorHarness.Pump();
 
-            var state = surface.Engine.State;
-            Assert.AreEqual(on.Number - 1, state.Document.LineOf(state.Caret), "the press meant another line than the one under it");
-        }, Typed);
+        var state = shown.Current;
+        Assert.AreEqual(on.Number - 1, state.Document.LineOf(state.Caret), "the press meant another line than the one under it");
     });
 
     [TestMethod]
@@ -94,37 +91,29 @@ public class ViewportPrecisionTests
     [TestMethod]
     public void AfterTheEndWasShown_ALineGoneToHalfWayDown_IsMarkedForTheScreenAlone() => UiThread.Run(() =>
     {
-        ContentMarginTests.Shown(Numbered(Lines), surface =>
-        {
-            // The end laid first, so that what is laid is far apart: what stands on the page, and the end of the file.
-            AtTheEnd(surface);
+        // The end laid first, so that what is laid is far apart: what stands on the page, and the end of the file.
+        var shown = Scrolled();
+        AtTheEnd(shown);
 
-            const int line = Lines / 2;
-            surface.Editor.MoveCaretTo(surface.Document.Current.OffsetOf(line - 1));
-            surface.Editor.ScrollToLine(line - 1, ShownPlace.Top);
+        const int line = Lines / 2;
+        GoneTo(shown, line);
 
-            for (var pass = 0; pass < 5; pass++)
-            {
-                surface.UpdateLayout();
-                MarkdownEditorHarness.Pump();
-            }
+        // Asked as the page asks while it paints: a screen above what is shown, what is shown, and a screen below it.
+        var engine = shown.Engine;
+        var screen = engine.View.OnScreen!.Value;
+        var near = engine.Frame.NearScreen(new LayoutRect(-1e9, screen.Y - screen.Height, 2e9, screen.Height * 3));
+        Assert.IsNotNull(near, "the page stands on lines laid, so marks are asked for some");
 
-            // Asked as the page asks while it paints: a screen above what is shown, what is shown, and a screen below it.
-            var engine = surface.Engine;
-            var shown = engine.View.OnScreen!.Value;
-            var near = engine.NearScreen(new LayoutRect(-1e9, shown.Y - shown.Height, 2e9, shown.Height * 3));
-            Assert.IsNotNull(near, "the page stands on lines laid, so marks are asked for some");
-
-            var document = engine.State.Document;
-            var (first, last) = (document.LineOf(near.Value.Start) + 1, document.LineOf(near.Value.End) + 1);
-            Assert.IsTrue(first <= line && line <= last, $"marks are asked for lines {first}-{last}, which leave out line {line} at the top of the page");
-            Assert.IsTrue(last - first < 200, $"marks are asked for lines {first}-{last}, for a page {surface.ViewportHeight:0} tall");
-        }, Typed);
+        var document = shown.Current.Document;
+        var (first, last) = (document.LineOf(near.Value.Start) + 1, document.LineOf(near.Value.End) + 1);
+        Assert.IsTrue(first <= line && line <= last, $"marks are asked for lines {first}-{last}, which leave out line {line} at the top of the page");
+        Assert.IsTrue(last - first < 200, $"marks are asked for lines {first}-{last}, for a page {Tall:0} tall");
     });
 
     [TestMethod]
     public void DownThroughAFileLaidAtBothEnds_StepsALineAPress_WithoutStalling() => UiThread.Run(() =>
     {
+        // On a surface, because a step down lands on lines that painting the screen lays: the engine alone, with nobody painting, has none.
         ContentMarginTests.Shown(Numbered(Lines), surface =>
         {
             // Laid at the end and half way down, so a step down has a long way laid around it to ask about.
@@ -140,16 +129,15 @@ public class ViewportPrecisionTests
                 MarkdownEditorHarness.Pump();
             }
 
-            var engine = surface.Engine;
             var clock = System.Diagnostics.Stopwatch.StartNew();
             for (var press = 0; press < 40; press++)
             {
-                engine.Input(new ContentKey(EditingKey.Down));
+                surface.Pressed(System.Windows.Input.Key.Down, System.Windows.Input.ModifierKeys.None);
                 surface.UpdateLayout();
             }
 
             clock.Stop();
-            var state = engine.State;
+            var state = surface.Editor.State;
             Assert.AreEqual(line - 1 + 40, state.Document.LineOf(state.Caret), "forty presses, forty lines down");
             Assert.IsTrue(clock.Elapsed.TotalSeconds < 5, $"forty steps down took {clock.Elapsed.TotalSeconds:0.0}s");
         }, Typed);
@@ -228,6 +216,54 @@ public class ViewportPrecisionTests
         Assert.IsTrue(lines.Count > 0, "no lines stand on the page");
 
         return lines;
+    }
+
+    /// <summary>How wide and how tall the view of an engine of the test's own is, as a page the size the surface's tests show would give it.</summary>
+    private const double Wide = 580, Tall = 380;
+
+    /// <summary>The file shown as text by an engine of the test's own, with a view of its own that size.</summary>
+    private static ShownEngine Scrolled()
+    {
+        var shown = new ShownEngine(Numbered(Lines), TextParser.Language, room: Wide);
+        shown.Engine.View.Scrolls = true;
+        shown.Engine.View.Sized(Wide, Tall);
+
+        return shown;
+    }
+
+    /// <summary>The engine's view scrolled to the end of the file until it stays put, and the lines then standing in it.</summary>
+    private static IReadOnlyList<ShownLine> AtTheEnd(ShownEngine shown)
+    {
+        var view = shown.Engine.View;
+
+        // Laying the end tells the page how tall it really is, which moves the end: scrolled to until it stays put.
+        for (var tries = 0; tries < 20; tries++)
+        {
+            var was = view.ScrolledDown;
+            view.ScrollTo(view.Extent.Height);
+            MarkdownEditorHarness.Pump();
+
+            if (tries > 0 && System.Math.Abs(view.ScrolledDown - was) < 1) break;
+        }
+
+        var top = view.Origin.Y;
+        var lines = view.LinesBetween(top, top + Tall);
+        Assert.IsTrue(lines.Count > 0, "no lines stand on the page");
+
+        return lines;
+    }
+
+    /// <summary>
+    /// Line <paramref name="line"/>, counting from one, gone to: shown at the top of the view as going to a line shows it, and the caret then
+    /// put on it — a caret is not put somewhere nothing is laid, and showing the line is what lays it.
+    /// </summary>
+    private static void GoneTo(ShownEngine shown, int line)
+    {
+        Assert.IsTrue(shown.Engine.Places.Line(line), $"there is no line {line} to go to");
+        for (var pass = 0; pass < 5; pass++) MarkdownEditorHarness.Pump();
+
+        shown.Engine.Editor.MoveCaretTo(shown.Current.Document.OffsetOf(line - 1));
+        MarkdownEditorHarness.Pump();
     }
 
     /// <summary><paramref name="count"/> lines, each saying which it is.</summary>

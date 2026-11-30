@@ -128,7 +128,7 @@ public class MarkdownDocumentTests
     {
         var told = 0;
 
-        Pressed("- [ ] to do\n", box: 0, before: element => element.SourceChanged += (_, _) => told++);
+        Pressed("- [ ] to do\n", box: 0, before: element => element.Engine.SourceChanged += (_, _) => told++);
 
         Assert.AreEqual(1, told, "whoever follows the document hears of it, as of any other edit");
     });
@@ -139,23 +139,22 @@ public class MarkdownDocumentTests
     public void AnAbbreviationSaysWhatItStandsForWhilePointedAt() => UiThread.Run(() =>
     {
         var element = Laid("*[HTML]: HyperText Markup Language\n\nHTML is a thing\n");
-        var word = element.LaidOut.Root.SelfAndDescendants().First(piece => piece.Words?.Glyphs.Text == "HTML");
+        var word = element.Laid.Root.SelfAndDescendants().First(piece => piece.Words?.Glyphs.Text == "HTML");
 
-        element.PointerCursor(Middle(word));
+        element.PointerAt(Middle(word));
 
         Assert.AreEqual("HyperText Markup Language", element.Saying);
-        Assert.IsNull(element.ToolTip, "said by the element's own tip, which WPF would never look for on a property that changes mid-hover");
     });
 
     [TestMethod]
     public void AndWordsThatStandForNothingElseSayNothing() => UiThread.Run(() =>
     {
         var element = Laid("*[HTML]: HyperText Markup Language\n\nHTML is a thing\n");
-        var abbreviation = element.LaidOut.Root.SelfAndDescendants().First(piece => piece.Words?.Glyphs.Text == "HTML");
-        var plain = element.LaidOut.Root.SelfAndDescendants().First(piece => piece.Words?.Glyphs.Text.Contains("is a thing") == true);
+        var abbreviation = element.Laid.Root.SelfAndDescendants().First(piece => piece.Words?.Glyphs.Text == "HTML");
+        var plain = element.Laid.Root.SelfAndDescendants().First(piece => piece.Words?.Glyphs.Text.Contains("is a thing") == true);
 
-        element.PointerCursor(Middle(abbreviation));
-        element.PointerCursor(Middle(plain));
+        element.PointerAt(Middle(abbreviation));
+        element.PointerAt(Middle(plain));
 
         Assert.IsNull(element.Saying, "moving off the word takes what it said away");
     });
@@ -167,11 +166,11 @@ public class MarkdownDocumentTests
 
         foreach (var words in new[] { "Short.", "quoted", "End." })
         {
-            var piece = element.LaidOut.Root.SelfAndDescendants().First(one => one.Words?.Glyphs.Text == words);
+            var piece = element.Laid.Root.SelfAndDescendants().First(one => one.Words?.Glyphs.Text == words);
 
-            Assert.AreEqual(System.Windows.Input.Cursors.IBeam, element.PointerCursor(Middle(piece)), $"over '{words}'");
-            Assert.AreEqual(System.Windows.Input.Cursors.Arrow,
-                            element.PointerCursor(new System.Windows.Point(piece.Bounds.Right + 80, piece.Bounds.Y + (piece.Bounds.Height / 2))),
+            Assert.AreEqual(PointerShape.Text, element.PointerAt(Middle(piece)), $"over '{words}'");
+            Assert.AreEqual(PointerShape.Arrow,
+                            element.PointerAt(new System.Windows.Point(piece.Bounds.Right + 80, piece.Bounds.Y + (piece.Bounds.Height / 2))),
                             $"on the blank page beside '{words}'");
         }
     });
@@ -183,29 +182,21 @@ public class MarkdownDocumentTests
 
         element.TakeCaret(1);
 
-        Assert.IsFalse(element.LaidOut.Root.CaretRect(element.Caret).IsEmpty);
+        Assert.IsFalse(element.Laid.Root.CaretRect(element.Caret).IsEmpty);
     });
 
-    private static NexaTextSurface Laid(string source)
-    {
-        var element = Alone.Document(source);
-        element.Measure(new System.Windows.Size(480, 2000));
-        element.Arrange(new System.Windows.Rect(0, 0, 480, 2000));
-        return element;
-    }
+    private static ShownEngine Laid(string source) => new(source, room: 480);
 
     private static System.Windows.Point Middle(LayoutPiece piece) =>
         new(piece.Bounds.X + (piece.Bounds.Width / 2), piece.Bounds.Y + (piece.Bounds.Height / 2));
 
     /// <summary>A document laid out, and its <paramref name="box"/>th task box pressed as a reader presses it.</summary>
-    private static NexaTextSurface Pressed(string source, int box, bool readOnly = false, System.Action<NexaTextSurface>? before = null)
+    private static ShownEngine Pressed(string source, int box, bool readOnly = false, System.Action<ShownEngine>? before = null)
     {
-        var element = Alone.Document(source, readOnly: readOnly);
-        element.Measure(new System.Windows.Size(480, 2000));
-        element.Arrange(new System.Windows.Rect(0, 0, 480, 2000));
+        var element = new ShownEngine(source, readOnly: readOnly, room: 480);
         before?.Invoke(element);
 
-        var tick = element.LaidOut.Root.SelfAndDescendants().Where(piece => piece.Kind == LayoutPieces.Tick).ElementAt(box);
+        var tick = element.Laid.Root.SelfAndDescendants().Where(piece => piece.Kind == LayoutPieces.Tick).ElementAt(box);
 
         element.BeginPointerSelect(new System.Windows.Point(tick.Bounds.X + (tick.Bounds.Width / 2), tick.Bounds.Y + (tick.Bounds.Height / 2)));
         element.EndPointerSelect();

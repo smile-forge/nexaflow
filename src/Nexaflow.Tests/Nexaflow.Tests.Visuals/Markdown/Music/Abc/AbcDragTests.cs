@@ -102,12 +102,14 @@ public class AbcDragTests
 
         const string One = "X:1\nL:1/8\nK:G\n{g}A {/g}B {^d}c {gAG}d |\n";
 
-        var element = Alone.Engraved(MusicDialect.Abc, One, WpfStyles.Light, zoom: 4.0);
-        element.Measure(new System.Windows.Size(1600, double.PositiveInfinity));
+        // Four times the pixels of the screen, so a grace's stroke can be looked at: the same score, drawn at a finer density.
+        const int Finer = 4;
+        var element = Alone.Engraved(MusicDialect.Abc, One, WpfStyles.Light);
+        element.Measure(new System.Windows.Size(400, double.PositiveInfinity));
         element.Arrange(new System.Windows.Rect(new System.Windows.Point(0, 0), element.DesiredSize));
 
         var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(
-            (int)element.DesiredSize.Width, (int)element.DesiredSize.Height, 96, 96, PixelFormats.Pbgra32);
+            (int)element.DesiredSize.Width * Finer, (int)element.DesiredSize.Height * Finer, 96 * Finer, 96 * Finer, PixelFormats.Pbgra32);
         bitmap.Render(element);
 
         var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();

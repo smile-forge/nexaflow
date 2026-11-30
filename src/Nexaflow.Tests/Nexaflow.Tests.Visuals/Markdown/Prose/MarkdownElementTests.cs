@@ -79,7 +79,7 @@ public class MarkdownElementTests
         // A press the block does not claim means what a press always means, which is why claiming one has to be
         // deliberate.
         var element = Element();
-        var words = element.LaidOut.Root.SelfAndDescendants()
+        var words = element.Laid.Root.SelfAndDescendants()
             .First(piece => piece.Kind == LayoutPieces.Words && piece.Words!.Glyphs.Text.Contains("do"));
 
         element.BeginPointerSelect(Middle(words));
@@ -90,18 +90,10 @@ public class MarkdownElementTests
 
     // ── Reading the answers ─────────────────────────────────────────────────
 
-    private static NexaTextSurface Element(bool readOnly = false)
-    {
-        var element = Alone.Document(Source, readOnly: readOnly);
+    private static ShownEngine Element(bool readOnly = false) => new(Source, readOnly: readOnly, room: 400);
 
-        element.Measure(new Size(400, double.PositiveInfinity));
-        element.Arrange(new Rect(0, 0, 400, element.DesiredSize.Height));
-
-        return element;
-    }
-
-    private static List<LayoutPiece> Ticks(NexaTextSurface element) =>
-        [.. element.LaidOut.Root.SelfAndDescendants().Where(piece => piece.Kind == LayoutPieces.Tick)];
+    private static List<LayoutPiece> Ticks(ShownEngine element) =>
+        [.. element.Laid.Root.SelfAndDescendants().Where(piece => piece.Kind == LayoutPieces.Tick)];
 
     private static Point Middle(LayoutPiece piece) =>
         new(piece.Bounds.X + (piece.Bounds.Width / 2), piece.Bounds.Y + (piece.Bounds.Height / 2));

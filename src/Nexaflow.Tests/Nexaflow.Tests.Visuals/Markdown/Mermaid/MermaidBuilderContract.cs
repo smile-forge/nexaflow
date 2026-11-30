@@ -134,7 +134,7 @@ public abstract class MermaidBuilderContract
         var block = (NexaTextSurface)element;
         block.Measure(new Size(700, double.PositiveInfinity));
         block.Arrange(new Rect(block.DesiredSize));
-        Assert.IsTrue(block.Picture().PixelWidth > 0, $"{what}: and has a picture to copy");
+        Assert.IsTrue(block.CapturePicture(new System.Windows.Size(double.MaxValue, double.MaxValue))!.PixelWidth > 0, $"{what}: and has a picture to copy");
     });
 
     // ── What a diagram's own tests ask of what it drew ──────────────────────

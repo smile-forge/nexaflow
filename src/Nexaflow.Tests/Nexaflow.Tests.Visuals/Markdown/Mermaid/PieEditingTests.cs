@@ -18,6 +18,7 @@ using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Interaction;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Editing;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Mermaid;
 
@@ -26,7 +27,7 @@ namespace Nexaflow.Tests.Visuals.Markdown.Mermaid;
 /// puts the caret between its digits and a keystroke changes the chart.
 ///
 /// <para>
-/// Driven through a real <see cref="Nexaflow.Visuals.Text.Surface.NexaTextSurface"/>, because that is the whole
+/// Driven through an engine showing the document (<see cref="ShownEngine"/>), because that is the whole
 /// claim: the caret has to be adopted by the editor and the keystroke routed back into the block, neither of which the
 /// block can do for itself.
 /// </para>
@@ -44,15 +45,14 @@ public class PieEditingTests
     private const string Titled = "pie showData\n  title Pets\n  \"Dogs\" : 30\n  \"Cats\" : 10";
 
     /// <summary>Shows the pie as the whole document, and hands back the element it drew.</summary>
-    private static void Edited(Action<NexaTextSurface, DocumentBlock> test) =>
-        MarkdownEditorHarness.Run(Markdown, editor =>
+    private static void Edited(Action<ShownEngine, DocumentBlock> test) =>
+        MarkdownEditorHarness.Engine(Markdown, editor =>
         {
             var pie = MarkdownEditorHarness.Block(editor);
             Assert.IsNotNull(pie, "the pie did not render as content");
 
             test(editor, pie!);
-        },
-        editor => editor.WrittenIn = "mermaid");
+        }, language: "mermaid");
 
     /// <summary>Presses just past the last digit of a slice's value, where it is drawn in the legend.</summary>
     private static void PressPastTheValue(DocumentBlock pie, string number)
@@ -87,8 +87,8 @@ public class PieEditingTests
     }
 
     /// <summary>The pie inside a document, fenced, which is how most are written.</summary>
-    private static void InADocument(Action<NexaTextSurface, DocumentBlock> test, string diagram = Markdown) =>
-        MarkdownEditorHarness.Run("Below:\n\n```mermaid\n" + diagram + "\n```\n", editor =>
+    private static void InADocument(Action<ShownEngine, DocumentBlock> test, string diagram = Markdown) =>
+        MarkdownEditorHarness.Engine("Below:\n\n```mermaid\n" + diagram + "\n```\n", editor =>
         {
             var pie = MarkdownEditorHarness.Block(editor);
             Assert.IsNotNull(pie, "the pie did not render as content");
@@ -96,13 +96,13 @@ public class PieEditingTests
             test(editor, pie!);
         });
 
-    private static void Press(NexaTextSurface editor, Key key)
+    private static void Press(ShownEngine editor, Key key)
     {
         MarkdownEditorHarness.RaiseKey(editor, key);
         MarkdownEditorHarness.Pump();
     }
 
-    private static void Write(NexaTextSurface editor, string text)
+    private static void Write(ShownEngine editor, string text)
     {
         MarkdownEditorHarness.RaiseTextInput(editor, text);
         MarkdownEditorHarness.Pump();
@@ -151,7 +151,6 @@ public class PieEditingTests
             PressPastTheValue(pie, "30");
             MarkdownEditorHarness.RaiseTextInput(editor, "9");
             MarkdownEditorHarness.Pump();
-            editor.UpdateLayout();
 
             Assert.IsTrue(Share(pie, "Dogs") > before, "the wedge grew with the number");
         }));
@@ -297,12 +296,12 @@ public class PieEditingTests
             LayoutPiece First(string kind) => pie.Laid.Root.SelfAndDescendants().First(piece => piece.Kind == kind);
             static Point Middle(Rect box) => new(box.X + (box.Width / 2), box.Y + (box.Height / 2));
 
-            Assert.AreEqual(Cursors.IBeam, block.PointerCursor(Middle(First(PiePiece.Label).Bounds.ToWpf())), "a label is written in");
-            Assert.AreEqual(Cursors.IBeam, block.PointerCursor(Middle(First(PiePiece.Value).Bounds.ToWpf())), "and so is a value");
-            Assert.AreEqual(Cursors.Arrow, block.PointerCursor(Middle(First(PiePiece.Share).Bounds.ToWpf())), "a share is worked out");
-            Assert.AreEqual(Cursors.Arrow, block.PointerCursor(Middle(First(MermaidPiece.Swatch).Bounds.ToWpf())), "a swatch is drawing");
-            Assert.AreEqual(Cursors.Arrow, block.PointerCursor(InsideAWedge(pie)), "and so is a wedge");
-            Assert.AreEqual(Cursors.Arrow, block.PointerCursor(new Point(1, 1)), "and the card round it all is nothing");
+            Assert.AreEqual(PointerShape.Text, block.PointerAt(Middle(First(PiePiece.Label).Bounds.ToWpf())), "a label is written in");
+            Assert.AreEqual(PointerShape.Text, block.PointerAt(Middle(First(PiePiece.Value).Bounds.ToWpf())), "and so is a value");
+            Assert.AreEqual(PointerShape.Arrow, block.PointerAt(Middle(First(PiePiece.Share).Bounds.ToWpf())), "a share is worked out");
+            Assert.AreEqual(PointerShape.Arrow, block.PointerAt(Middle(First(MermaidPiece.Swatch).Bounds.ToWpf())), "a swatch is drawing");
+            Assert.AreEqual(PointerShape.Arrow, block.PointerAt(InsideAWedge(pie)), "and so is a wedge");
+            Assert.AreEqual(PointerShape.Arrow, block.PointerAt(new Point(1, 1)), "and the card round it all is nothing");
         }));
 
     [TestMethod]
@@ -310,13 +309,13 @@ public class PieEditingTests
         InADocument((editor, pie) =>
         {
             var hole = pie.Laid.Holes[0].Bounds;
-            Assert.AreEqual(Cursors.IBeam, pie.PointerCursor(new Point(hole.X + (hole.Width / 2), hole.Y + (hole.Height / 2))),
+            Assert.AreEqual(PointerShape.Text, pie.PointerAt(new Point(hole.X + (hole.Width / 2), hole.Y + (hole.Height / 2))),
                             "a hole is where writing goes");
         }, "pie\n  \"Dogs\" : 30\n  \"\" : "));
 
     [TestMethod]
     public void DraggingInsideTheTitlePicksOutLetters() => UiThread.Run(() =>
-        MarkdownEditorHarness.Run("pie title Browser share\n  \"Dogs\" : 30", editor =>
+        MarkdownEditorHarness.Engine("pie title Browser share\n  \"Dogs\" : 30", editor =>
         {
             var pie = MarkdownEditorHarness.Block(editor)!;
             var title = pie.Laid.Root.SelfAndDescendants().First(piece => piece.Kind == MermaidPiece.Title);
@@ -329,8 +328,7 @@ public class PieEditingTests
             Assert.AreNotEqual(0, pie.SelectionLength, "something is picked out");
             Assert.IsTrue(pie.SelectionLength < title.Sits().Length,
                           $"part of the title, not all {title.Sits().Length} characters of it");
-        },
-        editor => editor.WrittenIn = "mermaid"));
+        }, language: "mermaid"));
 
     [TestMethod]
     public void TheShareWrittenOnASliceIsNowhereToPutACaret() => UiThread.Run(() =>
@@ -714,7 +712,7 @@ public class PieEditingTests
         }));
 
     /// <summary>Has <paramref name="editor"/> handed <paramref name="words"/> to paste, as the clipboard would.</summary>
-    private static void Holding(NexaTextSurface editor, string words) =>
+    private static void Holding(ShownEngine editor, string words) =>
         MarkdownEditorHarness.Clipboard = ComposedPayload.OfText(words);
 
     /// <summary>The legend's row for the slice labelled <paramref name="name"/>.</summary>
@@ -736,7 +734,7 @@ public class PieEditingTests
     }
 
     /// <summary>The ribbon a right-click in the middle of <paramref name="over"/> opens.</summary>
-    private static DiagramRibbon Ribbon(NexaTextSurface editor, Rect over)
+    private static DiagramRibbon Ribbon(ShownEngine editor, Rect over)
     {
         var ribbon = editor.BuildRibbon(new Point(over.X + (over.Width / 2), over.Y + (over.Height / 2))) as DiagramRibbon;
         Assert.IsNotNull(ribbon, "a right-click opens the ribbon");
@@ -760,7 +758,7 @@ public class PieEditingTests
         }
     }
 
-    private static void Press(NexaTextSurface editor, Key key, ModifierKeys modifiers)
+    private static void Press(ShownEngine editor, Key key, ModifierKeys modifiers)
     {
         editor.Pressed(key, modifiers);
         MarkdownEditorHarness.Pump();

@@ -162,7 +162,7 @@ public sealed partial class NexaTextSurface
     }
 
     /// <summary>How much of the content the page shows, in the content's own units.</summary>
-    private LayoutSize Seen => new(_shown.ActualWidth / _shown.Zoom, _shown.ActualHeight / _shown.Zoom);
+    private LayoutSize Seen => new(_shown.ActualWidth, _shown.ActualHeight);
 
     /// <summary>
     /// The stretch of source the block holding <paramref name="offset"/> was written as, or nothing where no block

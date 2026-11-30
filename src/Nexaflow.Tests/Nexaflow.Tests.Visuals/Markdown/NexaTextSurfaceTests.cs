@@ -193,14 +193,14 @@ public class NexaTextSurfaceTests
         surface.IsReadOnly = false;
         surface.MoveCaretTo("Words.".Length);
 
-        surface.Type('!');
+        surface.Typed("!");
         StringAssert.Contains(surface.Document.ToString(), "!", "with nobody refusing, it is written");
 
         var asked = 0;
         surface.Changing += (_, e) => { asked++; e.Refused = true; };
 
         var before = surface.Document.ToString();
-        surface.Type('?');
+        surface.Typed("?");
 
         Assert.AreEqual(1, asked, "asked once, before writing");
         Assert.AreEqual(before, surface.Document.ToString(), "and the refusal left every word as it was");
@@ -226,13 +226,12 @@ public class NexaTextSurfaceTests
     [TestMethod]
     public void TwoPressesOnABlockShowItAsItWasWritten() => UiThread.Run(() =>
     {
-        var surface = Shown("# Title\n\nSome **bold** words.\n");
-        surface.IsReadOnly = false;
+        var surface = new ShownEngine("# Title\n\nSome **bold** words.\n", room: 640);
 
         surface.PointerDoubleClick(Middle(surface, "bold"));
 
         Assert.AreEqual((9, 20), surface.ShownAsWritten, "the paragraph, without the line ending that closes it");
-        Assert.IsTrue(surface.LaidOut.Root.SelfAndDescendants().Any(piece => piece.Words?.Glyphs.Text == "Some **bold** words."),
+        Assert.IsTrue(surface.Laid.Root.SelfAndDescendants().Any(piece => piece.Words?.Glyphs.Text == "Some **bold** words."),
                       "drawn as its characters");
         Assert.IsTrue(surface.Current.Caret is >= 9 and <= 29, "the caret is in it");
     });
@@ -240,8 +239,7 @@ public class NexaTextSurfaceTests
     [TestMethod]
     public void AndItIsDrawnAgainOnceTheCaretLeavesIt() => UiThread.Run(() =>
     {
-        var surface = Shown("# Title\n\nSome **bold** words.\n");
-        surface.IsReadOnly = false;
+        var surface = new ShownEngine("# Title\n\nSome **bold** words.\n", room: 640);
         surface.PointerDoubleClick(Middle(surface, "bold"));
 
         surface.TakeCaret(2);
@@ -266,13 +264,12 @@ public class NexaTextSurfaceTests
         foreach (var (block, word) in blocks)
         {
             var source = "Intro.\n\n" + block + "\nOutro.\n";
-            var surface = Shown(source);
-            surface.IsReadOnly = false;
+            var surface = new ShownEngine(source, room: 640);
 
             surface.PointerDoubleClick(Middle(surface, word));
 
             Assert.AreEqual((8, block.TrimEnd('\n').Length), surface.ShownAsWritten, $"{block.Trim()}: the whole of it, opened");
-            Assert.IsTrue(surface.LaidOut.Root.SelfAndDescendants().Any(piece => piece.Words?.Glyphs.Text == block.TrimEnd('\n')),
+            Assert.IsTrue(surface.Laid.Root.SelfAndDescendants().Any(piece => piece.Words?.Glyphs.Text == block.TrimEnd('\n')),
                           $"{block.Trim()}: drawn as the characters it was written as, marks and all");
 
             surface.TakeCaret(source.Length - 2);
@@ -284,8 +281,7 @@ public class NexaTextSurfaceTests
     [TestMethod]
     public void EscapeDrawsABlockAgainAndKeepsWhatWasWrittenInIt() => UiThread.Run(() =>
     {
-        var surface = Shown("Some **bold** words.\n");
-        surface.IsReadOnly = false;
+        var surface = new ShownEngine("Some **bold** words.\n", room: 640);
         surface.PointerDoubleClick(Middle(surface, "bold"));
         surface.Type('!');
 
@@ -297,8 +293,7 @@ public class NexaTextSurfaceTests
     [TestMethod]
     public void AndTwoPressesInABlockAlreadyShownAreLeftToPickOutAWord() => UiThread.Run(() =>
     {
-        var surface = Shown("Some **bold** words.\n");
-        surface.IsReadOnly = false;
+        var surface = new ShownEngine("Some **bold** words.\n", room: 640);
 
         surface.PointerDoubleClick(Middle(surface, "bold"));
         Assert.IsNotNull(surface.ShownAsWritten, "the first two presses opened it");
@@ -311,8 +306,7 @@ public class NexaTextSurfaceTests
     [TestMethod]
     public void AndNothingIsShownAsWrittenWhereTheDocumentIsOnlyRead() => UiThread.Run(() =>
     {
-        var surface = Shown("Some **bold** words.\n");
-        surface.IsReadOnly = true;
+        var surface = new ShownEngine("Some **bold** words.\n", readOnly: true, room: 640);
 
         surface.PointerDoubleClick(Middle(surface, "bold"));
 
@@ -362,7 +356,7 @@ public class NexaTextSurfaceTests
         surface.TakeCaret(0);
 
         var walked = new List<int> { surface.Caret };
-        for (var step = 0; step < 100 && surface.MoveCaret(forward: true); step++) walked.Add(surface.Caret);
+        for (var step = 0; step < 100 && surface.Pressed(Key.Right, ModifierKeys.None); step++) walked.Add(surface.Caret);
 
         Assert.IsTrue(walked.Contains(opens + 1), $"into the formula's first character: {string.Join(",", walked)}");
         Assert.IsTrue(walked.Contains(closes + 1), $"and out again past its last: {string.Join(",", walked)}");
@@ -381,6 +375,14 @@ public class NexaTextSurfaceTests
     private static Point Middle(NexaTextSurface surface, string words)
     {
         var piece = surface.LaidOut.Root.SelfAndDescendants()
+            .First(one => one.Words is { } said && said.Glyphs.Text.Contains(words));
+
+        return new Point(piece.Bounds.X + (piece.Bounds.Width / 2), piece.Bounds.Y + (piece.Bounds.Height / 2));
+    }
+
+    private static Point Middle(ShownEngine shown, string words)
+    {
+        var piece = shown.Laid.Root.SelfAndDescendants()
             .First(one => one.Words is { } said && said.Glyphs.Text.Contains(words));
 
         return new Point(piece.Bounds.X + (piece.Bounds.Width / 2), piece.Bounds.Y + (piece.Bounds.Height / 2));

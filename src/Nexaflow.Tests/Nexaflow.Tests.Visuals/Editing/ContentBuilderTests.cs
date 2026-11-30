@@ -118,7 +118,7 @@ public class ContentBuilderTests
         var element = HandLaid.Unreadable("a+b");
         element.Measure(new Size(400, double.PositiveInfinity));
 
-        Assert.IsTrue(element.HasError, "the element still stands, saying something is wrong");
+        Assert.IsTrue(element.LaidOut.Trouble.Count > 0, "the element still stands, saying something is wrong");
     });
 
     [TestMethod]

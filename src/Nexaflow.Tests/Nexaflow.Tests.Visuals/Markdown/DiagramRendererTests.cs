@@ -111,7 +111,7 @@ public class DiagramRendererTests
         content!.Measure(new Size(900, double.PositiveInfinity));
 
         Assert.IsTrue(content.LaidOut.Tree.Count > 0, "and it drew something");
-        Assert.AreEqual(0, content.Diagnostics.Count, "with nothing wrong in it");
+        Assert.AreEqual(0, content.LaidOut.Trouble.Count, "with nothing wrong in it");
     });
 
     // ── Requirement diagram ────────────────────────────────────────────────
@@ -140,7 +140,7 @@ public class DiagramRendererTests
         content!.Measure(new Size(900, double.PositiveInfinity));
 
         Assert.IsTrue(content.LaidOut.Tree.Count > 0, "and it drew something");
-        Assert.AreEqual(0, content.Diagnostics.Count, "with nothing wrong in it");
+        Assert.AreEqual(0, content.LaidOut.Trouble.Count, "with nothing wrong in it");
     });
 
     // ── Sankey ────────────────────────────────────────────────────────────
@@ -178,7 +178,7 @@ public class DiagramRendererTests
         content!.Measure(new Size(900, double.PositiveInfinity));
 
         Assert.IsTrue(content.LaidOut.Tree.Count > 0, "and it drew something");
-        Assert.AreEqual(0, content.Diagnostics.Count, "with nothing wrong in it");
+        Assert.AreEqual(0, content.LaidOut.Trouble.Count, "with nothing wrong in it");
     });
 
     [TestMethod]

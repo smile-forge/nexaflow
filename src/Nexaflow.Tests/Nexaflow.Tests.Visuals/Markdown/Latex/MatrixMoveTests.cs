@@ -74,10 +74,9 @@ public class MatrixMoveTests
     // ── Harness ─────────────────────────────────────────────────────────────
 
     /// <summary>Runs <paramref name="test"/> against a surface holding <paramref name="latex"/> as its one formula.</summary>
-    private static void InFormula(string latex, Action<NexaTextSurface, DocumentBlock> test) =>
-        UiThread.Run(() => MarkdownEditorHarness.Run(latex,
-                                                     editor => test(editor, MarkdownEditorHarness.Block(editor)),
-                                                     editor => editor.WrittenIn = "latex"));
+    private static void InFormula(string latex, Action<ShownEngine, DocumentBlock> test) =>
+        UiThread.Run(() => MarkdownEditorHarness.Engine(latex,
+                                                     editor => test(editor, MarkdownEditorHarness.Block(editor)), language: "latex"));
 
     /// <summary>A press, a drag and a release — one gesture, whether it picks out or carries.</summary>
     private static void Sweep(DocumentBlock formula, Point from, Point to)

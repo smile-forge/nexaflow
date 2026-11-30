@@ -113,16 +113,14 @@ public class PacketBuilderTests : MermaidBuilderContract
     {
         const string source = "packet\n0: \"Urgent pointer field\"\n1-31: \"Rest\"";
 
-        var element = Alone.Drawn(PacketParser.Language, source, WpfStyles.Dark);
-        element.Measure(new Size(700, double.PositiveInfinity));
-        element.Arrange(new Rect(element.DesiredSize));
+        var element = new ShownEngine(source, PacketParser.Language, room: 700);
 
-        var labels = element.LaidOut.Root.SelfAndDescendants().Where(piece => piece.Kind == PacketPiece.Label).ToList();
+        var labels = element.Laid.Root.SelfAndDescendants().Where(piece => piece.Kind == PacketPiece.Label).ToList();
 
-        element.PointerCursor(Middle(labels[0].Bounds.ToWpf()));
+        element.PointerAt(Middle(labels[0].Bounds.ToWpf()));
         Assert.AreEqual("Urgent pointer field", element.Saying, "too wide for one bit, so said whole");
 
-        element.PointerCursor(Middle(labels[1].Bounds.ToWpf()));
+        element.PointerAt(Middle(labels[1].Bounds.ToWpf()));
         Assert.IsNull(element.Saying, "and one that fits says nothing more");
     });
 

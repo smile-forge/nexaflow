@@ -108,9 +108,13 @@ public class AbcSelectionPicture
         element.Measure(new Size(760, double.PositiveInfinity));
         element.Arrange(new Rect(new Point(0, 0), element.DesiredSize));
 
-        element.BeginPointerSelect(Middle(from(element.LaidOut.Root)));
-        element.ExtendPointerSelect(Middle(to(element.LaidOut.Root)));
-        element.EndPointerSelect();
+        // The drag is the engine's to take, on the same tune laid the same way; what it picked out is shown on the surface, which is what
+        // paints the wash.
+        var dragged = new ShownEngine(tune, "abc", WpfStyles.Light, readOnly: true, room: 760);
+        dragged.BeginPointerSelect(Middle(from(dragged.Laid.Root)));
+        dragged.ExtendPointerSelect(Middle(to(dragged.Laid.Root)));
+        dragged.EndPointerSelect();
+        element.Restore(element.Current with { Caret = dragged.Caret, Selected = dragged.Current.Selected });
 
         // The selection asked for a repaint and nothing has painted: off a live window there is no render
         // pass, so the bitmap would come back showing the drawing made during Arrange — the tune with

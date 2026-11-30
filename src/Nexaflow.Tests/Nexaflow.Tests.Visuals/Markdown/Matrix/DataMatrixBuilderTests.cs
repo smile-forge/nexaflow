@@ -39,9 +39,8 @@ public class DataMatrixBuilderTests
     [CoversNode("datamatrix-render")]
     public void ADataMatrixFenceIsDrawnByItsLanguageWithNowhereInItToWrite() => UiThread.Run(() =>
     {
-        var element = Alone.Drawn("datamatrix", "type: text\ntext: hello", WpfStyles.Dark);
+        var element = new ShownEngine("type: text\ntext: hello", "datamatrix");
 
-        element.Measure(new Size(600, double.PositiveInfinity));
         Assert.IsFalse(element.AcceptsCaret, "a symbol has nowhere in it to write");
     });
 

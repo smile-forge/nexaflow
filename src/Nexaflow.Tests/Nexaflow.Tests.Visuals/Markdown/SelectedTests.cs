@@ -50,9 +50,11 @@ public class SelectedTests
     [TestMethod]
     public void PickingOutABoxInAFlowchartSaysWhichNode() => UiThread.Run(() =>
     {
-        var (surface, told) = Shown(Chart);
+        // The press is the engine's to take; what it picks out is said to whatever shows the content, as a page beside it hears it.
+        var surface = new ShownEngine(Chart, room: 900);
+        var told = surface.Selected;
 
-        var box = surface.LaidOut.Root.SelfAndDescendants().First(piece => piece.Acts?.Select?.Target == "child");
+        var box = surface.Laid.Root.SelfAndDescendants().First(piece => piece.Acts?.Select?.Target == "child");
         var middle = new Point(box.Bounds.X + (box.Bounds.Width / 2), box.Bounds.Y + (box.Bounds.Height / 2));
 
         surface.BeginPointerSelect(middle, ModifierKeys.Control);
@@ -82,7 +84,7 @@ public class SelectedTests
         var (surface, told) = Shown("Hello brave world\n");
 
         surface.Select(6, 5);
-        surface.ClearSelection();
+        surface.Editor.MoveCaretTo(surface.Editor.Caret);
 
         Assert.IsTrue(told.Last().IsEmpty, "a page showing detail beside the document hears that nothing is chosen");
     });

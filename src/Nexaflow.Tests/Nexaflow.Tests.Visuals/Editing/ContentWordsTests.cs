@@ -12,11 +12,12 @@ using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.Tests.Visuals.Markdown;
 
 namespace Nexaflow.Tests.Visuals.Editing;
 
 /// <summary>
-/// Writing in a run of text (<see cref="LayoutWords"/>) through the element that hosts it: a press puts the caret
+/// Writing in a run of text (<see cref="LayoutWords"/>) through the engine that shows it: a press puts the caret
 /// between two letters, the arrows step through them, and a run showing a value worked out is shown as written for
 /// as long as the caret is in it.
 ///
@@ -63,19 +64,12 @@ public class ContentWordsTests
     private static IShapedText Set(string text) =>
         WpfMedium.OnThisThread.Shape(text, new Typeface("Segoe UI"), 12, Brushes.Black, null, CultureInfo.InvariantCulture);
 
-    private static NexaTextSurface Element(bool readOnly = false)
-    {
-        var element = HandLaid.Element(Source, (state, _) => Lay(state), readOnly);
+    private static ShownEngine Element(bool readOnly = false) => HandLaid.Engine(Source, (state, _) => Lay(state), readOnly, room: 400);
 
-        element.Measure(new Size(400, double.PositiveInfinity));
-        element.Arrange(new Rect(0, 0, 400, element.DesiredSize.Height));
-        return element;
-    }
+    private static LayoutPiece Run(ShownEngine element, string kind) =>
+        element.Laid.Root.SelfAndDescendants().Single(piece => piece.Kind == kind);
 
-    private static LayoutPiece Run(NexaTextSurface element, string kind) =>
-        element.LaidOut.Root.SelfAndDescendants().Single(piece => piece.Kind == kind);
-
-    /// <summary>Where the middle of a letter of a run is, in the element's own coordinates.</summary>
+    /// <summary>Where the middle of a letter of a run is, on the page.</summary>
     private static Point Middle(LayoutPiece run, int index)
     {
         var letter = run.Words!.Covers(index, index + 1);

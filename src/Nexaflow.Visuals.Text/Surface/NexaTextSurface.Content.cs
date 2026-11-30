@@ -43,12 +43,6 @@ public sealed partial class NexaTextSurface
     /// <summary>The root of what is laid out.</summary>
     internal LayoutPiece Root => _engine.Frame.Laid.Root;
 
-    /// <summary>What of the source could not be read, and where.</summary>
-    internal IReadOnlyList<LayoutDiagnostic> Diagnostics => _engine.Frame.Laid.Trouble;
-
-    /// <summary>Whether any of the source could not be read.</summary>
-    internal bool HasError => _engine.Frame.Laid.Trouble.Count > 0;
-
     /// <summary>The links in what is shown, as the engine lays them out.</summary>
     internal IReadOnlyList<LaidLink> LaidLinks() => _engine.LaidLinks();
 
@@ -62,30 +56,6 @@ public sealed partial class NexaTextSurface
     internal bool ReachesScreen(LayoutRect content) => _engine.View.OnScreen is not { } screen || screen.IntersectsWith(content);
 
     // ── The pointer, at a point on this surface ─────────────────────────────
-
-    /// <summary>A press at <paramref name="at"/>, held with <paramref name="modifiers"/>. True where the content took it.</summary>
-    internal bool BeginPointerSelect(Point at, ModifierKeys modifiers = ModifierKeys.None) => _shown.BeginPointerSelect(OnArea(at), modifiers);
-
-    /// <summary>The pointer moved to <paramref name="at"/> while pressed.</summary>
-    internal void ExtendPointerSelect(Point at) => _shown.ExtendPointerSelect(OnArea(at));
-
-    /// <summary>The press was let go.</summary>
-    internal void EndPointerSelect() => _shown.EndPointerSelect();
-
-    /// <summary>Two presses at <paramref name="at"/>.</summary>
-    internal bool PointerDoubleClick(Point at) => _shown.PointerDoubleClick(OnArea(at));
-
-    /// <summary>The wheel turned sideways <paramref name="notches"/> over <paramref name="at"/>. False where nothing there slides.</summary>
-    internal bool PointerSlid(Point at, double notches) => _shown.PointerSlid(OnArea(at), notches);
-
-    /// <summary>What the pointer is over <paramref name="at"/>.</summary>
-    internal Cursor? PointerCursor(Point at) => _shown.PointerCursor(OnArea(at));
-
-    /// <summary>What the piece under the pointer says while it is pointed at; null where it says nothing.</summary>
-    internal string? Saying => _shown.Saying;
-
-    /// <summary>The mini ribbon a right-click at <paramref name="at"/> opens, or null where there is nothing to offer there.</summary>
-    internal FrameworkElement? BuildRibbon(Point? at) => _shown.BuildRibbon(at is { } point ? OnArea(point) : null);
 
     // ── Between this surface's pixels and the content's units ───────────────
 
@@ -104,28 +74,6 @@ public sealed partial class NexaTextSurface
 
     /// <summary>A stretch of the content, where it stands on this surface.</summary>
     internal Rect FromContent(LayoutRect content) => FromContent(content.ToWpf());
-
-    /// <summary>
-    /// How large the content is drawn, as a multiple of its natural size — a render scale: laid out the same and drawn larger, a pointer
-    /// divided back by it.
-    /// </summary>
-    internal double Zoom
-    {
-        get => _shown.Zoom;
-        set
-        {
-            _shown.Zoom = value;
-
-            Padded();
-            _shown.InvalidateMeasure();
-            _shown.InvalidateVisual();
-            Synced();
-        }
-    }
-
-    /// <summary>A picture of the content at its shown size, with nothing drawn only for the writer.</summary>
-    /// <param name="ground">What it is drawn on, or null for nothing behind what the content draws.</param>
-    internal BitmapSource Picture(Brush? ground = null) => _shown.Picture(ground);
 
     private Point OnArea(Point onSurface) => TranslatePoint(onSurface, _shown);
 

@@ -34,8 +34,8 @@ public class TreeViewEditingTests
     private const string Drawn = "├── src/\n│   ├── a.ts\n│   └── b.ts\n└── README.md";
 
     /// <summary>The tree inside a document, fenced as itself, with the editor handing its keys to it.</summary>
-    private static void InADocument(Action<NexaTextSurface, DocumentBlock> test, string tree = Tree) =>
-        MarkdownEditorHarness.Run("Files:\n\n```treeview\n" + tree + "\n```\n", editor =>
+    private static void InADocument(Action<ShownEngine, DocumentBlock> test, string tree = Tree) =>
+        MarkdownEditorHarness.Engine("Files:\n\n```treeview\n" + tree + "\n```\n", editor =>
         {
             var block = MarkdownEditorHarness.Block(editor);
             Assert.IsNotNull(block, "the tree view did not render as content");
@@ -131,7 +131,7 @@ public class TreeViewEditingTests
     public void ARightClickOnANodeOffersWhatCanBeDoneToIt_AndWhatItCanBeTurnedInto() => UiThread.Run(() =>
         InADocument((editor, tree) =>
         {
-            var ribbon = Ribbon(editor, Row(tree, "a.ts"));
+            var ribbon = Ribbon(editor, Row(tree.Laid, "a.ts"));
             var ids = ribbon.Controls.Select(control => control.Id).ToArray();
 
             CollectionAssert.IsSubsetOf(new[] { "treeview.kind", "treeview.insert.before", "treeview.insert.after", "treeview.insert.inside", "treeview.level.in",
@@ -140,17 +140,17 @@ public class TreeViewEditingTests
             var file = Offered(ribbon, "treeview.kind");
             Assert.AreEqual(Str.Get("Markdown.TreeView.Node.As"), file.Caption, "drawn as \"As\" and what it would turn the node into");
             Assert.AreEqual(Str.Get("Markdown.TreeView.Node.AsFolder"), file.Name, "a file is offered to be made a folder");
-            Assert.AreEqual(Str.Get("Markdown.TreeView.Node.AsFile"), Offered(Ribbon(editor, Row(tree, "src")), "treeview.kind").Name, "and a folder a file");
+            Assert.AreEqual(Str.Get("Markdown.TreeView.Node.AsFile"), Offered(Ribbon(editor, Row(tree.Laid, "src")), "treeview.kind").Name, "and a folder a file");
         }));
 
     [TestMethod]
     public void AsAFolderAndAsAFileTurnANodeIntoTheOtherByItsSlash() => UiThread.Run(() =>
         InADocument((editor, tree) =>
         {
-            Click(Ribbon(editor, Row(tree, "README.md")), "treeview.kind");
+            Click(Ribbon(editor, Row(tree.Laid, "README.md")), "treeview.kind");
             StringAssert.Contains(tree.Source, "\nREADME.md/\n", tree.Source);
 
-            Click(Ribbon(editor, Row(tree, "src")), "treeview.kind");
+            Click(Ribbon(editor, Row(tree.Laid, "src")), "treeview.kind");
             StringAssert.StartsWith(tree.Source[(tree.Source.IndexOf("```treeview\n", StringComparison.Ordinal) + 12)..], "src\n", tree.Source);
         }));
 
@@ -159,17 +159,17 @@ public class TreeViewEditingTests
         InADocument((editor, tree) =>
         {
             // a.ts is the first under src: nothing before it to go under, but src to come out of.
-            var first = Ribbon(editor, Row(tree, "a.ts"));
+            var first = Ribbon(editor, Row(tree.Laid, "a.ts"));
             Assert.IsFalse(Pressable(first, "treeview.level.in"), "the first node of its level has nothing to go into");
             Assert.IsTrue(Pressable(first, "treeview.level.out"));
 
             // README.md is at the top, after src: src to go into, and nothing to come out of.
-            var top = Ribbon(editor, Row(tree, "README.md"));
+            var top = Ribbon(editor, Row(tree.Laid, "README.md"));
             Assert.IsTrue(Pressable(top, "treeview.level.in"));
             Assert.IsFalse(Pressable(top, "treeview.level.out"), "a node at the top has nothing to come out of");
 
             // b.ts can go both ways.
-            var both = Ribbon(editor, Row(tree, "b.ts"));
+            var both = Ribbon(editor, Row(tree.Laid, "b.ts"));
             Assert.IsTrue(Pressable(both, "treeview.level.in") && Pressable(both, "treeview.level.out"));
         }));
 
@@ -177,14 +177,14 @@ public class TreeViewEditingTests
     public void ShowIconsAndHideIconsWriteTheFrontMatter_AndAreOfferedAnywhereInTheTree() => UiThread.Run(() =>
         InADocument((editor, tree) =>
         {
-            var ribbon = Ribbon(editor, Row(tree, "a.ts"));
+            var ribbon = Ribbon(editor, Row(tree.Laid, "a.ts"));
             Assert.AreEqual(Str.Get("Markdown.TreeView.Icons.Show"), Offered(ribbon, "treeview.icons").Name);
 
             Click(ribbon, "treeview.icons");
             StringAssert.Contains(tree.Source, "---\nconfig:\n  treeView:\n    showIcons: true\n---\nsrc/", tree.Source);
             Assert.AreEqual(string.Empty, Trouble(tree));
 
-            var shown = Ribbon(editor, Row(tree, "README.md"));
+            var shown = Ribbon(editor, Row(tree.Laid, "README.md"));
             Assert.AreEqual(Str.Get("Markdown.TreeView.Icons.Hide"), Offered(shown, "treeview.icons").Name, "with icons shown, it hides them");
 
             Click(shown, "treeview.icons");
@@ -196,7 +196,7 @@ public class TreeViewEditingTests
     public void AddingADescriptionPutsTheCaretWhereItIsWritten() => UiThread.Run(() =>
         InADocument((editor, tree) =>
         {
-            Click(Ribbon(editor, Row(tree, "a.ts")), "treeview.describe");
+            Click(Ribbon(editor, Row(tree.Laid, "a.ts")), "treeview.describe");
             MarkdownEditorHarness.Type(editor, "the a");
             MarkdownEditorHarness.Pump();
 
@@ -205,9 +205,11 @@ public class TreeViewEditingTests
 
     [TestMethod]
     public void AButtonPressedOnTheRibbonGivesTheKeyboardBackWithTheCaretWhereTheReaderWritesNext() => UiThread.Run(() =>
-        InADocument((editor, tree) =>
+        MarkdownEditorHarness.Run("Files:\n\n```treeview\n" + Tree + "\n```\n", editor =>
         {
-            Assert.IsTrue(editor.ShowContextRibbon(Clear(tree, Row(tree, "a.ts"), 0.5)), "a right-click on a node opens the ribbon");
+            // The control's own business, so the control: a ribbon opened on it, a button on the ribbon taking the keyboard, and the
+            // document having it back once the button is pressed.
+            Assert.IsTrue(editor.ShowContextRibbon(Clear(editor.LaidOut, Row(editor.LaidOut, "a.ts"), 0.5)), "a right-click on a node opens the ribbon");
             var shown = editor.ContextRibbon!;
             var button = Logical(shown.Child).OfType<Button>()
                 .Single(button => System.Windows.Automation.AutomationProperties.GetAutomationId(button) == "Diagram_Ribbon_treeview.insert.after");
@@ -221,15 +223,14 @@ public class TreeViewEditingTests
 
             Assert.IsFalse(shown.IsOpen, "a button pressed takes the ribbon away");
             Assert.IsTrue(MarkdownEditorHarness.HasKeyboard(editor), "the document has the keyboard again");
-            Assert.IsTrue(tree.HasCaret, "with the caret in the node put in");
-            Assert.AreEqual(tree.Source.IndexOf("\"\"", StringComparison.Ordinal) + 1, tree.Caret);
+            Assert.AreEqual(editor.Markdown.IndexOf("\"\"", StringComparison.Ordinal) + 1, editor.Caret, "with the caret in the node put in");
         }));
 
     [TestMethod]
     public void ANodeDraggedOntoTheMiddleOfAnotherGoesInsideIt_AndOntoItsTopInFrontOfIt() => UiThread.Run(() =>
         InADocument((editor, tree) =>
         {
-            Drag(tree, Row(tree, "README.md"), Row(tree, "b.ts"), 0.5);
+            Drag(tree, Row(tree.Laid, "README.md"), Row(tree.Laid, "b.ts"), 0.5);
             StringAssert.Contains(tree.Source, "    b.ts\n        README.md", tree.Source);
         }));
 
@@ -237,7 +238,7 @@ public class TreeViewEditingTests
     public void ANodeDraggedOntoTheTopOfAnotherGoesInFrontOfIt() => UiThread.Run(() =>
         InADocument((editor, tree) =>
         {
-            Drag(tree, Row(tree, "b.ts"), Row(tree, "a.ts"), 0.1);
+            Drag(tree, Row(tree.Laid, "b.ts"), Row(tree.Laid, "a.ts"), 0.1);
             StringAssert.Contains(tree.Source, "src/\n    b.ts\n    a.ts\nREADME.md", tree.Source);
         }));
 
@@ -245,7 +246,7 @@ public class TreeViewEditingTests
     public void DeleteTakesAChosenFolderOutWithEverythingInIt() => UiThread.Run(() =>
         InADocument((editor, tree) =>
         {
-            tree.BeginPointerSelect(Clear(tree, Row(tree, "src"), 0.5));
+            tree.BeginPointerSelect(Clear(tree.Laid, Row(tree.Laid, "src"), 0.5));
             tree.EndPointerSelect();
             Assert.IsTrue(tree.SelectionLength > 0, "a press on a row chooses its node");
 
@@ -268,8 +269,8 @@ public class TreeViewEditingTests
     }
 
     /// <summary>Where the row of the node labelled <paramref name="label"/> is drawn.</summary>
-    private static Rect Row(DocumentBlock tree, string label) =>
-        tree.Laid.Root.SelfAndDescendants().First(piece => piece.Kind == TreeViewPiece.Row
+    private static Rect Row(Laid laid, string label) =>
+        laid.Root.SelfAndDescendants().First(piece => piece.Kind == TreeViewPiece.Row
                                                            && piece.SelfAndDescendants().Any(inner => inner.Kind == TreeViewPiece.Label && inner.Words?.Glyphs.Text == label))
             .Bounds.ToWpf();
 
@@ -277,9 +278,9 @@ public class TreeViewEditingTests
     /// A point on a row, clear of its words and its ends — halfway between where its words end and where the row does —
     /// <paramref name="down"/> of the way down it.
     /// </summary>
-    private static Point Clear(DocumentBlock tree, Rect row, double down)
+    private static Point Clear(Laid laid, Rect row, double down)
     {
-        var words = tree.Laid.Root.SelfAndDescendants().Where(piece => piece.Words is not null && piece.Bounds.ToWpf() is var at && at.Top >= row.Top - 0.5 && at.Bottom <= row.Bottom + 0.5);
+        var words = laid.Root.SelfAndDescendants().Where(piece => piece.Words is not null && piece.Bounds.ToWpf() is var at && at.Top >= row.Top - 0.5 && at.Bottom <= row.Bottom + 0.5);
         var end = words.Max(piece => piece.Bounds.Right);
 
         return new(end + ((row.Right - end) / 2), row.Top + (row.Height * down));
@@ -287,8 +288,8 @@ public class TreeViewEditingTests
 
     private static void Drag(DocumentBlock tree, Rect from, Rect to, double down)
     {
-        var start = Clear(tree, from, 0.5);
-        var end = Clear(tree, to, down);
+        var start = Clear(tree.Laid, from, 0.5);
+        var end = Clear(tree.Laid, to, down);
 
         tree.BeginPointerSelect(start);
         tree.ExtendPointerSelect(new Point(start.X, (start.Y + end.Y) / 2));
@@ -297,13 +298,13 @@ public class TreeViewEditingTests
         MarkdownEditorHarness.Pump();
     }
 
-    private static void Write(NexaTextSurface editor, string text)
+    private static void Write(ShownEngine editor, string text)
     {
         MarkdownEditorHarness.RaiseTextInput(editor, text);
         MarkdownEditorHarness.Pump();
     }
 
-    private static void Press(NexaTextSurface editor, Key key)
+    private static void Press(ShownEngine editor, Key key)
     {
         MarkdownEditorHarness.RaiseKey(editor, key);
         MarkdownEditorHarness.Pump();
@@ -311,7 +312,7 @@ public class TreeViewEditingTests
 
     private static string Trouble(DocumentBlock tree) => string.Join(" | ", tree.Diagnostics.Select(diagnostic => diagnostic.Message));
 
-    private static DiagramRibbon Ribbon(NexaTextSurface editor, Rect over)
+    private static DiagramRibbon Ribbon(ShownEngine editor, Rect over)
     {
         var ribbon = editor.BuildRibbon(new Point(over.Right - 3, over.Top + (over.Height / 2))) as DiagramRibbon;
         Assert.IsNotNull(ribbon, "a right-click opens the ribbon");

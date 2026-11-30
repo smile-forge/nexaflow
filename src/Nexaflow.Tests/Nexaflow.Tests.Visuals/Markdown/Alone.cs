@@ -45,14 +45,9 @@ internal static class Alone
         return surface;
     }
 
-    /// <summary>A score on a surface of its own, written in to by nobody, drawn <paramref name="zoom"/> times its natural size.</summary>
-    public static NexaTextSurface Engraved(MusicDialect dialect, string source, LayoutStyle palette, double zoom = 1)
-    {
-        var surface = Shown(source, dialect == MusicDialect.LilyPond ? "lilypond" : "abc", palette, readOnly: true);
-        surface.Zoom = zoom;
-
-        return surface;
-    }
+    /// <summary>A score on a surface of its own, written in to by nobody.</summary>
+    public static NexaTextSurface Engraved(MusicDialect dialect, string source, LayoutStyle palette) =>
+        Shown(source, dialect == MusicDialect.LilyPond ? "lilypond" : "abc", palette, readOnly: true);
 
     /// <summary>A markdown document on a surface of its own, in the dark palette, answered by <paramref name="host"/>.</summary>
     public static NexaTextSurface Document(string markdown, ILayoutActions? host = null, bool readOnly = false) =>

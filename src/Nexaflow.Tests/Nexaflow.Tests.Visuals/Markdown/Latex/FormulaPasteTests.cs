@@ -1,5 +1,4 @@
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Latex;
 
@@ -18,8 +17,7 @@ public class FormulaPasteTests
                      ("\\begin{equation}x^2\\end{equation}", "x^2"),
                  })
         {
-            var surface = Alone.Shown("a+", "latex", WpfStyles.Dark);
-            surface.Measure(new System.Windows.Size(400, double.PositiveInfinity));
+            var surface = new ShownEngine("a+", "latex", room: 400);
             surface.TakeCaret(2);
 
             Assert.IsTrue(surface.Paste(pasted), $"the formula took {pasted}");
@@ -31,8 +29,7 @@ public class FormulaPasteTests
     public void AFormulaPastedIntoAnEmptyFieldIsTheFormulaAlone() => UiThread.Run(() =>
     {
         // The Solver's field as it opens: nothing written yet, and a formula copied off a page pasted in.
-        var surface = Alone.Shown(string.Empty, "latex", WpfStyles.Dark);
-        surface.Measure(new System.Windows.Size(400, double.PositiveInfinity));
+        var surface = new ShownEngine(string.Empty, "latex", room: 400);
         surface.TakeCaret(0);
 
         Assert.IsTrue(surface.Paste("$$\\sqrt{x}$$"), "the formula took it");

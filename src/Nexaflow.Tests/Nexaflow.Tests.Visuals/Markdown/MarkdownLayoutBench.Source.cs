@@ -17,13 +17,14 @@ using Nexaflow.Visuals.Text.Painting;
 namespace Nexaflow.Tests.Visuals.Markdown;
 
 /// <summary>
-/// What a surface of the engine's holds beside the document it shows, two ways: over the text held as a string (<c>engine</c>), as a
+/// What the engine holds beside the document it shows, two ways: over the text held as a string (<c>engine</c>), as a
 /// page that was handed it holds it, and over the same text read from a file on disk a block at a time (<c>onDisk</c>), as the Text
 /// viewer, the log viewer and a code file past the editable ceiling hold it.
 ///
 /// <para>
-/// Each is put in a window, hidden as the rendered view leaves it and shown as the source view shows it, and what it holds is read from
-/// the heap once it has settled, then again after <see cref="SourceKeys"/> keystrokes. The document itself is made before each measure
+/// Each is shown by an engine of the bench's own — with no view of its own, as the source half the rendered view hides has none, and
+/// with a view the window's size, as the source view shows it — and what it holds is read from the heap once it has read all of it, then
+/// again after <see cref="SourceKeys"/> keystrokes. The control around it is the same few objects whatever it shows, so it is left out. The document itself is made before each measure
 /// and counted in none: the page holds it whichever way it is read.
 /// </para>
 /// <para>
@@ -99,16 +100,15 @@ public partial class MarkdownLayoutBench
     /// What a half <paramref name="made"/> over <paramref name="document"/> holds once it has settled, and how much more once
     /// <paramref name="typed"/> has been typed into it — the document made before the first reading, and so in neither.
     /// </summary>
-    private static Dictionary<string, object> Held<T>(EditedDocument document, Func<EditedDocument, (T Half, Window Window)> made, Action<T> typed)
+    private static Dictionary<string, object> Held(EditedDocument document, Func<EditedDocument, ShownEngine> made, Action<ShownEngine> typed)
     {
         var before = Quiet();
-        var (half, window) = made(document);
+        var half = made(document);
         var opened = Quiet();
 
         typed(half);
         var after = Quiet();
 
-        window.Close();
         Settle();
         GC.KeepAlive(half);
         GC.KeepAlive(document);
@@ -135,39 +135,27 @@ public partial class MarkdownLayoutBench
         return (new EditedDocument(ContentDocument.Of(file)), file);
     }
 
-    /// <summary><see cref="SourceKeys"/> keystrokes at the end of what <paramref name="surface"/> shows, <paramref name="length"/> characters of it, every line of it then read.</summary>
-    private static void TypedAtTheEnd(NexaTextSurface surface, int length)
+    /// <summary><see cref="SourceKeys"/> keystrokes at the end of what <paramref name="half"/> shows, <paramref name="length"/> characters of it, every line of it then read.</summary>
+    private static void TypedAtTheEnd(ShownEngine half, int length)
     {
-        var engine = surface.Engine;
-        engine.Uncover(length);
+        half.Engine.Uncover(length);
         Settle();
-        engine.MoveCaretTo(length);
-        for (var key = 0; key < SourceKeys; key++) engine.Input(new ContentText("x"));
-        ReadAll(surface);
+        half.MoveCaretTo(length);
+        for (var key = 0; key < SourceKeys; key++) half.Engine.Input(new ContentText("x"));
+        ReadAll(half);
     }
 
-    /// <summary>A surface of the engine's holding <paramref name="document"/> as written, once it has read all of it.</summary>
-    private static (NexaTextSurface Half, Window Window) EngineHalf(EditedDocument document, bool shown)
+    /// <summary>
+    /// An engine holding <paramref name="document"/> as written, wrapped, with a view the window's size where <paramref name="shown"/> says,
+    /// once it has read all of it.
+    /// </summary>
+    private static ShownEngine EngineHalf(EditedDocument document, bool shown)
     {
-        var surface = new NexaTextSurface
-        {
-            IsReadOnly = false,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Palette = WpfStyles.Dark,
-            WrittenIn = ContentLanguages.AsTyped,
-            WrapsLines = true,
-            Visibility = shown ? Visibility.Visible : Visibility.Collapsed,
-        };
+        var half = new ShownEngine(document, ContentLanguages.AsTyped, WpfStyles.Dark, room: Room,
+                                   view: shown ? new Size(Room, Screen.Height) : null, wraps: true);
 
-        var window = Hosted(surface);
-        window.Show();
-        Settle();
-
-        surface.Document = document;
-        Settle();
-
-        ReadAll(surface);
-        return (surface, window);
+        ReadAll(half);
+        return half;
     }
 
     /// <summary>What the page's history of <see cref="SourceKeys"/> keystrokes at the end of <paramref name="document"/> holds, in KB.</summary>
@@ -210,18 +198,5 @@ public partial class MarkdownLayoutBench
         }
 
         return held;
-    }
-
-    /// <summary>Waits while <paramref name="surface"/> reads what it has not read yet, up to <see cref="ReadBudget"/>.</summary>
-    private static void ReadAll(NexaTextSurface surface)
-    {
-        var reading = Stopwatch.StartNew();
-        while (!surface.Engine.ReadingRest.IsCompleted && reading.Elapsed < ReadBudget)
-        {
-            Settle();
-            Thread.Sleep(10);
-        }
-
-        Settle();
     }
 }

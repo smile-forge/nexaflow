@@ -44,7 +44,7 @@ public class MusicFigureWriter
     public void TheTuneEngravesWithNothingWrong() => UiThread.Run(() =>
     {
         var block = Drawn(Reel);
-        Assert.AreEqual(0, block.Diagnostics.Count, string.Join(" | ", block.Diagnostics.Select(d => d.Message)));
+        Assert.AreEqual(0, block.LaidOut.Trouble.Count, string.Join(" | ", block.LaidOut.Trouble.Select(d => d.Message)));
     });
 
     [TestMethod]

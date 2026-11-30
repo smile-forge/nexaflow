@@ -86,7 +86,7 @@ public class SourceHalfTests
         Halves(text, (_, source) =>
         {
             var from = source.ShownFrom;
-            var caret = source.Engine.State.Caret;
+            var caret = source.Current.Caret;
 
             source.ShowFound(places, 1);
             MarkdownEditorHarness.Pump();
@@ -94,12 +94,12 @@ public class SourceHalfTests
             CollectionAssert.AreEqual(places, source.Found.ToArray());
             Assert.AreEqual(1, source.At);
             Assert.AreEqual(from, source.ShownFrom, "washing what was found moved the page");
-            Assert.AreEqual(caret, source.Engine.State.Caret, "washing what was found moved the caret");
+            Assert.AreEqual(caret, source.Current.Caret, "washing what was found moved the caret");
 
             Assert.IsTrue(source.PickOut(places[1]));
             MarkdownEditorHarness.Pump();
 
-            var picked = source.Engine.State.Selection.Single();
+            var picked = source.Current.Selection.Single();
             Assert.AreEqual((places[1].Item1, places[1].Item1 + places[1].Item2), (picked.Start, picked.End), "the place is what is picked out");
             Assert.IsTrue(source.ShownFrom > from, "and it was brought onto the page");
         });
@@ -187,7 +187,7 @@ public class SourceHalfTests
 
     [TestMethod]
     public void TextShownAsAPage_IsReadFromItsTop() => UiThread.Run(() => Halves(Document, (_, source) =>
-        Assert.AreEqual(0, source.Engine.State.Caret, "a page of text is read from its top, not written at its end")));
+        Assert.AreEqual(0, source.Current.Caret, "a page of text is read from its top, not written at its end")));
 
     [TestMethod]
     [CoversNode("markdown-block-picture")]

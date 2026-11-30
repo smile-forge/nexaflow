@@ -24,9 +24,9 @@ namespace Nexaflow.Tests.Visuals.Markdown;
 /// What writing in a document costs as a reader pays for it — the baseline an engine that owns its document is measured against.
 ///
 /// <para>
-/// Every step goes in as the window's keys go in (<see cref="ContentEngine.Input"/>), to a surface in a window, and is timed until
-/// the window has nothing left to do: the edit made, what is kept so it can be taken back, the host told, laying out and
-/// painting. An edit laid as a changed string, as <see cref="WhereLayingADocumentSpendsItsTime"/> times one, pays only the last two.
+/// Every step goes in as the window's keys and commands go in, to a surface in a window, and is timed until the window has nothing left
+/// to do: the edit made, what is kept so it can be taken back, the host told, laying out and painting. Carrying a word, which the
+/// engine alone answers, is timed on an engine of the bench's own holding the same document. An edit laid as a changed string, as <see cref="WhereLayingADocumentSpendsItsTime"/> times one, pays only the last two.
 /// </para>
 /// <para>
 /// Over generated documents — prose and code at three sizes, and prose holding a large code fence — it times a keystroke at
@@ -219,20 +219,12 @@ public partial class MarkdownLayoutBench
 
             said($"{name}: opened in {opened.TotalSeconds:0.0} s; reading the rest");
 
-            var reading = Stopwatch.StartNew();
-            while (!surface.Engine.ReadingRest.IsCompleted && reading.Elapsed < ReadBudget)
-            {
-                Settle();
-                Thread.Sleep(10);
-            }
-
-            object readAll = surface.Engine.ReadingRest.IsCompleted
-                ? Round((opened + reading.Elapsed).TotalMilliseconds)
-                : $"not read after {ReadBudget.TotalMinutes:0} min";
+            object readAll = PageSettled(surface) is { } grew
+                ? Round((opened + grew).TotalMilliseconds)
+                : $"still growing after {ReadBudget.TotalMinutes:0} min";
 
             Settle();
 
-            var engine = surface.Engine;
             var row = new Dictionary<string, object>
             {
                 ["name"] = name,
@@ -268,9 +260,9 @@ foreach (var (place, at) in places)
     said($"{name}: keystrokes - {place}");
 
     var getting = Stopwatch.StartNew();
-    engine.Uncover(wanted);
+    surface.ShowFrom(wanted);
     Settle();
-    engine.MoveCaretTo(wanted);
+    surface.Editor.MoveCaretTo(wanted);
     Settle();
     var reach = getting.Elapsed.TotalMilliseconds;
 
@@ -279,13 +271,13 @@ foreach (var (place, at) in places)
 
     // Where the caret was put and where it went, and what typing there laid: a caret that went somewhere else times a
     // keystroke somewhere else.
-    var landed = engine.State.Caret;
-    var timed = Taken(KeysPerPlace, null, () => engine.Input(new ContentText("x")), Source);
+    var landed = surface.Editor.Caret;
+    var timed = Taken(KeysPerPlace, null, () => MarkdownEditorHarness.RaiseTextInput(surface, "x"), Source);
 
     timed["reachMs"] = Round(reach);
     timed["wanted"] = wanted;
     timed["caret"] = landed;
-    timed["laidPieces"] = engine.Laid.Tree.Count;
+    
     keystrokes[place] = timed;
     typed += KeysPerPlace;
 }
@@ -295,7 +287,7 @@ foreach (var (place, at) in places)
             // The page sent to a line a few times, spread down the document — where the line starts asked of the document, and what
             // stands there laid and brought onto the page.
             said($"{name}: going to lines");
-            var document = engine.State.Document;
+            var document = surface.Editor.State.Document;
             var lines = Enumerable.Range(0, LineJumps).Select(jump => document.LineOf(document.Length * (2 * jump + 1) / (2 * LineJumps)) + 1).ToList();
             var jumped = 0;
 
@@ -323,10 +315,10 @@ foreach (var (place, at) in places)
 
     // The last step taken back: a letter typed as a step of its own, untimed, then Ctrl+Z.
             said($"{name}: taking back the last step");
-            row["undoLatest"] = Taken(5, () => { engine.History.Break(); engine.Input(new ContentText("x")); }, Undo, Source);
+            row["undoLatest"] = Taken(5, () => { surface.Document.History.Break(); MarkdownEditorHarness.RaiseTextInput(surface, "x"); }, Undo, Source);
 
             // Fifty steps, each a letter of its own, then taken back one at a time — and what keeping them held.
-            var historyBytes = (long)engine.State.Document.ToString().Length * sizeof(char) * UndoSteps;
+            var historyBytes = (long)surface.Editor.State.Document.ToString().Length * sizeof(char) * UndoSteps;
 
             if (historyBytes > HistoryBudget)
             {
@@ -340,8 +332,8 @@ foreach (var (place, at) in places)
 
                 for (var step = 0; step < UndoSteps; step++)
                 {
-                    engine.History.Break();
-                    engine.Input(new ContentText("x"));
+                    surface.Document.History.Break();
+                    MarkdownEditorHarness.RaiseTextInput(surface, "x");
                     Settle();
                 }
 
@@ -359,20 +351,20 @@ foreach (var (place, at) in places)
 
     said($"{name}: pasting {PasteSize / 1024} KB");
             surface.Pasting += Supplied;
-            row["paste"] = Taken(Pastes, () => engine.History.Break(), () => engine.Input(new ContentKey(EditingKey.V, HeldKeys.Control)), Source, Undo);
+            row["paste"] = Taken(Pastes, () => surface.Document.History.Break(), () => surface.Pressed(Key.V, ModifierKeys.Control), Source, Undo);
             surface.Pasting -= Supplied;
 
     said($"{name}: carrying a word");
-            row["drag"] = Carried(surface);
+            row["drag"] = Carried(OnItsOwn(text, writtenIn));
             said($"{name}: done");
 
             return row;
 
-    void Undo() => engine.Input(new ContentKey(EditingKey.Z, HeldKeys.Control));
+    void Undo() => surface.Undo();
 
             // The version written to: every change makes another, so a step changed the document where the version is another one —
             // asked without building the characters, which for a long document would be what the steps were timed paying for.
-            object Source() => engine.State.Document;
+            object Source() => surface.Editor.State.Document;
         }
         finally
         {
@@ -387,15 +379,14 @@ foreach (var (place, at) in places)
     /// the word let go there — then taken back. On the first screen because that is laid from opening, so what is timed is carrying,
     /// not laying the document down to wherever the word is; a jump down a long document is the reading bench's to time. Says whether
     /// the press picked the word up, since a press that does not drags out a selection instead, and what that costs is not this.
+    /// Carried on <paramref name="shown"/>, an engine of the bench's own, since what a carry lays and shows is the engine's to answer.
     /// </summary>
-    private static object Carried(NexaTextSurface surface)
+    private static object Carried(ShownEngine shown)
     {
-        var engine = surface.Engine;
+        var engine = shown.Engine;
 
-        To(surface, 0);
-
-        var source = engine.State.Document.ToString();
-        var middle = engine.Laid.Root.OffsetAt(new Point(120, surface.VerticalOffset + (Screen.Height / 3)).ToLayout());
+        var source = shown.Current.Document.ToString();
+        var middle = shown.Laid.Root.OffsetAt(new LayoutPoint(120, Screen.Height / 3));
 
         var start = middle;
         while (start > 0 && !char.IsWhiteSpace(source[start - 1])) start--;
@@ -405,10 +396,10 @@ foreach (var (place, at) in places)
 
         if (end <= start) return "nothing to carry on the first screen";
 
-        engine.Select(start, end - start);
+        shown.Select(start, end - start);
         Settle();
 
-        if (engine.Laid.Root.RangeRects(start, end - start) is not [var word, ..]) return "the word on the first screen was not laid";
+        if (shown.Laid.Root.RangeRects(start, end - start) is not [var word, ..]) return "the word on the first screen was not laid";
 
         var from = new LayoutPoint(word.X + (word.Size.Width / 2), word.Y + (word.Size.Height / 2));
         engine.Input(new ContentPress(from));
@@ -419,13 +410,13 @@ foreach (var (place, at) in places)
         {
             moved++;
             engine.Input(new ContentDrag(new LayoutPoint(from.X + (moved * 13 % 300), from.Y + (moved * 18))));
-        }, () => engine.State.Document.ToString());
+        }, () => shown.Current.Document.ToString());
 
         engine.Input(new ContentRelease());
         Settle();
 
-        var picked = !ReferenceEquals(engine.State.Document.ToString(), source);
-        if (picked) engine.Input(new ContentKey(EditingKey.Z, HeldKeys.Control));
+        var picked = !ReferenceEquals(shown.Current.Document.ToString(), source);
+        if (picked) shown.Undo();
 
         Settle();
 

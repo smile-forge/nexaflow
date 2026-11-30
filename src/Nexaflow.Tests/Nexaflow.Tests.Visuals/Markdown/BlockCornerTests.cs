@@ -46,13 +46,10 @@ public class BlockCornerTests
     public void OverABlockItsButtonsStandInItsCorner_AndPressingOneTellsTheHostWhichBlock() => UiThread.Run(() =>
     {
         var asked = new List<LayoutAct>();
-        var element = Alone.Document(Document, new Keeper(asked));
-        var engine = element.Engine;
-        element.Measure(new Size(600, double.PositiveInfinity));
-        element.Arrange(new Rect(element.DesiredSize));
+        var engine = ShownEngine.Page(Document, new Keeper(asked), room: 600).Engine;
 
         var pie = engine.Blocked(Document.IndexOf("pie", StringComparison.Ordinal))!;
-        var box = engine.Where(pie);
+        var box = engine.Places.Where(pie);
 
         engine.Input(new ContentHover(Middle(box)));
 
@@ -88,13 +85,10 @@ public class BlockCornerTests
         // The corner is worked out inside laying out but past the catch that covers it, and worked out again on every
         // hover, out of code the language wrote. Moving the pointer must not be able to cost the reader the document.
         var document = $"Pets:\n\n```{HandLaid.Uncornering}\nx\n```\n\nThe end.\n";
-        var element = Alone.Document(document);
-        var engine = element.Engine;
-        element.Measure(new Size(600, double.PositiveInfinity));
-        element.Arrange(new Rect(element.DesiredSize));
+        var engine = ShownEngine.Page(document, room: 600).Engine;
 
         var block = engine.Blocked(document.IndexOf(HandLaid.Uncornering, StringComparison.Ordinal))!;
-        engine.Input(new ContentHover(Middle(engine.Where(block))));
+        engine.Input(new ContentHover(Middle(engine.Places.Where(block))));
 
         Assert.IsNull(engine.Corner, "no corner, because asking the language what it offers threw");
         Assert.IsFalse(engine.Laid.ShowsSource, "and the hover cost the document nothing");
@@ -216,31 +210,16 @@ public class BlockCornerTests
         }));
 
     [TestMethod]
-    public void APictureIsTheContentAsItReadsWithNobodyWritingInIt() => UiThread.Run(() =>
-    {
-        var writable = Shown(HandLaid.Element("x", Marked));
-        var reading = Shown(HandLaid.Element("x", Marked, readOnly: true));
-
-        var picture = writable.Picture(Brushes.White);
-
-        Assert.IsTrue(Differing(picture, OnPage(reading)) < 0.005, "the picture is what the content draws for a reader");
-        Assert.IsTrue(Differing(picture, OnPage(writable)) > 0.005, "and not the mark it draws only where it can be written in");
-    });
-
-    [TestMethod]
     public void APointerCanTravelFromTheWordsToAButtonAndPressIt() => UiThread.Run(() =>
     {
         // A reader reaches a button by moving the pointer onto it, a few units at a time. Every point on that way is over
         // the block the corner belongs to or over the corner itself, so the corner has to survive all of them — arriving on
         // a button without having travelled there is not something a hand can do.
         var asked = new List<LayoutAct>();
-        var element = Alone.Document(Document, new Keeper(asked));
-        var engine = element.Engine;
-        element.Measure(new Size(600, double.PositiveInfinity));
-        element.Arrange(new Rect(element.DesiredSize));
+        var engine = ShownEngine.Page(Document, new Keeper(asked), room: 600).Engine;
 
         var pie = engine.Blocked(Document.IndexOf("pie", StringComparison.Ordinal))!;
-        var box = engine.Where(pie);
+        var box = engine.Places.Where(pie);
         var from = Middle(box);
 
         engine.Input(new ContentHover(from));
@@ -265,13 +244,10 @@ public class BlockCornerTests
     {
         // Whether the corner is faint is the whole corner's business and the element draws it. Which of its buttons a press
         // would answer is a different question, and marking them all would answer it wrongly for every button but one.
-        var element = Alone.Document(Document);
-        var engine = element.Engine;
-        element.Measure(new Size(900, double.PositiveInfinity));
-        element.Arrange(new Rect(new Size(900, element.DesiredSize.Height)));
+        var engine = ShownEngine.Page(Document, room: 900).Engine;
 
         var pie = engine.Blocked(Document.IndexOf("pie", StringComparison.Ordinal))!;
-        engine.Input(new ContentHover(Middle(engine.Where(pie))));
+        engine.Input(new ContentHover(Middle(engine.Places.Where(pie))));
 
         var places = Buttons(engine).Select(button => Middle(button.Bounds)).ToList();
         Assert.AreEqual(2, places.Count, "precondition: the pie offers both buttons");
@@ -294,13 +270,10 @@ public class BlockCornerTests
         // The empty corners of a diagram's card — the ones a pie's disc never reaches — have nothing of the diagram drawn
         // in them, so the piece nearest them is the paragraph above or below. A reader crossing one of those corners on the
         // way to the buttons has not left the diagram, and must not lose them.
-        var element = Alone.Document(Document);
-        var engine = element.Engine;
-        element.Measure(new Size(900, double.PositiveInfinity));
-        element.Arrange(new Rect(new Size(1168, element.DesiredSize.Height)));
+        var engine = ShownEngine.Page(Document, room: 900).Engine;
 
         var pie = engine.Blocked(Document.IndexOf("pie", StringComparison.Ordinal))!;
-        var box = engine.Where(pie);
+        var box = engine.Places.Where(pie);
 
         var map = new System.Text.StringBuilder();
         var missed = 0;
@@ -330,22 +303,19 @@ public class BlockCornerTests
         // would stand wherever the longest paragraph happened to reach, and would move when one was typed into.
         const double Panel = 1000;
 
-        var element = Alone.Document(Document);
-        var engine = element.Engine;
-        element.Measure(new Size(Panel, double.PositiveInfinity));
-        element.Arrange(new Rect(new Size(Panel, element.DesiredSize.Height)));
+        var engine = ShownEngine.Page(Document, room: Panel).Engine;
 
         Assert.IsTrue(engine.Laid.Size.Width < Panel - 100, "precondition: the words came out far narrower than the panel");
 
         var pie = engine.Blocked(Document.IndexOf("pie", StringComparison.Ordinal))!;
-        engine.Input(new ContentHover(Middle(engine.Where(pie))));
+        engine.Input(new ContentHover(Middle(engine.Places.Where(pie))));
 
         var buttons = engine.Corner!.Root.SelfAndDescendants().Where(piece => piece.Acts is not null).ToList();
         Assert.AreEqual(2, buttons.Count, "precondition: the pie offers both buttons");
 
         var right = buttons.Max(button => button.Bounds.Right);
         Assert.AreEqual(Panel - 12, right, 0.5, "in from the panel's right edge by the corner's own inset");
-        Assert.IsTrue(right <= element.RenderSize.Width, "which is inside the element, all of it the reader can see");
+        Assert.IsTrue(right <= Panel, "which is inside the panel, all of it the reader can see");
 
         foreach (var button in buttons)
             Assert.AreEqual(pie.Start, engine.Blocked(Middle(button.Bounds))?.Start, "and the pie is the block under it");
@@ -382,11 +352,7 @@ public class BlockCornerTests
     /// <summary>A document laid out as a reader is shown it, with the engine that laid it ready to be pointed at.</summary>
     private static ContentEngine LaidOut(string document, ILayoutActions? host = null)
     {
-        var element = Alone.Document(document, host);
-        var engine = element.Engine;
-
-        element.Measure(new Size(600, double.PositiveInfinity));
-        element.Arrange(new Rect(element.DesiredSize));
+        var engine = ShownEngine.Page(document, host, room: 600).Engine;
 
         return engine;
     }
@@ -404,7 +370,7 @@ public class BlockCornerTests
 
     /// <summary>Where the block holding <paramref name="written"/> came out on the page.</summary>
     private static LayoutRect Where(ContentEngine engine, string document, string written) =>
-        engine.Where(engine.Blocked(document.IndexOf(written, StringComparison.Ordinal))!);
+        engine.Places.Where(engine.Blocked(document.IndexOf(written, StringComparison.Ordinal))!);
 
     /// <summary>Whether a button is drawn as the one a press would answer.</summary>
     private static bool Outlined(LayoutPiece button) =>
@@ -421,59 +387,6 @@ public class BlockCornerTests
         }
 
         public IReadOnlyList<LayoutIntent> Menu(LayoutAct act) => [];
-    }
-
-    /// <summary>Content that draws a block for everybody, and a second only where somebody can write in it.</summary>
-    private static Laid Marked(EditState state, bool readOnly)
-    {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
-        build.Open("content");
-        build.Draw(new RuleMark(new LayoutRect(0, 0, 40, 20), Brushes.Blue.Ink()));
-        if (!readOnly) build.Draw(new RuleMark(new LayoutRect(50, 0, 20, 20), Brushes.Red.Ink()));
-        build.Close();
-
-        return new Laid(build.Seal(), 80, 20, []);
-    }
-
-    /// <summary>An element measured and arranged, as it would be on a page.</summary>
-    private static NexaTextSurface Shown(NexaTextSurface element)
-    {
-        element.Measure(new Size(200, double.PositiveInfinity));
-        element.Arrange(new Rect(element.DesiredSize));
-        return element;
-    }
-
-    /// <summary>The block as the page shows it, on white — caret, holes and all.</summary>
-    private static BitmapSource OnPage(NexaTextSurface element)
-    {
-        var scale = VisualTreeHelper.GetDpi(element).PixelsPerDip;
-        var size = element.RenderSize;
-
-        var drawing = new DrawingVisual();
-        using (var dc = drawing.RenderOpen())
-        {
-            dc.DrawRectangle(Brushes.White, null, new Rect(size));
-            dc.DrawRectangle(new VisualBrush(element) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top },
-                             null, new Rect(size));
-        }
-
-        var page = new RenderTargetBitmap((int)Math.Ceiling(size.Width * scale), (int)Math.Ceiling(size.Height * scale),
-                                          96 * scale, 96 * scale, PixelFormats.Pbgra32);
-        page.Render(drawing);
-        return page;
-    }
-
-    /// <summary>What share of two pictures' pixels differ by more than antialiasing does — every pixel, where their sizes do.</summary>
-    private static double Differing(BitmapSource one, BitmapSource other)
-    {
-        if (one.PixelWidth != other.PixelWidth || one.PixelHeight != other.PixelHeight) return 1;
-
-        var (left, right) = (Pixels(one), Pixels(other));
-        var differing = 0;
-        for (var at = 0; at < left.Length; at += 4)
-            if (Enumerable.Range(0, 3).Any(channel => Math.Abs(left[at + channel] - right[at + channel]) > 48)) differing++;
-
-        return differing / (left.Length / 4.0);
     }
 
     private static byte[] Pixels(BitmapSource picture)

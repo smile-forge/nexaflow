@@ -171,7 +171,7 @@ public sealed partial class NexaTextSurface
         /// <summary>Slides what was painted from <see cref="_paintedFrom"/> to stand under the view at <paramref name="origin"/>.</summary>
         private void Slide(LayoutVector origin)
         {
-            var (x, y) = ((_paintedFrom.X - origin.X) * Scale, (_paintedFrom.Y - origin.Y) * Scale);
+            var (x, y) = ((_paintedFrom.X - origin.X), (_paintedFrom.Y - origin.Y));
             if (_slid.X == x && _slid.Y == y) return;
 
             _slid.X = x;
@@ -199,7 +199,7 @@ public sealed partial class NexaTextSurface
         /// (<see cref="ContentEngine.BringOnto"/>).
         /// </summary>
         private void OnBringing(LayoutRect box) =>
-            BringIntoView(new Rect(box.X * Zoom, box.Y * Zoom, Math.Max(box.Width * Zoom, 1), Math.Max(box.Height * Zoom, 1)));
+            BringIntoView(new Rect(box.X, box.Y, Math.Max(box.Width, 1), Math.Max(box.Height, 1)));
 
         /// <summary>The theme, for the ink, the accent and the two colours trouble is drawn in.</summary>
         private LayoutStyle Palette { get; set; }
@@ -213,11 +213,11 @@ public sealed partial class NexaTextSurface
         /// </summary>
         protected override AutomationPeer? OnCreateAutomationPeer() => null;
 
-        /// <summary>A place in the content's own units, on this element — the way back from <c>Unscaled</c>, measured from the view where there is one.</summary>
+        /// <summary>A place in the content's own units, on this element — the way back from <see cref="InContent"/>, measured from the view where there is one.</summary>
         internal Point FromContent(Point content)
         {
             var by = ViewShift;
-            return new((content.X + by.X) * Scale, (content.Y + by.Y) * Scale);
+            return new((content.X + by.X), (content.Y + by.Y));
         }
 
         /// <summary>A stretch of the content in its own units, on this element.</summary>
@@ -242,25 +242,6 @@ public sealed partial class NexaTextSurface
 
 
         // ── Shape and colour ────────────────────────────────────────────────────
-
-        /// <summary>
-        /// How large the content is drawn, as a multiple of its natural size. Magnification, and nothing else: the
-        /// content is laid out into the room it has, at its own standard size, and scaled as it is painted. So
-        /// zooming settles nothing about the layout — the same tree, the same line breaks, drawn larger.
-        ///
-        /// <para>
-        /// A render scale, not a bitmap one. The transform goes on the drawing context, so text and every other mark
-        /// is drawn at the size it ends up, and a pointer coming the other way is divided back (<c>Unscaled</c>).
-        /// </para>
-        /// <para>
-        /// How big the content itself is set — a formula's text size, a score's staff size — is a different question
-        /// with a different answer: that is a fact about the content, and it reaches the builder as one.
-        /// </para>
-        /// </summary>
-        public double Zoom { get; set; } = 1.0;
-
-        /// <summary>The render scale, kept somewhere a reader could plausibly want to be.</summary>
-        private double Scale => Math.Clamp(Zoom, 0.2, 4.0);
 
         /// <summary>How far a selection wash reaches past the ink it marks — a box the exact size of a glyph reads poorly as "selected" (a selected <c>i</c> needs the wash over the line box, not its own outline).</summary>
         private const double WashPad = 2.0;
@@ -331,11 +312,11 @@ public sealed partial class NexaTextSurface
         /// there. True where the content took it; false where the press landed on nothing of it, which whatever shows the
         /// content may want for itself.
         /// </summary>
-        public bool BeginPointerSelect(Point pointInElement, ModifierKeys modifiers)
+        private bool BeginPointerSelect(Point pointInElement, ModifierKeys modifiers)
         {
             _pressedAt = pointInElement;
 
-            if (!_engine.Input(new ContentPress(Unscaled(pointInElement), 1, WpfInput.Held(modifiers)))) return false;
+            if (!_engine.Input(new ContentPress(InContent(pointInElement), 1, WpfInput.Held(modifiers)))) return false;
 
             _pressing = true;
             return true;
@@ -392,22 +373,15 @@ public sealed partial class NexaTextSurface
         private DispatcherTimer? _resting;
         private ToolTip? _tip;
 
-        /// <summary>What the pointer is over a point on this content: the shape the engine says, once it is told the pointer is there.</summary>
-        public Cursor? PointerCursor(Point pointInElement)
-        {
-            _engine.Input(new ContentHover(Unscaled(pointInElement)));
-            return WpfInput.Pointer(_engine.Pointer.Shape);
-        }
-
         /// <summary>The pointer moved while pressed.</summary>
-        public void ExtendPointerSelect(Point pointInElement)
+        private void ExtendPointerSelect(Point pointInElement)
         {
             // A click is not a drag. The pointer moves a pixel or two under any real hand, and treating that
             // as a selection meant clicking after a number selected it — so the next key typed replaced the
             // number instead of following it.
             if (!_pressing || !HasDragged(pointInElement)) return;
 
-            _engine.Input(new ContentDrag(Unscaled(pointInElement)));
+            _engine.Input(new ContentDrag(InContent(pointInElement)));
         }
 
         /// <summary>
@@ -427,7 +401,7 @@ public sealed partial class NexaTextSurface
         }
 
         /// <summary>Two presses at a point on this content — taken by the engine as what they mean there.</summary>
-        public bool PointerDoubleClick(Point pointInElement) => _engine.Input(new ContentPress(Unscaled(pointInElement), 2));
+        private bool PointerDoubleClick(Point pointInElement) => _engine.Input(new ContentPress(InContent(pointInElement), 2));
 
         /// <summary>How far one notch of the wheel slides a box sideways, in the content's own units.</summary>
         private const double SlidePerNotch = 48;
@@ -436,8 +410,8 @@ public sealed partial class NexaTextSurface
         /// The wheel turned sideways over a point on this content, <paramref name="notches"/> notches towards the end of its lines — a touchpad's
         /// sweep being parts of one — taken by the engine as a slide of the box there. False where nothing there slides.
         /// </summary>
-        public bool PointerSlid(Point pointInElement, double notches) =>
-            _engine.Input(new ContentSlide(Unscaled(pointInElement), notches * SlidePerNotch));
+        private bool PointerSlid(Point pointInElement, double notches) =>
+            _engine.Input(new ContentSlide(InContent(pointInElement), notches * SlidePerNotch));
 
         /// <inheritdoc />
         protected override void OnMouseWheel(MouseWheelEventArgs e)
@@ -519,7 +493,7 @@ public sealed partial class NexaTextSurface
             base.OnMouseMove(e);
 
             // Where the pointer is, told the engine — which says what it shows, and what is drawn differently, only where that changes.
-            _engine.Input(new ContentHover(Unscaled(e.GetPosition(this))));
+            _engine.Input(new ContentHover(InContent(e.GetPosition(this))));
 
             if (_pressing) ExtendPointerSelect(e.GetPosition(this));
         }
@@ -541,33 +515,6 @@ public sealed partial class NexaTextSurface
 
         // ── Applying an edit ────────────────────────────────────────────────────
 
-        /// <summary>A picture of the content at its shown size/density, with nothing drawn only for the writer: no caret, selection, hole, trouble squiggle or raw-typed text.</summary>
-        /// <param name="ground">What it is drawn on, or null for nothing behind what the content draws.</param>
-        public BitmapSource Picture(Brush? ground = null)
-        {
-            var pixelsPerDip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-            // Through the engine's own runner, so a language that falls over costs the picture its drawing rather than the window.
-            var laid = _engine.Frame.LaidOut(State with { Selected = null, Raw = null }, readOnly: true);
-            var size = new Size(Math.Max(1, Math.Ceiling(laid.Size.Width * Scale)), Math.Max(1, Math.Ceiling(laid.Size.Height * Scale)));
-
-            var drawing = new DrawingVisual();
-            using (var dc = drawing.RenderOpen())
-            {
-                if (ground is not null) dc.DrawRectangle(ground, null, new Rect(size));
-
-                var scaled = Math.Abs(Scale - 1.0) > 0.001;
-                if (scaled) dc.PushTransform(new ScaleTransform(Scale, Scale));
-                WpfPainter.Paint(dc, laid.Root, Palette.Text.Brush());
-                if (scaled) dc.Pop();
-            }
-
-            var picture = new RenderTargetBitmap((int)Math.Ceiling(size.Width * pixelsPerDip), (int)Math.Ceiling(size.Height * pixelsPerDip),
-                                                 96 * pixelsPerDip, 96 * pixelsPerDip, PixelFormats.Pbgra32);
-            picture.Render(drawing);
-            picture.Freeze();
-            return picture;
-        }
-
         // ── Layout and painting ─────────────────────────────────────────────────
 
         /// <summary>The width the content is laid in while what holds it slides sideways (<see cref="ContentEngine.SlidingRoom"/>).</summary>
@@ -576,9 +523,6 @@ public sealed partial class NexaTextSurface
             get => _engine.View.SlidingRoom;
             set => _engine.View.SlidingRoom = value;
         }
-
-        /// <summary>A point in this element's own pixels as a point in the content, measured from the view where there is one.</summary>
-        internal LayoutPoint InContent(Point pointInElement) => Unscaled(pointInElement);
 
         protected override Size MeasureOverride(Size availableSize)
         {
@@ -591,7 +535,7 @@ public sealed partial class NexaTextSurface
             // While something is being carried, what is on screen is what it would become, so that is what has
             // to fit — otherwise the preview is clipped at the settled content's width.
             var size = _engine.Frame.Preview?.Laid.Size ?? Laid.Size;
-            var (wide, tall) = (Math.Ceiling(size.Width * Scale), Math.Ceiling(size.Height * Scale));
+            var (wide, tall) = (Math.Ceiling(size.Width), Math.Ceiling(size.Height));
 
             // Content that scrolls itself is as large as its view, which it draws the part of the page under: as large as it is given.
             if (_engine.View.Scrolls)
@@ -604,7 +548,7 @@ public sealed partial class NexaTextSurface
         /// <summary>Content that scrolls itself tells the engine how large its view is, in the content's own units.</summary>
         protected override Size ArrangeOverride(Size finalSize)
         {
-            if (_engine.View.Scrolls) _engine.View.Sized(finalSize.Width / Scale, finalSize.Height / Scale);
+            if (_engine.View.Scrolls) _engine.View.Sized(finalSize.Width, finalSize.Height);
 
             return finalSize;
         }
@@ -616,10 +560,7 @@ public sealed partial class NexaTextSurface
             var (wide, tall) = (RenderSize.Width, RenderSize.Height);
             dc.DrawRectangle(Brushes.Transparent, null, _engine.View.Scrolls ? new Rect(0, -tall, wide, tall * 3) : new Rect(0, 0, wide, tall));
 
-            // Everything below is in the content's own coordinates. The scale is pushed once, here, so nothing
-            // that reads the tree has to know about it — and a pointer coming the other way is divided by it.
-            var scaled = Math.Abs(Scale - 1.0) > 0.001;
-            if (scaled) dc.PushTransform(new ScaleTransform(Scale, Scale));
+
 
             // Measured from where the view stands as it is painted — whatever asked for the paint — and slid back under it: see ViewShift.
             _paintedFrom = _engine.View.Origin;
@@ -637,8 +578,6 @@ public sealed partial class NexaTextSurface
                 WpfPainter.Paint(dc, corner.Root, Palette.Text.Brush(), by: by);
                 if (faint) dc.Pop();
             }
-
-            if (scaled) dc.Pop();
         }
 
         /// <summary>How thick the outline round what a carry would go into is drawn, and how far outside it.</summary>
@@ -718,7 +657,7 @@ public sealed partial class NexaTextSurface
             if ((marks is null || marks.Count == 0) && !caretLine) return;
 
             // A wash across the page runs from its left edge on screen to past the end of its longest line, however far it has slid.
-            var width = Math.Max(RenderSize.Width / Scale, laid.Size.Width + by.X);
+            var width = Math.Max(RenderSize.Width, laid.Size.Width + by.X);
             var inks = new Dictionary<string, Brush>(StringComparer.Ordinal);
 
             if (caretLine)
@@ -841,11 +780,11 @@ public sealed partial class NexaTextSurface
                 if (_onScreen == value) return;
                 _onScreen = value;
 
-                _engine.View.OnScreen = value is { } seen ? new LayoutRect(seen.X / Scale, seen.Y / Scale, seen.Width / Scale, seen.Height / Scale) : null;
+                _engine.View.OnScreen = value is { } seen ? new LayoutRect(seen.X, seen.Y, seen.Width, seen.Height) : null;
 
                 // Painted again only once what is shown leaves what was painted round it last time.
                 if (value is not { } shown || _painted is not { } painted
-                    || !painted.Contains(new LayoutRect(shown.X / Scale, shown.Y / Scale, shown.Width / Scale, shown.Height / Scale)))
+                    || !painted.Contains(new LayoutRect(shown.X, shown.Y, shown.Width, shown.Height)))
                     InvalidateVisual();
             }
         }
@@ -875,16 +814,14 @@ public sealed partial class NexaTextSurface
         private Pen? _caretPen;
 
         /// <summary>A point in the element's own pixels, read as a point in the content's — on the page, where the view stands over part of it.</summary>
-        private LayoutPoint Unscaled(Point point)
+        internal LayoutPoint InContent(Point point)
         {
             var by = ViewShift;
-            return Math.Abs(Scale - 1.0) < 0.001
-                ? new LayoutPoint(point.X - by.X, point.Y - by.Y)
-                : new LayoutPoint((point.X / Scale) - by.X, (point.Y / Scale) - by.Y);
+            return new LayoutPoint(point.X - by.X, point.Y - by.Y);
         }
 
         /// <summary>The mini ribbon a right-click opens where the pointer is, as the engine builds it (<see cref="ContentEngine.RibbonAt"/>) — drawn here, and nothing more.</summary>
         public FrameworkElement? BuildRibbon(Point? at = null) =>
-            at is { } pointer && _engine.RibbonAt(Unscaled(pointer)) is { } ribbon ? new DiagramRibbon(ribbon.Controls, ribbon.Use) : null;
+            at is { } pointer && _engine.RibbonAt(InContent(pointer)) is { } ribbon ? new DiagramRibbon(ribbon.Controls, ribbon.Use) : null;
     }
 }

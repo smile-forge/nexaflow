@@ -98,10 +98,9 @@ public partial class MarkdownLayoutBench
         surface.UpdateLayout();
         Settle();
 
-        var engine = surface.Engine;
         var row = new Dictionary<string, object>
         {
-            ["keyMiddle"] = Keys(surface, () => engine.MoveCaretTo(engine.State.Document.Length / 2), () => engine.Input(new ContentText("x"))),
+            ["keyMiddle"] = Keys(surface, () => surface.Editor.MoveCaretTo(surface.Editor.State.Document.Length / 2), () => MarkdownEditorHarness.RaiseTextInput(surface, "x")),
         };
 
         window.Close();
@@ -157,16 +156,18 @@ public partial class MarkdownLayoutBench
         Settle();
         var settled = open.Elapsed.TotalMilliseconds;
 
-        var engine = surface.Engine;
+        var editor = surface.Editor;
+        void Typed() => MarkdownEditorHarness.RaiseTextInput(surface, "x");
+
         var row = new Dictionary<string, object>
         {
             ["openMs"] = Math.Round(first, 1),
             ["openSettledMs"] = Math.Round(settled, 1),
-            ["keyTop"] = Keys(surface, () => engine.MoveCaretTo(0), () => engine.Input(new ContentText("x"))),
-            ["keyMiddle"] = Keys(surface, () => engine.MoveCaretTo(engine.State.Document.Length / 2), () => engine.Input(new ContentText("x"))),
-            ["keyEnd"] = Keys(surface, () => engine.MoveCaretTo(engine.State.Document.Length), () => engine.Input(new ContentText("x"))),
-            ["pageDownMs"] = PagesDown(surface, () => engine.MoveCaretTo(0), () => engine.Input(new ContentKey(EditingKey.PageDown, HeldKeys.None))),
-            ["toEndMs"] = Once(surface, () => engine.MoveCaretTo(0), () => engine.Input(new ContentKey(EditingKey.End, HeldKeys.Control))),
+            ["keyTop"] = Keys(surface, () => editor.MoveCaretTo(0), Typed),
+            ["keyMiddle"] = Keys(surface, () => editor.MoveCaretTo(editor.State.Document.Length / 2), Typed),
+            ["keyEnd"] = Keys(surface, () => editor.MoveCaretTo(editor.State.Document.Length), Typed),
+            ["pageDownMs"] = PagesDown(surface, () => editor.MoveCaretTo(0), () => surface.Pressed(Key.PageDown, ModifierKeys.None)),
+            ["toEndMs"] = Once(surface, () => editor.MoveCaretTo(0), () => surface.Pressed(Key.End, ModifierKeys.Control)),
         };
 
         window.Close();

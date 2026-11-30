@@ -482,8 +482,13 @@ public sealed partial class ContentEngine : IContentEditorView
 
     void IContentEditorView.Take(EditState next, bool written)
     {
+        var picked = this.State.Selection;
+
         if (written) this.Replace(next);
         else this.Apply(next, notify: false);
+
+        // What the page picks out through its editor is said as what the reader picks out is: one report, whoever chose it.
+        if (!written && !this.State.Selection.SequenceEqual(picked)) Chosen();
     }
 
     void IContentEditorView.Make(ContentEditing edit)

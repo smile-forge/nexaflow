@@ -42,11 +42,8 @@ public class FlowchartRenameTests
     /// </summary>
     private static string Typed(string markdown, string says, string text)
     {
-        var element = Alone.Document(markdown);
+        var element = new ShownEngine(markdown, room: 900);
         var engine = element.Engine;
-
-        element.Measure(new Size(900, double.PositiveInfinity));
-        element.Arrange(new Rect(element.DesiredSize));
 
         var run = engine.Laid.Root.SelfAndDescendants()
                         .Where(piece => piece.Words?.Glyphs.Text == says)
@@ -54,7 +51,7 @@ public class FlowchartRenameTests
                         .OfType<ContentPart>()
                         .First();
 
-        var box = engine.Where(run);
+        var box = engine.Places.Where(run);
 
         engine.Input(new ContentPress(new LayoutPoint(box.Right - 0.5, box.Y + (box.Height / 2))));
         foreach (var letter in text) element.Type(letter);

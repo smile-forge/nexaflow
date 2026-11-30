@@ -39,7 +39,7 @@ public class SmilesBuilderTests
         var content = (NexaTextSurface)Alone.Drawn("smiles", "chemistry\nCCO \"Ethanol\"", WpfStyles.Dark);
         content.Measure(new Size(600, double.PositiveInfinity));
 
-        Assert.AreEqual(0, content.Diagnostics.Count);
+        Assert.AreEqual(0, content.LaidOut.Trouble.Count);
         Assert.IsTrue(content.DesiredSize.Width > 0 && content.DesiredSize.Height > 0);
     });
 

@@ -37,9 +37,8 @@ public class Pdf417BuilderTests
     [CoversNode("pdf417-render")]
     public void APdf417FenceIsDrawnByItsLanguageWithNowhereInItToWrite() => UiThread.Run(() =>
     {
-        var element = Alone.Drawn("pdf417", "type: text\ntext: hello", WpfStyles.Dark);
+        var element = new ShownEngine("type: text\ntext: hello", "pdf417");
 
-        element.Measure(new Size(600, double.PositiveInfinity));
         Assert.IsFalse(element.AcceptsCaret, "a symbol has nowhere in it to write");
     });
 

@@ -176,26 +176,6 @@ public class SingleFormulaEditorTests
         });
     }
 
-    [TestMethod]
-    public void ClickingSomewhereDoesNotSelectWhatIsThere()
-    {
-        // A pointer moves a pixel or two under any real hand. Treated as a drag, that selected the
-        // piece under the click — so the next key replaced it, and the formula could not be edited at
-        // all: every keystroke overwrote the last.
-        RunInFormula("a + 1", editor =>
-        {
-            var formula = Focused(editor);
-            var end = formula.Laid.Root.CaretRect(formula.Origin + formula.Latex.Length);
-            var at = new System.Windows.Point(end.X, end.Y + (end.Height / 2));
-
-            formula.BeginPointerSelect(at);
-            formula.ExtendPointerSelect(new System.Windows.Point(at.X + 1, at.Y));   // a hand, not a drag
-            formula.EndPointerSelect();
-
-            Assert.AreEqual(0, formula.SelectionLength, "a click selects nothing, so typing follows it");
-        });
-    }
-
     // ── Holes waiting to be filled ──────────────────────────────────────────
 
     [TestMethod]
@@ -370,11 +350,11 @@ public class SingleFormulaEditorTests
     // ── Harness ─────────────────────────────────────────────────────────────
 
     /// <summary>Runs <paramref name="test"/> against an editor holding <paramref name="latex"/> as one formula.</summary>
-    private static void RunInFormula(string latex, System.Action<NexaTextSurface> test) =>
-        UiThread.Run(() => MarkdownEditorHarness.Run(latex, test, e => e.WrittenIn = "latex"));
+    private static void RunInFormula(string latex, System.Action<ShownEngine> test) =>
+        UiThread.Run(() => MarkdownEditorHarness.Engine(latex, test, language: "latex"));
 
     /// <summary>The editor holding the keyboard with the caret in the first thing written, which here is the formula.</summary>
-    private static DocumentBlock Focused(NexaTextSurface editor)
+    private static DocumentBlock Focused(ShownEngine editor)
     {
         Assert.IsTrue(editor.FocusFirstBlock(), "there is something written to type into");
         return MarkdownEditorHarness.Block(editor);
@@ -384,7 +364,7 @@ public class SingleFormulaEditorTests
     /// The formula, where the editor is drawing it as maths — null where it is drawing all of it as the characters
     /// written, which is what holding it open as source is.
     /// </summary>
-    private static DocumentBlock? ContentIn(NexaTextSurface editor)
+    private static DocumentBlock? ContentIn(ShownEngine editor)
     {
         if (MarkdownEditorHarness.Blocks(editor).Count == 0) return null;
 

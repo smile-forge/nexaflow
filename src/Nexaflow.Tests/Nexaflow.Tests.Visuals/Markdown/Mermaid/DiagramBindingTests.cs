@@ -29,25 +29,17 @@ public class DiagramBindingTests
 
     private const string Src = "graph TD\n  a[\"Owned by {{Name}}\"] --> b[\"Next\"]\n";
 
-    private static NexaTextSurface Drawn(string source, IDataContext? data)
-    {
-        var element = Alone.Drawn("mermaid", source, WpfStyles.Dark, data);
+    private static ShownEngine Drawn(string source, IDataContext? data) => new(source, "mermaid", data: data, room: 900);
 
-        element.Measure(new Size(900, 900));
-        element.Arrange(new Rect(0, 0, 900, 900));
-        element.UpdateLayout();
-        return element;
-    }
-
-    private static List<string> Words(NexaTextSurface element) =>
-        [.. element.LaidOut.Root.SelfAndDescendants()
+    private static List<string> Words(ShownEngine element) =>
+        [.. element.Laid.Root.SelfAndDescendants()
                    .Select(piece => piece.Words?.Glyphs.Text)
                    .OfType<string>()];
 
     /// <summary>The middle of the first run of words saying <paramref name="says"/>.</summary>
-    private static Point Middle(NexaTextSurface element, string says)
+    private static Point Middle(ShownEngine element, string says)
     {
-        var (_, where) = element.LaidOut.Tree.Root.Placed()
+        var (_, where) = element.Laid.Tree.Root.Placed()
             .First(at => at.Piece.Words?.Glyphs.Text == says);
 
         return new Point(where.X + (where.Width / 2), where.Y + (where.Height / 2));
@@ -86,7 +78,6 @@ public class DiagramBindingTests
         var element = Drawn(Src, new ReflectionDataContext(new Owner()));
 
         element.BeginPointerSelect(Middle(element, "Owned by Platform"));
-        element.UpdateLayout();
 
         CollectionAssert.Contains(Words(element), "Owned by {{Name}}",
                                   "the caret has to stand between characters somebody can see");
@@ -100,7 +91,6 @@ public class DiagramBindingTests
 
         owner.Name = "Runtime";
         element.Refresh();
-        element.UpdateLayout();
 
         CollectionAssert.Contains(Words(element), "Owned by Runtime",
                                   "nothing watches the object — the host says when it has moved on");

@@ -1093,7 +1093,7 @@
           "type": "code",
           "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.cs",
           "class": "NexaTextSurface",
-          "method": "HoldAsWritten"
+          "method": "EditAsSource"
         }
       ]
     },

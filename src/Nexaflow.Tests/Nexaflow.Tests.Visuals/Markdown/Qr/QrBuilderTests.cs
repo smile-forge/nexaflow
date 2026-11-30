@@ -45,12 +45,10 @@ public class QrBuilderTests
     [TestMethod]
     public void AQrFenceIsDrawnByItsLanguageWithNowhereInItToWrite() => UiThread.Run(() =>
     {
-        var element = Alone.Drawn("qr", Source, WpfStyles.Dark);
+        var content = new ShownEngine(Source, "qr", room: double.PositiveInfinity);
 
-        var content = (NexaTextSurface)element;
-        content.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         Assert.IsFalse(content.AcceptsCaret, "nothing drawn is anything typed, so the caret arrows over it");
-        Assert.AreEqual(0, content.Diagnostics.Count);
+        Assert.AreEqual(0, content.Laid.Trouble.Count);
     });
 
     [TestMethod]

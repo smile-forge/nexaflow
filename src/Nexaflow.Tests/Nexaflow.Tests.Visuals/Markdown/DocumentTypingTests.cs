@@ -111,7 +111,7 @@ public class DocumentTypingTests
     [TestMethod]
     [CoversNode("markdown-context-menu")]
     public void MarkdownOffersABlockInEveryLanguageThereIsOneToStartIn_EachDrawnAsItsIcon() => UiThread.Run(() =>
-        MarkdownEditorHarness.Run("Below:\n\nAfter.\n", editor =>
+        MarkdownEditorHarness.Engine("Below:\n\nAfter.\n", editor =>
         {
             var adds = Ribbon(editor, "Below").Controls.OfType<MiniRibbonChoice>().Single(choice => choice.Id == "insert").Options;
 
@@ -123,7 +123,7 @@ public class DocumentTypingTests
     [TestMethod]
     [CoversNode("markdown-context-menu")]
     public void ChoosingOneWritesItsBlockAfterTheParagraph_WithTheCaretAtTheEndOfItsLastLine() => UiThread.Run(() =>
-        MarkdownEditorHarness.Run("Below:\n\nAfter.\n", editor =>
+        MarkdownEditorHarness.Engine("Below:\n\nAfter.\n", editor =>
         {
             var ribbon = Ribbon(editor, "Below");
             Press(ribbon, Inserting);
@@ -132,13 +132,13 @@ public class DocumentTypingTests
             Assert.AreEqual("Below:\n\n" + Pie + "\n\nAfter.\n", editor.Document.ToString());
             Assert.AreEqual("Below:\n\n".Length + Pie.LastIndexOf("\n```", System.StringComparison.Ordinal), editor.Current.Caret,
                 "the caret where the block goes on being written");
-            Assert.AreEqual(0, MarkdownEditorHarness.Block(editor).Diagnostics.Count, "and the block reads");
+            Assert.AreEqual(0, editor.Laid.Trouble.Count, "and the block reads");
         }));
 
     [TestMethod]
     [CoversNode("markdown-context-menu")]
     public void AtTheEndOfTheDocumentTheBlockEndsIt() => UiThread.Run(() =>
-        MarkdownEditorHarness.Run("Only words", editor =>
+        MarkdownEditorHarness.Engine("Only words", editor =>
         {
             var ribbon = Ribbon(editor, "Only");
             Press(ribbon, Inserting);
@@ -151,10 +151,10 @@ public class DocumentTypingTests
     private const string Pie = "```mermaid\npie\n    title Pets\n    \"Dogs\" : 40\n```";
 
     /// <summary>The ribbon a right-click on the words <paramref name="over"/> opens.</summary>
-    private static DiagramRibbon Ribbon(NexaTextSurface editor, string over)
+    private static DiagramRibbon Ribbon(ShownEngine editor, string over)
     {
-        var at = editor.Document.ToString().IndexOf(over, System.StringComparison.Ordinal);
-        var box = editor.LaidOut.Root.SelfAndDescendants().Last(piece => piece.Words is not null && piece.Sits().Start <= at && at < piece.Sits().End).Bounds;
+        var at = editor.Markdown.IndexOf(over, System.StringComparison.Ordinal);
+        var box = editor.Laid.Root.SelfAndDescendants().Last(piece => piece.Words is not null && piece.Sits().Start <= at && at < piece.Sits().End).Bounds;
 
         var ribbon = editor.BuildRibbon(new Point(box.X + (box.Width / 2), box.Y + (box.Height / 2))) as DiagramRibbon;
         Assert.IsNotNull(ribbon, "a right-click opens the ribbon");

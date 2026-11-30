@@ -23,7 +23,7 @@ public class ClipboardOffersTests
 {
     [TestMethod]
     public void InCode_WhatIsPickedOutIsOfferedToCutCopyAndPaste() => UiThread.Run(() =>
-        MarkdownEditorHarness.Run("Code:\n\n```csharp\nvar total = 1;\n```\n", editor =>
+        MarkdownEditorHarness.Engine("Code:\n\n```csharp\nvar total = 1;\n```\n", editor =>
         {
             var code = MarkdownEditorHarness.Block(editor)!;
             var at = code.Source.IndexOf("total", code.Start, StringComparison.Ordinal);

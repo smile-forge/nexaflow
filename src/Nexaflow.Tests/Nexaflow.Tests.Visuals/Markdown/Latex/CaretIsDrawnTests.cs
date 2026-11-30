@@ -11,6 +11,7 @@ using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Latex;
+using System.Windows.Input;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Latex;
 
@@ -63,7 +64,8 @@ public class CaretIsDrawnTests
     {
         var formula = Measured(string.Empty);
         formula.TakeCaret(0);
-        formula.Engine.ReleaseCaret();
+        // The keyboard gone elsewhere, as a reader clicking away takes it: the caret goes with it.
+        formula.RaiseEvent(new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, 0, formula, null) { RoutedEvent = Keyboard.LostKeyboardFocusEvent });
 
         Assert.AreEqual(0, LinesDrawnBy(formula), "one caret on the page, and only where it is");
     });

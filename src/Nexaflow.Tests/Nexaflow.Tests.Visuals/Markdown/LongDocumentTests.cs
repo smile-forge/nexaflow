@@ -39,16 +39,7 @@ public class LongDocumentTests
         return text.ToString();
     }
 
-    private static ContentEngine LaidOut(string document)
-    {
-        var element = Alone.Document(document);
-        var engine = element.Engine;
-
-        element.Measure(new Size(600, double.PositiveInfinity));
-        element.Arrange(new Rect(element.DesiredSize));
-
-        return engine;
-    }
+    private static ContentEngine LaidOut(string document) => ShownEngine.Page(document, room: 600).Engine;
 
     [TestMethod]
     public void EveryOffsetIsInTheBlockThatHoldsIt_AndTheOneAfterIsTheNextWritten() => UiThread.Run(() =>

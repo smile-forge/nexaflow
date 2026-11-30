@@ -159,7 +159,7 @@ public class MermaidBuilderTests
         content.Measure(new Size(600, double.PositiveInfinity));
         Assert.IsTrue(content.DesiredSize.Width > 0 && content.DesiredSize.Height > 0);
 
-        var trouble = content.Diagnostics.Single();
+        var trouble = content.LaidOut.Trouble.Single();
         Assert.AreEqual("wibble", source.Substring(trouble.Start, trouble.Length), "the wave is under the word that named nothing");
     });
 
