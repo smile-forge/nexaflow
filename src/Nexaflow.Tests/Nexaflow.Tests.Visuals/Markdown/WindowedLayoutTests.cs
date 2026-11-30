@@ -340,8 +340,8 @@ public class WindowedLayoutTests
         engine.View.OnScreen = new LayoutRect(0, 0, Room, 400);
         for (var pass = 0; pass < 20; pass++) engine.Relay();
 
-        // What it asked for on the way was laid by the passes above.
-        home.Drop();
+        // What it asked for on the way laid, and what reading the rest set going run.
+        QuietAtHome(engine, home);
 
         // Further down the first unit, past every line laid for the first screen.
         var line = text.IndexOf('\n', 24 * 1024) + 1;
@@ -407,7 +407,7 @@ public class WindowedLayoutTests
     {
         var home = new EngineHome();
         var engine = Shown(Paragraphs(4000), null, new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark, home));
-        home.Drop();
+        QuietAtHome(engine, home);
 
         var laid = engine.Laid.Root.SelfAndDescendants().Count();
         var bottom = engine.Laid.Root.Children.Max(piece => piece.Bounds.Bottom);
@@ -839,6 +839,25 @@ public class WindowedLayoutTests
         engine.Fit(Room);
 
         return engine;
+    }
+
+    /// <summary>
+    /// Everything the engine had to read read, and everything that set going run where it was posted, until it asks for nothing more — so the
+    /// next thing to ask for a lay is the reader. Dropping what was posted instead would leave a request the engine still counts as on its way,
+    /// and the reader's would go unasked whenever the background had asked first.
+    /// </summary>
+    private static void QuietAtHome(ContentEngine engine, EngineHome home)
+    {
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+
+        do
+        {
+            engine.ReadingRest.Wait(TimeSpan.FromSeconds(30));
+            while (home.Run(TimeSpan.Zero)) { }
+        }
+        while ((!engine.ReadingRest.IsCompleted || home.Waiting > 0) && waited.Elapsed < TimeSpan.FromSeconds(60));
+
+        Assert.IsTrue(engine.ReadingRest.IsCompleted && home.Waiting == 0, "precondition: the engine read everything and asked for nothing more");
     }
 
     /// <summary>What <paramref name="engine"/> lays with the reader looking at all of it, once the reading of the rest has landed.</summary>

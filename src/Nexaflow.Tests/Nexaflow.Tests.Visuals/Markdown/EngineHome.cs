@@ -37,10 +37,4 @@ internal sealed class EngineHome : SynchronizationContext
 
         return true;
     }
-
-    /// <summary>Lets go of everything posted without running it, as nobody acting on it would.</summary>
-    public void Drop()
-    {
-        while (_posted.TryDequeue(out _)) _arrived.Wait(0);
-    }
 }
