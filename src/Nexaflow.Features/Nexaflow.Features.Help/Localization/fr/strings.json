@@ -1,0 +1,10 @@
+{
+  "Help.Tab.TitleFormat": "Aide : {0}",
+  "Help.Search.Placeholder": "Rechercher dans l'aide",
+  "Help.OtherPages.Header": "Dans d'autres pages d'aide",
+  "Help.Index.Button": "Toutes les pages d'aide",
+  "Help.Locate.Tooltip": "Me montrer où c'est",
+  "Help.Locate.NotFound": "Cet élément n'est pas à l'écran pour le moment — ouvrez à côté de l'aide la page à laquelle il appartient, puis réessayez.",
+  "Help.OtherPages.Match": "1 correspondance",
+  "Help.OtherPages.Matches": "Correspondances : {0}"
+}

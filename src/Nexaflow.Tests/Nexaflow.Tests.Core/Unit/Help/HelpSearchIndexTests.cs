@@ -1,4 +1,5 @@
 using Nexaflow.Core.Help;
+using Nexaflow.Features.Common.Help;
 using Nexaflow.Features.Common.Search;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Search;

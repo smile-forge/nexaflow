@@ -1,31 +1,32 @@
 using System.Collections.ObjectModel;
-using System.Windows.Media;
+
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.Help;
 using Nexaflow.Features.Common.Search;
 using Nexaflow.Search;
 using Nexaflow.Localization;
 using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Engine;
 
-namespace Nexaflow.Core.Help;
+namespace Nexaflow.Features.Help;
 
 /// <summary>
 /// The help pane: one help page, rendered read-only, and a search that looks through it first and then through every
-/// other help page. Opened beside a page by the shell's Help button (<see cref="HelpPaneController"/>), which keeps it
+/// other help page. Opened beside a page by the shell's Help button, which keeps it
 /// on whatever page the reader is using until they move within help themselves (<see cref="IsPinned"/>).
 /// <para>
 /// A searchable page, so <c>?term</c> in the AI bar searches help while it is focused; and its context is the help
 /// text itself, so asked "how do I…" the assistant answers from the page in front of the reader.
 /// </para>
 /// </summary>
-internal sealed partial class HelpViewModel : ObservableObject, IPageViewModel, ISearchable
+internal sealed partial class HelpViewModel : ObservableObject, IPageViewModel, ISearchable, IHelpPageModel
 {
     private const int SearchHitCap = 200;
     private static readonly TimeSpan TypingPause = TimeSpan.FromMilliseconds(250);
 
-    private readonly HelpLibrary _library;
+    private readonly IHelpPages _pages;
 
     /// <summary>The pictures help pages show, decoded once for every window.</summary>
     private readonly HelpPictures _pictures;
@@ -39,9 +40,9 @@ internal sealed partial class HelpViewModel : ObservableObject, IPageViewModel, 
     private CancellationTokenSource? _pause;
     private bool _settingText;
 
-    public HelpViewModel(HelpLibrary library, HelpPictures pictures, IShellServices shell, Page page)
+    public HelpViewModel(IHelpPages pages, HelpPictures pictures, IShellServices shell, Page page)
     {
-        _library  = library;
+        _pages    = pages;
         _pictures = pictures;
         _shell   = shell;
         _page    = page;
@@ -69,9 +70,9 @@ internal sealed partial class HelpViewModel : ObservableObject, IPageViewModel, 
     public bool HasSearchText => SearchText.Length > 0;
 
     /// <summary>The other help pages the live search matched, most matches first.</summary>
-    public ObservableCollection<HelpSearchResult> OtherResults { get; } = [];
+    public ObservableCollection<OtherHelpPage> OtherResults { get; } = [];
 
-    /// <summary>The help page shown: the page kind it explains, or <see cref="HelpLibrary.IndexTopic"/>.</summary>
+    /// <summary>The help page shown: the page kind it explains, or <see cref="IHelpPages.IndexTopic"/>.</summary>
     public string Topic => _doc.Topic.Topic;
 
     /// <summary>What the pane was last pointed at — a page kind, possibly one with no help (the index shows then).</summary>
@@ -122,8 +123,8 @@ internal sealed partial class HelpViewModel : ObservableObject, IPageViewModel, 
 
     private void Show(string? topic, bool fromUser)
     {
-        var requested = string.Equals(topic, HelpLibrary.IndexTopic, StringComparison.OrdinalIgnoreCase) ? null : topic;
-        _doc           = _library.Load(requested);
+        var requested = string.Equals(topic, IHelpPages.IndexTopic, StringComparison.OrdinalIgnoreCase) ? null : topic;
+        _doc           = _pages.Load(requested);
         RequestedTopic = requested;
         IsPinned       = fromUser;
         Title          = _doc.Topic.Title;
@@ -133,8 +134,8 @@ internal sealed partial class HelpViewModel : ObservableObject, IPageViewModel, 
         _page.Title      = Str.Format("Help.Tab.TitleFormat", Title);
         _page.PageParams = string.IsNullOrWhiteSpace(requested) ? [] : new() { ["topic"] = requested };
         _page.Breadcrumbs.Clear();
-        _page.Breadcrumbs.Add(new BreadcrumbSegment { Label = Str.Get("Help.Tab.Title"), Navigate = () => Navigate(null, null, fromUser: true) });
-        if (_doc.Topic.Topic != HelpLibrary.IndexTopic)
+        _page.Breadcrumbs.Add(new BreadcrumbSegment { Label = _pages.Title, Navigate = () => Navigate(null, null, fromUser: true) });
+        if (_doc.Topic.Topic != IHelpPages.IndexTopic)
             _page.Breadcrumbs.Add(new BreadcrumbSegment { Label = Title });
     }
 
@@ -142,9 +143,9 @@ internal sealed partial class HelpViewModel : ObservableObject, IPageViewModel, 
     /// another help page opens here — at a heading, for <c>help:Text#searching</c>; anything else goes to the browser.</summary>
     public bool FollowLink(string url)
     {
-        if (HelpLibrary.TopicFromLink(url) is not { } topic) return false;
+        if (_pages.TopicFromLink(url) is not { } topic) return false;
 
-        var anchor = HelpLibrary.AnchorFromLink(url);
+        var anchor = _pages.AnchorFromLink(url);
         if (anchor is not null && string.Equals(topic, Topic, StringComparison.OrdinalIgnoreCase))
         {
             AnchorRequested?.Invoke(anchor);   // already on that page: just move to the heading
@@ -170,14 +171,17 @@ internal sealed partial class HelpViewModel : ObservableObject, IPageViewModel, 
 
     private string? _pendingAnchor;
 
-    /// <summary>A picture the shown page links to, out of the language pack.</summary>
-    public ImageSource? ResolveImage(string src) => _pictures.Resolve(_doc.Topic, src);
+    /// <summary>The help page shown, which the pictures it links to are read beside.</summary>
+    public HelpTopic Shown => _doc.Topic;
+
+    /// <summary>The pictures help pages show, decoded once for every window — the view's to draw.</summary>
+    public HelpPictures Pictures => _pictures;
 
     [RelayCommand]
     private void ShowIndex() => Navigate(null, null, fromUser: true);
 
     [RelayCommand]
-    private void OpenResult(HelpSearchResult? result)
+    private void OpenResult(OtherHelpPage? result)
     {
         if (result is not null) Navigate(result.Topic.Topic, null, fromUser: true);
     }
@@ -273,13 +277,13 @@ internal sealed partial class HelpViewModel : ObservableObject, IPageViewModel, 
     private async Task RefreshOtherResultsAsync(TextSearchMatcher matcher)
     {
         var exclude = Topic;
-        await _library.Index.EnsureBuiltAsync();
-        var results = await Task.Run(() => _library.Index.Search(matcher, exclude));
+        await _pages.EnsureIndexedAsync();
+        var results = await Task.Run(() => _pages.Search(matcher, exclude));
         await _shell.RunOnUiAsync(() =>
         {
             if (!ReferenceEquals(matcher, _matcher)) return;   // a newer search has taken over
             OtherResults.Clear();
-            foreach (var result in results) OtherResults.Add(result);
+            foreach (var result in results) OtherResults.Add(new OtherHelpPage(result));
             HasOtherResults = OtherResults.Count > 0;
         });
     }
@@ -321,10 +325,10 @@ internal sealed partial class HelpViewModel : ObservableObject, IPageViewModel, 
         if (display)
             await _shell.RunOnUiAsync(() => SetQuery(query));
 
-        await _library.Index.EnsureBuiltAsync();
+        await _pages.EnsureIndexedAsync();
         ct.ThrowIfCancellationRequested();
 
-        var hits = _library.Index.Hits(matcher, Topic, SearchHitCap, out var total);
+        var hits = _pages.Hits(matcher, Topic, SearchHitCap, out var total);
         if (total == 0) return SearchOutcome.None();
         return SearchOutcome.Found(hits.Select(h => new SearchHit(h.Id, h.Topic.Title, h.Preview)).ToList(), total);
     }
@@ -350,7 +354,7 @@ internal sealed partial class HelpViewModel : ObservableObject, IPageViewModel, 
 
     // ── IPageViewModel ────────────────────────────────────────────────────
 
-    public string GetContext() => _library.AssistantContext(_doc);
+    public string GetContext() => _pages.AssistantContext(_doc);
 
     public string? GetAiSystemPromptGuidance() =>
         "This pane is Nexaflow's built-in help, open beside the page it explains. Answer questions about what that page " +

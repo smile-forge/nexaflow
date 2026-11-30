@@ -8,7 +8,7 @@ using Nexaflow.Visuals.Common.Locate;
 using Nexaflow.Visuals.Common.Viewing;
 using Nexaflow.Markdown.Engine.Stages;
 
-namespace Nexaflow.Core.Help;
+namespace Nexaflow.Features.Help;
 
 [ViewFor(typeof(HelpViewModel))]
 public partial class HelpView : UserControl
@@ -23,7 +23,7 @@ public partial class HelpView : UserControl
 
         // The document reads these as it renders, so they go in before the first Markdown arrives through the
         // DataContext below.
-        Doc.ImageResolver = vm.ResolveImage;
+        Doc.ImageResolver = src => vm.Pictures.Resolve(vm.Shown, src);
         Doc.LinkDecorator = (url, _) => LocateLink.TryParse(url, out IReadOnlyList<string> _)
             ? new LinkLook(Before: LocateLink.PinGlyph, Says: Str.Get("Help.Locate.Tooltip")) { MarkFont = LocateLink.IconFont.Source }
             : null;
@@ -89,7 +89,7 @@ public partial class HelpView : UserControl
 
     private void OnOtherResultSelected(object sender, SelectionChangedEventArgs e)
     {
-        if (OtherResults.SelectedItem is not HelpSearchResult result) return;
+        if (OtherResults.SelectedItem is not OtherHelpPage result) return;
         OtherResults.SelectedItem = null;
         _vm.OpenResultCommand.Execute(result);
     }

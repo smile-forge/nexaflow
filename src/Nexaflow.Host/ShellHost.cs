@@ -12,6 +12,7 @@ using System.IO;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Common.Audio;
 using Nexaflow.Markdown.Layout.Printing;
+using Nexaflow.Features.Common.Help;
 
 namespace Nexaflow.Host;
 
@@ -195,8 +196,8 @@ public sealed class ShellHost : IAsyncDisposable
                                        logs.CreateLogger<LanguageManager>());
         Language.Select(Shell.Language);
         Str.Source = Language;
-        // The help pages, read through the language: the Help page's registration is given them (once the feature system is
-        // made), and each runtime's assistant the tools that read them.
+        // The help pages, read through the language: the Help feature is given them (once the feature system is made), for its page and
+        // for the tools that read them on every page.
         var help = Help = new HelpLibrary(Language, platform.FenceDrawn);
         _log.StartupMilestone("Init.Language");
 
@@ -300,7 +301,7 @@ public sealed class ShellHost : IAsyncDisposable
 
         // The app-wide tools every workspace's features are given by their contract: the help pages, the local tools above, and the
         // platform's printer.
-        Features.ProvideTool(help);
+        Features.ProvideTool<IHelpPages>(help);
         Features.ProvideTool<IPictureTools>(pictureTools);
         Features.ProvideTool<IPictureSelection>(pictureSelection);
         Features.ProvideTool<IPageReading>(pageReading);
@@ -321,7 +322,7 @@ public sealed class ShellHost : IAsyncDisposable
             new StoredCredentialSource(CredentialManagerStore.Default), () => _firstDiscovery,
             platform.Ui, Folders, new ElevatedBridgeLauncher(), platform.Clipboard, platform.Pickers,
             Dependencies, Language, Views,
-            new WorkspaceAssistants(Features, Providers, Shell, Security, Language, [.. new HelpClientTools(help).Tools, .. new MarkdownSyntaxTools(help).Tools], platform.Framing, platform.Speech,
+            new WorkspaceAssistants(Features, Providers, Shell, Security, Language, platform.Framing, platform.Speech,
                                     Activities, Inbox.Post).Create,
             logs));
         // A workspace left stays dormant for as long as the person has said, then ends; a deleted one ends with its last window.

@@ -1,5 +1,6 @@
 using System.Windows.Media.Imaging;
-using Nexaflow.Core.Help;
+using Nexaflow.Features.Help;
+using Nexaflow.Features.Common.Help;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Core.Unit;
@@ -78,7 +79,7 @@ public class HelpLibraryTests
     {
         using var help = new HelpFixture();
         var page     = help.Library.Find("Text")!;
-        var pictures = new HelpPictures(help.Library, help.Language);
+        var pictures = new HelpPictures(help.Library);
 
         var first = pictures.Resolve(page, "images/shot.png");
 

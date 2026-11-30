@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Common.ThisPc;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
@@ -147,6 +148,13 @@ public sealed class FeatureManager
     /// <summary>Chat-bar input-preview handlers (live echo of what you're typing) for this workspace.</summary>
     public IReadOnlyList<IChatInputPreview> GetChatInputPreviews(WorkspaceRuntime ctx)
         => Injector.Instantiate<IChatInputPreview>(Catalog.TypesImplementing<IChatInputPreview>(), ctx);
+
+    /// <summary>
+    /// The tools the features offer this workspace's assistant on every page, whatever is open (<see cref="IStandingClientTools"/>) — the
+    /// help the app ships among them.
+    /// </summary>
+    public IReadOnlyList<IClientTool> GetStandingClientTools(WorkspaceRuntime ctx)
+        => [.. Injector.Instantiate<IStandingClientTools>(Catalog.TypesImplementing<IStandingClientTools>(), ctx).SelectMany(source => source.Tools)];
 
     /// <summary>The tab-pin handler that snapshots tabs of <paramref name="tabPageKind"/>, or null.</summary>
     public ITabPinHandler? GetTabPinHandler(string tabPageKind, WorkspaceRuntime ctx)

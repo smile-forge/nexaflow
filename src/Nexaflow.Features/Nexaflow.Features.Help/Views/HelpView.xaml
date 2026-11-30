@@ -1,4 +1,4 @@
-<UserControl x:Class="Nexaflow.Core.Help.HelpView"
+<UserControl x:Class="Nexaflow.Features.Help.HelpView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:md="clr-namespace:Nexaflow.Visuals.Text.Surface;assembly=Nexaflow.Visuals.Text"

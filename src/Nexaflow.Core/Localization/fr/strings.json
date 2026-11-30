@@ -11,16 +11,6 @@
   
   "Shell.Prompt.Cancel": "Annuler",
 
-
-
-
-
-
-
-
-
-
-
   "Shell.Wizard.Harness.Title": "Qui fait tourner l'IA",
   "Shell.Wizard.Harness.Intro": "Nexaflow peut faire tourner ses propres modèles sur cet ordinateur, ou utiliser un fournisseur cloud de votre choix.",
   "Shell.Wizard.Harness.Owned": "Les modèles de Nexaflow",
@@ -76,80 +66,19 @@
   "Shell.AiBar.Converse": "Parler avec l'assistant (cliquer à nouveau pour terminer)",
   "Shell.Voice.OpenConversation": "Ouvrir en conversation",
 
-
-
-
-
-
-
-
-
-
-
-
-
-
   "Shell.Voice.HeldFirstFormat": "Première action - {0}",
   "Shell.Voice.HeldNextFormat": "Action suivante - {0}",
-
-
-
-
 
   "Shell.BackgroundTasks.Header": "Tâches en arrière-plan",
   "Shell.BackgroundTasks.CountOne": "1 tâche en arrière-plan",
   "Shell.BackgroundTasks.CountFormat": "{0} tâches en arrière-plan",
   "Shell.BackgroundTasks.Stop": "Arrêter",
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
   "Shell.Documents.Step.Gist": "Lecture de ce qu'il est : {0} sur {1}",
   "Shell.Documents.Step.Glossary": "Relevé de ses noms et termes : {0} sur {1}",
   "Shell.Documents.Step.Summary": "Résumé : section {0} sur {1}",
   "Shell.Documents.Step.Translation": "Traduction : passage {0} sur {1}",
   "Shell.Documents.Step.Question": "Réponse : question {0} sur {1}",
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
   "Shell.AiBar.Voice.Listening": "À l'écoute…",
   "Shell.AiBar.Voice.Thinking": "Réflexion…",
@@ -177,23 +106,9 @@
   "Shell.Config.Local.WaitsForCudaPack": "Ses fichiers sont là ; il n'attend plus que le pack d'exécution CUDA ci-dessus.",
   "Shell.Config.Local.KeepingFormat": "{0} reste utilisé jusqu'à son arrivée.",
 
-
-
   "Shell.Config.Local.FailedFormat": "{0} ne s'est pas téléchargé : {1}",
   "Shell.Config.Local.ToolsHeading": "Outils",
   "Shell.Config.Local.ToolsIntro": "Des outils qui s'exécutent sur cet ordinateur, pour vous comme pour l'assistant. Tous les espaces de travail les partagent.",
-
-
-
-
-
-
-
-
-
-
-
-
 
   "Shell.Config.Downloaded.Title": "Modèles téléchargés",
   "Shell.Config.Downloaded.Heading": "Modèles téléchargés",
@@ -226,7 +141,6 @@
   "Shell.Config.AiGrid.StaysOnMachineTip": "Ce qui est envoyé à ce modèle reste sur cet ordinateur",
   "Shell.Notifications.Header": "Notifications",
   "Shell.Notifications.Empty": "Aucune notification",
-
 
   "Shell.Ribbon.More": "Plus…",
   "Shell.Ribbon.More.Tooltip": "Autres éléments du ruban",
@@ -306,61 +220,17 @@
   "Shell.PageError.LogPathFormat": "Également écrit dans {0}",
   "Shell.Placeholder.Headline": "Le contenu de la page se charge ici",
 
-
   "Shell.Drop.InsertInBar": "Insérer dans la saisie",
   "Shell.Drop.OpenInTab": "Ouvrir dans un onglet",
   "Shell.Drop.PinToRibbon": "Épingler au ruban",
   "Shell.Drop.FailedFormat": "Le dépôt a échoué : {0}",
   "Shell.Paste.FailedFormat": "Le collage a échoué : {0}",
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
   "Shell.Config.WorkspaceIdentity": "Espace de travail",
   "Shell.Config.WorkspaceDefaultTabs": "Onglets par défaut",
   "Shell.Options.DirectoryMissing": "Le dossier n'existe pas",
   "Shell.Options.FileMissing": "Le fichier n'existe pas",
   "Shell.Options.SaveFailed": "Impossible d'enregistrer les paramètres de {0} : {1}",
-
-  "Help.Tab.TitleFormat": "Aide : {0}",
-  "Help.Search.Placeholder": "Rechercher dans l'aide",
-  "Help.OtherPages.Header": "Dans d'autres pages d'aide",
-
-
-  "Help.Index.Button": "Toutes les pages d'aide",
-
-
-  "Help.Locate.Tooltip": "Me montrer où c'est",
-  "Help.Locate.NotFound": "Cet élément n'est pas à l'écran pour le moment — ouvrez à côté de l'aide la page à laquelle il appartient, puis réessayez.",
-
-
 
   "Shell.Picker.FileLabel": "Fichier : ",
   "Shell.Picker.FilesLabel": "Fichiers : ",
@@ -429,36 +299,8 @@
   "Shell.Components.RequiredByFormat": "Requis par {0}",
   "Shell.Components.UsedByFormat": "Utilisé par {0}",
 
-
-
-
   "Shell.Components.Unusable": "Inutilisable",
   "Shell.Components.UnusableFormat": "Inutilisable — {0}",
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
   "Shell.Options.Clear": "Effacer",
   "Shell.Options.BrowseFolder": "Parcourir les dossiers…",
@@ -545,16 +387,10 @@
   "Shell.JumpList.OpenFormat": "Ouvrir l'espace de travail « {0} »",
   "Shell.BackgroundTasks.Idle": "Inactif",
 
-
-
   "Shell.Notifications.FaultTitle": "Un problème est survenu",
   "Shell.Notifications.FaultBody": "Une erreur inattendue a été interceptée et consignée ; l'application est restée ouverte. Si cela se reproduit, merci de le signaler.",
   "Shell.Notifications.UpdateFormat": "Mise à jour disponible — {0}",
   "Shell.Notifications.Update": "Mettre à jour",
-
-
-
-
 
   "Shell.Workspace.DefaultTabs.RightPane": "Volet droit",
   "Shell.Workspace.DefaultTabs.LeftPane": "Volet gauche",
@@ -576,15 +412,6 @@
   "Shell.Text.Cut": "Couper",
   "Shell.Text.Paste": "Coller",
 
-
-
-
-
-
-
-
-
-
   "Shell.Errors.Error": "Erreur",
   "Shell.Errors.Settings": "Paramètres",
   "Shell.Errors.Voice": "Voix",
@@ -601,16 +428,6 @@
   "Shell.Wizard.WhatsNew.Title": "Nouveautés",
   "Shell.Wizard.Recovered.NotesFormat": "## Certains paramètres n'ont pas pu être lus\n\nNexaflow n'a pas pu lire {0} cette fois-ci : ces paramètres sont donc revenus à leurs valeurs par défaut. Chaque fichier endommagé a été conservé à côté de son dossier sous `%APPDATA%\\Smile\\nexaflow`, et les détails figurent dans le journal des plantages : rien n'a été jeté.\n\nLes données propres à vos espaces de travail — conversations, notes, dispositions du ruban et paramètres des fournisseurs — se trouvent dans un dossier par espace de travail et n'ont pas été touchées. Un espace de travail dont l'entrée a été perdue a été reconstruit à partir de ce dossier, avec son contenu intact ; son symbole et sa couleur étaient enregistrés dans le fichier perdu, ils ont donc été choisis à nouveau.\n\nLes étapes suivantes vous permettent de confirmer ce qui a remplacé les paramètres perdus. Vous pouvez les passer et tout configurer plus tard dans Options.",
 
-
-
-
-
-
-
-
-
-
-
   "Shell.Wizard.WindowTitle": "Configuration de Nexaflow",
   "Shell.Wizard.Provider.Intro": "Choisissez le premier fournisseur d'IA à configurer. Vous pourrez en ajouter d'autres plus tard.",
   "Shell.Wizard.Kinds.Intro": "Le fournisseur propose aussi ces types de modèle. Choisissez-en un pour chaque tâche voulue ; ce qui reste sur Aucun reste désactivé jusqu'à ce que vous attribuiez un modèle dans Configurer.",
@@ -618,14 +435,6 @@
   "Shell.Wizard.Model.Intro": "Choisissez le modèle de langage : il mène la conversation, raisonne et oriente les demandes (vous pourrez l'ajuster plus tard dans Configurer).",
   "Shell.Wizard.Back": "Retour",
   "Shell.Wizard.Skip": "Passer",
-
-
-
-
-
-
-
-
 
   "Shell.Theme.Dark": "Sombre",
   "Shell.Theme.Light": "Clair",
