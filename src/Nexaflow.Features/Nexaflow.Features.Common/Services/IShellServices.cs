@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nexaflow.Elevation.Contracts;
+using Nexaflow.Features.Common.Jobs;
 using Nexaflow.Interaction;
 
 namespace Nexaflow.Features.Common;
@@ -64,6 +65,15 @@ public interface IShellServices
     /// </summary>
     void QueueBackgroundTask(IBackgroundTask task, Action<bool>? onComplete = null,
                              CancellationToken ct = default);
+
+    /// <summary>
+    /// Hands <paramref name="job"/> to the workspace, which carries it on from here: it is listed among the workspace's background
+    /// tasks — the AI bar's pill — saying what it is doing, wherever the user goes and whether or not the page that started it stays
+    /// open, and it can be stopped there; one that can pause is paused, resumed, deleted and — where its work so far can be seen —
+    /// opened there (<see cref="IPausableJob"/>, <see cref="IPauseViewableJob"/>). It runs off the UI thread. A page makes sure what the
+    /// job needs is here — a model downloaded, say — before it hands it over. A job that fails ends so, and the user is told why.
+    /// </summary>
+    void StartWorkspaceJob(IWorkspaceJob job);
 
     /// <summary>
     /// Registers a user-mediated background task: the shell shows <paramref name="registration"/>'s control just

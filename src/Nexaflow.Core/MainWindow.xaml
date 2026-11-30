@@ -918,7 +918,7 @@
             <StackPanel>
                 <TextBlock Text="{loc:Str Shell.BackgroundTasks.Header}" Foreground="{StaticResource TextBrush}"
                            FontSize="13" FontWeight="SemiBold" Margin="0,0,0,10"/>
-                <ItemsControl ItemsSource="{Binding WorkspaceTasks.Running}">
+                <ItemsControl ItemsSource="{Binding WorkspaceTasks.Jobs}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type m:BackgroundTask}">
                             <Border Padding="8" CornerRadius="6" Margin="0,2" Background="{StaticResource Surface2Brush}">
@@ -935,11 +935,36 @@
                                                    FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
                                     <TextBlock Grid.Column="1" Text="{Binding ElapsedText}" Foreground="{StaticResource TextMutedBrush}"
-                                               FontSize="12" Margin="10,0" VerticalAlignment="Center"/>
-                                    <Button Grid.Column="2" AutomationProperties.AutomationId="AiBar_BackgroundTaskStop"
-                                            Content="{loc:Str Shell.BackgroundTasks.Stop}" Command="{Binding StopCommand}"
-                                            Style="{StaticResource TopBarAction}" Padding="10,4" VerticalAlignment="Center"
-                                            Foreground="{StaticResource DangerBrush}"/>
+                                               FontSize="12" Margin="10,0" VerticalAlignment="Center"
+                                               Visibility="{Binding IsPaused, Converter={StaticResource InvBoolVis}}"/>
+                                    <TextBlock Grid.Column="1" Text="{loc:Str Shell.BackgroundTasks.Paused}" Foreground="{StaticResource TextMutedBrush}"
+                                               FontSize="12" Margin="10,0" VerticalAlignment="Center"
+                                               Visibility="{Binding IsPaused, Converter={StaticResource BoolVis}}"/>
+                                    <!-- Running: Pause where the job can pause, and Stop. Paused: Resume, Open where its work so far can be seen, and Delete. -->
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button AutomationProperties.AutomationId="AiBar_BackgroundTaskPause"
+                                                Content="{loc:Str Shell.BackgroundTasks.Pause}" Command="{Binding PauseCommand}"
+                                                Visibility="{Binding CanPause, Converter={StaticResource BoolVis}}"
+                                                Style="{StaticResource TopBarAction}" Padding="10,4"/>
+                                        <Button AutomationProperties.AutomationId="AiBar_BackgroundTaskStop"
+                                                Content="{loc:Str Shell.BackgroundTasks.Stop}" Command="{Binding StopCommand}"
+                                                Visibility="{Binding CanStop, Converter={StaticResource BoolVis}}"
+                                                Style="{StaticResource TopBarAction}" Padding="10,4"
+                                                Foreground="{StaticResource DangerBrush}"/>
+                                        <Button AutomationProperties.AutomationId="AiBar_BackgroundTaskResume"
+                                                Content="{loc:Str Shell.BackgroundTasks.Resume}" Command="{Binding ResumeCommand}"
+                                                Visibility="{Binding CanResume, Converter={StaticResource BoolVis}}"
+                                                Style="{StaticResource TopBarAction}" Padding="10,4"/>
+                                        <Button AutomationProperties.AutomationId="AiBar_BackgroundTaskOpen"
+                                                Content="{loc:Str Shell.BackgroundTasks.Open}" Command="{Binding OpenCommand}"
+                                                Visibility="{Binding CanOpen, Converter={StaticResource BoolVis}}"
+                                                Style="{StaticResource TopBarAction}" Padding="10,4"/>
+                                        <Button AutomationProperties.AutomationId="AiBar_BackgroundTaskDelete"
+                                                Content="{loc:Str Shell.BackgroundTasks.Delete}" Command="{Binding DeleteCommand}"
+                                                Visibility="{Binding CanDelete, Converter={StaticResource BoolVis}}"
+                                                Style="{StaticResource TopBarAction}" Padding="10,4"
+                                                Foreground="{StaticResource DangerBrush}"/>
+                                    </StackPanel>
                                 </Grid>
                             </Border>
                         </DataTemplate>

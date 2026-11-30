@@ -194,7 +194,7 @@ reference.
 ## Calling the shell — `IShellServices`
 
 The active runtime's handle (injected into registrations and file actions): `OpenTab` / `CloseTab` /
-`FindTab`, notifications + prompts, `QueueBackgroundTask`, `WatchFile`, `WatchFolder`, `RunOnUiAsync`,
+`FindTab`, notifications + prompts, `QueueBackgroundTask`, `StartWorkspaceJob`, `WatchFile`, `WatchFolder`, `RunOnUiAsync`,
 `DiscoverImplementations<T>`. To change a tab's own title/breadcrumbs/params, mutate the observable `Page`
 directly. The full, documented surface is in `Services/IShellServices.cs`.
 
@@ -419,6 +419,8 @@ doc-comment is the authoritative, fuller description. Most are discovered by ref
 | `FolderChange` | What `IShellServices.WatchFolder` reports: the entries the shell named, or `Whole` when it said the folder itself changed; `Touches(path)` answers for either. |
 | `IFileWatch` | Handle from `IShellServices.WatchFile`; `Enabled = false` holds + coalesces callbacks, dispose to unwatch. |
 | `IBackgroundTask` | Self-contained background work handed to `IShellServices.QueueBackgroundTask` (runs off the UI thread). |
+| `IWorkspaceJob` | Work a page hands to its workspace with `IShellServices.StartWorkspaceJob`: from then on the workspace's, listed in the AI bar's background-tasks pill wherever the user goes, saying what it does (`IJobRun.Tell`) and stopped there. A page makes sure what the job needs — a model downloaded — before it hands it over. |
+| `IPausableJob` / `IPauseViewableJob` | A job that can pause: paused, its work under way is let go (`IJobRun.Pausing`) and it waits (`IJobRun.WhileRunningAsync`), then is resumed or deleted from the pill. One that is also viewable opens its work so far while paused (`OpenSoFar`). A job that cannot pause shows nothing of its work until it ends. |
 | `IShellAware` | A custom config-editor control that needs the shell handed to it (for the themed file/folder pickers). |
 | `IGenericObjectHandler` | "Do the default thing with this object" (open a path / URL, a `FileByteRange`, a `FileViewRequest`, a `DraftFile`). |
 | `IKeyboardHandler` | Claims global keyboard shortcuts; queried against the active page before the key is consumed. |

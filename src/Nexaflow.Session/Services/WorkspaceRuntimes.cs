@@ -218,7 +218,7 @@ public sealed class WorkspaceRuntimes : IDisposable
     /// <summary>The last window of <paramref name="runtime"/> went: it turns dormant once its background work is done.</summary>
     private void Rest(WorkspaceRuntime runtime)
     {
-        var running = _factory.Session.Tasks?.RunningJobsOf(runtime) ?? [];
+        var running = _factory.Session.Tasks?.JobsOf(runtime) ?? [];
         if (running.Count > 0)
         {
             _finishingWork[runtime] = running;
@@ -238,7 +238,7 @@ public sealed class WorkspaceRuntimes : IDisposable
     {
         foreach (var (runtime, jobs) in _finishingWork.ToList())
         {
-            if (jobs.Any(job => job.Status == Models.TaskStatus.Running)) continue;
+            if (jobs.Any(job => job.Status is Models.TaskStatus.Running or Models.TaskStatus.Paused)) continue;
 
             foreach (var job in jobs) job.PropertyChanged -= OnJobChanged;
             _finishingWork.Remove(runtime);

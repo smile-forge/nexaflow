@@ -1,0 +1,96 @@
+{
+  "branch": "claude/content-conversion",
+  "nodes": {
+    "aibar-background-tasks": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Assistant/Agent/BackgroundJobs.cs",
+          "class": "BackgroundJobs"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Core/ViewModels/WorkspaceBackgroundTasks.cs",
+          "class": "WorkspaceBackgroundTasks"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Session/Services/BackgroundActivityManager.cs",
+          "class": "BackgroundActivityManager",
+          "method": "StartJob"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Common/ClientTools/HandedOffWork.cs",
+          "class": "HandedOffWork"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Core/ViewModels/ShellViewModel.cs",
+          "class": "ShellViewModel",
+          "method": "ContinueAfterBackgroundJobAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Session/Services/ShellServices.cs",
+          "class": "ShellServices",
+          "method": "StartWorkspaceJob"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Common/Jobs/IWorkspaceJob.cs",
+          "class": "IWorkspaceJob"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Session/Models/JobPause.cs",
+          "class": "JobPause"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/BackgroundJobsTests.cs",
+            "class": "BackgroundJobsTests"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/AIChat/ConversationBackgroundJobTests.cs",
+            "class": "ConversationBackgroundJobTests"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Core/BackgroundTasksJourneyTests.cs",
+            "class": "BackgroundTasksJourneyTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/BackgroundJobsTests.cs",
+            "class": "BackgroundJobsTests",
+            "method": "WorkACallHandsOff_CarriesOnAsAJob_AndItsEndReachesTheUserAndTheRun"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/ShellServicesTests.cs",
+            "class": "ShellServicesTests",
+            "method": "EndedWork_IsPickedUp_WhereTheUserStillIs"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/WorkspaceJobsTests.cs",
+            "class": "WorkspaceJobsTests"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 2,
+  "touched_nodes": [
+    "aibar-background-tasks"
+  ]
+}

@@ -106,6 +106,7 @@ public class ActivityTicker : ContentControl
             TaskStatus.Completed => "✓ ",
             TaskStatus.Failed    => "✕ ",
             TaskStatus.Stopped   => "◼ ",
+            TaskStatus.Paused    => "⏸ ",
             _                    => ""
         };
 

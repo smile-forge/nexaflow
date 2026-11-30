@@ -12,6 +12,7 @@ using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Providers.Common;
 using Nexaflow.Tests.Fixtures;
 using TaskStatus = Nexaflow.Session.Models.TaskStatus;
+using static Nexaflow.Tests.Core.Unit.UiTurns;
 
 namespace Nexaflow.Tests.Core.Unit;
 
@@ -379,12 +380,12 @@ public class BackgroundJobsTests
         await Task.WhenAll(drawingHere.Begun.Task, drawingThere.Begun.Task);
 
         var window = new WorkspaceBackgroundTasks(tasks, () => here);
-        Assert.AreEqual(1, window.Running.Count);
-        Assert.AreSame(here, window.Running.Single().Workspace);
+        Assert.AreEqual(1, window.Jobs.Count);
+        Assert.AreSame(here, window.Jobs.Single().Workspace);
         Assert.IsTrue(window.Any);
 
         tasks.StopJobsOf(here);
-        await Until(() => window.Running.Count == 0);
+        await Until(() => window.Jobs.Count == 0);
 
         Assert.IsFalse(window.Any);
         Assert.AreEqual(TaskStatus.Running, tasks.Tasks.Single(t => t.Workspace == there).Status, "another workspace's job runs on");
@@ -435,35 +436,4 @@ public class BackgroundJobsTests
         await Until(() => tasks.Tasks.Single(t => t.Workspace is not null).Status == TaskStatus.Stopped);
         StringAssert.StartsWith(user.Ended.Single(), "No picture was made.", "the run that started it is told");
     });
-
-    /// <summary>Runs <paramref name="body"/> on a thread with a dispatcher of its own, as the app's UI thread: the loop, the
-    /// tools and the background tasks all come back to it.</summary>
-    private static void OnUi(Func<Task> body)
-    {
-        Exception? failed = null;
-        var thread = new Thread(() =>
-        {
-            var dispatcher = Dispatcher.CurrentDispatcher;
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-            var frame = new DispatcherFrame();
-            dispatcher.InvokeAsync(async () =>
-            {
-                try { await body(); }
-                catch (Exception ex) { failed = ex; }
-                finally { frame.Continue = false; }
-            });
-            Dispatcher.PushFrame(frame);
-            dispatcher.InvokeShutdown();
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        if (!thread.Join(TimeSpan.FromSeconds(30))) Assert.Fail("It did not finish within thirty seconds.");
-        if (failed is not null) ExceptionDispatchInfo.Capture(failed).Throw();
-    }
-
-    private static async Task Until(Func<bool> condition)
-    {
-        for (var i = 0; i < 200 && !condition(); i++) await Task.Delay(25);
-        Assert.IsTrue(condition(), "it came about within five seconds");
-    }
 }

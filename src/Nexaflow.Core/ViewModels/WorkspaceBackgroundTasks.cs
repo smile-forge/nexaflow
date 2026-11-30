@@ -13,8 +13,9 @@ namespace Nexaflow.Core.ViewModels;
 
 /// <summary>
 /// The jobs a window's workspace has running in the background, as its AI bar shows them: a pill that counts them, opening a
-/// list of each — what it is doing and for how long — with Stop. Drawn from the app's background tasks: those the workspace's
-/// assistant set going that are still running. The list's clocks tick while there is something on it. It listens to the
+/// list of each — what it is doing and for how long — with Stop, and Pause, Resume, Open and Delete for a job that allows them. Drawn
+/// from the app's background tasks: the workspace's jobs, set going by its assistant or handed over by its pages, running or paused.
+/// The list's clocks tick while there is something on it. It listens to the
 /// app-wide list weakly, so a window that closes leaves nothing behind.
 /// </summary>
 public sealed partial class WorkspaceBackgroundTasks : ObservableObject
@@ -37,33 +38,33 @@ public sealed partial class WorkspaceBackgroundTasks : ObservableObject
         Refresh();
     }
 
-    /// <summary>The workspace's jobs still running, newest first.</summary>
-    public ObservableCollection<BackgroundTask> Running { get; } = [];
+    /// <summary>The workspace's jobs, running or paused, newest first.</summary>
+    public ObservableCollection<BackgroundTask> Jobs { get; } = [];
 
     /// <summary>Whether the list is open.</summary>
     [ObservableProperty] private bool _isOpen;
 
     /// <summary>Whether the workspace has any job running: the pill shows only then.</summary>
-    public bool Any => Running.Count > 0;
+    public bool Any => Jobs.Count > 0;
 
     /// <summary>What the pill says.</summary>
-    public string Label => Running.Count == 1
+    public string Label => Jobs.Count == 1
         ? Str.Get("Shell.BackgroundTasks.CountOne")
-        : Str.Format("Shell.BackgroundTasks.CountFormat", Running.Count);
+        : Str.Format("Shell.BackgroundTasks.CountFormat", Jobs.Count);
 
     /// <summary>Takes the list again: a task started, ended, or the window's workspace changed.</summary>
     public void Refresh()
     {
         var workspace = _workspace();
         var had       = Any;
-        Running.Clear();
+        Jobs.Clear();
         if (workspace is not null)
-        foreach (var task in _tasks.RunningJobsOf(workspace))
-        Running.Add(task);
+        foreach (var task in _tasks.JobsOf(workspace))
+        Jobs.Add(task);
 
-        if (Running.Count == 0) IsOpen = false;
+        if (Jobs.Count == 0) IsOpen = false;
         Tick();
-        _clock.IsEnabled = Running.Count > 0;
+        _clock.IsEnabled = Jobs.Count > 0;
         if (Any != had) OnPropertyChanged(nameof(Any));
         OnPropertyChanged(nameof(Label));
     }
@@ -74,7 +75,7 @@ public sealed partial class WorkspaceBackgroundTasks : ObservableObject
     private void Tick()
     {
         var now = DateTime.Now;
-        foreach (var task in Running) task.Tick(now);
+        foreach (var task in Jobs) task.Tick(now);
     }
 
     private void OnTasksChanged(object? sender, NotifyCollectionChangedEventArgs e)

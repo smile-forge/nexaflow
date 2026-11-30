@@ -17,6 +17,8 @@ using System.Threading.Tasks;
 using Nexaflow.Localization;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.Interaction;
+using Nexaflow.Features.Common.Jobs;
+using TaskStatus = Nexaflow.Session.Models.TaskStatus;
 
 namespace Nexaflow.Session.Services;
 
@@ -29,7 +31,8 @@ namespace Nexaflow.Session.Services;
 public sealed class ShellServices : IShellServices, IDisposable
 {
     private readonly WorkspaceRuntime _workspace;
-    private readonly IBackgroundActivityManager? _activity;
+    /// <summary>The session's background tasks: what the runtime's pages set going, and the jobs they hand to the workspace.</summary>
+    private readonly BackgroundActivityManager? _activity;
     private readonly Elevation.ElevatedBridgeLauncher _elevation;
 
     /// <summary>The thread the windows run on.</summary>
@@ -128,6 +131,49 @@ public sealed class ShellServices : IShellServices, IDisposable
                     _ui.Run(() => onComplete(ok));
             }
         });
+    }
+
+    /// <summary>
+    /// Hands <paramref name="job"/> to this workspace, listed with its background tasks until it ends: stopped, paused and resumed,
+    /// deleted or opened there as it allows (<see cref="IPausableJob"/>, <see cref="IPauseViewableJob"/>). A job that fails ends so,
+    /// and the user is told why; one stopped or deleted ends quietly.
+    /// </summary>
+    public void StartWorkspaceJob(IWorkspaceJob job)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        var stopping = new CancellationTokenSource();
+        var row = _activity?.StartJob(job.Description, _workspace, stopping, job is IPausableJob ? new JobPause() : null,
+                                      job is IPauseViewableJob viewable ? viewable.OpenSoFar : null);
+        var run = new WorkspaceJobRun(_activity, row);
+        _ = Task.Run(async () =>
+        {
+            if (row is not null) BackgroundActivityManager.Within(row);
+            try
+            {
+                await job.RunAsync(run, stopping.Token);
+                Ended(TaskStatus.Completed, null);
+            }
+            catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+            {
+                Ended(TaskStatus.Stopped, Str.Get("Shell.BackgroundTasks.Stopped"));
+            }
+            catch (Exception ex)
+            {
+                Ended(TaskStatus.Failed, ex.Message);
+                _notify(new NotificationItem
+                {
+                    Workspace = _workspace.Workspace,
+                    Title     = Str.Format("Shell.BackgroundTasks.FailedFormat", job.Description),
+                    Body      = ex.Message,
+                    Severity  = MessageSeverity.Error,
+                });
+            }
+        });
+
+        void Ended(TaskStatus status, string? detail)
+        {
+            if (row is not null) _activity!.EndJob(row, status, detail);
+        }
     }
 
     // ── User-mediated background tasks (chrome controls shown beside the activity ticker) ──

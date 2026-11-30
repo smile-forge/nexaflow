@@ -108,5 +108,7 @@
   "Shell.Elevation.Timeout": "The elevated helper did not connect in time.",
   "Shell.Elevation.HandshakeFailed": "The elevated helper failed authentication.",
   "Shell.Elevation.NoResult": "The elevated helper returned no result.",
-  "Shell.Workspace.DefaultTabs.ThisPc": "This PC"
+  "Shell.Workspace.DefaultTabs.ThisPc": "This PC",
+  "Shell.BackgroundTasks.Stopped": "It was stopped before it finished.",
+  "Shell.BackgroundTasks.FailedFormat": "{0}: it did not finish."
 }
