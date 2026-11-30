@@ -18,24 +18,21 @@ using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.IO.Common;
 using Nexaflow.Visuals.Common.Controls;
 using Nexaflow.Localization.Formatting;
-using Nexaflow.Visuals.Text.Editor.Commands;
+using Nexaflow.Features.Code.Commands;
+using Nexaflow.Visuals.Text.Editor;
 using Nexaflow.Markdown.Engine.Code;
 using Nexaflow.Localization;
 using Nexaflow.Interaction;
 
-namespace Nexaflow.Visuals.Text.Editor;
+namespace Nexaflow.Features.Code.ViewModels;
 
 /// <summary>
-/// Shared view-model for the read-write code/text editor: the file held as an <see cref="EditedDocument"/> and shown through one
-/// <see cref="ContentEditor"/> — the caret, what is picked out, what a search found and which lines are on screen are this page's, whatever
-/// draws them — with encoding/EOL-aware save, F5 reload, and a file watcher that reloads on external change (prompting first when there are
-/// unsaved edits) while ignoring the editor's own writes. A file past the editable ceiling is shown read-only over its blocks on disk
-/// (<see cref="ContentFile"/>), never read whole.
-///
-/// Concrete and unsealed (not abstract) so the generic editor uses it directly, and the "As Code" editor
-/// subclasses it (see <c>CodeViewModel</c>) to add its structure panel.
+/// The "As Code" page's file: held as an <see cref="EditedDocument"/> and shown through one <see cref="ContentEditor"/> — the caret, what is
+/// picked out, what a search found and which lines are on screen are this page's, whatever draws them — with encoding/EOL-aware save, F5
+/// reload, and a file watcher that reloads on external change (prompting first when there are unsaved edits) while ignoring the page's own
+/// writes. A file past the editable ceiling is shown read-only over its blocks on disk (<see cref="ContentFile"/>), never read whole.
 /// </summary>
-public partial class FileTextEditorViewModel : ObservableObject, IPageViewModel, IContextPreview, IDisposable
+public sealed partial class CodeViewModel : ObservableObject, IPageViewModel, IContextPreview, IDisposable
 {
     /// <summary>
     /// How much of a file read over its blocks its line endings are judged by: its start — reading all of it to say is what reading it over
@@ -43,10 +40,10 @@ public partial class FileTextEditorViewModel : ObservableObject, IPageViewModel,
     /// </summary>
     private const int LineEndingSample = 64 * 1024;
 
-    protected readonly IShellServices Shell;
+    private readonly IShellServices _shell;
 
     /// <summary>The runtime's file system the file is read and saved through — on disk, in an archive or on a location.</summary>
-    protected readonly IVirtualFileSystem Vfs;
+    private readonly IVirtualFileSystem _vfs;
 
     private readonly long _maxEditableBytes;
 
@@ -105,27 +102,28 @@ public partial class FileTextEditorViewModel : ObservableObject, IPageViewModel,
     public List<EncodingOption> AvailableEncodings { get; } =
     [
         new("UTF-8",          new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)),
-        new("UTF-8 with BOM", new UTF8Encoding(encoderShouldEmitUTF8Identifier: true), Str.Get("Text.Editor.Encoding.Utf8Bom")),
+        new("UTF-8 with BOM", new UTF8Encoding(encoderShouldEmitUTF8Identifier: true), Str.Get("Code.Editor.Encoding.Utf8Bom")),
         new("UTF-16 LE",      Encoding.Unicode),
         new("UTF-16 BE",      Encoding.BigEndianUnicode),
         new("Latin-1",        Encoding.Latin1),
-        new("System Default", Encoding.Default, Str.Get("Text.Editor.Encoding.SystemDefault")),
+        new("System Default", Encoding.Default, Str.Get("Code.Editor.Encoding.SystemDefault")),
     ];
 
     // ── Line endings ─────────────────────────────────────────────────────────────
     [ObservableProperty] private LineEndingOption _selectedEol;
     public List<LineEndingOption> AvailableEols { get; } =
     [
-        new("Preserve EOL", LineEnding.Preserve, Str.Get("Text.Editor.Eol.Preserve")),
+        new("Preserve EOL", LineEnding.Preserve, Str.Get("Code.Editor.Eol.Preserve")),
         new("LF",           LineEnding.Lf),
         new("CRLF",         LineEnding.CrLf),
         new("CR",           LineEnding.Cr),
     ];
 
-    public FileTextEditorViewModel(string filePath, IShellServices shell, IVirtualFileSystem vfs, long maxEditableBytes)
+    public CodeViewModel(string filePath, IShellServices shell, IVirtualFileSystem vfs, long maxEditableBytes, string? initialAst = null)
     {
-        Shell = shell;
-        Vfs   = vfs;
+        _shell = shell;
+        _vfs   = vfs;
+        _pendingAst = initialAst;
         _maxEditableBytes = maxEditableBytes;
         _selectedEncoding = AvailableEncodings[0];
         _selectedEol = AvailableEols[0];
@@ -151,9 +149,9 @@ public partial class FileTextEditorViewModel : ObservableObject, IPageViewModel,
     public bool IsPlainText { get; }
 
     /// <summary>The whole document as one string — null for a file read over its blocks, which is never made one.</summary>
-    protected string? WholeText() => _file is null ? Document.ToString() : null;
+    private string? WholeText() => _file is null ? Document.ToString() : null;
 
-    // ── Command groups (Checksum / Encode / Decode + per-subclass extras; Lines lives in the footer) ──
+    // ── Command groups (Checksum / Encode / Decode; Lines lives in the footer) ──
 
     /// <summary>The floating panel's command-group dropdowns (Checksum / Encode / Decode). Selection-only
     /// groups and entries are dropped when there is no selection, so the panel never offers a no-op.</summary>
@@ -176,15 +174,12 @@ public partial class FileTextEditorViewModel : ObservableObject, IPageViewModel,
         Editor.ScrollToLine(line - 1);
     }
 
-    /// <summary>Override to contribute viewer-specific commands; merged with the built-ins.</summary>
-    protected virtual IEnumerable<ITextEditorCommand> ProvideCommands() => [];
-
     /// <summary>
-    /// The commands available for this file: built-ins + subclass extras, minus line-reordering/munging for code/markup (only meaningful on
+    /// The commands available for this file: the built-ins, minus line-reordering/munging for code/markup (only meaningful on
     /// prose/data) — and none for a file read over its blocks, which every command would first have to make one string.
     /// </summary>
     private IEnumerable<ITextEditorCommand> AvailableCommands =>
-        _file is not null ? [] : BuiltInTextEditorCommands.All.Concat(ProvideCommands()).Where(c => IsPlainText || !c.PlainTextOnly);
+        _file is not null ? [] : BuiltInTextEditorCommands.All.Where(c => IsPlainText || !c.PlainTextOnly);
 
     private void BuildCommands()
     {
@@ -234,14 +229,14 @@ public partial class FileTextEditorViewModel : ObservableObject, IPageViewModel,
             ReplaceDocument  = ReplaceAll,
             ReplaceSelection = Editor.ReplaceSelection,
             ShowResult       = (label, value) => _ = CopyResultAsync(label, value),
-            ShowError        = Shell.ShowError,
+            ShowError        = _shell.ShowError,
         };
 
         if (!cmd.CanExecute(ctx))
         {
-            Shell.ShowError(cmd.Scope == TextEditScope.Selection && !ctx.HasSelection
-                ? Str.Get("Text.Editor.SelectFirst")
-                : Str.Get("Text.Editor.DocumentReadOnly"));
+            _shell.ShowError(cmd.Scope == TextEditScope.Selection && !ctx.HasSelection
+                ? Str.Get("Code.Editor.SelectFirst")
+                : Str.Get("Code.Editor.DocumentReadOnly"));
             return;
         }
 
@@ -255,8 +250,8 @@ public partial class FileTextEditorViewModel : ObservableObject, IPageViewModel,
     /// <summary>A command's result, put on the clipboard and told — through the notification service's toast — once it is there.</summary>
     private async Task CopyResultAsync(string label, string value)
     {
-        if (await Shell.Clipboard.WriteAsync(ComposedPayload.OfText(value)))
-            Shell.ShowNotification(Str.Format("Text.Editor.Copied", label, value));
+        if (await _shell.Clipboard.WriteAsync(ComposedPayload.OfText(value)))
+            _shell.ShowNotification(Str.Format("Code.Editor.Copied", label, value));
     }
 
     private void OnDocumentChanged(object? sender, ContentSourceChange change)
@@ -283,7 +278,7 @@ public partial class FileTextEditorViewModel : ObservableObject, IPageViewModel,
             LineEndingKind.Lf    => "LF",
             LineEndingKind.CrLf  => "CRLF",
             LineEndingKind.Cr    => "CR",
-            LineEndingKind.Mixed => Str.Get("Text.Editor.Eol.Mixed"),
+            LineEndingKind.Mixed => Str.Get("Code.Editor.Eol.Mixed"),
             _                    => "—",
         };
     }
@@ -295,7 +290,7 @@ public partial class FileTextEditorViewModel : ObservableObject, IPageViewModel,
         try
         {
             // A not-yet-existing path is a new/blank file — start empty, editable, watched once saved.
-            if (string.IsNullOrEmpty(FilePath) || await Vfs.GetEntryAsync(FilePath, ct) is not { IsDirectory: false } entry)
+            if (string.IsNullOrEmpty(FilePath) || await _vfs.GetEntryAsync(FilePath, ct) is not { IsDirectory: false } entry)
             {
                 Show(ContentDocument.Of(string.Empty));
                 return;
@@ -307,14 +302,14 @@ public partial class FileTextEditorViewModel : ObservableObject, IPageViewModel,
             if (length > _maxEditableBytes)
             {
                 IsReadOnlyMode = true;
-                ReadOnlyReason = Str.Format("Text.Editor.TooLarge", SizeFormatter.FormatBytes(length));
+                ReadOnlyReason = Str.Format("Code.Editor.TooLarge", SizeFormatter.FormatBytes(length));
                 await ShowOverItsBlocksAsync(ct);
                 StartWatching();
                 return;
             }
 
             // Read once — on a location every open is a round trip — then probe and decode the same bytes.
-            var bytes = await Vfs.ReadAllBytesAsync(FilePath, ct);
+            var bytes = await _vfs.ReadAllBytesAsync(FilePath, ct);
             EncodingProbe probe;
             using (var fs = new MemoryStream(bytes, writable: false))
                 probe = EncodingDetector.Detect(fs);
@@ -331,7 +326,7 @@ public partial class FileTextEditorViewModel : ObservableObject, IPageViewModel,
         catch (Exception ex)
         {
             IsReadOnlyMode = true;
-            ReadOnlyReason = Str.Format("Text.Editor.CouldNotOpen", ex.Message);
+            ReadOnlyReason = Str.Format("Code.Editor.CouldNotOpen", ex.Message);
             Show(ContentDocument.Of(string.Empty));
         }
         finally { IsLoaded = true; }
@@ -345,7 +340,7 @@ public partial class FileTextEditorViewModel : ObservableObject, IPageViewModel,
     /// </summary>
     private async Task ShowOverItsBlocksAsync(CancellationToken ct)
     {
-        var onDisk = await Vfs.MaterializeFileAsync(FilePath, ct);
+        var onDisk = await _vfs.MaterializeFileAsync(FilePath, ct);
 
         EncodingProbe probe;
         await using (var head = new FileStream(onDisk, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
@@ -368,7 +363,7 @@ public partial class FileTextEditorViewModel : ObservableObject, IPageViewModel,
         if (file.Characters > int.MaxValue)
         {
             file.Dispose();
-            ReadOnlyReason = Str.Format("Text.Editor.TooLong", FileSizeText);
+            ReadOnlyReason = Str.Format("Code.Editor.TooLong", FileSizeText);
             Show(ContentDocument.Of(string.Empty));
             return;
         }
@@ -420,9 +415,9 @@ public partial class FileTextEditorViewModel : ObservableObject, IPageViewModel,
 
     private async Task ReloadForEncodingAsync()
     {
-        if (IsReadOnlyMode || string.IsNullOrEmpty(FilePath) || !await Vfs.ExistsAsync(FilePath)) return;
-        if (IsDirty && !await Shell.ConfirmAsync(Str.Get("Text.Editor.ChangeEncoding"),
-                Str.Get("Text.Editor.ChangeEncodingAsk")))
+        if (IsReadOnlyMode || string.IsNullOrEmpty(FilePath) || !await _vfs.ExistsAsync(FilePath)) return;
+        if (IsDirty && !await _shell.ConfirmAsync(Str.Get("Code.Editor.ChangeEncoding"),
+                Str.Get("Code.Editor.ChangeEncodingAsk")))
             return;
         await LoadAsync();
     }
@@ -438,14 +433,14 @@ public partial class FileTextEditorViewModel : ObservableObject, IPageViewModel,
             var text = TextTransforms.NormalizeLineEndings(written, SelectedEol.Eol);
             var enc  = SelectedEncoding.Encoding;
             // A plain file write for real paths, an archive rewrite for an in-archive entry, a whole-file write on a location.
-            await Vfs.WriteAllTextAsync(FilePath, text, enc);
+            await _vfs.WriteAllTextAsync(FilePath, text, enc);
             Document.MarkSaved(); // what it holds is now the saved state ⇒ clean
-            if (await Vfs.GetEntryAsync(FilePath) is { } saved) FileSizeText = SizeFormatter.FormatBytes(saved.Size);
+            if (await _vfs.GetEntryAsync(FilePath) is { } saved) FileSizeText = SizeFormatter.FormatBytes(saved.Size);
             StartWatching(); // a brand-new file now exists to watch
         }
         catch (Exception ex)
         {
-            Shell.ShowError(Str.Format("Text.Editor.CouldNotSave", FileName, ex.Message));
+            _shell.ShowError(Str.Format("Code.Editor.CouldNotSave", FileName, ex.Message));
         }
     }
 
@@ -456,8 +451,8 @@ public partial class FileTextEditorViewModel : ObservableObject, IPageViewModel,
     [RelayCommand]
     private async Task Refresh()
     {
-        if (IsDirty && !await Shell.ConfirmAsync(Str.Get("Text.Editor.Reload"),
-                Str.Get("Text.Editor.ReloadAsk")))
+        if (IsDirty && !await _shell.ConfirmAsync(Str.Get("Code.Editor.Reload"),
+                Str.Get("Code.Editor.ReloadAsk")))
             return;
         await LoadAsync();
     }
@@ -468,7 +463,7 @@ public partial class FileTextEditorViewModel : ObservableObject, IPageViewModel,
     {
         // Called once the file is known to be there — after a load or a save — and the shell watches it wherever it is.
         if (_watch is not null || string.IsNullOrEmpty(FilePath)) return;
-        _watch = Shell.WatchFile(FilePath, OnFileChanged);
+        _watch = _shell.WatchFile(FilePath, OnFileChanged);
     }
 
     // Invoked by the shell on the workspace UI thread when the watched file changes. We compare on-disk
@@ -485,23 +480,23 @@ public partial class FileTextEditorViewModel : ObservableObject, IPageViewModel,
         }
 
         string onDisk;
-        try { onDisk = await Vfs.ReadAllTextAsync(FilePath, SelectedEncoding.Encoding); }
+        try { onDisk = await _vfs.ReadAllTextAsync(FilePath, SelectedEncoding.Encoding); }
         catch { return; } // file briefly locked/removed — ignore this burst
         if (onDisk == Document.ToString()) return; // our own write, or a no-op change
 
-        if (IsDirty && !await Shell.ConfirmAsync(Str.Get("Text.Editor.ChangedOnDisk"),
-                Str.Get("Text.Editor.ChangedOnDiskAsk")))
+        if (IsDirty && !await _shell.ConfirmAsync(Str.Get("Code.Editor.ChangedOnDisk"),
+                Str.Get("Code.Editor.ChangedOnDiskAsk")))
             return;
 
         Show(ContentDocument.Of(onDisk));
-        try { if (await Vfs.GetEntryAsync(FilePath) is { } changed) FileSizeText = SizeFormatter.FormatBytes(changed.Size); } catch { }
+        try { if (await _vfs.GetEntryAsync(FilePath) is { } changed) FileSizeText = SizeFormatter.FormatBytes(changed.Size); } catch { }
         await AnnounceReloadAsync();
     }
 
     /// <summary>Says, for a few seconds, that the file was read again because it changed on disk.</summary>
     private async Task AnnounceReloadAsync()
     {
-        BannerMessage = Str.Get("Text.Editor.Reloaded");
+        BannerMessage = Str.Get("Code.Editor.Reloaded");
         BannerVisible = true;
         await Task.Delay(3000);
         BannerVisible = false;
@@ -509,7 +504,7 @@ public partial class FileTextEditorViewModel : ObservableObject, IPageViewModel,
 
     // ── IPageViewModel ───────────────────────────────────────────────────────────
 
-    public virtual string GetContext()
+    public string GetContext()
     {
         var name = string.IsNullOrEmpty(FileName) ? "Untitled" : FileName;
         var document = Document.Current;
@@ -521,7 +516,7 @@ public partial class FileTextEditorViewModel : ObservableObject, IPageViewModel,
     private static ToolResult TooLongToRead() =>
         ToolResult.Error("This file is too large to read whole. Search it for what you need instead.");
 
-    public virtual IReadOnlyList<IClientTool> GetClientTools() =>
+    public IReadOnlyList<IClientTool> GetClientTools() =>
     [
         // ── Read / explore (auto-run) ──────────────────────────────────────────
         new DelegateClientTool(
@@ -743,7 +738,7 @@ public partial class FileTextEditorViewModel : ObservableObject, IPageViewModel,
             _               => null,
         };
 
-    public virtual IContext? GetContextObject()
+    public IContext? GetContextObject()
     {
         if (string.IsNullOrEmpty(FilePath)) return null;
         var dir = Path.GetDirectoryName(FilePath);
@@ -752,14 +747,14 @@ public partial class FileTextEditorViewModel : ObservableObject, IPageViewModel,
     }
 
     /// <summary>Held until the initial load finishes, so the AI never sees an empty pre-load document.</summary>
-    public virtual bool IsContextReady => IsLoaded;
+    public bool IsContextReady => IsLoaded;
 
     /// <summary>The file this editor's tools act within — disambiguates two editor tabs on different files
     /// pinned into one conversation (so their identically-named tools don't collapse first-wins).</summary>
-    public virtual string? GetSecurityContext() => string.IsNullOrEmpty(FilePath) ? null : FilePath;
+    public string? GetSecurityContext() => string.IsNullOrEmpty(FilePath) ? null : FilePath;
 
     /// <summary>The file this editor shows.</summary>
-    public virtual ContextGrant GetContextGrant() => ContextGrant.OfFile(FilePath);
+    public ContextGrant GetContextGrant() => ContextGrant.OfFile(FilePath);
 
     /// <summary>A compact, read-only preview for the conversation context panel — file name, a meta line, and a
     /// capped monospace snippet. Built fresh each time; it never re-hosts the live editor.</summary>

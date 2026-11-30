@@ -199,9 +199,11 @@ Console_EnvEditSave
 Console_EnvFilter
 Console_SidePanelTabs
 
-# src/Nexaflow.Visuals.Text/Editor/FileTextEditorView.xaml
+# src/Nexaflow.Features/Nexaflow.Features.Code/Views/CodeView.xaml
 Editor_ChangeBanner
 Editor_ReadOnlyBanner
+Editor_ReadOnlyIndicator
+Editor_UnsavedIndicator
 
 # src/Nexaflow.Visuals.Text/Pages/PageConversionBar.xaml
 # These show only while page reading reads, and a real reading ends once its pages are read — on a fast GPU a page in
@@ -212,9 +214,6 @@ PageConversion_StopAsk
 PageConversion_KeepReading
 PageConversion_Discard
 PageConversion_ShowSoFar
-Editor_ReadOnlyIndicator
-Editor_UnsavedIndicator
-TextEditorView
 
 # src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Views/FileOperationsPanel.xaml
 # Renders only inside the row template of a FAILED operation. Reaching it means making a real copy fail

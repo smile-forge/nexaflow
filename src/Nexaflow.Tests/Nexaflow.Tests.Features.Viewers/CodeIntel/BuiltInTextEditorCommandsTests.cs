@@ -2,10 +2,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Nexaflow.IO.Common;
-using Nexaflow.Visuals.Text.Editor.Commands;
+using Nexaflow.Features.Code.Commands;
 using Nexaflow.Tests.Fixtures;
 
-namespace Nexaflow.Tests.Visuals.Editor;
+namespace Nexaflow.Tests.Features.CodeIntel;
 
 [TestClass]
 public class BuiltInTextEditorCommandsTests

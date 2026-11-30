@@ -31,8 +31,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Editor base VM needs IShellServices/IPageViewModel (contracts), the encoding/transform leaves,
-         and the shared formatters. None of these reference Visuals.Text, so there is no cycle. -->
+    <!-- Page reading (Pages\) is a page workflow over the shell's contracts and the IO leaves, and the surface answers the
+         shell's search through Features.Common.Search. None of these reference Visuals.Text, so there is no cycle. -->
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
     <ProjectReference Include="..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
         <ProjectReference Include="..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />

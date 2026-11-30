@@ -1,7 +1,8 @@
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.Input;
+using Nexaflow.Features.Code.ViewModels;
 
-namespace Nexaflow.Visuals.Text.Editor.Commands;
+namespace Nexaflow.Features.Code.Commands;
 
 /// <summary>A dropdown button in the editor toolbar: a group — by the name it is known by, and by what it says — and its commands.</summary>
 public sealed class EditorCommandGroupVm(string name, string title, IReadOnlyList<EditorCommandVm> commands)
@@ -17,7 +18,7 @@ public sealed class EditorCommandVm
 {
     private readonly ITextEditorCommand _command;
 
-    public EditorCommandVm(ITextEditorCommand command, FileTextEditorViewModel owner)
+    public EditorCommandVm(ITextEditorCommand command, CodeViewModel owner)
     {
         _command = command;
         Run = new RelayCommand(() => owner.RunEditorCommand(command));
