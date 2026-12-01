@@ -418,16 +418,36 @@
           }
         ]
       }
+    },
+    "vtext-codeblock": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/Views/CodeBlockView.cs",
+          "class": "CodeBlockView"
+        }
+      ],
+      "concerns": {
+        "theming": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/Views/CodeBlockView.cs"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 12,
+  "changed_sets": 14,
   "touched_nodes": [
     "aibar-background-tasks",
     "conversion",
     "images-read-page",
     "page-reading",
     "pdf-convert-markdown",
-    "pdf-scans-notice"
+    "pdf-scans-notice",
+    "vtext-codeblock"
   ]
 }

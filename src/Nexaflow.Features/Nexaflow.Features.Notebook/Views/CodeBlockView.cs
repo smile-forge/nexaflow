@@ -7,7 +7,7 @@ using Nexaflow.Markdown.Code;
 using Nexaflow.Syntax;
 using Nexaflow.Markdown.Engine.Editor.Highlighting;
 
-namespace Nexaflow.Visuals.Text.Editor;
+namespace Nexaflow.Features.Notebook.Views;
 
 /// <summary>
 /// A lightweight, read-only, syntax-highlighted code display: set <see cref="Code"/> + <see cref="GrammarId"/>

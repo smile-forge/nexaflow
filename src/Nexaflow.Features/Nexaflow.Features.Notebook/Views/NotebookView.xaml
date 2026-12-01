@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:Nexaflow.Features.Notebook.Views"
              xmlns:md="clr-namespace:Nexaflow.Visuals.Text.Surface;assembly=Nexaflow.Visuals.Text"
-             xmlns:ed="clr-namespace:Nexaflow.Visuals.Text.Editor;assembly=Nexaflow.Visuals.Text"
+
              xmlns:vcc="clr-namespace:Nexaflow.Visuals.Common.Controls;assembly=Nexaflow.Visuals.Common"
              xmlns:loc="clr-namespace:Nexaflow.Visuals.Common.Localization;assembly=Nexaflow.Visuals.Common"
              AutomationProperties.AutomationId="NotebookView"
@@ -48,7 +48,7 @@
                                FontFamily="Cascadia Code, Consolas, monospace" FontSize="11"
                                Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Top"/>
                     <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                        <ed:CodeBlockView Code="{Binding Source}" GrammarId="{Binding GrammarId}"
+                        <local:CodeBlockView Code="{Binding Source}" GrammarId="{Binding GrammarId}"
                                           Highlights="{Binding SearchSpans}"/>
                     </ScrollViewer>
                 </Grid>
