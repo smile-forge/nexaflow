@@ -25,12 +25,11 @@ namespace Nexaflow.Visuals.Text.Surface;
 /// where it can be asked for (<see cref="EditHistory"/>).
 /// </para>
 /// <para>
-/// <strong>The clipboard is the application's, and what goes on it is the engine's.</strong> The engine says what a copy
-/// holds, because what is picked out and the language it was written in are both its. This control asks for that copy to be
-/// put somewhere (<see cref="CopyingEvent"/>), and where no host with something to say about what may leave it answers, puts it
-/// on the clipboard its window offers (<see cref="ClipboardRouter"/>). A paste reads that clipboard — or is handed what was
-/// pasted, as an <see cref="IPasteTarget"/> — and asks what it comes to (<see cref="PastingEvent"/>), a host that makes
-/// something of what arrived answering first.
+/// <strong>Whether copying and pasting work is the page's, and what a copy holds is the engine's.</strong> The engine says what
+/// a copy holds, because what is picked out and the language it was written in are both its. However a copy, a cut or a paste is
+/// asked for — a key, the content's own menu, a block's Copy button — this control asks the page to do it
+/// (<see cref="CopyingEvent"/>, <see cref="PastingEvent"/>) and does nothing itself: it neither reads nor writes a clipboard.
+/// Where no page answers, nothing is copied, nothing cut and nothing pasted.
 /// </para>
 /// </summary>
 public sealed partial class NexaTextSurface
@@ -64,16 +63,16 @@ public sealed partial class NexaTextSurface
     // ── The clipboard ───────────────────────────────────────────────────────
 
     /// <summary>
-    /// Raised to put something on the clipboard: what was chosen, as markdown, as plain words and as marked-up text. A host
-    /// with its own say over what may leave marks it handled; otherwise it goes on the clipboard the window offers. A cut only
-    /// takes the words away once the copy is there.
+    /// Raised to ask the page to place a copy — what is chosen, or a block — however it was asked for. The page that places it says
+    /// so with <see cref="ContentCopyingEventArgs.Placed"/>; where none does, nothing is copied, and a cut takes nothing away. A cut
+    /// takes the words away only once the page says the copy is placed.
     /// </summary>
     public static readonly RoutedEvent CopyingEvent = EventManager.RegisterRoutedEvent(
         "Copying", RoutingStrategy.Bubble, typeof(EventHandler<ContentCopyingEventArgs>), typeof(NexaTextSurface));
 
     /// <summary>
-    /// Raised with what was pasted, to be told what it comes to. A host that makes something of it — a picture, a file — says so
-    /// and marks it handled; otherwise the words and markdown in it are written.
+    /// Raised to ask the page what a paste brings, however it was asked for. The page answers with
+    /// <see cref="ContentPastingEventArgs.Pasted"/>, written at the caret once it comes; where none answers, nothing is pasted.
     /// </summary>
     public static readonly RoutedEvent PastingEvent = EventManager.RegisterRoutedEvent(
         "Pasting", RoutingStrategy.Bubble, typeof(EventHandler<ContentPastingEventArgs>), typeof(NexaTextSurface));
@@ -93,6 +92,12 @@ public sealed partial class NexaTextSurface
         add => AddHandler(PastingEvent, value);
         remove => RemoveHandler(PastingEvent, value);
     }
+
+    /// <summary>Answers the copies the text inside <paramref name="page"/> asks for — every one of its controls, as their requests rise to it.</summary>
+    public static void AddCopyingHandler(UIElement page, EventHandler<ContentCopyingEventArgs> handler) => page.AddHandler(CopyingEvent, handler);
+
+    /// <summary>Answers the pastes the text inside <paramref name="page"/> asks for — every one of its controls, as their requests rise to it.</summary>
+    public static void AddPastingHandler(UIElement page, EventHandler<ContentPastingEventArgs> handler) => page.AddHandler(PastingEvent, handler);
 
     /// <summary>Raised before anything written here changes, for a host that may refuse it.</summary>
     public static readonly RoutedEvent ChangingEvent = EventManager.RegisterRoutedEvent(
@@ -121,12 +126,12 @@ public sealed partial class NexaTextSurface
     }
 
     /// <summary>
-    /// Asks for what is chosen to be put on the clipboard — the whole of it, where nothing is — and says whether it was. What
-    /// a copy holds is the engine's to say, because what is chosen and the language it is written in are both its.
+    /// Asks the page to copy what is chosen — the whole of it, where nothing is — and says whether it took it on. What a copy holds
+    /// is the engine's to say, because what is chosen and the language it is written in are both its.
     /// </summary>
     public bool CopySelection() => _engine.Input(new ContentCommanded(ContentCommand.Copy));
 
-    /// <summary>Copies what is chosen, then takes it away — but only once it has been put somewhere, so nothing is lost.</summary>
+    /// <summary>Asks the page to copy what is chosen, then takes it away — but only once the page says it is placed, so nothing is lost.</summary>
     public bool Cut() => _engine.Input(new ContentCommanded(ContentCommand.Cut));
 
     // ── What the engine asks of this ────────────────────────────────────────
@@ -137,44 +142,25 @@ public sealed partial class NexaTextSurface
         var asked = new ContentCopyingEventArgs(CopyingEvent, copy);
         RaiseEvent(asked);
 
-        return asked.Handled ? Task.FromResult(true) : ClipboardRouter.ClipboardFor(this)?.WriteAsync(MarkdownClipboard.Payload(copy));
+        return asked.Placed;
     }
 
     /// <inheritdoc/>
     bool IContentEvents.OnPaste()
     {
-        // Shown nowhere that offers a clipboard, a host may still answer from what it holds.
-        if (ClipboardRouter.ClipboardFor(this) is not { } clipboard) return PasteTaken(ComposedPayload.Empty);
-
-        _ = PasteFromAsync(clipboard);
-        return true;
-    }
-
-    /// <summary>What the clipboard holds of <see cref="PasteKinds"/>, read and written here. A copied file that cannot be written out is nothing to paste.</summary>
-    private async Task PasteFromAsync(IShellClipboard clipboard)
-    {
-        IDragPayload pasted;
-        try { pasted = await clipboard.ReadAsync([.. PasteKinds]); }
-        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException) { return; }
-
-        PasteTaken(pasted);
-    }
-
-    /// <summary>
-    /// What was pasted, said as words and markdown — by a host that makes something of it (<see cref="PastingEvent"/>), or else
-    /// read from it here — and written at the caret. False where it came to nothing.
-    /// </summary>
-    private bool PasteTaken(IDragPayload pasted)
-    {
-        var asked = new ContentPastingEventArgs(PastingEvent, pasted);
+        var asked = new ContentPastingEventArgs(PastingEvent);
         RaiseEvent(asked);
 
-        var words    = asked.Handled ? asked.Words    : MarkdownClipboard.ReadPlainText(pasted);
-        var markdown = asked.Handled ? asked.Markdown : MarkdownClipboard.ReadBestMarkdown(pasted);
-        if (!asked.Handled && string.IsNullOrEmpty(words) && string.IsNullOrEmpty(markdown)) return false;
+        if (asked.Pasted is not { } pasting) return false;
 
-        Editor.WritePasted(words ?? string.Empty, markdown ?? string.Empty);
+        _ = WriteWhenPastedAsync(pasting);
         return true;
+    }
+
+    /// <summary>Writes what the page says a paste brings at the caret, once it has come — while what is here can still be written.</summary>
+    private async Task WriteWhenPastedAsync(Task<ContentPaste?> pasting)
+    {
+        if (await pasting is { } pasted && !IsReadOnly) Editor.WritePasted(pasted.Words, pasted.Markdown);
     }
 
     /// <inheritdoc/>
@@ -208,29 +194,43 @@ public sealed partial class NexaTextSurface
     }
 }
 
-/// <summary>Something asked to be put on the clipboard, in every way a reader might want it pasted.</summary>
+/// <summary>A copy the page is asked to place: what the engine says it holds, in every way a reader might want it pasted.</summary>
 public sealed class ContentCopyingEventArgs(RoutedEvent routed, ContentCopy copy) : RoutedEventArgs(routed)
 {
-    /// <summary>What would go on the clipboard.</summary>
+    /// <summary>What would be copied.</summary>
     public ContentCopy Copy { get; } = copy;
+
+    /// <summary>
+    /// The page placing the copy, and whether it was placed — set by the page that takes it on, which handles the request. A cut
+    /// takes its words away only once this says true.
+    /// </summary>
+    public Task<bool>? Placed
+    {
+        get;
+        set
+        {
+            field = value;
+            Handled = true;
+        }
+    }
 }
 
 /// <summary>
-/// Asked what a paste comes to. <see cref="Payload"/> is what was pasted, taken off the clipboard; a host that makes something
-/// of it says what in words and in markdown and marks it handled — a clipboard holds whatever a machine put there, and turning
-/// that into something a document can be written from is the host's when it is more than words. Answering with neither, having
-/// dealt with it another way, still marks it handled.
+/// A paste the page is asked for. The page answers with <see cref="Pasted"/> — what is on its clipboard, or anything else it makes
+/// of a paste: a picture kept and linked, a file — which is written at the caret once it comes. Null there writes nothing.
 /// </summary>
-public sealed class ContentPastingEventArgs(RoutedEvent routed, IDragPayload payload) : RoutedEventArgs(routed)
+public sealed class ContentPastingEventArgs(RoutedEvent routed) : RoutedEventArgs(routed)
 {
-    /// <summary>What was pasted.</summary>
-    public IDragPayload Payload { get; } = payload;
-
-    /// <summary>What it comes to as plain words.</summary>
-    public string? Words { get; set; }
-
-    /// <summary>The same as markdown, where what was on it was marked up.</summary>
-    public string? Markdown { get; set; }
+    /// <summary>What the paste brings, once it has come — set by the page that answers, which handles the request.</summary>
+    public Task<ContentPaste?>? Pasted
+    {
+        get;
+        set
+        {
+            field = value;
+            Handled = true;
+        }
+    }
 }
 
 /// <summary>

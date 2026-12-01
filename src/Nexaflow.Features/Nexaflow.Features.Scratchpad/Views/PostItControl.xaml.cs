@@ -15,6 +15,8 @@ using Nexaflow.Markdown.Editing;
 using Nexaflow.Visuals.Common.Dropping;
 using Nexaflow.Localization;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.IO.Documents;
+using System.Threading.Tasks;
 
 namespace Nexaflow.Features.Scratchpad.Views;
 
@@ -60,7 +62,6 @@ public partial class PostItControl : System.Windows.Controls.UserControl, IDropT
         // A picture, a file or a link is this note's to say what it comes to; where it goes is the editor's.
         Editor.Dropping += OnContentDropped;
         Editor.Pasting += OnContentPasted;
-        Editor.PasteKinds = [.. DroppedMedia.Kinds, MarkdownClipboard.MarkdownFormat];
     }
 
     // ── Drag-and-drop onto the note ───────────────────────────────────────
@@ -87,23 +88,29 @@ public partial class PostItControl : System.Windows.Controls.UserControl, IDropT
         e.Handled = true;
     }
 
-    /// <summary>
-    /// A picture, a file or a link on the clipboard, said as the markdown this note keeps it as. Anything else is left to the
-    /// application, which says what is on the clipboard in words and in markdown.
-    /// </summary>
-    private void OnContentPasted(object? sender, ContentPastingEventArgs e)
-    {
-        if (e.Handled) return;
+    /// <summary>A paste into the note: what is on the clipboard, read when it comes (<see cref="PastedAsync"/>).</summary>
+    private void OnContentPasted(object? sender, ContentPastingEventArgs e) => e.Pasted = PastedAsync();
 
-        var data = e.Payload;
+    /// <summary>
+    /// What a paste into the note comes to: a picture, a file or a link kept with the note and shown in it, or else the words and
+    /// Markdown on the clipboard. Null where nothing on it is either, or it could not be read.
+    /// </summary>
+    private async Task<ContentPaste?> PastedAsync()
+    {
+        if (ClipboardRouter.ClipboardFor(this) is not { } clipboard) return null;
+
+        IDragPayload data;
+        try { data = await clipboard.ReadAsync([.. DroppedMedia.Kinds, .. ContentClipboard.Kinds]); }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException) { return null; }
+
         bool rich = DroppedMedia.TryGetSingleUrl(data, out _)
                  || data.CarriesFiles()
                  || data.Contains(DragKinds.Image);
 
-        if (!rich || Markdowned(data) is not { Length: > 0 } markdown) return;
+        if (rich && Markdowned(data) is { Length: > 0 } markdown) return new ContentPaste(string.Empty, markdown);
 
-        e.Markdown = markdown;
-        e.Handled = true;
+        var read = ContentClipboard.Read(data);
+        return read.Words.Length > 0 || read.Markdown.Length > 0 ? read : null;
     }
 
     /// <summary>
@@ -160,7 +167,7 @@ public partial class PostItControl : System.Windows.Controls.UserControl, IDropT
         if (dir is not null && data.Image() is { } png && DroppedMedia.SaveImageInto(png, dir) is { } pictureName)
             return DroppedMedia.EmbedMarkdown(pictureName);
 
-        return MarkdownClipboard.ReadBestMarkdown(data);   // text / url inserted as-is
+        return ContentClipboard.Read(data).Markdown is { Length: > 0 } read ? read : null;   // text / url inserted as-is
     }
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)

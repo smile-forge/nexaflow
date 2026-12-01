@@ -12,6 +12,7 @@ using Nexaflow.Localization;
 using Nexaflow.Visuals.Common.Theming;
 using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.IO.Documents;
 
 namespace Nexaflow.Features.Rtf.ViewModels;
 
@@ -35,6 +36,7 @@ public sealed partial class RtfViewModel : ObservableObject, IPageViewModel, IDi
         FilePath = filePath;
         _shell = shell;
         _vfs   = vfs;
+        Pictures = new DocumentPictures(vfs, BaseDirectory);
     }
 
     public string FilePath { get; }
@@ -45,6 +47,9 @@ public sealed partial class RtfViewModel : ObservableObject, IPageViewModel, IDi
 
     /// <summary>Where a link written relative to the document leads from.</summary>
     public string? BaseDirectory => Path.GetDirectoryName(FilePath) is { Length: > 0 } folder ? folder : null;
+
+    /// <summary>The pictures the document links to, read beside it.</summary>
+    public IContentPictures Pictures { get; }
 
     /// <summary>This tab's zoom over the shell's text size; the document's own sizes are in proportion to it.</summary>
     public TextZoom Zoom { get; } = new();

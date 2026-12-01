@@ -40,7 +40,7 @@ public class HelpFeatureTests
     }
 
     [TestMethod]
-    public void APicture_IsDecodedOnce_AndLetGoWhenThePagesAreReadAgain() => UiThread.Run(() =>
+    public void APicture_IsReadOnce_AndLetGoWhenThePagesAreReadAgain()
     {
         var pages = new Pages();
         var pictures = new HelpPictures(pages);
@@ -48,12 +48,12 @@ public class HelpFeatureTests
 
         var first = pictures.Resolve(text, "images/shot.png");
 
-        Assert.IsNotNull(first, "a picture the pages hold is decoded");
-        Assert.AreSame(first, pictures.Resolve(text, "images/shot.png"), "and kept");
+        Assert.IsNotNull(first, "a picture the pages hold is read");
+        Assert.AreSame(first, pictures.Resolve(text, "images/shot.png"), "and kept, so whatever draws it decodes it once");
 
         pages.ReadAgain();
         Assert.AreNotSame(first, pictures.Resolve(text, "images/shot.png"), "and let go when the pages are read again");
-    });
+    }
 
     /// <summary>One help page and its one picture, as the session would hand them over.</summary>
     private sealed class Pages : IHelpPages
@@ -100,6 +100,6 @@ public class HelpFeatureTests
 
         public string? PictureName(HelpTopic page, string src) => src == "images/shot.png" ? "Nexaflow.Features.Text/help/images/shot.png" : null;
 
-        public byte[]? ReadPicture(string name) => name.EndsWith("shot.png", StringComparison.Ordinal) ? Png : null;
+        public byte[]? ReadPicture(string name) => name.EndsWith("shot.png", StringComparison.Ordinal) ? [.. Png] : null;
     }
 }

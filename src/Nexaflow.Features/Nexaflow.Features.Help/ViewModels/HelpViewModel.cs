@@ -27,9 +27,6 @@ internal sealed partial class HelpViewModel : ObservableObject, IPageViewModel, 
     private static readonly TimeSpan TypingPause = TimeSpan.FromMilliseconds(250);
 
     private readonly IHelpPages _pages;
-
-    /// <summary>The pictures help pages show, decoded once for every window.</summary>
-    private readonly HelpPictures _pictures;
     private readonly IShellServices _shell;
     private readonly Page _page;
     private HelpDocument _doc;
@@ -43,7 +40,7 @@ internal sealed partial class HelpViewModel : ObservableObject, IPageViewModel, 
     public HelpViewModel(IHelpPages pages, HelpPictures pictures, IShellServices shell, Page page)
     {
         _pages    = pages;
-        _pictures = pictures;
+        ShownPictures = pictures.Of(() => Shown);
         _shell   = shell;
         _page    = page;
         _doc     = null!;   // Show sets it below
@@ -174,8 +171,8 @@ internal sealed partial class HelpViewModel : ObservableObject, IPageViewModel, 
     /// <summary>The help page shown, which the pictures it links to are read beside.</summary>
     public HelpTopic Shown => _doc.Topic;
 
-    /// <summary>The pictures help pages show, decoded once for every window — the view's to draw.</summary>
-    public HelpPictures Pictures => _pictures;
+    /// <summary>The pictures of the help page shown, as its document asks for them — read once for every window.</summary>
+    public IContentPictures ShownPictures { get; }
 
     [RelayCommand]
     private void ShowIndex() => Navigate(null, null, fromUser: true);

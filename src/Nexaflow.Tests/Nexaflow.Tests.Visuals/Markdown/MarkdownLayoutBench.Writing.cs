@@ -345,7 +345,7 @@ foreach (var (place, at) in places)
             var pasted = GeneratedProse(PasteSize);
     void Supplied(object? sender, ContentPastingEventArgs args)
             {
-                (args.Words, args.Markdown) = (pasted, pasted);
+                args.Pasted = Task.FromResult<ContentPaste?>(new ContentPaste(pasted, pasted));
                 args.Handled = true;
             }
 

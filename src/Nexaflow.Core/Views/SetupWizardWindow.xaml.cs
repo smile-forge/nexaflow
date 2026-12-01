@@ -16,6 +16,7 @@ public partial class SetupWizardWindow : Window
     public SetupWizardWindow(SetupWizardViewModel vm)
     {
         InitializeComponent();
+        Controls.TextClipboarding.Offer(this);
         _vm = vm;
         DataContext = vm;
 

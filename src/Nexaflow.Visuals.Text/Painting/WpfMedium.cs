@@ -14,6 +14,7 @@ using Nexaflow.Visuals.Text.Fonts;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.Visuals.Icons;
 
 namespace Nexaflow.Visuals.Text.Painting;
 
@@ -141,13 +142,7 @@ public sealed class WpfMedium : ILayoutMedium
     {
         if (_fonts.TryGetValue(file, out var known)) return known;
 
-        // The music font is loaded from beside the assembly by the outlines that draw it, and its face is that one.
-        if (file == "Bravura.otf")
-            return _fonts[file] = new WpfFace(SmuflOutlines.Face ?? throw new InvalidOperationException("Bravura could not be found"));
-
-        var opened = ((WpfGlyphTypeface)WpfMathFontProvider.Instance.ReadFontFile(file)).Typeface;
-
-        return _fonts[file] = new WpfFace(opened);
+        return _fonts[file] = new WpfFace(WpfFonts.Instance.Face(file));
     }
 
     private readonly Dictionary<string, LayoutFace> _fonts = [];
@@ -685,9 +680,6 @@ public sealed class WpfPicture(ImageSource picture) : LayoutPicture
     public static WpfPicture Of(ImageSource picture) => Held.GetValue(picture, static source => new WpfPicture(source));
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ImageSource, WpfPicture> Held = [];
-
-    /// <summary>Where a picture is found, as the engine holds a picture: <paramref name="find"/>'s image, handed over as one.</summary>
-    public static Func<string, LayoutPicture?> Finding(Func<string, ImageSource?> find) => named => find(named) is { } picture ? Of(picture) : null;
 }
 
 /// <summary>

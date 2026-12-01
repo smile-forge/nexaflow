@@ -11,6 +11,7 @@ using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Engine.Code;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.IO.Documents;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Code;
 
@@ -63,9 +64,9 @@ public class ColumnKeysTests
         Assert.IsTrue(engine.Copied());
 
         var copy = copies.Made.Single();
-        Assert.AreEqual("b\ne", MarkdownClipboard.PlainWords(copy).ReplaceLineEndings("\n"));
+        Assert.AreEqual("b\ne", ContentClipboard.PlainWords(copy).ReplaceLineEndings("\n"));
         Assert.IsTrue(copy.Column);
-        Assert.IsTrue(MarkdownClipboard.Payload(copy).Contains(MarkdownClipboard.ColumnFormat));
+        Assert.IsTrue(ContentClipboard.Payload(copy).Contains(ContentClipboard.ColumnFormat));
     });
 
     [TestMethod]

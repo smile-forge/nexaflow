@@ -10,8 +10,10 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Executable.Models;
 using Nexaflow.Features.Executable.Services;
 using Nexaflow.Features.Executable.ViewModels;
+using Nexaflow.IO.Documents;
 using Nexaflow.Markdown.Binding;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.Visuals.Common.Dropping;
 using Nexaflow.Visuals.Common.Layout;
 using Nexaflow.Visuals.Common.Viewing;
 
@@ -27,6 +29,9 @@ public partial class ExecutableView : UserControl
     public ExecutableView(ExecutableViewModel vm)
     {
         InitializeComponent();
+
+        // Copying this page's text: placed on the clipboard as IO.Documents writes a copy.
+        NexaTextSurface.AddCopyingHandler(this, (_, e) => e.Placed = ContentClipboard.PlaceAsync(ClipboardRouter.ClipboardFor(this), e.Copy));
         _vm         = vm;
         DataContext = vm;
 

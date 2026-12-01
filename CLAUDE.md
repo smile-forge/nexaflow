@@ -297,6 +297,9 @@ how many steps it takes far more than by how fast nfi is. Fewer, larger steps â€
   instead). Read [externals.md](docs/externals.md) before touching one; use `git -C external/<name> â€¦`.
 - Shared non-contract code goes in `Nexaflow.Visuals.*` / `Nexaflow.IO.*` / `Nexaflow.Media` / `Nexaflow.Syntax`,
   never `Features.Common`.
+- `Nexaflow.Visuals.*` renders: it never references `Nexaflow.IO.*` or a feature. What it needs read is a contract its
+  engine defines (`IContentPictures` in `Nexaflow.Markdown`), filled by the feature through IO
+  (`AssemblyBoundaryRatchetTests`, a ratchet over `rendering-reaching-io.txt` that can only shrink).
 - NEVER substitute a simpler, "equivalent", or partial approach. If the specified design seems hard, wrong, or blocked, STOP and tell me why. Do not work around it.
 - No placeholder implementations, stubs, TODO shortcuts, or hardcoded special cases unless I explicitly ask for them.
 - Extensibility and performance are requirements. A version that "works" but can't be extended as designed is a failure, not a partial success.

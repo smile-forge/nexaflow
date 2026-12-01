@@ -165,8 +165,8 @@ left of them went where it belongs: what a name means (the symbol table, which c
 how a matrix is arranged) to the reading, and how each glyph is measured to the engine's fonts, which live
 beside the typesetter under `src/Nexaflow.Markdown/Typesetting/Tex/`, free of any renderer. The typesetter
 lays what it set through `ITexLayer` — a piece placed, a glyph, a stroke, a rule — and the faces are opened
-by whoever lays it: `LatexBuilder` sets a formula with it, opens the faces through WPF
-(`src/Nexaflow.Visuals.Text/Fonts/`), and lays out what comes back.
+by whoever lays it: `LatexBuilder` sets a formula with it, opens the faces through the medium — in WPF, from where every face
+the app ships is (`src/Nexaflow.Visuals.Icons/Fonts/`, `WpfFonts`) — and lays out what comes back.
 Its F# approval suite recorded atom and box trees that no longer exist; the TeX rules it pinned are
 measured on what the builder sets, in `Nexaflow.Tests.Visuals` under `Markdown/Latex/Typesetting/`.
 

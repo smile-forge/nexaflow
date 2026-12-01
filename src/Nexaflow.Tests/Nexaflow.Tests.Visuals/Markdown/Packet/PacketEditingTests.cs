@@ -18,6 +18,7 @@ using Nexaflow.Markdown.Engine.Packet;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.IO.Documents;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Packet;
 
@@ -384,7 +385,7 @@ public class PacketEditingTests
 
             Click(ribbon, LayoutVerbs.Cut);
 
-            Assert.AreEqual("Fla", MarkdownClipboard.ReadPlainText(MarkdownEditorHarness.Clipboard!).TrimEnd(), "what was picked out is on the clipboard, as the engine copies a stretch");
+            Assert.AreEqual("Fla", ContentClipboard.Read(MarkdownEditorHarness.Clipboard!).Words.TrimEnd(), "what was picked out is on the clipboard, as the engine copies a stretch");
             StringAssert.Contains(packet.Source, "0-7: \"gs\"", $"and gone from the label: {packet.Source}");
         }));
 

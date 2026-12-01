@@ -473,7 +473,7 @@
 
         <!-- Voice mode: what a spoken reply holds that speech cannot carry — a diagram, a table, code — shown over the
              page, which stays usable beneath, until Escape or the end of the conversation puts it away. -->
-        <ItemsControl Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="90"
+        <ItemsControl x:Name="VoiceShown" Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="90"
                       ItemsSource="{Binding Voice.Shown}" Focusable="False"
                       HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="760">
             <ItemsControl.ItemTemplate>

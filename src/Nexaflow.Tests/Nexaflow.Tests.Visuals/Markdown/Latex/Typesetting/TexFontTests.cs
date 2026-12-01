@@ -1,7 +1,7 @@
 using System;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Latex;
-using Nexaflow.Visuals.Text.Fonts;
+using Nexaflow.Visuals.Icons;
 using Nexaflow.Markdown.Typesetting.Tex;
 using Nexaflow.Markdown.Typesetting.Tex.Exceptions;
 using Nexaflow.Markdown.Typesetting.Tex.Rendering.Transformations;
@@ -26,7 +26,15 @@ namespace Nexaflow.Tests.Visuals.Markdown.Latex.Typesetting;
 [CoversNode("maths-typesetting")]
 public class TexFontTests
 {
-    private static DefaultTexFont Font() => new(DefaultTexFontData.Read(WpfMathFontProvider.Instance), 1.0);
+    private static DefaultTexFont Font() => new(DefaultTexFontData.Read(new ShippedFaces()), 1.0);
+
+    /// <summary>The maths faces as TeX's own reading takes them, opened where every face the app ships is.</summary>
+    private sealed class ShippedFaces : IFontProvider
+    {
+        public IFontTypeface ReadFontFile(string fontFileName) => new Opened(WpfFonts.Instance.Glyphs(fontFileName));
+
+        private sealed record Opened(System.Windows.Media.GlyphTypeface Glyphs) : IFontTypeface;
+    }
 
     [TestMethod]
     public void ACharacterInATextStyleHasCharInfo() => UiThread.Run(() =>

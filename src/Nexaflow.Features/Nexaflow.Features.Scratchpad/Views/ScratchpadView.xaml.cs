@@ -15,6 +15,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.IO.Documents;
 
 namespace Nexaflow.Features.Scratchpad.Views;
 
@@ -32,6 +33,9 @@ public partial class ScratchpadView : System.Windows.Controls.UserControl, IKeyb
     public ScratchpadView(ScratchpadViewModel vm)
     {
         InitializeComponent();
+
+        // Copying this page's text: placed on the clipboard as IO.Documents writes a copy.
+        NexaTextSurface.AddCopyingHandler(this, (_, e) => e.Placed = ContentClipboard.PlaceAsync(ClipboardRouter.ClipboardFor(this), e.Copy));
         DataContext = vm;
 
         // The board's extent is wherever the notes happen to be — it has no size of its own, and its
@@ -169,7 +173,7 @@ public partial class ScratchpadView : System.Windows.Controls.UserControl, IKeyb
             return;
         }
 
-        var content = MarkdownClipboard.ReadBestMarkdown(payload);
+        var content = ContentClipboard.Read(payload).Markdown;
         if (!string.IsNullOrEmpty(content))
             Vm.AddNoteWithContent(content, canvasPt);
     }

@@ -1,4 +1,3 @@
-using System.IO;
 using System.Windows.Media;
 using Nexaflow.Icons;
 
@@ -10,21 +9,14 @@ namespace Nexaflow.Visuals.Icons;
 /// </summary>
 public static class IconFonts
 {
-    private static readonly Lazy<FontFamily> Font = new(LoadFluentFont);
+    /// <summary>The file the Fluent face ships as, among the app's faces (<see cref="WpfFonts"/>).</summary>
+    private const string FluentFile = "FluentSystemIcons-Resizable.ttf";
 
-    /// <summary>The bundled Fluent font, read from the <c>IconFonts</c> folder beside this assembly. Both faces share
-    /// it; regular and filled are separate glyphs within it.</summary>
-    public static FontFamily FluentFont => Font.Value;
+    /// <summary>The bundled Fluent font, opened where every face the app ships is. Both faces share it; regular and filled are
+    /// separate glyphs within it.</summary>
+    public static FontFamily FluentFont => WpfFonts.Instance.Family(FluentFile);
 
     /// <summary>The font an icon draws with — null for an emoji, which takes the surrounding text's font and its
     /// fallback, as ribbon icons always have.</summary>
-    public static FontFamily? FontFor(IconRef icon) => icon.IsFluent ? Font.Value : null;
-
-    private static FontFamily LoadFluentFont()
-    {
-        // Base URI must be the folder (trailing slash); "./#Family" selects the family by name — as Smufl loads Bravura.
-        var dir = Path.Combine(Path.GetDirectoryName(typeof(IconFonts).Assembly.Location) ?? AppContext.BaseDirectory,
-            "IconFonts") + Path.DirectorySeparatorChar;
-        return new FontFamily(new Uri(dir), "./#" + FluentGlyphs.Family);
-    }
+    public static FontFamily? FontFor(IconRef icon) => icon.IsFluent ? FluentFont : null;
 }

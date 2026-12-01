@@ -71,7 +71,7 @@ stands for — in `MarkdownBuilderTests` and `MarkdownParityTests`.
 | Strong (`**` / `__`) | ✅ | ✅ | Bold piece. |
 | Inline links | ✅ | ✅ | `MarkdownLinkTests`. A `#anchor` is the document's to answer; anything else goes to the host. A relative link that is not an anchor says nowhere and is inert. |
 | Reference links | ✅ | ✅ | `MarkdownParityTests`. The definition may be anywhere in the document — in a list, a quote, after the words — and is not drawn. |
-| Images `![]()` | ⚠️ | ✅ | `MarkdownImageTests`. **Local files only** (the host's resolver, then absolute, `file:`, or relative to the doc's base dir). Remote `http(s)`/`data:` images are never fetched — alt text is shown instead. A size after a bar at the end of the words, Obsidian's way (`![alt\|300](…)`, `![alt\|300x200](…)`), is the size drawn — a width alone keeps the picture's proportions; without one a picture is fitted down to 600 and never up (`MarkdownPictureSize`). |
+| Images `![]()` | ⚠️ | ✅ | `MarkdownImageTests`. **Files only**, read by the page showing the document (`IContentPictures`): relative to the document, a rooted path or a `file:` URL, through the file system — on this disk, in an archive or on a location (`DocumentPictures`); help reads its own out of the language pack. Remote `http(s)`/`data:` images are never fetched — alt text is shown instead. A size after a bar at the end of the words, Obsidian's way (`![alt\|300](…)`, `![alt\|300x200](…)`), is the size drawn — a width alone keeps the picture's proportions; without one a picture is fitted down to 600 and never up (`MarkdownPictureSize`). |
 | Autolinks `<https://…>` | ✅ | ✅ | A link to itself, the brackets not drawn. |
 | Hard line breaks | ✅ | ✅ | Two trailing spaces / backslash, told apart by the reader (`MarkdownRoles.Hard`). |
 | Soft line breaks | ✅ | ✅ | Drawn as a space. |
@@ -2393,7 +2393,7 @@ limitation nothing tracks is indistinguishable from a limitation nobody wants fi
 | Gap | Node | Why it is still open |
 |---|---|---|
 
-| **No remote images** — local files only; remote URLs degrade to alt text | `md-remote-images` | Needs a cache, a size cap and a failure state, and would be the first thing in the renderer to touch the network — policy as much as feature. Both surfaces ask one chain (`MarkdownPictures.Found`), so it is one place to change |
+| **No remote images** — local files only; remote URLs degrade to alt text | `md-remote-images` | Needs a cache, a size cap and a failure state, and would be the first picture fetched from the network — policy as much as feature. Pages read their pictures through one reader (`DocumentPictures`), so it is one place to change |
 | **Raw HTML is not rendered** — inline HTML dropped, HTML blocks shown as source | `md-raw-html` | CommonMark passes HTML through; deciding how much of it a WPF page should honour is the real question |
 | **Emoji draw in one colour** | `emoji-and-smilies` | WPF's font fallback draws a glyph's outline, not its colour layers; colour needs COLR/CPAL glyphs drawn through DirectWrite, for every surface that sets text |
 

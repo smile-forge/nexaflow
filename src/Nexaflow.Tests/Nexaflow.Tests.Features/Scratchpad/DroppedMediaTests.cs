@@ -2,6 +2,8 @@ using System;
 using System.IO;
 using Nexaflow.Features.Scratchpad.Services;
 using Nexaflow.Interaction;
+using Nexaflow.IO.Common;
+using Nexaflow.IO.Documents;
 
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
@@ -131,7 +133,8 @@ public class DroppedMediaTests
         var address = DroppedMedia.EmbedMarkdown(name)[4..^1];
 
         Assert.IsFalse(address.Any(c => c is ' ' or '(' or ')'), address);
-        Assert.AreEqual(Path.Combine(dir, name), MarkdownPictures.Under(address, dir));
+        Assert.AreEqual(Path.Combine(dir, name), DocumentPictures.Where(address, dir));
+        CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(dir, name)), new DocumentPictures(VirtualFileSystem.Instance, dir).Named(address));
     }
 
     [TestMethod]

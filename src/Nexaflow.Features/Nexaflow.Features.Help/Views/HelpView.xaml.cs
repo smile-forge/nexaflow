@@ -8,6 +8,9 @@ using Nexaflow.Visuals.Common.Locate;
 using Nexaflow.Visuals.Common.Viewing;
 using Nexaflow.Markdown.Engine.Stages;
 using Nexaflow.Features.Common.Search;
+using Nexaflow.IO.Documents;
+using Nexaflow.Visuals.Common.Dropping;
+using Nexaflow.Visuals.Text.Surface;
 
 namespace Nexaflow.Features.Help;
 
@@ -20,11 +23,14 @@ public partial class HelpView : UserControl
     internal HelpView(HelpViewModel vm)
     {
         InitializeComponent();
+
+        // Copying this page's text: placed on the clipboard as IO.Documents writes a copy.
+        NexaTextSurface.AddCopyingHandler(this, (_, e) => e.Placed = ContentClipboard.PlaceAsync(ClipboardRouter.ClipboardFor(this), e.Copy));
         _vm = vm;
 
         // The document reads these as it renders, so they go in before the first Markdown arrives through the
         // DataContext below.
-        Doc.ImageResolver = src => vm.Pictures.Resolve(vm.Shown, src);
+        Doc.Pictures = vm.ShownPictures;
         Doc.LinkDecorator = (url, _) => LocateLink.TryParse(url, out IReadOnlyList<string> _)
             ? new LinkLook(Before: LocateLink.PinGlyph, Says: Str.Get("Help.Locate.Tooltip")) { MarkFont = LocateLink.IconFont.Source }
             : null;

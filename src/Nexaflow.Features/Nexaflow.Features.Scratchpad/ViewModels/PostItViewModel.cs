@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Scratchpad.Models;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Features.Scratchpad.ViewModels;
 
@@ -31,10 +32,13 @@ public sealed partial class PostItViewModel : ObservableObject
     [ObservableProperty] private string  _shape;
     [ObservableProperty] private DateTimeOffset? _expiresAt;
 
-    /// <summary>Transient (not persisted): the note's attachment folder, used as the base
-    /// directory for resolving relative <c>![](file.png)</c> image paths in the editor.
+    /// <summary>Transient (not persisted): the note's attachment folder, where a picture dropped on it is kept.
     /// Set by ScratchpadViewModel from the store.</summary>
     [ObservableProperty] private string? _attachmentDirectory;
+
+    /// <summary>Transient (not persisted): the pictures the note shows, read from its attachment folder.
+    /// Set by ScratchpadViewModel with the folder.</summary>
+    [ObservableProperty] private IContentPictures? _pictures;
 
     public bool IsPinned => ExpiresAt is null;
 
@@ -147,7 +151,7 @@ public sealed partial class PostItViewModel : ObservableObject
                 break;
         }
 
-        var skip = new[] { nameof(TimeRemainingText), nameof(IsPinned), nameof(RecycleBinLabel), nameof(AttachmentDirectory) };
+        var skip = new[] { nameof(TimeRemainingText), nameof(IsPinned), nameof(RecycleBinLabel), nameof(AttachmentDirectory), nameof(Pictures) };
         if (!skip.Contains(e.PropertyName))
             RequestSave?.Invoke(this);
     }

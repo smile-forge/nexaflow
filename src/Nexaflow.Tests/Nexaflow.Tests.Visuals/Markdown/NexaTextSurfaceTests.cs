@@ -4,6 +4,7 @@ using System.Windows;
 
 using System.Windows.Input;
 using Nexaflow.Interaction;
+using Nexaflow.IO.Documents;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
@@ -145,11 +146,11 @@ public class NexaTextSurfaceTests
     [TestMethod]
     public void CopyingIsSomethingTheHostIsAskedToDo() => UiThread.Run(() =>
     {
-        // A clipboard is the application's, shared with every other thing in the window. The surface says
-        // what would go on it and asks; it does not reach out and put it there.
+        // Whether text copies is the page's. The surface says what would be copied and asks; it does not reach out and put
+        // it anywhere.
         var surface = Shown(Doc);
         var asked = new List<ContentCopy>();
-        surface.Copying += (_, e) => { asked.Add(e.Copy); e.Handled = true; };
+        surface.Copying += (_, e) => { asked.Add(e.Copy); e.Placed = Task.FromResult(true); };
 
         Picked(surface);
         Assert.IsTrue(surface.Pressed(Key.C, ModifierKeys.Control), "Ctrl+C was taken");
@@ -157,6 +158,19 @@ public class NexaTextSurfaceTests
         Assert.AreEqual(1, asked.Count);
         StringAssert.Contains(asked[0].Markdown, "firefox", "with what would go on the clipboard already worked out");
         Assert.IsFalse(asked[0].Markdown.Contains("Getting Started", StringComparison.Ordinal), "the block chosen, not the document");
+    });
+
+    [TestMethod]
+    public void AndWhereNoPageAnswers_NothingIsCopied() => UiThread.Run(() =>
+    {
+        var surface = Shown(Doc);
+        var asked = 0;
+        surface.Copying += (_, _) => asked++;
+
+        Picked(surface);
+
+        Assert.IsFalse(surface.Pressed(Key.C, ModifierKeys.Control), "Ctrl+C was taken with nobody to place the copy");
+        Assert.AreEqual(1, asked, "and the page was still asked");
     });
 
     /// <summary>Picks out the whole of the diagram, which is what makes a copy of it a copy of that block.</summary>
@@ -181,7 +195,7 @@ public class NexaTextSurfaceTests
 
         Assert.IsNotNull(asked[0].Picture, "the picture the diagram draws");
         StringAssert.Contains(asked[0].Markdown, "firefox", "and the lines it is written as");
-        Assert.IsTrue(MarkdownClipboard.Payload(asked[0]).Contains(DragKinds.Image), "both of them on the clipboard");
+        Assert.IsTrue(ContentClipboard.Payload(asked[0]).Contains(DragKinds.Image), "both of them on the clipboard");
     });
 
     [TestMethod]
@@ -220,7 +234,7 @@ public class NexaTextSurfaceTests
 
         Assert.IsNull(asked[0].Picture);
         StringAssert.Contains(asked[0].Markdown, "var x = 1;", "the code, which is the best copy of code there is");
-        Assert.IsFalse(MarkdownClipboard.Payload(asked[0]).Contains(DragKinds.Image));
+        Assert.IsFalse(ContentClipboard.Payload(asked[0]).Contains(DragKinds.Image));
     });
 
     [TestMethod]

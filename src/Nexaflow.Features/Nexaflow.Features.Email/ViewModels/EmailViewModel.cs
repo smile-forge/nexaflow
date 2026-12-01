@@ -18,6 +18,7 @@ using Nexaflow.Localization;
 using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.IO.Documents;
 
 namespace Nexaflow.Features.Email.ViewModels;
 
@@ -74,8 +75,8 @@ internal sealed partial class EmailViewModel : ObservableObject, IPageViewModel,
     public ObservableCollection<EmailHeaderItem> AllHeaders { get; } = [];
     public ObservableCollection<EmailAttachmentItem> Attachments { get; } = [];
 
-    /// <summary>Folder the rendered view resolves inline (<c>cid:</c>) images against; null when there are none.</summary>
-    public string? MarkdownBaseDirectory { get; private set; }
+    /// <summary>The pictures the rendered body shows: its inline parts, written out beside it, read through the file system.</summary>
+    public IContentPictures? MarkdownPictures { get; private set; }
 
     public bool IsRenderedView   => BodyView == EmailBodyView.Rendered;
     public bool IsPlainTextView  => BodyView == EmailBodyView.PlainText;
@@ -126,7 +127,7 @@ internal sealed partial class EmailViewModel : ObservableObject, IPageViewModel,
             if (!string.IsNullOrEmpty(doc.HtmlBody))
             {
                 RenderedMarkdown = HtmlToMarkdown.Convert(_exporter.RewriteCidToLocal(doc.HtmlBody));
-                MarkdownBaseDirectory = _exporter.InlineBaseDirectory;
+                MarkdownPictures = new DocumentPictures(_vfs, _exporter.InlineBaseDirectory);
                 BodyView = EmailBodyView.Rendered;
             }
             else if (!string.IsNullOrEmpty(doc.RtfBody))

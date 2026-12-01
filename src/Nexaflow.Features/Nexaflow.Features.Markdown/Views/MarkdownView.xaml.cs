@@ -1,11 +1,13 @@
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.Search;
 using Nexaflow.Features.Markdown.ViewModels;
+using Nexaflow.IO.Documents;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Prose;
+using Nexaflow.Visuals.Common.Dropping;
 using Nexaflow.Visuals.Common.Viewing;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Editor;
@@ -34,11 +36,15 @@ public partial class MarkdownView : UserControl
     public MarkdownView(MarkdownViewModel viewModel)
     {
         InitializeComponent();
+
+        // Copying and pasting in this page's text, as IO.Documents writes a copy and reads a paste.
+        NexaTextSurface.AddCopyingHandler(this, (_, e) => e.Placed = ContentClipboard.PlaceAsync(ClipboardRouter.ClipboardFor(this), e.Copy));
+        NexaTextSurface.AddPastingHandler(this, (_, e) => e.Pasted = ContentClipboard.ReadAsync(ClipboardRouter.ClipboardFor(this)));
         ViewModel   = viewModel;
         DataContext = viewModel;
 
-        // Resolve relative ![](img.png) images against the document's folder — the file's own, or where a package is unpacked.
-        Editor.BaseDirectory = viewModel.DocumentFolder;
+        // The pictures are read beside the document — the file's own folder, or where a package is unpacked.
+        Editor.Pictures = viewModel.Pictures;
 
         // A link out of the document is the shell's to route, the same as one pressed on a post-it or in a code
         // comment. Unhandled leaves it to open the way any other link does.
@@ -189,9 +195,9 @@ public partial class MarkdownView : UserControl
         }
 
         // Saved as a file somewhere else: its pictures are read beside that one now.
-        if (e.PropertyName == nameof(MarkdownViewModel.DocumentFolder))
+        if (e.PropertyName == nameof(MarkdownViewModel.Pictures))
         {
-            Editor.BaseDirectory = ViewModel.DocumentFolder;
+            Editor.Pictures = ViewModel.Pictures;
             return;
         }
         if (e.PropertyName != nameof(MarkdownViewModel.ViewMode)) return;

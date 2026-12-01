@@ -1,0 +1,118 @@
+{
+  "branch": "claude/visuals-without-io",
+  "nodes": {
+    "md-image-resolver": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/SurfacePictures.cs",
+          "class": "SurfacePictures"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Stages/WithImages.cs",
+          "class": "WithImages"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.cs",
+          "class": "NexaTextSurface",
+          "method": "Pictures"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/IContentPictures.cs",
+          "class": "IContentPictures"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Documents/DocumentPictures.cs",
+          "class": "DocumentPictures"
+        }
+      ]
+    },
+    "score-renderer": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Languages/Languages.cs",
+          "class": "Shipped"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Scores/MusicBuilder.cs",
+          "class": "MusicBuilder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Icons/WpfFonts.cs",
+          "class": "WpfFonts"
+        }
+      ]
+    },
+    "markdown-copy": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Clipboard.cs",
+          "class": "ContentEngine",
+          "method": "CopyOf"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Markdown/NexaTextSurface.History.cs",
+          "class": "NexaTextSurface",
+          "method": "CopySelection"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Documents/ContentClipboard.cs",
+          "class": "ContentClipboard",
+          "method": "Payload"
+        }
+      ]
+    },
+    "markdown-paste": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Markdown/Prose/HtmlToMarkdown.cs",
+          "class": "HtmlToMarkdown",
+          "method": "Convert"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.IO.Documents/ContentClipboard.cs",
+          "class": "ContentClipboard",
+          "method": "ReadAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Markdown/NexaTextSurface.History.cs",
+          "class": "NexaTextSurface",
+          "method": "OnPaste"
+        },
+        {
+          "type": "node",
+          "target": "markdown-from-html"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.History.cs",
+          "class": "NexaTextSurface",
+          "method": "WriteWhenPastedAsync"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 4,
+  "touched_nodes": [
+    "markdown-copy",
+    "markdown-paste",
+    "md-image-resolver",
+    "score-renderer"
+  ]
+}

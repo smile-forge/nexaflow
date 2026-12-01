@@ -2,7 +2,10 @@
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Json.Models;
 using Nexaflow.Features.Json.ViewModels;
+using Nexaflow.IO.Documents;
+using Nexaflow.Visuals.Common.Dropping;
 using Nexaflow.Visuals.Common.Viewing;
+using Nexaflow.Visuals.Text.Surface;
 using System.Data;
 using System.Windows;
 using System.Windows.Controls;
@@ -24,6 +27,10 @@ public partial class JsonView : UserControl
     internal JsonView(JsonViewModel vm)
     {
         InitializeComponent();
+
+        // Copying and pasting in this page's text, as IO.Documents writes a copy and reads a paste.
+        NexaTextSurface.AddCopyingHandler(this, (_, e) => e.Placed = ContentClipboard.PlaceAsync(ClipboardRouter.ClipboardFor(this), e.Copy));
+        NexaTextSurface.AddPastingHandler(this, (_, e) => e.Pasted = ContentClipboard.ReadAsync(ClipboardRouter.ClipboardFor(this)));
         _vm         = vm;
         DataContext = vm;
 

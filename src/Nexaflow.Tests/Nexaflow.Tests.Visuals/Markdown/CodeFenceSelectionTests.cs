@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Input;
 
 using System.Windows.Threading;
+using Nexaflow.IO.Documents;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Editing;
@@ -51,7 +52,7 @@ public class CodeFenceSelectionTests
         Sweep(surface, Before(surface, "x = 1"), After(surface, "2;"));
         surface.Pressed(Key.C, ModifierKeys.Control);
 
-        Assert.AreEqual(Dragged, MarkdownClipboard.PlainWords(asked.Single()).ReplaceLineEndings("\n"), "the code picked out, and no fence round it");
+        Assert.AreEqual(Dragged, ContentClipboard.PlainWords(asked.Single()).ReplaceLineEndings("\n"), "the code picked out, and no fence round it");
     });
 
     [TestMethod]
@@ -64,7 +65,7 @@ public class CodeFenceSelectionTests
         surface.Pressed(Key.C, ModifierKeys.Control);
 
         Assert.AreEqual(Dragged, surface.Current.SelectedText, "a reader who may not write may still pick code out");
-        Assert.AreEqual(Dragged, MarkdownClipboard.PlainWords(asked.Single()).ReplaceLineEndings("\n"), "and copy it");
+        Assert.AreEqual(Dragged, ContentClipboard.PlainWords(asked.Single()).ReplaceLineEndings("\n"), "and copy it");
     });
 
     /// <summary>A press, a move half way and a move the rest of the way, and letting go — as a hand drags.</summary>

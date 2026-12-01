@@ -157,7 +157,7 @@
                                      Margin="8,6"
                                      Palette="{x:Static paint:WpfStyles.Light}"
                                      Placeholder="Type to add a note…"
-                                     BaseDirectory="{Binding AttachmentDirectory}"
+                                     Pictures="{Binding Pictures}"
                                      Document="{Binding Document}"/>
 
             <!-- Bottom grip -->

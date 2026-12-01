@@ -9,14 +9,7 @@
     <FileVersion>1.0.0.0</FileVersion>
   </PropertyGroup>
 
-  <ItemGroup>
-    <!-- Every face drawn here lives in Fonts\, with its licence.
-         Bravura (SMuFL music font, SIL OFL 1.1) — the native score engraver draws its glyphs. Bundled as an asset (not a
-         submodule: it's a font, not ProjectReference'd source) and copied beside the assembly as Fonts\ so SmuflOutlines
-         can load it from disk (works headless + in-app). Flows transitively into the host app's output. -->
-    <None Include="Fonts\Bravura.otf" Link="Fonts\Bravura.otf" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="Fonts\Bravura-OFL.txt" Link="Fonts\Bravura-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
+
 
   <ItemGroup>
     <!-- The engraver's internals (stem and beam rules, staff geometry) are asserted directly by the tests —
@@ -32,8 +25,7 @@
 
   <ItemGroup>
 
-    <ProjectReference Include="..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
-        <ProjectReference Include="..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
+
     <!-- The formal syntax tree every rendered language is read into, and the pipeline of stages that
          re-read it without changing what it prints as. ISourcePart lives here too: the seam asks a part
          where it sits, and that question has nothing to do with WPF. See docs/markdown-ast.md. -->
@@ -44,14 +36,6 @@
 
     </ItemGroup>
 
-    <ItemGroup>
-      <!-- The faces TeX's maths is drawn in, from XAML-Math (MIT; see Core's ThirdPartyNotices). The typesetter and what it
-           knows of them — their metrics and the glue between classes — are Nexaflow.Markdown's (Typesetting); the faces are
-           WPF resources under Fonts\, the path the WPF font provider opens them from. -->
 
-
-      <Resource Include="Fonts\*.ttf" />
-      <None Include="Fonts\LICENSES.md" />
-    </ItemGroup>
 
 </Project>

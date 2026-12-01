@@ -936,7 +936,7 @@ language implied, and `$x$` is that shape small, framed by words instead of by l
 | Stage | What it works out |
 |---|---|
 | `WithOutline` | every heading promoted into the outline: its rank, what its words call it GitHub's way, and what it says — the outline numbering the names and answering the sections (`ContentOutline`) |
-| `WithImages` | the picture an `![alt](where)` names, where this showing can find one (`MarkdownPictures`) |
+| `WithImages` | the picture an `![alt](where)` names, where this showing can find one: the bytes its page reads (`IContentPictures`), decoded by the surface |
 | `WithLinks` | how this showing wants each link to look |
 | `WithUnchanged` | which blocks read exactly as they did last time |
 | `ShowBlocksAsWritten` | the block somebody is changing the markup of, as the characters it is written with |

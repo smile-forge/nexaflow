@@ -5,6 +5,8 @@ using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Scratchpad.ClientTools;
 using Nexaflow.Features.Scratchpad.Models;
 using Nexaflow.Features.Scratchpad.Services;
+using Nexaflow.IO.Common;
+using Nexaflow.IO.Documents;
 using Nexaflow.Localization;
 using System.Collections.ObjectModel;
 using System.IO;
@@ -17,6 +19,9 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable,
     private readonly PostItStore      _store;
     private readonly ScratchpadConfig _config;
     private readonly IShellServices   _shellServices;
+    /// <summary>The file system a note's pictures are read through.</summary>
+    private readonly IVirtualFileSystem _files;
+
     private readonly IUiTimer         _expiryTimer;
     private readonly Random           _rng = Random.Shared;
 
@@ -31,16 +36,17 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable,
     [ObservableProperty] private double _offsetY  = 0;
     [ObservableProperty] private string _statusText = string.Empty;
 
-    public ScratchpadViewModel(ScratchpadConfig config, IShellServices shellServices)
-        : this(config, new PostItStore(), shellServices)
+    public ScratchpadViewModel(ScratchpadConfig config, IShellServices shellServices, IVirtualFileSystem files)
+        : this(config, new PostItStore(), shellServices, files)
     {
     }
 
-    public ScratchpadViewModel(ScratchpadConfig config, PostItStore store, IShellServices shellServices)
+    public ScratchpadViewModel(ScratchpadConfig config, PostItStore store, IShellServices shellServices, IVirtualFileSystem files)
     {
         _config        = config;
         _shellServices = shellServices;
         _store         = store;
+        _files         = files;
 
         LoadNotes();
         PurgeRecycleBinOnStartup();
@@ -66,11 +72,15 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable,
             GetNoteLifetime     = () => _config.GetNoteLifetime(),
             OpenUrl             = HandleLink,
             AttachmentDirectory = _store.AttachmentDir(note.Id),
+            Pictures            = PicturesOf(note.Id),
             RequestUrlPreview   = (url, onReady) => QueueUrlPreview(note.Id, url, onReady),
         };
         Notes.Add(vm);
         return vm;
     }
+
+    /// <summary>The pictures a note shows: those kept in its attachment folder.</summary>
+    private DocumentPictures PicturesOf(Guid note) => new(_files, _store.AttachmentDir(note));
 
     /// <summary>Routes a clicked link (file path or http(s) URL) to the shell's object dispatch;
     /// the file-system / web feature claims it. Returns false when unclaimed so the markdown
@@ -274,6 +284,7 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable,
         vm.GetNoteLifetime  = () => _config.GetNoteLifetime();
         vm.OpenUrl          = HandleLink;
         vm.AttachmentDirectory = _store.AttachmentDir(vm.Note.Id);
+        vm.Pictures            = PicturesOf(vm.Note.Id);
         vm.RequestUrlPreview   = (url, onReady) => QueueUrlPreview(vm.Note.Id, url, onReady);
         Notes.Add(vm);
         UpdateStatus();
