@@ -18,6 +18,9 @@ public static class RibbonMarks
     /// <summary>The face the renderer's own marks are drawn in — Segoe MDL2 Assets, which every Windows the app runs on carries.</summary>
     public const string IconFont = "Segoe MDL2 Assets";
 
+    /// <summary>The face a sign is drawn in where no icon says it — Segoe UI Symbol, which every Windows the app runs on carries: arrows, signs, the sharp and the flat.</summary>
+    public const string SymbolFont = "Segoe UI Symbol";
+
     /// <summary>How wide and high a mark is: the box a ribbon button gives a picture.</summary>
     private const double Side = 16;
 
@@ -65,6 +68,12 @@ public static class RibbonMarks
     public static LayoutShape? Drawn(ILayoutMedium medium, LayoutStyle style, IconRef icon) =>
         icon.IsFluent && FluentGlyphs.Of(icon) is { Length: > 0 } glyph ? Outlined(medium, style.IconFace, glyph) : null;
 
+    /// <summary>
+    /// <paramref name="sign"/> — one character: an arrow, a plus, a sharp — as a shape in a button's box, in <see cref="SymbolFont"/>, or null
+    /// where that face draws nothing for it: how a language draws a control as the sign its readers already know it by.
+    /// </summary>
+    public static LayoutShape? Symbol(ILayoutMedium medium, string sign) => Outlined(medium, Kept(medium).SymbolFace, sign);
+
     /// <summary>A glyph's outline, centred in a button's box — or null where it draws nothing. Each is made once for a medium.</summary>
     private static LayoutShape? Outlined(ILayoutMedium medium, LayoutFace face, string glyph) =>
         Kept(medium).Outlines.GetOrAdd((face, glyph), static (key, medium) =>
@@ -80,6 +89,8 @@ public static class RibbonMarks
     private sealed class Marks(ILayoutMedium medium)
     {
         public LayoutFace MarkFace { get; } = medium.Face(IconFont);
+
+        public LayoutFace SymbolFace { get; } = medium.Face(SymbolFont);
 
         public ConcurrentDictionary<(LayoutFace Face, string Glyph), LayoutShape?> Outlines { get; } = new();
     }

@@ -1,5 +1,6 @@
 using Nexaflow.Core.ViewModels;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.Help;
 
 namespace Nexaflow.Core.Help;
 
@@ -17,7 +18,7 @@ namespace Nexaflow.Core.Help;
 /// view model. Tests supply their own rather than realising a view.</param>
 internal sealed class HelpPaneController(IHelpPaneHost host, Func<Page, bool>? isPinned = null)
 {
-    private static string HelpKind => HelpPageRegistration.StaticPageKind;
+    private static string HelpKind => IHelpPageModel.PageKind;
 
     public void Toggle()
     {
@@ -90,7 +91,7 @@ internal sealed class HelpPaneController(IHelpPaneHost host, Func<Page, bool>? i
 
     private bool IsPinned(Page help) => (isPinned ?? PinnedByReader)(help);
 
-    private static bool PinnedByReader(Page help) => help.ViewModel is HelpViewModel { IsPinned: true };
+    private static bool PinnedByReader(Page help) => help.ViewModel is IHelpPageModel { IsPinned: true };
 
     private static Dictionary<string, string> ParamsFor(Page? subject)
         => subject?.PageKind is { Length: > 0 } kind ? new() { ["topic"] = kind } : [];

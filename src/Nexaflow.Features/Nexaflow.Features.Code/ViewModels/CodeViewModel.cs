@@ -4,39 +4,31 @@ using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.IO.Common;
 using Nexaflow.Syntax;
-using Nexaflow.Visuals.Text.Editor;
 
 
 namespace Nexaflow.Features.Code.ViewModels;
 
 /// <summary>
-/// "As Code" view-model: the shared <see cref="FileTextEditorViewModel"/> (full-file editing, save, highlighting)
+/// "As Code" view-model: the file written in (full-file editing, save, highlighting — <c>CodeViewModel.File.cs</c>)
 /// plus a markdown <b>code-intelligence panel</b> built from the file's structure — dependency links and a
 /// clickable class diagram whose members jump to their definition line.
 ///
 /// Structure is extracted on the live document (so it tracks edits) by <see cref="CodeStructureExtractor"/>.
 /// Member links carry an AST path; <see cref="NavigateToAst"/> resolves it against the current text and puts the
-/// caret on that line (<see cref="FileTextEditorViewModel.MoveCaretToLine"/>).
+/// caret on that line (<see cref="MoveCaretToLine"/>).
 /// </summary>
-public sealed partial class CodeViewModel : FileTextEditorViewModel
+public sealed partial class CodeViewModel
 {
     private readonly CodeStructureExtractor _extractor = new();
     private string? _pendingAst;
 
-    public CodeViewModel(string filePath, IShellServices shell, IVirtualFileSystem vfs, long maxEditableBytes, string? initialAst = null)
-        : base(filePath, shell, vfs, maxEditableBytes)
-    {
-        _pendingAst = initialAst;
-        GrammarId = TreeSitterLanguages.ForEdit(FileName);
-    }
-
     /// <summary>The tree-sitter grammar id for this file, or null when the file has no code grammar (the panel
     /// then stays hidden).</summary>
-    public string? GrammarId { get; }
+    public string? GrammarId => _grammar;
 
     /// <summary>Names the file as code, so the agent's search tool reads "searches the open code file
-    /// 'Foo.cs'" rather than the base editor's generic phrasing. The search itself is the base class's.</summary>
-    public override string SearchTargetDescription =>
+    /// 'Foo.cs'" </summary>
+    public string SearchTargetDescription =>
         string.IsNullOrEmpty(FileName) ? "the open code file" : $"the open code file '{FileName}'";
 
     [ObservableProperty] private string _intelligenceMarkdown = string.Empty;
@@ -99,6 +91,6 @@ public sealed partial class CodeViewModel : FileTextEditorViewModel
     {
         var p = new Dictionary<string, string> { ["path"] = path };
         if (!string.IsNullOrEmpty(astPath)) p["ast"] = astPath;
-        Shell.OpenTab("Code", p);
+        _shell.OpenTab("Code", p);
     }
 }

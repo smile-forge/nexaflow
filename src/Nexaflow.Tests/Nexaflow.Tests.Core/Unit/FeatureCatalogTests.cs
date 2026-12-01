@@ -3,7 +3,7 @@ using System.Linq;
 using System.Reflection;
 using Nexaflow.Core;
 using Nexaflow.Core.Controls;
-using Nexaflow.Core.Help;
+
 using Nexaflow.Core.Services;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.Viewlets;
@@ -70,11 +70,10 @@ public class FeatureCatalogTests
         var activated = new List<Assembly>();
         catalog.Initialize((assembly, _) => activated.Add(assembly));
 
-        Assert.IsTrue(catalog.HasPageKind(HelpPageRegistration.StaticPageKind), "the app's own page kinds are indexed");
         Assert.AreEqual(typeof(AiPersonaControl), catalog.ViewTypeFor(typeof(AiPersonaConfig)),
             "the app's views of the session's configs are indexed");
         CollectionAssert.IsSubsetOf(
-            new[] { typeof(HelpPageRegistration).Assembly, typeof(ShellConfig).Assembly, typeof(AIService).Assembly }, activated,
+            new[] { typeof(AiPersonaControl).Assembly, typeof(ShellConfig).Assembly, typeof(AIService).Assembly }, activated,
             "the app, the session and the assistant are activated as the catalogue starts");
     }
 

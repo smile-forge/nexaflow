@@ -6,6 +6,7 @@ using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Music.Abc;
 using Nexaflow.Markdown.Engine.Editing;
+using Nexaflow.Localization;
 
 namespace Nexaflow.Markdown.Engine.Music.Abc;
 
@@ -16,7 +17,8 @@ namespace Nexaflow.Markdown.Engine.Music.Abc;
 /// <para>
 /// A letter from A to G in the staff writes that note, taking the octave and the length of the note before it; <c>_</c>
 /// and <c>#</c> flatten and sharpen that note; <c>+</c> and <c>-</c> make it longer and shorter; Page Up and Page Down
-/// move it an octave; and Space puts a pause of a whole note in.
+/// move it an octave; and Space puts a pause of a whole note in. A right-click over the staff offers the same gestures on a ribbon,
+/// named and drawn as their signs, for a reader who does not know the keys.
 /// </para>
 /// <para>
 /// Only in the staff. A title and the words under a staff are text, and the engine writes into those itself — this says
@@ -56,6 +58,31 @@ internal sealed class AbcEdits : IContentLanguage, IOnEdit
     };
 
     /// <summary>
+    /// The ribbon a right-click over the staff opens: what the keys reach — an octave up or down, longer or shorter, sharpened or
+    /// flattened — named, and drawn as the signs a musician knows them by. Each is made of the note the caret stands after, which is where
+    /// the right-click put it. Nothing over a title or the words under the staff, which are text, or where nobody may write.
+    /// </summary>
+    public IReadOnlyList<MiniRibbonControl> Ribbon(ContentAsk ask)
+    {
+        if (ask.IsReadOnly || InWords(ask.Part)) return [];
+
+        var medium = ask.Medium;
+
+        return
+        [
+            Pressed("abc.octaveUp", "Markdown.Abc.OctaveUp", "↑", edit => Moved(edit, by: 1)) with { Caption = "♪" },
+            Pressed("abc.octaveDown", "Markdown.Abc.OctaveDown", "↓", edit => Moved(edit, by: -1)) with { Caption = "♪" },
+            Pressed("abc.longer", "Markdown.Abc.Longer", "+", edit => Stretched(edit, by: 1)),
+            Pressed("abc.shorter", "Markdown.Abc.Shorter", "−", edit => Stretched(edit, by: -1)),
+            Pressed("abc.sharpen", "Markdown.Abc.Sharpen", "♯", edit => Altered(edit, by: 1)),
+            Pressed("abc.flatten", "Markdown.Abc.Flatten", "♭", edit => Altered(edit, by: -1)),
+        ];
+
+        MiniRibbonButton Pressed(string id, string name, string sign, Func<ContentEdit, ContentChange?> made) =>
+            new(id, Str.Get(name), made) { Shape = RibbonMarks.Symbol(medium, sign) };
+    }
+
+    /// <summary>
     /// Whether the caret is in text rather than in the staff — a field's value, a title among them, or a line of lyrics.
     ///
     /// <para>
@@ -64,8 +91,11 @@ internal sealed class AbcEdits : IContentLanguage, IOnEdit
     /// of words as a run of words.
     /// </para>
     /// </summary>
-    private static bool Worded(ContentEdit edit) =>
-        edit.Part is { } part
+    private static bool Worded(ContentEdit edit) => InWords(edit.Part);
+
+    /// <summary>Whether <paramref name="part"/> is text rather than the staff: a field's value, a title among them, or a line of lyrics.</summary>
+    private static bool InWords(ContentPart? part) =>
+        part is not null
         && (part.Kind is AbcKinds.Field or AbcKinds.LyricLine
             || part.Ancestors().Any(up => up.Kind is AbcKinds.Field or AbcKinds.LyricLine));
 

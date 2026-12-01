@@ -1,0 +1,10 @@
+{
+  "Help.Tab.TitleFormat": "Help: {0}",
+  "Help.Search.Placeholder": "Search help",
+  "Help.OtherPages.Header": "In other help pages",
+  "Help.Index.Button": "All help pages",
+  "Help.Locate.Tooltip": "Show me where this is",
+  "Help.Locate.NotFound": "That isn't on screen just now — open the page it belongs to beside help, and try again.",
+  "Help.OtherPages.Match": "1 match",
+  "Help.OtherPages.Matches": "{0} matches"
+}

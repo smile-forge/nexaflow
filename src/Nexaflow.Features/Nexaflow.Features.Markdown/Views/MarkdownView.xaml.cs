@@ -1,4 +1,5 @@
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.Search;
 using Nexaflow.Features.Markdown.ViewModels;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
@@ -55,10 +56,14 @@ public partial class MarkdownView : UserControl
 
         // Search collaboration: the rendered surface (the inline editor) owns its own highlighting; the
         // source box's match is shown by selecting it. The VM decides which is active.
-        viewModel.FindInRendered        = Editor.FindInRendered;
+        viewModel.FindInRendered        = (matcher, from) =>
+        {
+            Editor.Find(matcher.Occurrences, from);
+            return RenderedMatch.All(Editor.Found.Count, Editor.Preview);
+        };
         viewModel.RenderedFound         = () => (Editor.Found, Editor.At);
-        viewModel.StepRendered          = Editor.StepSearch;
-        viewModel.ClearRendered         = Editor.ClearSearch;
+        viewModel.StepRendered          = Editor.Step;
+        viewModel.ClearRendered         = Editor.Stop;
         viewModel.RenderedMarkPositions = Editor.SearchMarkPositions;
         viewModel.SourceMarkPositions   = SourceBox.SearchMarkPositions;
         viewModel.SourceSelectionRequested += SelectInSource;

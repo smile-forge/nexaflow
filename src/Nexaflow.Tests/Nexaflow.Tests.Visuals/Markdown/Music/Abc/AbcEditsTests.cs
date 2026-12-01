@@ -141,4 +141,30 @@ public class AbcEditsTests
         Assert.IsNull(Answered("X:1\nT:A tune\nK:G\nGA|\n", 10, EditKind.Typing, "G"), "inside T:A tune");
         Assert.IsNull(Answered("X:1\nK:G\nGA|\nw:la la\n", 18, EditKind.Typing, "+"), "inside w:la la");
     }
+
+    // ── The ribbon a right-click over the staff opens ───────────────────────
+
+    [TestMethod]
+    public void ARightClickOverTheStaffOffersWhatTheKeysReach_AndAButtonChangesTheNoteBeforeTheCaret() => Nexaflow.Tests.Fixtures.UiThread.Run(() =>
+    {
+        const string written = "```abc\n" + Tune + "```\n";
+        var shown = new ShownEngine(written, room: 900);
+
+        // Just past the A, so the right-click puts the caret after it, as a key would find it.
+        var a = written.IndexOf("GABc", StringComparison.Ordinal) + 1;
+        var glyph = shown.Laid.Root.RangeRects(a, 1).First();
+    var at = new System.Windows.Point(glyph.X + (glyph.Size.Width * 0.9), glyph.Y + (glyph.Size.Height / 2));
+
+        // As a right-click does: the caret put where the press means it, then the ribbon for what is there.
+        shown.Engine.MeantAt(at.ToLayout());
+        var ribbon = shown.Ribbon(at)!;
+
+        var buttons = ribbon.Controls.OfType<MiniRibbonButton>().Where(control => control.Id.StartsWith("abc.", StringComparison.Ordinal)).ToList();
+        CollectionAssert.AreEqual(new[] { "abc.octaveUp", "abc.octaveDown", "abc.longer", "abc.shorter", "abc.sharpen", "abc.flatten" },
+                                  buttons.Select(button => button.Id).ToArray());
+        Assert.IsTrue(buttons.All(button => button.Shape is not null), "each drawn as its sign");
+
+        ribbon.Use(buttons.Single(button => button.Id == "abc.longer").Pressed);
+        StringAssert.Contains(shown.Markdown, "GA2Bc", "the A got longer, and nothing else moved");
+    });
 }

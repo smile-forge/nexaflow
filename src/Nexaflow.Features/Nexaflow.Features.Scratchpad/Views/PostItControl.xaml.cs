@@ -189,8 +189,8 @@ public partial class PostItControl : System.Windows.Controls.UserControl, IDropT
     /// them — the same rendered-text painter the markdown viewer and the email body use.</summary>
     private void ApplySearchHighlight(PostItViewModel vm)
     {
-        if (vm.SearchMatcher is { } matcher) Editor.FindInRendered(matcher);
-        else                                 Editor.ClearSearch();
+        if (vm.SearchMatcher is { } matcher) Editor.Find(matcher.Occurrences);
+        else                                 Editor.Stop();
     }
 
     private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

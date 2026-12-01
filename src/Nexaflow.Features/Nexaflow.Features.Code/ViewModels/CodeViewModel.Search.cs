@@ -10,16 +10,13 @@ using Nexaflow.Features.Common.Search;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Search;
 
-namespace Nexaflow.Visuals.Text.Editor;
+namespace Nexaflow.Features.Code.ViewModels;
 
 /// <summary>
-/// The editor surface as a searchable page. Declaring <see cref="ISearchable"/> here rather than on
-/// <c>CodeViewModel</c> is deliberate: the plain editor and the "As Code" editor are the same buffer with a
-/// different panel beside it, so they should answer <c>?</c> identically and neither should own a private
-/// copy of the scan. The search is the shared one over the file's lines (<see cref="FileFind"/>): what it finds is marked by the editor's own
+/// The "As Code" page as a searchable page. The search is the shared one over the file's lines (<see cref="FileFind"/>): what it finds is marked by the editor's own
 /// marks (<see cref="ContentEditor.Found"/>), the match being looked at outlined, and it runs again once writing pauses.
 /// </summary>
-public partial class FileTextEditorViewModel : ISearchable
+public sealed partial class CodeViewModel : ISearchable
 {
     /// <summary>Hits handed to the agent in one call — enough to reason over without flooding its context.</summary>
     private const int SearchHitCap = 200;
@@ -55,10 +52,6 @@ public partial class FileTextEditorViewModel : ISearchable
     }
 
     // ── ISearchable ───────────────────────────────────────────────────────────
-
-    /// <summary>Overridden by a subclass that knows what kind of file it is showing (As Code says "code file").</summary>
-    public virtual string SearchTargetDescription =>
-        string.IsNullOrEmpty(FileName) ? "the file open in the editor" : $"the file '{FileName}' open in the editor";
 
     /// <summary>Mirrors the Text viewer's curve: a term or two is almost certainly a search; four is
     /// borderline. Past that <see cref="SearchScoring.LooksLikeProse"/> has already bowed out.</summary>

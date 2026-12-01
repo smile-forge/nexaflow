@@ -3,6 +3,8 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 
+using Nexaflow.Features.Common.Help;
+using Nexaflow.Features.Common.Search;
 using Nexaflow.Localization;
 
 namespace Nexaflow.Session.Help;
@@ -16,13 +18,13 @@ namespace Nexaflow.Session.Help;
 /// forgotten when the language changes. Nothing is read until Help is first opened.
 /// </para>
 /// <para>
-/// The session makes one over its language (<see cref="Services.ShellHost"/>) and hands it to the Help page's registration,
-/// by the feature injection, and to every runtime's assistant, as the tools that read it.
+/// The session makes one over its language and hands it to the features as <see cref="IHelpPages"/>, by the feature injection: the
+/// Help page shows it, and the Help feature's tools read it for every runtime's assistant.
 /// </para>
 /// </summary>
-public sealed partial class HelpLibrary
+public sealed partial class HelpLibrary : IHelpPages
 {
-    public const string IndexTopic = "index";
+    public const string IndexTopic = IHelpPages.IndexTopic;
     private const string IndexName = "Nexaflow.Core/help/index.md";
 
     private readonly LanguageManager _language;
@@ -42,6 +44,12 @@ public sealed partial class HelpLibrary
 
     [GeneratedRegex(@"^[^/]+/help/[^/]+\.md$")]
     private static partial Regex HelpPageName();
+
+    /// <summary>What help is called, in the user's language.</summary>
+    public string Title => Str.Get("Help.Tab.Title");
+
+    /// <summary>Raised when the pages are to be read again: the language changed.</summary>
+    public event Action? Changed;
 
     /// <summary>Every help page but the index, by title.</summary>
     public IReadOnlyList<HelpTopic> Topics
@@ -98,6 +106,17 @@ public sealed partial class HelpLibrary
 
     /// <summary>A page as written — without the Topics menu the pane shows it with.</summary>
     public string? Source(HelpTopic topic) => Read(topic.LogicalName);
+
+    public Task EnsureIndexedAsync() => Index.EnsureBuiltAsync();
+
+    public IReadOnlyList<HelpSearchResult> Search(TextSearchMatcher matcher, string? excludeTopic) => Index.Search(matcher, excludeTopic);
+
+    public IReadOnlyList<HelpHit> Hits(TextSearchMatcher matcher, string? currentTopic, int cap, out int total)
+        => Index.Hits(matcher, currentTopic, cap, out total);
+
+    string? IHelpPages.TopicFromLink(string? url) => TopicFromLink(url);
+
+    string? IHelpPages.AnchorFromLink(string? url) => AnchorFromLink(url);
 
     /// <summary>The heading a help link points at — <c>searching</c> in <c>help:Help#searching</c> — or null.</summary>
     public static string? AnchorFromLink(string? url)
@@ -225,6 +244,8 @@ public sealed partial class HelpLibrary
             _topics = null;
             _index  = null;
         }
+
+        Changed?.Invoke();
 
     }
 }

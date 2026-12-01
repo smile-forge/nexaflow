@@ -133,4 +133,39 @@ public class ArchitectureRulesTests
             "A location backend references IO.Common, IO.Terminal and its own packages, nothing else of Nexaflow's. " +
             $"Offenders: {string.Join(", ", offenders)}");
     }
+
+    /// <summary>
+    /// Every page a tab shows is a feature's: an <see cref="Nexaflow.Features.Common.IPageRegistration"/> anywhere but a
+    /// <c>Nexaflow.Features.*</c> assembly is a page the shell, a shared library or the session owns, which loads with it rather than when
+    /// it is used and reaches past the contracts a feature is held to. Read from every Nexaflow assembly beside the suite — the app's own
+    /// among them, so the shell cannot pass for being out of sight — and through base classes, which a search of the source would miss.
+    /// </summary>
+    [TestMethod]
+    public void Tab_registrations_live_only_in_feature_assemblies()
+    {
+        var looked = Directory.GetFiles(AppContext.BaseDirectory, "Nexaflow*.dll")
+                              .Select(path => Path.GetFileNameWithoutExtension(path))
+                              .Where(name => !name.StartsWith("Nexaflow.Features.", StringComparison.Ordinal)
+                                          && !name.StartsWith("Nexaflow.Tests.", StringComparison.Ordinal))
+                              .ToList();
+
+        CollectionAssert.Contains(looked, "Nexaflow", "the app's own assembly (Nexaflow.Core, built as Nexaflow) is beside the suite, so the rule reads the shell too");
+
+        var offenders = looked
+            .SelectMany(name => LoadableTypes(Assembly.Load(name))
+                .Where(type => type is { IsClass: true, IsAbstract: false } && typeof(Nexaflow.Features.Common.IPageRegistration).IsAssignableFrom(type))
+                .Select(type => $"{name}: {type.FullName}"))
+            .ToList();
+
+        Assert.AreEqual(0, offenders.Count,
+            "A page a tab shows is registered by a feature (Nexaflow.Features.*), never by the shell, the session or a shared library. " +
+            $"Offenders: {string.Join(", ", offenders)}");
+    }
+
+    /// <summary>The types of <paramref name="assembly"/> that load, where one names something this suite does not carry.</summary>
+    private static IEnumerable<Type> LoadableTypes(Assembly assembly)
+    {
+        try { return assembly.GetTypes(); }
+        catch (ReflectionTypeLoadException partly) { return partly.Types.OfType<Type>(); }
+    }
 }

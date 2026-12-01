@@ -1,13 +1,14 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Features.Common.Help;
 using Nexaflow.Features.Common.Search;
 using Nexaflow.Search;
 
-namespace Nexaflow.Session.Help;
+namespace Nexaflow.Features.Help;
 
 /// <summary>
-/// The help corpus as tools, offered on every page rather than by a feature.
+/// The help corpus as tools, offered on every page (<see cref="IStandingClientTools"/>) rather than by the Help page alone.
 ///
 /// A model that was not trained on Nexaflow cannot guess that a fenced <c>smiles</c> block draws a molecule, and
 /// it will not search for a word it has never read — so the ladder here has three rungs on purpose: what pages
@@ -17,8 +18,8 @@ namespace Nexaflow.Session.Help;
 /// The pages are the ones F1 shows, read from the same language pack, so an answer given here and an answer read
 /// on screen cannot disagree — and neither can go stale while the help is kept current.
 /// </summary>
-/// <param name="library">The help to read. Injected so a test can hand it a pack of its own.</param>
-internal sealed class HelpClientTools(HelpLibrary library)
+/// <param name="pages">The help to read, which the session hands over by the feature injection.</param>
+internal sealed class HelpClientTools(IHelpPages pages) : IStandingClientTools
 {
     /// <summary>Pages listed for one search. Enough to choose from, short enough not to crowd the turn.</summary>
     private const int MaxResults = 15;
@@ -66,7 +67,7 @@ internal sealed class HelpClientTools(HelpLibrary library)
 
     private Task<ToolResult> ListAsync(JsonObject args, CancellationToken ct)
     {
-        var topics = library.Topics;
+        var topics = pages.Topics;
         if (topics.Count == 0)
             return Task.FromResult(ToolResult.Error("No help available", "This build ships no help pages."));
 
@@ -85,10 +86,10 @@ internal sealed class HelpClientTools(HelpLibrary library)
         if (!TextSearchMatcher.TryCreate(SearchSyntax.ParseRequest(query), out var matcher, out var error))
             return ToolResult.Error("Bad query", error);
 
-        await library.Index.EnsureBuiltAsync();
+        await pages.EnsureIndexedAsync();
         ct.ThrowIfCancellationRequested();
 
-        var results = library.Index.Search(matcher, excludeTopic: null);
+        var results = pages.Search(matcher, excludeTopic: null);
         if (results.Count == 0)
             return ToolResult.Ok(
                 $"No help mentions '{query}'",
@@ -103,7 +104,7 @@ internal sealed class HelpClientTools(HelpLibrary library)
         foreach (var result in shown)
             sb.Append("id=").Append(result.Topic.Topic)
               .Append(" | ").Append(result.Topic.Title)
-              .Append(" | ").Append(result.CountLabel)
+              .Append(" | ").Append(HelpMatchCount.Said(result.MatchCount))
               .Append(" | ").Append(result.Preview)
               .Append('\n');
 
@@ -116,12 +117,12 @@ internal sealed class HelpClientTools(HelpLibrary library)
         if (string.IsNullOrWhiteSpace(wanted))
             return Task.FromResult(ToolResult.Error("No topic given", "The 'topic' argument is required."));
 
-        if (library.Find(wanted) is not { } topic)
+        if (pages.Find(wanted) is not { } topic)
             return Task.FromResult(ToolResult.Error(
                 $"No help page '{wanted}'",
                 $"There is no help page with id '{wanted}'. Call list_help_topics for the ids that exist."));
 
-        var markdown = library.Load(topic.Topic).Markdown;
+        var markdown = pages.Load(topic.Topic).Markdown;
         if (markdown.Length > MaxPageChars)
             markdown = markdown[..MaxPageChars] + "\n\n[…the rest of this page was not read]";
 

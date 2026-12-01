@@ -45,7 +45,7 @@ public class RenderedMarkdownSearchTests
     {
         // "fig*" is a word starting "fig": the heading's "figures" and the body's "fig" — but NOT the
         // "fig" buried inside "config" or "prefigure".
-        var matches = editor.FindInRendered(Matcher("fig*"));
+        var matches = Found(editor, Matcher("fig*"));
 
         Assert.AreEqual(2, matches.Count, "figures + fig, not config/prefigure");
         Assert.IsTrue(matches.All(m => m.Preview.Length > 0));
@@ -55,7 +55,7 @@ public class RenderedMarkdownSearchTests
     public void LiteralWord_DoesNotMatchInsideALongerWord() => InEditor(editor =>
     {
         // "fig" as a bare literal is the whole word only — "figure"/"config"/"prefigure" are not it.
-        var matches = editor.FindInRendered(Matcher("fig"));
+        var matches = Found(editor, Matcher("fig"));
         Assert.AreEqual(1, matches.Count, "only the standalone 'fig'");
     });
 
@@ -63,7 +63,7 @@ public class RenderedMarkdownSearchTests
     public void Substring_MatchesInsideWords_WhenAskedFor() => InEditor(editor =>
     {
         // "*fig*" is the substring escape hatch: figure, fig, config, prefigure — every word containing it.
-        var matches = editor.FindInRendered(Matcher("*fig*"));
+        var matches = Found(editor, Matcher("*fig*"));
         Assert.AreEqual(4, matches.Count);
     });
 
@@ -79,7 +79,7 @@ public class RenderedMarkdownSearchTests
             {
                 Assert.AreEqual(0d, MarkdownEditorHarness.Scrolled(editor).Offset, "starts at the top");
 
-                var matches = editor.FindInRendered(Matcher("zebra"));
+                var matches = Found(editor, Matcher("zebra"));
                 editor.UpdateLayout();
 
                 var scrolled = MarkdownEditorHarness.Scrolled(editor);
@@ -101,7 +101,7 @@ public class RenderedMarkdownSearchTests
 
             MarkdownEditorHarness.Run(tall, editor =>
             {
-                var matches = editor.FindInRendered(Matcher("zebra"));
+                var matches = Found(editor, Matcher("zebra"));
 
                 // Laying to it is the engine's, a stretch at a time between frames; it arrives once that is done.
                 for (var turn = 0; turn < 100 && editor.ShownFrom < zebra / 2; turn++)
@@ -123,10 +123,17 @@ public class RenderedMarkdownSearchTests
         {
             var before = MarkdownEditorHarness.Showing(editor);
 
-            editor.FindInRendered(Matcher("fig*"));
-            editor.ClearSearch();
+            Found(editor, Matcher("fig*"));
+            editor.Stop();
 
             Assert.AreEqual(before, MarkdownEditorHarness.Showing(editor),
                 "clearing the search leaves the rendered text unchanged");
         }));
+
+    /// <summary>What a page's search does with the surface: hands it the occurrences its query matches, and lists what it found.</summary>
+    private static IReadOnlyList<RenderedMatch> Found(NexaTextSurface editor, TextSearchMatcher matcher)
+    {
+        editor.Find(matcher.Occurrences);
+        return RenderedMatch.All(editor.Found.Count, editor.Preview);
+    }
 }

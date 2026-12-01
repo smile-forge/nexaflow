@@ -49,6 +49,8 @@
     <ProjectReference Include="..\Nexaflow.Tests.Features\Nexaflow.Tests.Features.csproj" />
         <!-- The session, the assistant and the composition root, whose references SessionAssemblyRulesTests follows. -->
         <ProjectReference Include="..\..\Nexaflow.Host\Nexaflow.Host.csproj" />
+        <!-- The app itself, so the rule that only features register pages reads the shell's own assembly too. -->
+        <ProjectReference Include="..\..\Nexaflow.Core\Nexaflow.Core.csproj" />
     <ProjectReference Include="..\Nexaflow.Tests.Features.Viewers\Nexaflow.Tests.Features.Viewers.csproj" />
     <ProjectReference Include="..\Nexaflow.Tests.Features.WindowsOS\Nexaflow.Tests.Features.WindowsOS.csproj" />
     <!-- The WPF-free backend suite (Services.Initiatives + its CLI). Its 265 tests came out of

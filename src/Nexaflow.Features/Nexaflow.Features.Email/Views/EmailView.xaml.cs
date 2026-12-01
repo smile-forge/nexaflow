@@ -1,5 +1,6 @@
 using System;
 using System.Windows.Controls;
+using Nexaflow.Features.Common.Search;
 using Nexaflow.Features.Email.ViewModels;
 using Nexaflow.Visuals.Common.Viewing;
 
@@ -21,9 +22,13 @@ internal partial class EmailView : UserControl
 
         // Search collaboration: the rendered body highlights its own text; a text-source body has its match
         // selected. The VM decides which pane is active and drives the header/attachment highlights itself.
-        vm.FindInRenderedBody = MarkdownBody.FindInRendered;
-        vm.StepRenderedBody   = MarkdownBody.StepSearch;
-        vm.ClearRenderedBody  = MarkdownBody.ClearSearch;
+        vm.FindInRenderedBody = matcher =>
+        {
+            MarkdownBody.Find(matcher.Occurrences);
+            return RenderedMatch.All(MarkdownBody.Found.Count, MarkdownBody.Preview);
+        };
+        vm.StepRenderedBody   = MarkdownBody.Step;
+        vm.ClearRenderedBody  = MarkdownBody.Stop;
         vm.BodySelectionRequested += SelectInBody;
         Unloaded += (_, _) => vm.BodySelectionRequested -= SelectInBody;
     }

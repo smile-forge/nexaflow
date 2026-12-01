@@ -1,0 +1,1658 @@
+{
+  "branch": "claude/code-editor-page",
+  "nodes": {
+    "code-view": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/Views/CodeView.xaml",
+          "class": "CodeView"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.File.cs",
+          "class": "CodeViewModel"
+        }
+      ]
+    },
+    "code-encoding": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.File.cs",
+          "class": "CodeViewModel",
+          "method": "ReloadForEncodingAsync"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.IO.Common/EncodingOption.cs",
+          "class": "EncodingOption"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeFileTests.cs",
+            "class": "CodeFileTests",
+            "method": "Save_PreservesBom_WhenOriginalHadBom"
+          }
+        ]
+      }
+    },
+    "code-line-numbers": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.File.cs",
+          "class": "CodeViewModel",
+          "ast": "T:CodeViewModel/F:_showLineNumbers"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeFileTests.cs",
+            "class": "CodeFileTests",
+            "method": "LineNumbers_AreOnByDefault_AndTheToggleFlipsThem"
+          }
+        ]
+      }
+    },
+    "code-save": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.File.cs",
+          "class": "CodeViewModel",
+          "method": "SaveAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeFileTests.cs",
+            "class": "CodeFileTests",
+            "method": "Save_RoundTripsUtf8NoBom"
+          }
+        ]
+      }
+    },
+    "code-reload": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.File.cs",
+          "class": "CodeViewModel",
+          "method": "Refresh"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.File.cs",
+          "class": "CodeViewModel",
+          "method": "OnFileChanged"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeFileTests.cs",
+            "class": "CodeFileTests",
+            "method": "Refresh_RereadsTheFileFromDisk"
+          }
+        ]
+      }
+    },
+    "code-statusbar": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/Views/CodeView.xaml",
+          "class": "CodeView",
+          "ast": "N:EditorStatusBar"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.File.cs",
+          "class": "CodeViewModel",
+          "method": "RecomputeLineEndingLabel"
+        }
+      ]
+    },
+    "code-too-large": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.File.cs",
+          "class": "CodeViewModel",
+          "method": "LoadAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeFileTests.cs",
+            "class": "CodeFileTests",
+            "method": "OverSizeLimit_IsShownReadOnlyOverItsBlocks_AndCannotSave"
+          }
+        ]
+      }
+    },
+    "code-commands": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.File.cs",
+          "class": "CodeViewModel",
+          "method": "RebuildCommandGroups"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/Commands/BuiltInTextEditorCommands.cs",
+          "class": "BuiltInTextEditorCommands"
+        }
+      ]
+    },
+    "code-line-ops": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/Commands/BuiltInTextEditorCommands.cs",
+          "class": "BuiltInTextEditorCommands",
+          "ast": "T:BuiltInTextEditorCommands/P:All"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.File.cs",
+          "class": "CodeViewModel",
+          "method": "BuildCommands"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/BuiltInTextEditorCommandsTests.cs",
+            "class": "BuiltInTextEditorCommandsTests",
+            "method": "SortLines_SortsDocument"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/BuiltInTextEditorCommandsTests.cs",
+            "class": "BuiltInTextEditorCommandsTests",
+            "method": "RemoveEmptyLines_DropsBlanks"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/BuiltInTextEditorCommandsTests.cs",
+            "class": "BuiltInTextEditorCommandsTests",
+            "method": "DestructiveCommands_DisabledWhenReadOnly_ButChecksumAllowed"
+          }
+        ]
+      }
+    },
+    "code-highlighting": {
+      "links": [
+        {
+          "type": "markdown",
+          "status": "done",
+          "doc": "docs/syntax-highlighting.md",
+          "title_path": [
+            "Syntax Highlighting"
+          ]
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Syntax/TreeSitterLanguages.cs",
+          "class": "TreeSitterLanguages",
+          "method": "ForEdit"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.File.cs",
+          "class": "CodeViewModel"
+        }
+      ]
+    },
+    "vtext-editor": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Caret.cs",
+          "class": "ContentEngine",
+          "method": "CaretWhereReadingStarts"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/EngineShownTests.cs",
+            "class": "EngineShownTests"
+          }
+        ],
+        "theming": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.cs",
+            "class": "NexaTextSurface"
+          }
+        ]
+      }
+    },
+    "code-ai-context": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.File.cs",
+          "class": "CodeViewModel"
+        },
+        {
+          "type": "node",
+          "status": "done",
+          "target": "vtext-editor"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeFileTests.cs",
+            "class": "CodeFileTests",
+            "method": "AiTools_ReadEditReplaceSave_AndScopeReadinessPreview"
+          }
+        ]
+      }
+    },
+    "code-ai-act": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.File.cs",
+          "class": "CodeViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeFileTests.cs",
+            "class": "CodeFileTests",
+            "method": "AiTools_ReadEditReplaceSave_AndScopeReadinessPreview"
+          }
+        ]
+      }
+    },
+    "code-ai-act-get-editor-text": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.File.cs",
+          "class": "CodeViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeFileTests.cs",
+            "class": "CodeFileTests",
+            "method": "AiTools_ReadEditReplaceSave_AndScopeReadinessPreview"
+          }
+        ]
+      }
+    },
+    "code-ai-act-get-syntax-tree": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.File.cs",
+          "class": "CodeViewModel"
+        }
+      ]
+    },
+    "code-ai-preview": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.File.cs",
+          "class": "CodeViewModel"
+        },
+        {
+          "type": "node",
+          "status": "done",
+          "target": "visuals-common"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeFileTests.cs",
+            "class": "CodeFileTests",
+            "method": "AiTools_ReadEditReplaceSave_AndScopeReadinessPreview"
+          }
+        ]
+      }
+    },
+    "code-ai-act-set-editor-text": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.File.cs",
+          "class": "CodeViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeFileTests.cs",
+            "class": "CodeFileTests",
+            "method": "AiTools_ReadEditReplaceSave_AndScopeReadinessPreview"
+          }
+        ]
+      }
+    },
+    "code-ai-act-replace-all": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.File.cs",
+          "class": "CodeViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeFileTests.cs",
+            "class": "CodeFileTests",
+            "method": "AiTools_ReadEditReplaceSave_AndScopeReadinessPreview"
+          }
+        ]
+      }
+    },
+    "code-ai-act-save-file": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.File.cs",
+          "class": "CodeViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeFileTests.cs",
+            "class": "CodeFileTests",
+            "method": "AiTools_ReadEditReplaceSave_AndScopeReadinessPreview"
+          }
+        ]
+      }
+    },
+    "code-change-banner": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.File.cs",
+          "class": "CodeViewModel",
+          "method": "OnFileChanged"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeFileTests.cs",
+            "class": "CodeFileTests",
+            "method": "ExternalChange_ReloadsAndRaisesTheBanner_ButIgnoresTheEditorsOwnWrite"
+          }
+        ]
+      }
+    },
+    "code-status-filesize": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.File.cs",
+          "class": "CodeViewModel",
+          "method": "LoadAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeFileTests.cs",
+            "class": "CodeFileTests",
+            "method": "FileSize_IsReportedOnLoad_AndGrowsAfterASave"
+          }
+        ]
+      }
+    },
+    "code-status-state": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.File.cs",
+          "class": "CodeViewModel",
+          "method": "OnDocumentPropertyChanged"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeFileTests.cs",
+            "class": "CodeFileTests",
+            "method": "UnsavedFlag_FollowsTheBuffer_AndUndoingBackToTheSavedStateClearsIt"
+          }
+        ]
+      }
+    },
+    "graph-edit": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Syntax/StructuralEdit.cs",
+          "class": "StructuralEdit"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Syntax/DeclarationAnchors.cs",
+          "class": "DeclarationAnchors"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Services.Initiatives/Graph/GraphEdit.cs",
+          "class": "GraphEdit"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.File.cs",
+          "class": "CodeViewModel",
+          "method": "GetClientTools"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Services.Initiatives/Graph/SourceFile.cs",
+          "class": "SourceFile"
+        }
+      ]
+    },
+    "code-find": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.Search.cs",
+          "class": "CodeViewModel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/ViewModels/CodeViewModel.cs",
+          "class": "CodeViewModel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Common/Search/TextSearchMatcher.cs",
+          "class": "TextSearchMatcher"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Editing/ContentMarks.cs",
+          "class": "FoundMarks"
+        }
+      ]
+    },
+    "vtext-editor-host": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/Views/CodeView.xaml.cs",
+          "class": "CodeView"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeFileTests.cs",
+            "class": "CodeFileTests"
+          }
+        ],
+        "theming": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/Views/CodeView.xaml",
+            "class": "CodeView"
+          }
+        ]
+      }
+    },
+    "code-checksum": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/Commands/BuiltInTextEditorCommands.cs",
+          "class": "BuiltInTextEditorCommands",
+          "ast": "T:BuiltInTextEditorCommands/P:All"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/BuiltInTextEditorCommandsTests.cs",
+            "class": "BuiltInTextEditorCommandsTests",
+            "method": "ChecksumDocument_SurfacesHash"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/BuiltInTextEditorCommandsTests.cs",
+            "class": "BuiltInTextEditorCommandsTests",
+            "method": "SelectionCommands_DisabledWithoutSelection"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/BuiltInTextEditorCommandsTests.cs",
+            "class": "BuiltInTextEditorCommandsTests",
+            "method": "DestructiveCommands_DisabledWhenReadOnly_ButChecksumAllowed"
+          }
+        ]
+      }
+    },
+    "code-base64": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/Commands/BuiltInTextEditorCommands.cs",
+          "class": "BuiltInTextEditorCommands",
+          "ast": "T:BuiltInTextEditorCommands/P:All"
+        }
+      ]
+    },
+    "code-eol": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.IO.Common/LineEndingOption.cs",
+          "class": "LineEndingOption"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/CodeIntel/CodeFileTests.cs",
+            "class": "CodeFileTests",
+            "method": "Eol_NormalizedToCrlfOnSave"
+          }
+        ]
+      }
+    },
+    "code-editor-toolbar": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Code/Views/CodeView.xaml",
+          "class": "CodeView",
+          "ast": "N:EditorToolbar"
+        }
+      ]
+    },
+    "help": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Help/HelpPageRegistration.cs",
+          "class": "HelpPageRegistration"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Help/Nexaflow.Features.Help.csproj"
+        }
+      ],
+      "concerns": {
+        "docs": [
+          {
+            "type": "markdown",
+            "doc": "src/Nexaflow.Features/Nexaflow.Features.Help/Localization/en/help/Help.md",
+            "title_path": [
+              "Help"
+            ]
+          }
+        ],
+        "i18n": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Features/Nexaflow.Features.Help/Localization/fr/strings.json"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Session/Localization/en/strings.json"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Features/Nexaflow.Features.Help/Localization/en/strings.json"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Session/Localization/fr/strings.json"
+          }
+        ]
+      }
+    },
+    "help-search-chip": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Help/ViewModels/HelpViewModel.cs",
+          "class": "HelpViewModel",
+          "method": "FindNextMatch"
+        }
+      ]
+    },
+    "help-ai-context": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Help/ViewModels/HelpViewModel.cs",
+          "class": "HelpViewModel",
+          "method": "GetContext"
+        }
+      ]
+    },
+    "help-pane": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Help/Views/HelpView.xaml",
+          "class": "HelpView"
+        }
+      ]
+    },
+    "help-search-box": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Help/Views/HelpView.xaml",
+          "class": "Help_SearchBox"
+        }
+      ]
+    },
+    "help-other-results": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Help/Views/HelpView.xaml",
+          "class": "Help_OtherResults"
+        }
+      ]
+    },
+    "help-index-button": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Help/Views/HelpView.xaml",
+          "class": "Help_IndexButton"
+        }
+      ]
+    },
+    "help-document": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Help/Views/HelpView.xaml",
+          "class": "Help_Document"
+        }
+      ]
+    },
+    "help-ai-tools": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Help/ClientTools/HelpClientTools.cs",
+          "class": "HelpClientTools"
+        }
+      ]
+    },
+    "markdown-inline-editor": {
+      "links": [
+        {
+          "type": "markdown",
+          "status": "done",
+          "doc": "docs/MarkdownSupport.md",
+          "title_path": [
+            "Markdown Support",
+            "How it\u0027s wired"
+          ]
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Editing.cs",
+          "class": "ContentEngine",
+          "method": "Walked"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.cs",
+          "class": "NexaTextSurface"
+        }
+      ]
+    },
+    "md-image-resolver": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/MarkdownPictures.cs",
+          "class": "MarkdownPictures"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Stages/WithImages.cs",
+          "class": "WithImages"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.cs",
+          "class": "NexaTextSurface",
+          "method": "ImageResolver"
+        }
+      ]
+    },
+    "md-link-decorator": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Stages/WithLinks.cs",
+          "class": "WithLinks"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Stages/WithLinks.cs",
+          "class": "LinkLook"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.cs",
+          "class": "NexaTextSurface",
+          "method": "LinkDecorator"
+        }
+      ]
+    },
+    "markdown-block-picture": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Markdown/Views/MarkdownView.xaml.cs",
+          "class": "MarkdownView"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/IContentLanguage.cs",
+          "class": "IContentLanguage",
+          "method": "Corner"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.cs",
+          "class": "NexaTextSurface",
+          "method": "CapturePicture"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Blocks.cs",
+          "class": "ContentEngine",
+          "method": "Cornered"
+        }
+      ]
+    },
+    "markdown-surface": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.cs",
+          "class": "NexaTextSurface"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Blocks.cs",
+          "class": "ContentEngine",
+          "method": "Blocked"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Stages/ShowBlocksAsWritten.cs",
+          "class": "ShowBlocksAsWritten"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurfaceAutomationPeer.cs",
+          "class": "NexaTextSurfaceAutomationPeer"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Links.cs",
+          "class": "ContentEngine",
+          "method": "LaidLinks"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.Area.cs",
+          "class": "NexaTextSurface",
+          "ast": "T:NexaTextSurface/T:ShownArea/M:PaintMarks"
+        }
+      ]
+    },
+    "content-margins": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/ContentMargin.cs",
+          "class": "ContentMargin"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Window.cs",
+          "class": "ContentEngine",
+          "method": "LinesBetween"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.cs",
+          "class": "NexaTextSurface",
+          "method": "LinesShown"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LaidLine.cs",
+          "class": "LaidLine"
+        }
+      ]
+    },
+    "content-column-selection": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Editing/ColumnSelection.cs",
+          "class": "ColumnSelection"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Editing/ColumnSelection.cs",
+          "class": "ColumnRanges"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Keys.cs",
+          "class": "ContentEngine",
+          "method": "ColumnStep"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Pointer.cs",
+          "class": "ContentEngine",
+          "method": "PlaceAt"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.Lines.cs",
+          "class": "NexaTextSurface",
+          "method": "ColoursWithheld"
+        }
+      ]
+    },
+    "content-editor": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Editing/ContentEditor.cs",
+          "class": "ContentEditor"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Editing/ContentAnchor.cs",
+          "class": "ContentAnchors"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Editing/ContentWordEdges.cs",
+          "class": "ContentWordEdges"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Editing/ContentChange.cs",
+          "class": "ContentChange",
+          "method": "Carried"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.Caret.cs",
+          "class": "NexaTextSurface",
+          "method": "Commanding"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Keys.cs",
+          "class": "ContentEngine",
+          "method": "Commanded"
+        }
+      ]
+    },
+    "markdown-block-model": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Markdown/Engine/MarkdownBlocks.cs",
+          "class": "MarkdownBlocks",
+          "method": "Split"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.Keys.cs",
+          "class": "NexaTextSurface",
+          "method": "Pressed"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Editing/ContentChange.cs",
+          "class": "ContentChange"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Prose/MarkdownEdits.cs",
+          "class": "MarkdownEdits"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Markdown/Engine/Editing/OrdinaryEdits.cs",
+          "class": "OrdinaryEdits"
+        }
+      ]
+    },
+    "markdown-context-menu": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.Menu.cs",
+          "class": "NexaTextSurface",
+          "method": "ShowContextRibbon"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.Area.cs",
+          "class": "NexaTextSurface",
+          "ast": "T:NexaTextSurface/T:ShownArea/M:BuildRibbon"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/DiagramRibbon.cs",
+          "class": "DiagramRibbon"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Prose/MarkdownEdits.cs",
+          "class": "MarkdownEdits",
+          "method": "Started"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentLanguages.cs",
+          "class": "ContentLanguages",
+          "method": "Insertable"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Languages/Languages.cs",
+          "class": "Shipped",
+          "method": "Starting"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Editing/MiniRibbon.cs",
+          "class": "MiniRibbonControl"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Prose/MarkdownEdits.cs",
+          "class": "MarkdownEdits",
+          "method": "Ribbon"
+        }
+      ]
+    },
+    "markdown-copy": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Clipboard.cs",
+          "class": "ContentEngine",
+          "method": "CopyOf"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.History.cs",
+          "class": "NexaTextSurface",
+          "method": "CopySelection"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/MarkdownClipboard.cs",
+          "class": "MarkdownClipboard",
+          "method": "Payload"
+        }
+      ]
+    },
+    "markdown-paste": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Markdown/Prose/HtmlToMarkdown.cs",
+          "class": "HtmlToMarkdown",
+          "method": "Convert"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/MarkdownClipboard.cs",
+          "class": "MarkdownClipboard",
+          "method": "ReadBestMarkdown"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.History.cs",
+          "class": "NexaTextSurface",
+          "method": "OnPaste"
+        },
+        {
+          "type": "node",
+          "target": "markdown-from-html"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.Writing.cs",
+          "class": "NexaTextSurface",
+          "method": "PasteAsync"
+        }
+      ]
+    },
+    "markdown-heading-scroll": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Markdown/MarkdownTabRegistration.cs",
+          "class": "MarkdownTabRegistration",
+          "method": "CreatePageDefinition"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.Find.cs",
+          "class": "NexaTextSurface",
+          "method": "ScrollToHeading"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Ast/ContentOutline.cs",
+          "class": "ContentOutline",
+          "method": "Titled"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Outline.cs",
+          "class": "ContentEngine",
+          "method": "Titled"
+        }
+      ]
+    },
+    "markdown-source-box": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Markdown/Views/MarkdownView.xaml",
+          "class": "MarkdownView"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Markdown/MarkdownJourneyTests.cs",
+          "class": "MarkdownJourneyTests"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Markdown/MarkdownViewModelTests.cs",
+          "class": "MarkdownViewModelTests"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Lines/LineRows.cs",
+          "class": "LineRows"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurfaceAutomationPeer.cs",
+          "class": "NexaTextSurfaceAutomationPeer"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.Find.cs",
+          "class": "NexaTextSurface",
+          "method": "ShowFound"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Languages/LineIndenting.cs",
+          "class": "LineIndenting"
+        }
+      ]
+    },
+    "markdown-paper": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Printing/PaperPages.cs",
+          "class": "PaperPages"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Printing/MarkdownPrint.cs",
+          "class": "MarkdownPrint"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.Print.cs",
+          "class": "NexaTextSurface",
+          "method": "Printable"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Export/LayoutExport.cs",
+          "class": "LayoutExport",
+          "method": "IsPicture"
+        }
+      ]
+    },
+    "flowchart-writing": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Mermaid/Flowchart/FlowchartEdits.cs",
+          "class": "FlowchartEdits",
+          "method": "Escaping"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Markdown/Engine/Mermaid/Flowchart/FlowchartEdits.cs",
+          "class": "FlowchartEdits",
+          "method": "Edit"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/DiagramRibbon.cs",
+          "class": "DiagramRibbon"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Mermaid/Flowchart/FlowchartEdits.Choices.cs",
+          "class": "FlowchartEdits",
+          "method": "Ribbon"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Mermaid/Flowchart/FlowchartEdits.Choices.cs",
+          "class": "FlowchartEdits",
+          "method": "Shapes"
+        }
+      ]
+    },
+    "markdown-offers": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/IContentLanguage.cs",
+          "class": "BlockCorner"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/IContentLanguage.cs",
+          "class": "IContentLanguage",
+          "method": "Ribbon"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Editing/MiniRibbon.cs",
+          "class": "MiniRibbonControl"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Writing.cs",
+          "class": "ContentEngine",
+          "method": "Used"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/DiagramRibbon.cs",
+          "class": "DiagramRibbon",
+          "method": "Entering"
+        }
+      ]
+    },
+    "rtf-drawing": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/DrawnText.cs",
+          "class": "DrawnText"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/EmbeddedPictures.cs",
+          "class": "EmbeddedPictures"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.cs",
+          "class": "ContentEngine",
+          "method": "Pictured"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Prose/MarkdownBuilder.Words.cs",
+          "class": "MarkdownBuilder",
+          "method": "Typeset"
+        }
+      ]
+    },
+    "windowed-reading": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Ast/ContentUnits.cs",
+          "class": "ContentUnits"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Ast/ContentStretch.cs",
+          "class": "ContentStretch"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Prose/MarkdownParser.cs",
+          "class": "MarkdownParser",
+          "method": "Windowed"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Rtf/RtfParser.cs",
+          "class": "RtfParser",
+          "method": "Windowed"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Rtf/RtfResume.cs",
+          "class": "RtfResume"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Window.cs",
+          "class": "ContentEngine",
+          "method": "Windowed"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Ast/ContentUnits.cs",
+          "class": "ContentUnits",
+          "method": "Edited"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/DrawnText.cs",
+          "class": "DrawnText",
+          "method": "Of"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Window.cs",
+          "class": "ContentEngine",
+          "method": "Background"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Ast/ContentStretch.cs",
+          "class": "ContentUnit",
+          "method": "Standing"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Pipeline/LinkTargets.cs",
+          "class": "LinkTargets",
+          "method": "Report"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentView.cs",
+          "class": "ContentView"
+        }
+      ]
+    },
+    "markdown-finding": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Ast/ContentPath.cs",
+          "class": "ContentPath"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/MarkdownFind.cs",
+          "class": "MarkdownFind"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/MarkdownFind.cs",
+          "class": "MarkdownFind",
+          "method": "Shown"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentPlaces.cs",
+          "class": "ContentPlaces",
+          "method": "Go"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Outline.cs",
+          "class": "ContentEngine",
+          "method": "Located"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Outline.cs",
+          "class": "ContentEngine",
+          "method": "PathTo"
+        }
+      ]
+    },
+    "markdown-long-reading": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentFrame.cs",
+          "class": "ContentFrame",
+          "method": "WavesNear"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Blocks.cs",
+          "class": "ContentEngine",
+          "method": "Blocked"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/MarkdownLayoutBench.Reading.cs",
+          "class": "MarkdownLayoutBench",
+          "method": "Reading"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LayoutIndex.cs",
+          "class": "LayoutIndex"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LayoutQuery.cs",
+          "class": "LayoutQuery",
+          "method": "PlacedNear"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LayoutQuery.cs",
+          "class": "LayoutQuery",
+          "method": "SittingIn"
+        }
+      ]
+    },
+    "md-code-slide": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LayoutActions.cs",
+          "class": "LayoutSlide"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Prose/MarkdownBuilder.cs",
+          "class": "MarkdownBuilder",
+          "method": "SlidIn"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LayoutQuery.cs",
+          "class": "LayoutQuery",
+          "method": "SlideAt"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Slides.cs",
+          "class": "ContentEngine",
+          "method": "SlideOnto"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.Area.cs",
+          "class": "NexaTextSurface",
+          "ast": "T:NexaTextSurface/T:ShownArea/M:PointerSlid"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LayoutBuilder.cs",
+          "class": "LayoutBuilder",
+          "method": "Close"
+        }
+      ]
+    },
+    "abc-editing": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Music/Abc/AbcEdit.cs",
+          "class": "AbcEdit"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Languages/Languages.cs",
+          "class": "Shipped"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Music/Abc/AbcEdits.cs",
+          "class": "AbcEdits"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Music/Abc/AbcEdits.cs",
+          "class": "AbcEdits",
+          "method": "Ribbon"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Music/Abc/AbcEditTests.cs",
+            "class": "AbcEditTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Editing/ContentFromABuilderAloneTests.cs",
+            "class": "ContentFromABuilderAloneTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Music/Abc/AbcEditsTests.cs",
+            "class": "AbcEditsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Music/Abc/AbcEditsTests.cs",
+            "class": "AbcEditsTests",
+            "method": "ARightClickOverTheStaffOffersWhatTheKeysReach_AndAButtonChangesTheNoteBeforeTheCaret"
+          }
+        ]
+      }
+    },
+    "markdown-find": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Markdown/ViewModels/MarkdownViewModel.Search.cs",
+          "class": "MarkdownViewModel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Markdown/ViewModels/MarkdownViewModel.Search.cs",
+          "class": "MarkdownViewModel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.Find.cs",
+          "class": "NexaTextSurface",
+          "method": "Find"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Markdown/ViewModels/MarkdownViewModel.Search.cs",
+          "class": "MarkdownViewModel",
+          "method": "SourceLaidOut"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 87,
+  "touched_nodes": [
+    "abc-editing",
+    "code-ai-act",
+    "code-ai-act-get-editor-text",
+    "code-ai-act-get-syntax-tree",
+    "code-ai-act-replace-all",
+    "code-ai-act-save-file",
+    "code-ai-act-set-editor-text",
+    "code-ai-context",
+    "code-ai-preview",
+    "code-base64",
+    "code-change-banner",
+    "code-checksum",
+    "code-commands",
+    "code-editor-toolbar",
+    "code-encoding",
+    "code-eol",
+    "code-find",
+    "code-highlighting",
+    "code-line-numbers",
+    "code-line-ops",
+    "code-reload",
+    "code-save",
+    "code-status-filesize",
+    "code-status-state",
+    "code-statusbar",
+    "code-too-large",
+    "code-view",
+    "content-column-selection",
+    "content-editor",
+    "content-margins",
+    "flowchart-writing",
+    "graph-edit",
+    "help",
+    "help-ai-context",
+    "help-ai-tools",
+    "help-document",
+    "help-index-button",
+    "help-other-results",
+    "help-pane",
+    "help-search-box",
+    "help-search-chip",
+    "markdown-block-model",
+    "markdown-block-picture",
+    "markdown-context-menu",
+    "markdown-copy",
+    "markdown-find",
+    "markdown-finding",
+    "markdown-heading-scroll",
+    "markdown-inline-editor",
+    "markdown-long-reading",
+    "markdown-offers",
+    "markdown-paper",
+    "markdown-paste",
+    "markdown-source-box",
+    "markdown-surface",
+    "md-code-slide",
+    "md-image-resolver",
+    "md-link-decorator",
+    "rtf-drawing",
+    "vtext-editor",
+    "vtext-editor-host",
+    "windowed-reading"
+  ]
+}

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.Search;
 using Nexaflow.Features.Rtf.ViewModels;
 using Nexaflow.Visuals.Common.Viewing;
 
@@ -30,9 +31,13 @@ public partial class RtfView : UserControl
         Document.LinkNavigate += (_, e) => e.Handled = vm.FollowLink(e.Url);
 
         // Search collaboration: the surface finds and lights up its own drawn words.
-        vm.FindInDocument = Document.FindInRendered;
-        vm.StepDocument = Document.StepSearch;
-        vm.ClearDocument = Document.ClearSearch;
+        vm.FindInDocument = matcher =>
+        {
+            Document.Find(matcher.Occurrences);
+            return RenderedMatch.All(Document.Found.Count, Document.Preview);
+        };
+        vm.StepDocument = Document.Step;
+        vm.ClearDocument = Document.Stop;
         vm.DocumentMarkPositions = Document.SearchMarkPositions;
 
         // Ctrl+wheel zooms the document. Preview, so it beats the surface's own scrolling; a plain wheel still scrolls.

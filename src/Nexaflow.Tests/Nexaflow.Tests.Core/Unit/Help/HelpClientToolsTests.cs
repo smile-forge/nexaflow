@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
-using Nexaflow.Core.Help;
+using Nexaflow.Features.Help;
+using Nexaflow.Features.Common.Help;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Tests.Fixtures;
 

@@ -1,15 +1,16 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Features.Common.Help;
 
-namespace Nexaflow.Session.Help;
+namespace Nexaflow.Features.Help;
 
 /// <summary>
 /// What the assistant's Markdown can draw, and how to write each of it — read from the Markdown help the app ships,
 /// where every kind of content has a section of its own with its examples. The help is the one place it is written
 /// down, so what the assistant is told is what the user reads and what the renderer draws.
 /// </summary>
-internal sealed class MarkdownSyntaxTools(HelpLibrary library)
+internal sealed class MarkdownSyntaxTools(IHelpPages pages) : IStandingClientTools
 {
     /// <summary>The help pages that document what Markdown can hold: the Markdown feature's own.</summary>
     private const string Pages = "Nexaflow.Features.Markdown/";
@@ -35,9 +36,9 @@ internal sealed class MarkdownSyntaxTools(HelpLibrary library)
     ];
 
     private IEnumerable<(HelpTopic Page, IReadOnlyList<Section> Sections)> Documented()
-        => library.Topics
+        => pages.Topics
                   .Where(t => t.LogicalName.StartsWith(Pages, StringComparison.Ordinal))
-                  .Select(t => (t, Sections(library.Source(t) ?? "")));
+                  .Select(t => (t, Sections(pages.Source(t) ?? "")));
 
     private Task<ToolResult> ListAsync(JsonObject args, CancellationToken ct)
     {

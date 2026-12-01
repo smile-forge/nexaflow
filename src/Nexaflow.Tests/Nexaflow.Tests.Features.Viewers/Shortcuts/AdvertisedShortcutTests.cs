@@ -14,7 +14,7 @@ namespace Nexaflow.Tests.Features.Shortcuts;
 /// The JSON viewer's Save button said <c>Save (Ctrl+S)</c> for as long as it existed and the key did
 /// nothing: the view registered no <c>InputBindings</c>, and there is no shell-level Ctrl+S to fall back
 /// on. Every neighbouring editor wired it — Hex in its constructor, Markdown in a <c>KeyDown</c> handler,
-/// Text in code-behind, the shared <c>FileTextEditorView</c> in XAML — which is exactly why the gap was
+/// Text in code-behind, Code's <c>CodeView</c> in XAML — which is exactly why the gap was
 /// invisible: the behaviour is normal everywhere you would think to look.
 /// </para>
 /// <para>

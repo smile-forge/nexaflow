@@ -150,6 +150,13 @@
   "Markdown.Pie.Legend.Right": "Right",
   "Markdown.Pie.Legend.Bottom": "Bottom",
   "Markdown.Pie.Legend.Centre": "Centre",
+
+  "Markdown.Abc.OctaveUp": "Up an octave (Page Up)",
+  "Markdown.Abc.OctaveDown": "Down an octave (Page Down)",
+  "Markdown.Abc.Longer": "Longer (+)",
+  "Markdown.Abc.Shorter": "Shorter (-)",
+  "Markdown.Abc.Sharpen": "Sharpen (#)",
+  "Markdown.Abc.Flatten": "Flatten (_)",
   "Markdown.Pie.Hole": "Hole",
   "Markdown.Pie.Hole.None": "None",
   "Markdown.Pie.Hole.Share": "{0:P0}",

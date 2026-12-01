@@ -8,11 +8,12 @@ using System.Text.Json.Nodes;
 using Nexaflow.Features.Common;
 using Nexaflow.IO.Common;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Editor;
+using Nexaflow.Features.Code.ViewModels;
+
 using NSubstitute;
 using Nexaflow.Markdown.Editing;
 
-namespace Nexaflow.Tests.Visuals.Editor;
+namespace Nexaflow.Tests.Features.CodeIntel;
 
 /// <summary>
 /// Covers the read-write Edit Text view-model's save path (the data-loss-sensitive part): encoding/BOM
@@ -20,8 +21,8 @@ namespace Nexaflow.Tests.Visuals.Editor;
 /// own document and its view of it, with nothing drawing either.
 /// </summary>
 [TestClass]
-[CoversNode("vtext-editor")]
-public class FileTextEditorViewModelTests
+[CoversNode("code")]
+public class CodeFileTests
 {
     private const long Big = 50L * 1024 * 1024;
 
@@ -63,7 +64,7 @@ public class FileTextEditorViewModelTests
     }
 
     /// <summary>Writes <paramref name="text"/> in place of everything the page holds, as an edit would — one step that can be taken back.</summary>
-    private static void Rewrite(FileTextEditorViewModel vm, string text) =>
+    private static void Rewrite(CodeViewModel vm, string text) =>
         vm.Document.Write(ContentChange.Write(0, vm.Document.Current.Length, text));
 
     private static bool HasUtf8Bom(byte[] b) => b.Length >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF;
@@ -76,7 +77,7 @@ public class FileTextEditorViewModelTests
         File.WriteAllText(path, "alpha\nbeta\n", new UTF8Encoding(false));
         try
         {
-            using var vm = new FileTextEditorViewModel(path, Shell(), VirtualFileSystem.Instance, Big);
+            using var vm = new CodeViewModel(path, Shell(), VirtualFileSystem.Instance, Big);
             await vm.LoadAsync();
             Assert.IsFalse(vm.IsReadOnlyMode);
             Assert.AreEqual("alpha\nbeta\n", vm.Document.ToString());
@@ -103,7 +104,7 @@ public class FileTextEditorViewModelTests
         File.WriteAllText(path, "alpha\nbeta\n", new UTF8Encoding(false));
         try
         {
-            using var vm = new FileTextEditorViewModel(path, Shell(), VirtualFileSystem.Instance, Big);
+            using var vm = new CodeViewModel(path, Shell(), VirtualFileSystem.Instance, Big);
             await vm.LoadAsync();
 
             Assert.IsTrue(vm.IsContextReady);                     // gated on load completing
@@ -155,7 +156,7 @@ public class FileTextEditorViewModelTests
             new UTF8Encoding(false));
         try
         {
-            using var vm = new FileTextEditorViewModel(path, Shell(), VirtualFileSystem.Instance, Big);
+            using var vm = new CodeViewModel(path, Shell(), VirtualFileSystem.Instance, Big);
             await vm.LoadAsync();
             var edit = vm.GetClientTools().Single(t => t.Name == "edit_declaration");
 
@@ -184,7 +185,7 @@ public class FileTextEditorViewModelTests
         File.WriteAllText(path, "x\n", new UTF8Encoding(true)); // BOM
         try
         {
-            using var vm = new FileTextEditorViewModel(path, Shell(), VirtualFileSystem.Instance, Big);
+            using var vm = new CodeViewModel(path, Shell(), VirtualFileSystem.Instance, Big);
             await vm.LoadAsync();
             Assert.AreEqual("UTF-8 with BOM", vm.SelectedEncoding.Name);
 
@@ -204,7 +205,7 @@ public class FileTextEditorViewModelTests
         File.WriteAllText(path, new string('a', 5000));
         try
         {
-            using var vm = new FileTextEditorViewModel(path, Shell(), VirtualFileSystem.Instance, maxEditableBytes: 1000);
+            using var vm = new CodeViewModel(path, Shell(), VirtualFileSystem.Instance, maxEditableBytes: 1000);
             await vm.LoadAsync();
 
             Assert.IsTrue(vm.IsReadOnlyMode);
@@ -219,14 +220,14 @@ public class FileTextEditorViewModelTests
     }
 
     [TestMethod]
-    [CoversNode("vtext-editor-host")]
+    [CoversNode("code-view")]
     public void LineCommands_HideLineReorderingForCode()
     {
-        using var code = new FileTextEditorViewModel("snippet.cs", Shell(), VirtualFileSystem.Instance, Big);
-        using var text = new FileTextEditorViewModel("notes.txt", Shell(), VirtualFileSystem.Instance, Big);
+        using var code = new CodeViewModel("snippet.cs", Shell(), VirtualFileSystem.Instance, Big);
+        using var text = new CodeViewModel("notes.txt", Shell(), VirtualFileSystem.Instance, Big);
 
         // Line ops live in the footer "Lines" popup, not the floating panel.
-        static bool OffersSort(FileTextEditorViewModel vm) => vm.LineCommands.Any(c => c.Name.Contains("Sort"));
+        static bool OffersSort(CodeViewModel vm) => vm.LineCommands.Any(c => c.Name.Contains("Sort"));
 
         Assert.IsFalse(OffersSort(code), "code files must not offer line sorting");
         Assert.IsTrue(OffersSort(text), "text files should offer line sorting");
@@ -234,11 +235,11 @@ public class FileTextEditorViewModelTests
     }
 
     [TestMethod]
-    [CoversNode("vtext-editor-host")]
+    [CoversNode("code-view")]
     [CoversNode("code-commands")]
     public void CommandGroups_HideSelectionOnlyGroups_UntilSelectionExists()
     {
-        using var vm = new FileTextEditorViewModel("notes.txt", Shell(), VirtualFileSystem.Instance, Big);
+        using var vm = new CodeViewModel("notes.txt", Shell(), VirtualFileSystem.Instance, Big);
         vm.Document.Load("hello world");
 
         // No selection yet: Encode/Decode (all selection-scoped) are hidden; Checksum stays (it has document ops).
@@ -257,7 +258,7 @@ public class FileTextEditorViewModelTests
     [CoversNode("code-commands")]
     public void ASelectionCommand_WritesOverWhatIsPickedOut_AsOneStep()
     {
-        using var vm = new FileTextEditorViewModel("notes.txt", Shell(), VirtualFileSystem.Instance, Big);
+        using var vm = new CodeViewModel("notes.txt", Shell(), VirtualFileSystem.Instance, Big);
         vm.Document.Load("hello world");
         vm.Editor.Select(6, 5);
 
@@ -280,7 +281,7 @@ public class FileTextEditorViewModelTests
         File.WriteAllText(path, "a\nb\n", new UTF8Encoding(false));
         try
         {
-            using var vm = new FileTextEditorViewModel(path, Shell(), VirtualFileSystem.Instance, Big);
+            using var vm = new CodeViewModel(path, Shell(), VirtualFileSystem.Instance, Big);
             await vm.LoadAsync();
             vm.SelectedEol = vm.AvailableEols.First(e => e.Eol == LineEnding.CrLf);
 
@@ -295,11 +296,11 @@ public class FileTextEditorViewModelTests
     // ── Toolbar: line-number gutter, whitespace ───────────────────────────────
 
     [TestMethod]
-    [CoversNode("vtext-editor-host")]
+    [CoversNode("code-view")]
     [CoversNode("code-line-numbers")]
     public void LineNumbers_AreOnByDefault_AndTheToggleFlipsThem()
     {
-        using var vm = new FileTextEditorViewModel("snippet.cs", Shell(), VirtualFileSystem.Instance, Big);
+        using var vm = new CodeViewModel("snippet.cs", Shell(), VirtualFileSystem.Instance, Big);
 
         Assert.IsTrue(vm.ShowLineNumbers, "code opens with the gutter visible");
 
@@ -311,11 +312,11 @@ public class FileTextEditorViewModelTests
     }
 
     [TestMethod]
-    [CoversNode("vtext-editor-host")]
+    [CoversNode("code-view")]
     public void ACodeFile_IsWrittenInItsGrammar_AndAnythingElseInPlainText()
     {
-        using var code = new FileTextEditorViewModel("snippet.cs", Shell(), VirtualFileSystem.Instance, Big);
-        using var text = new FileTextEditorViewModel("notes.txt", Shell(), VirtualFileSystem.Instance, Big);
+        using var code = new CodeViewModel("snippet.cs", Shell(), VirtualFileSystem.Instance, Big);
+        using var text = new CodeViewModel("notes.txt", Shell(), VirtualFileSystem.Instance, Big);
 
         Assert.AreEqual("c-sharp", code.WrittenIn);
         Assert.IsFalse(code.IsPlainText);
@@ -334,7 +335,7 @@ public class FileTextEditorViewModelTests
         File.WriteAllText(path, "abc", new UTF8Encoding(false));
         try
         {
-            using var vm = new FileTextEditorViewModel(path, Shell(), VirtualFileSystem.Instance, Big);
+            using var vm = new CodeViewModel(path, Shell(), VirtualFileSystem.Instance, Big);
             await vm.LoadAsync();
             var onLoad = vm.FileSizeText;
             Assert.IsFalse(string.IsNullOrWhiteSpace(onLoad), "the footer shows a size once the file is read");
@@ -355,7 +356,7 @@ public class FileTextEditorViewModelTests
         File.WriteAllText(path, "one\n", new UTF8Encoding(false));
         try
         {
-            using var vm = new FileTextEditorViewModel(path, Shell(), VirtualFileSystem.Instance, Big);
+            using var vm = new CodeViewModel(path, Shell(), VirtualFileSystem.Instance, Big);
             await vm.LoadAsync();
             Assert.IsFalse(vm.IsDirty);
             Assert.IsFalse(vm.IsReadOnlyMode, "an editable file shows no read-only flag");
@@ -378,7 +379,7 @@ public class FileTextEditorViewModelTests
         File.WriteAllText(path, new string('a', 5000));
         try
         {
-            using var vm = new FileTextEditorViewModel(path, Shell(), VirtualFileSystem.Instance, maxEditableBytes: 1000);
+            using var vm = new CodeViewModel(path, Shell(), VirtualFileSystem.Instance, maxEditableBytes: 1000);
             await vm.LoadAsync();
 
             Assert.IsTrue(vm.IsReadOnlyMode, "the footer shows 'read-only' for a file too large to edit");
@@ -397,7 +398,7 @@ public class FileTextEditorViewModelTests
         File.WriteAllText(path, "original\n", new UTF8Encoding(false));
         try
         {
-            using var vm = new FileTextEditorViewModel(path, Shell(), VirtualFileSystem.Instance, Big);
+            using var vm = new CodeViewModel(path, Shell(), VirtualFileSystem.Instance, Big);
             await vm.LoadAsync();
 
             File.WriteAllText(path, "changed elsewhere\n", new UTF8Encoding(false));
@@ -422,7 +423,7 @@ public class FileTextEditorViewModelTests
             shell.ConfirmAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                  .Returns(Task.FromResult(false));           // the user declines
 
-            using var vm = new FileTextEditorViewModel(path, shell, VirtualFileSystem.Instance, Big);
+            using var vm = new CodeViewModel(path, shell, VirtualFileSystem.Instance, Big);
             await vm.LoadAsync();
             Rewrite(vm, "my unsaved work\n");
 
@@ -453,7 +454,7 @@ public class FileTextEditorViewModelTests
             shell.WatchFile(Arg.Any<string>(), Arg.Do<Action>(a => onChanged = a))
                  .Returns(Substitute.For<IFileWatch>());
 
-            using var vm = new FileTextEditorViewModel(path, shell, VirtualFileSystem.Instance, Big);
+            using var vm = new CodeViewModel(path, shell, VirtualFileSystem.Instance, Big);
             await vm.LoadAsync();
             Assert.IsNotNull(onChanged, "the editor should watch the file it opened");
             Assert.IsFalse(vm.BannerVisible);

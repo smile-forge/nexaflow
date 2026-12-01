@@ -43,16 +43,6 @@
   
   "Shell.Prompt.Cancel": "Cancel",
 
-
-
-
-
-
-
-
-
-
-
   "Shell.Wizard.Harness.Title": "Who runs the AI",
   "Shell.Wizard.Harness.Intro": "Nexaflow can run its own models on this machine, or use a cloud provider you choose.",
   "Shell.Wizard.Harness.Owned": "Nexaflow's own models",
@@ -90,80 +80,19 @@
   "Shell.AiBar.Converse": "Talk with the assistant (click again to end)",
   "Shell.Voice.OpenConversation": "Open as conversation",
 
-
-
-
-
-
-
-
-
-
-
-
-
-
   "Shell.Voice.HeldFirstFormat": "First action - {0}",
   "Shell.Voice.HeldNextFormat": "Next action - {0}",
-
-
-
-
-
 
   "Shell.BackgroundTasks.Header": "Background tasks",
   "Shell.BackgroundTasks.CountOne": "1 background task",
   "Shell.BackgroundTasks.CountFormat": "{0} background tasks",
   "Shell.BackgroundTasks.Stop": "Stop",
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
   "Shell.Documents.Step.Gist": "Reading what it is: {0} of {1}",
   "Shell.Documents.Step.Glossary": "Gathering its names and terms: {0} of {1}",
   "Shell.Documents.Step.Summary": "Summarising: section {0} of {1}",
   "Shell.Documents.Step.Translation": "Translating: passage {0} of {1}",
   "Shell.Documents.Step.Question": "Answering: question {0} of {1}",
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
   "Shell.AiBar.Voice.Listening": "Listening…",
   "Shell.AiBar.Voice.Thinking": "Thinking…",
@@ -209,23 +138,9 @@
   "Shell.Config.Local.WaitsForCudaPack": "Its files are here; it waits only for the CUDA runtime pack above.",
   "Shell.Config.Local.KeepingFormat": "{0} stays in use until it's here.",
 
-
-
   "Shell.Config.Local.FailedFormat": "{0} didn't download: {1}",
   "Shell.Config.Local.ToolsHeading": "Tools",
   "Shell.Config.Local.ToolsIntro": "Tools that run on this machine for you and for the assistant alike. Every workspace shares them.",
-
-
-
-
-
-
-
-
-
-
-
-
 
   "Shell.Config.Downloaded.Title": "Downloaded models",
   "Shell.Config.Downloaded.Heading": "Downloaded models",
@@ -258,7 +173,6 @@
   "Shell.Config.AiGrid.StaysOnMachineTip": "What this model is sent stays on this machine",
   "Shell.Notifications.Header": "Notifications",
   "Shell.Notifications.Empty": "No notifications",
-
 
   "Shell.Ribbon.More": "More…",
   "Shell.Ribbon.More.Tooltip": "More ribbon items",
@@ -340,62 +254,17 @@
   "Shell.PageError.LogPathFormat": "Also written to {0}",
   "Shell.Placeholder.Headline": "Page content loads here",
 
-
   "Shell.Drop.InsertInBar": "Insert in the prompt",
   "Shell.Drop.OpenInTab": "Open in a tab",
   "Shell.Drop.PinToRibbon": "Pin to the ribbon",
   "Shell.Drop.FailedFormat": "The drop didn't work: {0}",
   "Shell.Paste.FailedFormat": "The paste didn't work: {0}",
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
   "Shell.Config.WorkspaceIdentity": "Workspace",
   "Shell.Config.WorkspaceDefaultTabs": "Default tabs",
   "Shell.Options.DirectoryMissing": "Directory does not exist",
   "Shell.Options.FileMissing": "File does not exist",
   "Shell.Options.SaveFailed": "Could not save {0} settings: {1}",
-
-  "Help.Tab.TitleFormat": "Help: {0}",
-  "Help.Search.Placeholder": "Search help",
-  "Help.OtherPages.Header": "In other help pages",
-
-
-  "Help.Index.Button": "All help pages",
-
-
-  "Help.Locate.Tooltip": "Show me where this is",
-  "Help.Locate.NotFound": "That isn't on screen just now — open the page it belongs to beside help, and try again.",
-
-
 
   "Shell.About.Tagline": "An open-source Windows shell replacement — file explorer, terminal, editors and an AI assistant in one tabbed window.",
   "Shell.About.VersionFormat": "Version {0}",
@@ -430,36 +299,8 @@
   "Shell.Components.RequiredByFormat": "Required by {0}",
   "Shell.Components.UsedByFormat": "Used by {0}",
 
-
-
-
   "Shell.Components.Unusable": "Not usable",
   "Shell.Components.UnusableFormat": "Not usable — {0}",
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
   "Shell.Options.Clear": "Clear",
   "Shell.Options.BrowseFolder": "Browse for folder…",
@@ -551,16 +392,10 @@
   "Shell.JumpList.OpenFormat": "Open the “{0}” workspace",
   "Shell.BackgroundTasks.Idle": "Idle",
 
-
-
   "Shell.Notifications.FaultTitle": "Something went wrong",
   "Shell.Notifications.FaultBody": "An unexpected error was caught and logged; the app stayed open. If this keeps happening, please report it.",
   "Shell.Notifications.UpdateFormat": "Update available — {0}",
   "Shell.Notifications.Update": "Update",
-
-
-
-
 
   "Shell.Workspace.DefaultTabs.RightPane": "Right pane",
   "Shell.Workspace.DefaultTabs.LeftPane": "Left pane",
@@ -582,15 +417,6 @@
   "Shell.Text.Cut": "Cut",
   "Shell.Text.Paste": "Paste",
 
-
-
-
-
-
-
-
-
-
   "Shell.Errors.Error": "Error",
   "Shell.Errors.Settings": "Settings",
   "Shell.Errors.Voice": "Voice",
@@ -607,16 +433,6 @@
   "Shell.Wizard.WhatsNew.Title": "What's New",
   "Shell.Wizard.Recovered.NotesFormat": "## Some settings could not be read\n\nNexaflow could not read {0} this time, so those settings are back at their defaults. Each damaged file has been kept beside its folder under `%APPDATA%\\Smile\\nexaflow`, and the details are in the crash log, so nothing has been thrown away.\n\nYour workspaces' own data — conversations, notes, ribbon layouts and provider settings — lives in its own folder per workspace and was not affected. A workspace whose entry was lost has been rebuilt from that folder, so it is back with its contents intact; its symbol and colour were stored in the file that was lost, so those have been picked afresh.\n\nThe remaining steps let you confirm what replaced the settings that were lost. You can skip them and set everything up later in Options.",
 
-
-
-
-
-
-
-
-
-
-
   "Shell.Wizard.WindowTitle": "Nexaflow Setup",
   "Shell.Wizard.Provider.Intro": "Pick the AI provider to set up first. You can add more later.",
   "Shell.Wizard.Kinds.Intro": "The provider offers these kinds of model too. Choose one for each you want it to do; anything left at None stays disabled until you assign a model in Configure.",
@@ -624,14 +440,6 @@
   "Shell.Wizard.Model.Intro": "Choose the language model: it holds the conversation, reasons, and routes requests (you can fine-tune this later in Configure).",
   "Shell.Wizard.Back": "Back",
   "Shell.Wizard.Skip": "Skip",
-
-
-
-
-
-
-
-
 
   "Shell.Theme.Dark": "Dark",
   "Shell.Theme.Light": "Light",

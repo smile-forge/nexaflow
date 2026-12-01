@@ -3,17 +3,19 @@ using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using Nexaflow.Features.Code.ViewModels;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Visuals.Common.Viewing;
-using Nexaflow.Visuals.Text.Editor;
 
 namespace Nexaflow.Features.Code.Views;
 
 /// <summary>
-/// "As Code" page: the editor on the left, a markdown code-intelligence panel on the right, a draggable splitter
-/// between, and a collapse/reopen toggle. The panel regenerates (debounced) as the buffer changes, and its links
+/// "As Code" page: the file written in on the left — toolbar, the text surface, status bar — a markdown code-intelligence panel on the
+/// right, a draggable splitter between, and a collapse/reopen toggle. The surface draws the view-model's document through the
+/// view-model's editor, so the caret, what is picked out and what a search found are the page's; this view only shows or hides the
+/// line numbers, hands the minimap its ticks and opens the command popups. The panel regenerates (debounced) as the buffer changes, and its links
 /// drive navigation — same-file member links scroll the editor; other-file links open that file As Code.
 /// </summary>
 [ViewFor(typeof(CodeViewModel))]
@@ -34,9 +36,7 @@ public partial class CodeView : UserControl
 
         DataContext = vm;
 
-        // Host the shared editor directly. Member-link navigation moves the view-model's editor, so it works without this view
-        // touching the surface.
-        EditorHost.Content = new FileTextEditorView(vm);
+        ShowLineNumbers();
 
         _genTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
         _genTimer.Tick += OnGenTick;
@@ -50,7 +50,11 @@ public partial class CodeView : UserControl
         Unloaded += OnUnloaded;
     }
 
-    private void OnLoaded(object? sender, RoutedEventArgs e) => RestartGenTimer();
+    private async void OnLoaded(object? sender, RoutedEventArgs e)
+    {
+        RestartGenTimer();
+        await _vm.LoadAsync();
+    }
 
     private void OnUnloaded(object? sender, RoutedEventArgs e)
     {
@@ -58,7 +62,7 @@ public partial class CodeView : UserControl
         _genTimer.Tick           -= OnGenTick;
         _vm.Document.Changed -= OnDocumentChanged;
         _vm.PropertyChanged      -= OnVmPropertyChanged;
-        // The inner FileTextEditorView owns disposal of the shared view-model (one tab = one VM).
+        _vm.Dispose();
     }
 
     private void OnDocumentChanged(object? sender, ContentSourceChange e) => RestartGenTimer();
@@ -77,6 +81,9 @@ public partial class CodeView : UserControl
 
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(CodeViewModel.MiniMapMarks)) MiniMapCanvas.Marks = _vm.MiniMapMarks;
+        if (e.PropertyName == nameof(CodeViewModel.ShowLineNumbers)) ShowLineNumbers();
+
         if (e.PropertyName is nameof(CodeViewModel.PanelVisible)
                            or nameof(CodeViewModel.HasIntelligence)
                            or nameof(CodeViewModel.IsPanelOpen))
@@ -109,6 +116,37 @@ public partial class CodeView : UserControl
             Splitter.Visibility     = Visibility.Collapsed;
             ReopenButton.Visibility = Visibility.Collapsed;
             PanelColumn.Width       = new GridLength(0);
+        }
+    }
+
+    /// <summary>The line numbers in the surface's margin, or not, as the toolbar's toggle says — the margin is the surface's, not bound.</summary>
+    private void ShowLineNumbers()
+    {
+        var shown = Surface.LeadingMargins.Contains(LineNumbers);
+
+        if (_vm.ShowLineNumbers && !shown) Surface.LeadingMargins.Add(LineNumbers);
+        else if (!_vm.ShowLineNumbers && shown) Surface.LeadingMargins.Remove(LineNumbers);
+    }
+
+    // Opens the footer's "Lines" command popup above the status-bar button.
+    private void LineCommandsButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { ContextMenu: { } menu } button)
+        {
+            menu.PlacementTarget = button;
+            menu.Placement = PlacementMode.Top;
+            menu.IsOpen = true;
+        }
+    }
+
+    // Opens a command group's dropdown below its toolbar button.
+    private void CommandGroupButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { ContextMenu: { } menu } button)
+        {
+            menu.PlacementTarget = button;
+            menu.Placement = PlacementMode.Bottom;
+            menu.IsOpen = true;
         }
     }
 

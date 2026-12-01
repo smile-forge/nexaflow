@@ -12,9 +12,7 @@ using Nexaflow.Tests.Features.Infrastructure;
 namespace Nexaflow.Tests.Features.Search;
 
 /// <summary>
-/// The "As Code" editor as a searchable page. The implementation lives on the shared
-/// <c>FileTextEditorViewModel</c>, so these run the contract against the subclass that ships it — the plain
-/// editor answers identically by construction.
+/// The "As Code" editor as a searchable page.
 /// </summary>
 [TestClass]
 [CoversNode("code-find")]

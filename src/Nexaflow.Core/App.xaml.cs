@@ -289,8 +289,6 @@ public partial class App : Application
                                                                      (catalog, dependencies, showComponents, logging) => _pageViews = PageViews.FromCatalog(catalog, dependencies, showComponents, logging)),
                                                    _updates);
         _host = host;
-        // The pictures help pages show are decoded by WPF, once for every window.
-        host.Features.ProvideTool(new HelpPictures(host.Help, host.Language));
 
         // The window a runtime opens into for a tear-off, a "new window" or a workspace rebuild: the session cannot name MainWindow.
         host.Workspaces.WindowFactory = ws => new MainWindow(host.Windows, _pageViews!, ws, openDefaultTabs: false).ViewModel;

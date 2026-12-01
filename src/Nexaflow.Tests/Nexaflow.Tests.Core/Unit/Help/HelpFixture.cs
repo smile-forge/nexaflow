@@ -1,5 +1,6 @@
 using System.IO;
-using Nexaflow.Core.Help;
+using Nexaflow.Features.Help;
+using Nexaflow.Features.Common.Help;
 
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;

@@ -465,9 +465,9 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
         // What the workspace can work through as a whole — a document summarised or translated — where its Documents row has a model now.
         if (DocumentToolsFor(scope, _ => null) is { } documents) tools.AddRange(documents.Tools);
 
-        // The help the app ships, on every page. A model that was not trained on Nexaflow otherwise has to
+        // What the features offer on every page — the help the app ships among it. A model that was not trained on Nexaflow otherwise has to
         // guess at what a document can hold or what a page can do, and a guess reads exactly like knowing.
-        tools.AddRange(_helpTools);
+        tools.AddRange(_standingTools ??= _features.GetStandingClientTools(_workspace));
 
         // The page first — it is what the request is about — then where it sits.
         return (pageContext + "\n\n" + shellCtx.BuildContext(), [.. tools.Select(Offered).OfType<IClientTool>()], scope);
@@ -602,8 +602,8 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
     /// <summary>The microphone and speakers a spoken conversation is held through, as the platform opens them.</summary>
     internal ISpeechDevices SpeechDevices { get; }
 
-    /// <summary>The tools that read the help the app ships, offered on every page.</summary>
-    private readonly IReadOnlyList<IClientTool> _helpTools;
+    /// <summary>The tools the features offer on every page (<see cref="FeatureManager.GetStandingClientTools"/>), made the first time a request gathers its tools.</summary>
+    private IReadOnlyList<IClientTool>? _standingTools;
 
     /// <summary>The session's feature system: the query handlers it scores, and the pages a conversation reopens.</summary>
     private readonly FeatureManager _features;
@@ -635,11 +635,11 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
     /// <param name="security">The security settings, which say whether the assistant may see the open windows.</param>
     /// <param name="language">The UI language, which a spoken conversation is held in.</param>
     /// <param name="conversationsDir">Full path to the directory where this workspace's conversations are stored.</param>
-    /// <param name="helpTools">The tools that read the help the app ships — the session's, none where it ships no help.</param>
+    
     /// <param name="speech">The microphone and speakers a spoken conversation is held through, as the platform opens them.</param>
     /// <param name="jobs">Where slow tool calls run on in the background; without it, every call is waited for.</param>
     public AIService(WorkspaceRuntime workspace, FeatureManager features, ProviderManager pool, ShellConfig shell, SecurityConfig security,
-                     LanguageManager language, string conversationsDir, IReadOnlyList<IClientTool> helpTools, IPictureFitting framing, ISpeechDevices speech, BackgroundJobs? jobs = null)
+                     LanguageManager language, string conversationsDir, IPictureFitting framing, ISpeechDevices speech, BackgroundJobs? jobs = null)
     {
         _workspace = workspace;
         _features  = features;
@@ -648,7 +648,7 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
         _security  = security;
         _language  = language;
         _baseDir   = conversationsDir;
-        _helpTools = helpTools;
+        
         _jobs      = jobs;
         _framing   = framing;
         SpeechDevices = speech;

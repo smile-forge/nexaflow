@@ -49,8 +49,6 @@
   "Shell.Config.Ai": "IA",
   "Shell.Config.AiPersona": "Personnalisation de l'IA",
   "Help.Tab.Title": "Aide",
-  "Help.OtherPages.Match": "1 correspondance",
-  "Help.OtherPages.Matches": "Correspondances : {0}",
   "Help.Index.AllTopics": "Toutes les pages d'aide",
   "Help.NoShowcase": "Il n'existe pas encore de page d'aide pour {0}.",
   "Help.Topics": "Rubriques",

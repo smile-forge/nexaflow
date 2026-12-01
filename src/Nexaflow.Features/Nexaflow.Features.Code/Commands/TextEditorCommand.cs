@@ -2,7 +2,7 @@ using System;
 using System.Text;
 using Nexaflow.IO.Common;
 
-namespace Nexaflow.Visuals.Text.Editor.Commands;
+namespace Nexaflow.Features.Code.Commands;
 
 /// <summary>Whether a command acts on the current selection or the whole document.</summary>
 public enum TextEditScope { Selection, Document }
