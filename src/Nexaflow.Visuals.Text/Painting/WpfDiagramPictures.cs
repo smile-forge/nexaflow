@@ -5,20 +5,19 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
-using Nexaflow.Markdown.Engine;
 
-namespace Nexaflow.Visuals.Text.Pages;
+namespace Nexaflow.Visuals.Text.Painting;
 
 /// <summary>
-/// A Mermaid diagram drawn again from a figure, as Nexaflow draws it — the words it draws, and how it looks beside the figure —
-/// for the drawing to be checked against what it was drawn from (<see cref="DiagramDrawing"/>). Laid out and painted on a thread
-/// of its own, away from every window, so a long conversion neither waits on the screen nor holds it up.
+/// A Mermaid diagram as Nexaflow draws it on WPF (<see cref="IDiagramPictures"/>): read and laid out with the text WPF measures,
+/// painted as the text surface paints it — the pictures laid out and painted on a thread of their own, away from every window,
+/// so a long conversion neither waits on the screen nor holds it up.
 /// </summary>
-public static class DiagramPicture
+public sealed class WpfDiagramPictures : IDiagramPictures
 {
     /// <summary>How wide a diagram is laid out, in device-independent pixels.</summary>
     private const double Room = 900;
@@ -32,16 +31,14 @@ public static class DiagramPicture
     /// <summary>The space round and between the two pictures, and the band their letters stand in.</summary>
     private const double Gap = 24, Band = 48;
 
-    /// <summary>Every run of words the diagram draws, in the order it draws them.</summary>
-    public static Task<IReadOnlyList<string>> WordsAsync(string mermaid) => OnThreadOfItsOwn(() => Words(Laid(mermaid)));
+    public bool Draws(string mermaid) =>
+        OffScreen.Troubles(WpfMedium.OnThisThread, WpfStyles.Light, MermaidFenceParser.Language, mermaid).Count == 0;
 
-    /// <summary>
-    /// The figure in <paramref name="figure"/> on the left under an A and the diagram drawn on the right under a B, as one PNG on
-    /// white — one picture, so a model that is shown one at a time sees both.
-    /// </summary>
-    public static Task<byte[]> SideBySideAsync(byte[] figure, string mermaid) => OnThreadOfItsOwn(() => SideBySide(figure, Laid(mermaid)));
+    public Task<IReadOnlyList<string>> WordsAsync(string mermaid) => OnThreadOfItsOwn(() => Words(Laid(mermaid)));
 
-    private static Laid Laid(string mermaid) => OffScreen.Lay(WpfMedium.OnThisThread, WpfStyles.Light, "mermaid", mermaid, Room);
+    public Task<byte[]> SideBySideAsync(byte[] figure, string mermaid) => OnThreadOfItsOwn(() => SideBySide(figure, Laid(mermaid)));
+
+    private static Laid Laid(string mermaid) => OffScreen.Lay(WpfMedium.OnThisThread, WpfStyles.Light, MermaidFenceParser.Language, mermaid, Room);
 
     private static IReadOnlyList<string> Words(Laid laid) =>
         [.. laid.Root.SelfAndDescendants().Where(piece => piece.Kind == MermaidPiece.Words && piece.Words is not null).Select(piece => piece.Words!.Glyphs.Text)];

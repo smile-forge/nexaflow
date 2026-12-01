@@ -9,6 +9,7 @@ using Nexaflow.Tests.Fixtures;
 using NSubstitute;
 using SkiaSharp;
 using static Nexaflow.Tests.Features.Images.EditingFixtures;
+using Nexaflow.Features.Common.Conversion;
 
 namespace Nexaflow.Tests.Features.Images;
 
@@ -61,7 +62,15 @@ public class ImageReadPageTests
         => _ui.Invoke(() => new ImageViewModel([_picture], Shell(), ImageViewMode.Carousel,
                                                new ImageEditingServices(VirtualFileSystem.Instance, new ImageRecipeStore(TimeSpan.FromHours(1)),
                                                                         new RestoredPictures(Path.Combine(_dir, "restored"), RestoredPictures.DefaultBudget)),
-                                               reading: reading));
+                                                                                          reading: reading, conversions: Converting()));
+
+                                               /// <summary>What pages convert into here: one conversion, as the app's conversion feature offers Markdown.</summary>
+                                               private static IContentConversions Converting()
+                                               {
+                                                   var conversions = Substitute.For<IContentConversions>();
+                                                   conversions.For(typeof(PagePictures)).Returns([Substitute.For<IContentConversion>()]);
+                                                   return conversions;
+                                               }
 
     /// <summary>Waits — on the viewer's UI thread, where it is read — until <paramref name="done"/>.</summary>
     private bool Until(Func<bool> done)

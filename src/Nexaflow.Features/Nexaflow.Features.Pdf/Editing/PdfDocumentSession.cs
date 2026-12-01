@@ -46,6 +46,12 @@ internal sealed class PdfDocumentSession : IDisposable
     private int _nextDraft;
     private bool _disposed;
 
+    /// <summary>Who holds the session open: the tab, and each conversion still reading its pages. It closes once the last lets go.</summary>
+    private int _holders = 1;
+
+    /// <summary>The tab has let go of its own hold.</summary>
+    private int _tabGone;
+
     public PdfDocumentSession(string path, IVirtualFileSystem vfs)
     {
         _vfs = vfs;
@@ -587,10 +593,35 @@ internal sealed class PdfDocumentSession : IDisposable
         if (moved) Moved?.Invoke(path);
     }
 
+    /// <summary>The tab lets go of the session: it closes, unless a conversion still reading its pages holds it — then once that lets go.</summary>
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
+        if (Interlocked.Exchange(ref _tabGone, 1) == 0) LetGo();
+    }
+
+    /// <summary>
+    /// Holds the session open — its sources and drafts — until the handle is disposed, past the tab's own close: for work that reads
+    /// the pages after the tab may be gone.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">The session has closed.</exception>
+    public IDisposable Hold()
+    {
+        lock (_sources)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            _holders++;
+        }
+        return new Holding(this);
+    }
+
+    /// <summary>Lets go of one hold; the last closes the session — its sources, its working copy and its drafts.</summary>
+    private void LetGo()
+    {
+        lock (_sources)
+        {
+            if (_disposed || --_holders > 0) return;
+            _disposed = true;
+        }
 
         _idleTimer.Dispose();
         _working?.Dispose();
@@ -599,6 +630,17 @@ internal sealed class PdfDocumentSession : IDisposable
         foreach (var source in sources)
             source.Dispose();
         DeleteDrafts();
+    }
+
+    /// <summary>A hold on the session, let go once.</summary>
+    private sealed class Holding(PdfDocumentSession session) : IDisposable
+    {
+        private int _letGo;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _letGo, 1) == 0) session.LetGo();
+        }
     }
 
     // ── Inside ────────────────────────────────────────────────────────────

@@ -441,12 +441,16 @@ public class ImagesEditJourneyTests : ImageEditJourneyBase
         // Full-screen — present for every image; invoking it opens a separate window, so only check presence.
         CheckPresent("Full screen", "Image_FullScreen");
 
-        // Convert to Markdown — offered, where this machine can read pages, for every picture until page reading is here to tell
-        // a page. Page reading is not in this run's model folder, so converting waits on its download, which the conversion's
-        // banner offers; a reading under way, and its Stop, are left to PageConversionTests, which can hold one open.
-        if (WaitForId("Image_ConvertToMarkdown", 3) is not null)
-            CheckDoes("Convert to Markdown", "Image_ConvertToMarkdown",
-                      () => WaitForId("PageConversion_Status", 5) is not null && WaitForId("PageConversion_Download", 5) is not null);
+        // Convert — offered, where this machine can read pages, for every picture until page reading is here to tell a page. Page
+        // reading is not in this run's model folder, so converting waits on its download, which the page offers above the picture;
+        // the conversion itself is the workspace's job, its pause left to WorkspaceJobsTests and PagesToMarkdownTests.
+        if (WaitForId("Image_Convert", 3) is not null)
+        {
+            CheckDoes("Convert lists what the picture converts into", "Image_Convert", () => WaitForId("Image_ConvertTo", 5) is not null);
+            CheckDoes("Converting to Markdown waits on page reading's download, offered above the picture", "Image_ConvertTo",
+                      () => WaitForId("Image_ConversionNotice", 5) is not null && WaitForId("Image_ConversionDownload", 5) is not null);
+            CheckDoes("Don't convert puts the offer away", "Image_ConversionOfferDismiss", () => WaitForGone("Image_ConversionDownload", 3));
+        }
 
 
     }

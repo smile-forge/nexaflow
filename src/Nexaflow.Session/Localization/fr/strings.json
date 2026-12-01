@@ -107,5 +107,7 @@
   "Shell.Elevation.Timeout": "L'assistant élevé ne s'est pas connecté à temps.",
   "Shell.Elevation.HandshakeFailed": "L'authentification de l'assistant élevé a échoué.",
   "Shell.Elevation.NoResult": "L'assistant élevé n'a renvoyé aucun résultat.",
-  "Shell.Workspace.DefaultTabs.ThisPc": "Ce PC"
+  "Shell.Workspace.DefaultTabs.ThisPc": "Ce PC",
+  "Shell.BackgroundTasks.Stopped": "Elle a été arrêtée avant la fin.",
+  "Shell.BackgroundTasks.FailedFormat": "{0} : inachevé."
 }

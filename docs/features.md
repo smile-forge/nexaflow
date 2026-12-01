@@ -194,7 +194,7 @@ reference.
 ## Calling the shell — `IShellServices`
 
 The active runtime's handle (injected into registrations and file actions): `OpenTab` / `CloseTab` /
-`FindTab`, notifications + prompts, `QueueBackgroundTask`, `WatchFile`, `WatchFolder`, `RunOnUiAsync`,
+`FindTab`, notifications + prompts, `QueueBackgroundTask`, `StartWorkspaceJob`, `OfferModels`, `WatchFile`, `WatchFolder`, `RunOnUiAsync`,
 `DiscoverImplementations<T>`. To change a tab's own title/breadcrumbs/params, mutate the observable `Page`
 directly. The full, documented surface is in `Services/IShellServices.cs`.
 
@@ -357,6 +357,26 @@ other. A class that is not marked is not supplied: the DI builds only what a fea
 
 ---
 
+## What one feature serves the others — `[ServedByAFeature]`
+
+A contract in Features.Common marked `[ServedByAFeature]` is served by whichever one feature ships an implementation of it:
+the feature DI builds that one per `WorkspaceRuntime` and hands it to any feature's constructor that asks for the
+contract — null where no feature ships one, so the asker takes it as optional, and refused where two do. `IPageTexts`
+is one: the Conversion feature serves the text of pictured pages, and the PDF and image viewers hand it to their
+assistants without referencing that feature.
+
+## Converting content — `IContentConversion`
+
+What one kind of content converts into is a feature's registration: an `IContentConversion` names the content record it
+takes (`From`, a `ConvertibleContent` such as `PagePictures`), what it makes (`To`), its title, whether this machine can
+run it, and the models it runs on. A page asks for `IContentConversions` and lists `For` the kind of content it offers —
+building them only then, so a converting feature loads once something offers it content. Before converting, the page
+makes sure the models are here — `IShellServices.OfferModels` gives an `IModelsOffer` to show and fetch — and then hands
+`Convert`'s job to `IShellServices.StartWorkspaceJob`; from there the conversion is the workspace's. Content that holds
+something open while it is read — a document its tab may close first — passes it as `Holding`, which the job lets go of
+when it ends. A new conversion — Markdown into a Word document, say — is a class implementing the contract in a feature,
+its file format in `Nexaflow.IO.Documents` (`IDocumentWriter`); the pages that offer that content need no change.
+
 ## A feature's log — `ILogger<T>`
 
 A constructor the feature DI builds — a registration, a handler, a `[FeatureService]` — may ask for an `ILogger<T>`
@@ -419,6 +439,8 @@ doc-comment is the authoritative, fuller description. Most are discovered by ref
 | `FolderChange` | What `IShellServices.WatchFolder` reports: the entries the shell named, or `Whole` when it said the folder itself changed; `Touches(path)` answers for either. |
 | `IFileWatch` | Handle from `IShellServices.WatchFile`; `Enabled = false` holds + coalesces callbacks, dispose to unwatch. |
 | `IBackgroundTask` | Self-contained background work handed to `IShellServices.QueueBackgroundTask` (runs off the UI thread). |
+| `IWorkspaceJob` | Work a page hands to its workspace with `IShellServices.StartWorkspaceJob`: from then on the workspace's, listed in the AI bar's background-tasks pill wherever the user goes, saying what it does (`IJobRun.Tell`) and stopped there. A page makes sure what the job needs — a model downloaded — before it hands it over. |
+| `IPausableJob` / `IPauseViewableJob` | A job that can pause: paused, its work under way is let go (`IJobRun.Pausing`) and it waits (`IJobRun.WhileRunningAsync`), then is resumed or deleted from the pill. One that is also viewable opens its work so far while paused (`OpenSoFar`). A job that cannot pause shows nothing of its work until it ends. |
 | `IShellAware` | A custom config-editor control that needs the shell handed to it (for the themed file/folder pickers). |
 | `IGenericObjectHandler` | "Do the default thing with this object" (open a path / URL, a `FileByteRange`, a `FileViewRequest`, a `DraftFile`). |
 | `IKeyboardHandler` | Claims global keyboard shortcuts; queried against the active page before the key is consumed. |

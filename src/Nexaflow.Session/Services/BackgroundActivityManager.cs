@@ -98,12 +98,18 @@ public sealed class BackgroundActivityManager : IBackgroundActivityManager
     private static readonly AsyncLocal<BackgroundTask?> s_job = new();
 
     /// <summary>
-    /// Starts a job the assistant of <paramref name="workspace"/> set going: a task of its own, shown with that workspace's, that
-    /// <paramref name="stopping"/> stops.
+    /// Starts a job of <paramref name="workspace"/> — set going by its assistant, or handed to it by one of its pages: a task of its
+    /// own, shown with that workspace's, that <paramref name="stopping"/> stops. One that can pause has <paramref name="pausing"/>, and
+    /// counts as activity only while it runs; one whose work so far can be seen while paused opens it with <paramref name="openSoFar"/>.
     /// </summary>
-    public BackgroundTask StartJob(string description, WorkspaceRuntime workspace, CancellationTokenSource stopping)
+    public BackgroundTask StartJob(string description, WorkspaceRuntime workspace, CancellationTokenSource stopping,
+                                   JobPause? pausing = null, Action? openSoFar = null)
     {
-        var job = new BackgroundTask { Description = description, Workspace = workspace, Stopping = stopping };
+        var job = new BackgroundTask
+        {
+            Description = description, Workspace = workspace, Stopping = stopping, Pausing = pausing, OpenSoFar = openSoFar,
+        };
+        if (pausing is not null) pausing.Changed += paused => OnPaused(job, paused);
         Dispatch(() =>
         {
             RemoveIdlePlaceholder();
@@ -115,6 +121,23 @@ public sealed class BackgroundActivityManager : IBackgroundActivityManager
         return job;
     }
 
+    /// <summary>Says on <paramref name="job"/>'s row what it is doing now.</summary>
+    public void Tell(BackgroundTask job, string? detail) => Dispatch(() => job.Detail = detail);
+
+    /// <summary>A paused job is no activity until it is resumed; it stays listed with its workspace's jobs either way.</summary>
+    private void OnPaused(BackgroundTask job, bool paused)
+    {
+        Dispatch(() => job.Status = paused ? TaskStatus.Paused : TaskStatus.Running);
+        if (paused)
+        {
+            DecrementActive();
+            return;
+        }
+        Interlocked.Increment(ref _activeCount);
+        SetIsActive(true);
+        Dispatch(RemoveIdlePlaceholder);
+    }
+
     /// <summary>Has every activity started from here on, in the calling flow and what it awaits, told as <paramref name="job"/>'s
     /// detail rather than as a task of its own.</summary>
     public static void Within(BackgroundTask job) => s_job.Value = job;
@@ -122,19 +145,21 @@ public sealed class BackgroundActivityManager : IBackgroundActivityManager
     /// <summary>Ends a job as <paramref name="status"/>, saying how in <paramref name="detail"/>.</summary>
     public void EndJob(BackgroundTask job, TaskStatus status, string? detail)
     {
+        // One ended while paused — deleted — stopped counting as activity when it paused.
+        var counted = job.Pausing is not { IsPaused: true };
         Dispatch(() =>
         {
             job.Detail = detail;
             job.Status = status;
         });
-        DecrementActive();
+        if (counted) DecrementActive();
     }
 
-    /// <summary>Stops every job the assistant of <paramref name="workspace"/> has running: the models they run on go with it.</summary>
+    /// <summary>Stops every job of <paramref name="workspace"/>, running or paused: the models they run on go with it.</summary>
     public void StopJobsOf(WorkspaceRuntime workspace) => Dispatch(() =>
     {
         foreach (var task in Tasks.ToList())
-            if (ReferenceEquals(task.Workspace, workspace) && task.CanStop)
+            if (ReferenceEquals(task.Workspace, workspace) && (task.CanStop || task.CanDelete))
                 task.Stopping!.Cancel();
     });
 
@@ -190,8 +215,8 @@ public sealed class BackgroundActivityManager : IBackgroundActivityManager
         public void Update(string description) => manager.Dispatch(() => job.Detail = description);
     }
 
-    /// <summary>The jobs <paramref name="workspace"/>'s assistant set going that are still running. Work the app does of its own
+    /// <summary>The jobs of <paramref name="workspace"/> that have not ended — running, or paused. Work the app does of its own
     /// accord is no workspace's, and never among them.</summary>
-    public List<BackgroundTask> RunningJobsOf(WorkspaceRuntime workspace)
-        => [.. Tasks.Where(task => ReferenceEquals(task.Workspace, workspace) && task.Status == TaskStatus.Running)];
+    public List<BackgroundTask> JobsOf(WorkspaceRuntime workspace)
+        => [.. Tasks.Where(task => ReferenceEquals(task.Workspace, workspace) && task.Status is TaskStatus.Running or TaskStatus.Paused)];
 }

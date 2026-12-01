@@ -1,4 +1,5 @@
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.Conversion;
 using Nexaflow.Features.Pdf.ViewModels;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
@@ -10,12 +11,12 @@ namespace Nexaflow.Features.Pdf;
 
 /// <summary>
 /// Registers the PDF reader page. Takes the document's path, and optionally the page to open at, so a
-/// deep link from elsewhere ("see page 42 of the spec") lands where it means to. Page reading, where the app has it,
-/// reads a document's scanned pages into Markdown; the workspace's AI draws their diagrams again. A document's images are
-/// published on the runtime's file system while its tab is open, for the image editor to open and save.
+/// deep link from elsewhere ("see page 42 of the spec") lands where it means to. The document's pages are offered to what the
+/// features convert pages into — Markdown, where page reading runs — and their text read for the assistant. A document's images
+/// are published on the runtime's file system while its tab is open, for the image editor to open and save.
 /// </summary>
-public sealed class PdfTabRegistration(IShellServices shell, PdfConfig config, IAIService ai, IVirtualFileSystem vfs,
-                                       ILocationPublisher publisher, IPrinting printing, IPageReading? reading = null) : IPageRegistration
+public sealed class PdfTabRegistration(IShellServices shell, PdfConfig config, IVirtualFileSystem vfs, ILocationPublisher publisher,
+                                       IPrinting printing, IContentConversions conversions, IPageTexts? texts = null) : IPageRegistration
 {
     public static string StaticPageKind => "Pdf";
     public string PageKind => StaticPageKind;
@@ -39,7 +40,7 @@ public sealed class PdfTabRegistration(IShellServices shell, PdfConfig config, I
 
         page.ViewModelFactory = () =>
         {
-            var vm = new PdfViewModel(path, shell, vfs, config, reading, ai, publisher, page, printing);
+            var vm = new PdfViewModel(path, shell, vfs, config, conversions, texts, publisher, page, printing);
 
             // Unsaved page edits ride on the tab's title; a Save As makes the tab that file.
             vm.DirtyChanged += dirty => page.Title = (dirty ? "*" : string.Empty) + vm.FileName;

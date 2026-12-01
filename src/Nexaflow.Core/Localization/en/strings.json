@@ -87,6 +87,11 @@
   "Shell.BackgroundTasks.CountOne": "1 background task",
   "Shell.BackgroundTasks.CountFormat": "{0} background tasks",
   "Shell.BackgroundTasks.Stop": "Stop",
+  "Shell.BackgroundTasks.Pause": "Pause",
+  "Shell.BackgroundTasks.Resume": "Resume",
+  "Shell.BackgroundTasks.Open": "Open",
+  "Shell.BackgroundTasks.Delete": "Delete",
+  "Shell.BackgroundTasks.Paused": "Paused",
 
   "Shell.Documents.Step.Gist": "Reading what it is: {0} of {1}",
   "Shell.Documents.Step.Glossary": "Gathering its names and terms: {0} of {1}",

@@ -15,7 +15,8 @@ using Nexaflow.IO.Common.Locations;
 using Nexaflow.Localization.Formatting;
 using Nexaflow.Localization;
 using Nexaflow.Visuals.Text.Editing.Paged;
-using Nexaflow.Visuals.Text.Pages;
+using Nexaflow.Features.Common.Conversion;
+using System.ComponentModel;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -58,12 +59,6 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
 
     /// <summary>How wide, in pixels, a page is drawn when the AI asks to look at it.</summary>
     private const int PagePictureWidth = 1600;
-
-    /// <summary>How many pixels a page is drawn at for page reading, per point: 200 dots an inch.</summary>
-    private const double ReadingResolution = 200.0 / 72;
-
-    /// <summary>The longest side, in pixels, a page is drawn at for page reading, however large the page.</summary>
-    private const int ReadingSide = 2400;
 
     private readonly IShellServices _shell;
     private readonly PdfConfig _config;
@@ -164,12 +159,6 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
 
     /// <summary>The document's scanned pages, by number: no text on them, one picture over each.</summary>
     private IReadOnlyList<int> _scans = [];
-
-    // The pages the reading last asked for, and the pages of the reading whose texts the conversion holds — the whole
-    // document's, or its scans' — so each text is known by its page.
-    private IReadOnlyList<int> _askedPages = [];
-    private IReadOnlyList<int> _readPages = [];
-
     /// <summary>The document has scanned pages, and this machine can read them — the notice above it says so.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsScansNotice))]
@@ -181,10 +170,10 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     private bool _scansNoticeDismissed;
 
     /// <summary>
-    /// The notice above the document that its scanned pages have no text, and can be converted to Markdown — put away
-    /// while the conversion's own banner says how it is getting on, so the offer and its progress are never shown together.
+    /// The notice above the document that its scanned pages have no text, and can be converted — put away while a conversion asked
+    /// for waits on its download, which the page offers in its place, so the two are never shown together.
     /// </summary>
-    public bool ShowsScansNotice => HasScans && !ScansNoticeDismissed && !Conversion.HasStatus;
+    public bool ShowsScansNotice => HasScans && !ScansNoticeDismissed && ConversionOffer is null;
 
     /// <summary>The tab showing the document: what opens beside it opens in its window.</summary>
     private readonly Page? _tab;
@@ -192,8 +181,37 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     /// <summary>How many of the document's pages are scans, for the notice above it.</summary>
     [ObservableProperty] private string _scansSummary = string.Empty;
 
-    /// <summary>The scanned pages converted to Markdown, opened in the right-hand pane; their text for the assistant too.</summary>
-    public PageConversion Conversion { get; }
+    /// <summary>What the document's pages convert into here — Markdown, read by page reading — offered by Convert.</summary>
+    public IReadOnlyList<IContentConversion> Conversions { get; }
+
+    /// <summary>Whether the document converts into anything here: Convert shows only then.</summary>
+    public bool CanConvert => Conversions.Count > 0;
+
+    /// <summary>The text page reading read off the pages, for the assistant — read now, or kept by a conversion; none where the app cannot read pages.</summary>
+    private readonly IPageTexts? _texts;
+
+    /// <summary>Convert's list of what the document converts into is open.</summary>
+    [ObservableProperty] private bool _isConvertOpen;
+
+    /// <summary>
+    /// What the conversion asked for still needs fetched, offered above the document until it is here — when the conversion begins —
+    /// or put away; null while nothing waits.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsScansNotice), nameof(ShowsConversionOffer), nameof(ConversionNotice))]
+    private IModelsOffer? _conversionOffer;
+
+    /// <summary>The conversion waiting on <see cref="ConversionOffer"/>.</summary>
+    private IContentConversion? _waiting;
+
+    /// <summary>A conversion asked for waits on its download, offered above the document.</summary>
+    public bool ShowsConversionOffer => ConversionOffer is not null;
+
+    /// <summary>What the offer says: what the download costs, how far it has come, or why it stopped.</summary>
+    public string? ConversionNotice => ConversionOffer is not { } offer || _waiting is null ? null
+        : offer.IsDownloading ? Str.Format("Pdf.Convert.Downloading", _waiting.Title, offer.DownloadPercent)
+        : offer.DownloadFailure is { Length: > 0 } failure ? Str.Format("Pdf.Convert.DownloadStopped", failure)
+        : Str.Format("Pdf.Convert.Needs", _waiting.Title, SizeFormatter.FormatBytes(offer.MissingBytes));
 
     /// <summary>
     /// The contents row the user last picked. Kept so the panel keeps showing where they are in the document
@@ -231,6 +249,9 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
 
     private PdfPageSource? _source;
 
+    /// <summary>What pages are laid on, from the theme, once the document is open — and what a conversion's own drawing of them is laid on.</summary>
+    private System.Windows.Media.Brush? _paper;
+
     // ── Finding text ──────────────────────────────────────────────────────
 
     /// <summary>What the reader is looking for.</summary>
@@ -256,12 +277,12 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     /// </summary>
     public Action<int, double?>? NavigateToPage { get; set; }
 
-    /// <param name="reading">Page reading, which reads the document's scanned pages into Markdown, where the app has it.</param>
-    /// <param name="ai">The workspace's AI, whose image model draws the scanned pages' diagrams again.</param>
+    /// <param name="conversions">What the features convert content into: the document's pages are offered to those that take pages.</param>
+    /// <param name="texts">The text page reading reads off pages, for the assistant to read the scanned pages; none where the app cannot read pages.</param>
     /// <param name="publisher">Where the document's images are published for the image editor; none, and Edit image is not offered.</param>
-    /// <param name="tab">The tab showing the document, which what opens beside it — its scans' Markdown — opens beside.</param>
-    public PdfViewModel(string path, IShellServices shell, IVirtualFileSystem vfs, PdfConfig config, IPageReading? reading = null,
-                        IAIService? ai = null, ILocationPublisher? publisher = null, Page? tab = null, IPrinting? printing = null)
+    /// <param name="tab">The tab showing the document, which what opens beside it — what it is converted into — opens beside.</param>
+    public PdfViewModel(string path, IShellServices shell, IVirtualFileSystem vfs, PdfConfig config, IContentConversions? conversions = null,
+                        IPageTexts? texts = null, ILocationPublisher? publisher = null, Page? tab = null, IPrinting? printing = null)
     {
         _path    = path;
         _tab     = tab;
@@ -270,13 +291,9 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
         _config  = config;
         _publisher = publisher;
         _printing = printing;
+        _texts   = texts;
         FileName = vfs.GetDisplayName(path);
-        Conversion = new PageConversion(reading, ai, shell);
-        Conversion.TextRead += () => _readPages = _askedPages;
-        Conversion.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(PageConversion.HasStatus)) OnPropertyChanged(nameof(ShowsScansNotice));
-        };
+        Conversions = conversions?.For(typeof(PagePictures)) ?? [];
 
         _session  = new PdfDocumentSession(path, vfs);
         PagesPanel = new PdfPagesPanel(_session, shell, page => GoToPage(page), () => _source);
@@ -322,6 +339,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
         }
         else
         {
+            _paper    = paper;
             _source   = new PdfPageSource(_session.Arrangement, _session.Opened(), paper);
             PageCount = _source.PageCount;
             Pages     = _source;
@@ -409,7 +427,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     {
         _scans   = [];
         HasScans = false;
-        if (!Conversion.Available) return;
+        if (!CanConvert) return;
         IReadOnlyList<int> scans;
         try
         {
@@ -667,60 +685,106 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
 
     partial void OnCurrentPageChanged(int value) => PagesPanel.MarkCurrent(value);
 
-    /// <summary>Converts the whole document to Markdown with page reading — every page, whether its text is its own or a scan's.</summary>
+    /// <summary>Opens Convert's list of what the document converts into.</summary>
     [RelayCommand]
-    private Task ConvertDocument() =>
-        PageCount == 0 ? Task.CompletedTask : Conversion.ConvertAsync(PagesToRead(Enumerable.Range(1, PageCount).ToList(), "pages"), _tab);
+    private void OpenConvert() => IsConvertOpen = CanConvert && PageCount > 0;
+
+    /// <summary>
+    /// Converts the whole document — every page, whether its text is its own or a scan's — with <paramref name="conversion"/>: at once
+    /// where what it runs on is here; otherwise its download is offered above the document, and the conversion begins once it has come.
+    /// </summary>
+    [RelayCommand]
+    private void Convert(IContentConversion conversion)
+    {
+        IsConvertOpen = false;
+        DropConversionOffer();
+        if (PageCount == 0) return;
+
+        var offer = _shell.OfferModels(conversion.Models);
+        if (offer.IsReady)
+        {
+            offer.Dispose();
+            Begin(conversion);
+            return;
+        }
+        _waiting = conversion;
+        offer.PropertyChanged += OnConversionOfferChanged;
+        offer.Ready           += OnConversionReady;
+        ConversionOffer = offer;
+    }
+
+    /// <summary>Fetches what the conversion asked for runs on.</summary>
+    [RelayCommand]
+    private void DownloadForConversion() => ConversionOffer?.Download();
+
+    /// <summary>Puts the offer away, and the conversion that waited on it with it.</summary>
+    [RelayCommand]
+    private void DismissConversionOffer() => DropConversionOffer();
+
+    private void OnConversionOfferChanged(object? sender, PropertyChangedEventArgs e) => OnPropertyChanged(nameof(ConversionNotice));
+
+    private void OnConversionReady(object? sender, EventArgs e)
+    {
+        if (_waiting is not { } conversion) return;
+        DropConversionOffer();
+        Begin(conversion);
+    }
+
+    private void DropConversionOffer()
+    {
+        if (ConversionOffer is { } offer)
+        {
+            offer.PropertyChanged -= OnConversionOfferChanged;
+            offer.Ready           -= OnConversionReady;
+            offer.Dispose();
+        }
+        _waiting = null;
+        ConversionOffer = null;
+    }
+
+    /// <summary>
+    /// Hands the conversion of the whole document to the workspace, the page's no longer: it reads the pages as they stand now — later
+    /// edits move none of them — and holds the document open, past this tab's close, until it is done with them.
+    /// </summary>
+    private void Begin(IContentConversion conversion)
+    {
+        if (_source is null || _paper is null) return;
+        var held = _session.Hold();
+        try
+        {
+            var pages = new PdfPageSource(_session.Arrangement, _session.Opened(), _paper);
+            var content = PagesToRead(Enumerable.Range(1, pages.PageCount).ToList(), "pages", new PdfPagePictures(pages, _session.Document, _scans)) with { Holding = held };
+            _shell.StartWorkspaceJob(conversion.Convert(content, _tab));
+        }
+        catch
+        {
+            held.Dispose();
+            throw;
+        }
+    }
 
     [RelayCommand]
     private void DismissScansNotice() => ScansNoticeDismissed = true;
 
     /// <summary>
-    /// The pages numbered <paramref name="numbers"/>, to read: each drawn as the reader draws it when the reading reaches it.
-    /// They are named by this file as it now stands and by <paramref name="what"/> of it they are — the whole document, or
-    /// its scans — so a reading kept for them is found again.
+    /// The pages numbered <paramref name="numbers"/> as pictures to read, drawn by <paramref name="pictures"/> when the reading reaches
+    /// each. They are named by this file as it now stands and by <paramref name="what"/> of it they are — the whole document, or its
+    /// scans — so a reading kept for them is found again.
     /// </summary>
-    private PageSource PagesToRead(IReadOnlyList<int> numbers, string what)
+    private PagePictures PagesToRead(IReadOnlyList<int> numbers, string what, PdfPagePictures pictures)
     {
         string key = $"{_path}|{_entry?.Size ?? 0}|{_entry?.Modified.ToUniversalTime().Ticks ?? 0}|{_session.Arrangement.GetHashCode()}|{what}";
-        _askedPages = numbers;
-        return new PageSource(key, _path, numbers.Count, (at, ct) => PagePictureAsync(numbers[at], ct),
-            PdfTabRegistration.StaticPageKind, new Dictionary<string, string> { ["path"] = _path });
+        return new PagePictures(key, _path, numbers.Count, (at, ct) => pictures.PictureAsync(numbers[at], ct),
+                                PdfTabRegistration.StaticPageKind, new Dictionary<string, string> { ["path"] = _path });
     }
 
-    /// <summary>
-    /// Page <paramref name="number"/> as page reading reads it, written to a temporary PNG: drawn as the reader draws it —
-    /// its colours through their profiles, its scans however they are encoded, masked and turned as the page is shown — at
-    /// <see cref="ReadingResolution"/>, or a scanned page at its own resolution where that is finer, its longest side held to
-    /// <see cref="ReadingSide"/>. Null where the page cannot be drawn.
-    /// </summary>
-    [LocalDiskOnly("page pictures written to the temp folder for the page reader")]
-    private async Task<string?> PagePictureAsync(int number, CancellationToken ct)
-    {
-        if (_source is not { } source || number < 1 || number > source.PageCount) return null;
+    /// <summary>The scanned pages as pictures to read, drawn as the tab shows them; null until the document is open.</summary>
+    private PagePictures? ScanPages() =>
+        _source is { } source ? PagesToRead(_scans, "scans", new PdfPagePictures(source, _session.Document, _scans)) : null;
 
-        var size = source.PageSize(number - 1);
-        var points = new System.Windows.Size(size.Width / PdfPageLayout.DipsPerPoint, size.Height / PdfPageLayout.DipsPerPoint);
-        var perPoint = ReadingResolution;
-        if (_scans.Contains(number) && await WithDocumentAsync(doc => PdfScans.ScanResolution(doc, number), ct) is { } scanned)
-            perPoint = Math.Max(perPoint, scanned);
-        perPoint = Math.Min(perPoint, ReadingSide / Math.Max(points.Width, points.Height));
-
-        byte[]? png;
-        try
-        {
-            png = await source.PictureAsync(number - 1, Math.Max(1, (int)Math.Round(points.Width * perPoint)), ct);
-        }
-        catch (InvalidOperationException)
-        {
-            return null;   // the document is no longer readable
-        }
-        if (png is not { Length: > 0 }) return null;
-
-        string picture = Path.Combine(Path.GetTempPath(), $"nexaflow-page-{Guid.NewGuid():N}.png");
-        await File.WriteAllBytesAsync(picture, png, ct);
-        return picture;
-    }
+    /// <summary>Every page as pictures to read, drawn as the tab shows them; null until the document is open.</summary>
+    private PagePictures? DocumentPages() =>
+        _source is { } source ? PagesToRead([.. Enumerable.Range(1, source.PageCount)], "pages", new PdfPagePictures(source, _session.Document, _scans)) : null;
 
     /// <summary>
     /// One row per fact the document actually states. Empty fields are omitted rather than rendered as a
@@ -1203,6 +1267,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
         var pages = await WithDocumentAsync(
             doc => PdfTextReader.ReadPages(doc, from, to, cap * 2L, PdfReadingOrder.Layout, ct).ToList(), ct);
         if (pages is null) return Unreadable();
+        var scanned = ScanTexts();
 
         var sb        = new StringBuilder();
         var truncated = false;
@@ -1213,14 +1278,14 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
         {
             lastRead = page.PageNumber;
             sb.AppendLine($"--- page {page.PageNumber} ---");
-            if (string.IsNullOrWhiteSpace(page.Text) && ScanText(page.PageNumber) is { } read)
+            if (string.IsNullOrWhiteSpace(page.Text) && scanned.GetValueOrDefault(page.PageNumber) is { } read)
             {
                 anyText = true;
                 sb.AppendLine("(a scan: its text as page reading read it)");
                 sb.AppendLine(read.Trim());
             }
             else if (string.IsNullOrWhiteSpace(page.Text))
-                sb.AppendLine(_scans.Contains(page.PageNumber) && Conversion.Available
+                sb.AppendLine(_scans.Contains(page.PageNumber) && _texts is not null
                     ? "(no text on this page — it is a scan; read it with pdf_read_scans, or look at it with pdf_page_image)"
                     : "(no text on this page — it may be a scan; try pdf_page_image)");
             else
@@ -1267,21 +1332,32 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
         return ToolResult.Ok($"Found \"{query}\" in {FileName}.", sb.ToString());
     }
 
-    /// <summary>The text page reading read on page <paramref name="page"/>, in the reading the conversion holds; null where it holds none of it.</summary>
-    private string? ScanText(int page)
+    /// <summary>
+    /// What page reading read on the scanned pages, by page: from a reading of the scans kept before, or else of the whole document —
+    /// a conversion's — and none where neither is kept.
+    /// </summary>
+    private Dictionary<int, string> ScanTexts()
     {
-        if (Conversion.PageTexts is not { } texts) return null;
-        for (int at = 0; at < _readPages.Count && at < texts.Count; at++)
-            if (_readPages[at] == page) return texts[at];
-        return null;
+        var texts = new Dictionary<int, string>();
+        if (_texts is null) return texts;
+        if (ScanPages() is { } scans && _texts.Kept(scans) is { } read)
+        {
+            for (int at = 0; at < _scans.Count && at < read.Count; at++) texts[_scans[at]] = read[at];
+        }
+        else if (DocumentPages() is { } pages && _texts.Kept(pages) is { } all)
+        {
+            for (int at = 0; at < all.Count; at++) texts[at + 1] = all[at];
+        }
+        return texts;
     }
 
     /// <summary>Where <paramref name="query"/> stands in the scanned pages' read text, each with a little around it.</summary>
     private IEnumerable<(int Page, string Snippet)> ScanHits(string query, int most)
     {
+        var scanned = ScanTexts();
         foreach (int page in _scans)
         {
-            if (most <= 0 || ScanText(page) is not { } text) continue;
+            if (most <= 0 || !scanned.TryGetValue(page, out var text)) continue;
             for (int at = text.IndexOf(query, StringComparison.OrdinalIgnoreCase); at >= 0 && most > 0;
                  at = text.IndexOf(query, at + query.Length, StringComparison.OrdinalIgnoreCase), most--)
             {
@@ -1295,9 +1371,17 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     private async Task<ToolResult> ReadScansToolAsync(JsonObject args, CancellationToken ct)
     {
         if (_scans.Count == 0) return ToolResult.Ok($"{FileName} has no scanned pages.", "Every page has text of its own: read it with pdf_read_text.");
-        if (!Conversion.Available) return ToolResult.Error("Page reading cannot run on this machine.");
-        if (await _shell.RunOnUiAsync(() => Conversion.ReadAsync(PagesToRead(_scans, "scans"), ct)) is not { Pages: var texts })
-            return ToolResult.Error(Conversion.Status ?? "The scanned pages could not be read.");
+        if (_texts is null || ScanPages() is not { } scans) return ToolResult.Error("Page reading cannot run on this machine.");
+
+        IReadOnlyList<string> texts;
+        try
+        {
+            texts = (await _texts.ReadAsync(scans, ct)).Pages;
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ToolResult.Error(ex.Message);
+        }
 
         var sb = new StringBuilder();
         for (int i = 0; i < _scans.Count && i < texts.Count; i++)
@@ -1839,6 +1923,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
         _disposed = true;
 
         try { _cts.Cancel(); } catch { }
+        DropConversionOffer();
         PagesPanel.Dispose();
         PublishImages();   // withdrawn, now the tab is closing: published again it is not
         _session.Dispose();

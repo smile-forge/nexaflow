@@ -189,6 +189,9 @@ public sealed class BackgroundJobs(BackgroundActivityManager tasks, WorkspaceRun
                 case TaskStatus.Stopped:
                     said.Append("stopped after ").Append(took);
                     break;
+                case TaskStatus.Paused:
+                    said.Append("paused after ").Append(took);
+                    break;
                 default:
                     said.Append(task.Status == TaskStatus.Failed ? "failed after " : "done after ").Append(took)
                         .Append(": ").Append(job.Result?.ModelText.ReplaceLineEndings(" ") ?? "");

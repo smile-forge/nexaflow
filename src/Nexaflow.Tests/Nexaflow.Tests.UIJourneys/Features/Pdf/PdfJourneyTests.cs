@@ -204,25 +204,28 @@ public class PdfJourneyTests : UiJourneyTestBase
 
 if (WaitForId("Pdf_ConvertScans", 10) is not null)
 {
-    // Page reading is not in this run's model folder, so a conversion — of the scans, or of the whole document — waits
-    // on its download, which the conversion's banner offers. A reading under way, and its Stop, are not driven here: a
-    // real reading ends once its pages are read, sooner than a journey can be sure to press Stop, so PageConversionTests
-    // holds one open to prove them.
+    // Page reading is not in this run's model folder, so a conversion — of the scans, or of the whole document — waits on
+    // its download, which the page offers above the document. The conversion itself is the workspace's job, not driven here:
+    // a real reading ends sooner than a journey can be sure to press Pause, so WorkspaceJobsTests and PagesToMarkdownTests
+    // hold one open to prove its pause, Open, Resume and Delete.
     CheckDoes("Hide the scans notice", "Pdf_ScansNoticeDismiss", () => WaitForGone("Pdf_ConvertScans", 3));
-    CheckDoes("Convert the whole document to Markdown", "Pdf_ConvertDocument",
-              () => WaitForId("PageConversion_Status", 5) is not null && WaitForId("PageConversion_Download", 5) is not null);
+    CheckDoes("Convert lists what the document converts into", "Pdf_ConvertDocument", () => WaitForId("Pdf_ConvertTo", 5) is not null);
+    CheckDoes("Converting to Markdown waits on page reading's download, offered above the document", "Pdf_ConvertTo",
+              () => WaitForId("Pdf_ConversionNotice", 5) is not null && WaitForId("Pdf_ConversionDownload", 5) is not null);
 
     // Asked for, the download stops at once, saying why, and is offered again.
-    var offered = WaitForId("PageConversion_Status", 2)?.Name;
-    CheckDoes("Page reading's download stops, saying why, and is offered again", "PageConversion_Download",
-              () => WaitForFs(() => WaitForId("PageConversion_Status", 1)?.Name is { Length: > 0 } said && said != offered
-                                    && WaitForId("PageConversion_Download", 1) is not null, 10));
+    var offered = WaitForId("Pdf_ConversionNotice", 2)?.Name;
+    CheckDoes("Page reading's download stops, saying why, and is offered again", "Pdf_ConversionDownload",
+              () => WaitForFs(() => WaitForId("Pdf_ConversionNotice", 1)?.Name is { Length: > 0 } said && said != offered
+                                    && WaitForId("Pdf_ConversionDownload", 1) is not null, 10));
+    CheckDoes("Don't convert puts the offer away", "Pdf_ConversionOfferDismiss", () => WaitForGone("Pdf_ConversionDownload", 3));
 
-    // A tab of its own has the notice again, and converting from it, the notice gives way to the conversion's banner.
+    // A tab of its own has the notice again, and converting from it, the notice gives way to the download it waits on.
     Assert.IsNotNull(DoubleClickOpen("image-only.pdf"), "The reader did not open image-only.pdf again.");
-    CheckDoes("Convert the scanned pages to Markdown", "Pdf_ConvertScans",
-              () => WaitForId("PageConversion_Download", 5) is not null, seconds: 10);
-    Check("The notice gives way to the conversion's banner", () => WaitForGone("Pdf_ConvertScans", 3));
+    CheckDoes("Convert the scanned pages", "Pdf_ConvertScans", () => WaitForId("Pdf_ConvertTo", 5) is not null, seconds: 10);
+    CheckDoes("Converting them to Markdown waits on the download too", "Pdf_ConvertTo",
+              () => WaitForId("Pdf_ConversionDownload", 5) is not null);
+    Check("The notice gives way to the download", () => WaitForGone("Pdf_ConvertScans", 3));
 }
 
         // ── An image on a page: right-clicked, opened in the image editor from the document's published images ──

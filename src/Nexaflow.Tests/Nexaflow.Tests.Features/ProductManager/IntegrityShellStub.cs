@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Nexaflow.Elevation.Contracts;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.Jobs;
 using Nexaflow.Interaction;
 
 namespace Nexaflow.Tests.Features.ProductManager;
@@ -100,4 +101,8 @@ internal sealed class IntegrityShellStub : IShellServices
         => Nexaflow.Features.Common.Dependencies.ExternalDependencyStatus.Unknown();
     public Nexaflow.Features.Common.Search.IFileTextExtractor? GetFileTextExtractor(string path) => null;
     public Task<ElevatedResult> RunElevatedAsync(ElevatedRequest request, CancellationToken ct = default) => throw new NotSupportedException();
+
+    public void StartWorkspaceJob(IWorkspaceJob job) => throw new NotSupportedException();
+
+    public IModelsOffer OfferModels(IReadOnlyList<IToolModels> models) => throw new NotSupportedException();
 }

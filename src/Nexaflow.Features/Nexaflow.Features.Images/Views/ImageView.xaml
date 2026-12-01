@@ -6,7 +6,7 @@
              xmlns:cv="clr-namespace:Nexaflow.Visuals.Common.Converters;assembly=Nexaflow.Visuals.Common"
              xmlns:vcl="clr-namespace:Nexaflow.Visuals.Common.Layout;assembly=Nexaflow.Visuals.Common"
              xmlns:vcc="clr-namespace:Nexaflow.Visuals.Common.Controls;assembly=Nexaflow.Visuals.Common"
-             xmlns:pages="clr-namespace:Nexaflow.Visuals.Text.Pages;assembly=Nexaflow.Visuals.Text"
+
              xmlns:icons="clr-namespace:Nexaflow.Visuals.Icons;assembly=Nexaflow.Visuals.Icons"
              AutomationProperties.AutomationId="ImageView"
              Focusable="True"
@@ -415,15 +415,33 @@
                             </Border>
                         </Popup>
                     </Grid>
-                    <!-- Convert the picture, as a page of writing, to Markdown: shown where it is a page, or before page reading is here to tell -->
-                    <Button Command="{Binding ReadPage.ConvertCommand}" ToolTip="{loc:Str Images.Toolbar.ConvertToMarkdownTip}" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,8,0"
+                    <!-- Convert the picture, as a page of writing, into what pages convert into here: shown where it is a page, or before page
+                         reading is here to tell -->
+                    <Button x:Name="ConvertButton" Command="{Binding ReadPage.OpenConvertCommand}" ToolTip="{loc:Str Images.Toolbar.ConvertTip}" Style="{StaticResource ToolbarButtonStyle}" Margin="0,0,8,0"
                             Visibility="{Binding ReadPage.CanRead, Converter={StaticResource BoolToVis}}"
-                            AutomationProperties.AutomationId="Image_ConvertToMarkdown">
+                            AutomationProperties.AutomationId="Image_Convert">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="¶" FontSize="12" VerticalAlignment="Center"/>
-                            <TextBlock Text="{loc:Str Images.Toolbar.ConvertToMarkdown}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="{loc:Str Images.Toolbar.Convert}" Margin="6,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
+                    <Popup IsOpen="{Binding ReadPage.IsConvertOpen, Mode=TwoWay}" StaysOpen="False" PlacementTarget="{Binding ElementName=ConvertButton}"
+                           Placement="Bottom" AllowsTransparency="True" PopupAnimation="Fade">
+                        <Border Background="{StaticResource Surface2Brush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="4">
+                            <StackPanel>
+                                <TextBlock Text="{loc:Str Images.Convert.To}" Foreground="{StaticResource TextMutedBrush}" FontSize="11" Margin="8,4"/>
+                                <ItemsControl ItemsSource="{Binding ReadPage.Conversions}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Content="{Binding Title}" AutomationProperties.AutomationId="Image_ConvertTo" AutomationProperties.Name="{Binding Title}"
+                                                    Command="{Binding DataContext.ReadPage.ConvertCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    CommandParameter="{Binding}" Style="{StaticResource ToolbarButtonStyle}" HorizontalContentAlignment="Left"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </Popup>
                     <ToggleButton IsChecked="{Binding IsAuto, Mode=TwoWay}" ToolTip="{loc:Str Images.Toolbar.AutoTip}" Style="{StaticResource ToolbarToggleStyle}" Visibility="{Binding HasMultiple, Converter={StaticResource BoolToVis}}"
                                   AutomationProperties.AutomationId="Image_AutoAdvance">
                         <StackPanel Orientation="Horizontal">
@@ -456,8 +474,24 @@
         <!-- ══ Notices ══ -->
         <StackPanel Grid.Row="1">
             <views:PictureNotices DataContext="{Binding Stage}"/>
-            <!-- Converting the page to Markdown: how far it has got, its download, or why it could not -->
-            <pages:PageConversionBar DataContext="{Binding ReadPage.Conversion}"/>
+            <!-- A conversion asked for that waits on its download: that download. The conversion itself is the workspace's, in the AI bar's pill. -->
+            <Border Background="{StaticResource Surface2Brush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1"
+                    Padding="12,6" Visibility="{Binding ReadPage.ShowsConversionOffer, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Command="{Binding ReadPage.DismissConversionOfferCommand}" Style="{StaticResource ToolbarButtonStyle}" Margin="8,0,0,0"
+                            ToolTip="{loc:Str Images.Convert.DismissTip}" AutomationProperties.Name="{loc:Str Images.Convert.DismissTip}"
+                            AutomationProperties.AutomationId="Image_ConversionOfferDismiss">
+                        <TextBlock Text="✕" FontSize="11"/>
+                    </Button>
+                    <Button DockPanel.Dock="Right" Command="{Binding ReadPage.DownloadForConversionCommand}" Style="{StaticResource ToolbarButtonStyle}" Margin="12,0,0,0"
+                            Visibility="{Binding ReadPage.ConversionOffer.CanDownload, Converter={StaticResource BoolToVis}}"
+                            AutomationProperties.AutomationId="Image_ConversionDownload">
+                        <TextBlock Text="{loc:Str Images.Convert.Download}"/>
+                    </Button>
+            <TextBlock Text="{Binding ReadPage.ConversionNotice}" Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" VerticalAlignment="Center"
+                               AutomationProperties.AutomationId="Image_ConversionNotice" AutomationProperties.Name="{Binding ReadPage.ConversionNotice}"/>
+                </DockPanel>
+            </Border>
         </StackPanel>
 
         <!-- ══ Content: the Details panel on the left when it is open, and exactly one sub-view beside it ══ -->

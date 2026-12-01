@@ -3,10 +3,12 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Nexaflow.Features.Common;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Pages;
+using Nexaflow.Features.Conversion.Pages;
+using Nexaflow.Markdown.Mermaid;
+using Nexaflow.Visuals.Text.Painting;
 using NSubstitute;
 
-namespace Nexaflow.Tests.Visuals.Pages;
+namespace Nexaflow.Tests.Features.Conversion;
 
 /// <summary>Pages read into blocks written as one Markdown document, as a reader of the pages would take it.</summary>
 [TestClass]
@@ -219,6 +221,12 @@ public class DiagramDrawingTests
 {
     private const string Drawing = "```mermaid\nflowchart LR\n    A[Source] --> B[Load]\n```";
 
+    /// <summary>Diagrams laid out and painted as the app lays out and paints them.</summary>
+    private static readonly IDiagramPictures Diagrams = new WpfDiagramPictures();
+
+    /// <summary>The diagram in a model's reply, as the app draws it.</summary>
+    private static string? Diagram(string? reply) => DiagramDrawing.Diagram(reply, Diagrams);
+
     /// <summary>An image model answering each question as it is told to, writing down what it was asked.</summary>
     private static IAIService Model(List<string> asked, string kind, string drawing = Drawing, string labels = "Source\nLoad", string differences = "NONE")
     {
@@ -252,7 +260,7 @@ public class DiagramDrawingTests
     public async Task ADrawingThatHoldsWhatThePictureDoes_TakesItsPlace()
     {
         var asked = new List<string>();
-        var verdict = await DiagramDrawing.DrawAsync(Model(asked, "flowchart"), Figure(), CancellationToken.None);
+        var verdict = await DiagramDrawing.DrawAsync(Model(asked, "flowchart"), Diagrams, Figure(), CancellationToken.None);
 
         Assert.AreEqual("flowchart LR\n    A[Source] --> B[Load]", verdict.Diagram);
         Assert.AreEqual("flowchart", verdict.Kind);
@@ -264,7 +272,7 @@ public class DiagramDrawingTests
     public async Task AFigureMermaidDoesNotDraw_IsNeverDrawn()
     {
         var asked = new List<string>();
-        var verdict = await DiagramDrawing.DrawAsync(Model(asked, "Circuit diagram."), Figure(), CancellationToken.None);
+        var verdict = await DiagramDrawing.DrawAsync(Model(asked, "Circuit diagram."), Diagrams, Figure(), CancellationToken.None);
 
         Assert.IsNull(verdict.Diagram);
         Assert.AreEqual("circuit", verdict.Kind);
@@ -275,12 +283,12 @@ public class DiagramDrawingTests
     [TestMethod]
     public async Task ADrawingLeavingOutALabel_OrAddingOne_LeavesThePicture()
     {
-        var left = await DiagramDrawing.DrawAsync(Model([], "flowchart", labels: "Source\nLoad\nDielectric"), Figure(), CancellationToken.None);
+        var left = await DiagramDrawing.DrawAsync(Model([], "flowchart", labels: "Source\nLoad\nDielectric"), Diagrams, Figure(), CancellationToken.None);
         Assert.IsNull(left.Diagram);
         StringAssert.Contains(left.Why, "leaves out dielectric");
 
         var asked = new List<string>();
-        var added = await DiagramDrawing.DrawAsync(Model(asked, "flowchart", labels: "Source"), Figure(), CancellationToken.None);
+        var added = await DiagramDrawing.DrawAsync(Model(asked, "flowchart", labels: "Source"), Diagrams, Figure(), CancellationToken.None);
         Assert.IsNull(added.Diagram);
         StringAssert.Contains(added.Why, "adds load");
         CollectionAssert.DoesNotContain(asked, DiagramDrawing.DifferencesInstruction, "nothing is compared by eye that the words already gave away");
@@ -290,7 +298,7 @@ public class DiagramDrawingTests
     public async Task ADrawingTheModelFindsDifferent_SideBySide_LeavesThePicture()
     {
         var verdict = await DiagramDrawing.DrawAsync(Model([], "flowchart", differences: "- the battery symbol\n- the arrow from Load back to Source"),
-                                                     Figure(), CancellationToken.None);
+                                                     Diagrams, Figure(), CancellationToken.None);
 
         Assert.IsNull(verdict.Diagram);
         StringAssert.Contains(verdict.Why, "the battery symbol; the arrow from Load back to Source");
@@ -304,7 +312,7 @@ public class DiagramDrawingTests
         ai.When(model => model.AskAboutPictureAsync(DiagramDrawing.DifferencesInstruction, Arg.Any<ContextImage>(), Arg.Any<CancellationToken>()))
           .Do(call => shown.Add(call.Arg<ContextImage>()));
 
-        await DiagramDrawing.DrawAsync(ai, Figure(), CancellationToken.None);
+        await DiagramDrawing.DrawAsync(ai, Diagrams, Figure(), CancellationToken.None);
 
         var both = BitmapDecoder.Create(new MemoryStream(shown.Single().Bytes), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
         Assert.IsTrue(both.PixelWidth > both.PixelHeight, "side by side");
@@ -341,20 +349,20 @@ public class DiagramDrawingTests
     [TestMethod]
     public void AFlowchartInAFence_IsTheDiagram()
         => Assert.AreEqual("flowchart TD\n    A[Inputs] --> B[Embedding]",
-                           DiagramDrawing.Diagram("Here it is.\n```mermaid\nflowchart TD\n    A[Inputs] --> B[Embedding]\n```\n"));
+                           Diagram("Here it is.\n```mermaid\nflowchart TD\n    A[Inputs] --> B[Embedding]\n```\n"));
 
     [TestMethod]
     public void NoneOrNoFence_IsNoDiagram()
     {
-        Assert.IsNull(DiagramDrawing.Diagram("NONE"));
-        Assert.IsNull(DiagramDrawing.Diagram("flowchart TD\n A --> B"));
-        Assert.IsNull(DiagramDrawing.Diagram(null));
+        Assert.IsNull(Diagram("NONE"));
+        Assert.IsNull(Diagram("flowchart TD\n A --> B"));
+        Assert.IsNull(Diagram(null));
     }
 
     [TestMethod]
     public void ADiagramNexaflowDoesNotDraw_OrDrawsWithTrouble_IsNoDiagram()
     {
-        Assert.IsNull(DiagramDrawing.Diagram("```mermaid\nnotadiagram\n  a b c\n```"));
-        Assert.IsNull(DiagramDrawing.Diagram("```mermaid\nflowchart TD\n    A[Inputs --> B\n```"));
+        Assert.IsNull(Diagram("```mermaid\nnotadiagram\n  a b c\n```"));
+        Assert.IsNull(Diagram("```mermaid\nflowchart TD\n    A[Inputs --> B\n```"));
     }
 }

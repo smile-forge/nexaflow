@@ -13,6 +13,7 @@ using Nexaflow.Interaction;
 using Nexaflow.IO.Common.Audio;
 using Nexaflow.Markdown.Layout.Printing;
 using Nexaflow.Features.Common.Help;
+using Nexaflow.Markdown.Mermaid;
 
 namespace Nexaflow.Host;
 
@@ -38,6 +39,8 @@ public sealed record ShellHostOptions(AppDataFolders Folders, string Version, bo
 /// <param name="Framing">Fits a picture to the frame a video model starts its clip from, with the toolkit's imaging.</param>
 /// <param name="Speech">Opens the microphone and speakers a spoken conversation is held through, the platform's devices.</param>
 /// <param name="Printing">Prints what a page offers to print, through the platform's print system.</param>
+/// <param name="Diagrams">Lays out and paints a Mermaid diagram away from every window, as the platform measures and paints text —
+/// what a figure read off a page and drawn again as a diagram is checked against.</param>
 
 /// <param name="ApplyAppearance">Applies the shell settings that decide how windows look — theme, animations, text size — before
 /// the first window is built and before any feature folds its theme into the one applied.</param>
@@ -55,6 +58,7 @@ public sealed record ShellPlatform(
     IPictureFitting Framing,
     ISpeechDevices Speech,
     IPrinting Printing,
+    IDiagramPictures Diagrams,
     Action<ShellConfig> ApplyAppearance,
     Func<FeatureCatalog, ExternalDependencyRegistry, Action, ShellLogging, IPageViews> Views);
 
@@ -308,6 +312,7 @@ public sealed class ShellHost : IAsyncDisposable
         Features.ProvideTool<IPictureErasing>(pictureErasing);
         Features.ProvideTool<ISceneDepth>(sceneDepth);
         Features.ProvideTool(platform.Printing);
+        Features.ProvideTool(platform.Diagrams);
 
         // UI-test automation (--uiTest) drives the app far faster than a human and would outrun the
         // post-paint background warm-up, racing features that haven't loaded yet. Force every feature

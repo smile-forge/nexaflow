@@ -57,14 +57,14 @@ Shows a PDF's pages, drawn here from the document itself, and lists what the doc
 - Right-click to copy a title, a title with its page, or the whole outline with its indentation and page numbers.
 - Most PDFs carry no bookmarks. Where there is no outline the tab says so.
 
-## Converting to Markdown
-- [Convert to Markdown](locate:Pdf_ConvertDocument) reads the whole document on this PC with page reading, a few pages at a time, saying how far it has got, and opens the Markdown in the Markdown editor in the right-hand pane: each page's columns as one text, its headings, formulas as LaTeX, tables, and its figures cut out of it. A figure the workspace's image model can draw again as a diagram comes back as one. [Show me](locate:Pdf_ConvertDocument)
+## Converting the document
+- [Convert](locate:Pdf_ConvertDocument) lists what the document converts into — Markdown, read on this PC with page reading — and converts the whole document into the one you pick. Markdown comes back with each page's columns as one text, its headings, formulas as LaTeX, tables, and its figures cut out of it; a figure the workspace's image model can draw again as a diagram comes back as one. [Show me](locate:Pdf_ConvertDocument)
 - Each page is read as the reader draws it, so a scan is read in its own colours however it is stored, and a page with text of its own is read with its layout.
-- [A line above the document](locate:Pdf_ConvertScans) says when pages of it are scans — pictures, with no text in them to search or copy — and offers the same conversion. ✕ puts it away for the document; while a conversion is under way it steps aside for the conversion's own line.
-- While it reads, a tinted line above the document says **Converting to Markdown**, the page it is on, and about how long the rest should take, worked out from the pages read so far. Reading takes a few seconds a page, so a long document takes a while.
-- **Stop** asks first, and the reading goes on while it does: **Show what's converted** stops and opens what has been read so far as a draft, **Discard** stops and lets it go, and **Keep converting** carries on. [Show me](locate:PageConversion_Stop)
-- A finished reading is kept, so converting the document again opens at once; one stopped part-way is not. The Markdown is a draft: its first save asks where to keep it, as a Markdown Package unless you pick a Markdown file.
-- The first time, page reading is a download of about 4 GB, offered above the document.
+- [A line above the document](locate:Pdf_ConvertScans) says when pages of it are scans — pictures, with no text in them to search or copy — and offers the same conversions. ✕ puts it away for the document.
+- A conversion is one of the workspace's background tasks, listed from the AI bar's pill wherever you go, and closing the document does not stop it. The pill says the page it is on, and about how long the rest should take, worked out from the pages read so far; reading takes a few seconds a page, so a long document takes a while.
+- **Pause** lets go of the page it is reading and waits: **Open** opens what has been read so far as a draft, **Resume** carries on from the page it let go, and **Delete** stops it and lets go of what it read. **Stop** ends it while it runs.
+- Once it is read, the Markdown opens in the Markdown editor beside the document — or as a tab of its own once the document is closed. A finished reading is kept, so converting the document again opens at once; one stopped part-way is not. The Markdown is a draft: its first save asks where to keep it, as a Markdown Package unless you pick a Markdown file.
+- The first time, page reading is a download of about 4 GB, offered above the document when you convert; the conversion begins once it has come. [Show me](locate:Pdf_ConvertDocument,Pdf_ConversionDownload)
 
 ## The panel
 - [Hide the panel](locate:Pdf_TogglePanel) and the pages take the whole tab.
