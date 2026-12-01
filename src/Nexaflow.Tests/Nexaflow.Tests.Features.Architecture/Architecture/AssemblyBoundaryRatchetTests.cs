@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using Nexaflow.Tests.Fixtures;
 
@@ -111,6 +112,60 @@ public class AssemblyBoundaryRatchetTests
             .Select(file => Path.GetRelativePath(Root, file).Replace('\\', '/'))
             .Where(file => !file.StartsWith("src/Nexaflow.Tests/", StringComparison.Ordinal))
             .Where(file => MakesEngine.IsMatch(CodeWithoutComments.Read(Path.Combine(Root, file))));
+
+    // ── What the rendering assemblies reach ───────────────────────────────────
+
+    /// <summary>
+    /// A <c>Nexaflow.Visuals.*</c> assembly renders: it draws what it is handed and maps input. Reading files, the locations they live on
+    /// and the formats they are written in is <c>Nexaflow.IO.*</c>'s, and what a page does is a feature's — so a rendering assembly reaches
+    /// neither, and a page hands its surface what IO read through a contract the surface's engine defines (<c>IContentPictures</c>). A
+    /// reference named in the project file counts, and so does one the built assembly uses through another.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Unit")]
+    public void No_rendering_assembly_reaches_IO_or_a_feature()
+    {
+        var fresh = RenderingReaches().Except(Baseline("rendering-reaching-io.txt")).Order(StringComparer.Ordinal).ToList();
+
+        Assert.AreEqual(0, fresh.Count,
+            $"{fresh.Count} rendering assembly(ies) reach loading or a page's flow:\n  " + string.Join("\n  ", fresh)
+          + "\nThe surface defines what it needs as a contract in its engine; the feature that shows it reads through IO and hands it over.");
+    }
+
+    [TestMethod]
+    [TestCategory("Unit")]
+    public void The_rendering_baseline_has_no_stale_entries()
+    {
+        var found = RenderingReaches().ToHashSet(StringComparer.Ordinal);
+        var gone = Baseline("rendering-reaching-io.txt").Where(entry => !found.Contains(entry)).Order(StringComparer.Ordinal).ToList();
+
+        Assert.AreEqual(0, gone.Count,
+            "rendering-reaching-io.txt is out of date — these are gone; delete the lines:\n  " + string.Join("\n  ", gone));
+    }
+
+    /// <summary>The project a <c>&lt;ProjectReference Include="…"/&gt;</c> names, by its file name.</summary>
+    private static readonly Regex NamedProject = new(@"<ProjectReference\s+Include=""(?:[^""]*[\\/])?([^""\\/]+)\.csproj""", RegexOptions.Compiled);
+
+    private static bool LoadsOrFlows(string assembly) =>
+        assembly.StartsWith("Nexaflow.IO.", StringComparison.Ordinal) || assembly.StartsWith("Nexaflow.Features.", StringComparison.Ordinal);
+
+    /// <summary>Every <c>rendering -&gt; IO or feature</c> pair: named by a Visuals project, or used by its built assembly.</summary>
+    private static IEnumerable<string> RenderingReaches()
+    {
+        foreach (var project in Directory.EnumerateFiles(Path.Combine(Root, "src"), "Nexaflow.Visuals.*.csproj", SearchOption.AllDirectories))
+        {
+            if (CodeWithoutComments.IsBuildOutput(project)) continue;
+
+            var owner = Path.GetFileNameWithoutExtension(project);
+            var named = NamedProject.Matches(CodeWithoutComments.Read(project)).Select(m => m.Groups[1].Value);
+            var used = File.Exists(Path.Combine(AppContext.BaseDirectory, owner + ".dll"))
+                ? Assembly.Load(owner).GetReferencedAssemblies().Select(reference => reference.Name!)
+                : [];
+
+            foreach (var reached in named.Concat(used).Where(LoadsOrFlows).Distinct(StringComparer.Ordinal))
+                yield return $"{owner} -> {reached}";
+        }
+    }
 
     private static HashSet<string> Baseline(string name)
     {

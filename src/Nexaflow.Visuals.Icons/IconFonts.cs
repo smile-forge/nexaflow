@@ -22,7 +22,7 @@ public static class IconFonts
 
     private static FontFamily LoadFluentFont()
     {
-        // Base URI must be the folder (trailing slash); "./#Family" selects the family by name — as Smufl loads Bravura.
+        // Base URI must be the folder (trailing slash); "./#Family" selects the family by name.
         var dir = Path.Combine(Path.GetDirectoryName(typeof(IconFonts).Assembly.Location) ?? AppContext.BaseDirectory,
             "IconFonts") + Path.DirectorySeparatorChar;
         return new FontFamily(new Uri(dir), "./#" + FluentGlyphs.Family);

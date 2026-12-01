@@ -54,6 +54,18 @@ public sealed partial class MarkdownViewModel : ObservableObject, IPageViewModel
     /// <summary>The runtime's file system the document is read and saved through — on disk, in an archive or on a location.</summary>
     private readonly IVirtualFileSystem _vfs;
 
+    /// <summary>The pictures the document shows, read beside it — from <see cref="DocumentFolder"/>, so a document saved somewhere else
+    /// shows the pictures beside that one.</summary>
+    public IContentPictures Pictures => _pictures ??= new DocumentPictures(_vfs, DocumentFolder);
+
+    private DocumentPictures? _pictures;
+
+    partial void OnDocumentFolderChanged(string? value)
+    {
+        _pictures = null;
+        OnPropertyChanged(nameof(Pictures));
+    }
+
     /// <summary>What Save As offers a document to be written as: a package first, its attachments in it, or a file beside
     /// its attachments. A file of one language — a tune, a formula — stays that.</summary>
     private static SaveFileType[] DocumentTypes =>
@@ -743,7 +755,7 @@ public sealed partial class MarkdownViewModel : ObservableObject, IPageViewModel
     // ── IContextPreview ───────────────────────────────────────────────────
 
     /// <summary>A rendered, read-only snapshot of the current document for the conversation context panel.</summary>
-    public object CreateContextPreview() => new MarkdownContextPreview(Markdown, DocumentFolder);
+    public object CreateContextPreview() => new MarkdownContextPreview(Markdown, Pictures);
 
     // ── Heading outline (ATX headings, code-fence aware) ──────────────────
 

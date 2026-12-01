@@ -32,7 +32,7 @@ public partial class CodeView : UserControl
         _vm = vm;
 
         Md.LinkNavigate += (_, e) => e.Handled = OnLink(e.Url);
-        Md.BaseDirectory = Path.GetDirectoryName(vm.FilePath);
+        Md.Pictures = vm.Pictures;
 
         DataContext = vm;
 

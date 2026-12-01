@@ -8,6 +8,7 @@ using Nexaflow.Features.Scratchpad;
 using Nexaflow.Features.Scratchpad.Models;
 using Nexaflow.Features.Scratchpad.Services;
 using Nexaflow.Features.Scratchpad.ViewModels;
+using Nexaflow.IO.Common;
 using Nexaflow.Search;
 using Nexaflow.Tests.Fixtures;
 using NSubstitute;
@@ -66,7 +67,7 @@ public class ScratchpadSearchableTests : SearchableContentConformanceTests
     //    (10,400) "ring back about alpha42"        ← hit, second
     private ScratchpadViewModel Build()
     {
-        var vm = new ScratchpadViewModel(_config, _store, RunningShell());
+        var vm = new ScratchpadViewModel(_config, _store, RunningShell(), VirtualFileSystem.Instance);
         Add(vm, "alpha42 — call the vendor", 10, 10);
         Add(vm, "milk, eggs",                400, 10);
         Add(vm, "ring back about alpha42",   10, 400);
@@ -190,7 +191,7 @@ public class ScratchpadSearchableTests : SearchableContentConformanceTests
     [TestMethod]
     public void AnEmptyBoard_SaysSo_RatherThanReportingNoMatches() => RunUnpumped(async () =>
     {
-        var vm = new ScratchpadViewModel(_config, _store, RunningShell());
+        var vm = new ScratchpadViewModel(_config, _store, RunningShell(), VirtualFileSystem.Instance);
 
         var outcome = await vm.SearchAsync(Query("alpha42"), display: false, default);
 

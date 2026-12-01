@@ -133,7 +133,7 @@ public class EmailSurfaceTests
         Assert.IsTrue(vm.HasInlineImages, "the fixture carries one");
         Assert.IsFalse(vm.RenderedMarkdown.Contains("cid:", StringComparison.OrdinalIgnoreCase),
                        "a surviving cid: reference renders as a broken image");
-        Assert.IsNotNull(vm.MarkdownBaseDirectory, "the renderer needs a base directory to resolve them against");
+        Assert.IsNotNull(vm.MarkdownPictures, "the renderer needs the pictures they name, read from where they were written out");
     }
 
     // ── Attachments ───────────────────────────────────────────────────────────

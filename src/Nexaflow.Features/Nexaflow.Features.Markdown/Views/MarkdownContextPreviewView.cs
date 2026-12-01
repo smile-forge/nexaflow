@@ -15,7 +15,7 @@ public sealed class MarkdownContextPreviewView : ContentControl
     public MarkdownContextPreviewView(MarkdownContextPreview preview) => Content = new NexaTextSurface
     {
         Document                    = new EditedDocument(preview.Markdown),
-        BaseDirectory               = preview.Folder,
+        Pictures                    = preview.Pictures,
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
     };
 }

@@ -311,9 +311,9 @@
       Root-level files use no Subdirectory attribute.
       Files in subdirs use Subdirectory="path\to\subdir" (trailing backslash stripped via regex).
       A font is the one kind of file here with a version and no language: WiX reads the version from the font
-      itself (Bravura 1.392), and a font states no language because it has none. MSI holds a versioned file that is
-      not in the system Font table to having a language (ICE60), and the app's fonts are private — IconFonts\ and
-      Fonts\, loaded from the install folder, never registered. So fonts are given the neutral language, 0,
+      itself, and a font states no language because it has none. MSI holds a versioned file that is
+      not in the system Font table to having a language (ICE60), and the app's fonts are private — IconFonts\,
+      loaded from the install folder, never registered. So fonts are given the neutral language, 0,
       which is the true one. Only fonts: WiX reports DefaultLanguage on an unversioned file as a warning of its own.
     -->
     <ItemGroup>

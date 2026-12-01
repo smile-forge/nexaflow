@@ -467,18 +467,31 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     }
 
     /// <summary>
-    /// Where a relative <c>![](file.png)</c> is looked for. Null leaves only absolute and <c>file:</c> pictures, and
-    /// whatever <see cref="ImageResolver"/> finds.
+    /// Where the pictures the document names come from: the bytes its host reads — beside the document, in an archive, out of a
+    /// language pack — which the surface decodes. Null draws the words each picture was written with.
     /// </summary>
-    public static readonly DependencyProperty BaseDirectoryProperty = DependencyProperty.Register(
-        nameof(BaseDirectory), typeof(string), typeof(NexaTextSurface),
-        new PropertyMetadata(null, (surface, _) => ((NexaTextSurface)surface).Hosted()));
+    public static readonly DependencyProperty PicturesProperty = DependencyProperty.Register(
+        nameof(Pictures), typeof(IContentPictures), typeof(NexaTextSurface),
+        new PropertyMetadata(null, (surface, change) => ((NexaTextSurface)surface).PicturesChanged((IContentPictures?)change.OldValue,
+                                                                                                  (IContentPictures?)change.NewValue)));
 
-    public string? BaseDirectory
+    public IContentPictures? Pictures
     {
-        get => (string?)GetValue(BaseDirectoryProperty);
-        set => SetValue(BaseDirectoryProperty, value);
+        get => (IContentPictures?)GetValue(PicturesProperty);
+        set => SetValue(PicturesProperty, value);
     }
+
+    /// <summary>Other pictures are asked for: the page is laid out with them, and again whenever one of them arrives.</summary>
+    private void PicturesChanged(IContentPictures? was, IContentPictures? now)
+    {
+        if (was is not null) was.Arrived -= PictureArrived;
+        if (now is not null) now.Arrived += PictureArrived;
+
+        Hosted();
+    }
+
+    /// <summary>A picture fetched from elsewhere has come, on whichever thread fetched it: the page is laid out again on this one.</summary>
+    private void PictureArrived(object? sender, EventArgs e) => Dispatcher.InvokeAsync(Hosted);
 
     /// <summary>
     /// Whether the document, given no width at all, is laid out with none to keep to — see
@@ -528,11 +541,6 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     }
 
     private ILayoutActions? _host;
-
-    /// <summary>The host's say in where a picture comes from, asked before <see cref="BaseDirectory"/>.</summary>
-    public Func<string, ImageSource?>? ImageResolver { get => _pictures; set { _pictures = value; Hosted(); } }
-
-    private Func<string, ImageSource?>? _pictures;
 
     /// <summary>
     /// The host's say in how a link looks, asked for every link with the URL as written and the words it was written as —
@@ -606,7 +614,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     private ContentInputs _asked;
 
     /// <summary>What the host says about what the document holds, as it now stands.</summary>
-    private ContentInputs Asked() => new(WpfPicture.Finding(MarkdownPictures.Found(_pictures, BaseDirectory)), _links, _data);
+    private ContentInputs Asked() => new(SurfacePictures.Finding(Pictures), _links, _data);
 
     /// <summary>The host said something new about what the document holds: the engine is told, and lays it again by it.</summary>
     private void Hosted()

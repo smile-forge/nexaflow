@@ -23,6 +23,8 @@ using Nexaflow.Features.Code.Commands;
 using Nexaflow.Markdown.Engine.Code;
 using Nexaflow.Localization;
 using Nexaflow.Interaction;
+using Nexaflow.IO.Documents;
+using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Features.Code.ViewModels;
 
@@ -44,6 +46,9 @@ public sealed partial class CodeViewModel : ObservableObject, IPageViewModel, IC
 
     /// <summary>The runtime's file system the file is read and saved through — on disk, in an archive or on a location.</summary>
     private readonly IVirtualFileSystem _vfs;
+
+    /// <summary>The pictures a document shown as Markdown links to, read beside the file.</summary>
+    public IContentPictures Pictures { get; }
 
     private readonly long _maxEditableBytes;
 
@@ -129,6 +134,7 @@ public sealed partial class CodeViewModel : ObservableObject, IPageViewModel, IC
         _selectedEol = AvailableEols[0];
         FilePath = filePath;
         FileName = Path.GetFileName(filePath);
+        Pictures = new DocumentPictures(vfs, Path.GetDirectoryName(filePath) is { Length: > 0 } folder ? folder : null);
         _grammar = TreeSitterLanguages.ForEdit(FileName);
         IsPlainText = _grammar is null;
 

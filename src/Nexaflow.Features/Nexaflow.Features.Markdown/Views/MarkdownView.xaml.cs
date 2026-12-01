@@ -37,8 +37,8 @@ public partial class MarkdownView : UserControl
         ViewModel   = viewModel;
         DataContext = viewModel;
 
-        // Resolve relative ![](img.png) images against the document's folder — the file's own, or where a package is unpacked.
-        Editor.BaseDirectory = viewModel.DocumentFolder;
+        // The pictures are read beside the document — the file's own folder, or where a package is unpacked.
+        Editor.Pictures = viewModel.Pictures;
 
         // A link out of the document is the shell's to route, the same as one pressed on a post-it or in a code
         // comment. Unhandled leaves it to open the way any other link does.
@@ -189,9 +189,9 @@ public partial class MarkdownView : UserControl
         }
 
         // Saved as a file somewhere else: its pictures are read beside that one now.
-        if (e.PropertyName == nameof(MarkdownViewModel.DocumentFolder))
+        if (e.PropertyName == nameof(MarkdownViewModel.Pictures))
         {
-            Editor.BaseDirectory = ViewModel.DocumentFolder;
+            Editor.Pictures = ViewModel.Pictures;
             return;
         }
         if (e.PropertyName != nameof(MarkdownViewModel.ViewMode)) return;

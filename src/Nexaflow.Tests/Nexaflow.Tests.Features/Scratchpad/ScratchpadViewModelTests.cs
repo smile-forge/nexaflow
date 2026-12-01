@@ -10,6 +10,7 @@ using Nexaflow.Features.Scratchpad.ViewModels;
 using NSubstitute;
 
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.IO.Common;
 
 namespace Nexaflow.Tests.Features.Scratchpad;
 
@@ -35,7 +36,7 @@ public class ScratchpadViewModelTests
             Directory.Delete(_root, recursive: true);
     }
 
-    private ScratchpadViewModel NewVm(IShellServices? shell = null) => new(_config, _store, shell ?? Substitute.For<IShellServices>());
+    private ScratchpadViewModel NewVm(IShellServices? shell = null) => new(_config, _store, shell ?? Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
 
     /// <summary>A shell whose confirmation overlay auto-answers (confirm or cancel).</summary>
     private static IShellServices ShellWithConfirm(bool confirm)

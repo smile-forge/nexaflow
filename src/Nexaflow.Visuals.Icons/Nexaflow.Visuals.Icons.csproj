@@ -21,7 +21,7 @@
   <ItemGroup>
     <!-- Fluent UI System Icons (MIT, microsoft/fluentui-system-icons, fonts/): the "Resizable" face holds every
          icon once in both regular and filled, at one design size. Bundled as an asset, not a submodule — it is a
-         font, not ProjectReference'd source (docs/externals.md). Copied beside the assembly, like Bravura, so it
+         font, not ProjectReference'd source (docs/externals.md). Copied beside the assembly, so it
          loads from disk headless and in-app alike (a pack URI needs a running Application); flows transitively into
          the host app's output. The name map is the font's own and is Nexaflow.Icons' (FluentGlyphs), which is where
          anything WPF-free asks which glyph a name draws; updating the font is swapping the font here and the map there.

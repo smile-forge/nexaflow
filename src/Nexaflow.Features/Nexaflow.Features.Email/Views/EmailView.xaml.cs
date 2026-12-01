@@ -15,9 +15,9 @@ internal partial class EmailView : UserControl
     {
         InitializeComponent();
         _vm = vm;
-        // Set the inline-image base directory before the Markdown binding evaluates (which happens when
-        // DataContext is assigned), so cid: images resolve on the first render.
-        MarkdownBody.BaseDirectory = vm.MarkdownBaseDirectory;
+        // Set the inline pictures before the Markdown binding evaluates (which happens when DataContext is assigned), so cid: images
+        // show on the first render.
+        MarkdownBody.Pictures = vm.MarkdownPictures;
         DataContext = vm;
 
         // Search collaboration: the rendered body highlights its own text; a text-source body has its match

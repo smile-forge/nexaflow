@@ -10,11 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Every face drawn here lives in Fonts\, with its licence.
-         Bravura (SMuFL music font, SIL OFL 1.1) — the native score engraver draws its glyphs. Bundled as an asset (not a
-         submodule: it's a font, not ProjectReference'd source) and copied beside the assembly as Fonts\ so SmuflOutlines
-         can load it from disk (works headless + in-app). Flows transitively into the host app's output. -->
-    <None Include="Fonts\Bravura.otf" Link="Fonts\Bravura.otf" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Bravura's licence (SIL OFL 1.1), which goes with the font: copied beside the app, which carries the font inside it. -->
     <None Include="Fonts\Bravura-OFL.txt" Link="Fonts\Bravura-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
@@ -32,8 +28,8 @@
 
   <ItemGroup>
 
-    <ProjectReference Include="..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
-        <ProjectReference Include="..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
+    <!-- The text and HTML a copy is written as (MarkdownClipboard): rendering reaching IO, which rendering-reaching-io.txt lists. -->
+    <ProjectReference Include="..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
     <!-- The formal syntax tree every rendered language is read into, and the pipeline of stages that
          re-read it without changing what it prints as. ISourcePart lives here too: the seam asks a part
          where it sits, and that question has nothing to do with WPF. See docs/markdown-ast.md. -->
@@ -45,12 +41,12 @@
     </ItemGroup>
 
     <ItemGroup>
-      <!-- The faces TeX's maths is drawn in, from XAML-Math (MIT; see Core's ThirdPartyNotices). The typesetter and what it
-           knows of them — their metrics and the glue between classes — are Nexaflow.Markdown's (Typesetting); the faces are
-           WPF resources under Fonts\, the path the WPF font provider opens them from. -->
-
-
+      <!-- Every face the app ships is a WPF resource under Fonts\, opened by file name the one way (WpfFonts): the faces TeX's
+           maths is drawn in, from XAML-Math (MIT; see Core's ThirdPartyNotices) — the typesetter and what it knows of them,
+           their metrics and the glue between classes, are Nexaflow.Markdown's (Typesetting) — and Bravura (SMuFL, SIL OFL 1.1),
+           which scores are drawn in. A font, not ProjectReference'd source, so bundled rather than a submodule. -->
       <Resource Include="Fonts\*.ttf" />
+      <Resource Include="Fonts\Bravura.otf" />
       <None Include="Fonts\LICENSES.md" />
     </ItemGroup>
 

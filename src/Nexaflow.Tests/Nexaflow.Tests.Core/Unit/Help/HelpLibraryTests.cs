@@ -1,4 +1,3 @@
-using System.Windows.Media.Imaging;
 using Nexaflow.Features.Help;
 using Nexaflow.Features.Common.Help;
 using Nexaflow.Tests.Fixtures;
@@ -74,8 +73,7 @@ public class HelpLibraryTests
     }
 
     [TestMethod]
-    [TestCategory("UI")]
-    public void APicture_IsReadBesideItsPage_DecodedFrozenAndKept() => UiThread.Run(() =>
+    public void APicture_IsReadBesideItsPage_AndKept()
     {
         using var help = new HelpFixture();
         var page     = help.Library.Find("Text")!;
@@ -83,14 +81,11 @@ public class HelpLibraryTests
 
         var first = pictures.Resolve(page, "images/shot.png");
 
-        Assert.IsInstanceOfType(first, typeof(BitmapImage));
-        Assert.IsTrue(first!.IsFrozen, "any window's UI thread may draw it");
-        Assert.AreSame(first, pictures.Resolve(page, "./images/shot.png"), "decoded once, then kept");
+        CollectionAssert.AreEqual(HelpFixture.Png, first, "the picture's bytes, as the pack holds them");
+        Assert.AreSame(first, pictures.Resolve(page, "./images/shot.png"), "read once, then kept");
         Assert.IsNull(pictures.Resolve(page, "images/missing.png"));
         Assert.IsNull(pictures.Resolve(page, "https://example.com/shot.png"), "never fetched");
-        CollectionAssert.AreEqual(HelpFixture.Png, help.Library.ReadPicture(help.Library.PictureName(page, "images/shot.png")!),
-                                  "the library hands over the picture's bytes as the pack holds them");
-    });
+    }
 
     [TestMethod]
     public void Combine_CollapsesDots_ButNeverLeavesTheProject()

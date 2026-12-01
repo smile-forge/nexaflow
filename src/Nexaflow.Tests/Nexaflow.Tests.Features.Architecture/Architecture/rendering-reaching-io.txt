@@ -1,0 +1,18 @@
+# Rendering assemblies (Nexaflow.Visuals.*) that still reach loading (Nexaflow.IO.*) or a page's flow (Nexaflow.Features.*) —
+# the ratchet for AssemblyBoundaryRatchetTests.No_rendering_assembly_reaches_IO_or_a_feature. One "owner -> reached" per line;
+# a new one fails, and a line whose reach is gone fails until it is deleted.
+
+# Copying: the text and HTML a copy is written as are IO.Documents' writers.
+Nexaflow.Visuals.Text -> Nexaflow.IO.Documents
+
+# A file's cloud state and shell icon looked up by the controls that show them, and a path checked for being missing.
+Nexaflow.Visuals.Common -> Nexaflow.IO.Common
+Nexaflow.Visuals.Icons -> Nexaflow.IO.Common
+
+# A device store browsed, and its files opened, by the view that lists it.
+Nexaflow.Visuals.Stores -> Nexaflow.IO.Common
+
+# The terminal page's view-model: the PTY, its environment, the AI tools and elevation.
+Nexaflow.Visuals.Terminal -> Nexaflow.Features.Common
+Nexaflow.Visuals.Terminal -> Nexaflow.IO.Common
+Nexaflow.Visuals.Terminal -> Nexaflow.IO.Terminal

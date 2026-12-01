@@ -26,7 +26,7 @@ namespace Nexaflow.Tests.Visuals.Markdown.Latex.Typesetting;
 [CoversNode("maths-typesetting")]
 public class TexFontTests
 {
-    private static DefaultTexFont Font() => new(DefaultTexFontData.Read(WpfMathFontProvider.Instance), 1.0);
+    private static DefaultTexFont Font() => new(DefaultTexFontData.Read(WpfFonts.Instance), 1.0);
 
     [TestMethod]
     public void ACharacterInATextStyleHasCharInfo() => UiThread.Run(() =>

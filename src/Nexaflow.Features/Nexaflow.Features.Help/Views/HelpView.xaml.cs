@@ -24,7 +24,7 @@ public partial class HelpView : UserControl
 
         // The document reads these as it renders, so they go in before the first Markdown arrives through the
         // DataContext below.
-        Doc.ImageResolver = src => vm.Pictures.Resolve(vm.Shown, src);
+        Doc.Pictures = vm.ShownPictures;
         Doc.LinkDecorator = (url, _) => LocateLink.TryParse(url, out IReadOnlyList<string> _)
             ? new LinkLook(Before: LocateLink.PinGlyph, Says: Str.Get("Help.Locate.Tooltip")) { MarkFont = LocateLink.IconFont.Source }
             : null;

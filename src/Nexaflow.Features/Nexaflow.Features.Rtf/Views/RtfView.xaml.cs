@@ -23,8 +23,8 @@ public partial class RtfView : UserControl
         InitializeComponent();
         _vm = vm;
 
-        // Set before the binding first draws the document, so a link written relative to it resolves from the start.
-        Document.BaseDirectory = vm.BaseDirectory;
+        // Set before the binding first draws the document, so a picture written relative to it shows from the start.
+        Document.Pictures = vm.Pictures;
         DataContext = vm;
 
         // A link out of the document is the shell's to route. Unhandled leaves it to open the way any other link does.
