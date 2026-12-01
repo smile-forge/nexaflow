@@ -4,7 +4,10 @@ using System.Windows.Controls;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.Search;
 using Nexaflow.Features.Rtf.ViewModels;
+using Nexaflow.IO.Documents;
+using Nexaflow.Visuals.Common.Dropping;
 using Nexaflow.Visuals.Common.Viewing;
+using Nexaflow.Visuals.Text.Surface;
 
 namespace Nexaflow.Features.Rtf.Views;
 
@@ -21,6 +24,9 @@ public partial class RtfView : UserControl
     public RtfView(RtfViewModel vm)
     {
         InitializeComponent();
+
+        // Copying this page's text: placed on the clipboard as IO.Documents writes a copy.
+        NexaTextSurface.AddCopyingHandler(this, (_, e) => e.Placed = ContentClipboard.PlaceAsync(ClipboardRouter.ClipboardFor(this), e.Copy));
         _vm = vm;
 
         // Set before the binding first draws the document, so a picture written relative to it shows from the start.

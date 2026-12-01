@@ -42,6 +42,9 @@ public partial class MainWindow : Window
         InitializeComponent();
         log.StartupMilestone("MainWindow.InitializeComponent");
 
+        // The reply card copies its own; what voice mode shows over the page copies here — never the pages, which say for themselves.
+        TextClipboarding.Offer(VoiceShown);
+
         // Everything in the window draws a model with the app's views: a page's preview, a folder viewlet.
         ViewRegistry.SetRegistry(this, views.Registry);
 

@@ -14,6 +14,7 @@ using Nexaflow.Visuals.Text.Fonts;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.Visuals.Icons;
 
 namespace Nexaflow.Visuals.Text.Painting;
 

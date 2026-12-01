@@ -45,15 +45,73 @@
         },
         {
           "type": "code",
-          "doc": "src/Nexaflow.Visuals.Text/Fonts/WpfFonts.cs",
+          "doc": "src/Nexaflow.Visuals.Icons/WpfFonts.cs",
           "class": "WpfFonts"
+        }
+      ]
+    },
+    "markdown-copy": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Clipboard.cs",
+          "class": "ContentEngine",
+          "method": "CopyOf"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Markdown/NexaTextSurface.History.cs",
+          "class": "NexaTextSurface",
+          "method": "CopySelection"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Documents/ContentClipboard.cs",
+          "class": "ContentClipboard",
+          "method": "Payload"
+        }
+      ]
+    },
+    "markdown-paste": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Markdown/Prose/HtmlToMarkdown.cs",
+          "class": "HtmlToMarkdown",
+          "method": "Convert"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.IO.Documents/ContentClipboard.cs",
+          "class": "ContentClipboard",
+          "method": "ReadAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Markdown/NexaTextSurface.History.cs",
+          "class": "NexaTextSurface",
+          "method": "OnPaste"
+        },
+        {
+          "type": "node",
+          "target": "markdown-from-html"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.History.cs",
+          "class": "NexaTextSurface",
+          "method": "WriteWhenPastedAsync"
         }
       ]
     }
   },
   "is_empty": false,
-  "changed_sets": 2,
+  "changed_sets": 4,
   "touched_nodes": [
+    "markdown-copy",
+    "markdown-paste",
     "md-image-resolver",
     "score-renderer"
   ]

@@ -39,6 +39,9 @@ public static class DragKinds
     /// <summary>A picture with no file of its own: PNG bytes.</summary>
     public const string Image = "Image";
 
+    /// <summary>Markdown as the app writes it: what a copy of content carries for anything that reads Markdown, the app first.</summary>
+    public const string Markdown = "Markdown";
+
     /// <summary>Every kind above: what another application can drag in. A drag with none of them is the app's own gesture.</summary>
     public static IReadOnlyList<string> Shared { get; } = [Files, FileContents, Link, Text, Html, Image];
 }

@@ -1,5 +1,8 @@
 using Nexaflow.Features.Logs.ViewModels;
+using Nexaflow.IO.Documents;
+using Nexaflow.Visuals.Common.Dropping;
 using Nexaflow.Visuals.Common.Viewing;
+using Nexaflow.Visuals.Text.Surface;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
@@ -20,6 +23,9 @@ public partial class LogView : UserControl
     public LogView(LogViewModel vm)
     {
         InitializeComponent();
+
+        // Copying this page's text: placed on the clipboard as IO.Documents writes a copy.
+        NexaTextSurface.AddCopyingHandler(this, (_, e) => e.Placed = ContentClipboard.PlaceAsync(ClipboardRouter.ClipboardFor(this), e.Copy));
 
         _vm         = vm;
         DataContext = vm;

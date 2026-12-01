@@ -2,7 +2,10 @@ using System;
 using System.Windows.Controls;
 using Nexaflow.Features.Common.Search;
 using Nexaflow.Features.Email.ViewModels;
+using Nexaflow.IO.Documents;
+using Nexaflow.Visuals.Common.Dropping;
 using Nexaflow.Visuals.Common.Viewing;
+using Nexaflow.Visuals.Text.Surface;
 
 namespace Nexaflow.Features.Email.Views;
 
@@ -14,6 +17,9 @@ internal partial class EmailView : UserControl
     public EmailView(EmailViewModel vm)
     {
         InitializeComponent();
+
+        // Copying this page's text: placed on the clipboard as IO.Documents writes a copy.
+        NexaTextSurface.AddCopyingHandler(this, (_, e) => e.Placed = ContentClipboard.PlaceAsync(ClipboardRouter.ClipboardFor(this), e.Copy));
         _vm = vm;
         // Set the inline pictures before the Markdown binding evaluates (which happens when DataContext is assigned), so cid: images
         // show on the first render.

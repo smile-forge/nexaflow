@@ -10,6 +10,8 @@ using Nexaflow.Visuals.Common.Controls;
 using Nexaflow.Visuals.Common.Viewing;
 using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Latex;
+using Nexaflow.IO.Documents;
+using Nexaflow.Visuals.Common.Dropping;
 
 namespace Nexaflow.Features.Solver.Views;
 
@@ -30,6 +32,10 @@ public partial class SolverView : UserControl
     {
         _vm = vm;
         InitializeComponent();
+
+        // Copying and pasting in this page's text, as IO.Documents writes a copy and reads a paste.
+        NexaTextSurface.AddCopyingHandler(this, (_, e) => e.Placed = ContentClipboard.PlaceAsync(ClipboardRouter.ClipboardFor(this), e.Copy));
+        NexaTextSurface.AddPastingHandler(this, (_, e) => e.Pasted = ContentClipboard.ReadAsync(ClipboardRouter.ClipboardFor(this)));
         DataContext = vm;
 
         vm.InsertRequested += OnInsertRequested;

@@ -6,8 +6,11 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using Nexaflow.Features.Code.ViewModels;
+using Nexaflow.IO.Documents;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Visuals.Common.Dropping;
 using Nexaflow.Visuals.Common.Viewing;
+using Nexaflow.Visuals.Text.Surface;
 
 namespace Nexaflow.Features.Code.Views;
 
@@ -28,6 +31,10 @@ public partial class CodeView : UserControl
     public CodeView(CodeViewModel vm)
     {
         InitializeComponent();
+
+        // Copying and pasting in this page's text, as IO.Documents writes a copy and reads a paste.
+        NexaTextSurface.AddCopyingHandler(this, (_, e) => e.Placed = ContentClipboard.PlaceAsync(ClipboardRouter.ClipboardFor(this), e.Copy));
+        NexaTextSurface.AddPastingHandler(this, (_, e) => e.Pasted = ContentClipboard.ReadAsync(ClipboardRouter.ClipboardFor(this)));
 
         _vm = vm;
 

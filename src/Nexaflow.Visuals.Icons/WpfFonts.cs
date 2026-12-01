@@ -6,20 +6,15 @@ using System.Linq;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Media;
-using Nexaflow.Markdown.Engine.Latex;
-using Nexaflow.Markdown.Typesetting.Tex.Fonts;
 
-namespace Nexaflow.Visuals.Text.Fonts;
+namespace Nexaflow.Visuals.Icons;
 
 /// <summary>
-/// The faces the app ships, opened the one way: by file name, from this assembly's <c>Fonts/</c> resources, each once.
-/// <para>
-/// The engine asks for a face by its file (<c>ILayoutMedium.Font</c>): Bravura, which scores are drawn in, and the faces TeX
-/// sets maths in, which TeX's typesetter also reads through <see cref="IFontProvider"/>. All of them are answered here, so a
-/// face added is a file added to <c>Fonts\</c>, and nothing is looked for on disk.
-/// </para>
+/// The faces the app ships, opened the one way: by file name, from this assembly's <c>Fonts/</c> resources, each once — the Fluent
+/// icons, Bravura, which scores are drawn in, and the faces TeX sets maths in. Nothing is looked for on disk, so a face added is a
+/// file added to <c>Fonts\</c> and nothing else.
 /// </summary>
-internal sealed class WpfFonts : IFontProvider
+public sealed class WpfFonts
 {
     private WpfFonts() {}
 
@@ -28,12 +23,10 @@ internal sealed class WpfFonts : IFontProvider
     private const string FontsDirectory = "Fonts/";
 
     /// <summary>
-    /// The assembly the faces are resources of, asked for rather than written down. It was the literal
-    /// "WpfMath" until this code was ingested and the assembly was renamed, at which point every glyph
-    /// stopped resolving and every formula came back as "will not typeset" — because the one thing that
-    /// reports it is a catch-all that cannot tell a missing font from a formula it cannot read.
+    /// The assembly the faces are resources of, asked for rather than written down: a literal name goes stale the day the assembly
+    /// is renamed, and every face with it.
     /// </summary>
-    private static readonly string ResourceAssembly = typeof(WpfFonts).Assembly.GetName().Name ?? "Nexaflow.Visuals.Text";
+    private static readonly string ResourceAssembly = typeof(WpfFonts).Assembly.GetName().Name ?? "Nexaflow.Visuals.Icons";
 
     /// <summary>Where the faces are, as a pack address; made once the pack scheme is known.</summary>
     private static readonly Uri Shelf;
@@ -54,6 +47,8 @@ internal sealed class WpfFonts : IFontProvider
 
     private readonly ConcurrentDictionary<string, GlyphTypeface> _glyphs = new(StringComparer.OrdinalIgnoreCase);
 
+    private readonly ConcurrentDictionary<string, FontFamily> _families = new(StringComparer.OrdinalIgnoreCase);
+
     private readonly ConcurrentDictionary<string, Typeface> _faces = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The face shipped as <paramref name="file"/>, its glyphs as a typesetter places them — opened once, and shared by every thread.</summary>
@@ -71,17 +66,24 @@ internal sealed class WpfFonts : IFontProvider
     });
 
     /// <summary>
-    /// The face shipped as <paramref name="file"/>, as text is set in it: the family the file holds, named in that file — so what
-    /// is set in it is cut from this face, never from a system font standing in for it.
+    /// The family the face shipped as <paramref name="file"/> holds, named in that file — so what is set in it is cut from this
+    /// face, never from a system font standing in for it.
     /// </summary>
     /// <exception cref="InvalidOperationException">The app ships no face by that name.</exception>
-    public Typeface Face(string file) => _faces.GetOrAdd(file, named =>
+    public FontFamily Family(string file) => _families.GetOrAdd(file, named =>
     {
         var glyphs = Glyphs(named);
         var family = glyphs.FamilyNames.TryGetValue(CultureInfo.GetCultureInfo("en-US"), out var english) ? english : glyphs.FamilyNames.Values.First();
 
-        return new Typeface(new FontFamily(Shelf, $"./{named}#{family}"), glyphs.Style, glyphs.Weight, glyphs.Stretch);
+        return new FontFamily(Shelf, $"./{named}#{family}");
     });
 
-    public IFontTypeface ReadFontFile(string fontFileName) => new WpfGlyphTypeface(Glyphs(fontFileName));
+    /// <summary>The face shipped as <paramref name="file"/>, as text is set in it: its own family, style, weight and stretch.</summary>
+    /// <exception cref="InvalidOperationException">The app ships no face by that name.</exception>
+    public Typeface Face(string file) => _faces.GetOrAdd(file, named =>
+    {
+        var glyphs = Glyphs(named);
+
+        return new Typeface(Family(named), glyphs.Style, glyphs.Weight, glyphs.Stretch);
+    });
 }

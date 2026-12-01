@@ -32,6 +32,7 @@ public partial class AboutControl : UserControl
     public AboutControl()
     {
         InitializeComponent();
+        TextClipboarding.Offer(this);
         Loaded   += OnLoaded;
         Unloaded += OnUnloaded;
     }

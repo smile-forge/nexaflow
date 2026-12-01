@@ -49,6 +49,29 @@ public static class HtmlToMarkdown
     public static string ConvertClipboardHtml(string cfHtml)
         => Convert(StripCfHtmlHeader(cfHtml));
 
+    /// <summary>
+    /// The best Markdown what arrived carries: its own <paramref name="markdown"/> where it carried some, else its clipboard
+    /// <paramref name="html"/> read as Markdown, else its <paramref name="words"/> as they stand. Null where it carried none of them.
+    /// </summary>
+    public static string? Best(string? markdown, string? html, string? words)
+    {
+        if (markdown is { Length: > 0 }) return markdown;
+
+        if (!string.IsNullOrWhiteSpace(html))
+        {
+            try
+            {
+                if (ConvertClipboardHtml(html) is { } converted && !string.IsNullOrWhiteSpace(converted)) return converted;
+            }
+            catch (Exception)
+            {
+                // Markup another application wrote that cannot be read: the words it came with are what is left.
+            }
+        }
+
+        return words;
+    }
+
     public static string Convert(string? html)
     {
         if (string.IsNullOrWhiteSpace(html)) return string.Empty;

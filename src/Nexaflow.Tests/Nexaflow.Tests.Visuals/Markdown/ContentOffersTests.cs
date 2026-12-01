@@ -13,6 +13,7 @@ using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.IO.Documents;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -41,8 +42,8 @@ public class ContentOffersTests
         var whole = Copied(source, null);
 
         Assert.AreEqual(source, whole.Markdown, "nothing chosen means the document");
-        StringAssert.Contains(MarkdownClipboard.PlainWords(whole), "Words with bold in them", "the words a reader sees, marks taken off");
-        StringAssert.Contains(MarkdownClipboard.MarkedUp(whole), "<strong", "and the same marked up, for anywhere that wants it that way");
+        StringAssert.Contains(ContentClipboard.PlainWords(whole), "Words with bold in them", "the words a reader sees, marks taken off");
+        StringAssert.Contains(ContentClipboard.MarkedUp(whole), "<strong", "and the same marked up, for anywhere that wants it that way");
     }
 
     [TestMethod]
@@ -55,7 +56,7 @@ public class ContentOffersTests
         var picked = Copied(source, (at, "**bold**".Length));
 
         Assert.AreEqual("**bold**", picked.Markdown, "the markdown as written, not as this renderer would write it");
-        StringAssert.Contains(MarkdownClipboard.PlainWords(picked), "bold");
+        StringAssert.Contains(ContentClipboard.PlainWords(picked), "bold");
     }
 
     [TestMethod]

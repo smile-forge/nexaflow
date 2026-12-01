@@ -749,10 +749,13 @@ and `WindowsDataObject`.
   never taken from it.
 - **One way of taking content.** A page that takes both drops and pastes shares one method between them — the file list
   queues pasted files as its strip's Paste does, Scratchpad makes notes of either, Artist layers a picture.
-- **The markdown surface asks its host first.** Copying raises `Copying`, which a host with its own say over what may leave
-  answers; otherwise the copy goes on the window's clipboard, and a cut takes the words away only once it is there. A paste
-  raises `Pasting` with what was pasted, for a host that makes something of more than words (a post-it, of a picture or a
-  file); otherwise its words and markdown are written.
+- **Whether text copies and pastes is the page's.** However a copy, a cut or a paste is asked for in a `NexaTextSurface` — a
+  key, the content's own menu, a block's Copy button — the surface raises `Copying` with what the engine says the copy holds,
+  or `Pasting`, and does nothing else: it reads and writes no clipboard. The page answers for all its text at once
+  (`NexaTextSurface.AddCopyingHandler` / `AddPastingHandler` on its view): it places the copy, usually as IO.Documents'
+  `ContentClipboard` writes it, and answers a paste with what it comes to (`ContentClipboard.ReadAsync`, or more — a post-it
+  keeps a picture or a file and links it). Unanswered, nothing is copied or pasted, and a cut takes the words away only once
+  the page says the copy is placed.
 
 ---
 

@@ -8,6 +8,9 @@ using Nexaflow.Features.Common;
 using Page = Nexaflow.Features.Common.Page;
 using Nexaflow.Localization;
 using Nexaflow.Visuals.Common.Viewing;
+using Nexaflow.IO.Documents;
+using Nexaflow.Visuals.Common.Dropping;
+using Nexaflow.Visuals.Text.Surface;
 
 namespace Nexaflow.Features.AIChat.Views;
 
@@ -19,6 +22,9 @@ public partial class ConversationView : UserControl
     public ConversationView(ConversationViewModel viewModel)
     {
         InitializeComponent();
+
+        // Copying this page's text: placed on the clipboard as IO.Documents writes a copy.
+        NexaTextSurface.AddCopyingHandler(this, (_, e) => e.Placed = ContentClipboard.PlaceAsync(ClipboardRouter.ClipboardFor(this), e.Copy));
         ViewModel   = viewModel;
         DataContext = ViewModel;
 

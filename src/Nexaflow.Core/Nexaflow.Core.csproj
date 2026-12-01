@@ -110,6 +110,8 @@
     <ProjectReference Include="..\Nexaflow.Visuals.Text\Nexaflow.Visuals.Text.csproj" />
 
     <ProjectReference Include="..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- What the shell's own text is copied to the clipboard as (ContentClipboard). -->
+    <ProjectReference Include="..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
     <ProjectReference Include="..\Nexaflow.Media\Nexaflow.Media.csproj" />
     <!-- Location backends: found by the catalog's sweep of Nexaflow.IO.Location.*.dll beside the features, so referenced
          only to land there. The WSL one brings its in-distro helpers with it, under wsl-helper\. -->

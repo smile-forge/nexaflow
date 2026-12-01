@@ -24,6 +24,7 @@ using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine.Prose;
 using Nexaflow.Markdown.Engine.Latex;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.IO.Documents;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -73,8 +74,10 @@ internal static class MarkdownEditorHarness
         };
 
         // What the application does for every window, done for this one with a clipboard of its own — so a test that
-        // copies does not reach into the machine's.
+        // copies does not reach into the machine's. And what a page that copies and pastes does with its text's requests.
         ClipboardRouter.SetClipboard(window, Memory);
+        NexaTextSurface.AddCopyingHandler(window, (_, e) => e.Placed = ContentClipboard.PlaceAsync(Memory, e.Copy));
+        NexaTextSurface.AddPastingHandler(window, (_, e) => e.Pasted = ContentClipboard.ReadAsync(Memory));
 
         try
         {

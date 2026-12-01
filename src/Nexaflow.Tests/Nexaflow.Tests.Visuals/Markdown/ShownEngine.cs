@@ -6,6 +6,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 
 using System.Windows.Threading;
+using Nexaflow.IO.Documents;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Binding;
 using Nexaflow.Markdown.Editing;
@@ -128,7 +129,7 @@ internal sealed class ShownEngine
         public Task<bool>? OnCopy(ContentCopy copy)
         {
             Copied.Add(copy);
-            MarkdownEditorHarness.Clipboard = MarkdownClipboard.Payload(copy);
+            MarkdownEditorHarness.Clipboard = ContentClipboard.Payload(copy);
             return Task.FromResult(true);
         }
 
@@ -152,8 +153,7 @@ internal sealed class ShownEngine
         {
             if (Shown?.Editor is not { } editor || MarkdownEditorHarness.Clipboard is not { } pasted) return false;
 
-            var words = MarkdownClipboard.ReadPlainText(pasted);
-            var markdown = MarkdownClipboard.ReadBestMarkdown(pasted);
+            var (words, markdown) = ContentClipboard.Read(pasted);
             if (string.IsNullOrEmpty(words) && string.IsNullOrEmpty(markdown)) return false;
 
             editor.WritePasted(words ?? string.Empty, markdown ?? string.Empty);

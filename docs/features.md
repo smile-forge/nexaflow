@@ -287,8 +287,12 @@ Implement any of them on the `UserControl` or the ViewModel. None is WPF's (`Nex
   - **Pastes:** never handle Ctrl+V or read the clipboard for one. Name the kinds taken in `PasteKinds`, and `PasteAsync` is
     handed what the clipboard held of them — share one way of taking content with your drop. Copy through
     `IShellServices.Clipboard` (`WriteAsync`) from a view-model, or `ClipboardRouter.Write` from a control with none. The
-    rules: [Architecture.md → `IPasteTarget`](Architecture.md#ipastetarget-and-the-clipboard--copy-and-paste). Canonical
-    examples: `FileSystemViewModel` (a page), `ScratchpadView` (a view sharing its drop's notes).
+      rules: [Architecture.md → `IPasteTarget`](Architecture.md#ipastetarget-and-the-clipboard--copy-and-paste). Canonical
+      examples: `FileSystemViewModel` (a page), `ScratchpadView` (a view sharing its drop's notes).
+    - **Text:** a page's `NexaTextSurface`s copy and paste only if the page answers them — `NexaTextSurface.AddCopyingHandler`
+      (and, where the text is written in, `AddPastingHandler`) on the view, placing and reading with IO.Documents'
+      `ContentClipboard`. Canonical examples: `MarkdownView` (both), `HelpView` (copy only), `PostItControl` (a paste that keeps
+      pictures).
 
 ---
 

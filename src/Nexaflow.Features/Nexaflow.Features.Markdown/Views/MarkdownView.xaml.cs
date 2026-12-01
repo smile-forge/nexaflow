@@ -1,11 +1,13 @@
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.Search;
 using Nexaflow.Features.Markdown.ViewModels;
+using Nexaflow.IO.Documents;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Prose;
+using Nexaflow.Visuals.Common.Dropping;
 using Nexaflow.Visuals.Common.Viewing;
 using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Editor;
@@ -34,6 +36,10 @@ public partial class MarkdownView : UserControl
     public MarkdownView(MarkdownViewModel viewModel)
     {
         InitializeComponent();
+
+        // Copying and pasting in this page's text, as IO.Documents writes a copy and reads a paste.
+        NexaTextSurface.AddCopyingHandler(this, (_, e) => e.Placed = ContentClipboard.PlaceAsync(ClipboardRouter.ClipboardFor(this), e.Copy));
+        NexaTextSurface.AddPastingHandler(this, (_, e) => e.Pasted = ContentClipboard.ReadAsync(ClipboardRouter.ClipboardFor(this)));
         ViewModel   = viewModel;
         DataContext = viewModel;
 

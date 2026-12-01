@@ -1,13 +1,15 @@
 using System;
 using System.Linq;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Visuals.Icons;
 using Nexaflow.Visuals.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
 /// <summary>
-/// The faces the app ships are opened the one way, by file name from the app's own fonts: Bravura, which scores are drawn in, as
-/// the faces maths is set in — each once, and text set in one is cut from that face, not a system font standing in for it.
+/// The faces the app ships are opened the one way, by file name from the app's own fonts: the Fluent icons, Bravura, which scores
+/// are drawn in, and the faces maths is set in — each once, and text set in one is cut from that face, not a system font standing
+/// in for it.
 /// </summary>
 [TestClass]
 [TestCategory("UI")]
@@ -33,6 +35,16 @@ public class ShippedFacesTests
 
         Assert.IsNotNull(maths.Glyphs, "text set in the maths face found no face");
         StringAssert.StartsWith(maths.Glyphs.FamilyNames.Values.First(), "cmr10");
+    });
+
+    [TestMethod]
+    public void TheIconFace_IsOpenedAsEveryOtherShippedFace() => UiThread.Run(() =>
+    {
+        var icons = new System.Windows.Media.Typeface(IconFonts.FluentFont, System.Windows.FontStyles.Normal, System.Windows.FontWeights.Normal,
+                                                      System.Windows.FontStretches.Normal);
+
+        Assert.IsTrue(icons.TryGetGlyphTypeface(out var glyphs), "text set in the icon face found no face");
+        Assert.AreEqual(Nexaflow.Icons.FluentGlyphs.Family, glyphs.FamilyNames.Values.First(), "text set in the icon face is cut from another");
     });
 
     [TestMethod]

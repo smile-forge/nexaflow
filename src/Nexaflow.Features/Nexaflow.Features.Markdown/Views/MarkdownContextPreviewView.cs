@@ -1,7 +1,9 @@
 
 using Nexaflow.Features.Markdown.ViewModels;
+using Nexaflow.IO.Documents;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.Visuals.Common.Dropping;
 using Nexaflow.Visuals.Common.Viewing;
 using Nexaflow.Visuals.Text.Surface;
 using System.Windows.Controls;
@@ -12,10 +14,16 @@ namespace Nexaflow.Features.Markdown.Views;
 [ViewFor(typeof(MarkdownContextPreview))]
 public sealed class MarkdownContextPreviewView : ContentControl
 {
-    public MarkdownContextPreviewView(MarkdownContextPreview preview) => Content = new NexaTextSurface
+    public MarkdownContextPreviewView(MarkdownContextPreview preview)
     {
-        Document                    = new EditedDocument(preview.Markdown),
-        Pictures                    = preview.Pictures,
-        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-    };
+        Content = new NexaTextSurface
+        {
+            Document                    = new EditedDocument(preview.Markdown),
+            Pictures                    = preview.Pictures,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        };
+
+        // Copying the preview's text: placed on the clipboard as IO.Documents writes a copy.
+        NexaTextSurface.AddCopyingHandler(this, (_, e) => e.Placed = ContentClipboard.PlaceAsync(ClipboardRouter.ClipboardFor(this), e.Copy));
+    }
 }

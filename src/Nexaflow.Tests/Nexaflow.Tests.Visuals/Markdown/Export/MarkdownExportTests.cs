@@ -87,9 +87,9 @@ public class MarkdownExportTests
     {
         var copy = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Light).CopyOf("# Title\n\nSome **bold** and `code`.\n");
 
-        Assert.AreEqual("Title\n\nSome bold and code.\n", MarkdownClipboard.PlainWords(copy));
-        StringAssert.Contains(MarkdownClipboard.MarkedUp(copy), "<!--StartFragment--><h1 id=\"title\">Title</h1>");
-        StringAssert.Contains(MarkdownClipboard.MarkedUp(copy), "<p>Some <strong>bold</strong> and <code>code</code>.</p>");
+        Assert.AreEqual("Title\n\nSome bold and code.\n", ContentClipboard.PlainWords(copy));
+        StringAssert.Contains(ContentClipboard.MarkedUp(copy), "<!--StartFragment--><h1 id=\"title\">Title</h1>");
+        StringAssert.Contains(ContentClipboard.MarkedUp(copy), "<p>Some <strong>bold</strong> and <code>code</code>.</p>");
     });
 
     private static ExportDocument Exported(string markdown, ExportOccasion? occasion = null) =>

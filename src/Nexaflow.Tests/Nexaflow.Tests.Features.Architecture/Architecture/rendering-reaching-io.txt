@@ -2,8 +2,7 @@
 # the ratchet for AssemblyBoundaryRatchetTests.No_rendering_assembly_reaches_IO_or_a_feature. One "owner -> reached" per line;
 # a new one fails, and a line whose reach is gone fails until it is deleted.
 
-# Copying: the text and HTML a copy is written as are IO.Documents' writers.
-Nexaflow.Visuals.Text -> Nexaflow.IO.Documents
+
 
 # A file's cloud state and shell icon looked up by the controls that show them, and a path checked for being missing.
 Nexaflow.Visuals.Common -> Nexaflow.IO.Common

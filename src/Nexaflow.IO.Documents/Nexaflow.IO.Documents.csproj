@@ -17,6 +17,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Markdown\Nexaflow.Markdown.csproj" />
+    <!-- What a copy goes on a clipboard as, and a paste comes off one as (ContentClipboard): the payload vocabulary, and a copied
+         picture written as PNG. Both WPF-free. -->
+    <ProjectReference Include="..\Nexaflow.Interaction\Nexaflow.Interaction.csproj" />
+    <ProjectReference Include="..\Nexaflow.Media\Nexaflow.Media.csproj" />
         <!-- CacheLocation: the notes are held under their budget as every kept thing is. -->
         <ProjectReference Include="..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
   </ItemGroup>
