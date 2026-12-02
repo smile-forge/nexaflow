@@ -5,6 +5,7 @@ using Nexaflow.Features.AIChat.ViewModels;
 using Nexaflow.Features.Common;
 using Page = Nexaflow.Features.Common.Page;   // disambiguate from System.Windows.Controls.Page
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.IO.Common;
 
 namespace Nexaflow.Tests.Features.AIChat;
 
@@ -46,7 +47,7 @@ public class ConversationForgettingTests
     [TestMethod]
     public void TheTurnsAskedOnThePage_AreTurnsOfTheConversationItHolds() => Sta(async () =>
     {
-        var convo = new ConversationViewModel(Service(), Substitute.For<IShellServices>(), new AiChatConfig(), new Page());
+        var convo = new ConversationViewModel(Service(), Substitute.For<IShellServices>(), Substitute.For<IVirtualFileSystem>(), new AiChatConfig(), new Page());
 
         await convo.LoadAsync("c1");
 
@@ -58,7 +59,7 @@ public class ConversationForgettingTests
     {
         var ai    = Service();
         var owner = new Page();
-        var convo = new ConversationViewModel(ai, Substitute.For<IShellServices>(), new AiChatConfig(), owner);
+        var convo = new ConversationViewModel(ai, Substitute.For<IShellServices>(), Substitute.For<IVirtualFileSystem>(), new AiChatConfig(), owner);
         await convo.LoadAsync("c1");
 
         owner.RaiseClosed();
@@ -70,7 +71,7 @@ public class ConversationForgettingTests
     public void AnotherConversationLoadedOrStarted_ForgetsTheOneItReplaced_AndReloadingTheSameForgetsNothing() => Sta(async () =>
     {
         var ai    = Service();
-        var convo = new ConversationViewModel(ai, Substitute.For<IShellServices>(), new AiChatConfig(), new Page());
+        var convo = new ConversationViewModel(ai, Substitute.For<IShellServices>(), Substitute.For<IVirtualFileSystem>(), new AiChatConfig(), new Page());
         await convo.LoadAsync("c1");
         await convo.LoadAsync("c1");   // the tab reactivated: the same conversation, still held
         await ai.DidNotReceiveWithAnyArgs().ForgetConversationAsync(default!);

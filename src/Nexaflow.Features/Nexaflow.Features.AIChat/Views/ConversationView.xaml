@@ -16,7 +16,6 @@
     <UserControl.Resources>
         <cv:BoolToVisibilityConverter        x:Key="BoolVis"/>
         <cv:InverseBoolToVisibilityConverter x:Key="InvBoolVis"/>
-        <cv:MissingPathToVisibilityConverter x:Key="MissingPathVis"/>
         <conv:ContextRiskToVisibilityConverter x:Key="RiskBadgeVis"/>
 
         <!-- ── Timeline item templates (rendered by the conversation thread) ── -->
@@ -569,7 +568,7 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <ItemsControl ItemsSource="{Binding Attachments}">
+                            <ItemsControl ItemsSource="{Binding AttachmentRows}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <StackPanel Orientation="Horizontal"/>
@@ -595,7 +594,7 @@
                                                                Foreground="{StaticResource TextBrush}"
                                                                VerticalAlignment="Center"
                                                                Margin="0,0,10,0"/>
-                                                    <TextBlock Text="{Binding}" FontSize="13"
+                                                    <TextBlock Text="{Binding Path}" FontSize="13"
                                                                Foreground="{StaticResource TextBrush}"
                                                                VerticalAlignment="Center"
                                                                TextTrimming="CharacterEllipsis"
@@ -603,13 +602,13 @@
                                                 </StackPanel>
 
                                                 <!-- Missing-file marker: the attachment is just a reference,
-                                                     so flag it when the file no longer exists on disk. -->
+                                                     so flag it when the file system finds nothing at its path. -->
                                                 <TextBlock Text="⚠" FontSize="14"
                                                            HorizontalAlignment="Left" VerticalAlignment="Top"
                                                            Margin="-4,-6,0,0"
                                                            Foreground="{StaticResource DangerBrush}"
                                                            ToolTip="{loc:Str AIChat.Conversation.Context.MissingFileTip}"
-                                                           Visibility="{Binding Converter={StaticResource MissingPathVis}}"/>
+                                                           Visibility="{Binding IsMissing, Converter={StaticResource BoolVis}}"/>
                                                 <Button AutomationProperties.AutomationId="Conversation_AttachmentRemove" x:Name="AttRemoveBtn"
                                                         HorizontalAlignment="Right"
                                                         VerticalAlignment="Top"
@@ -620,7 +619,7 @@
                                                         ToolTip="{loc:Str AIChat.Conversation.Context.RemoveTip}"
                                                         Command="{Binding DataContext.RemoveAttachmentCmdCommand,
                                                                           RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                        CommandParameter="{Binding}">
+                                                        CommandParameter="{Binding Path}">
                                                     <Button.Template>
                                                         <ControlTemplate TargetType="Button">
                                                             <Border x:Name="bg"

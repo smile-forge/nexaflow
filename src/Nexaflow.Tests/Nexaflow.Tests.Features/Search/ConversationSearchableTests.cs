@@ -11,6 +11,7 @@ using Nexaflow.Search;
 using Nexaflow.Tests.Fixtures;
 using NSubstitute;
 using Page = Nexaflow.Features.Common.Page;
+using Nexaflow.IO.Common;
 
 namespace Nexaflow.Tests.Features.Search;
 
@@ -75,7 +76,7 @@ public class ConversationSearchableTests : SearchableContentConformanceTests
         };
         _ai.LoadConversationsAsync().Returns(Task.FromResult<IEnumerable<ConversationRecord>>([record]));
 
-        var vm = new ConversationViewModel(_ai, _shell, new AiChatConfig(), new Page());
+        var vm = new ConversationViewModel(_ai, _shell, Substitute.For<IVirtualFileSystem>(), new AiChatConfig(), new Page());
         await vm.LoadAsync("c1");
         return vm;
     }
@@ -208,7 +209,7 @@ public class ConversationSearchableTests : SearchableContentConformanceTests
     [TestMethod]
     public void AnEmptyConversation_SaysSo_RatherThanReportingNoMatches() => RunUnpumped(async () =>
     {
-        var vm = new ConversationViewModel(_ai, _shell, new AiChatConfig(), new Page());
+        var vm = new ConversationViewModel(_ai, _shell, Substitute.For<IVirtualFileSystem>(), new AiChatConfig(), new Page());
 
         var outcome = await vm.SearchAsync(Query("alpha42"), display: false, default);
 
