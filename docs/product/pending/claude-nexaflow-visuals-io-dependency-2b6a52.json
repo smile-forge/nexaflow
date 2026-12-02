@@ -1,7 +1,7 @@
 {
   "branch": "claude/nexaflow-visuals-io-dependency-2b6a52",
   "nodes": {
-    "icons-picker": {
+    "ribbon-icon-picker": {
       "links": [
         {
           "type": "code",
@@ -29,7 +29,16 @@
         ]
       }
     },
-    "vcommon-shell-icons": {
+    "ribbon-editor-iconpicker": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Core/Controls/IconPicker.xaml.cs",
+          "class": "IconPicker"
+        }
+      ]
+    },
+    "icons-shell-icons": {
       "links": [
         {
           "type": "code",
@@ -65,30 +74,7 @@
           "type": "code",
           "doc": "src/Nexaflow.Visuals.Icons/ShellIconBitmaps.cs",
           "class": "ShellIconBitmaps"
-        }
-      ]
-    },
-    "vcommon-cloud-status": {
-      "links": [
-        {
-          "type": "code",
-          "doc": "src/Nexaflow.Visuals.Icons/CloudStatusIcon.cs",
-          "class": "CloudStatusIcon"
         },
-        {
-          "type": "code",
-          "doc": "src/Nexaflow.IO.Common/Cloud/ShellCloudStatuses.cs",
-          "class": "ShellCloudStatuses"
-        },
-        {
-          "type": "code",
-          "doc": "src/Nexaflow.IO.Common/Shell/ShellRequestQueue.cs",
-          "class": "ShellRequestQueue"
-        }
-      ]
-    },
-    "vcommon-shell-resource-icons": {
-      "links": [
         {
           "type": "code",
           "doc": "src/Nexaflow.IO.Common/Shell/ShellResourceIcons.cs",
@@ -110,25 +96,103 @@
           "doc": "src/Nexaflow.Icons/ShellIconRef.cs",
           "class": "ShellIconRef"
         }
-      ]
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.IO/Shell/ShellFileIconsTests.cs",
+            "class": "ShellFileIconsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.IO/Shell/ShellResourceIconsTests.cs",
+            "class": "ShellResourceIconsTests"
+          }
+        ]
+      }
     },
-    "ribbon-editor-iconpicker": {
+    "icons-resource-icon": {
       "links": [
         {
           "type": "code",
-          "doc": "src/Nexaflow.Core/Controls/IconPicker.xaml.cs",
-          "class": "IconPicker"
+          "doc": "src/Nexaflow.Visuals.Icons/ResourceIcon.cs",
+          "class": "ResourceIcon"
+        },
+        {
+          "type": "node",
+          "target": "icons-shell-icons"
+        },
+        {
+          "type": "markdown",
+          "doc": "docs/features.md",
+          "title_path": [
+            "Building a Feature",
+            "Interface reference \u2014 \u0060Features.Common\u0060",
+            "File \u0026 folder actions (\u0060FileActions/\u0060) \u2014 discovered by \u0060FileSystemFeatureRegistry\u0060"
+          ]
         }
       ]
+    },
+    "winfs-cloud-status": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Views/FileSystemView.xaml.cs",
+          "class": "FileSystemView",
+          "method": "PlaceStatusColumn"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Model/FileSystemEntry.cs",
+          "class": "FileSystemEntry",
+          "method": "CloudState"
+        },
+        {
+          "type": "node",
+          "target": "iocommon-directory-listing"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Icons/CloudStatusIcon.cs",
+          "class": "CloudStatusIcon"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Cloud/ShellCloudStatuses.cs",
+          "class": "ShellCloudStatuses"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FileSystemEntryTests.cs",
+            "class": "FileSystemEntryTests",
+            "method": "TakeOn_AFileNowOnlyOnline_SaysItsNewSyncState"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FileSystemEntryTests.cs",
+            "class": "FileSystemEntryTests",
+            "method": "RecheckStatus_MovesTheRevisionOn_SoItsProviderIsAskedAgain"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.IO/Shell/ShellCloudStatusesTests.cs",
+            "class": "ShellCloudStatusesTests"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 6,
+  "changed_sets": 8,
   "touched_nodes": [
-    "icons-picker",
+    "icons-resource-icon",
+    "icons-shell-icons",
     "ribbon-editor-iconpicker",
-    "vcommon-cloud-status",
-    "vcommon-shell-icons",
-    "vcommon-shell-resource-icons"
+    "ribbon-icon-picker",
+    "winfs-cloud-status"
   ]
 }

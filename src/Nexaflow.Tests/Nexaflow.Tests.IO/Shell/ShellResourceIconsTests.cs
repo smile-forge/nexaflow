@@ -11,7 +11,7 @@ namespace Nexaflow.Tests.IO.Shell;
 /// </summary>
 [TestClass]
 [TestCategory("Desktop")]
-[CoversNode("vcommon-shell-resource-icons")]
+[CoversNode("icons-shell-icons")]
 public class ShellResourceIconsTests
 {
     private static readonly ShellIconRef App = new(@"C:\Apps\app.exe", 0);
