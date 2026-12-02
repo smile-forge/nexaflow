@@ -1,14 +1,14 @@
 using System.Linq;
 using Nexaflow.Icons;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Icons;
+using Nexaflow.Core.Controls;
 
-namespace Nexaflow.Tests.Visuals.Icons;
+namespace Nexaflow.Tests.Core.Unit.Ribbon;
 
 /// <summary>The picker's grid: a query and a set narrow it, it is cut into rows as wide as the picker, picking marks
 /// the one picked, and every cell has an id a journey can name without typing an emoji.</summary>
 [TestClass]
-[CoversNode("icons-picker")]
+[CoversNode("ribbon-icon-picker")]
 public class IconPickerViewModelTests
 {
     [TestMethod]

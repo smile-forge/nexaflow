@@ -255,7 +255,7 @@
                                      ItemsSource="{Binding Sections}" SelectedItem="{Binding SelectedSection}"/>
 
                             <!-- Icon: every emoji and Fluent icon, searchable. -->
-                            <icons:IconPicker Grid.Row="1" AutomationPrefix="RibbonEditor_Icons"
+                            <ctrl:IconPicker Grid.Row="1" AutomationPrefix="RibbonEditor_Icons"
                                               SelectedIcon="{Binding SelectedItem.Icon, Mode=TwoWay}"
                                               Visibility="{Binding IsIconSection, Converter={StaticResource BoolVis}}"/>
 

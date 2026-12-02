@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Nexaflow.Icons;
 using Nexaflow.IO.Common.Shell;
 
 namespace Nexaflow.Tests.IO.Shell;

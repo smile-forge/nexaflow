@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Icons;
 using Nexaflow.Localization;
 
-namespace Nexaflow.Visuals.Icons;
+namespace Nexaflow.Core.Controls;
 
 /// <summary>One of the set chips above the grid. <see cref="Set"/> null is "All".</summary>
 public sealed record IconFilterOption(string Label, IconSet? Set, string AutomationId);
@@ -44,10 +44,10 @@ public sealed partial class IconPickerViewModel : ObservableObject
 
     private static IReadOnlyList<IconFilterOption> BuildFilters(string prefix) =>
     [
-        new(Str.Get("Icons.Picker.All"),          null,                  $"{prefix}_SetAll"),
-        new(Str.Get("Icons.Picker.Emoji"),        IconSet.Emoji,         $"{prefix}_SetEmoji"),
-        new(Str.Get("Icons.Picker.Fluent"),       IconSet.FluentRegular, $"{prefix}_SetFluent"),
-        new(Str.Get("Icons.Picker.FluentFilled"), IconSet.FluentFilled,  $"{prefix}_SetFluentFilled"),
+        new(Str.Get("Shell.IconPicker.All"),          null,                  $"{prefix}_SetAll"),
+        new(Str.Get("Shell.IconPicker.Emoji"),        IconSet.Emoji,         $"{prefix}_SetEmoji"),
+        new(Str.Get("Shell.IconPicker.Fluent"),       IconSet.FluentRegular, $"{prefix}_SetFluent"),
+        new(Str.Get("Shell.IconPicker.FluentFilled"), IconSet.FluentFilled,  $"{prefix}_SetFluentFilled"),
     ];
 
     /// <summary>Raised when the user picks an icon, as distinct from <see cref="Selected"/> being set from outside.</summary>
@@ -111,8 +111,8 @@ public sealed partial class IconPickerViewModel : ObservableObject
             .Select(e => new IconCell(e, CellId(e)) { IsSelected = e.Icon == Selected })
             .ToList();
         Summary = _cells.Count == 0
-            ? Str.Get("Icons.Picker.NoMatches")
-            : Str.Format("Icons.Picker.Count", _cells.Count);
+            ? Str.Get("Shell.IconPicker.NoMatches")
+            : Str.Format("Shell.IconPicker.Count", _cells.Count);
         OnPropertyChanged(nameof(Cells));
         Cut();
     }

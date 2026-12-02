@@ -4,7 +4,6 @@ using System.Windows.Documents;
 using System.Windows.Media;
 using Nexaflow.Icons;
 using Nexaflow.IO.Common.Shell;
-using Nexaflow.Visuals.Common.Shell;
 
 namespace Nexaflow.Visuals.Icons;
 

@@ -10,7 +10,7 @@ namespace Nexaflow.Tests.IO.Shell;
 /// </summary>
 [TestClass]
 [TestCategory("Desktop")]
-[CoversNode("vcommon-cloud-status")]
+[CoversNode("winfs-cloud-status")]
 public class ShellCloudStatusesTests
 {
     private const string Report = @"C:\cloud\report.docx";

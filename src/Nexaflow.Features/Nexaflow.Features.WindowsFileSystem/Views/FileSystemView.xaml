@@ -21,7 +21,7 @@
         <GridViewColumn x:Key="StatusColumn" Width="56" Header="{loc:Str WindowsFileSystem.Columns.Status}">
             <GridViewColumn.CellTemplate>
                 <DataTemplate DataType="{x:Type model:FileSystemEntry}">
-                    <vcc:CloudStatusIcon Path="{Binding FullPath}" Listed="{Binding CloudState}" Revision="{Binding StatusRevision}"
+                    <icons:CloudStatusIcon Path="{Binding FullPath}" Listed="{Binding CloudState}" Revision="{Binding StatusRevision}"
                                          HorizontalAlignment="Left" VerticalAlignment="Center" Margin="2,0,0,0"/>
                 </DataTemplate>
             </GridViewColumn.CellTemplate>
@@ -321,10 +321,10 @@
                                 </TextBlock>
 
                                 <!-- Folder: the shell's icon, so a customised folder wears its own -->
-                                <vcc:FileIcon Path="{Binding FullPath}" IsFolder="True"
+                                <icons:FileIcon Path="{Binding FullPath}" IsFolder="True"
                                               HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <vcc:FileIcon.Style>
-                                        <Style TargetType="vcc:FileIcon">
+                                    <icons:FileIcon.Style>
+                                        <Style TargetType="icons:FileIcon">
                                             <Setter Property="Visibility" Value="Collapsed"/>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding Kind}" Value="Folder">
@@ -332,8 +332,8 @@
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
-                                    </vcc:FileIcon.Style>
-                                </vcc:FileIcon>
+                                    </icons:FileIcon.Style>
+                                </icons:FileIcon>
 
                                 <!-- HDD / SSD / Network / CDDVD: 🖴 + color dot -->
                                 <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -817,7 +817,7 @@
                                         <!-- The shell's icon for the row, as Explorer draws it; its glyph until that arrives.
                                              A link carries an arrow in its corner. -->
                                         <Grid Width="20" Height="20" Margin="0,0,6,0" VerticalAlignment="Center">
-                                            <vcc:FileIcon Path="{Binding FullPath}" IsFolder="{Binding IsDirectory}"
+                                            <icons:FileIcon Path="{Binding FullPath}" IsFolder="{Binding IsDirectory}"
                                                           NameOnly="{Binding InContainer}" Stamp="{Binding Modified}"/>
                                             <Border Width="10" Height="10" CornerRadius="5" HorizontalAlignment="Left" VerticalAlignment="Bottom"
                                                     Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1"

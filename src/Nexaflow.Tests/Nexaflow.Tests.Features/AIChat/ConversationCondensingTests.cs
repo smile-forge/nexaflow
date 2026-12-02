@@ -4,6 +4,7 @@ using Nexaflow.Features.AIChat.ViewModels;
 using Nexaflow.Features.Common;
 using Nexaflow.Tests.Fixtures;
 using Page = Nexaflow.Features.Common.Page;
+using Nexaflow.IO.Common;
 
 namespace Nexaflow.Tests.Features.AIChat;
 
@@ -34,7 +35,7 @@ public class ConversationCondensingTests
         IReadOnlyList<(string Speaker, string Text)>? condensed = null;
         ai.CondenseConversationAsync(Arg.Do<IReadOnlyList<(string, string)>>(m => condensed = m), Arg.Any<string?>(), Arg.Any<CancellationToken>())
           .Returns(notes.Task);
-        var vm = new ConversationViewModel(ai, Shell(), new AiChatConfig(), new Page());
+        var vm = new ConversationViewModel(ai, Shell(), Substitute.For<IVirtualFileSystem>(), new AiChatConfig(), new Page());
         await vm.StartNew();
         vm.ContextWindow = 1000;
 

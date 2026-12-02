@@ -1,9 +1,14 @@
 {
-  "Icons.Picker.SearchPlaceholder": "Search icons",
-  "Icons.Picker.All": "All",
-  "Icons.Picker.Emoji": "Emoji",
-  "Icons.Picker.Fluent": "Fluent",
-  "Icons.Picker.FluentFilled": "Fluent filled",
-  "Icons.Picker.Count": "{0:N0} icons",
-  "Icons.Picker.NoMatches": "No icons match"
+  "Icons.CloudStatus.OnlineOnly": "Available when online",
+  "Icons.CloudStatus.Available": "Available on this device",
+  "Icons.CloudStatus.AlwaysAvailable": "Always available on this device",
+  "Icons.CloudStatus.SyncPending": "Sync pending",
+  "Icons.CloudStatus.PendingUpload": "Waiting to upload",
+  "Icons.CloudStatus.PendingDownload": "Waiting to download",
+  "Icons.CloudStatus.Transferring": "Syncing",
+  "Icons.CloudStatus.Error": "Sync error",
+  "Icons.CloudStatus.Warning": "Needs your attention",
+  "Icons.CloudStatus.Excluded": "Not synced",
+  "Icons.CloudStatus.Shared": "Shared",
+  "Icons.CloudStatus.Public": "Shared with anyone who has the link"
 }

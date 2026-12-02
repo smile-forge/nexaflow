@@ -4,8 +4,8 @@
 
 
 
-# A file's cloud state and shell icon looked up by the controls that show them, and a path checked for being missing.
-Nexaflow.Visuals.Common -> Nexaflow.IO.Common
+# A file's shell icon, a picture in a file's resources and a cloud file's sync state, asked of IO's caches by the controls
+# that draw them (FileIcon, ResourceIcon, CloudStatusIcon).
 Nexaflow.Visuals.Icons -> Nexaflow.IO.Common
 
 # A device store browsed, and its files opened, by the view that lists it.

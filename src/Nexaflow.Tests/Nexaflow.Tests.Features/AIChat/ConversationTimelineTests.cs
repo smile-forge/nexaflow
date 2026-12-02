@@ -6,6 +6,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Tests.Fixtures;
 using Page = Nexaflow.Features.Common.Page;
 using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.IO.Common;
 
 namespace Nexaflow.Tests.Features.AIChat;
 
@@ -31,7 +32,7 @@ public class ConversationTimelineTests
     }
 
     private ConversationViewModel NewConversation()
-        => new(_ai, _shell, new AiChatConfig(), new Page());
+        => new(_ai, _shell, Substitute.For<IVirtualFileSystem>(), new AiChatConfig(), new Page());
 
     private async Task<ConversationViewModel> LoadedAsync(params ConversationMessage[] messages)
     {

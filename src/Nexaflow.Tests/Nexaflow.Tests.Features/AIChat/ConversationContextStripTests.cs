@@ -7,6 +7,7 @@ using Nexaflow.Features.AIChat.ViewModels;
 using Nexaflow.Features.Common;
 using Nexaflow.Tests.Fixtures;
 using Page = Nexaflow.Features.Common.Page;   // disambiguate from System.Windows.Controls.Page
+using Nexaflow.IO.Common;
 
 namespace Nexaflow.Tests.Features.AIChat;
 
@@ -66,8 +67,8 @@ public class ConversationContextStripTests
         return shell;
     }
 
-    private static ConversationViewModel NewConversation(IAIService? ai = null, IShellServices? shell = null)
-        => new(ai ?? Substitute.For<IAIService>(), shell ?? Shell(), new AiChatConfig(), new Page());
+    private static ConversationViewModel NewConversation(IAIService? ai = null, IShellServices? shell = null, IVirtualFileSystem? files = null)
+        => new(ai ?? Substitute.For<IAIService>(), shell ?? Shell(), files ?? Substitute.For<IVirtualFileSystem>(), new AiChatConfig(), new Page());
 
     // Pinning realizes a WPF UserControl, which must happen on an STA thread.
     private static void Sta(Action body)
@@ -172,7 +173,7 @@ public class ConversationContextStripTests
 
         var shell = Shell();
         shell.GetOpenTabs().Returns([owner, one, two]);
-        var convo = new ConversationViewModel(Substitute.For<IAIService>(), shell, new AiChatConfig(), owner);
+        var convo = new ConversationViewModel(Substitute.For<IAIService>(), shell, Substitute.For<IVirtualFileSystem>(), new AiChatConfig(), owner);
 
         CollectionAssert.AreEquivalent(new[] { one, two }, convo.AvailableOpenTabs.ToArray(),
             "the conversation's own tab is not a context source");
@@ -195,7 +196,7 @@ public class ConversationContextStripTests
 
         var shell = Shell();
         shell.GetOpenTabs().Returns([tab]);
-        var convo = new ConversationViewModel(Substitute.For<IAIService>(), shell, new AiChatConfig(), new Page());
+        var convo = new ConversationViewModel(Substitute.For<IAIService>(), shell, Substitute.For<IVirtualFileSystem>(), new AiChatConfig(), new Page());
 
         convo.AddOpenTabCommand.Execute(tab);
         Assert.AreEqual(1, convo.ContextItems.Count);
@@ -282,6 +283,30 @@ public class ConversationContextStripTests
 
         convo.AddAttachment(@"C:\tmp\notes.txt");
         Assert.IsFalse(convo.HasNoContext, "an attachment alone is still context");
+    });
+
+    [TestMethod]
+    [CoversNode("aichat-context-attachments")]
+    public void AnAttachment_IsMarkedMissing_OnlyWhenTheFileSystemFindsNothingThere() => Sta(() =>
+    {
+        // An attachment is a reference, so its file can be moved or deleted after it was attached, and its chip says so. The
+        // file system is asked, off the UI thread, so an attachment anywhere a location reaches is answered for.
+        var files = Substitute.For<IVirtualFileSystem>();
+        files.ExistsAsync(@"C:\tmp\here.txt", Arg.Any<CancellationToken>()).Returns(new ValueTask<bool>(true));
+        files.ExistsAsync(@"C:\tmp\gone.txt", Arg.Any<CancellationToken>()).Returns(new ValueTask<bool>(false));
+        var convo = NewConversation(files: files);
+
+        convo.AddAttachment(@"C:\tmp\here.txt");
+        convo.AddAttachment(@"C:\tmp\gone.txt");
+
+        CollectionAssert.AreEqual(new[] { @"C:\tmp\here.txt", @"C:\tmp\gone.txt" }, convo.AttachmentRows.Select(r => r.Path).ToArray());
+        CollectionAssert.AreEqual(new[] { false, true }, convo.AttachmentRows.Select(r => r.IsMissing).ToArray());
+
+        convo.RemoveAttachment(@"C:\tmp\here.txt");
+
+        Assert.AreEqual(@"C:\tmp\gone.txt", convo.AttachmentRows.Single().Path, "a removed attachment's chip goes with it");
+        Assert.IsTrue(convo.AttachmentRows.Single().IsMissing, "a chip still attached keeps what is known of its file");
+        files.Received(1).ExistsAsync(@"C:\tmp\gone.txt", Arg.Any<CancellationToken>());
     });
 
     [TestMethod]

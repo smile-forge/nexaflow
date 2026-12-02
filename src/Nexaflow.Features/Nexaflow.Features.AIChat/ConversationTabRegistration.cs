@@ -1,5 +1,6 @@
 using Nexaflow.Features.AIChat.ViewModels;
 using Nexaflow.Features.Common;
+using Nexaflow.IO.Common;
 using Nexaflow.Localization;
 
 namespace Nexaflow.Features.AIChat;
@@ -21,13 +22,15 @@ public sealed class ConversationTabRegistration : IPageRegistration
     ];
 
     private readonly IAIService     _aiService;
-    private readonly IShellServices _shell;
-    private readonly AiChatConfig   _config;
+    private readonly IShellServices     _shell;
+    private readonly IVirtualFileSystem _files;
+    private readonly AiChatConfig       _config;
 
-    public ConversationTabRegistration(IAIService aiService, IShellServices shell, AiChatConfig config)
+    public ConversationTabRegistration(IAIService aiService, IShellServices shell, IVirtualFileSystem files, AiChatConfig config)
     {
         _aiService = aiService;
         _shell     = shell;
+        _files     = files;
         _config    = config;
     }
 
@@ -43,7 +46,7 @@ public sealed class ConversationTabRegistration : IPageRegistration
 
         tab.ViewModelFactory = () =>
         {
-            var vm = new ConversationViewModel(_aiService, _shell, _config, tab);
+            var vm = new ConversationViewModel(_aiService, _shell, _files, _config, tab);
 
             var initialPrompt = pageParams?.GetValueOrDefault("initialPrompt");
             var load = pageParams is not null && pageParams.TryGetValue("conversationId", out var convId)

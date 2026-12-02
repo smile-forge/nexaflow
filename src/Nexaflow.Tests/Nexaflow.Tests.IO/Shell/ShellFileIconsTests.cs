@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Nexaflow.Icons;
 using Nexaflow.IO.Common.Shell;
 using Nexaflow.Tests.Fixtures;
 
@@ -11,7 +12,7 @@ namespace Nexaflow.Tests.IO.Shell;
 /// </summary>
 [TestClass]
 [TestCategory("Desktop")]
-[CoversNode("vcommon-shell-icons")]
+[CoversNode("icons-shell-icons")]
 public class ShellFileIconsTests
 {
     private readonly HeldAnswers _thread = new();

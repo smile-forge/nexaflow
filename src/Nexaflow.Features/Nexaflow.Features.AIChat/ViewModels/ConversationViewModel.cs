@@ -15,6 +15,7 @@ using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Localization.Formatting;
 using Nexaflow.Localization;
 using Nexaflow.IO.Common;
+using Nexaflow.Interaction;
 
 namespace Nexaflow.Features.AIChat.ViewModels;
 
@@ -27,6 +28,7 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
 {
     private readonly IAIService    _aiService;
     private readonly IShellServices _shell;
+    private readonly IVirtualFileSystem _files;
     private readonly AiChatConfig  _config;
     private readonly Page          _ownerPage;
 
@@ -75,6 +77,9 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
     public ObservableCollection<ConversationMessage>  Messages     { get; } = [];
     public ObservableCollection<ContextItemViewModel> ContextItems { get; } = [];
     public ObservableCollection<string>               Attachments  { get; } = [];
+
+    /// <summary>One chip per attachment, in <see cref="Attachments"/>' order, each saying whether its file is still there.</summary>
+    public ObservableCollection<AttachmentRow>        AttachmentRows { get; } = [];
 
     /// <summary>Drives the "drag tabs or files here" empty-state — the count binding went through a bool
     /// converter (always Visible), so the hint never cleared once an item was pinned.</summary>
@@ -162,10 +167,11 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
     private TimelineReplyDraft? _draft;   // accumulates consecutive tool steps into one entry
     private readonly List<object> _turnItems = [];
 
-    public ConversationViewModel(IAIService aiService, IShellServices shell, AiChatConfig config, Page ownerPage)
+    public ConversationViewModel(IAIService aiService, IShellServices shell, IVirtualFileSystem files, AiChatConfig config, Page ownerPage)
     {
         _aiService = aiService;
         _shell     = shell;
+        _files     = files;
         _config    = config;
         _ownerPage = ownerPage;
 
@@ -182,6 +188,7 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
         {
             RecomputeTokens();
             NotifyCollapsedSummary();
+            ShowAttachments();
             SyncAttachments();
         };
 
@@ -1036,6 +1043,41 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
     }
 
     public void RemoveAttachment(string path) => Attachments.Remove(path);
+
+    /// <summary>
+    /// Keeps <see cref="AttachmentRows"/> one chip per attachment, in order. A chip still attached keeps its row, and so what
+    /// is known of its file; a new one asks the file system whether its file is there.
+    /// </summary>
+    private void ShowAttachments()
+    {
+        var kept = new Dictionary<string, AttachmentRow>(StringComparer.Ordinal);
+        foreach (var row in AttachmentRows) kept.TryAdd(row.Path, row);
+
+        var rows = new List<AttachmentRow>(Attachments.Count);
+        foreach (var path in Attachments)
+        {
+            if (!kept.Remove(path, out var row))
+            {
+                row = new AttachmentRow(path);
+                _ = CheckPresenceAsync(row);
+            }
+            rows.Add(row);
+        }
+        AttachmentRows.SyncTo(rows);
+    }
+
+    /// <summary>
+    /// Marks <paramref name="row"/> missing when the file system finds nothing at its path. Asked off the UI thread, since an
+    /// attachment may be anywhere a location reaches; one the file system cannot reach counts as not there.
+    /// </summary>
+    private async Task CheckPresenceAsync(AttachmentRow row)
+    {
+        bool present;
+        try { present = await _files.ExistsAsync(row.Path).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { present = false; }
+
+        if (!present) OnUi(() => row.IsMissing = true);
+    }
 
     private void RecomputeTokens()
     {

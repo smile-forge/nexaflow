@@ -7,6 +7,7 @@ using Nexaflow.Features.AIChat.ViewModels;
 using Nexaflow.Features.Common;
 using Nexaflow.Tests.Fixtures;
 using Page = Nexaflow.Features.Common.Page;   // disambiguate from System.Windows.Controls.Page
+using Nexaflow.IO.Common;
 
 namespace Nexaflow.Tests.Features.AIChat;
 
@@ -57,7 +58,7 @@ public class ConversationContextReadinessTests
     }
 
     private static ConversationViewModel NewConversation()
-        => new(Substitute.For<IAIService>(), Substitute.For<IShellServices>(), new AiChatConfig(), new Page());
+        => new(Substitute.For<IAIService>(), Substitute.For<IShellServices>(), Substitute.For<IVirtualFileSystem>(), new AiChatConfig(), new Page());
 
     // The conversation is a UI-thread view-model. The whole body runs on one STA thread so the view-models live on
     // the same thread that raises their PropertyChanged.
