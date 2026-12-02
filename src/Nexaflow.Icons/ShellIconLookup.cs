@@ -1,4 +1,4 @@
-namespace Nexaflow.IO.Common.Shell;
+namespace Nexaflow.Icons;
 
 /// <summary>
 /// What an icon request gives back at once: the best icon already in hand, or null when there is none yet; and, while a

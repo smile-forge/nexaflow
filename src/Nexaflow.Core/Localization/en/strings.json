@@ -394,6 +394,13 @@
   "Shell.Ribbon.Delete.AskFormat": "Remove “{0}” from the ribbon?",
   "Shell.Ribbon.Delete.AskUnnamed": "Remove this button from the ribbon?",
   "Shell.Ribbon.ActionError": "Ribbon Action",
+  "Shell.IconPicker.SearchPlaceholder": "Search icons",
+  "Shell.IconPicker.All": "All",
+  "Shell.IconPicker.Emoji": "Emoji",
+  "Shell.IconPicker.Fluent": "Fluent",
+  "Shell.IconPicker.FluentFilled": "Fluent filled",
+  "Shell.IconPicker.Count": "{0:N0} icons",
+  "Shell.IconPicker.NoMatches": "No icons match",
   "Shell.JumpList.OpenFormat": "Open the “{0}” workspace",
   "Shell.BackgroundTasks.Idle": "Idle",
 

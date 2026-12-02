@@ -5,9 +5,8 @@ using System.Windows.Documents;
 using System.Windows.Media;
 using Nexaflow.IO.Common.Cloud;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Common.Shell;
 
-namespace Nexaflow.Visuals.Common.Controls;
+namespace Nexaflow.Visuals.Icons;
 
 /// <summary>
 /// A cloud file's sync status in a list row, as Explorer's Status column draws it: a mark for where the file stands (only
@@ -50,22 +49,22 @@ public sealed class CloudStatusIcon : FrameworkElement
     /// <summary>Each state's mark, the theme token it is drawn in, and the string that names it.</summary>
     private static readonly Dictionary<CloudFileState, Mark> StateMarks = new()
     {
-        [CloudFileState.OnlineOnly]      = new("", "AccentBrush",    "Common.CloudStatus.OnlineOnly"),
-        [CloudFileState.Available]       = new("", "SuccessBrush",   "Common.CloudStatus.Available"),
-        [CloudFileState.AlwaysAvailable] = new("", "SuccessBrush",   "Common.CloudStatus.AlwaysAvailable"),
-        [CloudFileState.SyncPending]     = new("", "AccentBrush",    "Common.CloudStatus.SyncPending"),
-        [CloudFileState.PendingUpload]   = new("", "AccentBrush",    "Common.CloudStatus.PendingUpload"),
-        [CloudFileState.PendingDownload] = new("", "AccentBrush",    "Common.CloudStatus.PendingDownload"),
-        [CloudFileState.Transferring]    = new("", "AccentBrush",    "Common.CloudStatus.Transferring"),
-        [CloudFileState.Error]           = new("", "DangerBrush",    "Common.CloudStatus.Error"),
-        [CloudFileState.Warning]         = new("", "WarningBrush",   "Common.CloudStatus.Warning"),
-        [CloudFileState.Excluded]        = new("", "TextMutedBrush", "Common.CloudStatus.Excluded"),
+        [CloudFileState.OnlineOnly]      = new("", "AccentBrush",    "Icons.CloudStatus.OnlineOnly"),
+        [CloudFileState.Available]       = new("", "SuccessBrush",   "Icons.CloudStatus.Available"),
+        [CloudFileState.AlwaysAvailable] = new("", "SuccessBrush",   "Icons.CloudStatus.AlwaysAvailable"),
+        [CloudFileState.SyncPending]     = new("", "AccentBrush",    "Icons.CloudStatus.SyncPending"),
+        [CloudFileState.PendingUpload]   = new("", "AccentBrush",    "Icons.CloudStatus.PendingUpload"),
+        [CloudFileState.PendingDownload] = new("", "AccentBrush",    "Icons.CloudStatus.PendingDownload"),
+        [CloudFileState.Transferring]    = new("", "AccentBrush",    "Icons.CloudStatus.Transferring"),
+        [CloudFileState.Error]           = new("", "DangerBrush",    "Icons.CloudStatus.Error"),
+        [CloudFileState.Warning]         = new("", "WarningBrush",   "Icons.CloudStatus.Warning"),
+        [CloudFileState.Excluded]        = new("", "TextMutedBrush", "Icons.CloudStatus.Excluded"),
     };
 
     private static readonly Dictionary<CloudSharing, Mark> SharingMarks = new()
     {
-        [CloudSharing.Shared] = new("", "TextMutedBrush", "Common.CloudStatus.Shared"),
-        [CloudSharing.Public] = new("", "TextMutedBrush", "Common.CloudStatus.Public"),
+        [CloudSharing.Shared] = new("", "TextMutedBrush", "Icons.CloudStatus.Shared"),
+        [CloudSharing.Public] = new("", "TextMutedBrush", "Icons.CloudStatus.Public"),
     };
 
     private CloudFileStatus? _status;

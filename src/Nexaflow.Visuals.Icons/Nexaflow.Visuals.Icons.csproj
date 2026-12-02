@@ -10,12 +10,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Icons\Nexaflow.Icons.csproj" />
-    <ProjectReference Include="..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
+    <!-- The shell's pictures and a cloud file's sync state, asked of IO's caches (ShellFileIcons, ShellResourceIcons,
+         ShellCloudStatuses) by the controls that draw them: FileIcon, ResourceIcon, CloudStatusIcon. -->
+    <ProjectReference Include="..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- Str: what a cloud status mark's tooltip says, in the user's language. -->
+    <ProjectReference Include="..\Nexaflow.Localization\Nexaflow.Localization.csproj" />
   </ItemGroup>
 
   <ItemGroup>

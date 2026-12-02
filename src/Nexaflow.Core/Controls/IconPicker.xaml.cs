@@ -2,7 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Nexaflow.Icons;
 
-namespace Nexaflow.Visuals.Icons;
+namespace Nexaflow.Core.Controls;
 
 /// <summary>
 /// Search and pick an icon from every set <see cref="IconCatalog"/> holds. <see cref="SelectedIcon"/> binds two-way.

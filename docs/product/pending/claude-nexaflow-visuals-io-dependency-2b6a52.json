@@ -1,0 +1,134 @@
+{
+  "branch": "claude/nexaflow-visuals-io-dependency-2b6a52",
+  "nodes": {
+    "icons-picker": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Core/Controls/IconPicker.xaml.cs",
+          "class": "IconPicker"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Core/Controls/IconPickerViewModel.cs",
+          "class": "IconPickerViewModel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Icons/IconGlyph.cs",
+          "class": "IconGlyph"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/Ribbon/IconPickerViewModelTests.cs",
+            "class": "IconPickerViewModelTests"
+          }
+        ]
+      }
+    },
+    "vcommon-shell-icons": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Icons/FileIcon.cs",
+          "class": "FileIcon"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Shell/ShellFileIcons.cs",
+          "class": "ShellFileIcons"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Shell/ShellIconSource.cs",
+          "class": "SystemShellIconSource"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Shell/ShellFileTypes.cs",
+          "class": "ShellFileTypes"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Shell/ShellRequestQueue.cs",
+          "class": "ShellRequestQueue"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Icons/ShellIconPixels.cs",
+          "class": "ShellIconPixels"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Icons/ShellIconBitmaps.cs",
+          "class": "ShellIconBitmaps"
+        }
+      ]
+    },
+    "vcommon-cloud-status": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Icons/CloudStatusIcon.cs",
+          "class": "CloudStatusIcon"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Cloud/ShellCloudStatuses.cs",
+          "class": "ShellCloudStatuses"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Shell/ShellRequestQueue.cs",
+          "class": "ShellRequestQueue"
+        }
+      ]
+    },
+    "vcommon-shell-resource-icons": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Shell/ShellResourceIcons.cs",
+          "class": "ShellResourceIcons"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Icons/ShellIconRequest.cs",
+          "class": "ShellIconRequest"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Shell/ShellInterop.cs",
+          "class": "ShellInterop",
+          "method": "ResourceIcon"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Icons/ShellIconRef.cs",
+          "class": "ShellIconRef"
+        }
+      ]
+    },
+    "ribbon-editor-iconpicker": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Core/Controls/IconPicker.xaml.cs",
+          "class": "IconPicker"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 6,
+  "touched_nodes": [
+    "icons-picker",
+    "ribbon-editor-iconpicker",
+    "vcommon-cloud-status",
+    "vcommon-shell-icons",
+    "vcommon-shell-resource-icons"
+  ]
+}

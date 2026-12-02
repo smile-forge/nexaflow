@@ -4,9 +4,11 @@
     Icons as names, WPF-free: what an icon is (IconRef — an emoji, a face of the Fluent UI System Icons font and one of
     its names, or an icon of a pack shipped here) and what each draws: the glyph a Fluent name is, read from the font's own
     name map, and the outlines and paints a pack's icon is, read from its SVG (IconPacks). Nothing here draws: the font
-    itself, and the pickers, are Nexaflow.Visuals.Icons', and a pack's outlines are drawn by whatever lays them out. It sits
-    under anything headless that has to say which icon is which — the ribbon's saved layout, and a diagram's stages naming
-    the icon a node is drawn with.
+    itself, and the controls that draw icons, are Nexaflow.Visuals.Icons', and a pack's outlines are drawn by whatever lays
+    them out. It sits under anything headless that has to say which icon is which — the ribbon's saved layout, and a
+    diagram's stages naming the icon a node is drawn with. The shell's icons are asked for and handed back in its words too
+    (FileIconQuery, ShellIconPixels, ShellIconLookup, IAnswerThread), so neither the control asking nor the IO cache
+    drawing names the other's toolkit.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>

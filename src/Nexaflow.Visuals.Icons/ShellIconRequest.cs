@@ -1,8 +1,8 @@
 using System.Windows;
 using System.Windows.Media;
-using Nexaflow.IO.Common.Shell;
+using Nexaflow.Icons;
 
-namespace Nexaflow.Visuals.Common.Shell;
+namespace Nexaflow.Visuals.Icons;
 
 /// <summary>
 /// An element's hold on an icon the shell worker draws: the picture in hand, the ticket for a better one, and whether it

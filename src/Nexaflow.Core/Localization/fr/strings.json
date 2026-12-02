@@ -389,6 +389,13 @@
   "Shell.Ribbon.Delete.AskFormat": "Retirer « {0} » du ruban ?",
   "Shell.Ribbon.Delete.AskUnnamed": "Retirer ce bouton du ruban ?",
   "Shell.Ribbon.ActionError": "Action du ruban",
+  "Shell.IconPicker.SearchPlaceholder": "Rechercher des icônes",
+  "Shell.IconPicker.All": "Toutes",
+  "Shell.IconPicker.Emoji": "Emoji",
+  "Shell.IconPicker.Fluent": "Fluent",
+  "Shell.IconPicker.FluentFilled": "Fluent plein",
+  "Shell.IconPicker.Count": "{0:N0} icônes",
+  "Shell.IconPicker.NoMatches": "Aucune icône ne correspond",
   "Shell.JumpList.OpenFormat": "Ouvrir l'espace de travail « {0} »",
   "Shell.BackgroundTasks.Idle": "Inactif",
 

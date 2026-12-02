@@ -2,10 +2,10 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Documents;
 using System.Windows.Media;
+using Nexaflow.Icons;
 using Nexaflow.IO.Common.Shell;
-using Nexaflow.Visuals.Common.Shell;
 
-namespace Nexaflow.Visuals.Common.Controls;
+namespace Nexaflow.Visuals.Icons;
 
 /// <summary>
 /// A file's or a folder's icon in a list row, as Explorer draws it. The row's glyph shows first; the shell's icon replaces

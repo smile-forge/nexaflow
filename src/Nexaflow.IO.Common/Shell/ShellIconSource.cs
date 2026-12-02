@@ -2,6 +2,7 @@ using System.IO;
 using System.Security;
 using System.Runtime.Versioning;
 using Microsoft.Win32;
+using Nexaflow.Icons;
 
 namespace Nexaflow.IO.Common.Shell;
 

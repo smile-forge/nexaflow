@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:cv="clr-namespace:Nexaflow.Visuals.Common.Converters;assembly=Nexaflow.Visuals.Common"
              xmlns:vcc="clr-namespace:Nexaflow.Visuals.Common.Controls;assembly=Nexaflow.Visuals.Common"
+             xmlns:icons="clr-namespace:Nexaflow.Visuals.Icons;assembly=Nexaflow.Visuals.Icons"
              xmlns:loc="clr-namespace:Nexaflow.Visuals.Common.Localization;assembly=Nexaflow.Visuals.Common"
              AutomationProperties.AutomationId="VirtualDiskView"
              Background="{StaticResource BgBrush}">
@@ -209,7 +210,7 @@
                                     </Border.Style>
                                 </Border>
                                 <!-- Inside the disk image, so drawn by its kind from the name alone. -->
-                                <vcc:FileIcon VerticalAlignment="Center" Margin="2,0,5,0"
+                                <icons:FileIcon VerticalAlignment="Center" Margin="2,0,5,0"
                                               Path="{Binding Name}" IsFolder="{Binding IsFolder}" NameOnly="True"/>
                                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center"
                                            Foreground="{StaticResource TextBrush}" FontSize="13"

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Nexaflow.Icons;
 
 namespace Nexaflow.IO.Common.Shell;
 

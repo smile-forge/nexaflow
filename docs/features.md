@@ -522,7 +522,7 @@ scales without flattening. Markdown gets this for free: `MarkdownSurface.BaseFon
 setting, so every markdown surface in the app honours Options with no wiring, and only a host that adds zoom has to
 set it.
 
-**A list of files draws each row's icon with `FileIcon`** (`Visuals.Common.Controls`), never a hand-picked glyph per
+**A list of files draws each row's icon with `FileIcon`** (`Nexaflow.Visuals.Icons`), never a hand-picked glyph per
 extension. Bind `Path` and `IsFolder` (and `Stamp` to the row's last-write time where it has one); a row inside an
 archive or a disk image sets `NameOnly`, so it is drawn from its extension and the disk is never touched. The row shows
 its `Fallback` glyph until the shell's icon is in hand. Behind it, `ShellFileIcons` draws each kind of file once and
@@ -531,11 +531,13 @@ that waits for a scroll to settle and draws the rows on screen first — so a vi
 view, and a recycled row is never handed its old path's icon. A Type column takes its text from
 `ShellFileTypes.NameFor`, the shell's own name for the kind ("Text Document"), safe to call from a background enumerator.
 `ShellFileIcons`, `ShellResourceIcons` and `ShellFileTypes` name no UI toolkit (`IO.Common`'s Shell namespace): an icon
-arrives as `ShellIconPixels`, posted to the asking thread through its `IAnswerThread`, and `FileIcon` and `ResourceIcon`
-turn each buffer into a WPF bitmap once with `ShellIconBitmaps`.
+arrives as a `ShellIconPixels`, posted to the asking thread through its `IAnswerThread` — both `Nexaflow.Icons`', with
+the `FileIconQuery` a row asks with — and `FileIcon` and `ResourceIcon` turn each buffer into a WPF bitmap once with
+`ShellIconBitmaps`.
 
 
-**A file list in a cloud-synced folder shows sync status with `CloudStatusIcon`**, beside `FileIcon`. Read the folder
+**A file list in a cloud-synced folder shows sync status with `CloudStatusIcon`** (`Nexaflow.Visuals.Icons`), beside
+`FileIcon`. Read the folder
 with `DirectoryListing` (`IO.Common.Listing`), not `DirectoryInfo`: it keeps each entry's reparse tag, so every
 `ListedEntry` already carries its `CloudState` — online only, available, always kept, sync pending — with no call per
 file. Bind that as `Listed`, the path as `Path`, and a revision the list moves on when the shell says the file changed
