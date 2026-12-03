@@ -14,7 +14,7 @@
     <!-- The shell's pictures and a cloud file's sync state, asked of IO's caches (ShellFileIcons, ShellResourceIcons,
          ShellCloudStatuses) by the controls that draw them: FileIcon, ResourceIcon, CloudStatusIcon. -->
     <ProjectReference Include="..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
-    <!-- Str: what a cloud status mark's tooltip says, in the user's language. -->
+    <!-- Str: what a cloud status mark's tooltip says, in the user's language - words Nexaflow.Icons ships. -->
     <ProjectReference Include="..\Nexaflow.Localization\Nexaflow.Localization.csproj" />
   </ItemGroup>
 
