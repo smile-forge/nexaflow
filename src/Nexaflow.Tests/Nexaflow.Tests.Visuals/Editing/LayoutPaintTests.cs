@@ -234,6 +234,187 @@ public class LayoutPaintTests
                 Assert.AreEqual(128, picture.At(x, y).R, 40, $"({x}, {y}) is the board's average, not one of its squares");
     });
 
+    [TestMethod]
+    public void ABlendedPieceIsWorkedOutFromWhatIsUnderIt() => UiThread.Run(() =>
+    {
+        // Cyan multiplied onto yellow is green; where the cyan bar does not reach, the yellow shows as it is.
+        var build = new LayoutBuilder(Medium);
+        build.Open("page");
+        build.Draw(new RuleMark(new LayoutRect(0, 0, 120, 40), Medium.Ink(Brushes.Yellow)));
+        build.Open("over", at: new LayoutPoint(20, 10), paints: new LayoutPaint(Blend: LayoutBlend.Multiply));
+        build.Draw(new RuleMark(new LayoutRect(0, 0, 80, 20), Medium.Ink(Brushes.Cyan)));
+        build.Close();
+        build.Close();
+
+        var picture = Read(Painted(build.Seal(), Brushes.White));
+
+        Assert.IsTrue(picture.At(50, 20) is { R: < 15, G: > 240, B: < 15 }, $"multiplied, green: {picture.At(50, 20)}");
+        Assert.IsTrue(picture.At(10, 20) is { R: > 240, G: > 240, B: < 15 }, "and yellow where nothing is blended onto it");
+    });
+
+    [TestMethod]
+    public void APieceThatIsolatesBlendsHidesWhatIsUnderItFromThem() => UiThread.Run(() =>
+    {
+        // The same cyan, multiplied onto nothing — the yellow is outside the piece that isolates it — so it is cyan, put over the
+        // yellow as anything is.
+        var build = new LayoutBuilder(Medium);
+        build.Open("page");
+        build.Draw(new RuleMark(new LayoutRect(0, 0, 120, 40), Medium.Ink(Brushes.Yellow)));
+        build.Open("sheet", paints: new LayoutPaint(Isolated: true));
+        build.Open("over", at: new LayoutPoint(20, 10), paints: new LayoutPaint(Blend: LayoutBlend.Multiply));
+        build.Draw(new RuleMark(new LayoutRect(0, 0, 80, 20), Medium.Ink(Brushes.Cyan)));
+        build.Close();
+        build.Close();
+        build.Close();
+
+        var picture = Read(Painted(build.Seal(), Brushes.White));
+
+        Assert.IsTrue(picture.At(50, 20) is { R: < 15, G: > 240, B: > 240 }, $"cyan, blended with nothing: {picture.At(50, 20)}");
+    });
+
+    [TestMethod]
+    public void APieceMaskedByLuminosityShowsWhereItsMaskIsBright() => UiThread.Run(() =>
+    {
+        // White over the bar's first half, on black: read as brightness, the bar shows there and not past it.
+        var drawn = new LayoutBuilder(Medium);
+        drawn.Open("mask");
+        drawn.Draw(new RuleMark(new LayoutRect(0, 0, 40, 20), Medium.Ink(Brushes.White)));
+        drawn.Close();
+
+        var mask = Medium.MaskInk(drawn.Seal().Root, LayoutMaskReads.Luminosity, LayoutColor.Of(0, 0, 0), null, new LayoutRect(0, 0, 80, 20));
+        var picture = Read(Painted(Bar(new LayoutPaint(Mask: mask)), ground: null));
+
+        Assert.AreEqual(255, picture.At(40, 20).A, 2, "where the mask is white");
+        Assert.AreEqual(0, picture.At(85, 20).A, 2, "and nothing where it is black");
+    });
+
+    [TestMethod]
+    public void AMaskThroughATransferShowsAsTheTransferSays() => UiThread.Run(() =>
+    {
+        // An inverting transfer: black shows the bar, white hides it.
+        var drawn = new LayoutBuilder(Medium);
+        drawn.Open("mask");
+        drawn.Draw(new RuleMark(new LayoutRect(0, 0, 40, 20), Medium.Ink(Brushes.White)));
+        drawn.Close();
+
+        var inverted = Enumerable.Range(0, 256).Select(level => (byte)(255 - level)).ToArray();
+        var mask = Medium.MaskInk(drawn.Seal().Root, LayoutMaskReads.Luminosity, LayoutColor.Of(0, 0, 0), inverted, new LayoutRect(0, 0, 80, 20));
+        var picture = Read(Painted(Bar(new LayoutPaint(Mask: mask)), ground: null));
+
+        Assert.AreEqual(0, picture.At(40, 20).A, 2, "white, inverted, hides");
+        Assert.AreEqual(255, picture.At(85, 20).A, 2, "and the black backdrop past it, inverted, shows");
+    });
+
+    [TestMethod]
+    public void ATiledInkRepeatsItsCell_InItsOwnColoursOrInATint() => UiThread.Run(() =>
+    {
+        // A cell ten square, its left half filled: every ten across, five filled and five not.
+        var cell = new LayoutBuilder(Medium);
+        cell.Open("cell");
+        cell.Draw(new RuleMark(new LayoutRect(0, 0, 5, 10), Medium.Ink(Brushes.Red)));
+        cell.Close();
+        var root = cell.Seal().Root;
+
+        foreach (var (tint, expected) in new (LayoutInk?, Color)[] { (null, Colors.Red), (Medium.Ink(Brushes.Blue), Colors.Blue) })
+        {
+            var tiles = Medium.TileInk(root, new LayoutRect(0, 0, 10, 10), new LayoutVector(10, 10), LayoutMatrix.Identity,
+                                       new LayoutRect(0, 0, 120, 40), tint);
+            var picture = Read(Painted(Filled(tiles), Brushes.White));
+
+            foreach (var x in new[] { 2, 22, 82 })
+                Assert.AreEqual(expected, picture.At(x, 15) with { A = 255 }, $"filled at {x}");
+
+            foreach (var x in new[] { 7, 27, 87 })
+                Assert.IsTrue(IsWhite(picture.At(x, 15)), $"and not at {x}");
+        }
+    });
+
+    [TestMethod]
+    public void APictureInkFillsWhatItIsCarriedOnto() => UiThread.Run(() =>
+    {
+        // One red pixel, stretched by its placement over the bar's 80 by 20.
+        var red = Medium.Picture(new LayoutPixels([0, 0, 255, 255], 1, 1));
+        var ink = Medium.PictureInk(red, new LayoutRect(0, 0, 1, 1), new LayoutMatrix(80, 0, 0, 20, 20, 10));
+        var picture = Read(Painted(Filled(ink), Brushes.White));
+
+        Assert.IsTrue(IsRed(picture.At(50, 20)), "inside where it was carried");
+        Assert.IsTrue(IsWhite(picture.At(110, 20)), "and nothing past it");
+    });
+
+    [TestMethod]
+    public void AGradientBetweenTwoCirclesRunsFromTheInnerToTheOuter() => UiThread.Run(() =>
+    {
+        var ink = Medium.RadialGradient([(LayoutColor.Of(255, 0, 0), 0), (LayoutColor.Of(0, 0, 255), 1)],
+                                        new LayoutPoint(60, 20), 10, new LayoutPoint(60, 20), 40, LayoutMatrix.Identity);
+        var picture = Read(Painted(Filled(ink), Brushes.White));
+
+        Assert.IsTrue(IsRed(picture.At(65, 20)), "inside the inner circle, its first colour");
+        Assert.IsTrue(picture.At(95, 20) is { B: > 180, R: < 75 }, $"near the outer, nearly its last: {picture.At(95, 20)}");
+    });
+
+    [TestMethod]
+    public void PicturesHeldInFewerBytesAreDrawnAsTheirColours() => UiThread.Run(() =>
+    {
+        // A bit to a pixel — the first blue, the second red — and a byte of grey.
+        var bits = Medium.Picture(new LayoutPixels([0b0100_0000], 2, 1, LayoutPixelFormat.Indexed1, [LayoutColor.Of(0, 0, 255), LayoutColor.Of(255, 0, 0)]));
+        var grey = Medium.Picture(new LayoutPixels([128], 1, 1, LayoutPixelFormat.Gray8));
+
+        var build = new LayoutBuilder(Medium);
+        build.Open("page");
+        build.Draw(new PictureMark(bits, new LayoutRect(0, 0, 80, 40)));
+        build.Draw(new PictureMark(grey, new LayoutRect(80, 0, 40, 40)));
+        build.Close();
+
+        var picture = Read(Painted(build.Seal(), Brushes.White));
+
+        Assert.IsTrue(picture.At(10, 20) is { B: > 200, R: < 55 }, $"the first bit's colour: {picture.At(10, 20)}");
+        Assert.IsTrue(picture.At(70, 20) is { R: > 200, B: < 55 }, $"the second's: {picture.At(70, 20)}");
+        Assert.AreEqual(128, picture.At(100, 20).R, 3, "and the grey");
+    });
+
+    [TestMethod]
+    public void AnOutlineWidenedByAPenReachesAsFarAsItsEnds() => UiThread.Run(() =>
+    {
+        var line = Medium.Line(new LayoutPoint(10, 10), new LayoutPoint(50, 10));
+        var round = Medium.Widen(line, Medium.Stroke(null, 10, ends: new StrokeEnds(StrokeCap.Round, StrokeCap.Round)));
+        var flat = Medium.Widen(line, Medium.Stroke(null, 10));
+
+        Assert.AreEqual(5, round.Bounds.X, 0.5, "a round end reaches half the pen past it");
+        Assert.AreEqual(10, flat.Bounds.X, 0.5, "a flat end stops where the line does");
+        Assert.IsFalse(Medium.Widen(line, Medium.Stroke(null, 2, [1, 1], new StrokeEnds(DashCap: StrokeCap.Flat))).Contains(new LayoutPoint(13, 10)), "and a dash's gap is not inked");
+    });
+
+    [TestMethod]
+    public void BlendingWorksEachModeAsItIsDefined()
+    {
+        // A pixel at a time, premultiplied: mid grey under, one colour over.
+        byte[] Pixel(byte r, byte g, byte b) => [b, g, r, 255];
+
+        var under = Pixel(128, 128, 128);
+        var red = Pixel(255, 0, 0);
+
+        Assert.AreEqual(Pixel(128, 0, 0)[2], LayoutCompositing.Blended(under, red, LayoutBlend.Multiply)[2], 1, "multiplied: the grey's red");
+        Assert.AreEqual(255, LayoutCompositing.Blended(under, red, LayoutBlend.Screen)[2], "screened: full red");
+        Assert.AreEqual(128, LayoutCompositing.Blended(under, red, LayoutBlend.Screen)[1], 1, "and the grey's green");
+        Assert.AreEqual(127, LayoutCompositing.Blended(under, red, LayoutBlend.Difference)[2], 1, "the difference");
+        Assert.AreEqual(255, LayoutCompositing.Blended(under, red, LayoutBlend.Normal)[2], "over it, itself");
+        Assert.AreEqual(0, LayoutCompositing.Blended(new byte[4], red, LayoutBlend.Multiply)[0], "onto nothing, itself");
+
+        var levels = LayoutCompositing.Levels(Pixel(255, 255, 255), LayoutMaskReads.Luminosity, null);
+        Assert.AreEqual(255, levels[3], "white read as luminosity masks nothing away");
+        Assert.AreEqual(0, levels[2], "and the levels draw no colour");
+    }
+
+    /// <summary>The page filled with <paramref name="ink"/>.</summary>
+    private static LayoutTree Filled(LayoutInk ink)
+    {
+        var build = new LayoutBuilder(Medium);
+        build.Open("page");
+        build.Draw(new GeometryMark(Medium.Rectangle(new LayoutRect(0, 0, 120, 40)), ink, null));
+        build.Close();
+        return build.Seal();
+    }
+
     /// <summary>
     /// A bar 100 wide, cut by the frame holding it to the 40 from 10 to 50 on the page; beside it at 130, an uncut box; and
     /// at 200, a box its own clip cuts away entirely.

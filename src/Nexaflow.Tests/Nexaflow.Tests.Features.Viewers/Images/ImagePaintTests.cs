@@ -537,6 +537,6 @@ public class ImagePaintTests
 
         var pixels = mark.Picture.Pixels(double.MaxValue)!;
         Assert.AreEqual((400, 300), (pixels.Across, pixels.Down), "drawn from every pixel rendered: fewer than the printer lays down at that size");
-        Assert.AreEqual(((byte)0, (byte)0, (byte)255, (byte)255), (pixels.Bgra[0], pixels.Bgra[1], pixels.Bgra[2], pixels.Bgra[3]), "and it is the picture");
+        Assert.AreEqual(((byte)0, (byte)0, (byte)255, (byte)255), (pixels.Bytes[0], pixels.Bytes[1], pixels.Bytes[2], pixels.Bytes[3]), "and it is the picture");
     });
 }

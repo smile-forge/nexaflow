@@ -237,7 +237,7 @@ public sealed class WordCloudBuilder(ContentReading reading, EditState state, La
             return null;
         }
 
-        var (pixels, across, down) = (found.Bgra, found.Across, found.Down);
+        var (pixels, across, down) = (found.Bytes, found.Across, found.Down);
         var stride = across * 4;
 
         var seeThrough = false;

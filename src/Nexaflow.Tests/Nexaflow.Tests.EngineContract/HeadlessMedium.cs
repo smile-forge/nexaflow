@@ -115,6 +115,20 @@ internal sealed class HeadlessMedium : ILayoutMedium
 
     public LayoutPicture Picture(LayoutPixels pixels) => new Pictured(pixels);
 
+    public LayoutInk PictureInk(LayoutPicture picture, LayoutRect box, LayoutMatrix placement) => new Inked(LayoutColor.Of(0, 0, 0));
+
+    public LayoutInk TileInk(LayoutPiece cell, LayoutRect cellBox, LayoutVector step, LayoutMatrix placement, LayoutRect reach, LayoutInk? tint = null) =>
+        tint ?? new Inked(LayoutColor.Of(0, 0, 0));
+
+    public LayoutInk MaskInk(LayoutPiece drawn, LayoutMaskReads reads, LayoutColor backdrop, byte[]? transfer, LayoutRect reach) =>
+        new Inked(LayoutColor.Of(0, 0, 0));
+
+    public LayoutInk RadialGradient(IReadOnlyList<(LayoutColor Color, double At)> stops, LayoutPoint fromCentre, double fromRadius, LayoutPoint toCentre,
+                                    double toRadius, LayoutMatrix transform) =>
+        new Inked(stops[0].Color);
+
+    public LayoutShape Widen(LayoutShape shape, LayoutStroke stroke) => Widen(shape, stroke.Thickness);
+
     private static LayoutRect Around(IEnumerable<LayoutPoint> points)
     {
         var all = points.ToList();

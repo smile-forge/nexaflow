@@ -1,7 +1,7 @@
 namespace Nexaflow.Markdown.Layout;
 
 /// <summary>
-/// How a piece is painted beyond the marks it holds: turned, scaled, snapped to a pixel grid, clipped, faded, masked, and
+/// How a piece is painted beyond the marks it holds: turned, scaled, snapped to a pixel grid, clipped, faded, masked, blended, and
 /// kept as a picture once painted. A side table, null for nearly every piece.
 /// </summary>
 /// <param name="Turn">How the piece is turned inside whatever holds it, applied in order about its own anchor.</param>
@@ -11,11 +11,20 @@ namespace Nexaflow.Markdown.Layout;
 /// <param name="Clip">The only part of the piece that shows, in its own frame.</param>
 /// <param name="Opacity">How strongly the piece shows, from 0 to 1.</param>
 /// <param name="Mask">How strongly each part shows, as the alpha of an ink laid over it.</param>
+/// <param name="Blend">
+/// How the piece is put onto what is already drawn under it: over it, as nearly everything is, or blended with it as the mode
+/// says — every pixel of the piece worked out from its own colour and the colour under it.
+/// </param>
+/// <param name="Isolated">
+/// Whether what a piece inside blends with stops here: true where only what this piece itself draws counts as being under it,
+/// and nothing drawn before it does — a page, whatever else is drawn beside it. The root of a tree always is.
+/// </param>
 public sealed record LayoutPaint(IReadOnlyList<LayoutTurn>? Turn = null, LayoutGuides? Snap = null, LayoutKept? Kept = null,
-                                   double Scale = 1, LayoutShape? Clip = null, double Opacity = 1, LayoutInk? Mask = null)
+                                   double Scale = 1, LayoutShape? Clip = null, double Opacity = 1, LayoutInk? Mask = null,
+                                   LayoutBlend Blend = LayoutBlend.Normal, bool Isolated = false)
 {
     public bool Matters => Turn is { Count: > 0 } || Snap is not null || Kept is not null || Scale != 1 || Clip is not null
-                           || Opacity < 1 || Mask is not null;
+                           || Opacity < 1 || Mask is not null || Blend != LayoutBlend.Normal || Isolated;
 
     public bool Applies => Turn is { Count: > 0 } || Scale != 1;
 
@@ -35,6 +44,61 @@ public sealed record LayoutPaint(IReadOnlyList<LayoutTurn>? Turn = null, LayoutG
             return applied;
         }
     }
+}
+
+/// <summary>
+/// How a piece is put onto what is drawn under it (<see cref="LayoutPaint.Blend"/>): the modes every page-description language
+/// shares, worked on each colour the piece draws, <c>B(under, own)</c>.
+/// </summary>
+public enum LayoutBlend
+{
+    /// <summary>Its own colour, over what is under it.</summary>
+    Normal,
+
+    /// <summary>The two multiplied: never lighter than either.</summary>
+    Multiply,
+
+    /// <summary>The two inverted, multiplied and inverted back: never darker than either.</summary>
+    Screen,
+
+    /// <summary>Multiplied or screened as what is under it is dark or light.</summary>
+    Overlay,
+
+    /// <summary>The darker of the two.</summary>
+    Darken,
+
+    /// <summary>The lighter of the two.</summary>
+    Lighten,
+
+    /// <summary>What is under it brightened to show its own colour.</summary>
+    ColorDodge,
+
+    /// <summary>What is under it darkened to show its own colour.</summary>
+    ColorBurn,
+
+    /// <summary>Multiplied or screened as its own colour is dark or light.</summary>
+    HardLight,
+
+    /// <summary>Darkened or lightened as its own colour is dark or light, softly.</summary>
+    SoftLight,
+
+    /// <summary>The darker taken from the lighter.</summary>
+    Difference,
+
+    /// <summary>Like <see cref="Difference"/>, lower in contrast.</summary>
+    Exclusion,
+
+    /// <summary>Its own hue, with the saturation and luminosity of what is under it.</summary>
+    Hue,
+
+    /// <summary>Its own saturation, with the hue and luminosity of what is under it.</summary>
+    Saturation,
+
+    /// <summary>Its own hue and saturation, with the luminosity of what is under it.</summary>
+    Color,
+
+    /// <summary>Its own luminosity, with the hue and saturation of what is under it.</summary>
+    Luminosity,
 }
 
 /// <summary>

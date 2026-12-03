@@ -269,6 +269,39 @@ public sealed class WpfMedium : ILayoutMedium
             RadiusY = radiusY,
         }, stops, transform);
 
+    /// <inheritdoc/>
+    /// <remarks>
+    /// WPF's radial gradient runs out from a focus to one ellipse, which is the two circles exactly where one holds the other — the
+    /// shape nearly everything is written in: the larger is the ellipse, the smaller's centre the focus, and the stops moved out to
+    /// where the smaller's edge falls. Two circles apart are drawn the same way, as near as that comes.
+    /// </remarks>
+    public LayoutInk RadialGradient(IReadOnlyList<(LayoutColor Color, double At)> stops, LayoutPoint fromCentre, double fromRadius, LayoutPoint toCentre,
+                                    double toRadius, LayoutMatrix transform)
+    {
+        var outward = toRadius >= fromRadius;
+        var (inner, innerRadius, outer, outerRadius) = outward
+            ? (fromCentre, fromRadius, toCentre, toRadius)
+            : (toCentre, toRadius, fromCentre, fromRadius);
+        if (outerRadius <= 0) return Ink(new LayoutColor(0, 0, 0, 0));
+
+        var start = innerRadius / outerRadius;
+        var placed = new List<(LayoutColor Color, double At)>(stops.Count);
+        if (outward)
+            foreach (var (color, at) in stops) placed.Add((color, start + ((1 - start) * at)));
+        else
+            for (var at = stops.Count - 1; at >= 0; at--) placed.Add((stops[at].Color, start + ((1 - start) * (1 - stops[at].At))));
+
+        return Measured(new RadialGradientBrush
+        {
+            MappingMode = BrushMappingMode.Absolute,
+            Center = outer.ToWpf(),
+            GradientOrigin = inner.ToWpf(),
+            RadiusX = outerRadius,
+            RadiusY = outerRadius,
+            SpreadMethod = GradientSpreadMethod.Pad,
+        }, placed, transform);
+    }
+
     /// <summary>A gradient measured where what it fills is drawn: its stops, carried by <paramref name="transform"/>, and frozen.</summary>
     private static WpfInk Measured(GradientBrush ink, IReadOnlyList<(LayoutColor Color, double At)> stops, LayoutMatrix transform)
     {
@@ -291,6 +324,10 @@ public sealed class WpfMedium : ILayoutMedium
 
     public LayoutShape Widen(LayoutShape shape, double thickness) =>
         WpfShape.Of(((WpfShape)shape).Geometry.GetWidenedPathGeometry(new Pen(Brushes.Black, thickness)));
+
+    /// <inheritdoc/>
+    public LayoutShape Widen(LayoutShape shape, LayoutStroke stroke) =>
+        WpfShape.Of(((WpfShape)shape).Geometry.GetWidenedPathGeometry(((WpfStroke)stroke).PenFor(Brushes.Black)));
 
     public LayoutShape Resolved(LayoutShape shape)
     {
@@ -318,10 +355,251 @@ public sealed class WpfMedium : ILayoutMedium
     /// <inheritdoc/>
     public LayoutPicture Picture(LayoutPixels pixels)
     {
-        var picture = BitmapSource.Create(pixels.Across, pixels.Down, 96, 96, PixelFormats.Bgra32, null, pixels.Bgra, pixels.Across * 4);
+        var (format, palette) = pixels.Format switch
+        {
+            LayoutPixelFormat.Pbgra32 => (PixelFormats.Pbgra32, (BitmapPalette?)null),
+            LayoutPixelFormat.Rgb24 => (PixelFormats.Rgb24, null),
+            LayoutPixelFormat.Gray8 => (PixelFormats.Gray8, null),
+            LayoutPixelFormat.Indexed1 => (PixelFormats.Indexed1, new BitmapPalette(
+                [.. (pixels.Palette ?? [LayoutColor.Of(0, 0, 0), LayoutColor.Of(255, 255, 255)]).Select(colour => Color.FromArgb(colour.A, colour.R, colour.G, colour.B))])),
+            _ => (PixelFormats.Bgra32, null),
+        };
+
+        var picture = BitmapSource.Create(pixels.Across, pixels.Down, 96, 96, format, palette, pixels.Bytes, pixels.Stride);
         picture.Freeze();
 
         return WpfPicture.Of(picture);
+    }
+
+    /// <inheritdoc/>
+    public LayoutInk PictureInk(LayoutPicture picture, LayoutRect box, LayoutMatrix placement)
+    {
+        var ink = new ImageBrush(((WpfPicture)picture).Source)
+        {
+            Stretch = Stretch.Fill,
+            ViewportUnits = BrushMappingMode.Absolute,
+            Viewport = box.ToWpf(),
+        };
+
+        if (!placement.IsIdentity) ink.Transform = new MatrixTransform(placement.ToWpf());
+        RenderOptions.SetBitmapScalingMode(ink, BitmapScalingMode.HighQuality);
+        ink.Freeze();
+
+        return new WpfInk(ink);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// WPF draws a tile brush by drawing its whole tile, gaps and all, into one picture of bounded size, so a cell stepped far wider
+    /// than itself — a picture repeated 99999 apart so that it shows once — would be drawn so small it blurs. Where no more than one
+    /// of its repeats reaches <paramref name="reach"/>, that one is drawn on its own, as it would be by itself.
+    /// </remarks>
+    public LayoutInk TileInk(LayoutPiece cell, LayoutRect cellBox, LayoutVector step, LayoutMatrix placement, LayoutRect reach, LayoutInk? tint = null)
+    {
+        var stride = new Vector(Math.Abs(step.X), Math.Abs(step.Y));
+        if (stride.X <= 0 || stride.Y <= 0) return Ink(new LayoutColor(0, 0, 0, 0));
+
+        var drawn = WpfPainter.Recording(cell, Brushes.Black);
+        if (tint is WpfInk { Brush: var tinting }) drawn = Tinted(drawn, tinting);
+
+        var bounds = cellBox.ToWpf();
+        var tile = new Rect(bounds.Left, bounds.Top, stride.X, stride.Y);
+
+        // What one cell keeps of its drawing is its box; the tile is the step, which may be larger (gaps) or smaller (overlap, which
+        // a tile cannot show — the overlap is cut).
+        var kept = new DrawingGroup { ClipGeometry = new RectangleGeometry(bounds) };
+        kept.Children.Add(drawn);
+        kept.Freeze();
+
+        var placing = placement.ToWpf();
+
+        DrawingBrush ink;
+        switch (Repeats(bounds, stride, placing, reach.ToWpf()))
+        {
+            case { Count: 0 }:
+                return Ink(new LayoutColor(0, 0, 0, 0));
+
+            case { Count: 1, Offset: var offset }:
+                ink = new DrawingBrush(kept)
+                {
+                    TileMode = TileMode.None,
+                    Stretch = Stretch.Fill,
+                    ViewboxUnits = BrushMappingMode.Absolute,
+                    Viewbox = bounds,
+                    ViewportUnits = BrushMappingMode.Absolute,
+                    Viewport = Rect.Offset(bounds, offset),
+                };
+                break;
+
+            default:
+                ink = new DrawingBrush(kept)
+                {
+                    TileMode = TileMode.Tile,
+                    Stretch = Stretch.None,
+                    AlignmentX = AlignmentX.Left,
+                    AlignmentY = AlignmentY.Top,
+                    ViewboxUnits = BrushMappingMode.Absolute,
+                    Viewbox = tile,
+                    ViewportUnits = BrushMappingMode.Absolute,
+                    Viewport = tile,
+                };
+                break;
+        }
+
+        if (!placing.IsIdentity) ink.Transform = new MatrixTransform(placing);
+        ink.Freeze();
+
+        return new WpfInk(ink);
+    }
+
+    /// <summary>A cell in <paramref name="tint"/>: the colour shown wherever it paints, by how much it paints there.</summary>
+    private static Drawing Tinted(Drawing cell, Brush tint)
+    {
+        var area = cell.Bounds;
+        if (area.IsEmpty) return cell;
+
+        var shapes = new DrawingBrush(cell)
+        {
+            Stretch = Stretch.Fill,
+            ViewboxUnits = BrushMappingMode.Absolute,
+            Viewbox = area,
+            ViewportUnits = BrushMappingMode.Absolute,
+            Viewport = area,
+        };
+
+        var tinted = new DrawingGroup { OpacityMask = shapes };
+        tinted.Children.Add(new GeometryDrawing(tint, null, new RectangleGeometry(area)));
+        tinted.Freeze();
+
+        return tinted;
+    }
+
+    /// <summary>
+    /// How many of a cell's repeats — <paramref name="bounds"/> moved by whole steps of <paramref name="stride"/>, in the cell's own
+    /// frame — reach <paramref name="reach"/> through <paramref name="placement"/>, counted no further than two; and, where it is one,
+    /// how far that one is moved.
+    /// </summary>
+    private static (int Count, Vector Offset) Repeats(Rect bounds, Vector stride, Matrix placement, Rect reach)
+    {
+        if (!placement.HasInverse || reach.IsEmpty) return (2, default);
+
+        var back = placement;
+        back.Invert();
+        var within = Rect.Transform(reach, back);
+
+        static (long From, long To) Steps(double cellFrom, double cellTo, double reachFrom, double reachTo, double step) =>
+            ((long)Math.Ceiling((reachFrom - cellTo) / step), (long)Math.Floor((reachTo - cellFrom) / step));
+
+        var (fromX, toX) = Steps(bounds.Left, bounds.Right, within.Left, within.Right, stride.X);
+        var (fromY, toY) = Steps(bounds.Top, bounds.Bottom, within.Top, within.Bottom, stride.Y);
+        var across = Math.Max(0, toX - fromX + 1);
+        var down = Math.Max(0, toY - fromY + 1);
+
+        if (across == 0 || down == 0) return (0, default);
+        if (across > 1 || down > 1) return (2, default);
+
+        return (1, new Vector(fromX * stride.X, fromY * stride.Y));
+    }
+
+    /// <summary>How finely a mask read as levels is sampled, in pixels to a device-independent pixel: twice the layout's, so its soft edges stay clean when it is read close up.</summary>
+    private const double MaskResolution = 2;
+
+    /// <summary>The most pixels one mask read as levels is drawn into, however large it is.</summary>
+    private const double MaskPixels = 8_000_000;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// A mask read as its alpha with nothing to go through is its drawing, whose alpha is what an opacity mask reads. Read as
+    /// luminosity, or through a transfer, it is painted into a picture — over its backdrop where it is read as luminosity — whose
+    /// alpha is each pixel's level (<see cref="LayoutCompositing.Levels"/>).
+    /// </remarks>
+    public LayoutInk MaskInk(LayoutPiece drawn, LayoutMaskReads reads, LayoutColor backdrop, byte[]? transfer, LayoutRect reach)
+    {
+        var drawing = WpfPainter.Recording(drawn, Brushes.Black);
+        var bounds = drawing.Bounds;
+        var outside = LayoutCompositing.Transferred(
+            reads == LayoutMaskReads.Luminosity ? LayoutCompositing.Luma(backdrop.R, backdrop.G, backdrop.B) : (byte)0, transfer);
+        var area = reach.ToWpf();
+
+        Brush? ink = null;
+        if (!bounds.IsEmpty && bounds.Width > 0 && bounds.Height > 0)
+        {
+            if (reads == LayoutMaskReads.Alpha && transfer is null)
+                ink = new DrawingBrush(drawing)
+                {
+                    Stretch = Stretch.Fill,
+                    ViewboxUnits = BrushMappingMode.Absolute,
+                    Viewbox = bounds,
+                    ViewportUnits = BrushMappingMode.Absolute,
+                    Viewport = bounds,
+                };
+            else if (Rect.Intersect(bounds, area) is { IsEmpty: false, Width: > 0, Height: > 0 } shown)
+                ink = Around(Levels(drawing, shown, reads, backdrop, transfer), shown, outside, area);
+
+            ink?.Freeze();
+        }
+
+        if (ink is null)
+        {
+            var none = new SolidColorBrush(Color.FromArgb(outside, 0, 0, 0));
+            none.Freeze();
+            ink = none;
+        }
+
+        return new WpfInk(ink);
+    }
+
+    /// <summary>A mask's drawing over <paramref name="shown"/> as the levels it masks with: a picture whose alpha is each level.</summary>
+    private static ImageBrush Levels(Drawing drawing, Rect shown, LayoutMaskReads reads, LayoutColor backdrop, byte[]? transfer)
+    {
+        var resolution = Math.Min(MaskResolution, Math.Sqrt(MaskPixels / (shown.Width * shown.Height)));
+        var width = Math.Max(1, (int)Math.Ceiling(shown.Width * resolution));
+        var height = Math.Max(1, (int)Math.Ceiling(shown.Height * resolution));
+
+        var under = reads == LayoutMaskReads.Luminosity ? new SolidColorBrush(Color.FromRgb(backdrop.R, backdrop.G, backdrop.B)) : null;
+        var pixels = WpfPainter.Rastered(width, height, dc =>
+        {
+            if (under is not null) dc.DrawRectangle(under, null, new Rect(0, 0, width, height));
+            dc.PushTransform(new ScaleTransform(resolution, resolution));
+            dc.PushTransform(new TranslateTransform(-shown.X, -shown.Y));
+            dc.DrawDrawing(drawing);
+            dc.Pop();
+            dc.Pop();
+        });
+
+        var picture = BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null, LayoutCompositing.Levels(pixels, reads, transfer), width * 4);
+        picture.Freeze();
+
+        return new ImageBrush(picture)
+        {
+            Stretch = Stretch.Fill,
+            ViewportUnits = BrushMappingMode.Absolute,
+            Viewport = shown,
+        };
+    }
+
+    /// <summary>
+    /// <paramref name="inner"/> where a mask's drawing is, and the level <paramref name="outside"/> over the rest of
+    /// <paramref name="reach"/> — just <paramref name="inner"/> where the rest hides everything anyway.
+    /// </summary>
+    private static Brush Around(Brush inner, Rect shown, byte outside, Rect reach)
+    {
+        if (outside == 0 || reach.IsEmpty) return inner;
+
+        var level = new SolidColorBrush(Color.FromArgb(outside, 0, 0, 0));
+        var whole = new DrawingGroup();
+        whole.Children.Add(new GeometryDrawing(level, null,
+            new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(reach), new RectangleGeometry(shown))));
+        whole.Children.Add(new GeometryDrawing(inner, null, new RectangleGeometry(shown)));
+
+        return new DrawingBrush(whole)
+        {
+            Stretch = Stretch.Fill,
+            ViewboxUnits = BrushMappingMode.Absolute,
+            Viewbox = reach,
+            ViewportUnits = BrushMappingMode.Absolute,
+            Viewport = reach,
+        };
     }
 
     /// <inheritdoc/>

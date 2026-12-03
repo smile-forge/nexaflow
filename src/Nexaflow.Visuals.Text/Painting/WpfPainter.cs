@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Nexaflow.Markdown.Layout;
+using System.Runtime.CompilerServices;
 
 namespace Nexaflow.Visuals.Text.Painting;
 
@@ -140,12 +141,27 @@ public static class WpfPainter
     /// <summary>One layer of one subtree — see <see cref="Paint"/>, which is both of them.</summary>
     /// <param name="offset">Where the frame <paramref name="piece"/> is measured in stands, against what was last pushed.</param>
     /// <param name="near">What is painted of the pieces keeping pictures, on the page — null for all of them.</param>
-    /// <param name="far">Past this, a piece's kept picture is let go.</param>
     private static void Descend(DrawingContext dc, LayoutPiece piece, WpfInk foreground, bool washes, Vector offset, Rect? near = null)
     {
+        if (_reached) return;
+
+        if (_until is { } until && piece == until)
+        {
+            _reached = true;
+            return;
+        }
+
         var painting = piece.Painting;
 
         if (painting is { Opacity: <= 0 }) return;
+
+        // A piece blended with what is under it is painted as the picture of the two blended, on the second descent, where it
+        // stands among the ink of everything else.
+        if (painting is { Blend: not LayoutBlend.Normal } && piece != _alone)
+        {
+            if (!washes) Blended(dc, piece, foreground, offset);
+            return;
+        }
 
         var by = piece.Offset;
         offset += new Vector(by.X, by.Y);
@@ -172,7 +188,8 @@ public static class WpfPainter
             return;
         }
 
-        if (painting?.Kept is { } kept)
+        // A kept picture is of all of the piece: painting part of it, for what is under a blend, paints it as it is.
+        if (painting?.Kept is { } kept && _until is null && _alone is null)
         {
             if (washes && (near is not { } painted || painted.IntersectsWith(box))) Recorded(dc, kept.For(foreground, () => Record(piece, foreground)), offset);
         }
@@ -181,10 +198,185 @@ public static class WpfPainter
             foreach (var mark in piece.Marks)
                 if (mark is WashMark == washes) PaintMark(dc, mark, foreground.Brush, offset);
 
-            foreach (var child in piece.DrawnChildren) Descend(dc, child, foreground, washes, offset, near);
+            foreach (var child in piece.DrawnChildren)
+            {
+                if (_reached) break;
+                Descend(dc, child, foreground, washes, offset, near);
+            }
         }
 
         for (var at = 0; at < pushed; at++) dc.Pop();
+    }
+
+    /// <summary>
+    /// The piece painting is stopped at, while what is under a blended piece is painted: everything before it and nothing after.
+    /// </summary>
+    [ThreadStatic]
+    private static LayoutPiece? _until;
+
+    /// <summary>Whether painting has come to <see cref="_until"/>.</summary>
+    [ThreadStatic]
+    private static bool _reached;
+
+    /// <summary>
+    /// The blended piece being painted on its own, its blend left out — and where what anything inside it blends with stops, since it
+    /// is blended as a whole.
+    /// </summary>
+    [ThreadStatic]
+    private static LayoutPiece? _alone;
+
+    /// <summary>How finely a blend is worked, in pixels to a device-independent pixel: twice the layout's, so a page read at up to twice its size shows no step where it was blended.</summary>
+    private const double BlendResolution = 2;
+
+    /// <summary>The most pixels one blend is worked in, however large the piece blended.</summary>
+    private const double BlendPixels = 8_000_000;
+
+    /// <summary>The blends worked out for each tree, kept while the tree is, and remade only for another ink.</summary>
+    private static readonly ConditionalWeakTable<LayoutTree, Dictionary<LayoutPiece, Composite>> Composites = new();
+
+    /// <summary>A blended piece as the picture of it blended with what is under it, in its holder's frame.</summary>
+    private sealed record Composite(Brush Ink, BitmapSource Picture, Rect Region);
+
+    /// <summary>
+    /// <paramref name="piece"/> blended with what is under it (<see cref="LayoutPaint.Blend"/>), drawn where it stands. What is under it
+    /// is everything painted before it inside the nearest piece that isolates blends, or the root: painted to a picture over the part of
+    /// the page the piece reaches, as the piece is on its own, and the two blended a pixel at a time (<see cref="LayoutCompositing.Blended"/>),
+    /// since WPF puts one drawing over another only one way.
+    /// </summary>
+    private static void Blended(DrawingContext dc, LayoutPiece piece, WpfInk foreground, Vector offset)
+    {
+        if (Composed(piece, foreground) is not { } composite) return;
+
+        dc.DrawImage(composite.Picture, Rect.Offset(composite.Region, offset));
+    }
+
+    /// <summary>The blend of <paramref name="piece"/>, worked out once for each ink it is painted with.</summary>
+    private static Composite? Composed(LayoutPiece piece, WpfInk foreground)
+    {
+        if (piece.Tree is not { } tree) return null;
+
+        var kept = Composites.GetValue(tree, static _ => []);
+        lock (kept)
+            if (kept.TryGetValue(piece, out var known) && ReferenceEquals(known.Ink, foreground.Brush)) return known;
+
+        var own = piece.Box;
+        if (own.IsEmpty) return null;
+
+        var region = Rect.Transform(own.ToWpf(), Placing(piece));
+        if (region.IsEmpty || region.Width <= 0 || region.Height <= 0) return null;
+
+        // Where the frame the piece is held in stands in the frame of what blends stop at.
+        var holder = piece.DrawnHolder;
+        var toGround = Matrix.Identity;
+        var ground = holder;
+
+        for (var up = holder; up.Exists; up = up.DrawnHolder)
+        {
+            toGround *= Placing(up);
+            ground = up;
+            if (up.Painting is { Isolated: true } || up == _alone || !up.DrawnHolder.Exists) break;
+        }
+
+        var resolution = Math.Min(BlendResolution, Math.Sqrt(BlendPixels / (region.Width * region.Height)));
+        var width = Math.Max(1, (int)Math.Ceiling(region.Width * resolution));
+        var height = Math.Max(1, (int)Math.Ceiling(region.Height * resolution));
+
+        var fromGround = toGround;
+        if (!fromGround.HasInverse) return null;
+        fromGround.Invert();
+
+        var mode = piece.Painting!.Blend;
+        var (until, reached, alone) = (_until, _reached, _alone);
+
+        byte[] under, over;
+        try
+        {
+            under = holder.Exists
+                ? Rastered(width, height, dc =>
+                {
+                    IntoPixels(dc, region, resolution);
+                    dc.PushTransform(new MatrixTransform(fromGround));
+
+                    (_until, _reached) = (piece, false);
+                    Descend(dc, ground, foreground, washes: true, default);
+                    _reached = false;
+                    Descend(dc, ground, foreground, washes: false, default);
+
+                    dc.Pop();
+                    dc.Pop();
+                    dc.Pop();
+                })
+                : new byte[width * height * 4];
+
+            over = Rastered(width, height, dc =>
+            {
+                IntoPixels(dc, region, resolution);
+
+                (_until, _reached, _alone) = (null, false, piece);
+                Descend(dc, piece, foreground, washes: true, default);
+                Descend(dc, piece, foreground, washes: false, default);
+
+                dc.Pop();
+                dc.Pop();
+            });
+        }
+        finally
+        {
+            (_until, _reached, _alone) = (until, reached, alone);
+        }
+
+        var picture = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, LayoutCompositing.Blended(under, over, mode), width * 4);
+        picture.Freeze();
+
+        var composite = new Composite(foreground.Brush, picture, new Rect(region.X, region.Y, width / resolution, height / resolution));
+        lock (kept) kept[piece] = composite;
+
+        return composite;
+    }
+
+    /// <summary>Draws <paramref name="region"/> of a frame into a picture <paramref name="resolution"/> times as fine: two pushes.</summary>
+    private static void IntoPixels(DrawingContext dc, Rect region, double resolution)
+    {
+        dc.PushTransform(new ScaleTransform(resolution, resolution));
+        dc.PushTransform(new TranslateTransform(-region.X, -region.Y));
+    }
+
+    /// <summary>Where a piece's own frame stands in its holder's: turned and scaled about its anchor, then moved to where it sits.</summary>
+    private static Matrix Placing(LayoutPiece piece)
+    {
+        var placing = piece.Painting?.Applied is { } applied ? applied.ToWpf() : Matrix.Identity;
+        var by = piece.Offset;
+        placing.Translate(by.X, by.Y);
+
+        return placing;
+    }
+
+    /// <summary>What <paramref name="draw"/> draws into a picture <paramref name="width"/> by <paramref name="height"/>, premultiplied, four bytes a pixel.</summary>
+    internal static byte[] Rastered(int width, int height, Action<DrawingContext> draw)
+    {
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen()) draw(dc);
+
+        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+
+        var pixels = new byte[width * 4 * height];
+        bitmap.CopyPixels(pixels, width * 4, 0);
+
+        return pixels;
+    }
+
+    /// <summary>
+    /// <paramref name="piece"/> and everything it holds as one drawing, in its holder's frame, words with no ink of their own in
+    /// <paramref name="ink"/> — what an ink made of a drawing is painted from (<see cref="WpfMedium.TileInk"/>, <see cref="WpfMedium.MaskInk"/>).
+    /// </summary>
+    internal static Drawing Recording(LayoutPiece piece, Brush ink)
+    {
+        var recorded = new DrawingGroup();
+        using (var dc = recorded.Open()) Paint(dc, piece, ink);
+        if (recorded.CanFreeze) recorded.Freeze();
+
+        return recorded;
     }
 
     /// <summary>A kept picture, recorded from everything the piece holds.</summary>
