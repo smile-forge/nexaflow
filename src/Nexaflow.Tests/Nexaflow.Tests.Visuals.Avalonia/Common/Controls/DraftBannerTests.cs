@@ -13,7 +13,7 @@ namespace Nexaflow.Tests.Visuals.Avalonia.Common.Controls;
 public class DraftBannerTests
 {
     private static DraftSaving Draft()
-        => new(Path.Combine(Path.GetTempPath(), "fox.png"), null, (_, _, _) => Task.FromResult<string?>(null), _ => { },
+        => new(Path.Combine(TestTemp.Root, "fox.png"), null, (_, _, _) => Task.FromResult<string?>(null), _ => { },
                (_, _) => Task.CompletedTask);
 
     [TestMethod]

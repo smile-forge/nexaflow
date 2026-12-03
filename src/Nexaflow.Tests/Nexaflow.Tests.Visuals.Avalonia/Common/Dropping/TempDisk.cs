@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Visuals.Avalonia.Common.Dropping;
 
@@ -9,7 +10,7 @@ namespace Nexaflow.Tests.Visuals.Avalonia.Common.Dropping;
 /// </summary>
 internal sealed class TempDisk : IDisposable
 {
-    public string Root { get; } = Directory.CreateTempSubdirectory("nexaflow-drop-").FullName;
+    public string Root { get; } = TestTemp.CreateSubdirectory("drop-").FullName;
 
     /// <summary>A file named <paramref name="name"/>, holding <paramref name="content"/>; its full path.</summary>
     public string File(string name, string content = "x")
