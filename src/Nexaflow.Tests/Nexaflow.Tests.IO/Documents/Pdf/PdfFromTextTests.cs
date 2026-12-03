@@ -1,5 +1,7 @@
 using System.Text;
 using Nexaflow.IO.Documents.Pdf;
+using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Pdf.Editing;
 using Nexaflow.Tests.Fixtures;
 using UglyToad.PdfPig;
 
@@ -55,6 +57,29 @@ public class PdfFromTextTests
     }
 
     // ── Documents ───────────────────────────────────────────────────────────
+
+    [TestMethod]
+    public void PagesEditedInTheText_AreTheFilesPages_ItsOutlineGoingOnlyToPagesItHas()
+    {
+        using var document = Opened("outline.pdf");
+        var count = document.NumberOfPages;
+        Assert.IsTrue(count >= 3, "the sample has pages to move and take out");
+
+        var text = ContentDocument.Of(PdfAsText.Read(document, default).Text);
+        var taken = text.Apply(PdfPageEdits.Deleted(text, [0])!);
+        var moved = taken.Apply(PdfPageEdits.Moved(taken, [count - 2], 0)!);
+
+        using var written = Again(document, moved.ToString());
+
+        Assert.AreEqual(count - 1, written.NumberOfPages);
+        Assert.AreEqual(Words(document, count), Words(written, 1), "the last page was put first");
+        for (var page = 2; page < count; page++)
+            Assert.AreEqual(Words(document, page), Words(written, page), $"page {page} of the document is page {page} still");
+
+        Assert.IsTrue(written.TryGetBookmarks(out var bookmarks), "the outline is carried");
+        foreach (var item in bookmarks.GetNodes().OfType<UglyToad.PdfPig.Outline.DocumentBookmarkNode>())
+            Assert.IsTrue(item.PageNumber >= 1 && item.PageNumber <= written.NumberOfPages, $"'{item.Title}' goes to a page the file has");
+    }
 
     /// <summary>Page <paramref name="number"/> saying <paramref name="says"/>: its dictionary numbered <paramref name="object"/>, its content the next.</summary>
     private static string Page(int number, int @object, string says)

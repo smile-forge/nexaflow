@@ -19,11 +19,13 @@ public sealed class PdfObjects : IReadingSyntax
     private readonly IContentCharacters _characters;
     private readonly Lazy<Index> _index;
     private readonly ConcurrentDictionary<long, ContentNode?> _read = new();
+    private readonly Lazy<long?> _root;
 
     private PdfObjects(IContentCharacters characters)
     {
         _characters = characters;
         _index = new Lazy<Index>(Indexed, LazyThreadSafetyMode.ExecutionAndPublication);
+        _root = new Lazy<long?>(Rooted, LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     /// <summary>The objects of the reading <paramref name="characters"/> hold.</summary>
@@ -51,7 +53,58 @@ public sealed class PdfObjects : IReadingSyntax
     }
 
     /// <summary>The document's catalog — the object its <c>trailer</c> names its root — or null where it names none.</summary>
-    public ContentNode? Catalog()
+    public ContentNode? Catalog() => Root is { } number ? Object(number)?.Part(Roles.Body) : null;
+
+    /// <summary>The number of the document's catalog — the object its <c>trailer</c> names its root — or null where it names none.</summary>
+    public long? Root => _root.Value;
+
+    /// <summary>How many pages the text holds: how many lines open one.</summary>
+    public int PageCount => _index.Value.Pages.Length;
+
+    /// <summary>
+    /// Where page <paramref name="index"/>, counted from nought, stands: from the line opening it to the line opening the next, or to
+    /// the end of the text.
+    /// </summary>
+    public (int Start, int End) PageStretch(int index)
+    {
+        var pages = _index.Value.Pages;
+        return (pages[index], index + 1 < pages.Length ? pages[index + 1] : _characters.Length);
+    }
+
+    /// <summary>Where what the pages share ends: where the first page opens, or the end of the text where none does.</summary>
+    public int SharedEnd => _index.Value.Pages is [var first, ..] ? first : _characters.Length;
+
+    /// <summary>Where the object numbered <paramref name="number"/> is written — the first, where it is written twice — or null.</summary>
+    public int? Start(long number) => _index.Value.At.TryGetValue(number, out var start) ? start : null;
+
+    /// <summary>The highest number an object is written with — nought where none is — so every number after it names no object.</summary>
+    public long Highest => _index.Value.Highest;
+
+    /// <summary>
+    /// The object that is page <paramref name="index"/>, counted from nought: the first in its stretch that says it is a page, or the
+    /// first in it where none says so — null for a stretch holding no object.
+    /// </summary>
+    public long? PageObject(int index)
+    {
+        var index_ = _index.Value;
+        var (start, end) = PageStretch(index);
+        var at = Array.BinarySearch(index_.Starts, start);
+        if (at < 0) at = ~at;
+
+        long? first = null;
+        for (; at < index_.Starts.Length && index_.Starts[at] < end; at++)
+        {
+            var number = index_.Numbers[at];
+            if (index_.At[number] != index_.Starts[at]) continue;
+
+            first ??= number;
+            if (PdfValues.Name(PdfValues.Entry(Object(number)?.Part(Roles.Body), "Type")) == "Page") return number;
+        }
+
+        return first;
+    }
+
+    private long? Rooted()
     {
         var index = _index.Value;
         if (index.Trailer is not { } at) return null;
@@ -60,9 +113,7 @@ public sealed class PdfObjects : IReadingSyntax
         var end = next >= 0 ? index.Starts[next] : _characters.Length;
 
         var trailer = PdfParser.Parse(_characters.Slice(at, end - at)).SelfAndDescendants().FirstOrDefault(static part => part.Kind == PdfKinds.Trailer);
-        var root = PdfValues.Entry(trailer?.Children.FirstOrDefault(static part => part.Kind == PdfKinds.Dictionary), "Root");
-
-        return PdfValues.Reference(root) is { } number ? Object(number)?.Part(Roles.Body) : null;
+        return PdfValues.Reference(PdfValues.Entry(trailer?.Children.FirstOrDefault(static part => part.Kind == PdfKinds.Dictionary), "Root"));
     }
 
     private ContentNode? Read(long number)
@@ -78,14 +129,17 @@ public sealed class PdfObjects : IReadingSyntax
 
     /// <summary>
     /// What one look through the text found: every object's start by number — the first written where a number is written twice —
-    /// every start in order, where each page starts and its number, and where the trailer stands.
+    /// every start in order and the number written there, where each page starts and its number, where the trailer stands, and the
+    /// highest number written.
     /// </summary>
-    private sealed record Index(Dictionary<long, int> At, int[] Starts, int[] Pages, int[] PageNumbers, int? Trailer);
+    private sealed record Index(Dictionary<long, int> At, int[] Starts, long[] Numbers, int[] Pages, int[] PageNumbers, int? Trailer, long Highest);
 
     private Index Indexed()
     {
         var at = new Dictionary<long, int>();
         var starts = new List<int>();
+        var written = new List<long>();
+        var highest = 0L;
         var pages = new List<int>();
         var numbers = new List<int>();
         int? trailer = null;
@@ -125,10 +179,12 @@ public sealed class PdfObjects : IReadingSyntax
             {
                 at.TryAdd(number, start);
                 starts.Add(start);
+                written.Add(number);
+                highest = Math.Max(highest, number);
             }
         }
 
-        return new Index(at, [.. starts], [.. pages], [.. numbers], trailer);
+        return new Index(at, [.. starts], [.. written], [.. pages], [.. numbers], trailer, highest);
     }
 
     /// <summary>What <paramref name="text"/> says before its line ends.</summary>

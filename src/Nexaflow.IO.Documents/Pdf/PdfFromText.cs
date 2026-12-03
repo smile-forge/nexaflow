@@ -19,6 +19,10 @@ namespace Nexaflow.IO.Documents.Pdf;
 /// (<see cref="PdfHeldStreams"/>), and its dictionary keeps the filters that unpack them.
 /// </para>
 /// <para>
+/// <strong>What nothing reaches is left out.</strong> Only the objects the trailer and the pages reach are written, so a page taken
+/// out of the text takes with it whatever only it drew with.
+/// </para>
+/// <para>
 /// <strong>The page tree is made from the pages' order.</strong> The text holds no page tree — each page says what it inherited — so
 /// one is written, flat, its kids the pages in the order their stretches stand, and the catalog is made to name it. Where an object's
 /// number is written twice, the first is the one written, as the engine reads it (<see cref="PdfObjects"/>).
@@ -54,6 +58,7 @@ public static class PdfFromText
         var catalog = read.Trailer is { } said && PdfValues.Reference(PdfValues.Entry(said, "Root")) is { } root ? root : (long?)null;
         var tree = read.Objects.Count == 0 ? 1 : read.Objects.Max(static written => written.Number) + 1;
 
+        var reached = Reached(read);
         var file = new Output(into);
         file.Text("%PDF-1.7\n%âãÏÓ\n");
 
@@ -61,6 +66,8 @@ public static class PdfFromText
         foreach (var written in read.Objects)
         {
             ct.ThrowIfCancellationRequested();
+            if (!reached.Contains(written.Number)) continue;
+
             offsets[written.Number] = (file.Position, written.Generation);
             WriteObject(file, written, held, read.Pages.Contains(written) ? tree : null, written.Number == catalog ? tree : null);
         }
@@ -131,6 +138,37 @@ public static class PdfFromText
         var stream = written.Children.FirstOrDefault(static part => part.Kind == PdfKinds.Stream)?.Part(Roles.Body);
 
         return new Written((long)number, generation, written.Part(Roles.Body), stream);
+    }
+
+    /// <summary>
+    /// The objects the file holds: those the trailer and the pages reach, every reference followed — so what nothing reaches any more, a
+    /// page taken out and whatever only it drew with, is left out.
+    /// </summary>
+    private static HashSet<long> Reached(Reading read)
+    {
+        var written = new Dictionary<long, Written>();
+        foreach (var each in read.Objects) written.TryAdd(each.Number, each);
+
+        var reached = new HashSet<long>();
+        var waiting = new Stack<long>();
+
+        Reach(read.Trailer);
+        foreach (var page in read.Pages)
+            if (reached.Add(page.Number))
+                waiting.Push(page.Number);
+
+        while (waiting.TryPop(out var number)) Reach(written[number].Body);
+
+        return reached;
+
+        void Reach(ContentNode? value)
+        {
+            if (value is null) return;
+
+            foreach (var part in value.SelfAndDescendants())
+                if (PdfValues.Reference(part) is { } number && written.ContainsKey(number) && reached.Add(number))
+                    waiting.Push(number);
+        }
     }
 
     /// <summary>
