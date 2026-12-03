@@ -6,6 +6,8 @@ using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Nexaflow.Localization;
+using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Visuals.Avalonia;
 
@@ -19,10 +21,21 @@ public static class AvaloniaSession
     private static HeadlessUnitTestSession? _session;
 
     [AssemblyInitialize]
-    public static void Start(TestContext context) =>
+    public static void Start(TestContext context)
+    {
+        // English from the source tree behind Str, so a test comparing with Str.Format(key, n) sees the sentence and its numbers
+        // rather than the bare key.
+        Str.Source = new EnglishStrings(EnglishStringTable.Load());
+
         // One Avalonia for the assembly, as an app has one: per test, every dispatch would start a platform (and a font manager)
         // of its own, and nothing a test read onto one would be there for the next.
         _session = HeadlessUnitTestSession.StartNew(typeof(TestApp), AvaloniaTestIsolationLevel.PerAssembly);
+    }
+
+    private sealed class EnglishStrings(IReadOnlyDictionary<string, string> strings) : ILocalizedStringSource
+    {
+        public string? Find(string key) => strings.GetValueOrDefault(key);
+    }
 
     [AssemblyCleanup]
     public static void End() => _session?.Dispose();
