@@ -1,0 +1,8 @@
+{
+  "Viewport.PanZoom.OverviewTip": "Vue d'ensemble — faites glisser pour déplacer la vue",
+  "Viewport.PanZoom.ZoomOutTip": "Zoom arrière",
+  "Viewport.PanZoom.ZoomInTip": "Zoom avant",
+  "Viewport.PanZoom.Fit": "Ajuster",
+  "Viewport.PanZoom.FitTip": "Ajuster à toute la vue",
+  "Viewport.PanZoom.ActualSizeTip": "Afficher en taille réelle"
+}

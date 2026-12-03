@@ -6,14 +6,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace Nexaflow.Visuals.Common.Controls;
-
-/// <summary>A run of bytes in a buffer: where it starts and how many.</summary>
-public readonly record struct ByteSpan(int Offset, int Length)
-{
-    public int End => Offset + Length;
-    public bool Contains(int offset) => offset >= Offset && offset < End;
-}
+namespace Nexaflow.Features.UsbProbe.Controls;
 
 /// <summary>
 /// A hex dump of a small buffer — offset, hex and text columns — that shows structure: a

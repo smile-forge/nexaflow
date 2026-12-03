@@ -5,6 +5,7 @@
              xmlns:vm="clr-namespace:Nexaflow.Features.Tabular.ViewModels"
              xmlns:cv="clr-namespace:Nexaflow.Visuals.Common.Converters;assembly=Nexaflow.Visuals.Common"
              xmlns:vc="clr-namespace:Nexaflow.Visuals.Common.Controls;assembly=Nexaflow.Visuals.Common"
+             xmlns:tables="clr-namespace:Nexaflow.Visuals.Tables;assembly=Nexaflow.Visuals.Tables"
              xmlns:loc="clr-namespace:Nexaflow.Visuals.Common.Localization;assembly=Nexaflow.Visuals.Common"
              AutomationProperties.AutomationId="TabularView"
              Background="{StaticResource BgBrush}">
@@ -124,7 +125,7 @@
                 <ColumnDefinition Width="Auto"/>  <!-- templates panel -->
             </Grid.ColumnDefinitions>
 
-            <vc:VirtualizedRowsControl Grid.Column="0"
+            <tables:VirtualizedRowsControl Grid.Column="0"
                                           x:Name="GridControl"
                                           Columns="{Binding Columns}"
                                           Rows="{Binding Window}"

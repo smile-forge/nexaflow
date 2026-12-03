@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Windows.Data;
 using Nexaflow.Localization.Formatting;
 
-namespace Nexaflow.Visuals.Common.Converters;
+namespace Nexaflow.Features.Processes.Converters;
 
 /// <summary>Formats a byte count (<c>long</c>) as a compact human string, e.g. <c>1.2 MB</c>. A
 /// non-positive value renders blank. Also exposed as <see cref="Format"/> for non-XAML callers.</summary>

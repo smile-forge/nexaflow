@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 
-namespace Nexaflow.Visuals.Common.Controls;
+namespace Nexaflow.Features.UsbProbe.Controls;
 
 /// <summary>
 /// Lays tiles out in as many equal columns as the width allows — one when narrow, more as it widens — each tile going

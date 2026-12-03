@@ -312,15 +312,15 @@
                             <UniformGrid Columns="4">
                                 <StackPanel Margin="0,0,0,14">
                                     <TextBlock Text="{loc:Str Processes.Detail.Perf.PrivateBytes}" Style="{StaticResource MetricLabel}"/>
-                                    <TextBlock Text="{Binding Detail.PrivateBytes, Converter={x:Static vcc:BytesToTextConverter.Instance}}" Style="{StaticResource MetricValue}"/>
+                                    <TextBlock Text="{Binding Detail.PrivateBytes, Converter={x:Static conv:BytesToTextConverter.Instance}}" Style="{StaticResource MetricValue}"/>
                                 </StackPanel>
                                 <StackPanel Margin="0,0,0,14">
                                     <TextBlock Text="{loc:Str Processes.Detail.Perf.WorkingSet}" Style="{StaticResource MetricLabel}"/>
-                                    <TextBlock Text="{Binding Detail.WorkingSet, Converter={x:Static vcc:BytesToTextConverter.Instance}}" Style="{StaticResource MetricValue}"/>
+                                    <TextBlock Text="{Binding Detail.WorkingSet, Converter={x:Static conv:BytesToTextConverter.Instance}}" Style="{StaticResource MetricValue}"/>
                                 </StackPanel>
                                 <StackPanel Margin="0,0,0,14">
                                     <TextBlock Text="{loc:Str Processes.Detail.Perf.PeakWorkingSet}" Style="{StaticResource MetricLabel}"/>
-                                    <TextBlock Text="{Binding Detail.PeakWorkingSet, Converter={x:Static vcc:BytesToTextConverter.Instance}}" Style="{StaticResource MetricValue}"/>
+                                    <TextBlock Text="{Binding Detail.PeakWorkingSet, Converter={x:Static conv:BytesToTextConverter.Instance}}" Style="{StaticResource MetricValue}"/>
                                 </StackPanel>
                                 <StackPanel Margin="0,0,0,14">
                                     <TextBlock Text="{loc:Str Processes.Detail.Perf.Threads}" Style="{StaticResource MetricLabel}"/>
@@ -431,7 +431,7 @@
                                         <GridViewColumn.Header><vm:SortableHeader Label="{loc:Str Processes.Detail.Modules.Version}" Key="Version"/></GridViewColumn.Header>
                                     </GridViewColumn>
                                     <GridViewColumn Width="90" HeaderTemplate="{StaticResource ModuleSortHeader}"
-                                                    DisplayMemberBinding="{Binding Size, Converter={x:Static vcc:BytesToTextConverter.Instance}}">
+                                                    DisplayMemberBinding="{Binding Size, Converter={x:Static conv:BytesToTextConverter.Instance}}">
                                         <GridViewColumn.Header><vm:SortableHeader Label="{loc:Str Processes.Detail.Modules.Size}" Key="Size"/></GridViewColumn.Header>
                                     </GridViewColumn>
                                     <GridViewColumn Width="420" HeaderTemplate="{StaticResource ModuleSortHeader}"

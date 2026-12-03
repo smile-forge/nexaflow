@@ -432,10 +432,16 @@
   <Project Path="src/Nexaflow.Visuals.Stores/Nexaflow.Visuals.Stores.csproj">
     <Platform Project="x64" />
   </Project>
+  <Project Path="src/Nexaflow.Visuals.Tables/Nexaflow.Visuals.Tables.csproj">
+    <Platform Project="x64" />
+  </Project>
   <Project Path="src/Nexaflow.Visuals.Terminal/Nexaflow.Visuals.Terminal.csproj">
     <Platform Project="x64" />
   </Project>
   <Project Path="src/Nexaflow.Visuals.Text/Nexaflow.Visuals.Text.csproj" Id="53d7c296-1e51-4186-8de9-dd7b940d0ba6">
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="src/Nexaflow.Visuals.Viewport/Nexaflow.Visuals.Viewport.csproj">
     <Platform Project="x64" />
   </Project>
   <Project Path="src/Nexaflow.Visuals.Web/Nexaflow.Visuals.Web.csproj">

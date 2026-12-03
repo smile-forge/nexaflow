@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Tables\Nexaflow.Visuals.Tables.csproj" />
     <!-- The VFS handler contract and VirtualFileSystem, for files inside archives and browsing into an .h5. -->
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Hdf5\Nexaflow.IO.Hdf5.csproj" />

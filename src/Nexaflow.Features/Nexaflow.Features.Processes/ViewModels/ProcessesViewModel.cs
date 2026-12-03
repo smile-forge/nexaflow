@@ -5,7 +5,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Processes.ClientTools;
 using Nexaflow.Features.Processes.Models;
-using Nexaflow.Visuals.Common.Converters;
+using Nexaflow.Features.Processes.Converters;
 using Nexaflow.Features.Processes.Services;
 using Nexaflow.Localization;
 using Nexaflow.Interaction;

@@ -7,6 +7,7 @@
              xmlns:conv="clr-namespace:Nexaflow.Features.WindowsFileSystem.Converters"
              xmlns:cv="clr-namespace:Nexaflow.Visuals.Common.Converters;assembly=Nexaflow.Visuals.Common"
              xmlns:beh="clr-namespace:Nexaflow.Visuals.Common.Behaviors;assembly=Nexaflow.Visuals.Common"
+             xmlns:behaviors="clr-namespace:Nexaflow.Features.WindowsFileSystem.Behaviors"
                           xmlns:views="clr-namespace:Nexaflow.Features.WindowsFileSystem.Views"
              Background="{StaticResource BgBrush}"
              xmlns:loc="clr-namespace:Nexaflow.Visuals.Common.Localization;assembly=Nexaflow.Visuals.Common"
@@ -568,7 +569,7 @@
             <!-- ── Drive ListView (This PC mode) ───────────────────────── -->
             <ListView Grid.Row="1" Grid.Column="0"
                       x:Name="DriveListView"
-                      beh:MarqueeSelect.IsEnabled="True"
+                      behaviors:MarqueeSelect.IsEnabled="True"
                       Visibility="Collapsed"
                       ItemContainerStyle="{StaticResource FileListRowStyle}"
                       Background="{StaticResource BgBrush}"
@@ -788,7 +789,7 @@
             <!-- ── File ListView (folder navigation) ────────────────────── -->
             <ListView Grid.Row="1" Grid.Column="0"
                       x:Name="FileListView"
-                      beh:MarqueeSelect.IsEnabled="True"
+                      behaviors:MarqueeSelect.IsEnabled="True"
                       ItemContainerStyle="{StaticResource FileListRowStyle}"
                       Background="{StaticResource BgBrush}"
                       BorderThickness="0"
@@ -801,7 +802,7 @@
                       VirtualizingPanel.IsVirtualizing="True"
                       VirtualizingPanel.VirtualizationMode="Recycling"
                       Padding="4,4,4,4"
-                      beh:ReaderPlace.IsHeld="True"
+                      behaviors:ReaderPlace.IsHeld="True"
                       beh:ListActivation.Command="{Binding OpenEntryCommand}">
                 <ListView.View>
                     <GridView ColumnHeaderContainerStyle="{StaticResource GridColumnHeaderStyle}">

@@ -1,0 +1,522 @@
+{
+  "branch": "claude/visuals-common-audit",
+  "nodes": {
+    "winfs-right-drag-menu": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/FileSystemDropTarget.cs",
+          "class": "FileSystemDropTarget",
+          "method": "Capture"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Views/FileSystemView.xaml.cs",
+          "class": "FileSystemView",
+          "method": "ShowDropChoiceMenu"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Views/FileSystemView.xaml.cs",
+          "class": "FileSystemView",
+          "method": "BeginListDrag"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Behaviors/DropTargetHighlight.cs",
+          "class": "DropTargetHighlight"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/FileSystemDropTarget.cs",
+          "class": "FileSystemDropTarget",
+          "method": "CanExecute"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Views/FileSystemView.xaml.cs",
+          "class": "FileSystemView",
+          "method": "AskPendingChoice"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/DropPlan.cs",
+          "class": "DropPlan"
+        }
+      ]
+    },
+    "winfs-marquee-select": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Behaviors/MarqueeSelect.cs",
+          "class": "MarqueeSelect"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Behaviors/MarqueeRange.cs",
+          "class": "MarqueeRange"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/MarqueeRangeTests.cs",
+            "class": "MarqueeRangeTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/WindowsFileSystem/FileSystemJourneyTests.cs",
+            "class": "FileSystemJourneyTests",
+            "method": "BandSelectUpwards"
+          }
+        ]
+      }
+    },
+    "winfs-reader-place": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Behaviors/ReaderPlace.cs",
+          "class": "ReaderPlace"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/ReaderPlaceTests.cs",
+            "class": "ReaderPlaceTests"
+          }
+        ]
+      }
+    },
+    "usbprobe-ui": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.UsbProbe/ViewModels/UsbProbeViewModel.cs",
+          "class": "UsbProbeViewModel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.UsbProbe/ViewModels/UsbDetailViewModel.cs",
+          "class": "UsbDetailViewModel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.UsbProbe/Controls/ByteFieldView.cs",
+          "class": "ByteFieldView"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/UsbProbe/UsbJourneyTests.cs",
+            "class": "UsbJourneyTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/UsbProbe/ByteFieldViewTests.cs",
+            "class": "ByteFieldViewTests"
+          }
+        ]
+      }
+    },
+    "usbprobe-device": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.UsbProbe/ViewModels/UsbDeviceViewModel.cs",
+          "class": "UsbDeviceViewModel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.UsbProbe/UsbDevicePageRegistration.cs",
+          "class": "UsbDevicePageRegistration"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.UsbProbe/Controls/ColumnTilePanel.cs",
+          "class": "ColumnTilePanel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/UsbProbe/UsbDeviceViewModelTests.cs",
+            "class": "UsbDeviceViewModelTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/UsbProbe/UsbJourneyTests.cs",
+            "class": "UsbJourneyTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/UsbProbe/ColumnTilePanelTests.cs",
+            "class": "ColumnTilePanelTests"
+          }
+        ]
+      }
+    },
+    "visuals-common": {
+      "links": []
+    },
+    "canvas-view": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Scratchpad/Views/ScratchpadView.xaml",
+          "class": "ScratchpadView"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Viewport/PanZoomSurface.cs",
+          "class": "PanZoomSurface"
+        }
+      ]
+    },
+    "minimap-navigation": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Viewport/PanZoomMiniMap.cs",
+          "class": "PanZoomMiniMap",
+          "method": "Compute"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Viewport/PanZoomSurface.cs",
+          "class": "PanZoomSurface",
+          "method": "SyncMiniMap"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Viewport/PanZoomSurface.cs",
+          "class": "PanZoomSurface",
+          "method": "MoveToMiniPoint"
+        }
+      ]
+    },
+    "images-collage-minimap": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Services/CollageGeometry.cs",
+          "class": "CollageGeometry",
+          "method": "MiniMapItems"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Viewport/PanZoomSurface.cs",
+          "class": "PanZoomSurface",
+          "method": "SyncMiniMap"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Viewport/PanZoomMiniMap.cs",
+          "class": "PanZoomMiniMap",
+          "method": "Compute"
+        }
+      ]
+    },
+    "pan-canvas": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Viewport/PanZoomSurface.cs",
+          "class": "PanZoomSurface",
+          "method": "OnMouseDown"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Viewport/PanZoomSurface.cs",
+          "class": "PanZoomSurface",
+          "method": "ExtendPan"
+        }
+      ]
+    },
+    "wheel-zoom": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Viewport/PanZoomMiniMap.cs",
+          "class": "PanZoomMiniMap",
+          "method": "ZoomAt"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Viewport/PanZoomSurface.cs",
+          "class": "PanZoomSurface",
+          "method": "OnWheel"
+        }
+      ]
+    },
+    "images-collage-panzoom": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Views/ImageView.xaml.cs",
+          "class": "ImageView",
+          "method": "ConfigureCollageSurface"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Viewport/PanZoomSurface.cs",
+          "class": "PanZoomSurface",
+          "method": "OnWheel"
+        }
+      ]
+    },
+    "executable-dependency-viewport": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Viewport/PanZoomSurface.cs",
+          "class": "PanZoomSurface"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Executable/Views/ExecutableView.xaml.cs",
+          "class": "ExecutableView",
+          "method": "Laid"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.cs",
+          "class": "NexaTextSurface",
+          "method": "UnlimitedWidth"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LayoutQuery.cs",
+          "class": "LayoutQuery",
+          "method": "Squarely"
+        }
+      ]
+    },
+    "images-edit-zoom": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Viewport/PanZoomSurface.cs",
+          "class": "PanZoomSurface",
+          "method": "FitUpTo"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Views/ImageEditView.xaml.cs",
+          "class": "ImageEditView",
+          "method": "ShowCanvas"
+        }
+      ]
+    },
+    "dicom-zoom-buttons": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Viewport/ViewportFit.cs",
+          "class": "ViewportFit"
+        }
+      ]
+    },
+    "dicom-zoom-pan": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Viewport/ViewportFit.cs",
+          "class": "ViewportFit",
+          "method": "ZoomAt"
+        }
+      ]
+    },
+    "svg-reset-view": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Viewport/ViewportFit.cs",
+          "class": "ViewportFit",
+          "method": "FitScaled"
+        }
+      ]
+    },
+    "svg-canvas": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Viewport/ViewportFit.cs",
+          "class": "ViewportFit"
+        }
+      ]
+    },
+    "tabular-grid": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Visuals.Tables/VirtualizedRowsControl.xaml.cs",
+          "class": "VirtualizedRowsControl",
+          "method": "UpdateRowVisuals"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Views/TabularView.xaml",
+          "class": "TabularView"
+        }
+      ]
+    },
+    "tabular-comment-strip": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Detection/LineSamplingReader.cs",
+          "class": "LineSamplingReader",
+          "method": "ReadAsync"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Visuals.Tables/VirtualizedRowsControl.xaml.cs",
+          "class": "VirtualizedRowsControl",
+          "method": "BuildIndexHeader"
+        }
+      ]
+    },
+    "tabular-column-resize": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Visuals.Tables/VirtualizedRowsControl.xaml.cs",
+          "class": "VirtualizedRowsControl",
+          "method": "UpdateColumnWidths"
+        }
+      ]
+    },
+    "tabular-hscroll": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Visuals.Tables/VirtualizedRowsControl.xaml.cs",
+          "class": "VirtualizedRowsControl",
+          "method": "OnHScrollValueChanged"
+        }
+      ]
+    },
+    "tabular-column-select": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Visuals.Tables/VirtualizedRowsControl.xaml.cs",
+          "class": "VirtualizedRowsControl",
+          "method": "ToggleSelected"
+        }
+      ]
+    },
+    "visuals-viewport": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Viewport/PanZoomSurface.cs",
+          "class": "PanZoomSurface"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Viewport/PanZoomMiniMap.cs",
+          "class": "PanZoomMiniMap"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Viewport/ViewportFit.cs",
+          "class": "ViewportFit"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Layout/PanZoomMiniMapTests.cs",
+            "class": "PanZoomMiniMapTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Layout/ViewportFitTests.cs",
+            "class": "ViewportFitTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Layout/PanZoomFitTests.cs",
+            "class": "PanZoomFitTests"
+          }
+        ],
+        "i18n": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Visuals.Viewport/Localization/en/strings.json"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Visuals.Viewport/Localization/fr/strings.json"
+          }
+        ]
+      }
+    },
+    "visuals-tables": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Tables/VirtualizedRowsControl.xaml.cs",
+          "class": "VirtualizedRowsControl"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Tables/VirtualizedColumn.cs",
+          "class": "VirtualizedColumn"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Tables/VirtualizedRow.cs",
+          "class": "VirtualizedRow"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 31,
+  "touched_nodes": [
+    "canvas-view",
+    "dicom-zoom-buttons",
+    "dicom-zoom-pan",
+    "executable-dependency-viewport",
+    "images-collage-minimap",
+    "images-collage-panzoom",
+    "images-edit-zoom",
+    "minimap-navigation",
+    "pan-canvas",
+    "svg-canvas",
+    "svg-reset-view",
+    "tabular-column-resize",
+    "tabular-column-select",
+    "tabular-comment-strip",
+    "tabular-grid",
+    "tabular-hscroll",
+    "usbprobe-device",
+    "usbprobe-ui",
+    "visuals-common",
+    "visuals-tables",
+    "visuals-viewport",
+    "wheel-zoom",
+    "winfs-marquee-select",
+    "winfs-reader-place",
+    "winfs-right-drag-menu"
+  ]
+}

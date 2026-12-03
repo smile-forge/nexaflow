@@ -2,7 +2,7 @@ using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Controls;
 
-namespace Nexaflow.Visuals.Common.Behaviors;
+namespace Nexaflow.Features.WindowsFileSystem.Behaviors;
 
 /// <summary>
 /// Keeps the reader looking at what they were looking at while a list's items change under them — a folder read again

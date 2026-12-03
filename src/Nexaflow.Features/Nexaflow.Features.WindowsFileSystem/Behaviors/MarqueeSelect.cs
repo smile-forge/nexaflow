@@ -8,7 +8,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 
-namespace Nexaflow.Visuals.Common.Behaviors;
+namespace Nexaflow.Features.WindowsFileSystem.Behaviors;
 
 /// <summary>
 /// Rubber-band ("marquee") selection for a multi-select <see cref="ListBox"/>/<see cref="ListView"/>:

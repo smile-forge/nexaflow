@@ -1068,7 +1068,7 @@ first, drawn smaller last — and there is no honest way to wrap a twelve-way fa
 comes out too small to read. A host showing nothing but a graph writes it in alone
 ([`NexaTextSurface.WrittenIn`](../src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.cs)) with its width unlimited
 (`UnlimitedWidth`), so it is laid out as the graph it is, stops making the panel hold it, and puts the surface on the shared
-[`PanZoomSurface`](../src/Nexaflow.Visuals.Common/Layout/PanZoomSurface.cs) instead — the one the scratchpad's
+[`PanZoomSurface`](../src/Nexaflow.Visuals.Viewport/PanZoomSurface.cs) instead — the one the scratchpad's
 corkboard and the image viewer's collage use. The surface asks for its layout's full size, the viewport fits that
 (scaling down, never past 1:1), and the reader zooms with the wheel and recentres from the overview, which is a
 picture of the content itself (`CapturePicture`, `MiniMapPicture`) because a graph is recognised by its shape. The PE

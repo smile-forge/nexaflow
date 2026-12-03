@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace Nexaflow.Visuals.Common.Controls;
+namespace Nexaflow.Visuals.Tables;
 
 /// <summary>
 /// One row of a <see cref="VirtualizedRowsControl"/>: its absolute position in the source, its cell

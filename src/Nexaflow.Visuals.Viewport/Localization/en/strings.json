@@ -1,0 +1,8 @@
+{
+  "Viewport.PanZoom.OverviewTip": "Overview — drag to move the view",
+  "Viewport.PanZoom.ZoomOutTip": "Zoom out",
+  "Viewport.PanZoom.ZoomInTip": "Zoom in",
+  "Viewport.PanZoom.Fit": "Fit",
+  "Viewport.PanZoom.FitTip": "Fit the whole view",
+  "Viewport.PanZoom.ActualSizeTip": "Show at natural size"
+}

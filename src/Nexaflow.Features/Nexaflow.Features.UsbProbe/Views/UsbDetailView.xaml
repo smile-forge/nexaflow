@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nexaflow.Features.UsbProbe.ViewModels"
              xmlns:v="clr-namespace:Nexaflow.Features.UsbProbe.Views"
-             xmlns:vc="clr-namespace:Nexaflow.Visuals.Common.Controls;assembly=Nexaflow.Visuals.Common"
+             xmlns:ctl="clr-namespace:Nexaflow.Features.UsbProbe.Controls"
              xmlns:loc="clr-namespace:Nexaflow.Visuals.Common.Localization;assembly=Nexaflow.Visuals.Common"
              xmlns:b="clr-namespace:Nexaflow.Visuals.Common.Behaviors;assembly=Nexaflow.Visuals.Common"
              xmlns:icons="clr-namespace:Nexaflow.Visuals.Icons;assembly=Nexaflow.Visuals.Icons"
@@ -153,7 +153,7 @@
                                       HorizontalScrollBarVisibility="Auto"
                                       Background="{StaticResource SurfaceBrush}"
                                       Padding="6,4">
-                            <vc:ByteFieldView Bytes="{Binding Bytes}"
+                            <ctl:ByteFieldView Bytes="{Binding Bytes}"
                                               Selection="{Binding Selection, Mode=OneWay}"
                                               Highlight="{Binding Highlight, Mode=OneWay}"
                                               HoveredOffset="{Binding HoveredOffset, Mode=TwoWay}"

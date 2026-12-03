@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nexaflow.Features.UsbProbe.ViewModels"
              xmlns:v="clr-namespace:Nexaflow.Features.UsbProbe.Views"
-             xmlns:vc="clr-namespace:Nexaflow.Visuals.Common.Controls;assembly=Nexaflow.Visuals.Common"
+             xmlns:ctl="clr-namespace:Nexaflow.Features.UsbProbe.Controls"
              xmlns:conv="clr-namespace:Nexaflow.Visuals.Common.Converters;assembly=Nexaflow.Visuals.Common"
              xmlns:loc="clr-namespace:Nexaflow.Visuals.Common.Localization;assembly=Nexaflow.Visuals.Common"
              xmlns:b="clr-namespace:Nexaflow.Visuals.Common.Behaviors;assembly=Nexaflow.Visuals.Common"
@@ -208,12 +208,12 @@
                         <ItemsControl ItemsSource="{Binding Tiles}" Margin="2,8" AutomationProperties.AutomationId="UsbDevice_Tiles">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <vc:ColumnTilePanel MinColumnWidth="400" Spacing="10" />
+                                <ctl:ColumnTilePanel MinColumnWidth="400" Spacing="10" />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemContainerStyle>
                             <Style TargetType="ContentPresenter">
-                                <Setter Property="vc:ColumnTilePanel.IsWide" Value="{Binding IsWide, FallbackValue=True}" />
+                                <Setter Property="ctl:ColumnTilePanel.IsWide" Value="{Binding IsWide, FallbackValue=True}" />
                             </Style>
                         </ItemsControl.ItemContainerStyle>
                     </ItemsControl>

@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace Nexaflow.Visuals.Common.Controls;
+namespace Nexaflow.Visuals.Tables;
 
 public enum SortDirection { None, Asc, Desc }
 

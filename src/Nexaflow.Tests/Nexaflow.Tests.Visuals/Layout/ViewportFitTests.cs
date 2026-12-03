@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Common.Layout;
+using Nexaflow.Visuals.Viewport;
 
 namespace Nexaflow.Tests.Visuals.Layout;
 

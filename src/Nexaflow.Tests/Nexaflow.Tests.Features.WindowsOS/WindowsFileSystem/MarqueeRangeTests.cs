@@ -1,7 +1,7 @@
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Common.Behaviors;
+using Nexaflow.Features.WindowsFileSystem.Behaviors;
 
-namespace Nexaflow.Tests.Visuals.Behaviors;
+namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
 /// <summary>
 /// The arithmetic a rubber-band selection is made of. It is separated from the gesture precisely so

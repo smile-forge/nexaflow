@@ -1,7 +1,7 @@
 using System.Linq;
 using Nexaflow.Features.Images.Services;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Common.Layout;
+using Nexaflow.Visuals.Viewport;
 
 namespace Nexaflow.Tests.Features.Images;
 

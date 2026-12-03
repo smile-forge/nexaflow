@@ -1,6 +1,5 @@
 using System.Windows.Controls;
 using Nexaflow.Features.Common;
-using Nexaflow.Visuals.Common.Controls;
 using Nexaflow.Visuals.Common.Viewing;
 
 namespace Nexaflow.Features.AIChat.Views;

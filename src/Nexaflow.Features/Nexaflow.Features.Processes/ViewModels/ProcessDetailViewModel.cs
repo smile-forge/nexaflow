@@ -7,7 +7,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Processes.Models;
 using Nexaflow.Features.Processes.Services;
 using Nexaflow.Interaction;
-using Nexaflow.Visuals.Common.Converters;
+using Nexaflow.Features.Processes.Converters;
 using Nexaflow.Localization;
 
 namespace Nexaflow.Features.Processes.ViewModels;

@@ -2,7 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace Nexaflow.Visuals.Common.Controls;
+namespace Nexaflow.Features.AIChat.Views;
 
 /// <summary>
 /// A compact, read-only preview of a text-ish page for the AI conversation's context-preview panel: a one-line

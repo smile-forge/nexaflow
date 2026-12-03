@@ -26,6 +26,7 @@ using Nexaflow.Interaction;
 using Nexaflow.Visuals.Common.Dropping;
 using Nexaflow.Visuals.Common.Viewing;
 using Nexaflow.Features.WindowsFileSystem.Model;
+using Nexaflow.Features.WindowsFileSystem.Behaviors;
 
 namespace Nexaflow.Features.WindowsFileSystem.Views;
 

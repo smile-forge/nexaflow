@@ -1,9 +1,9 @@
 using System.Windows;
 using System.Windows.Controls;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Common.Controls;
+using Nexaflow.Features.UsbProbe.Controls;
 
-namespace Nexaflow.Tests.Visuals.Controls;
+namespace Nexaflow.Tests.Features.UsbProbe;
 
 /// <summary>
 /// The tile panel's promises: one column when narrow, more as it widens, each tile to the shortest column, and a wide
@@ -12,7 +12,7 @@ namespace Nexaflow.Tests.Visuals.Controls;
 /// </summary>
 [TestClass]
 [TestCategory("UI")]
-[CoversNode("vcommon-column-tile-panel")]
+[CoversNode("usbprobe-device")]
 public class ColumnTilePanelTests
 {
     static Border Tile(double height, bool wide = false)

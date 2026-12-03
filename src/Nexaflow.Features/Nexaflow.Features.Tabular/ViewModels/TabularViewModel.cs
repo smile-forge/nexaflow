@@ -16,7 +16,7 @@ using Nexaflow.Features.Tabular.Detection;
 using Nexaflow.Features.Tabular.Streaming;
 using Nexaflow.Features.Tabular.Templates;
 using Nexaflow.IO.Common;
-using Nexaflow.Visuals.Common.Controls;
+using Nexaflow.Visuals.Tables;
 using Nexaflow.Localization;
 
 namespace Nexaflow.Features.Tabular.ViewModels;

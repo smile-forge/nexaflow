@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nexaflow.Features.Tabular.Detection;
-using Nexaflow.Visuals.Common.Controls;
+using Nexaflow.Visuals.Tables;
 
 namespace Nexaflow.Features.Tabular.ViewModels;
 
