@@ -1,3 +1,4 @@
+using Nexaflow.IO.Documents.Pdf.Resources;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Logging;
 
@@ -54,6 +55,9 @@ public static class PdfOpening
         Password = string.Empty,
 
         FilterProvider = PdfFilterProvider.Instance,
+
+        // Colours an ICC profile describes go through Windows' colour engine, as every colour-managed reader draws them.
+        IccProfileService = IccColourEngine.Shared,
         Logger = QuietPdfLog.Instance,
     };
 

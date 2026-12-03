@@ -44,8 +44,11 @@ public interface IPdfResources
     /// <summary>The shading <paramref name="shading"/>, sampled — or null where it cannot be read.</summary>
     PdfSmooth? Shading(string shading);
 
-    /// <summary>What the function <paramref name="function"/> makes of each of 256 levels — a transfer — or null where it cannot be read.</summary>
-    byte[]? Transfer(string function);
+    /// <summary>
+    /// What the soft mask <paramref name="mask"/> — its dictionary as the document's text writes it — makes of each of 256 levels through
+    /// its transfer function, or null where it cannot be read.
+    /// </summary>
+    byte[]? Transfer(string mask);
 }
 
 /// <summary>A font as a page sets it: the codes its strings are read as, and the glyph each code draws.</summary>
@@ -89,7 +92,7 @@ public sealed record PdfGlyphShape(PdfContour? Outline, string Text, double Adva
 }
 
 /// <summary>A picture as the document's reader decoded it: its pixels, and whether they are a stencil that only says where to paint.</summary>
-/// <param name="pixels">The pixels; for a stencil, a byte each saying how much it lets through.</param>
+/// <param name="pixels">The pixels; for a stencil, their alpha says where it paints — opaque where the paint shows, clear where it does not — and their colour says nothing.</param>
 /// <param name="stencil">Whether the picture is a mask the colour being filled with shows through, rather than a picture of its own.</param>
 /// <param name="smooth">Whether it asks to be smoothed when drawn larger than its pixels.</param>
 public sealed class PdfRaster(LayoutPixels pixels, bool stencil, bool smooth)

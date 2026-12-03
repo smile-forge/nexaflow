@@ -731,7 +731,7 @@ internal sealed partial class PdfPainting
 
             var reads = _reach.Name(set.Dictionary, "S") == "Luminosity" ? LayoutMaskReads.Luminosity : LayoutMaskReads.Alpha;
             var transfer = PdfValues.Entry(set.Dictionary, "TR") is { } function && PdfValues.Name(_reach.Resolved(function)) != "Identity"
-                ? _resources?.Transfer(function.Print())
+                ? _resources?.Transfer(set.Dictionary.Print())
                 : null;
 
             made = new PdfMaskDrawn(reads, drawn, Backdrop(set.Dictionary, group), transfer);
