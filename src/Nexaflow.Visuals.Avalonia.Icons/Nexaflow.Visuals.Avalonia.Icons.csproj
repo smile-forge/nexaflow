@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Nexaflow.Visuals.Icons for Avalonia: the controls that draw an icon (IconGlyph, IconLabel, ResourceIcon), a file's or a
+    folder's shell icon (FileIcon) and a cloud file's sync state (CloudStatusIcon), and the shelf every face the app ships is
+    opened from (AvaloniaFonts). What an icon is, and how the shell's pictures are asked for and handed back, are the same
+    toolkit-free words the WPF controls speak (Nexaflow.Icons, IO.Common's shell caches); only the drawing is Avalonia's.
+  -->
+  <PropertyGroup>
+    <!-- Windows, as the WPF library is: the shell's pictures and a cloud file's sync state are Windows' to draw and tell
+         (IO.Common's shell caches), whichever toolkit shows them. -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Nexaflow.Icons\Nexaflow.Icons.csproj" />
+    <!-- The shell's pictures and a cloud file's sync state, asked of IO's caches (ShellFileIcons, ShellResourceIcons,
+         ShellCloudStatuses) by the controls that draw them: FileIcon, ResourceIcon, CloudStatusIcon. -->
+    <ProjectReference Include="..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- Str: what a cloud status mark's tooltip says, in the user's language - words Nexaflow.Icons ships. -->
+    <ProjectReference Include="..\Nexaflow.Localization\Nexaflow.Localization.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The faces are Nexaflow.Visuals.Icons' files, shipped here as Avalonia assets under Fonts/ (AvaloniaFonts) rather than
+         copied: a face is one file in the repository whichever toolkit draws it, so updating one is still swapping that file
+         (and, for Fluent, its name map in Nexaflow.Icons). Their licences travel with them as they do from the WPF library. -->
+    <AvaloniaResource Include="..\Nexaflow.Visuals.Icons\Fonts\*.ttf" Link="Fonts\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="..\Nexaflow.Visuals.Icons\Fonts\*.otf" Link="Fonts\%(Filename)%(Extension)" />
+    <None Include="..\Nexaflow.Visuals.Icons\Fonts\FluentSystemIcons-LICENSE" Link="Fonts\FluentSystemIcons-LICENSE" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Nexaflow.Visuals.Icons\Fonts\Bravura-OFL.txt" Link="Fonts\Bravura-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

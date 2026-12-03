@@ -8,7 +8,8 @@
     them out. It sits under anything headless that has to say which icon is which — the ribbon's saved layout, and a
     diagram's stages naming the icon a node is drawn with. The shell's icons are asked for and handed back in its words too
     (FileIconQuery, ShellIconPixels, ShellIconLookup, IAnswerThread), so neither the control asking nor the IO cache
-    drawing names the other's toolkit.
+    drawing names the other's toolkit. So are the words a cloud status mark's tooltip says (Localization/), which the WPF and
+    the Avalonia CloudStatusIcon both show.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
