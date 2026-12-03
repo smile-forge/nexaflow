@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
-using Nexaflow.IO.Documents.Pdf.Resources;
+
+using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Pdf;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Core;
 using UglyToad.PdfPig.Tokens;
@@ -18,6 +20,9 @@ public sealed class PdfHeldStreams
     private static readonly ConditionalWeakTable<PdfDocument, PdfHeldStreams> Held = new();
 
     private readonly PdfDocument _document;
+
+    /// <summary>Taken while the document is read: its scanner serves one thread at a time.</summary>
+    private readonly Lock _reading = new();
     private readonly ConcurrentDictionary<int, byte[]> _added = new();
     private int _last;
 
@@ -32,12 +37,11 @@ public sealed class PdfHeldStreams
     /// </summary>
     public byte[]? Original(long number, int generation)
     {
-        var resources = PdfDocumentResources.Of(_document);
-        lock (resources.Reading)
+        lock (_reading)
         {
             try
             {
-                return resources.Scanner.Get(new IndirectReference(number, generation))?.Data is StreamToken stream ? stream.Data.ToArray() : null;
+                return _document.Structure.TokenScanner.Get(new IndirectReference(number, generation))?.Data is StreamToken stream ? stream.Data.ToArray() : null;
             }
             catch (Exception failure) when (failure is not OutOfMemoryException)
             {
@@ -45,6 +49,16 @@ public sealed class PdfHeldStreams
             }
         }
     }
+
+    /// <summary>
+    /// The bytes <paramref name="holding"/> — what object <paramref name="number"/>, generation <paramref name="generation"/>, says it
+    /// is held as — names: <c>true</c>, the document's own stream of that number; a number, the stream added as it. Null where it names
+    /// none held.
+    /// </summary>
+    public byte[]? Bytes(ContentNode? holding, long number, int generation) =>
+        PdfValues.Boolean(holding) == true ? Original(number, generation)
+        : PdfValues.Number(holding) is { } key && key == Math.Floor(key) ? Added((int)key)
+        : null;
 
     /// <summary>Holds <paramref name="packed"/> — a stream's bytes, packed as the dictionary that will name it says — and returns the number it is held as.</summary>
     public int Add(byte[] packed)

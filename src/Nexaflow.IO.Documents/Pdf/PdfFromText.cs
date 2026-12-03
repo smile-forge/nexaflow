@@ -159,11 +159,8 @@ public static class PdfFromText
         byte[]? data = null;
         if (holding is not null)
         {
-            data = PdfValues.Boolean(holding) == true ? held.Original(written.Number, written.Generation)
-                   : PdfValues.Number(holding) is { } key ? held.Added((int)key)
-                   : null;
+            data = held.Bytes(holding, written.Number, written.Generation) ?? [];
             entries.Remove(HeldKey);
-            data ??= [];
         }
         else if (written.Stream is { } operations)
         {
@@ -217,7 +214,7 @@ public static class PdfFromText
     /// A stream's operators as bytes, a character to each: what the text holds between <c>stream</c> and <c>endstream</c>, less the
     /// line end the text set before <c>endstream</c>.
     /// </summary>
-    private static byte[] Operators(ContentNode operations)
+    internal static byte[] Operators(ContentNode operations)
     {
         var said = operations.Print();
         if (said.EndsWith("\r\n", StringComparison.Ordinal)) said = said[..^2];

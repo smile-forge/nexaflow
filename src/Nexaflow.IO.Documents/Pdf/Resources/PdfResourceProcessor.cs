@@ -16,9 +16,9 @@ namespace Nexaflow.IO.Documents.Pdf.Resources;
 /// stands and how far it moves the pen (<see cref="Measure"/>). PdfPig reads pictures and sets vertical text only as a processor
 /// does, so the questions are put as the operations that ask them; everything else a page could do is left undone, since no page
 /// is ever run through it.
-/// <para>Used only while the document's <see cref="PdfDocumentResources.Reading"/> is held, with the resources asked about loaded.</para>
+/// <para>Used only while the document's <see cref="PdfDocumentResources.ReadingLock"/> is held, with the resources asked about loaded.</para>
 /// </summary>
-internal sealed class PdfResourceProcessor : BaseStreamProcessor<PdfResourceHook.Unmade>
+internal sealed class PdfResourceProcessor : BaseStreamProcessor<object>
 {
     private static readonly NameToken Subtype = NameToken.Create("Subtype");
     private static readonly NameToken Image = NameToken.Create("Image");
@@ -26,10 +26,10 @@ internal sealed class PdfResourceProcessor : BaseStreamProcessor<PdfResourceHook
     private IPdfImage? _picture;
     private TransformationMatrix? _glyphAt;
 
-    public PdfResourceProcessor(PdfResourceHook hook)
-        : base(1, hook.ResourceStore, hook.PdfScanner, hook.PageContentParser, hook.FilterProvider,
+    public PdfResourceProcessor(PdfResourceReading reading)
+        : base(1, reading.ResourceStore, reading.Scanner, reading.PageContentParser, reading.FilterProvider,
                new CropBox(new PdfRectangle(0, 0, 1, 1)), UserSpaceUnit.Default, new PageRotationDegrees(0),
-               TransformationMatrix.Identity, null, hook.ParsingOptions, CancellationToken.None)
+               TransformationMatrix.Identity, null, reading.ParsingOptions, CancellationToken.None)
     {
     }
 
@@ -93,7 +93,7 @@ internal sealed class PdfResourceProcessor : BaseStreamProcessor<PdfResourceHook
         return taken;
     }
 
-    public override PdfResourceHook.Unmade Process(int pageNumberCurrent, IReadOnlyList<IGraphicsStateOperation> operations) =>
+    public override object Process(int pageNumberCurrent, IReadOnlyList<IGraphicsStateOperation> operations) =>
         throw new NotSupportedException("The processor answers one question at a time; it runs no page.");
 
     public override void RenderGlyph(IFont font, CurrentGraphicsState currentState, double fontSize, double pointSize, int code,

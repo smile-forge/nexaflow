@@ -49,10 +49,10 @@ internal sealed class PdfDocumentFont : IPdfFont
     private readonly ConcurrentDictionary<int, int> _codeLengths = new();
 
     /// <summary>
-    /// <paramref name="font"/>, the font <paramref name="written"/> names, its dictionary <paramref name="dictionary"/>; read while
-    /// <paramref name="document"/>'s reading is held.
+    /// <paramref name="font"/>, the font <paramref name="written"/> names, its dictionary <paramref name="dictionary"/>, the objects it
+    /// was read from <paramref name="scanner"/>; read while <paramref name="document"/>'s reading is held.
     /// </summary>
-    public PdfDocumentFont(PdfDocumentResources document, IFont font, IToken written, DictionaryToken? dictionary)
+    public PdfDocumentFont(PdfDocumentResources document, IFont font, IToken written, DictionaryToken? dictionary, IPdfTokenScanner scanner)
     {
         _document = document;
         _font = font;
@@ -67,8 +67,8 @@ internal sealed class PdfDocumentFont : IPdfFont
         Descent = font.GetDescent();
 
         _composite = dictionary is not null && dictionary.Data.TryGetValue(Subtype.Data, out var subtype) && Composite.Equals(subtype);
-        _procedures = font is IType3Font type3 && dictionary is not null ? Procedures(type3, dictionary, document.Scanner) : null;
-        _kind = PdfStandInKinds.Of(DescriptorFlags(dictionary, document.Scanner), named);
+        _procedures = font is IType3Font type3 && dictionary is not null ? Procedures(type3, dictionary, scanner) : null;
+        _kind = PdfStandInKinds.Of(DescriptorFlags(dictionary, scanner), named);
     }
 
     public string Name { get; }
@@ -121,7 +121,7 @@ internal sealed class PdfDocumentFont : IPdfFont
         string text;
         double advance;
         PdfContour? outline = null;
-        lock (_document.Reading)
+        lock (_document.ReadingLock)
         {
             try
             {

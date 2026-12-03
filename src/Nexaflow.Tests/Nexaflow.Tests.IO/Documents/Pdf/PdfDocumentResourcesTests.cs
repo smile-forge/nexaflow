@@ -26,7 +26,7 @@ public class PdfDocumentResourcesTests
     {
         using var document = Built("BT /F1 12 Tf (A) Tj ET", "/Font << /F1 5 0 R >>",
             "5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n");
-        var font = PdfDocumentResources.Of(document).Font("5 0 R");
+        var font = ReadAsText(document).Font("5 0 R");
 
         Assert.IsNotNull(font, "the font is read");
         Assert.AreEqual(1, font.Code("A"u8, out var code), "a simple font reads a byte a code");
@@ -48,6 +48,7 @@ public class PdfDocumentResourcesTests
         var height = int.Parse(Regex.Match(said, @"/Height (\d+)").Groups[1].Value);
 
         var resources = PdfDocumentResources.Of(document);
+        resources.Reading(PdfObjects.Of(ContentDocument.Of(text)));
         using var arrived = new ManualResetEventSlim();
         resources.Arrived += (_, _) => arrived.Set();
 
@@ -68,9 +69,9 @@ public class PdfDocumentResourcesTests
         if (!File.Exists(profilePath)) Assert.Inconclusive("Windows' sRGB profile is not installed.");
 
         var profile = Encoding.Latin1.GetString(File.ReadAllBytes(profilePath));
-        using var document = Built("", "",
+        using var document = Built("", "/ColorSpace << /P [/ICCBased 6 0 R] >>",
             $"6 0 obj\n<< /N 3 /Length {profile.Length} >>\nstream\n{profile}\nendstream\nendobj\n");
-        var resources = PdfDocumentResources.Of(document);
+        var resources = ReadAsText(document);
 
         var cyan = resources.Colour("/DeviceCMYK", [1, 0, 0, 0]);
         Assert.IsTrue(cyan.B > 150 && cyan.R < 100, $"cyan ink is blue-green on the screen, not {cyan}");
@@ -85,7 +86,7 @@ public class PdfDocumentResourcesTests
     public void AnAxialShading_IsSampledIntoStops()
     {
         using var document = Built("", "", "");
-        var smooth = PdfDocumentResources.Of(document).Shading(
+        var smooth = ReadAsText(document).Shading(
             "<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 100 0] "
             + "/Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [0 0 1] /N 1 >> /Extend [true false] >>");
 
@@ -102,14 +103,28 @@ public class PdfDocumentResourcesTests
     [TestMethod]
     public void ASoftMasksTransfer_IsWhatItsFunctionMakesOfEachLevel()
     {
-        using var document = Built("", "", "6 0 obj\n<< /Type /XObject /Subtype /Form /BBox [0 0 1 1] /Length 0 >>\nstream\n\nendstream\nendobj\n");
-        var levels = PdfDocumentResources.Of(document).Transfer(
+        using var document = Built("", "/XObject << /G 6 0 R >>", "6 0 obj\n<< /Type /XObject /Subtype /Form /BBox [0 0 1 1] /Length 0 >>\nstream\n\nendstream\nendobj\n");
+        var levels = ReadAsText(document).Transfer(
             "<< /Type /Mask /S /Luminosity /G 6 0 R /TR << /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >> >>");
 
         Assert.IsNotNull(levels, "the mask is read as a page's graphics state sets it");
         Assert.AreEqual(256, levels.Length);
         Assert.AreEqual(255, levels[0], "{1 exch sub}: black shows");
         Assert.AreEqual(0, levels[255], "and white hides");
+    }
+
+    [TestMethod]
+    public void AnObjectEditedInTheText_IsWhatTheResourcesReadFromThen()
+    {
+        using var document = Built("", "/ColorSpace << /CS0 6 0 R >>", "6 0 obj\n[/Indexed /DeviceRGB 0 <FF0000>]\nendobj\n");
+        var text = PdfAsText.Read(document, default).Text;
+        var resources = PdfDocumentResources.Of(document);
+        resources.Reading(PdfObjects.Of(ContentDocument.Of(text)));
+        Assert.AreEqual(LayoutColor.Of(255, 0, 0), resources.Colour("6 0 R", [0]), "the space as the document writes it");
+
+        resources.Reading(PdfObjects.Of(ContentDocument.Of(text.Replace("<FF0000>", "<0000FF>", StringComparison.Ordinal))));
+
+        Assert.AreEqual(LayoutColor.Of(0, 0, 255), resources.Colour("6 0 R", [0]), "and as its text says once that is edited");
     }
 
     [TestMethod]
@@ -127,6 +142,14 @@ public class PdfDocumentResourcesTests
     }
 
     // ── Documents ───────────────────────────────────────────────────────────
+
+    /// <summary>The resources of <paramref name="document"/>, reading it as its text says it.</summary>
+    private static PdfDocumentResources ReadAsText(PdfDocument document)
+    {
+        var resources = PdfDocumentResources.Of(document);
+        resources.Reading(PdfObjects.Of(ContentDocument.Of(PdfAsText.Read(document, default).Text)));
+        return resources;
+    }
 
     private static PdfDocument Opened(string sample)
     {

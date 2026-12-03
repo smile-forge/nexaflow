@@ -82,4 +82,16 @@ internal sealed class PdfDecodedPictures(long budget)
 
         Decoded?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>Lets go of every picture kept, and of what could not be decoded: what they were read from reads otherwise now.</summary>
+    public void Clear()
+    {
+        lock (_keeping)
+        {
+            _kept.Clear();
+            _recent.Clear();
+            _failed.Clear();
+            _bytes = 0;
+        }
+    }
 }

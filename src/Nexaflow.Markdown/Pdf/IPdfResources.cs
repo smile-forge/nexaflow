@@ -23,6 +23,12 @@ namespace Nexaflow.Markdown.Pdf;
 /// </summary>
 public interface IPdfResources
 {
+    /// <summary>
+    /// Reads the document as <paramref name="objects"/> — its text as it now stands — from now on: an object a question names is the
+    /// one written there. Said by whatever draws the text, before it asks anything of it.
+    /// </summary>
+    void Reading(PdfObjects objects);
+
     /// <summary>Raised when a picture asked for and answered null is ready: whatever was laid without it is to be laid again.</summary>
     event EventHandler? Arrived;
 

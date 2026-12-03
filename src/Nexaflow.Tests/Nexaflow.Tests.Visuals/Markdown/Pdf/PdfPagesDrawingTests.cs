@@ -183,6 +183,10 @@ public class PdfPagesDrawingTests
         public PdfSmooth? Shading(string shading) => null;
 
         public byte[]? Transfer(string function) => null;
+
+        public void Reading(PdfObjects objects)
+        {
+        }
     }
 
     private sealed class SquareFont : IPdfFont

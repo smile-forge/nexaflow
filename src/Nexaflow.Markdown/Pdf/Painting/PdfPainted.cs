@@ -24,6 +24,7 @@ public sealed class PdfPainted(IPdfResources? resources, PdfObjects? objects) : 
 
         // A reading that keeps nothing beside it is read whole, so the tree is all there is to find an object in.
         var known = objects ?? PdfObjects.Of(ContentDocument.Of(tree.Print()));
+        resources?.Reading(known);
 
         return tree.With([.. tree.Children.Select(section => Painted(section, known))]);
     }
