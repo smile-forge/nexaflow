@@ -1,0 +1,185 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows.Media;
+
+using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Layout;
+using Nexaflow.Markdown.Layout.Pdf;
+using Nexaflow.Markdown.Layout.Prose;
+using Nexaflow.Markdown.Pdf;
+using Nexaflow.Markdown.Pdf.Drawing;
+using Nexaflow.Tests.Fixtures;
+using Nexaflow.Visuals.Text.Painting;
+
+namespace Nexaflow.Tests.Visuals.Markdown.Pdf;
+
+/// <summary>
+/// A PDF on the shared layout tree: its pages one under another, each at its own size with room round it, drawing what its stage
+/// worked out — and its words, laid invisibly over its glyphs, standing for the characters of the strings that set them, so a page
+/// is searched, chosen and copied as what it draws.
+/// </summary>
+[TestClass]
+[CoversNode("pdf-document-ast")]
+public class PdfPagesDrawingTests
+{
+    private const string Shared =
+        "%NFPDF-1\n%%Shared\ntrailer\n<< /Root 1 0 R >>\n1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+        + "5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n";
+
+    private const string Fonts = "/Resources << /Font << /F1 5 0 R >> >>";
+
+    [TestMethod]
+    public void PagesStandOneUnderAnother_EachAtItsOwnSize_WithRoomRoundIt()
+    {
+        var source = Shared + Page(1, 10, "/MediaBox [0 0 300 200]", "") + Page(2, 20, "/MediaBox [0 0 300 100]", "");
+        var laid = Lay(source);
+        var pages = laid.Root.SelfAndDescendants().Where(static piece => piece.Kind == PdfPieceKinds.Page).ToList();
+        var (scale, margin) = (PdfPageMeasure.DipsPerPoint, PdfPageMeasure.Margin);
+
+        Assert.AreEqual(2, pages.Count);
+        Assert.AreEqual(margin, pages[0].Bounds.Y, 1e-6);
+        Assert.AreEqual((200 * scale) + (3 * margin), pages[1].Bounds.Y, 1e-6);
+        Assert.AreEqual(300 * scale, pages[1].Bounds.Width, 1e-6);
+        Assert.AreEqual((300 * scale) + (4 * margin), laid.Height, 1e-6);
+    }
+
+    [TestMethod]
+    public void HowTallAUnitIsIsSaidFromWhatWasRead_AsItIsLaid()
+    {
+        var source = Shared + Page(1, 10, "/MediaBox [0 0 300 200]", "") + Page(2, 20, "/MediaBox [0 0 300 100] /Rotate 90", "");
+
+        Assert.AreEqual(Lay(source).Height, PdfPageMeasure.UnitHeight(PdfParser.Parse(source), WpfStyles.Light, WpfMedium.OnThisThread, null), 1e-6);
+    }
+
+    [TestMethod]
+    public void APathIsFilledInItsColour()
+    {
+        var laid = Lay(Shared + Page(1, 10, "/MediaBox [0 0 300 200]", "0 0 1 rg 10 10 50 20 re f"));
+        var filled = laid.Root.SelfAndDescendants().SelectMany(static piece => piece.Marks.ToArray()).OfType<GeometryMark>().Single();
+
+        Assert.AreEqual(Color.FromRgb(0, 0, 255), ((SolidColorBrush)filled.Fill!.Brush()).Color);
+    }
+
+    [TestMethod]
+    public void TheWordsOverAPagesGlyphs_StandForTheCharactersThatSetThem()
+    {
+        var source = Shared + Page(1, 10, $"/MediaBox [0 0 300 200] {Fonts}", "BT /F1 14 Tf 20 150 Td (the peregrine) Tj ET");
+        var words = Lay(source).Root.SelfAndDescendants().Single(static piece => piece.Kind == LayoutPieces.Words);
+
+        Assert.AreEqual("the peregrine", words.Words!.Glyphs.Text);
+        Assert.IsTrue(words.Words.Maps, "every glyph draws the character that set it");
+        Assert.AreEqual(source.IndexOf("the peregrine", StringComparison.Ordinal), words.Part!.Start);
+        Assert.AreEqual("the peregrine".Length, words.Part.Length);
+    }
+
+    [TestMethod]
+    public void ASearchFindsTheWordsAPageDraws_WhereTheyWereWritten()
+    {
+        var source = Shared + Page(1, 10, $"/MediaBox [0 0 300 200] {Fonts}", "BT /F1 14 Tf 20 150 Td (the peregrine) Tj ET");
+        var found = MarkdownFind.Drawn(Read(source), "peregrine").Single();
+
+        Assert.AreEqual(source.IndexOf("peregrine", StringComparison.Ordinal), found.Start);
+        Assert.AreEqual("peregrine".Length, found.Length);
+    }
+
+    [TestMethod]
+    public void WordsSetApartReadWithASpace_AndALineSetBelowReadsAsALine()
+    {
+        var source = Shared + Page(1, 10, $"/MediaBox [0 0 300 200] {Fonts}",
+                                   "BT /F1 14 Tf 20 150 Td (one) Tj 40 0 Td (two) Tj -40 -30 Td (three) Tj ET");
+
+        Assert.AreEqual("one two\nthree", Read(source).Text);
+    }
+
+    [TestMethod]
+    public void WhatIsPickedOutIsCopiedAsTheWordsDrawn()
+    {
+        var source = Shared + Page(1, 10, $"/MediaBox [0 0 300 200] {Fonts}", "BT /F1 14 Tf 20 150 Td (one) Tj 40 0 Td (two) Tj ET");
+        var from = source.IndexOf("(one)", StringComparison.Ordinal);
+        var to = source.IndexOf("(two)", StringComparison.Ordinal) + 5;
+
+        Assert.AreEqual("one two", Read(source).Within(from, to - from));
+    }
+
+    [TestMethod]
+    public void ALinkGoesToThePageItNames()
+    {
+        var source = Shared
+                     + Page(1, 10, "/MediaBox [0 0 300 200] /Annots [12 0 R]", "")
+                     + "12 0 obj\n<< /Type /Annot /Subtype /Link /Rect [10 10 110 40] /Dest [20 0 R /XYZ 0 80 0] >>\nendobj\n"
+                     + Page(2, 20, "/MediaBox [0 0 300 200]", "");
+        var link = Lay(source).Root.SelfAndDescendants().Single(static piece => piece.Kind == PdfPieceKinds.Link);
+
+        Assert.AreEqual(new PdfPageLink(2, 80).Href, link.Acts!.Click!.Target);
+    }
+
+    [TestMethod]
+    public void TheLanguageIsReadAsWhatItDraws()
+    {
+        Assert.IsTrue(ContentLanguages.For(PdfParser.Language)!.Editing.ReadsAsDrawn);
+    }
+
+    // ── Writing and reading pages ───────────────────────────────────────────
+
+    /// <summary>Page <paramref name="number"/>: its dictionary numbered <paramref name="object"/>, its content the next.</summary>
+    private static string Page(int number, int @object, string entries, string content) =>
+        $"%%Page {number}\n{@object} 0 obj\n<< /Type /Page {entries} /Contents {@object + 1} 0 R >>\nendobj\n"
+        + $"{@object + 1} 0 obj\n<< /Length {content.Length} >>\nstream\n{content}\nendstream\nendobj\n";
+
+    private static Laid Lay(string source) =>
+        Laying.Lay(PdfParser.Language, source, 1000, WpfStyles.Light, inputs: new ContentInputs(PdfResources: new SquareResources()));
+
+    /// <summary>What the document reads as, read from what its stage worked out.</summary>
+    private static DrawnText Read(string source) =>
+        DrawnText.Of(new PdfPainted(new SquareResources(), PdfObjects.Of(ContentDocument.Of(source))).Run(PdfParser.Parse(source)));
+
+    /// <summary>Whoever read the document: every font a square glyph half an em wide, each byte a letter.</summary>
+    private sealed class SquareResources : IPdfResources
+    {
+        public event EventHandler? Arrived { add { } remove { } }
+
+        public IPdfFont? Font(string font) => new SquareFont();
+
+        public PdfRaster? Picture(string picture) => null;
+
+        public PdfRaster? Inline(string dictionary, string data, string? colourSpace) => null;
+
+        public LayoutColor Colour(string space, ReadOnlySpan<double> components) => LayoutColor.Of(0, 0, 0);
+
+        public PdfSmooth? Shading(string shading) => null;
+
+        public byte[]? Transfer(string function) => null;
+    }
+
+    private sealed class SquareFont : IPdfFont
+    {
+        public string Name => "Helvetica";
+
+        public bool Vertical => false;
+
+        public LayoutMatrix FontMatrix => new(0.001, 0, 0, 0.001, 0, 0);
+
+        public double Ascent => 0.8;
+
+        public double Descent => -0.2;
+
+        public int Code(ReadOnlySpan<byte> bytes, out int code)
+        {
+            code = bytes[0];
+            return 1;
+        }
+
+        public PdfGlyphShape Glyph(int code)
+        {
+            var square = new PdfContour.Writer();
+            square.Rectangle(0, 0, 0.5, 0.5);
+
+            return new PdfGlyphShape(square.Take(), ((char)code).ToString(), 0.5);
+        }
+
+        public string? Procedure(int code) => null;
+    }
+}

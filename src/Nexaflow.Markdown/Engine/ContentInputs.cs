@@ -24,10 +24,15 @@ namespace Nexaflow.Markdown.Engine;
 /// What a <c>{{…}}</c> written in a diagram is read against — the host's own object, asked by path. Null leaves a binding drawn as
 /// the characters it was written with, so a document nobody has bound to still reads.
 /// </param>
+/// <param name="PdfResources">
+/// What a PDF written as text leaves to whoever read it — its fonts, pictures, colours and shadings, which the text names but does not
+/// carry (<see cref="Pdf.IPdfResources"/>). Null where nobody did, and a page draws only what its text says.
+/// </param>
 public sealed record ContentInputs(
     Func<string, LayoutPicture?>? Pictures = null,
     Func<string, string, LinkLook?>? Links = null,
-    IDataContext? Data = null)
+    IDataContext? Data = null,
+    Pdf.IPdfResources? PdfResources = null)
 {
     /// <summary>A host with nothing to say.</summary>
     public static ContentInputs None { get; } = new();

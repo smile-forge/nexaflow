@@ -34,6 +34,7 @@ public static class ContentLanguages
     [
         Shipped.Mermaid,
         Shipped.Rtf,
+        Shipped.Pdf,
 
         Shipped.Nomnoml,
         Shipped.Packet,

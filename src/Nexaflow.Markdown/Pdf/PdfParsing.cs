@@ -12,7 +12,7 @@ internal sealed class PdfParsing(string source, int from = 0)
     private const int Deepest = 256;
 
     /// <summary>What opens a page's stretch, at the start of a line.</summary>
-    private const string PageMarker = "%%Page ";
+    internal const string PageMarker = "%%Page ";
 
     /// <summary>What opens the stretch the pages share, at the start of a line.</summary>
     private const string SharedMarker = "%%Shared";

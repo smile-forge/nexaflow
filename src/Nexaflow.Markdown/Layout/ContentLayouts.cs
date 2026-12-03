@@ -178,4 +178,7 @@ public static class ContentLayouts
 
     /// <summary>Content nothing could read, shown as it is written with why beneath it.</summary>
     public static Type Unread => typeof(UnreadBuilder);
+
+    /// <summary>A PDF: its pages, each as its stage worked out what it draws, one under another.</summary>
+    public static Type Pdf => typeof(Nexaflow.Markdown.Layout.Pdf.PdfPagesBuilder);
 }

@@ -94,6 +94,14 @@ public sealed class PdfContour
     public LayoutShape Shaped(ILayoutMedium medium, LayoutMatrix through, bool evenOdd)
     {
         var into = medium.Outline(evenOdd);
+        Into(into, through);
+
+        return into.Close();
+    }
+
+    /// <summary>Every figure of the contour, through <paramref name="through"/>, added to an outline being made — so many contours are one outline.</summary>
+    public void Into(ShapeBuilder into, LayoutMatrix through)
+    {
         var at = 0;
         var open = false;
         LayoutPoint start = default;
@@ -132,8 +140,6 @@ public sealed class PdfContour
 
             at += Arity(step);
         }
-
-        return into.Close();
 
         void Opened(int index)
         {

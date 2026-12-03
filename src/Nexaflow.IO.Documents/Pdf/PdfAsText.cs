@@ -45,6 +45,9 @@ public static class PdfAsText
     /// <summary>The keys a page takes from the page tree above it where it does not say them itself (ISO 32000-1, 7.7.3.4).</summary>
     private static readonly string[] Inherited = ["Resources", "MediaBox", "CropBox", "Rotate"];
 
+    /// <summary>What says how a page is shown: its boxes and its rotation.</summary>
+    private static readonly string[] Shown = ["MediaBox", "CropBox", "Rotate"];
+
     /// <summary><paramref name="document"/> written out as text — see <see cref="PdfAsText"/>.</summary>
     public static PdfTextDocument Read(PdfDocument document, CancellationToken ct)
     {
@@ -134,6 +137,10 @@ public static class PdfAsText
                 foreach (var key in Inherited)
                     if (!said.ContainsKey(key) && inherited.TryGetValue(key, out var value)) said[key] = value;
 
+                // How the page is shown is written as it is, never as a reference, so its size is read from its own stretch.
+                foreach (var key in Shown)
+                    if (said.TryGetValue(key, out var value) && Direct(value) is { } direct) said[key] = direct;
+
                 pages.Add(new PageObject(at, new DictionaryToken(said.ToDictionary(pair => NameToken.Create(pair.Key), pair => pair.Value))));
                 return;
             }
@@ -146,6 +153,13 @@ public static class PdfAsText
                 foreach (var kid in children.Data)
                     if (kid is IndirectReferenceToken { Data: var child }) Walk(child, passed, pages);
         }
+
+        /// <summary><paramref name="token"/> with any reference it is, or any its items are, followed to what it names.</summary>
+        private IToken? Direct(IToken token) => Resolved(token) switch
+        {
+            ArrayToken array => new ArrayToken([.. array.Data.Select(item => Resolved(item) ?? item)]),
+            var found => found,
+        };
 
         /// <summary>
         /// The catalog, among the shared, and everything it reaches but the page tree — which is not written: the pages are, in order,

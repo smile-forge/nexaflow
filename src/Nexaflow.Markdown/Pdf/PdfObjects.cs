@@ -5,24 +5,25 @@ namespace Nexaflow.Markdown.Pdf;
 
 /// <summary>
 /// Where each object of a PDF written as text stands, kept beside the reading's units (<see cref="IReadingSyntax"/>), so a page
-/// finds an object it names wherever it is written — among what the pages share, or on another page.
+/// finds an object it names wherever it is written — among what the pages share, or on another page — and a link finds the page
+/// an object is written on.
 ///
 /// <para>
 /// The text is looked through only when an object is first asked for, a line at a time: a line opening <c>N G obj</c> starts an
-/// object, a line saying <c>stream</c> is followed by operations until one opening <c>endstream</c>, which no line inside them is
-/// taken to open. An object is read, on its own, only when asked for, and kept.
+/// object, a line opening <c>%%Page</c> a page, and a line saying <c>stream</c> is followed by operations until one opening
+/// <c>endstream</c>, which no line inside them is taken to open. An object is read, on its own, only when asked for, and kept.
 /// </para>
 /// </summary>
 public sealed class PdfObjects : IReadingSyntax
 {
     private readonly IContentCharacters _characters;
-    private readonly Lazy<(Dictionary<long, int> At, int[] Starts)> _index;
+    private readonly Lazy<Index> _index;
     private readonly ConcurrentDictionary<long, ContentNode?> _read = new();
 
     private PdfObjects(IContentCharacters characters)
     {
         _characters = characters;
-        _index = new Lazy<(Dictionary<long, int>, int[])>(Indexed, LazyThreadSafetyMode.ExecutionAndPublication);
+        _index = new Lazy<Index>(Indexed, LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     /// <summary>The objects of the reading <paramref name="characters"/> hold.</summary>
@@ -37,17 +38,26 @@ public sealed class PdfObjects : IReadingSyntax
     /// </summary>
     public ContentNode? Object(long number) => _read.GetOrAdd(number, Read);
 
-    /// <summary>Where the document's own description stands (<c>trailer</c>), once looked through.</summary>
-    private int? _trailer;
+    /// <summary>The page, counted from one, the object numbered <paramref name="number"/> is written on — or null where it is written on none.</summary>
+    public int? PageNumber(long number)
+    {
+        var index = _index.Value;
+        if (!index.At.TryGetValue(number, out var start)) return null;
+
+        var before = Array.BinarySearch(index.Pages, start);
+        if (before < 0) before = ~before - 1;
+
+        return before >= 0 ? index.PageNumbers[before] : null;
+    }
 
     /// <summary>The document's catalog — the object its <c>trailer</c> names its root — or null where it names none.</summary>
     public ContentNode? Catalog()
     {
-        var (_, starts) = _index.Value;
-        if (_trailer is not { } at) return null;
+        var index = _index.Value;
+        if (index.Trailer is not { } at) return null;
 
-        var next = Array.FindIndex(starts, start => start > at);
-        var end = next >= 0 ? starts[next] : _characters.Length;
+        var next = Array.FindIndex(index.Starts, start => start > at);
+        var end = next >= 0 ? index.Starts[next] : _characters.Length;
 
         var trailer = PdfParser.Parse(_characters.Slice(at, end - at)).SelfAndDescendants().FirstOrDefault(static part => part.Kind == PdfKinds.Trailer);
         var root = PdfValues.Entry(trailer?.Children.FirstOrDefault(static part => part.Kind == PdfKinds.Dictionary), "Root");
@@ -57,20 +67,28 @@ public sealed class PdfObjects : IReadingSyntax
 
     private ContentNode? Read(long number)
     {
-        var (at, starts) = _index.Value;
-        if (!at.TryGetValue(number, out var start)) return null;
+        var index = _index.Value;
+        if (!index.At.TryGetValue(number, out var start)) return null;
 
-        var next = Array.BinarySearch(starts, start) + 1;
-        var end = next < starts.Length ? starts[next] : _characters.Length;
+        var next = Array.BinarySearch(index.Starts, start) + 1;
+        var end = next < index.Starts.Length ? index.Starts[next] : _characters.Length;
 
         return PdfParser.ObjectAt(_characters.Slice(start, end - start), 0);
     }
 
-    /// <summary>Every object's start, by number — the first written where a number is written twice — and every start in order.</summary>
-    private (Dictionary<long, int>, int[]) Indexed()
+    /// <summary>
+    /// What one look through the text found: every object's start by number — the first written where a number is written twice —
+    /// every start in order, where each page starts and its number, and where the trailer stands.
+    /// </summary>
+    private sealed record Index(Dictionary<long, int> At, int[] Starts, int[] Pages, int[] PageNumbers, int? Trailer);
+
+    private Index Indexed()
     {
         var at = new Dictionary<long, int>();
         var starts = new List<int>();
+        var pages = new List<int>();
+        var numbers = new List<int>();
+        int? trailer = null;
         var streaming = false;
         var length = _characters.Length;
 
@@ -93,7 +111,15 @@ public sealed class PdfObjects : IReadingSyntax
                 continue;
             }
 
-            if (head.StartsWith("trailer", StringComparison.Ordinal)) _trailer ??= start;
+            if (head.StartsWith("trailer", StringComparison.Ordinal)) trailer ??= start;
+
+            if (head.StartsWith(PdfParsing.PageMarker, StringComparison.Ordinal)
+                && int.TryParse(Line(head.AsSpan(PdfParsing.PageMarker.Length)), out var page))
+            {
+                pages.Add(start);
+                numbers.Add(page);
+                continue;
+            }
 
             if (Opens(head) is { } number)
             {
@@ -102,8 +128,11 @@ public sealed class PdfObjects : IReadingSyntax
             }
         }
 
-        return (at, [.. starts]);
+        return new Index(at, [.. starts], [.. pages], [.. numbers], trailer);
     }
+
+    /// <summary>What <paramref name="text"/> says before its line ends.</summary>
+    private static ReadOnlySpan<char> Line(ReadOnlySpan<char> text) => text.IndexOfAny('\r', '\n') is var end and >= 0 ? text[..end] : text;
 
     /// <summary>The number of the object <paramref name="head"/> opens — <c>N G obj</c> at its start — or null.</summary>
     private static long? Opens(string head)
