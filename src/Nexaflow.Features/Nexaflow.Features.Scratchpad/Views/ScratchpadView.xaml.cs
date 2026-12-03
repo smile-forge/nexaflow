@@ -4,7 +4,7 @@ using Nexaflow.Features.Scratchpad.Services;
 using Nexaflow.Features.Scratchpad.ViewModels;
 using Nexaflow.Interaction;
 using Nexaflow.Visuals.Common.Dropping;
-using Nexaflow.Visuals.Common.Layout;
+using Nexaflow.Visuals.Viewport;
 using Nexaflow.Localization;
 using Nexaflow.Visuals.Common.Viewing;
 using Nexaflow.Visuals.Text.Surface;

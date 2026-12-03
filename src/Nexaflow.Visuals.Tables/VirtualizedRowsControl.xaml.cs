@@ -9,7 +9,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 
-namespace Nexaflow.Visuals.Common.Controls;
+namespace Nexaflow.Visuals.Tables;
 
 /// <summary>
 /// Header strip + flat list of row visuals in a vertical StackPanel. Horizontal scroll is

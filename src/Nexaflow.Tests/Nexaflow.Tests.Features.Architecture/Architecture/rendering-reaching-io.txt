@@ -5,7 +5,8 @@
 
 
 # A file's shell icon, a picture in a file's resources and a cloud file's sync state, asked of IO's caches by the controls
-# that draw them (FileIcon, ResourceIcon, CloudStatusIcon).
+# that draw them (FileIcon, ResourceIcon, CloudStatusIcon) - in WPF and in their Avalonia twins.
+Nexaflow.Visuals.Avalonia.Icons -> Nexaflow.IO.Common
 Nexaflow.Visuals.Icons -> Nexaflow.IO.Common
 
 # A device store browsed, and its files opened, by the view that lists it.

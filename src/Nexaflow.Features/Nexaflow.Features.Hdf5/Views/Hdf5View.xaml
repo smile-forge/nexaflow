@@ -4,7 +4,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:Nexaflow.Features.Hdf5.ViewModels"
-             xmlns:vc="clr-namespace:Nexaflow.Visuals.Common.Controls;assembly=Nexaflow.Visuals.Common"
+             xmlns:tables="clr-namespace:Nexaflow.Visuals.Tables;assembly=Nexaflow.Visuals.Tables"
              xmlns:loc="clr-namespace:Nexaflow.Visuals.Common.Localization;assembly=Nexaflow.Visuals.Common"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance vm:Hdf5ViewModel}"
@@ -239,7 +239,7 @@
             </Border>
 
             <Grid Grid.Row="2">
-                <vc:VirtualizedRowsControl x:Name="TableGrid" AutomationProperties.AutomationId="Hdf5_Table"
+                <tables:VirtualizedRowsControl x:Name="TableGrid" AutomationProperties.AutomationId="Hdf5_Table"
                                            Columns="{Binding Table.Columns}"
                                            Rows="{Binding Table.Window}"
                                            TotalRowCount="{Binding Table.TotalRowCount, FallbackValue=0}"

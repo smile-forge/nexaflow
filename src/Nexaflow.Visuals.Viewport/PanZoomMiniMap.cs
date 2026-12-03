@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Nexaflow.Visuals.Common.Layout;
+namespace Nexaflow.Visuals.Viewport;
 
 /// <summary>The extent of everything laid out on a pan/zoom canvas, in canvas coordinates.</summary>
 public readonly record struct CanvasBounds(double MinX, double MinY, double MaxX, double MaxY)

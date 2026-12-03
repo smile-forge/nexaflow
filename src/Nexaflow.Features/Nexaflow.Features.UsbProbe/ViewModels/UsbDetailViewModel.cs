@@ -7,6 +7,7 @@ using Nexaflow.Visuals.Common.Behaviors;
 using Nexaflow.Visuals.Common.Controls;
 using Nexaflow.Localization;
 using Nexaflow.Interaction;
+using Nexaflow.Features.UsbProbe.Controls;
 
 namespace Nexaflow.Features.UsbProbe.ViewModels;
 

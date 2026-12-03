@@ -14,7 +14,7 @@ using Nexaflow.IO.Documents;
 using Nexaflow.Markdown.Binding;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Visuals.Common.Dropping;
-using Nexaflow.Visuals.Common.Layout;
+using Nexaflow.Visuals.Viewport;
 using Nexaflow.Visuals.Common.Viewing;
 
 using Nexaflow.Visuals.Text.Surface;

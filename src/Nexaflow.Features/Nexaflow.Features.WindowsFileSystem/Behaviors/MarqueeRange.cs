@@ -1,4 +1,4 @@
-namespace Nexaflow.Visuals.Common.Behaviors;
+namespace Nexaflow.Features.WindowsFileSystem.Behaviors;
 
 /// <summary>
 /// The arithmetic behind a rubber-band selection over a uniform-height, item-scrolling list:

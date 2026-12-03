@@ -47,7 +47,7 @@ and the non-destructive photo edit.
 |---|---|---|
 | Document | `ImageEditSession` over one file-backed photo; `ImageRecipe` is a fixed set of sections (`Editing/Recipe/ImageRecipe.cs`), version 4 | no stack of pictures |
 | Rendering | `RenderPipeline`: geometry → tone → markup, cached passes; restored picture `SrcOver`, cut-out `DstIn`, erased picture replaces the source | composition is hard-coded |
-| Selection | Cut out and Erase take SAM clicks, a box drawn as a SAM box prompt, or a phrase; Erase also brushes. `MarqueeSelect` in `Visuals.Common` selects ListBox rows only; `LassoGeometry` is a decorative locate loop | **no marquee, no lasso**, no pixel selection |
+| Selection | Cut out and Erase take SAM clicks, a box drawn as a SAM box prompt, or a phrase; Erase also brushes. `MarqueeSelect` in WindowsFileSystem selects the file list's rows only; `LassoGeometry` is a decorative locate loop | **no marquee, no lasso**, no pixel selection |
 | Markup | vector `MarkupElement`s, editable, always the last pass | no reorder, no place in a stack |
 | Codecs | `IImageDecoder` returns one `DecodedImage`; formats hard-coded in `ImageEditingServices` | no multi-layer format |
 | Zip packages | the VFS opens `.docx`, `.epub`, `.odt` and the rest through `ZipArchiveHandler`; every write — `CreateArchive`, `Replace`'s rebuild — compresses each entry at one archive-wide level | `.ora` not registered; a package whose `mimetype` must stay stored (OpenRaster, and EPUB and ODF today) has it deflated on any write |

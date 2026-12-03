@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Nexaflow.Visuals.Common.Controls;
+using Nexaflow.Visuals.Tables;
 
 namespace Nexaflow.Features.Tabular.ViewModels;
 

@@ -8,7 +8,7 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using Nexaflow.Localization;
 
-namespace Nexaflow.Visuals.Common.Layout;
+namespace Nexaflow.Visuals.Viewport;
 
 /// <summary>One box drawn on the overview minimap, in content coordinates.</summary>
 public readonly record struct MiniMapItem(double X, double Y, double Width, double Height, Brush? Fill = null);
@@ -99,7 +99,7 @@ public sealed class PanZoomSurface : UserControl
 
             // An explicit TextBlock, not a bare string: WPF's default tooltip wrapper inherits the
             // parent's TextAlignment, and this one sits in a right-aligned corner.
-            ToolTip = new TextBlock { Text = Str.Get("Common.PanZoom.OverviewTip"), TextAlignment = TextAlignment.Left },
+            ToolTip = new TextBlock { Text = Str.Get("Viewport.PanZoom.OverviewTip"), TextAlignment = TextAlignment.Left },
         };
         ApplyMiniMapCorner();
 
@@ -615,10 +615,10 @@ public sealed class PanZoomSurface : UserControl
         };
 
         bar.Children.Add(_zoomLabel);
-        bar.Children.Add(Chip("−",                             Str.Get("Common.PanZoom.ZoomOutTip"),    () => ZoomBy(1 / 1.25)));
-        bar.Children.Add(Chip("+",                             Str.Get("Common.PanZoom.ZoomInTip"),     () => ZoomBy(1.25)));
-        bar.Children.Add(Chip(Str.Get("Common.PanZoom.Fit"),   Str.Get("Common.PanZoom.FitTip"),        FitToContent));
-        bar.Children.Add(Chip("1:1",                           Str.Get("Common.PanZoom.ActualSizeTip"), ActualSize));
+        bar.Children.Add(Chip("−",                             Str.Get("Viewport.PanZoom.ZoomOutTip"),    () => ZoomBy(1 / 1.25)));
+        bar.Children.Add(Chip("+",                             Str.Get("Viewport.PanZoom.ZoomInTip"),     () => ZoomBy(1.25)));
+        bar.Children.Add(Chip(Str.Get("Viewport.PanZoom.Fit"),   Str.Get("Viewport.PanZoom.FitTip"),        FitToContent));
+        bar.Children.Add(Chip("1:1",                           Str.Get("Viewport.PanZoom.ActualSizeTip"), ActualSize));
         return bar;
     }
 

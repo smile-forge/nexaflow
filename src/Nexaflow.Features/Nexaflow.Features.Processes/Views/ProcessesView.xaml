@@ -388,7 +388,7 @@
                             <GridViewColumn.Header><vm:SortableHeader Label="{loc:Str Processes.Column.Private}" Key="PrivateBytes"/></GridViewColumn.Header>
                             <GridViewColumn.CellTemplate>
                                 <DataTemplate DataType="{x:Type vm:ProcessRowViewModel}">
-                                    <TextBlock Text="{Binding PrivateBytes, Converter={x:Static vcc:BytesToTextConverter.Instance}}"
+                                    <TextBlock Text="{Binding PrivateBytes, Converter={x:Static conv:BytesToTextConverter.Instance}}"
                                                Style="{StaticResource NumCell}"/>
                                 </DataTemplate>
                             </GridViewColumn.CellTemplate>
@@ -398,7 +398,7 @@
                             <GridViewColumn.Header><vm:SortableHeader Label="{loc:Str Processes.Column.Memory}" Key="WorkingSet"/></GridViewColumn.Header>
                             <GridViewColumn.CellTemplate>
                                 <DataTemplate DataType="{x:Type vm:ProcessRowViewModel}">
-                                    <TextBlock Text="{Binding WorkingSet, Converter={x:Static vcc:BytesToTextConverter.Instance}}"
+                                    <TextBlock Text="{Binding WorkingSet, Converter={x:Static conv:BytesToTextConverter.Instance}}"
                                                Style="{StaticResource NumCell}"/>
                                 </DataTemplate>
                             </GridViewColumn.CellTemplate>

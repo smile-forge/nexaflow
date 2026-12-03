@@ -26,12 +26,7 @@
 
   "Common.Zoom.LabelTip": "Cliquez pour régler le zoom (Ctrl+molette ; Ctrl+0 le réinitialise)",
 
-  "Common.PanZoom.OverviewTip": "Vue d'ensemble — faites glisser pour déplacer la vue",
-  "Common.PanZoom.ZoomOutTip": "Zoom arrière",
-  "Common.PanZoom.ZoomInTip": "Zoom avant",
-  "Common.PanZoom.Fit": "Ajuster",
-  "Common.PanZoom.FitTip": "Ajuster à toute la vue",
-  "Common.PanZoom.ActualSizeTip": "Afficher en taille réelle",
+
 
 
 

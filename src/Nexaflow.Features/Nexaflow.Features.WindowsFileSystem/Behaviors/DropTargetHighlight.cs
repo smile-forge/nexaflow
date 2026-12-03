@@ -2,7 +2,7 @@ using System.Windows;
 using System.Windows.Documents;
 using System.Windows.Media;
 
-namespace Nexaflow.Visuals.Common.Behaviors;
+namespace Nexaflow.Features.WindowsFileSystem.Behaviors;
 
 /// <summary>
 /// Washes the row a drag is currently over, so a drop says where it will land by pointing at it

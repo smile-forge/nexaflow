@@ -14,7 +14,7 @@ using Nexaflow.Features.Dicom.ViewModels;
 using Nexaflow.Interaction;
 using Nexaflow.Visuals.Common;
 using Nexaflow.Visuals.Common.Dropping;
-using Nexaflow.Visuals.Common.Layout;
+using Nexaflow.Visuals.Viewport;
 using Nexaflow.Visuals.Common.Viewing;
 
 namespace Nexaflow.Features.Dicom.Views;

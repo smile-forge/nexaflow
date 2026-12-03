@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 
-namespace Nexaflow.Visuals.Common.Layout;
+namespace Nexaflow.Visuals.Viewport;
 
 /// <summary>
 /// Fitting fixed-size content into a viewport, and zooming about a point.

@@ -27,12 +27,7 @@
 
   "Common.Zoom.LabelTip": "Click to set zoom (Ctrl+scroll, Ctrl+0 resets)",
 
-  "Common.PanZoom.OverviewTip": "Overview — drag to move the view",
-  "Common.PanZoom.ZoomOutTip": "Zoom out",
-  "Common.PanZoom.ZoomInTip": "Zoom in",
-  "Common.PanZoom.Fit": "Fit",
-  "Common.PanZoom.FitTip": "Fit the whole view",
-  "Common.PanZoom.ActualSizeTip": "Show at natural size",
+
 
 
 

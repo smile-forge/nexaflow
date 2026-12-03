@@ -3,9 +3,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Common.Behaviors;
+using Nexaflow.Features.WindowsFileSystem.Behaviors;
 
-namespace Nexaflow.Tests.Visuals.Behaviors;
+namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
 /// <summary>
 /// A list holding the reader's place keeps the row they have at the top at the top while rows come and go above it, and
@@ -13,7 +13,7 @@ namespace Nexaflow.Tests.Visuals.Behaviors;
 /// </summary>
 [TestClass]
 [TestCategory("UI")]
-[CoversNode("vcommon-reader-place")]
+[CoversNode("winfs-reader-place")]
 public class ReaderPlaceTests
 {
     private static readonly Size Viewport = new(200, 200);

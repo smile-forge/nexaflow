@@ -5,7 +5,7 @@
              xmlns:cv="clr-namespace:Nexaflow.Visuals.Common.Converters;assembly=Nexaflow.Visuals.Common"
              xmlns:local="clr-namespace:Nexaflow.Features.Scratchpad.Views"
              xmlns:vcc="clr-namespace:Nexaflow.Visuals.Common.Controls;assembly=Nexaflow.Visuals.Common"
-             xmlns:vcl="clr-namespace:Nexaflow.Visuals.Common.Layout;assembly=Nexaflow.Visuals.Common"
+             xmlns:vcl="clr-namespace:Nexaflow.Visuals.Viewport;assembly=Nexaflow.Visuals.Viewport"
              AutomationProperties.AutomationId="ScratchpadView"
              Background="{StaticResource BgBrush}"
              Focusable="True"

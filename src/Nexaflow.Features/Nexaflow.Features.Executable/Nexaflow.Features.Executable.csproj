@@ -16,6 +16,7 @@
     <!-- What this page's text is copied to the clipboard as, and pasted from it as (ContentClipboard). -->
     <ProjectReference Include="..\..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Viewport\Nexaflow.Visuals.Viewport.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Visuals.Text\Nexaflow.Visuals.Text.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Pe\Nexaflow.IO.Pe.csproj" />
     <!-- The VFS: a browser path may be a mount (OneDrive, ::id\…) or an archive entry, which the scanner resolves

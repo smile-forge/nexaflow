@@ -4,7 +4,8 @@
              xmlns:vm="clr-namespace:Nexaflow.Features.Images.ViewModels"
              xmlns:views="clr-namespace:Nexaflow.Features.Images.Views"
              xmlns:cv="clr-namespace:Nexaflow.Visuals.Common.Converters;assembly=Nexaflow.Visuals.Common"
-             xmlns:vcl="clr-namespace:Nexaflow.Visuals.Common.Layout;assembly=Nexaflow.Visuals.Common"
+             xmlns:conv="clr-namespace:Nexaflow.Features.Images.Converters"
+             xmlns:vcl="clr-namespace:Nexaflow.Visuals.Viewport;assembly=Nexaflow.Visuals.Viewport"
              xmlns:vcc="clr-namespace:Nexaflow.Visuals.Common.Controls;assembly=Nexaflow.Visuals.Common"
 
              xmlns:icons="clr-namespace:Nexaflow.Visuals.Icons;assembly=Nexaflow.Visuals.Icons"
@@ -676,7 +677,7 @@
                                 <Setter Property="Canvas.Left" Value="{Binding CollageX}"/>
                                 <Setter Property="Canvas.Top"  Value="{Binding CollageY}"/>
                                 <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
-                                <Setter Property="RenderTransform" Value="{Binding CollageRotation, Converter={x:Static cv:AngleToRotateTransformConverter.Instance}}"/>
+                                <Setter Property="RenderTransform" Value="{Binding CollageRotation, Converter={x:Static conv:AngleToRotateTransformConverter.Instance}}"/>
                             </Style>
                         </ItemsControl.ItemContainerStyle>
                         <ItemsControl.ItemTemplate>

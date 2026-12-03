@@ -1,8 +1,8 @@
 using System.Windows;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Common.Controls;
+using Nexaflow.Features.UsbProbe.Controls;
 
-namespace Nexaflow.Tests.Visuals.Controls;
+namespace Nexaflow.Tests.Features.UsbProbe;
 
 /// <summary>
 /// The hex view's two promises: a point maps back to the byte drawn there, in either column, and a highlight or
@@ -11,7 +11,7 @@ namespace Nexaflow.Tests.Visuals.Controls;
 /// </summary>
 [TestClass]
 [TestCategory("UI")]
-[CoversNode("vcommon-byte-field-view")]
+[CoversNode("usbprobe-ui")]
 public class ByteFieldViewTests
 {
     static ByteFieldView Laid(int bytes, double height)

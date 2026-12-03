@@ -3,7 +3,7 @@ using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media;
 
-namespace Nexaflow.Visuals.Common.Converters;
+namespace Nexaflow.Features.Images.Converters;
 
 /// <summary>
 /// An angle in degrees to a frozen <see cref="RotateTransform"/> of it, for an element's own rotation. A rotation written

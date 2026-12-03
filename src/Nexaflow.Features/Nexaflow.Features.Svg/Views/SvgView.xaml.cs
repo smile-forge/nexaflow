@@ -2,7 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Nexaflow.Features.Svg.ViewModels;
-using Nexaflow.Visuals.Common.Layout;
+using Nexaflow.Visuals.Viewport;
 using Nexaflow.Visuals.Common.Viewing;
 
 namespace Nexaflow.Features.Svg.Views;

@@ -65,7 +65,7 @@ usually a few lines and leaves the control thinner:
   `CameraPose → CameraPose`; `Model3DView`'s code-behind only reads the camera, applies, and writes it back. Every
   gesture and AI camera tool is assertable without a viewport.
 - **Pan/zoom canvases with an overview minimap** — cursor-anchored zoom, centring, and the canvas↔minimap
-  mapping and its inverse live in `Visuals.Common`'s `PanZoomMiniMap`, shared by `ImageView` and
+  mapping and its inverse live in `Visuals.Viewport`'s `PanZoomMiniMap`, shared by `ImageView` and
   `ScratchpadView`. "Zooming keeps the point under the cursor still", "the minimap only appears when something
   is off-screen" and "clicking the minimap centres the viewport there" are asserted once, for both.
 - **Resizing a rotated post-it** — the rule is that the corner you are *not* dragging stays put, which needs
@@ -74,7 +74,7 @@ usually a few lines and leaves the control thinner:
 - **Fitting content into a viewport** — the DICOM stage cannot lean on WPF's `Stretch`, because the
   measurement overlay is drawn in *screen* space (so strokes stay one width at any zoom) and the view
   therefore owns the matrix; the SVG canvas cannot either, because it re-tessellates rather than scaling a
-  bitmap. `Visuals.Common`'s `ViewportFit` holds fit, actual-size and cursor-anchored zoom for both. Its tests
+  bitmap. `Visuals.Viewport`'s `ViewportFit` holds fit, actual-size and cursor-anchored zoom for both. Its tests
   are about the edges: fit letterboxes rather than crops, 1:1 lets oversized content overflow rather than being
   clamped, and a viewport layout has not measured yet yields the identity instead of an infinite scale.
 - **What a typed line is** — two decisions, both pure. In the console Enter is always the shell's, so
@@ -200,7 +200,7 @@ All under `src/Nexaflow.Tests/`:
 | `Nexaflow.Tests.UIJourneys` | `net10.0-windows10.0.19041.0`, MSTest exe | **Every test that launches the app.** `Core\` for the shell, `Features\<Feature>\` for the rest | `Nexaflow.Tests.Fixtures` **and nothing else** — a journey knows the app as a running process, never as an assembly |
 | `Nexaflow.Tests.Sandbox` | `net10.0-windows` exe | Not a test project: [runs the journeys in Windows Sandbox](#running-journeys-in-windows-sandbox) and drives the app there | FlaUI + `Nexaflow.Tests.Fixtures` **and nothing else** — like the journeys, it knows the app as a running process |
 | `Nexaflow.Tests.Core` | `net10.0-windows10.0.19041.0`, MSTest exe | The shell **only** — the WPF app (`Nexaflow.Core`) and the session, assistant and composition root it adapts: config/workspaces, the feature catalog and DI, shell services, the agent loop, the `?` search route, theming | `Nexaflow.Core` (and through it `Nexaflow.Host`, `.Session`, `.Assistant`), `Nexaflow.Tests.Fixtures` |
-| `Nexaflow.Tests.Visuals` | `net10.0-windows`, MSTest exe | `Nexaflow.Visuals.*` — markdown/LaTeX/music rendering, the inline editor, the shared controls and layout, the WebView surface, and the editor-side highlighting | `Visuals.Common/.Text/.Web`, `Syntax`, `Search`, `IO.Common`, `Features.Common`, `Nexaflow.Tests.Fixtures` — **never Core** |
+| `Nexaflow.Tests.Visuals` | `net10.0-windows`, MSTest exe | `Nexaflow.Visuals.*` — markdown/LaTeX/music rendering, the inline editor, the shared controls and layout, the WebView surface, and the editor-side highlighting | `Visuals.Common/.Text/.Web/.Viewport`, `Syntax`, `Search`, `IO.Common`, `Features.Common`, `Nexaflow.Tests.Fixtures` — **never Core** |
 | `Nexaflow.Tests.Components` | `net10.0-windows`, MSTest exe | The shared component leaves that are neither IO nor UI: `Nexaflow.Syntax` (tree-sitter, structural edit), `Nexaflow.Search` (query syntax/terms), `Elevation.Contracts`, `Nexaflow.Interaction` (drag payloads, drop staging), `Nexaflow.Media` (codecs) | those + `IO.Common` + `Nexaflow.Tests.Fixtures` — **nothing else**, and no WPF |
 | `Nexaflow.Tests.Features` | `net10.0-windows10.0.19041.0`, MSTest exe | The shell-adjacent features: AI chat, console, network discovery, OneDrive, Product/Projects, scratchpad, This PC, web — plus the folder viewlets (Git, Dotnet) and the generic search plumbing | those feature projects + `.Common` + `Nexaflow.Tests.Fixtures` — **never Core** |
 | `Nexaflow.Tests.Features.Viewers` | same | Every viewer/editor/player — Audio…Video, plus the sample-file corpus. A feature registering no page is not a viewer: the Git and Dotnet viewlets live in `.Features` | the viewer feature projects + `.Common` + `Nexaflow.Tests.Fixtures` |

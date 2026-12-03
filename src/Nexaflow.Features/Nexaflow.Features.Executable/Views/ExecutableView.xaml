@@ -7,7 +7,7 @@
              xmlns:vc="clr-namespace:Nexaflow.Visuals.Common.Controls;assembly=Nexaflow.Visuals.Common"
              xmlns:vcv="clr-namespace:Nexaflow.Visuals.Common.Converters;assembly=Nexaflow.Visuals.Common"
              xmlns:md="clr-namespace:Nexaflow.Visuals.Text.Surface;assembly=Nexaflow.Visuals.Text"
-             xmlns:vcl="clr-namespace:Nexaflow.Visuals.Common.Layout;assembly=Nexaflow.Visuals.Common"
+             xmlns:vcl="clr-namespace:Nexaflow.Visuals.Viewport;assembly=Nexaflow.Visuals.Viewport"
              
              AutomationProperties.AutomationId="ExecutableView"
              Background="{StaticResource BgBrush}"
