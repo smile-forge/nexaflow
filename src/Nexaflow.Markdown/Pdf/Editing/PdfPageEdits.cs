@@ -17,7 +17,8 @@ public abstract record PdfPageMade
 
 /// <summary>
 /// The edits of a PDF's pages, said as changes to its text (<see cref="PdfParser"/>) — which pages it has and in what order — and
-/// with them, by the same change, whatever else of the document names its pages kept true: its page labels, its outline.
+/// with them, by the same change, whatever else of the document names its pages kept true: its page labels, its outline, the
+/// annotations and links on its pages, its form, its named destinations, its threads and its logical structure.
 /// <para>
 /// <strong>An edit is a change like any other.</strong> Whatever shows the text writes it as it writes any change, so it is undone
 /// with the rest, and every reader of the text — the pages drawn, the thumbnails, the file saved — reads the document it makes.
@@ -26,7 +27,11 @@ public abstract record PdfPageMade
 public static class PdfPageEdits
 {
     /// <summary>Each part of the document beyond its pages that names them, carried through every edit.</summary>
-    private static readonly IPdfCarrier[] Carriers = [new PdfLabelCarrier(), new PdfOutlineCarrier()];
+    private static readonly IPdfCarrier[] Carriers =
+    [
+        new PdfLabelCarrier(), new PdfOutlineCarrier(), new PdfAnnotationCarrier(), new PdfFormCarrier(), new PdfNameCarrier(),
+        new PdfThreadCarrier(), new PdfStructureCarrier(),
+    ];
 
     /// <summary>
     /// <paramref name="document"/> with the pages <paramref name="pages"/> says, in order, and everything that names them kept true — or

@@ -53,16 +53,33 @@ internal sealed class PdfLookup(PdfObjects objects)
         return [.. found.OrderBy(static pair => pair.Key)];
     }
 
-    /// <summary>Every key of a name tree (7.9.6) with its value, in the order they are written.</summary>
-    public List<(string Key, ContentNode Value)> NameTree(ContentNode? tree)
+    /// <summary>Every key of a name tree (7.9.6) — what it says, and as it is written — with its value, in the order they are written.</summary>
+    public List<(string Key, ContentNode Written, ContentNode Value)> NameTree(ContentNode? tree)
     {
-        var found = new List<(string Key, ContentNode Value)>();
+        var found = new List<(string Key, ContentNode Written, ContentNode Value)>();
         Walk(tree, "Names", 0, [], (key, value) =>
         {
-            if (Key(Resolved(key)) is { } name) found.Add((name, value));
+            if (Key(Resolved(key)) is { } name) found.Add((name, key, value));
         });
 
         return found;
+    }
+
+    /// <summary>The objects a tree's nodes below its root are: what goes with the tree where it is written again flat.</summary>
+    public HashSet<long> TreeNodes(ContentNode? tree)
+    {
+        var nodes = new HashSet<long>();
+        Gather(Resolved(tree), 0);
+        return nodes;
+
+        void Gather(ContentNode? node, int depth)
+        {
+            if (node is null || depth > Deepest) return;
+
+            foreach (var kid in PdfValues.Items(Resolved(PdfValues.Entry(node, "Kids"))))
+                if (PdfValues.Reference(kid) is { } number && nodes.Add(number))
+                    Gather(Resolved(kid), depth + 1);
+        }
     }
 
     /// <summary>What a string or a name says, as a key to look a destination up by: a string's bytes a character each, a name's text.</summary>
@@ -84,7 +101,7 @@ internal sealed class PdfLookup(PdfObjects objects)
         var named = new Dictionary<string, ContentNode>(StringComparer.Ordinal);
         var catalog = objects.Catalog();
 
-        foreach (var (key, value) in NameTree(Entry(Entry(catalog, "Names"), "Dests"))) named.TryAdd(key, value);
+        foreach (var (key, _, value) in NameTree(Entry(Entry(catalog, "Names"), "Dests"))) named.TryAdd(key, value);
         foreach (var (key, value) in PdfValues.Entries(Entry(catalog, "Dests"))) named.TryAdd(key, value);
 
         return _destinations = named;
