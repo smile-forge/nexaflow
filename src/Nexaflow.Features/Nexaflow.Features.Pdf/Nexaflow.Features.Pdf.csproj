@@ -29,6 +29,8 @@
          through Reading/PdfDctFilter, PdfJbig2Filter and PdfJpxFilter. Without them TryGetPng declines those images
          and "extract images" quietly skips most of a scanned document. -->
     <ProjectReference Include="..\..\Nexaflow.Media\Nexaflow.Media.csproj" />
+    <!-- How a PDF is opened: the image filters PdfPig is handed (PdfFilterProvider). -->
+    <ProjectReference Include="..\..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
 
 <!-- Pages are laid as the shared layout tree every document is drawn from and shown by its paged host; scanned

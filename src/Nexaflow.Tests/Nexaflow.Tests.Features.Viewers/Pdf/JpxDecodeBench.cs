@@ -9,6 +9,7 @@ using Nexaflow.Features.Pdf.Reading;
 using Nexaflow.Media.Jpeg2000;
 using UglyToad.PdfPig.Filters;
 using static Nexaflow.Tests.Features.Pdf.DecodeTiming;
+using Nexaflow.IO.Documents.Pdf;
 
 namespace Nexaflow.Tests.Features.Pdf;
 

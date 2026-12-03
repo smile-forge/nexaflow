@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Nexaflow.Features.Pdf.Reading;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.IO.Documents.Pdf;
 
 namespace Nexaflow.Tests.Features.Pdf;
 

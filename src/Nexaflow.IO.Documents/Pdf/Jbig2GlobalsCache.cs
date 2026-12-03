@@ -4,7 +4,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using Nexaflow.Media.Jbig2;
 
-namespace Nexaflow.Features.Pdf.Reading;
+namespace Nexaflow.IO.Documents.Pdf;
 
 /// <summary>
 /// The <c>JBIG2Globals</c> streams lately decoded with, keyed by their bytes. A scanned document's pages share one —
@@ -12,7 +12,7 @@ namespace Nexaflow.Features.Pdf.Reading;
 /// this every page would decode the whole dictionary again. Held to a few streams and to the memory their decoded
 /// dictionaries take, the least lately used let go first; any number of pages may decode with one at a time.
 /// </summary>
-internal sealed class Jbig2GlobalsCache
+public sealed class Jbig2GlobalsCache
 {
     /// <summary>The most memory the dictionaries kept may take between them, in bytes.</summary>
     internal const long MemoryLimit = 64L * 1024 * 1024;

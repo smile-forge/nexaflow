@@ -4,6 +4,7 @@ using System.Threading;
 using Nexaflow.Features.Pdf.Document;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
+using Nexaflow.IO.Documents.Pdf;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Logging;
 

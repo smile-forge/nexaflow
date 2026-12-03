@@ -3,14 +3,14 @@ using Nexaflow.Media.Jpeg;
 using UglyToad.PdfPig.Filters;
 using UglyToad.PdfPig.Tokens;
 
-namespace Nexaflow.Features.Pdf.Reading;
+namespace Nexaflow.IO.Documents.Pdf;
 
 /// <summary>
 /// <c>DCTDecode</c>: a JPEG image decoded by <see cref="JpegDecoder"/> into the samples PdfPig reads an image's data
 /// as — a byte a sample, interleaved, every row whole: grey, RGB or CMYK as the JPEG's components are, CMYK as the file
 /// codes it (Adobe-inverted when it is), for the image's colour space and decode array to interpret.
 /// </summary>
-internal sealed class PdfDctFilter : IFilter
+public sealed class PdfDctFilter : IFilter
 {
     private static readonly NameToken ColorTransform = NameToken.Create("ColorTransform");
 

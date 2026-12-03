@@ -5,7 +5,7 @@ using System.Linq;
 using Nexaflow.Media.Jpeg2000;
 using UglyToad.PdfPig.Tokens;
 
-namespace Nexaflow.Features.Pdf.Reading;
+namespace Nexaflow.IO.Documents.Pdf;
 
 /// <summary>
 /// A <c>JPXDecode</c> image's samples: its colour, packed as a PDF image's data is, and apart from it the opacity the
@@ -18,7 +18,7 @@ namespace Nexaflow.Features.Pdf.Reading;
 /// row by row; null where the data's opacity is not the image's soft mask, or the data has none.</param>
 /// <param name="Width">The decoded image's width, in samples.</param>
 /// <param name="Height">The decoded image's height, in samples.</param>
-internal readonly record struct PdfJpxSamples(Memory<byte> Colour, byte[]? Opacity, int Width, int Height)
+public readonly record struct PdfJpxSamples(Memory<byte> Colour, byte[]? Opacity, int Width, int Height)
 {
     private static readonly NameToken SMaskInData = NameToken.Create("SMaskInData");
 

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Nexaflow.Features.Pdf.Reading;
+using Nexaflow.IO.Documents.Pdf;
 using UglyToad.PdfPig.Content;
 using UglyToad.PdfPig.Graphics.Colors;
 using UglyToad.PdfPig.Images;

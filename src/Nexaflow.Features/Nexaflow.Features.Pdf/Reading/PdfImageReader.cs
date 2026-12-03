@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using Nexaflow.IO.Common;
+using Nexaflow.IO.Documents.Pdf;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Content;
 

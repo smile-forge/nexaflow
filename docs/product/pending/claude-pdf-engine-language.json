@@ -1,0 +1,33 @@
+{
+  "branch": "claude/pdf-engine-language",
+  "nodes": {
+    "pdf-image-filters": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Documents/Pdf/PdfFilterProvider.cs",
+          "class": "PdfFilterProvider"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Documents/Pdf/PdfJpxFilter.cs",
+          "class": "PdfJpxFilter"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Jpeg2000/Jpeg2000Decoder.cs",
+          "class": "Jpeg2000Decoder"
+        },
+        {
+          "type": "node",
+          "target": "media-jpeg2000"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 1,
+  "touched_nodes": [
+    "pdf-image-filters"
+  ]
+}

@@ -4,7 +4,7 @@ using UglyToad.PdfPig.Filters;
 
 using UglyToad.PdfPig.Tokens;
 
-namespace Nexaflow.Features.Pdf.Reading;
+namespace Nexaflow.IO.Documents.Pdf;
 
 /// <summary>
 /// The default filter table with its three unimplemented image codecs filled in. PdfPig ships
@@ -17,7 +17,7 @@ namespace Nexaflow.Features.Pdf.Reading;
 /// a future PdfPig keeps working here instead of silently disappearing from a copied table.
 /// </para>
 /// </summary>
-internal sealed class PdfFilterProvider : IFilterProvider
+public sealed class PdfFilterProvider : IFilterProvider
 {
     public static PdfFilterProvider Instance { get; } = new();
 

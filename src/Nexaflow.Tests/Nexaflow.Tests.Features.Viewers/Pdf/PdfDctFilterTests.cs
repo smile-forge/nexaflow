@@ -1,4 +1,5 @@
 using Nexaflow.Features.Pdf.Reading;
+using Nexaflow.IO.Documents.Pdf;
 using Nexaflow.Media.Jpeg;
 using Nexaflow.Tests.Fixtures;
 using UglyToad.PdfPig.Tokens;

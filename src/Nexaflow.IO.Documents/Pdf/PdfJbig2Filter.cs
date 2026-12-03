@@ -4,7 +4,7 @@ using UglyToad.PdfPig;
 using UglyToad.PdfPig.Filters;
 using UglyToad.PdfPig.Tokens;
 
-namespace Nexaflow.Features.Pdf.Reading;
+namespace Nexaflow.IO.Documents.Pdf;
 
 /// <summary>
 /// <c>JBIG2Decode</c>: a JBIG2 stream decoded by <see cref="Jbig2Decoder"/>, with the segments of the
@@ -13,7 +13,7 @@ namespace Nexaflow.Features.Pdf.Reading;
 /// 7.4.7). The page is laid out at the width and height the image dictionary gives, cropped where the JBIG2 page is
 /// larger and white where it is smaller, as PDFium lays it out.
 /// </summary>
-internal sealed class PdfJbig2Filter : IFilter
+public sealed class PdfJbig2Filter : IFilter
 {
     private readonly Jbig2GlobalsCache _globals = new();
 
