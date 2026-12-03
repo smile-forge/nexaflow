@@ -1,0 +1,114 @@
+using System.Collections.Concurrent;
+using Nexaflow.Markdown.Ast;
+
+namespace Nexaflow.Markdown.Pdf;
+
+/// <summary>
+/// Where each object of a PDF written as text stands, kept beside the reading's units (<see cref="IReadingSyntax"/>), so a page
+/// finds an object it names wherever it is written — among what the pages share, or on another page.
+///
+/// <para>
+/// The text is looked through only when an object is first asked for, a line at a time: a line opening <c>N G obj</c> starts an
+/// object, a line saying <c>stream</c> is followed by operations until one opening <c>endstream</c>, which no line inside them is
+/// taken to open. An object is read, on its own, only when asked for, and kept.
+/// </para>
+/// </summary>
+public sealed class PdfObjects : IReadingSyntax
+{
+    private readonly IContentCharacters _characters;
+    private readonly Lazy<(Dictionary<long, int> At, int[] Starts)> _index;
+    private readonly ConcurrentDictionary<long, ContentNode?> _read = new();
+
+    private PdfObjects(IContentCharacters characters)
+    {
+        _characters = characters;
+        _index = new Lazy<(Dictionary<long, int>, int[])>(Indexed, LazyThreadSafetyMode.ExecutionAndPublication);
+    }
+
+    /// <summary>The objects of the reading <paramref name="characters"/> hold.</summary>
+    public static PdfObjects Of(IContentCharacters characters) => new(characters);
+
+    /// <summary>The objects once the reading's characters from <paramref name="from"/> to <paramref name="to"/> were written over.</summary>
+    public IReadingSyntax Edited(int from, int to, int by, IContentCharacters edited) => new PdfObjects(edited);
+
+    /// <summary>
+    /// The object numbered <paramref name="number"/>, read on its own — its pieces placed from the start of the object, since it is
+    /// no part of whatever asked for it — or null where no object has that number.
+    /// </summary>
+    public ContentNode? Object(long number) => _read.GetOrAdd(number, Read);
+
+    private ContentNode? Read(long number)
+    {
+        var (at, starts) = _index.Value;
+        if (!at.TryGetValue(number, out var start)) return null;
+
+        var next = Array.BinarySearch(starts, start) + 1;
+        var end = next < starts.Length ? starts[next] : _characters.Length;
+
+        return PdfParser.ObjectAt(_characters.Slice(start, end - start), 0);
+    }
+
+    /// <summary>Every object's start, by number — the first written where a number is written twice — and every start in order.</summary>
+    private (Dictionary<long, int>, int[]) Indexed()
+    {
+        var at = new Dictionary<long, int>();
+        var starts = new List<int>();
+        var streaming = false;
+        var length = _characters.Length;
+
+        for (var line = 0; ; line++)
+        {
+            var start = _characters.OffsetOf(line);
+            if (start < 0 || start >= length || (line > 0 && start == 0)) break;
+
+            var head = _characters.Slice(start, Math.Min(32, length - start));
+
+            if (streaming)
+            {
+                if (head.StartsWith("endstream", StringComparison.Ordinal)) streaming = false;
+                continue;
+            }
+
+            if (head.StartsWith("stream", StringComparison.Ordinal) && (head.Length == 6 || head[6] is '\r' or '\n'))
+            {
+                streaming = true;
+                continue;
+            }
+
+            if (Opens(head) is { } number)
+            {
+                at.TryAdd(number, start);
+                starts.Add(start);
+            }
+        }
+
+        return (at, [.. starts]);
+    }
+
+    /// <summary>The number of the object <paramref name="head"/> opens — <c>N G obj</c> at its start — or null.</summary>
+    private static long? Opens(string head)
+    {
+        var at = 0;
+        var number = Digits(head, ref at);
+        if (number is null || !Space(head, ref at) || Digits(head, ref at) is null || !Space(head, ref at)) return null;
+        if (string.CompareOrdinal(head, at, "obj", 0, 3) != 0) return null;
+
+        return at + 3 >= head.Length || head[at + 3] is ' ' or '\r' or '\n' or '\t' or '<' or '[' or '(' or '/' ? number : null;
+
+        static long? Digits(string head, ref int at)
+        {
+            var start = at;
+            while (at < head.Length && char.IsAsciiDigit(head[at])) at++;
+
+            return at > start && long.TryParse(head.AsSpan(start, at - start), out var value) ? value : null;
+        }
+
+        static bool Space(string head, ref int at)
+        {
+            var start = at;
+            while (at < head.Length && head[at] is ' ' or '\t') at++;
+
+            return at > start;
+        }
+    }
+}

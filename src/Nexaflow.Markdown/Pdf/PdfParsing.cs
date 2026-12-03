@@ -17,6 +17,7 @@ internal sealed class PdfParsing(string source, int from = 0)
     /// <summary>What opens the stretch the pages share, at the start of a line.</summary>
     private const string SharedMarker = "%%Shared";
 
+    private readonly int _from = from;
     private int _at = from;
     private int _depth;
 
@@ -41,7 +42,7 @@ internal sealed class PdfParsing(string source, int from = 0)
         return ContentParse.Of(Rooted(sections));
     }
 
-    private BlockNode Rooted(List<ContentNode> sections) => new(PdfParser.Language, sections, offset: source.Length > from ? from : null);
+    private BlockNode Rooted(List<ContentNode> sections) => new(PdfParser.Language, sections, offset: source.Length > _from ? _from : null);
 
     // ── Sections and objects ────────────────────────────────────────────────
 
