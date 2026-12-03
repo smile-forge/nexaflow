@@ -1,0 +1,200 @@
+<!--
+    The templates of Avalonia.Common's own templated controls. A library's themes are not found on their own in Avalonia: an
+    app merges this dictionary into its resources —
+    <ResourceInclude Source="avares://Nexaflow.Visuals.Avalonia.Common/Themes/Generic.axaml"/> — and every control here is
+    keyed by its type, so it is the control's theme wherever it is used.
+
+    Theme brushes resolve with DynamicResource: the app's theme is merged beside this, and a live theme switch retints them.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:Nexaflow.Visuals.Avalonia.Common.Controls">
+
+    <!-- ThemedRegion: scene (bottom) → backdrop veil (middle) → content (top).
+         Stretch content by default so wrapping a region never alters its layout. -->
+    <ControlTheme x:Key="{x:Type c:ThemedRegion}" TargetType="c:ThemedRegion">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment"   Value="Stretch"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid ClipToBounds="True">
+                    <ContentPresenter Name="PART_Scene"
+                                      Focusable="False"
+                                      IsHitTestVisible="False"
+                                      HorizontalContentAlignment="Stretch"
+                                      VerticalContentAlignment="Stretch"/>
+                    <Border Name="PART_Backdrop"/>
+                    <ContentPresenter Name="PART_ContentPresenter"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- VerticalTabItem: a full-width rail row with a selection accent bar on its leading edge. -->
+    <ControlTheme x:Key="{x:Type c:VerticalTabItem}" TargetType="c:VerticalTabItem">
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        <Setter Property="FontSize"   Value="13"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="bd" Background="Transparent" CornerRadius="6" Margin="0,2">
+                    <Grid ColumnDefinitions="3,*">
+                        <Border Name="bar" Grid.Column="0" Background="Transparent" CornerRadius="2" Margin="0,5"/>
+                        <ContentPresenter Name="PART_ContentPresenter" Grid.Column="1"
+                                          Content="{TemplateBinding Header}"
+                                          ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                          VerticalAlignment="Center" Margin="12,9"/>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Style Selector="^ /template/ Border#bd">
+                <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            </Style>
+        </Style>
+        <Style Selector="^:selected">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Style Selector="^ /template/ Border#bd">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            </Style>
+            <Style Selector="^ /template/ Border#bar">
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Opacity" Value="0.45"/>
+        </Style>
+    </ControlTheme>
+
+    <!-- VerticalTabControl: left nav rail + bordered content surface. The rail's width is RailWidth, set on PART_Layout's
+         first column by the control: a column definition is not an element a template binds. -->
+    <ControlTheme x:Key="{x:Type c:VerticalTabControl}" TargetType="c:VerticalTabControl">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment"   Value="Stretch"/>
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate>
+                <StackPanel/>
+            </ItemsPanelTemplate>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid Name="PART_Layout" ColumnDefinitions="150,*">
+                    <ItemsPresenter Name="PART_ItemsPresenter" Grid.Column="0"
+                                    ItemsPanel="{TemplateBinding ItemsPanel}"
+                                    VerticalAlignment="Top" Margin="0,0,12,0"/>
+                    <Border Grid.Column="1" Background="{DynamicResource SurfaceBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                            CornerRadius="6" ClipToBounds="True">
+                        <ContentPresenter Name="PART_SelectedContentHost"
+                                          Content="{TemplateBinding SelectedContent}"
+                                          ContentTemplate="{TemplateBinding SelectedContentTemplate}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Border>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- ModalCard: the shared chrome of a tab-modal form — a scrim that swallows clicks and a centred card.
+         Only the chrome lives here; the form's content, bindings and AutomationIds stay the feature's. A
+         yes/no question is not a form: it goes through IShellServices. Tab cycles inside the card so a
+         keyboard user can't wander into the page it covers. Closed, it is not visible, so it takes no layout
+         and blocks nothing behind it. -->
+    <ControlTheme x:Key="{x:Type c:ModalCard}" TargetType="c:ModalCard">
+        <Setter Property="Padding" Value="20"/>
+        <!-- The card's own surface; a form designed on another (Surface2) sets Background. The scrim is
+             always the theme's ScrimBrush. -->
+        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="KeyboardNavigation.TabNavigation" Value="Cycle"/>
+        <Setter Property="IsVisible" Value="False"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{DynamicResource ScrimBrush}">
+                    <Border Name="PART_Card"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8"
+                            Padding="{TemplateBinding Padding}"
+                            Width="{TemplateBinding CardWidth}" MinWidth="{TemplateBinding CardMinWidth}"
+                            MaxWidth="{TemplateBinding CardMaxWidth}" MaxHeight="{TemplateBinding CardMaxHeight}"
+                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <DockPanel>
+                            <ContentPresenter Name="PART_HeaderPresenter" DockPanel.Dock="Top"
+                                              Content="{TemplateBinding Header}"
+                                              ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                              IsVisible="{TemplateBinding Header, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                              Margin="0,0,0,10" FontSize="14" FontWeight="SemiBold"
+                                              Foreground="{DynamicResource TextBrush}"/>
+                            <ContentPresenter Name="PART_ContentPresenter"
+                                              Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"/>
+                        </DockPanel>
+                    </Border>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:open">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="^:accent /template/ Border#PART_Card">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style Selector="^:danger /template/ Border#PART_Card">
+            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+        </Style>
+    </ControlTheme>
+
+    <!-- RangeSlider: a rail, the band between its ends in the accent at a low alpha, and an accent bar at each end. The rail is
+         the control's Background and the accent its Foreground, so a host lays something of its own under a transparent rail.
+         The ends and the band are as tall as the rail; the control sets that as it lays them. -->
+    <ControlTheme x:Key="{x:Type c:RangeSlider}" TargetType="c:RangeSlider">
+        <Setter Property="Height"     Value="22"/>
+        <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid Name="PART_Rail" Background="Transparent">
+                    <Border Height="{TemplateBinding RailHeight}" CornerRadius="2" VerticalAlignment="Center"
+                            Background="{TemplateBinding Background}"/>
+                    <Canvas>
+                        <Thumb Name="PART_Span" Cursor="SizeAll" Focusable="False">
+                            <Thumb.Template>
+                                <ControlTemplate>
+                                    <Grid>
+                                        <Border CornerRadius="3" Background="{TemplateBinding Foreground}" Opacity="0.28"/>
+                                        <Border CornerRadius="3" BorderThickness="1" BorderBrush="{TemplateBinding Foreground}"/>
+                                    </Grid>
+                                </ControlTemplate>
+                            </Thumb.Template>
+                        </Thumb>
+                        <c:RangeThumb Name="PART_Lower" Width="8" Cursor="SizeWestEast">
+                            <c:RangeThumb.Template>
+                                <ControlTemplate>
+                                    <Border CornerRadius="3" Background="{TemplateBinding Foreground}"
+                                            BorderBrush="{DynamicResource OnAccentBrush}" BorderThickness="1"/>
+                                </ControlTemplate>
+                            </c:RangeThumb.Template>
+                        </c:RangeThumb>
+                        <c:RangeThumb Name="PART_Upper" Width="8" Cursor="SizeWestEast">
+                            <c:RangeThumb.Template>
+                                <ControlTemplate>
+                                    <Border CornerRadius="3" Background="{TemplateBinding Foreground}"
+                                            BorderBrush="{DynamicResource OnAccentBrush}" BorderThickness="1"/>
+                                </ControlTemplate>
+                            </c:RangeThumb.Template>
+                        </c:RangeThumb>
+                    </Canvas>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:disabled">
+            <Setter Property="Opacity" Value="0.4"/>
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

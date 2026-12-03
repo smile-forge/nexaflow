@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Nexaflow.Visuals.Avalonia.Common.Drafts"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:interaction="using:Nexaflow.Interaction"
+             x:Class="Nexaflow.Visuals.Avalonia.Common.Drafts.DraftBanner"
+             x:DataType="interaction:DraftSaving"
+             AutomationProperties.AutomationId="Draft_Banner"
+             IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
+
+    <!-- The DataContext is the page's DraftSaving, null for a file opened where it lives: the banner shows only for a draft. -->
+    <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource AccentBrush}"
+            BorderThickness="0,0,0,1" Padding="12,5">
+        <DockPanel>
+            <Button DockPanel.Dock="Right" Theme="{DynamicResource TbBtn}" Padding="10,2" Margin="12,0,0,0"
+                    Command="{Binding SaveAsCommand}"
+                    IsVisible="{Binding $parent[local:DraftBanner].OffersSaveAs}"
+                    AutomationProperties.AutomationId="Draft_SaveAs"
+                    Content="{loc:Str Common.Draft.SaveAs}" ToolTip.Tip="{loc:Str Common.Draft.SaveAsTip}"/>
+            <TextBlock Text="{loc:Str Common.Draft.Notice}" Foreground="{DynamicResource TextBrush}"
+                       VerticalAlignment="Center" TextWrapping="Wrap"/>
+        </DockPanel>
+    </Border>
+</UserControl>

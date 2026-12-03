@@ -191,7 +191,7 @@ public partial class LocalizationContentGuardTests
 
         foreach (var project in ProjectDirs())
         {
-            foreach (var file in SourceFiles(project, "*.xaml"))
+            foreach (var file in MarkupFiles(project))
             {
                 var xaml = XmlComment().Replace(File.ReadAllText(file), "");
                 foreach (Match m in XamlAutomationId().Matches(xaml))
@@ -302,7 +302,7 @@ public partial class LocalizationContentGuardTests
     {
         foreach (var project in ProjectDirs())
         {
-            foreach (var file in SourceFiles(project, "*.xaml"))
+            foreach (var file in MarkupFiles(project))
                 foreach (Match m in XamlKey().Matches(XmlComment().Replace(File.ReadAllText(file), "")))
                     yield return (Path.GetFileName(project), file, m.Groups[1].Value);
 
@@ -326,6 +326,10 @@ public partial class LocalizationContentGuardTests
         }
     }
 
+    // A project's markup: WPF's .xaml and Avalonia's .axaml, which write a key ({loc:Str Key}) and an AutomationId the same way.
+    private static IEnumerable<string> MarkupFiles(string project)
+        => SourceFiles(project, "*.xaml").Concat(SourceFiles(project, "*.axaml"));
+
     // The areas a project's keys live under: its short name (Nexaflow.Features.Markdown → Markdown); the shell's projects — the
     // session, the assistant, the composition root and the app over them — own the shell's and the help pane's.
     private static HashSet<string> AreasOf(string project)
@@ -345,12 +349,21 @@ public partial class LocalizationContentGuardTests
         while (pending.TryPop(out var next))
         {
             if (!seen.Add(next)) continue;
+            if (WpfTwinOf(next) is { } twin) pending.Push(twin);
             if (ProjectFiles.Value.GetValueOrDefault(next) is not { } csproj) continue;
             foreach (Match reference in ProjectReference().Matches(File.ReadAllText(csproj)))
                 pending.Push(Path.GetFileNameWithoutExtension(reference.Groups[1].Value.Replace('\\', '/').Split('/')[^1]));
         }
         return seen;
     }
+
+    // An Avalonia visuals library (Nexaflow.Visuals.Avalonia.Common) is the twin of the WPF one of the same name
+    // (Nexaflow.Visuals.Common): the same controls saying the same words, under the same area. It reads the WPF one's table rather
+    // than keeping a copy that could drift — one table, one translation — and both ship in the one language pack either way.
+    private static string? WpfTwinOf(string project)
+        => project.StartsWith(AvaloniaVisualsPrefix, StringComparison.Ordinal) ? "Nexaflow.Visuals." + project[AvaloniaVisualsPrefix.Length..] : null;
+
+    private const string AvaloniaVisualsPrefix = "Nexaflow.Visuals.Avalonia.";
 
     // Each project's file, by its name.
     private static readonly Lazy<Dictionary<string, string>> ProjectFiles = new(() =>
