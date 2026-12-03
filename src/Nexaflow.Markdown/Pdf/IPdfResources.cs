@@ -60,6 +60,12 @@ public interface IPdfFont
     /// <summary>From glyph space to text space — what a Type 3 glyph's procedure is drawn through.</summary>
     LayoutMatrix FontMatrix { get; }
 
+    /// <summary>How far its glyphs reach above the baseline, in ems.</summary>
+    double Ascent { get; }
+
+    /// <summary>How far its glyphs reach below the baseline, in ems: below zero.</summary>
+    double Descent { get; }
+
     /// <summary>Reads one code from the start of <paramref name="bytes"/>: how many bytes it took, at least one.</summary>
     int Code(ReadOnlySpan<byte> bytes, out int code);
 

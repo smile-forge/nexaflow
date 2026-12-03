@@ -128,7 +128,7 @@ public sealed class PdfDrawnPath : PdfDrawn
         Fill = fill;
         Stroke = stroke;
         Style = style;
-        Bounds = Measure(contour, toPage, stroke is null ? 0 : style.Width);
+        Bounds = Measure(contour, toPage, stroke is null ? null : style.Width);
     }
 
     public PdfContour Contour { get; }
@@ -145,14 +145,14 @@ public sealed class PdfDrawnPath : PdfDrawn
 
     public override LayoutRect Bounds { get; }
 
-    private static LayoutRect Measure(PdfContour contour, LayoutMatrix toPage, double strokeWidth)
+    private static LayoutRect Measure(PdfContour contour, LayoutMatrix toPage, double? strokeWidth)
     {
         var ink = contour.Bounds(toPage);
-        if (ink.IsEmpty) return ink;
+        if (ink.IsEmpty || strokeWidth is not { } width) return ink;
 
         // Half the stroke can fall outside the outline, scaled the way the page scales the user space; a zero-width stroke is
         // still a hairline a device pixel wide.
-        var reach = Math.Max(strokeWidth * PdfGeometry.LargestScale(toPage), 1) / 2;
+        var reach = Math.Max(width * PdfGeometry.LargestScale(toPage), 1) / 2;
 
         return LayoutRect.Inflate(ink, reach, reach);
     }
@@ -165,9 +165,10 @@ public sealed class PdfDrawnPath : PdfDrawn
 /// <param name="Text">What the glyph says, as Unicode; empty when the document gives no mapping.</param>
 /// <param name="Advance">How far the glyph moves the pen along the line, in glyph space (ems).</param>
 /// <param name="Box">The glyph's advance box in page space — where a reader's selection of it lies.</param>
-/// <param name="Written">The characters the glyph was written as: its piece of the string that showed it, or null where those
-/// characters are no part of the page's own reading (a form the pages share).</param>
-public readonly record struct PdfDrawnGlyph(PdfContour? Outline, LayoutMatrix ToPage, string Text, double Advance, LayoutRect Box, ContentNode? Written);
+/// <param name="Written">The string that showed the glyph, or null where it is no part of the page's own reading (a form the pages share).</param>
+/// <param name="Spelled">Which of <paramref name="Written"/>'s characters spell the glyph's code: where they start among them, and how many.</param>
+public readonly record struct PdfDrawnGlyph(PdfContour? Outline, LayoutMatrix ToPage, string Text, double Advance, LayoutRect Box,
+                                            ContentNode? Written, (int Start, int Length) Spelled);
 
 /// <summary>A run of glyphs set one after another in one font and one paint — what one text-showing operator draws.</summary>
 public sealed class PdfDrawnText : PdfDrawn

@@ -39,7 +39,7 @@ public readonly record struct PdfOmission(PdfOmissionKind Kind, string Detail);
 /// <param name="Area">Where on the page, in page space.</param>
 /// <param name="Address">An address outside the document, or null.</param>
 /// <param name="Page">The object number of the page it goes to inside the document, or null.</param>
-/// <param name="Top">How far down that page it goes, in its page space, where the destination says.</param>
+/// <param name="Top">How high on that page it goes, in that page's own space (PDF's, y up), where the destination says.</param>
 public sealed record PdfLinkArea(LayoutRect Area, string? Address, long? Page, double? Top);
 
 /// <summary>One page as it is drawn: its size as shown, what it draws, where its links go, and what it could not draw.</summary>

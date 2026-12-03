@@ -37,6 +37,24 @@ public sealed class PdfObjects : IReadingSyntax
     /// </summary>
     public ContentNode? Object(long number) => _read.GetOrAdd(number, Read);
 
+    /// <summary>Where the document's own description stands (<c>trailer</c>), once looked through.</summary>
+    private int? _trailer;
+
+    /// <summary>The document's catalog — the object its <c>trailer</c> names its root — or null where it names none.</summary>
+    public ContentNode? Catalog()
+    {
+        var (_, starts) = _index.Value;
+        if (_trailer is not { } at) return null;
+
+        var next = Array.FindIndex(starts, start => start > at);
+        var end = next >= 0 ? starts[next] : _characters.Length;
+
+        var trailer = PdfParser.Parse(_characters.Slice(at, end - at)).SelfAndDescendants().FirstOrDefault(static part => part.Kind == PdfKinds.Trailer);
+        var root = PdfValues.Entry(trailer?.Children.FirstOrDefault(static part => part.Kind == PdfKinds.Dictionary), "Root");
+
+        return PdfValues.Reference(root) is { } number ? Object(number)?.Part(Roles.Body) : null;
+    }
+
     private ContentNode? Read(long number)
     {
         var (at, starts) = _index.Value;
@@ -74,6 +92,8 @@ public sealed class PdfObjects : IReadingSyntax
                 streaming = true;
                 continue;
             }
+
+            if (head.StartsWith("trailer", StringComparison.Ordinal)) _trailer ??= start;
 
             if (Opens(head) is { } number)
             {
