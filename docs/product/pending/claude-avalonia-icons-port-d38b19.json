@@ -1,0 +1,24 @@
+{
+  "branch": "claude/avalonia-icons-port-d38b19",
+  "nodes": {
+    "visuals-icons": {
+      "concerns": {
+        "i18n": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Icons/Localization/en/strings.json"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Icons/Localization/fr/strings.json"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 1,
+  "touched_nodes": [
+    "visuals-icons"
+  ]
+}
