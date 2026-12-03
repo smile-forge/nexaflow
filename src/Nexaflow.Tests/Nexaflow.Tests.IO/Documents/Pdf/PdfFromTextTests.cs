@@ -1,0 +1,87 @@
+using System.Text;
+using Nexaflow.IO.Documents.Pdf;
+using Nexaflow.Tests.Fixtures;
+using UglyToad.PdfPig;
+
+namespace Nexaflow.Tests.IO.Documents.Pdf;
+
+/// <summary>
+/// A PDF's text written back out as a file: every object as the text says it, the pages in the order their stretches stand, what was
+/// held handed back as the document packed it — so a document read and written again says what it said, and a page moved in its
+/// text is moved in the file.
+/// </summary>
+[TestClass]
+[CoversNode("pdf-document-ast")]
+public class PdfFromTextTests
+{
+    [TestMethod]
+    public void ADocumentReadAndWrittenAgain_SaysWhatItSaid()
+    {
+        using var document = Opened("text.pdf");
+        using var again = Again(document, PdfAsText.Read(document, default).Text);
+
+        Assert.AreEqual(document.NumberOfPages, again.NumberOfPages);
+        for (var page = 1; page <= document.NumberOfPages; page++)
+            Assert.AreEqual(Words(document, page), Words(again, page), $"page {page} says what it said");
+    }
+
+    [TestMethod]
+    public void APictureHeldBack_IsHandedBackAsTheDocumentPackedIt()
+    {
+        using var document = Opened("image-only.pdf");
+        using var again = Again(document, PdfAsText.Read(document, default).Text);
+
+        var before = document.GetPage(1).GetImages().Select(static image => image.RawMemory.ToArray()).ToList();
+        var after = again.GetPage(1).GetImages().Select(static image => image.RawMemory.ToArray()).ToList();
+
+        Assert.IsTrue(before.Count > 0, "the sample has a picture");
+        Assert.AreEqual(before.Count, after.Count);
+        for (var at = 0; at < before.Count; at++) CollectionAssert.AreEqual(before[at], after[at], "its bytes, as packed");
+    }
+
+    [TestMethod]
+    public void APageMovedInTheText_IsMovedInTheFile()
+    {
+        const string shared = "%NFPDF-1\n%%Shared\ntrailer\n<< /Root 1 0 R >>\n1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+                              + "5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n";
+        var text = shared + Page(1, 20, "second") + Page(2, 10, "first");
+
+        using var document = Opened("text.pdf");
+        using var written = Again(document, text);
+
+        Assert.AreEqual(2, written.NumberOfPages);
+        Assert.AreEqual("second", Words(written, 1));
+        Assert.AreEqual("first", Words(written, 2));
+    }
+
+    // ── Documents ───────────────────────────────────────────────────────────
+
+    /// <summary>Page <paramref name="number"/> saying <paramref name="says"/>: its dictionary numbered <paramref name="object"/>, its content the next.</summary>
+    private static string Page(int number, int @object, string says)
+    {
+        var content = $"BT /F1 12 Tf 20 100 Td ({says}) Tj ET";
+        return $"%%Page {number}\n{@object} 0 obj\n<< /Type /Page /MediaBox [0 0 200 200] /Resources << /Font << /F1 5 0 R >> >> /Contents {@object + 1} 0 R >>\nendobj\n"
+               + $"{@object + 1} 0 obj\n<< >>\nstream\n{content}\nendstream\nendobj\n";
+    }
+
+    private static PdfDocument Opened(string sample)
+    {
+        var document = PdfOpening.TryOpen(File.OpenRead(TestSampleData.Path("pdf", sample)), default);
+        Assert.IsNotNull(document, $"{sample} should open");
+        return document;
+    }
+
+    /// <summary><paramref name="text"/> written out as a file, its held streams <paramref name="from"/>'s, and opened.</summary>
+    private static PdfDocument Again(PdfDocument from, string text)
+    {
+        var file = new MemoryStream();
+        PdfFromText.Write(text, PdfHeldStreams.Of(from), file, default);
+        file.Position = 0;
+
+        var opened = PdfOpening.TryOpen(file, default);
+        Assert.IsNotNull(opened, "the file written opens:\n" + Encoding.Latin1.GetString(file.ToArray()[..Math.Min(4000, (int)file.Length)]));
+        return opened;
+    }
+
+    private static string Words(PdfDocument document, int page) => string.Join(" ", document.GetPage(page).GetWords().Select(static word => word.Text));
+}
