@@ -68,11 +68,14 @@ public sealed class TestApp : Application
 
     public override void Initialize()
     {
-        var presents = new FuncControlTemplate<Window>((window, _) =>
+        var presents = new FuncControlTemplate<Window>((window, scope) =>
         {
             var presenter = new ContentPresenter { Name = "PART_ContentPresenter" };
             presenter.Bind(ContentPresenter.ContentProperty, window.GetObservable(ContentControl.ContentProperty));
-            return presenter;
+
+            // The layers a window's own theme gives it, by the name the window finds them by, so a popup opened in it — a hint, a
+            // menu — has an overlay to open on.
+            return new VisualLayerManager { Name = "PART_VisualLayerManager", Child = presenter }.RegisterInNameScope(scope);
         });
 
         Resources[typeof(Window)] = new ControlTheme(typeof(Window))

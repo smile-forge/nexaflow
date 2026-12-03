@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             x:Class="Nexaflow.Visuals.Avalonia.Common.Controls.SearchBox"
+             Focusable="False">
+
+    <UserControl.Resources>
+        <!-- Declared here rather than borrowed from the host, like ZoomChip's rows: a shared control must not
+             depend on what its host happened to name things. -->
+        <ControlTheme x:Key="SearchClearButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="bg" Background="{TemplateBinding Background}" CornerRadius="3" Padding="6,2">
+                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover">
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                <Style Selector="^ /template/ Border#bg">
+                    <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+                </Style>
+            </Style>
+        </ControlTheme>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <!-- The frame lights while the caret is in the box: the class follows the input's focus, not the clear button's. -->
+        <Style Selector="Border#Frame.typing">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Border Name="Frame"
+            Background="{DynamicResource Surface2Brush}"
+            BorderBrush="{DynamicResource BorderBrush}"
+            BorderThickness="1"
+            CornerRadius="7">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+            <TextBlock Grid.Column="0" Text="🔍" FontSize="12" Margin="10,0,6,0" VerticalAlignment="Center"
+                       Foreground="{DynamicResource TextMutedBrush}"/>
+
+            <!-- The box's own placeholder is the watermark: shown while it is empty, by the box itself. -->
+            <TextBox Name="Input" Grid.Column="1"
+                     Background="Transparent" BorderThickness="0" Padding="2,6,0,6" MinHeight="0"
+                     Foreground="{DynamicResource TextBrush}" CaretBrush="{DynamicResource AccentBrush}"
+                     PlaceholderForeground="{DynamicResource TextMutedBrush}"
+                     VerticalContentAlignment="Center" FontSize="13"
+                     AutomationProperties.AutomationId="{Binding $parent[local:SearchBox].InputAutomationId}"
+                     AutomationProperties.Name="{Binding $parent[local:SearchBox].Placeholder}"
+                     PlaceholderText="{Binding $parent[local:SearchBox].Placeholder}"
+                     Text="{Binding $parent[local:SearchBox].Text, Mode=TwoWay}"/>
+
+            <Button Name="ClearButton" Grid.Column="2" Content="✕" Margin="0,0,4,0"
+                    Theme="{StaticResource SearchClearButton}"
+                    IsVisible="{Binding $parent[local:SearchBox].Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                    AutomationProperties.AutomationId="{Binding $parent[local:SearchBox].ClearAutomationId}"
+                    Click="Clear_Click"/>
+        </Grid>
+    </Border>
+</UserControl>

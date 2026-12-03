@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Visuals.Avalonia.Common.Controls.SearchStatusChip"
+             x:CompileBindings="False"
+             IsVisible="{Binding IsSearchActive, FallbackValue=False}"
+             AutomationProperties.AutomationId="{CompiledBinding $self.AutomationIdStatus}">
+
+    <!-- What it reads of its page is bound by reflection: the chip reads it by the convention every searchable page
+         follows, and no one type declares it (see the class). What it reads of itself is compiled. -->
+
+    <!-- The chip is the status, so the status id and the "only while searching" rule are the chip's own: a panel has
+         no automation peer, so an id on the StackPanel below would be in the visual tree and never in the one UI
+         Automation reads. -->
+
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+
+        <!-- Count first: the answer to "did ? find anything". SuffixText carries a "+" when the page
+             stopped scanning early, so a floor never reads as an exact total. -->
+        <TextBlock Text="{Binding SearchMatchCount, StringFormat={loc:Str Common.SearchChip.Matches}}"
+                   AutomationProperties.AutomationId="{CompiledBinding $parent[local:SearchStatusChip].AutomationIdMatchCount}"
+                   Foreground="{DynamicResource AccentBrush}" FontSize="11"
+                   VerticalAlignment="Center"/>
+        <TextBlock Text="{CompiledBinding $parent[local:SearchStatusChip].SuffixText}"
+                   Foreground="{DynamicResource AccentBrush}" FontSize="11"
+                   VerticalAlignment="Center"/>
+
+        <TextBlock Text="{Binding CurrentSearchTerm, StringFormat={loc:Str Common.SearchChip.For}}"
+                   Foreground="{DynamicResource TextMutedBrush}" FontSize="11"
+                   MaxWidth="220" TextTrimming="CharacterEllipsis"
+                   VerticalAlignment="Center"/>
+
+        <!-- Stepping only appears when there is something to step through; dismiss stays available so
+             a zero-match search ("no matches for X" — still a result) can be cleared. -->
+        <Button Theme="{DynamicResource TbBtn}" Content="&#x2039;" Padding="6,0" Margin="8,0,0,0"
+                AutomationProperties.AutomationId="{CompiledBinding $parent[local:SearchStatusChip].AutomationIdPrevious}"
+                ToolTip.Tip="{loc:Str Common.SearchChip.PreviousTip}"
+                IsVisible="{Binding HasSearchMatches, FallbackValue=False}"
+                Command="{Binding FindPreviousMatchCommand}"/>
+        <Button Theme="{DynamicResource TbBtn}" Content="&#x203A;" Padding="6,0"
+                AutomationProperties.AutomationId="{CompiledBinding $parent[local:SearchStatusChip].AutomationIdNext}"
+                ToolTip.Tip="{loc:Str Common.SearchChip.NextTip}"
+                IsVisible="{Binding HasSearchMatches, FallbackValue=False}"
+                Command="{Binding FindNextMatchCommand}"/>
+        <Button Theme="{DynamicResource TbBtn}" Content="&#x2715;" Padding="6,0"
+                AutomationProperties.AutomationId="{CompiledBinding $parent[local:SearchStatusChip].AutomationIdClear}"
+                ToolTip.Tip="{loc:Str Common.SearchChip.ClearTip}"
+                Command="{Binding ClearSearchCommand}"/>
+    </StackPanel>
+</UserControl>

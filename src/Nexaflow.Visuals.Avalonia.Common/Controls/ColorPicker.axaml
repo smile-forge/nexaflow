@@ -1,0 +1,204 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:local="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             x:Class="Nexaflow.Visuals.Avalonia.Common.Controls.ColorPicker"
+             Focusable="False">
+
+    <UserControl.Resources>
+        <ControlTheme x:Key="PickerChip" TargetType="Button">
+            <Setter Property="Width" Value="22"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="Margin" Value="0,0,4,4"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="ring" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="4" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover">
+                <Setter Property="BorderBrush" Value="{DynamicResource TextBrush}"/>
+                <Setter Property="BorderThickness" Value="2"/>
+            </Style>
+        </ControlTheme>
+
+        <ControlTheme x:Key="PickerTextButton" TargetType="Button" BasedOn="{StaticResource PickerChip}">
+            <Setter Property="Width" Value="NaN"/>
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </ControlTheme>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <!-- The value boxes keep the text box's own template, so they are styled rather than themed. -->
+        <Style Selector="TextBox.value">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="4,3"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.caption">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Margin" Value="0,0,0,2"/>
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel>
+        <!-- The theme's own colour, the swatch bank a theme retunes, and a screen sample. -->
+        <WrapPanel>
+            <Button Name="DefaultChip"
+                    Theme="{StaticResource PickerTextButton}"
+                    Content="{loc:Str Common.ColorPicker.ThemeDefault}"
+                    ToolTip.Tip="{loc:Str Common.ColorPicker.ThemeDefaultTip}"
+                    IsVisible="{Binding $parent[local:ColorPicker].AllowDefault}"
+                    AutomationProperties.AutomationId="{Binding $parent[local:ColorPicker].DefaultAutomationId}"
+                    Click="Default_Click"/>
+            <ItemsControl Name="SwatchList" ItemsSource="{Binding $parent[local:ColorPicker].Swatches}" Focusable="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="local:SwatchChip">
+                        <Button Theme="{StaticResource PickerChip}"
+                                local:ColorPicker.BackgroundKey="{Binding Key}"
+                                ToolTip.Tip="{Binding Name}"
+                                Tag="{Binding}"
+                                AutomationProperties.AutomationId="{Binding AutomationId}"
+                                AutomationProperties.Name="{Binding Name}"
+                                Click="Swatch_Click"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Name="ScreenSampleChip"
+                    Theme="{StaticResource PickerTextButton}"
+                    Content="{loc:Str Common.ColorPicker.Eyedropper}"
+                    ToolTip.Tip="{loc:Str Common.ColorPicker.EyedropperTip}"
+                    IsVisible="{Binding $parent[local:ColorPicker].AllowScreenSample}"
+                    AutomationProperties.AutomationId="{Binding $parent[local:ColorPicker].EyedropperAutomationId}"
+                    Click="Eyedropper_Click"/>
+        </WrapPanel>
+
+        <!-- Saturation × value, hue, alpha. -->
+        <Grid Height="150" Margin="0,4,0,8" ColumnDefinitions="*,18,18">
+            <Grid Name="SvArea" Cursor="Cross" ClipToBounds="True" Background="Transparent">
+                <Rectangle Name="SvHue" RadiusX="4" RadiusY="4"/>
+                <Rectangle RadiusX="4" RadiusY="4">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                            <GradientStop Offset="0" Color="#FFFFFFFF"/>
+                            <GradientStop Offset="1" Color="#00FFFFFF"/>
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <Rectangle RadiusX="4" RadiusY="4">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                            <GradientStop Offset="0" Color="#00000000"/>
+                            <GradientStop Offset="1" Color="#FF000000"/>
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <Canvas IsHitTestVisible="False">
+                    <Ellipse Name="SvThumb" Width="12" Height="12" StrokeThickness="2" Stroke="#FFFFFFFF">
+                        <Ellipse.Effect>
+                            <DropShadowEffect BlurRadius="2" OffsetX="0" OffsetY="0" Opacity="0.8"/>
+                        </Ellipse.Effect>
+                    </Ellipse>
+                </Canvas>
+            </Grid>
+
+            <Grid Name="HueStrip" Grid.Column="1" Margin="6,0,0,0" Cursor="Hand" Background="Transparent">
+                <Rectangle RadiusX="3" RadiusY="3">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                            <GradientStop Offset="0.000" Color="#FFFF0000"/>
+                            <GradientStop Offset="0.167" Color="#FFFFFF00"/>
+                            <GradientStop Offset="0.333" Color="#FF00FF00"/>
+                            <GradientStop Offset="0.500" Color="#FF00FFFF"/>
+                            <GradientStop Offset="0.667" Color="#FF0000FF"/>
+                            <GradientStop Offset="0.833" Color="#FFFF00FF"/>
+                            <GradientStop Offset="1.000" Color="#FFFF0000"/>
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <Canvas IsHitTestVisible="False">
+                    <Border Name="HueThumb" Height="4" BorderThickness="1" CornerRadius="2"
+                            BorderBrush="{DynamicResource TextBrush}"/>
+                </Canvas>
+            </Grid>
+
+            <Grid Name="AlphaStrip" Grid.Column="2" Margin="6,0,0,0" Cursor="Hand" Background="Transparent">
+                <Border CornerRadius="3" ClipToBounds="True">
+                    <local:Checkerboard Light="{DynamicResource Surface2Brush}" Dark="{DynamicResource BorderBrush}"/>
+                </Border>
+                <Rectangle Name="AlphaFill" RadiusX="3" RadiusY="3"/>
+                <Canvas IsHitTestVisible="False">
+                    <Border Name="AlphaThumb" Height="4" BorderThickness="1" CornerRadius="2"
+                            BorderBrush="{DynamicResource TextBrush}"/>
+                </Canvas>
+            </Grid>
+        </Grid>
+
+        <!-- What it was, what it is — its hex the width that is left — and beneath, the channels, each a quarter: as narrow as a
+             side panel, as wide as a dialog. -->
+        <Grid ColumnDefinitions="Auto,*">
+            <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                <TextBlock Classes="caption" Text="{loc:Str Common.ColorPicker.Preview}"/>
+                <Border Width="44" Height="26" CornerRadius="4" ClipToBounds="True"
+                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                    <Grid ColumnDefinitions="*,*">
+                        <local:Checkerboard Grid.ColumnSpan="2" Light="{DynamicResource Surface2Brush}" Dark="{DynamicResource BorderBrush}"/>
+                        <Border Name="PreviewOld" CornerRadius="3,0,0,3"
+                                ToolTip.Tip="{loc:Str Common.ColorPicker.Before}"/>
+                        <Border Name="PreviewNew" Grid.Column="1" CornerRadius="0,3,3,0"
+                                ToolTip.Tip="{loc:Str Common.ColorPicker.After}"/>
+                    </Grid>
+                </Border>
+            </StackPanel>
+            <StackPanel Grid.Column="1">
+                <TextBlock Name="SelectionLabel" Classes="caption" TextTrimming="CharacterEllipsis"/>
+                <TextBox Name="HexBox" Classes="value" MaxLength="9"
+                         ToolTip.Tip="{loc:Str Common.ColorPicker.HexTip}"
+                         AutomationProperties.AutomationId="{Binding $parent[local:ColorPicker].HexAutomationId}"/>
+            </StackPanel>
+        </Grid>
+        <UniformGrid Columns="4" Margin="0,6,0,0">
+            <StackPanel Margin="0,0,4,0">
+                <TextBlock Classes="caption" Text="R"/>
+                <TextBox Name="RedBox" Classes="value" MaxLength="3"
+                         AutomationProperties.AutomationId="{Binding $parent[local:ColorPicker].RedAutomationId}"/>
+            </StackPanel>
+            <StackPanel Margin="0,0,4,0">
+                <TextBlock Classes="caption" Text="G"/>
+                <TextBox Name="GreenBox" Classes="value" MaxLength="3"
+                         AutomationProperties.AutomationId="{Binding $parent[local:ColorPicker].GreenAutomationId}"/>
+            </StackPanel>
+            <StackPanel Margin="0,0,4,0">
+                <TextBlock Classes="caption" Text="B"/>
+                <TextBox Name="BlueBox" Classes="value" MaxLength="3"
+                         AutomationProperties.AutomationId="{Binding $parent[local:ColorPicker].BlueAutomationId}"/>
+            </StackPanel>
+            <StackPanel>
+                <TextBlock Classes="caption" Text="A"/>
+                <TextBox Name="AlphaBox" Classes="value" MaxLength="3"
+                         AutomationProperties.AutomationId="{Binding $parent[local:ColorPicker].AlphaAutomationId}"/>
+            </StackPanel>
+        </UniformGrid>
+    </StackPanel>
+</UserControl>
