@@ -6,6 +6,7 @@ using System.Windows.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Pdf;
 using Nexaflow.Markdown.Layout.Prose;
@@ -114,6 +115,36 @@ public class PdfPagesDrawingTests
         var link = Lay(source).Root.SelfAndDescendants().Single(static piece => piece.Kind == PdfPieceKinds.Link);
 
         Assert.AreEqual(new PdfPageLink(2, 80).Href, link.Acts!.Click!.Target);
+    }
+
+    [TestMethod]
+    public void PagesAreMagnifiedWhereTheyAreDrawn_NeverLaidAgain_AndStandInTheMiddleOfTheScreen()
+    {
+        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Light);
+        engine.EditedDocument = new EditedDocument(Shared + Page(1, 10, "/MediaBox [0 0 300 200]", "") + Page(2, 20, "/MediaBox [0 0 300 200]", ""));
+        engine.Show(new ShownAs(WpfStyles.Light) { Language = PdfParser.Language, IsReadOnly = true, Inputs = new ContentInputs(PdfResources: new SquareResources()) });
+        engine.View.Scrolls = true;
+        engine.View.Slides = true;
+        engine.View.Centres = true;
+        engine.Fit(1000);
+        engine.View.Sized(1000, 300);
+
+        var laid = engine.Laid;
+        var wide = engine.View.Extent.Width;
+        Assert.AreEqual(PdfPageMeasure.Wide(new LayoutSize(300, 200)), wide, 1e-6, "the page is as wide as the pages laid");
+        Assert.AreEqual((1000 - wide) / 2, engine.View.CentredBy, 1e-6, "a page narrower than the screen stands in its middle");
+
+        // Three times as large the pages are wider than the screen, so the place under the pointer can stay under it both ways.
+        var under = engine.View.ToContent(new LayoutPoint(500, 150));
+        engine.View.MagnifyTo(3, new LayoutPoint(500, 150));
+
+        Assert.AreSame(laid, engine.Laid, "magnified, the pages are drawn larger, not laid again");
+        Assert.AreEqual(100, engine.View.OnScreen!.Value.Height, 1e-6, "three times as large, a third as much of the page is on a screen");
+        Assert.AreEqual(0, engine.View.CentredBy, 1e-6, "pages wider than the screen stand from its edge");
+
+        var still = engine.View.ToContent(new LayoutPoint(500, 150));
+        Assert.AreEqual(under.X, still.X, 1e-6, "the place under the pointer stays under it");
+        Assert.AreEqual(under.Y, still.Y, 1e-6);
     }
 
     [TestMethod]

@@ -23,6 +23,7 @@ using System.Windows.Automation.Peers;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine.Prose;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Pdf;
 
 namespace Nexaflow.Visuals.Text.Surface;
 
@@ -242,8 +243,22 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     {
         if (args.Handled || !_engine.View.Scrolls) return;
 
+        // With Ctrl held, what is drawn is drawn larger or smaller about the pointer, where this magnifies.
+        if (Keyboard.Modifiers == ModifierKeys.Control && MagnifiesByWheel)
+        {
+            var magnified = Math.Clamp(Magnification * Math.Pow(MagnificationStep, args.Delta / (double)Mouse.MouseWheelDeltaForOneLine),
+                                       LeastMagnification, MostMagnification);
+            var pointer = args.GetPosition(_shown);
+
+            _engine.View.MagnifyTo(magnified, new LayoutPoint(pointer.X, pointer.Y));
+            SetCurrentValue(MagnificationProperty, magnified);
+            args.Handled = true;
+            return;
+        }
+
+        // A notch scrolls as far on the screen however large the page is drawn.
         var notches = -args.Delta / (double)Mouse.MouseWheelDeltaForOneLine;
-        var by = (SystemParameters.WheelScrollLines < 0 ? _shown.ActualHeight : Notch) * notches;
+        var by = (SystemParameters.WheelScrollLines < 0 ? _shown.ActualHeight : Notch) * notches / _engine.View.Magnification;
 
         if (Keyboard.Modifiers == ModifierKeys.Shift)
         {
@@ -494,6 +509,49 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     private void PictureArrived(object? sender, EventArgs e) => Dispatcher.InvokeAsync(Hosted);
 
     /// <summary>
+    /// What answers a PDF's pages that their text names but does not carry — fonts, pictures, colours, shadings — read by whoever opened the
+    /// document (<see cref="IPdfResources"/>). Null draws only what the text itself says. Its pictures come as they are decoded, and the pages
+    /// are worked out again as they do.
+    /// </summary>
+    public static readonly DependencyProperty PdfResourcesProperty = DependencyProperty.Register(
+        nameof(PdfResources), typeof(IPdfResources), typeof(NexaTextSurface),
+        new PropertyMetadata(null, (surface, change) => ((NexaTextSurface)surface).PdfResourcesChanged((IPdfResources?)change.OldValue,
+                                                                                                        (IPdfResources?)change.NewValue)));
+
+    public IPdfResources? PdfResources
+    {
+        get => (IPdfResources?)GetValue(PdfResourcesProperty);
+        set => SetValue(PdfResourcesProperty, value);
+    }
+
+    private void PdfResourcesChanged(IPdfResources? was, IPdfResources? now)
+    {
+        if (was is not null) was.Arrived -= PdfResourceArrived;
+        if (now is not null) now.Arrived += PdfResourceArrived;
+
+        Hosted();
+    }
+
+    /// <summary>Whether the pages are already to be worked out again for something that arrived — however many more arrive before they are.</summary>
+    private int _arriving;
+
+    /// <summary>
+    /// Something the document's reader was asked for has come, on whichever thread read it: the pages are worked out again with it on this one —
+    /// once for everything that comes before they are.
+    /// </summary>
+    private void PdfResourceArrived(object? sender, EventArgs e)
+    {
+        if (Interlocked.Exchange(ref _arriving, 1) == 1) return;
+
+        Dispatcher.InvokeAsync(() =>
+        {
+            Interlocked.Exchange(ref _arriving, 0);
+            _engine.Forget();
+            Reshown();
+        }, DispatcherPriority.Background);
+    }
+
+    /// <summary>
     /// Whether the document, given no width at all, is laid out with none to keep to — see
     /// <see cref="ShownArea.UnlimitedWidth"/>. For a surface that is the whole of a pan and zoom viewport, which fits a
     /// diagram itself and wants it at its own size rather than drawn smaller to fit a page.
@@ -530,6 +588,65 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
             Synced();
         }
     }
+
+    /// <summary>
+    /// How many times as large what is laid is drawn, for content that scrolls itself (<see cref="ContentView.Magnification"/>) — pages laid at
+    /// their own size, drawn larger or smaller and never laid again. Text grows by <see cref="BaseFontSize"/> instead, which lays it again.
+    /// </summary>
+    public static readonly DependencyProperty MagnificationProperty = DependencyProperty.Register(
+        nameof(Magnification), typeof(double), typeof(NexaTextSurface),
+        new FrameworkPropertyMetadata(1.0, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault,
+                                      (surface, args) => ((NexaTextSurface)surface).Magnified((double)args.NewValue)));
+
+    public double Magnification
+    {
+        get => (double)GetValue(MagnificationProperty);
+        set => SetValue(MagnificationProperty, value);
+    }
+
+    /// <summary>The view drawn as large as <paramref name="magnification"/> says, about the middle of the page — and drawn again.</summary>
+    private void Magnified(double magnification)
+    {
+        _engine.View.MagnifyTo(magnification);
+        _shown.InvalidateVisual();
+    }
+
+    /// <summary>Whether content narrower than the page stands in its middle, as pages do, rather than at its leading edge (<see cref="ContentView.Centres"/>).</summary>
+    public static readonly DependencyProperty CentresContentProperty = DependencyProperty.Register(
+        nameof(CentresContent), typeof(bool), typeof(NexaTextSurface),
+        new PropertyMetadata(false, (surface, args) => ((NexaTextSurface)surface).Centred((bool)args.NewValue)));
+
+    public bool CentresContent
+    {
+        get => (bool)GetValue(CentresContentProperty);
+        set => SetValue(CentresContentProperty, value);
+    }
+
+    private void Centred(bool centres)
+    {
+        _engine.View.Centres = centres;
+        _shown.InvalidateVisual();
+        Synced();
+    }
+
+    /// <summary>Whether Ctrl and the wheel magnify what is drawn, about the pointer, from <see cref="LeastMagnification"/> to <see cref="MostMagnification"/>.</summary>
+    public static readonly DependencyProperty MagnifiesByWheelProperty = DependencyProperty.Register(
+        nameof(MagnifiesByWheel), typeof(bool), typeof(NexaTextSurface), new PropertyMetadata(false));
+
+    public bool MagnifiesByWheel
+    {
+        get => (bool)GetValue(MagnifiesByWheelProperty);
+        set => SetValue(MagnifiesByWheelProperty, value);
+    }
+
+    /// <summary>The least a wheel magnifies what is drawn to.</summary>
+    public const double LeastMagnification = 0.1;
+
+    /// <summary>The most a wheel magnifies what is drawn to.</summary>
+    public const double MostMagnification = 8;
+
+    /// <summary>How much larger, or smaller, one notch of the wheel draws it.</summary>
+    private const double MagnificationStep = 1.1;
 
     // ── What the host says ──────────────────────────────────────────────────
 
@@ -614,7 +731,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     private ContentInputs _asked;
 
     /// <summary>What the host says about what the document holds, as it now stands.</summary>
-    private ContentInputs Asked() => new(SurfacePictures.Finding(Pictures), _links, _data);
+    private ContentInputs Asked() => new(SurfacePictures.Finding(Pictures), _links, _data, PdfResources);
 
     /// <summary>The host said something new about what the document holds: the engine is told, and lays it again by it.</summary>
     private void Hosted()

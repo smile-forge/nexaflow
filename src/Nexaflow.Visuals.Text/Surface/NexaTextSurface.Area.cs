@@ -171,7 +171,8 @@ public sealed partial class NexaTextSurface
         /// <summary>Slides what was painted from <see cref="_paintedFrom"/> to stand under the view at <paramref name="origin"/>.</summary>
         private void Slide(LayoutVector origin)
         {
-            var (x, y) = ((_paintedFrom.X - origin.X), (_paintedFrom.Y - origin.Y));
+            var magnification = _engine.View.Magnification;
+            var (x, y) = ((_paintedFrom.X - origin.X) * magnification, (_paintedFrom.Y - origin.Y) * magnification);
             if (_slid.X == x && _slid.Y == y) return;
 
             _slid.X = x;
@@ -213,11 +214,14 @@ public sealed partial class NexaTextSurface
         /// </summary>
         protected override AutomationPeer? OnCreateAutomationPeer() => null;
 
-        /// <summary>A place in the content's own units, on this element — the way back from <see cref="InContent"/>, measured from the view where there is one.</summary>
+        /// <summary>
+        /// A place in the content's own units, on this element — the way back from <see cref="InContent"/>, measured from the view where there is
+        /// one, drawn as large as the view magnifies it and standing in from the edge as far as the view centres it.
+        /// </summary>
         internal Point FromContent(Point content)
         {
-            var by = ViewShift;
-            return new((content.X + by.X), (content.Y + by.Y));
+            var (by, magnification) = (ViewShift, _engine.View.Magnification);
+            return new(((content.X + by.X) * magnification) + _engine.View.CentredBy, (content.Y + by.Y) * magnification);
         }
 
         /// <summary>A stretch of the content in its own units, on this element.</summary>
@@ -560,12 +564,15 @@ public sealed partial class NexaTextSurface
             var (wide, tall) = (RenderSize.Width, RenderSize.Height);
             dc.DrawRectangle(Brushes.Transparent, null, _engine.View.Scrolls ? new Rect(0, -tall, wide, tall * 3) : new Rect(0, 0, wide, tall));
 
-
-
             // Measured from where the view stands as it is painted — whatever asked for the paint — and slid back under it: see ViewShift.
             _paintedFrom = _engine.View.Origin;
             Slide(_paintedFrom);
             var by = ViewShift;
+
+            // Drawn as large as the view magnifies it, standing in as far as the view centres it: what is laid is never laid again for either.
+            var (magnification, centred) = (_engine.View.Magnification, _engine.View.CentredBy);
+            var placed = magnification != 1 || centred != 0;
+            if (placed) dc.PushTransform(new MatrixTransform(magnification, 0, 0, magnification, centred, 0));
 
             if (_engine.Frame.Preview is { } preview) PaintPreview(dc, preview.Laid, by);
             else PaintContent(dc, by);
@@ -578,6 +585,8 @@ public sealed partial class NexaTextSurface
                 WpfPainter.Paint(dc, corner.Root, Palette.Text.Brush(), by: by);
                 if (faint) dc.Pop();
             }
+
+            if (placed) dc.Pop();
         }
 
         /// <summary>How thick the outline round what a carry would go into is drawn, and how far outside it.</summary>
@@ -816,8 +825,8 @@ public sealed partial class NexaTextSurface
         /// <summary>A point in the element's own pixels, read as a point in the content's — on the page, where the view stands over part of it.</summary>
         internal LayoutPoint InContent(Point point)
         {
-            var by = ViewShift;
-            return new LayoutPoint(point.X - by.X, point.Y - by.Y);
+            var (by, magnification) = (ViewShift, _engine.View.Magnification);
+            return new LayoutPoint(((point.X - _engine.View.CentredBy) / magnification) - by.X, (point.Y / magnification) - by.Y);
         }
 
         /// <summary>The mini ribbon a right-click opens where the pointer is, as the engine builds it (<see cref="ContentEngine.RibbonAt"/>) — drawn here, and nothing more.</summary>

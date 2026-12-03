@@ -52,6 +52,46 @@ public sealed class ContentView
     /// <summary>Whether the view slides sideways as well — for lines kept whole that reach past the page's edge.</summary>
     public bool Slides { get; set; }
 
+    /// <summary>The screen the view is drawn on, in the screen's own units — what it was last sized to (<see cref="Sized"/>).</summary>
+    private (double Width, double Height) _screen;
+
+    /// <summary>
+    /// How many of the screen's units a unit of the content is drawn as, for content that scrolls itself: what is laid drawn larger or smaller,
+    /// never laid again — content laid at its own size, a PDF's pages, is sharp at every size. One unless something magnifies it
+    /// (<see cref="MagnifyTo"/>); text grows by being laid in a larger size instead, and is drawn at one.
+    /// </summary>
+    public double Magnification { get; private set; } = 1;
+
+    /// <summary>Whether content narrower than the screen stands in the middle of it, as pages do, rather than at its leading edge.</summary>
+    public bool Centres { get; set; }
+
+    /// <summary>How far, in the screen's units, content narrower than the screen stands in from its leading edge to stand in its middle.</summary>
+    public double CentredBy => Scrolls && Centres ? Math.Max(0, (_screen.Width - (Extent.Width * Magnification)) / 2) : 0;
+
+    /// <summary>
+    /// Draws the content <paramref name="magnification"/> times as large, the place under <paramref name="about"/> — a point on the screen, its
+    /// middle where none is said — kept where it is on the screen.
+    /// </summary>
+    public void MagnifyTo(double magnification, LayoutPoint? about = null)
+    {
+        if (!Scrolls || magnification <= 0 || !double.IsFinite(magnification) || magnification == Magnification) return;
+
+        var at = about ?? new LayoutPoint(_screen.Width / 2, _screen.Height / 2);
+        var under = ToContent(at);
+        Magnification = magnification;
+
+        ViewAt(under.X - ((at.X - CentredBy) / magnification), under.Y - (at.Y / magnification), _screen.Width / magnification, _screen.Height / magnification);
+        _engine.ViewMoved();
+    }
+
+    /// <summary>A point on the screen, as a place on the page under it.</summary>
+    public LayoutPoint ToContent(LayoutPoint onScreen) =>
+        new(Origin.X + ((onScreen.X - CentredBy) / Magnification), Origin.Y + (onScreen.Y / Magnification));
+
+    /// <summary>A place on the page, as the point on the screen it is drawn at.</summary>
+    public LayoutPoint ToScreen(LayoutPoint content) =>
+        new(((content.X - Origin.X) * Magnification) + CentredBy, (content.Y - Origin.Y) * Magnification);
+
     /// <summary>
     /// The part of the page on screen, or null where all of it may be looked at: only what is near it is laid and painted, and what is far from
     /// it let go. Content shown whole is told this by whatever holds it; told it at all, wherever the screen was being moved to has been reached.
@@ -130,11 +170,16 @@ public sealed class ContentView
         ViewAt(x - left, y - top, _showing?.Width ?? 0, _showing?.Height ?? 0);
     }
 
-    /// <summary>The view is <paramref name="width"/> by <paramref name="height"/> — standing where it stood, as far as the content lets it.</summary>
+    /// <summary>
+    /// The screen the view is drawn on is <paramref name="width"/> by <paramref name="height"/> of its own units — the view as much of the page
+    /// as that shows at its magnification, standing where it stood, as far as the content lets it.
+    /// </summary>
     public void Sized(double width, double height)
     {
+        _screen = (width, height);
+
         var (x, y) = _showing is { } view ? (view.X, view.Y) : (-_inset.Left, -_inset.Top);
-        ViewAt(x, y, width, height);
+        ViewAt(x, y, width / Magnification, height / Magnification);
     }
 
     /// <summary>The view kept inside the content, after the content was laid again — and said to have moved where that moved it.</summary>
