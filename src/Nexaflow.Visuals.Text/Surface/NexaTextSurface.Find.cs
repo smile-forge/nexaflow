@@ -133,6 +133,21 @@ public sealed partial class NexaTextSurface
         return true;
     }
 
+    /// <summary>
+    /// Puts what was laid for the part of the source starting at <paramref name="start"/> at the top of the page, <paramref name="below"/> of
+    /// it scrolled past, in the content's own units — where a PDF's page, and a height on it, are gone to (<see cref="ContentView.StandOn"/>).
+    /// </summary>
+    public bool ShowOn(int start, double below = 0)
+    {
+        if (start < 0 || _shown.ActualHeight <= 0) return false;
+        if (_engine.View.StandOn(start, below) is not { } at) return false;
+
+        // Content shown whole has whatever holds it bring the place onto its screen.
+        if (!_engine.View.Scrolls) HolderBrings(at);
+
+        return true;
+    }
+
     /// <summary>Has whatever holds content shown whole bring <paramref name="box"/>, in the content's own units, onto its screen at its next layout pass.</summary>
     private void HolderBrings(LayoutRect box)
     {

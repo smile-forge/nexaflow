@@ -118,6 +118,51 @@ public class PdfPagesDrawingTests
     }
 
     [TestMethod]
+    public void ALinkToAPage_IsAnsweredByTheDocument_TheHeightItNamesStoodAtTheTop()
+    {
+        var source = Shared
+                     + Page(1, 10, "/MediaBox [0 0 300 200] /Annots [12 0 R]", "")
+                     + "12 0 obj\n<< /Type /Annot /Subtype /Link /Rect [10 10 110 40] /Dest [20 0 R /XYZ 0 80 0] >>\nendobj\n"
+                     + Page(2, 20, "/MediaBox [0 0 300 200]", "");
+        var engine = Shown(source, height: 50);
+
+        Assert.IsTrue(engine.Open(engine.LaidLinks().Single()), "the document answers a link to one of its pages");
+
+        // The second page stands below the first and the room round both; 80 up its 200 is 120 down it.
+        var (scale, margin) = (PdfPageMeasure.DipsPerPoint, PdfPageMeasure.Margin);
+        Assert.AreEqual((200 * scale) + (3 * margin) + (120 * scale), engine.View.ScrolledDown, 1e-6);
+    }
+
+    [TestMethod]
+    public void APageGoneTo_StandsAtTheTop_AsFarDownItAsAsked()
+    {
+        var source = Shared + Page(1, 10, "/MediaBox [0 0 300 200]", "") + Page(2, 20, "/MediaBox [0 0 300 200]", "");
+        var engine = Shown(source, height: 50);
+        var second = source.IndexOf("%%Page 2", StringComparison.Ordinal);
+
+        var laid = engine.View.StandOn(second, 10);
+
+        Assert.IsNotNull(laid, "the page was laid");
+        Assert.AreEqual(laid.Value.Y + 10, engine.View.ScrolledDown, 1e-6);
+        Assert.IsNull(engine.View.StandOn(second + 1), "nothing laid starts part-way into a page");
+    }
+
+    [TestMethod]
+    public void APageLaidAlone_StandsAtTheOrigin_AtItsOwnSize_ForWhereItIsWritten()
+    {
+        var source = Shared + Page(1, 10, "/MediaBox [0 0 300 200]", "") + Page(2, 20, "/MediaBox [0 0 300 100]", "0 0 1 rg 10 10 50 20 re f");
+        var pages = new PdfDrawnPages(ContentDocument.Of(source), new SquareResources());
+
+        var laid = PdfLaidPage.Of(pages, 1, WpfMedium.OnThisThread, WpfStyles.Light);
+        var page = laid.Root.SelfAndDescendants().Single(static piece => piece.Kind == PdfPieceKinds.Page);
+
+        Assert.AreEqual(new LayoutRect(0, 0, 300 * PdfPageMeasure.DipsPerPoint, 100 * PdfPageMeasure.DipsPerPoint), page.Bounds);
+        Assert.AreEqual(100 * PdfPageMeasure.DipsPerPoint, laid.Height, 1e-6);
+        Assert.AreEqual(source.IndexOf("%%Page 2", StringComparison.Ordinal), page.Part!.Start, "laid for where the page is written");
+        Assert.IsTrue(laid.Root.SelfAndDescendants().SelectMany(static piece => piece.Marks.ToArray()).OfType<GeometryMark>().Any(), "drawing what the page draws");
+    }
+
+    [TestMethod]
     public void PagesAreMagnifiedWhereTheyAreDrawn_NeverLaidAgain_AndStandInTheMiddleOfTheScreen()
     {
         var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Light);
@@ -162,6 +207,19 @@ public class PdfPagesDrawingTests
 
     private static Laid Lay(string source) =>
         Laying.Lay(PdfParser.Language, source, 1000, WpfStyles.Light, inputs: new ContentInputs(PdfResources: new SquareResources()));
+
+    /// <summary>The pages shown as a PDF's tab shows them, on a screen 1000 wide and <paramref name="height"/> tall.</summary>
+    private static ContentEngine Shown(string source, double height)
+    {
+        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Light);
+        engine.EditedDocument = new EditedDocument(source);
+        engine.Show(new ShownAs(WpfStyles.Light) { Language = PdfParser.Language, IsReadOnly = true, Inputs = new ContentInputs(PdfResources: new SquareResources()) });
+        engine.View.Scrolls = true;
+        engine.Fit(1000);
+        engine.View.Sized(1000, height);
+
+        return engine;
+    }
 
     /// <summary>What the document reads as, read from what its stage worked out.</summary>
     private static DrawnText Read(string source) =>

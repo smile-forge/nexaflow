@@ -696,6 +696,10 @@ _preview = carried is { } laid && _marked is null ? LaidOut(new EditState(laid.S
     private bool Anchored(LayoutAct act)
     {
         if (act.Intent is not { Verb: LayoutVerbs.Navigate, Target: { } where }) return false;
+
+        // A language that says where its links within the document lead answers them itself — a PDF's link to one of its pages.
+        if (Language(_named).PlaceOf?.Invoke(where, this.EditedDocument.Current) is { } place) return StandOn(place.Start, place.Below) is not null;
+
         if (!MarkdownAnchors.IsInPage(where, out var anchor)) return false;
 
         // A long document may not have laid the heading yet; the outline says where it is, and so where to lay.

@@ -210,6 +210,7 @@ internal static class Shipped
             Windowed = PdfParser.Windowed,
             Syntax = PdfObjects.Of,
             UnitHeight = PdfPageMeasure.UnitHeight,
+            PlaceOf = PdfPageLink.Place,
             Editing = new ReadAsDrawn(),
         };
 

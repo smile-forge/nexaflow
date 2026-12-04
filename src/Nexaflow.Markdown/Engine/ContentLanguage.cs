@@ -117,6 +117,13 @@ public sealed record ContentLanguage(
     /// </summary>
     public Func<ContentNode, Func<string, string?>, ContentNode>? Bind { get; init; }
 
+    /// <summary>
+    /// Where a link written in the document to a place in it leads — the start of what it names in the source, and how far below the top of
+    /// what was laid for that the place stands, in the content's own units — or null where the language does not answer, and a link that
+    /// goes nowhere out of the document goes nowhere. A PDF's link to one of its own pages is one (<see cref="Pdf.PdfPageLink"/>).
+    /// </summary>
+    public Func<string, IContentCharacters, (int Start, double Below)?>? PlaceOf { get; init; }
+
     /// <summary>A language whose editing means nothing of its own.</summary>
     private sealed class Usual : IContentLanguage
     {

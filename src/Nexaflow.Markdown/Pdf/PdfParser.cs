@@ -58,6 +58,15 @@ public static class PdfParser
         stretch => new PdfParsing(stretch.Window).Read(cutsAtPages: true, stretch.Ends);
 
     /// <summary>
+    /// One page of a document as text — its stretch, from the line that opens it (<see cref="PdfObjects.PageStretch"/>) — read alone, its
+    /// pieces placed from the start of the stretch: what draws the page by itself reads no other.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="stretch"/> does not open a page.</exception>
+    public static ContentNode Page(string stretch) =>
+        new PdfParsing(stretch).Read(cutsAtPages: true, ends: true).Tree.Children.FirstOrDefault(static section => section.Kind == PdfKinds.Page)
+        ?? throw new ArgumentException("A page's stretch opens with the line that opens a page.", nameof(stretch));
+
+    /// <summary>
     /// The object starting at <paramref name="at"/> in <paramref name="source"/> — its number, its value and any stream it holds —
     /// its pieces placed where they stand in <paramref name="source"/>. What the pages share is read this way, an object at a time,
     /// by whatever needs one a page names.

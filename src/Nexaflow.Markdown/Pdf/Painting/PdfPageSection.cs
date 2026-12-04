@@ -57,6 +57,10 @@ internal readonly record struct PdfPageBox(LayoutSize Size, LayoutMatrix FromUse
         return new PdfPageBox(size, Turned(crop, turns));
     }
 
+    /// <summary>How page <paramref name="index"/> of <paramref name="objects"/> is shown: read from its dictionary alone, nothing it draws.</summary>
+    public static PdfPageBox Of(PdfObjects objects, int index) =>
+        Of(objects.PageObject(index) is { } page ? objects.Object(page)?.Part(Roles.Body) : null, new PdfReach(new Dictionary<long, ContentNode>(), objects));
+
     /// <summary>From a page's own space to the page as shown, turned clockwise by <paramref name="turns"/> quarters.</summary>
     private static LayoutMatrix Turned(LayoutRect crop, int turns)
     {

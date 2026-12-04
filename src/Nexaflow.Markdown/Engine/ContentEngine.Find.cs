@@ -250,6 +250,28 @@ public sealed partial class ContentEngine
     }
 
     /// <summary>
+    /// Stands the view's top <paramref name="below"/> below the top of what was laid for the part of the source starting at
+    /// <paramref name="start"/> — a PDF's page, and a height on it — laying it first where a long document has not, and gives where that
+    /// was laid; null where nothing laid starts there.
+    /// </summary>
+    internal LayoutRect? StandOn(int start, double below)
+    {
+        if (start < 0) return null;
+
+        Uncover(start);
+
+        foreach (var (piece, where) in _laid.Root.Placed())
+        {
+            if (piece.Part is not { } part || part.Start != start) continue;
+
+            if (View.Scrolls) View.TopAt(where.Y + Math.Max(0, below));
+            return where;
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Moves the page so line <paramref name="line"/>, counting from nought, stands where <paramref name="place"/> says, on a page
     /// <paramref name="pageHeight"/> tall in the content's own units: at its top; half way down it, whether or not it was on the page; or,
     /// nearest, brought onto it only where it is not. Hands back, for content shown whole, what whatever holds it is to bring onto its screen.

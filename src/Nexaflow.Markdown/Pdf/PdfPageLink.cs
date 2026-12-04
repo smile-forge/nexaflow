@@ -1,4 +1,8 @@
 using System.Globalization;
+using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Layout;
+using Nexaflow.Markdown.Layout.Pdf;
 
 namespace Nexaflow.Markdown.Pdf;
 
@@ -36,5 +40,25 @@ public readonly record struct PdfPageLink(int Page, double? Top)
 
         link = new PdfPageLink(page, top);
         return true;
+    }
+
+    /// <summary>
+    /// Where <paramref name="href"/>, a link to a page of the document <paramref name="text"/> writes, leads (<see cref="ContentLanguage.PlaceOf"/>):
+    /// the start of the page, and the height it names below the top of the page as laid, in device-independent pixels — null for any other
+    /// link, or for a page the document does not have.
+    /// </summary>
+    public static (int Start, double Below)? Place(string href, IContentCharacters text)
+    {
+        if (!TryRead(href, out var link)) return null;
+
+        var objects = PdfObjects.Of(text);
+        if (link.Page < 1 || link.Page > objects.PageCount) return null;
+
+        var index = link.Page - 1;
+        var below = link.Top is { } top
+            ? Math.Max(0, PdfPageBox.Of(objects, index).FromUser.Transform(new LayoutPoint(0, top)).Y) * PdfPageMeasure.DipsPerPoint
+            : 0;
+
+        return (objects.PageStretch(index).Start, below);
     }
 }

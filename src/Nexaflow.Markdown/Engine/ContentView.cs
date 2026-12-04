@@ -344,6 +344,12 @@ public sealed class ContentView
     /// <summary>Moves the view so <paramref name="offset"/> stands at its top — or the stretch to bring onto the screen of whatever holds content shown whole.</summary>
     public LayoutRect? StandFrom(int offset) => _engine.StandFrom(offset);
 
+    /// <summary>
+    /// Stands the view's top <paramref name="below"/>, in the content's own units, below the top of what was laid for the part of the source
+    /// starting at <paramref name="start"/> — a PDF's page, and a height on it — and gives where that was laid; null where nothing laid starts there.
+    /// </summary>
+    public LayoutRect? StandOn(int start, double below = 0) => _engine.StandOn(start, below);
+
     /// <summary>Whether <paramref name="block"/> is on a page <paramref name="pageHeight"/> tall, all of it.</summary>
     public bool ShowsWhole((int Start, int Length) block, double pageHeight) => _engine.ShowsWhole(block, pageHeight);
 

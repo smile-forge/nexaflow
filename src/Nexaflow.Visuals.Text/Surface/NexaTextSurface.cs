@@ -679,7 +679,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     internal double ScrollableHeight => Math.Max(0, _engine.View.Extent.Height - ViewportHeight);
 
     /// <summary>How tall the view is, in this surface's pixels.</summary>
-    internal double ViewportHeight => _shown.ActualHeight;
+    public double ViewportHeight => _shown.ActualHeight;
 
     /// <summary>How tall the page is, room round it and all, as the view's bar counts it.</summary>
     internal double ExtentHeight => _engine.View.Extent.Height;
@@ -688,7 +688,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     internal double ExtentWidth => _engine.View.Extent.Width;
 
     /// <summary>How wide the view is, in this surface's pixels.</summary>
-    internal double ViewportWidth => _shown.ActualWidth;
+    public double ViewportWidth => _shown.ActualWidth;
 
     /// <summary>Scrolls the view so its top stands <paramref name="offset"/> down, as its bar counts it.</summary>
     internal void ScrollToVerticalOffset(double offset) => _engine.View.ScrollTo(offset);
