@@ -1,3 +1,4 @@
+using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 
@@ -20,6 +21,9 @@ public abstract record PdfPageMade
 
     /// <summary>Page <paramref name="Index"/>, counted from nought, of document <paramref name="Document"/> of those an edit inserts.</summary>
     internal sealed record Inserted(int Document, int Index) : PdfPageMade;
+
+    /// <summary>A page written anew showing <paramref name="Page"/>: a picture made a page of its own.</summary>
+    internal sealed record Picture(PdfPicturePage Page) : PdfPageMade;
 }
 
 /// <summary>
@@ -70,8 +74,8 @@ public static class PdfPageEdits
         var sources = inserted.Select(edit.Insert).ToList();
         var carrying = new PdfCarrying(edit, pages, sources, resources);
         foreach (var page in carrying.Pages)
-            if (page.Sheet is not null)
-                PdfImpositions.Write(edit, carrying.Lookup, page);
+            if (page.Sheet is not null) PdfImpositions.Write(edit, carrying.Lookup, page);
+            else if (page.Picture is not null) PdfPictures.Write(edit, page, carrying.Tagged);
 
         foreach (var carrier in Carriers) carrier.Carry(carrying);
 
@@ -118,6 +122,40 @@ public static class PdfPageEdits
     {
         var lookup = new PdfLookup(objects);
         return PdfValues.Entry(lookup.Entry(objects.Catalog(), "AcroForm"), "XFA") is not null;
+    }
+
+    /// <summary>
+    /// Each of <paramref name="pictures"/> made a page of its own, in order, put before page <paramref name="before"/>, or after the last
+    /// where that is the count of pages — in a tagged document, each a figure among its structure, placed by page. Null where none is given.
+    /// </summary>
+    public static ContentChange? PicturesInserted(ContentDocument document, int before, IReadOnlyList<PdfPicturePage> pictures)
+    {
+        if (pictures.Count == 0) return null;
+
+        var count = PdfObjects.Of(document).PageCount;
+        var at = Math.Clamp(before, 0, count);
+        var pages = Enumerable.Range(0, at).Select(static index => (PdfPageMade)new PdfPageMade.Kept(index))
+            .Concat(pictures.Select(static picture => new PdfPageMade.Picture(picture)))
+            .Concat(Enumerable.Range(at, count - at).Select(static index => new PdfPageMade.Kept(index))).ToList();
+        return Arranged(document, pages);
+    }
+
+    /// <summary>
+    /// Image <paramref name="image"/> — an object of the document — drawn as <paramref name="picture"/> wherever it is drawn: its object
+    /// written as the picture, so every page and form naming it, on a page of its own or placed on a sheet, draws the picture. Null where
+    /// that changes nothing.
+    /// </summary>
+    /// <exception cref="ArgumentException">The document has no image <paramref name="image"/>.</exception>
+    public static ContentChange? ImageReplaced(ContentDocument document, long image, PdfHeldImage picture)
+    {
+        var objects = PdfObjects.Of(document);
+        var lookup = new PdfLookup(objects);
+        if (PdfValues.Name(lookup.Entry(objects.Object(image)?.Part(Roles.Body), "Subtype")) != "Image")
+            throw new ArgumentException($"The document has no image {image}.", nameof(image));
+
+        var edit = new PdfTextEdit(document, objects);
+        edit.Replace(image, picture.Written(edit));
+        return edit.Change();
     }
 
     /// <summary>

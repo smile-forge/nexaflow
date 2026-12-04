@@ -262,7 +262,7 @@ public static class PdfFromText
     }
 
     /// <summary><paramref name="data"/> packed as <c>/FlateDecode</c> unpacks it: a zlib stream.</summary>
-    private static byte[] Packed(byte[] data)
+    internal static byte[] Packed(byte[] data)
     {
         using var packed = new MemoryStream();
         using (var zlib = new ZLibStream(packed, CompressionLevel.Optimal, leaveOpen: true)) zlib.Write(data);

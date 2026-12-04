@@ -8,7 +8,7 @@ namespace Nexaflow.Markdown.Pdf.Editing;
 /// it has none, the first inserted's — holding every document's elements.
 /// <para>
 /// <strong>Each document's top elements are placed among this one's by page.</strong> Where this document's tree holds one element
-/// above the rest — its document — they go inside it; otherwise at the root. Each document's parent tree keys are moved past the keys
+/// alone that groups the rest — its document, a part, a section — they go inside it; otherwise at the root. Each document's parent tree keys are moved past the keys
 /// of those before it, with what names them — its pages, annotations and forms.
 /// </para>
 /// <para>
@@ -16,6 +16,10 @@ namespace Nexaflow.Markdown.Pdf.Editing;
 /// this tree gives already, is given a name of its own, and every element of the document inserted naming it names that. Its top
 /// elements say their language where it differs from this document's. A page of a document with no structure of its own names no
 /// key, so none of its content is taken for this one's.
+/// </para>
+/// <para>
+/// <strong>A picture made a page of its own is a figure.</strong> In a tagged document its content is marked as one, and its element,
+/// described as the picture is, placed among the rest by its page.
 /// </para>
 /// </summary>
 internal sealed class PdfStructureJoin
@@ -29,6 +33,9 @@ internal sealed class PdfStructureJoin
     /// <summary>The flags of a document's marking (14.7.1) any of the documents joined raises.</summary>
     private static readonly string[] Flags = ["Suspects", "UserProperties"];
 
+    /// <summary>The standard roles that group others rather than being content of their own (14.8.4.4): what is joined goes inside the one a tree holds alone.</summary>
+    private static readonly string[] Grouping = ["Document", "DocumentFragment", "Part", "Art", "Sect", "Div", "NonStruct", "Private"];
+
     private readonly PdfCarrying _carrying;
     private readonly Dictionary<string, string> _roles = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _classes = new(StringComparer.Ordinal);
@@ -41,10 +48,16 @@ internal sealed class PdfStructureJoin
 
     private PdfStructureJoin(PdfCarrying carrying) => _carrying = carrying;
 
-    /// <summary>Joins the structure of every document <paramref name="carrying"/> inserts into this one's.</summary>
+    /// <summary>
+    /// Joins into this document's structure that of every document <paramref name="carrying"/> inserts, and makes each picture it makes a
+    /// page of its own a figure of it — none, in a document left untagged.
+    /// </summary>
     public static void Join(PdfCarrying carrying)
     {
-        if (carrying.Root is not { } catalog || carrying.Inserted.Count == 0) return;
+        if (carrying.Root is not { } catalog) return;
+
+        var pictures = carrying.Pages.Where(static page => page.Picture is not null).ToList();
+        if (carrying.Inserted.Count == 0 && pictures.Count == 0) return;
 
         var trees = new List<(PdfInsertedDocument Source, long Number, ContentNode Tree)>();
         foreach (var source in carrying.Inserted)
@@ -55,11 +68,10 @@ internal sealed class PdfStructureJoin
                 Unkeyed(carrying, source);
         }
 
-        if (trees.Count == 0) return;
-        new PdfStructureJoin(carrying).Join(catalog, trees);
+        if (carrying.Tagged) new PdfStructureJoin(carrying).Join(catalog, trees, pictures);
     }
 
-    private void Join(long catalog, List<(PdfInsertedDocument Source, long Number, ContentNode Tree)> trees)
+    private void Join(long catalog, List<(PdfInsertedDocument Source, long Number, ContentNode Tree)> trees, List<PdfNewPage> pictures)
     {
         // The tree joined into: this document's, or where it has none, the first inserted's.
         var (lookup, target, tree, adopted) = PdfValues.Reference(PdfValues.Entry(_carrying.Catalog, "StructTreeRoot")) is { } ours
@@ -75,9 +87,9 @@ internal sealed class PdfStructureJoin
 
         Read(lookup, tree);
 
-        // Where this document's tree holds one element above the rest, what is joined goes inside it.
+        // Where this document's tree holds one element grouping the rest, what is joined goes inside it.
         var top = lookup.Items(PdfValues.Entry(tree, "K"));
-        var container = adopted is null && top is [var only] && PdfValues.Reference(only) is { } element && lookup.Resolved(only) is { Kind: PdfKinds.Dictionary } said
+        var container = adopted is null && top is [var only] && PdfValues.Reference(only) is { } element && lookup.Resolved(only) is { Kind: PdfKinds.Dictionary } said && Groups(lookup, tree, said)
             ? (Number: element, Element: said)
             : ((long Number, ContentNode Element)?)null;
         var parent = container?.Number ?? target;
@@ -96,10 +108,46 @@ internal sealed class PdfStructureJoin
             _carrying.Edit.Remove(number);
         }
 
+        foreach (var page in pictures) Figure(page, parent);
+
         var kids = PdfByPage.Interleaved(placed, _joined, static kid => kid.Page);
         _carrying.Rewrite(parent, "K", PdfWritten.Array(kids.Select(static kid => kid.Text)));
         Write(lookup, target, tree);
         Mark(catalog, adopted, trees);
+    }
+
+    /// <summary>Picture page <paramref name="page"/> made a figure under <paramref name="parent"/>: its element, described as the picture is, and its key in the parent tree.</summary>
+    private void Figure(PdfNewPage page, long parent)
+    {
+        var entries = new List<(string Key, string Value)>
+        {
+            ("Type", "/StructElem"),
+            ("S", PdfWritten.Name(PdfPictures.Role)),
+            ("P", PdfWritten.Reference(parent)),
+            ("Pg", PdfWritten.Reference(page.Number)),
+            ("K", "0"),
+        };
+        if (page.Picture?.Description is { } description) entries.Add(("Alt", PdfWritten.Text(description)));
+
+        var element = _carrying.Edit.Add(PdfWritten.Dictionary(entries));
+        var key = _next++;
+        _parents[key] = PdfWritten.Array([PdfWritten.Reference(element)]);
+        page.Entries["StructParents"] = key.ToString(CultureInfo.InvariantCulture);
+        _joined.Add((PdfWritten.Reference(element), page.At));
+    }
+
+    /// <summary>Whether <paramref name="element"/> of a tree <paramref name="tree"/> has a role that groups others, as the tree maps its roles.</summary>
+    private static bool Groups(PdfLookup lookup, ContentNode tree, ContentNode element)
+    {
+        var map = lookup.Entry(tree, "RoleMap");
+        var role = PdfValues.Name(lookup.Resolved(PdfValues.Entry(element, "S")));
+        for (var hops = 0; role is not null && hops < 8; hops++)
+        {
+            if (Grouping.Contains(role, StringComparer.Ordinal)) return true;
+            role = PdfValues.Name(lookup.Resolved(PdfValues.Entry(map, role)));
+        }
+
+        return false;
     }
 
     /// <summary>What the tree joined into says of its keys, roles, classes, IDs and lists, as <paramref name="lookup"/> reads its document.</summary>

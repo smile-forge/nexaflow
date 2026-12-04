@@ -250,7 +250,7 @@ internal sealed class PdfTextEdit
     private List<ContentDocument> Copied(long copy, long of, IReadOnlyDictionary<string, string?> sets) => Written(of, copy, sets);
 
     /// <summary>The entry a stream whose data the text does not hold is marked with.</summary>
-    private const string Held = "Held";
+    internal const string Held = "Held";
 
     /// <summary><paramref name="body"/> read as a value, to set entries in.</summary>
     private static ContentNode Reread(string body) =>

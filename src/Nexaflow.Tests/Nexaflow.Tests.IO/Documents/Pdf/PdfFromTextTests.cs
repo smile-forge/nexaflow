@@ -4,6 +4,9 @@ using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Pdf.Editing;
 using Nexaflow.Tests.Fixtures;
 using UglyToad.PdfPig;
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Nexaflow.Markdown.Layout;
 
 namespace Nexaflow.Tests.IO.Documents.Pdf;
 
@@ -131,6 +134,47 @@ public class PdfFromTextTests
         Assert.IsTrue(pictures.Count > 0, "the sample has a picture");
         Assert.AreEqual(pictures.Count, placed.Count);
         for (var at = 0; at < pictures.Count; at++) CollectionAssert.AreEqual(pictures[at], placed[at], "its bytes, as the other file packed them, once it is closed");
+    }
+
+    [TestMethod]
+    public void APictureMadeAPageInTheText_IsTheFilesPage_ItsSamplesAndOpacityAsGiven()
+    {
+        using var document = Opened("text.pdf");
+        var text = ContentDocument.Of(PdfAsText.Read(document, default).Text);
+
+        byte[] colour = [255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255];
+        byte[] alpha = [255, 128, 255, 0];
+        var picture = PdfHeldImages.Samples(PdfHeldStreams.Of(document), 2, 2, 3, colour, alpha);
+        var made = text.Apply(PdfPageEdits.PicturesInserted(text, 0, [new PdfPicturePage(picture, new LayoutSize(200, 100))])!);
+        using var written = Again(document, made.ToString());
+
+        Assert.AreEqual(document.NumberOfPages + 1, written.NumberOfPages);
+        Assert.AreEqual(Words(document, 1), Words(written, 2), "the first page stands after the picture");
+
+        var image = written.GetPage(1).GetImages().Single();
+        Assert.AreEqual(2, image.WidthInSamples);
+        Assert.IsTrue(image.TryGetBytesAsMemory(out var samples), "its samples unpack");
+        CollectionAssert.AreEqual(colour, samples.ToArray());
+        Assert.IsTrue(image.ImageDictionary.Data.ContainsKey("SMask"), "drawn through its opacity");
+    }
+
+    [TestMethod]
+    public void AnImageReplacedInTheText_IsThePictureInTheFile()
+    {
+        using var document = Opened("image-only.pdf");
+        var said = PdfAsText.Read(document, default).Text;
+        var image = long.Parse(Regex.Match(said, @"(\d+) 0 obj\n<<[^\n]*/Subtype /Image").Groups[1].Value, CultureInfo.InvariantCulture);
+
+        byte[] grey = [0, 64, 128, 255, 32, 96];
+        var text = ContentDocument.Of(said);
+        var replaced = text.Apply(PdfPageEdits.ImageReplaced(text, image, PdfHeldImages.Samples(PdfHeldStreams.Of(document), 3, 2, 1, grey, []))!);
+        using var written = Again(document, replaced.ToString());
+
+        var drawn = written.GetPage(1).GetImages().Single();
+        Assert.AreEqual(3, drawn.WidthInSamples);
+        Assert.AreEqual(2, drawn.HeightInSamples);
+        Assert.IsTrue(drawn.TryGetBytesAsMemory(out var samples), "its samples unpack");
+        CollectionAssert.AreEqual(grey, samples.ToArray());
     }
 
     /// <summary>Page <paramref name="number"/> saying <paramref name="says"/>: its dictionary numbered <paramref name="object"/>, its content the next.</summary>

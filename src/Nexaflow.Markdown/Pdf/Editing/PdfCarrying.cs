@@ -52,6 +52,9 @@ internal sealed class PdfNewPage(int at, long number, int? index, PdfImposition?
     /// <summary>For a page of a document inserted, which of its pages it is, counted from nought.</summary>
     public int SourceIndex { get; init; }
 
+    /// <summary>For a picture made a page of its own, the picture; null otherwise.</summary>
+    public PdfPicturePage? Picture { get; init; }
+
     /// <summary>For a sheet placing forms, the form each drawing it places is drawn from.</summary>
     public Dictionary<PdfImposedDrawing, long> Forms { get; } = [];
 }
@@ -68,7 +71,7 @@ internal sealed class PdfCarrying
     private readonly Lazy<Annotations> _annotations;
 
     /// <exception cref="ArgumentException">
-    /// A page is made of neither a page the document has, a page of a document inserted, nor a sheet; or pages are inserted other than
+    /// A page is made of neither a page the document has, a page of a document inserted, a sheet nor a picture; or pages are inserted other than
     /// among every page the document has, each kept as it is and in its order.
     /// </exception>
     public PdfCarrying(PdfTextEdit edit, IReadOnlyList<PdfPageMade> made, IReadOnlyList<PdfInsertedDocument> inserted, IPdfResources? resources = null)
@@ -111,6 +114,10 @@ internal sealed class PdfCarrying
                 Home(own, new PdfPageHome(at, own, new LayoutRect(box.Size), LayoutMatrix.Identity, Kept: true));
                 break;
 
+                case PdfPageMade.Picture { Page: var picture }:
+                    pages.Add(new PdfNewPage(at, edit.Number(), null, null, new LayoutMatrix(1, 0, 0, -1, 0, picture.Page.Height)) { Picture = picture });
+                    break;
+
                 case PdfPageMade.Sheet { Imposition: var sheet }:
                 var number = edit.Number();
                 pages.Add(new PdfNewPage(at, number, null, sheet, PdfImpositions.FromUser(sheet)));
@@ -126,7 +133,7 @@ internal sealed class PdfCarrying
                 break;
 
                 default:
-                throw new ArgumentException($"A page is made of a page the document has, a page of a document inserted, or a sheet; {made[at]} is none of them.", nameof(made));
+                throw new ArgumentException($"A page is made of a page the document has, a page of a document inserted, a sheet or a picture; {made[at]} is none of them.", nameof(made));
             }
         }
 
@@ -170,6 +177,12 @@ internal sealed class PdfCarrying
 
     /// <summary>The catalog's dictionary, or null.</summary>
     public ContentNode? Catalog { get; }
+
+    /// <summary>Whether the document is tagged once the edit is made: it, or a document whose pages it inserts, has a logical structure.</summary>
+    public bool Tagged => HasStructure(Body, Catalog) || Inserted.Any(static source => HasStructure(source.Body, source.Catalog));
+
+    private static bool HasStructure(Func<long?, ContentNode?> body, ContentNode? catalog) =>
+        body(PdfValues.Reference(PdfValues.Entry(catalog, "StructTreeRoot"))) is { Kind: PdfKinds.Dictionary };
 
     /// <summary>Where the content of page object <paramref name="page"/> lands, in the order of the pages made — none where it goes, or it is no page.</summary>
     public IReadOnlyList<PdfPageHome> Homes(long? page) => page is { } number && _homes.TryGetValue(number, out var homes) ? homes : [];
