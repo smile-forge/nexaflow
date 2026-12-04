@@ -17,9 +17,10 @@ namespace Nexaflow.Markdown.Layout.Pdf;
 /// </para>
 /// <para>
 /// Over each run of glyphs go the words it says, set in the installed face standing in for its font and stretched along its
-/// baseline — invisible, and what a press, a drag and a search land on. A run whose glyphs draw exactly the characters their
-/// string spells, one apiece, is one piece of words that maps letter for letter; any other glyph is a piece of its own that stands
-/// for the characters that set it.
+/// baseline — invisible, and what a press, a drag and a search land on. A showing is one piece of words, each of its letters
+/// standing for the characters of its string that set it (<see cref="LayoutLetters"/>) — a code of several, the brackets and
+/// spacing written between two strings left between two letters — so a showing is pressed, picked out and erased letter by letter
+/// without a piece for each glyph.
 /// </para>
 /// </summary>
 internal sealed class PdfPageLaying
@@ -48,6 +49,11 @@ internal sealed class PdfPageLaying
 
     /// <summary>Whether the innermost piece open holds no piece yet: what is painted now is its own marks, painted before any it will hold.</summary>
     private bool _bare;
+
+    /// <summary>Where each letter of the words being laid is written, gathered here so a showing's letters are counted into one list.</summary>
+    private readonly List<int> _letterFrom = [];
+
+    private readonly List<int> _letterTo = [];
 
     private PdfPageLaying(LayoutBuilder into, Shared shared, LayoutMatrix scale, bool words, LayoutRect visible)
     {
@@ -217,9 +223,11 @@ internal sealed class PdfPageLaying
         {
             var shape = contour.Shaped(Medium, toTree, evenOdd);
             var thickness = width * scale;
-            Draw(Miters(contour, toTree, width, style, scale) is { } restored
-                ? new GeometryMark(Outlined(shape, Medium.Stroke(ink, thickness, dashes, Ends(StrokeJoin.Bevel)), restored), ink, null)
-                : new GeometryMark(shape, null, Medium.Stroke(ink, thickness, dashes, Ends(style.Join))));
+            if (Miters(contour, toTree, width, style, scale) is { } restored)
+                Draw(new GeometryMark(Outlined(shape, Medium.Stroke(ink, thickness, dashes, Ends(StrokeJoin.Bevel)), restored), ink, null));
+            else
+                Line(shape, Medium.Stroke(ink, thickness, dashes, Ends(style.Join)), style, contour.Joins);
+
             return;
         }
 
@@ -228,6 +236,24 @@ internal sealed class PdfPageLaying
             ? Outlined(drawn, Medium.Stroke(ink, width, dashes, Ends(StrokeJoin.Bevel)), miters)
             : Medium.Widen(drawn, Medium.Stroke(ink, width, dashes, Ends(style.Join)));
         Draw(new GeometryMark(Medium.Transformed(widened, toTree), ink, null));
+    }
+
+    /// <summary>
+    /// <paramref name="shape"/> drawn as a line, the piece it is drawn on reaching as far as the line paints. A mark covers its outline,
+    /// and a line paints past that — a straight one covers nothing across — so without this a piece holding only lines, blended into
+    /// what is under it, would have no room to blend them in. <paramref name="joins"/> says whether its steps meet anywhere.
+    /// </summary>
+    private void Line(LayoutShape shape, LayoutStroke stroke, PdfStrokeStyle style, bool joins)
+    {
+        Draw(new GeometryMark(shape, null, stroke));
+
+        var outline = shape.Bounds;
+        if (outline.IsEmpty) return;
+
+        // Half the line's width either side, as far as a square end's corner, and where it has joins, as far as a miter its limit lets out.
+        var past = stroke.Thickness / 2 * Math.Max(joins && style.Join == StrokeJoin.Miter ? Math.Max(style.MiterLimit, 1) : 1,
+                                                   style.Cap == StrokeCap.Square ? Math.Sqrt(2) : 1);
+        _into.Covers(LayoutRect.Inflate(outline, past, past));
     }
 
     /// <summary>
@@ -452,12 +478,12 @@ internal sealed class PdfPageLaying
         var ends = new StrokeEnds(style.Cap, style.Cap, style.Cap, style.Join, Math.Max(style.MiterLimit, 1),
                                   style.Dashes.Count > 0 ? style.DashPhase * scale / thickness : 0);
 
-        Draw(new GeometryMark(shape, null, Medium.Stroke(ink, thickness, Dashes(style, thickness / Math.Max(scale, 1e-9)), ends)));
+        Line(shape, Medium.Stroke(ink, thickness, Dashes(style, thickness / Math.Max(scale, 1e-9)), ends), style, joins: true);
     }
 
     /// <summary>
-    /// The run's words: each stretch of glyphs that draws just what its string spells, a character apiece, one piece that maps letter
-    /// for letter; every other glyph a piece of its own, standing for the characters that set it.
+    /// The run's words: each stretch of glyphs written on this page in the order their strings write them one piece, mapping each of
+    /// its letters to what set it; glyphs set by nothing on this page — a string written elsewhere — a piece standing for nothing.
     /// </summary>
     private void Words(PdfDrawnText text)
     {
@@ -465,41 +491,86 @@ internal sealed class PdfPageLaying
 
         for (var first = 0; first < glyphs.Count;)
         {
-            var glyph = glyphs[first];
-            if (glyph.Text.Length == 0)
+            if (glyphs[first].Text.Length == 0)
             {
                 first++;
                 continue;
             }
 
-            var part = glyph.Written is { } written ? _shared.PartOf(written) : null;
-            var maps = part is not null && Spells(glyph);
             var after = first + 1;
+            if (WrittenIn(glyphs[first]) is not { } written)
+            {
+                while (after < glyphs.Count && WrittenIn(glyphs[after]) is null) after++;
+                Set(text, first, after, null, null);
+            }
+            else
+            {
+                after = Letters(glyphs, first, written, out var part, out var letters);
+                Set(text, first, after, part, letters);
+            }
 
-            if (maps)
-                while (after < glyphs.Count && ReferenceEquals(glyphs[after].Written, glyph.Written) && Spells(glyphs[after])
-                       && glyphs[after].Spelled.Start == glyphs[after - 1].Spelled.Start + 1)
-                    after++;
-
-            var from = glyph.Spelled.Start;
-            var to = glyphs[after - 1].Spelled.Start + glyphs[after - 1].Spelled.Length;
-
-            Set(text, first, after, part is null || to <= from ? null : new PartSlice(part, from, to - from), maps);
             first = after;
         }
     }
 
-    /// <summary>Whether a glyph draws the one character that set it, as its string spells it.</summary>
-    private bool Spells(PdfDrawnGlyph glyph) =>
-        glyph is { Written: { } written, Text.Length: 1, Spelled.Length: 1 }
-        && _shared.Spelling(written) is var spelled && glyph.Spelled.Start < spelled.Length && spelled[glyph.Spelled.Start] == glyph.Text[0];
+    /// <summary>
+    /// The glyphs from <paramref name="first"/> that one piece of words stands for — each written on this page after the one before it,
+    /// a glyph saying nothing (one an <c>/ActualText</c> said for) only widening what the letters before it are set across — and where
+    /// each of their letters is written: null where each is the one character at its place.
+    /// </summary>
+    private int Letters(IReadOnlyList<PdfDrawnGlyph> glyphs, int first, ContentPart written, out ISourcePart part, out LayoutLetters? letters)
+    {
+        var holder = written;
+        var (from, to) = Stretch(glyphs[first], written);
+        var (start, plain) = (from, true);
+        _letterFrom.Clear();
+        _letterTo.Clear();
+
+        var after = first;
+        while (true)
+        {
+            foreach (var _ in glyphs[after].Text)
+            {
+                plain &= from == start + _letterFrom.Count && to == from + 1;
+                _letterFrom.Add(from);
+                _letterTo.Add(to);
+            }
+
+            if (++after == glyphs.Count || WrittenIn(glyphs[after]) is not { } next) break;
+
+            var (nextFrom, nextTo) = Stretch(glyphs[after], next);
+            if (!LayoutLetters.Continues(from, to, nextFrom, nextTo)) break;
+
+            // The piece stands for what holds every string it shows: the string, or the array of them a showing spaces.
+            var widened = holder;
+            while (widened is not null && (next.Start < widened.Start || next.End() > widened.End())) widened = widened.Parent;
+            if (widened is null) break;
+
+            (holder, from, to) = (widened, nextFrom, nextTo);
+        }
+
+        // A letter to a character, every character of the stretch a letter — not where a glyph saying nothing ends it.
+        plain &= to - start == _letterFrom.Count;
+
+        part = new PartSlice(holder, start - holder.Start, to - start);
+        letters = plain ? null : new LayoutLetters([.. _letterFrom.Select(at => at - start)], [.. _letterTo.Select(at => at - start)]);
+        return after;
+    }
+
+    /// <summary>Where in the document the characters that set a glyph are — read as the words are laid, never kept.</summary>
+    private static (int From, int To) Stretch(PdfDrawnGlyph glyph, ContentPart written) =>
+        (written.Start + glyph.Spelled.Start, written.Start + glyph.Spelled.Start + glyph.Spelled.Length);
+
+    /// <summary>The string on this page that set a glyph, or null where it was written elsewhere.</summary>
+    private ContentPart? WrittenIn(PdfDrawnGlyph glyph) => glyph.Written is { } written ? _shared.PartOf(written) : null;
 
     /// <summary>
-    /// The glyphs from <paramref name="first"/> up to <paramref name="after"/> as words a caret can stand in: set in the face standing in
+    /// The glyphs from <paramref name="first"/> up to <paramref name="after"/> as words a caret can stand in — where they stand for
+    /// <paramref name="part"/>, their letters written there as <paramref name="letters"/> says: set in the face standing in
     /// for the run's font at its em, then stretched along its baseline from the first glyph's origin to the last one's advance — so a
     /// press on a glyph lands on its letter, give or take how the two faces divide the line between them.
     /// </summary>
-    private void Set(PdfDrawnText text, int first, int after, ISourcePart? part, bool maps)
+    private void Set(PdfDrawnText text, int first, int after, ISourcePart? part, LayoutLetters? letters)
     {
         var (start, last) = (text.Glyphs[first].ToPage * _scale, text.Glyphs[after - 1]);
         var origin = start.Transform(new LayoutPoint(0, 0));
@@ -521,7 +592,7 @@ internal sealed class PdfPageLaying
                    * LayoutMatrix.Translation(origin.X, origin.Y);
 
         Open(LayoutPieces.Words, part, new LayoutPaint(Turn: [Medium.Turn(turn)]));
-        _into.Words(new LayoutWords(words, default, Maps: maps));
+        _into.Words(new LayoutWords(words, default, Maps: part is not null, Letters: letters));
         _into.Covers(new LayoutRect(0, 0, set, words.Height));
         Close();
     }
@@ -602,8 +673,6 @@ internal sealed class PdfPageLaying
     private sealed class Shared(ILayoutMedium medium, LayoutStyle style, ContentPart page)
     {
         private Dictionary<ContentNode, ContentPart>? _parts;
-        private readonly Dictionary<ContentNode, string> _spellings = new(ReferenceEqualityComparer.Instance);
-
         public ILayoutMedium Medium { get; } = medium;
 
         public LayoutStyle Style { get; } = style;
@@ -622,13 +691,6 @@ internal sealed class PdfPageLaying
             }
 
             return _parts.GetValueOrDefault(written);
-        }
-
-        /// <summary>The characters <paramref name="written"/> was written as, read once.</summary>
-        public string Spelling(ContentNode written)
-        {
-            if (!_spellings.TryGetValue(written, out var spelled)) _spellings[written] = spelled = written.Print();
-            return spelled;
         }
     }
 }

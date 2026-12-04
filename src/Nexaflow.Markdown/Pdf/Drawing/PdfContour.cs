@@ -56,6 +56,29 @@ public sealed class PdfContour
     /// <summary>Whether there is nothing to draw.</summary>
     public bool IsEmpty => _steps.Length == 0;
 
+    /// <summary>
+    /// Whether one step meets another anywhere along it — two steps in one figure, or a figure closed — where a line drawn along it
+    /// shows its join; a single line or curve has only its ends.
+    /// </summary>
+    public bool Joins
+    {
+        get
+        {
+            var drawn = 0;
+            foreach (var step in _steps)
+            {
+                switch (step)
+                {
+                    case Step.Move: drawn = 0; break;
+                    case Step.Close: if (drawn > 0) return true; break;
+                    default: if (++drawn > 1) return true; break;
+                }
+            }
+
+            return false;
+        }
+    }
+
     /// <summary>How many coordinates (not points) a step consumes.</summary>
     public static int Arity(Step step) => step switch
     {

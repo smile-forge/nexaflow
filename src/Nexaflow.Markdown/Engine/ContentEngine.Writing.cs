@@ -563,11 +563,23 @@ public sealed partial class ContentEngine
     {
         if (state.HasSelection || state.Raw is not null) return null;
 
+        // A run of text is letters, so backspace takes the one behind the caret: all that is written for it, where a code of several
+        // characters sets it.
+        if (_laid.Root.WordsAt(state.Caret) is { Words: { } words, Part: { } part })
+        {
+            var caret = state.Caret - part.Start;
+            var behind = words.LettersBefore(caret);
+            if (behind > 0 && words.WrittenTo(behind) == caret)
+            {
+                var from = words.WrittenFrom(behind - 1);
+                return caret - from > 1 ? state.Remove(part.Start + from, caret - from) : null;
+            }
+        }
+
         var at = _laid.Root.StopAt(state.Caret);
         if (at < 0 || _laid.Places[at] is not { Trailing: true } place) return null;
 
-        // A run of text is characters, so backspace takes one of them. Taking the whole run would delete a slice's value because
-        // the reader wanted its last digit gone.
+        // Taking the whole of a run behind the caret would delete a slice's value because the reader wanted its last digit gone.
         if (place.Against.Words is { Maps: true }) return null;
 
         // One character has nothing hidden behind it — the ordinary backspace is already right.

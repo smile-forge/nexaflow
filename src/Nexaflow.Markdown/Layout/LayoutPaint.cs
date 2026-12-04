@@ -145,8 +145,29 @@ public sealed class LayoutKept
 /// Whether pressing it shows what was written so it can be typed into: true for a run that is a formatted view of its own source,
 /// false for one that says something about a part rather than showing it, like the share of a pie a slice takes.
 /// </param>
-public sealed record LayoutWords(IShapedText Glyphs, LayoutPoint At, bool Maps, bool Writes = false)
+/// <param name="Letters">
+/// Where each letter is written in the part, for a run that maps its letters to what was written but not one character apiece —
+/// letters set by codes, or with something written between them; null where each letter is the character at its own place.
+/// </param>
+public sealed record LayoutWords(IShapedText Glyphs, LayoutPoint At, bool Maps, bool Writes = false, LayoutLetters? Letters = null)
 {
+    /// <summary>Where letter <paramref name="index"/> begins in the part the run stands for; past the last letter, where the last ends.</summary>
+    public int WrittenFrom(int index) => Letters?.Start(index) ?? index;
+
+    /// <summary>Where the letters before position <paramref name="index"/> end in the part the run stands for: where a caret put there is.</summary>
+    public int WrittenTo(int index) => Letters?.End(index) ?? index;
+
+    /// <summary>Where in the part the run stands for <paramref name="at"/> means, in its piece's own frame — as <see cref="IndexAt(LayoutPoint)"/>.</summary>
+    public int WrittenAt(LayoutPoint at) => WrittenTo(IndexAt(at));
+
+    /// <summary>The position a place in the part the run stands for is drawn at: after every letter written wholly before it.</summary>
+    public int LettersBefore(int offset) => Letters?.Before(offset) ?? offset;
+
+    /// <summary>How many of its letters begin before a place in the part the run stands for.</summary>
+    public int LettersBegun(int offset) => Letters?.Begun(offset) ?? offset;
+
+    /// <summary>What a stretch of the part the run stands for covers, in the piece's own frame: every letter it reaches into.</summary>
+    public LayoutRect CoversWritten(int from, int to) => Covers(LettersBefore(from), LettersBegun(to));
     /// <summary>How many characters are drawn.</summary>
     public int Length => Glyphs.Text.Length;
 

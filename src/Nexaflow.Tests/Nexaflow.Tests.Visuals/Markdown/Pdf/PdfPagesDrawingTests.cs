@@ -65,6 +65,16 @@ public class PdfPagesDrawingTests
     }
 
     [TestMethod]
+    public void ABlendedStraightLine_ReachesAsFarAsItPaints_SoItsBlendHasRoomToBeMade()
+    {
+        var laid = Lay(Shared + Page(1, 10, "/MediaBox [0 0 300 200] /Resources << /ExtGState << /GS1 << /BM /Multiply >> >> >>",
+                                     "q /GS1 gs 4 w 10 50 m 200 50 l S Q"));
+        var blended = laid.Root.SelfAndDescendants().Single(static piece => piece.Painting is { Blend: LayoutBlend.Multiply });
+
+        Assert.AreEqual(4 * PdfPageMeasure.DipsPerPoint, blended.Box.Height, 1e-6, "as thick as the line, though its outline is not");
+    }
+
+    [TestMethod]
     public void AStencilInOneColour_IsDrawnAsAPictureInThatColour_NotThroughAMaskOfItsBits()
     {
         var source = Shared + "6 0 obj\n<< /Type /XObject /Subtype /Image /ImageMask true /Width 2 /Height 2 /Held true >>\nendobj\n"
@@ -88,6 +98,64 @@ public class PdfPagesDrawingTests
         Assert.IsTrue(words.Words.Maps, "every glyph draws the character that set it");
         Assert.AreEqual(source.IndexOf("the peregrine", StringComparison.Ordinal), words.Part!.Start);
         Assert.AreEqual("the peregrine".Length, words.Part.Length);
+    }
+
+    /// <summary>A showing spaced between its strings, one of them a code: the words <c>peregrine</c>.</summary>
+    private const string Spaced = "[(pe) -20 (re) 30 <67> (rine)] TJ";
+
+    [TestMethod]
+    public void AShowingIsOnePieceOfWords_EachLetterStandingForWhatSetIt_AndTheSpacingBetweenTwoStringsOnePlace()
+    {
+        var source = Shared + Page(1, 10, $"/MediaBox [0 0 300 200] {Fonts}", $"BT /F1 14 Tf 20 150 Td {Spaced} ET");
+        var root = Lay(source).Root;
+        var at = source.IndexOf(Spaced, StringComparison.Ordinal);
+        var words = root.SelfAndDescendants().Single(static piece => piece.Kind == LayoutPieces.Words);
+
+        Assert.AreEqual("peregrine", words.Words!.Glyphs.Text);
+        Assert.IsTrue(words.Words.Maps, "pressed and picked out letter by letter");
+        Assert.AreEqual(at + 2, words.Part!.Start, "from the first letter written");
+        Assert.AreEqual(at + Spaced.IndexOf("rine", StringComparison.Ordinal) + 4, words.Part.End(), "to the last");
+
+        var afterPe = root.CaretRect(at + Spaced.IndexOf("e)", StringComparison.Ordinal) + 1);
+        var beforeRe = root.CaretRect(at + Spaced.IndexOf("(re", StringComparison.Ordinal) + 1);
+        Assert.AreEqual(afterPe.X, beforeRe.X, 1e-6, "the spacing written between two strings is one place between two letters");
+
+        var code = at + Spaced.IndexOf("67", StringComparison.Ordinal);
+        var (before, after) = (root.CaretRect(code), root.CaretRect(code + 2));
+        var g = root.RangeRects(code, 2).Single();
+        Assert.IsTrue(after.X > before.X, "a code is one letter");
+        Assert.AreEqual(before.X, g.Left, 0.01, "what the code writes is picked out as its letter");
+        Assert.AreEqual(after.X, g.Right, 0.01);
+    }
+
+    [TestMethod]
+    public void APressOnALetterACodeSet_PutsTheCaretAfterTheCode_OrAfterTheLetterBeforeIt()
+    {
+        var source = Shared + Page(1, 10, $"/MediaBox [0 0 300 200] {Fonts}", $"BT /F1 14 Tf 20 150 Td {Spaced} ET");
+        var root = Lay(source).Root;
+        var at = source.IndexOf(Spaced, StringComparison.Ordinal);
+        var code = at + Spaced.IndexOf("67", StringComparison.Ordinal);
+        var (before, after) = (root.CaretRect(code), root.CaretRect(code + 2));
+        var (middle, level) = ((before.X + after.X) / 2, before.Y + (before.Height / 2));
+        var quarter = (after.X - before.X) / 4;
+
+        Assert.AreEqual(code + 2, root.OffsetAt(new LayoutPoint(middle + quarter, level)), "its right half: after the code");
+        Assert.AreEqual(at + Spaced.IndexOf("re)", StringComparison.Ordinal) + 2, root.OffsetAt(new LayoutPoint(middle - quarter, level)),
+                        "its left half: after the letter before it, in its own string");
+    }
+
+    [TestMethod]
+    public void BackspaceAfterALetterACodeSet_TakesTheWholeCode()
+    {
+        var source = Shared + Page(1, 10, $"/MediaBox [0 0 300 200] {Fonts}", $"BT /F1 14 Tf 20 150 Td {Spaced} ET");
+        var engine = Shown(source, 800, readOnly: false);
+        var code = source.IndexOf(Spaced, StringComparison.Ordinal) + Spaced.IndexOf("67", StringComparison.Ordinal);
+
+        engine.TakeCaret(code + 2);
+        Assert.IsTrue(engine.Backspace());
+
+        StringAssert.Contains(engine.Editor.State.Document.ToString(), "30 <> (rine)", "the code went whole, and nothing else");
+        Assert.AreEqual(code, engine.Editor.State.Caret);
     }
 
     [TestMethod]
@@ -222,12 +290,12 @@ public class PdfPagesDrawingTests
     private static Laid Lay(string source) =>
         Laying.Lay(PdfParser.Language, source, 1000, WpfStyles.Light, inputs: new ContentInputs(PdfResources: new SquareResources()));
 
-    /// <summary>The pages shown as a PDF's tab shows them, on a screen 1000 wide and <paramref name="height"/> tall.</summary>
-    private static ContentEngine Shown(string source, double height)
+    /// <summary>The pages shown as a PDF's tab shows them, on a screen 1000 wide and <paramref name="height"/> tall — written in, where not <paramref name="readOnly"/>.</summary>
+    private static ContentEngine Shown(string source, double height, bool readOnly = true)
     {
         var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Light);
         engine.EditedDocument = new EditedDocument(source);
-        engine.Show(new ShownAs(WpfStyles.Light) { Language = PdfParser.Language, IsReadOnly = true, Inputs = new ContentInputs(PdfResources: new SquareResources()) });
+        engine.Show(new ShownAs(WpfStyles.Light) { Language = PdfParser.Language, IsReadOnly = readOnly, Inputs = new ContentInputs(PdfResources: new SquareResources()) });
         engine.View.Scrolls = true;
         engine.Fit(1000);
         engine.View.Sized(1000, height);

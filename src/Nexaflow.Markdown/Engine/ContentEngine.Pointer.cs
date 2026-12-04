@@ -619,7 +619,8 @@ _preview = carried is { } laid && _marked is null ? LaidOut(new EditState(laid.S
         // In a run of text, the word you pressed is a word of it rather than the whole run.
         if (under is { Words: { Maps: true } words, Part: { } part })
         {
-            var (from, to) = words.WordAt(here - part.Start);
+            var (first, after) = words.WordAt(words.LettersBefore(here - part.Start));
+            var (from, to) = (words.WrittenFrom(first), words.WrittenTo(after));
             Select(part.Start + from, to - from);
         }
         else if (under.Exists && under.Sits() is { Length: > 0 } sits) Select(sits.Start, sits.Length);

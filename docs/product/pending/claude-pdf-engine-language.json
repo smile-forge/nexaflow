@@ -610,6 +610,18 @@
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Pdf/PdfPageReadingTests.cs",
             "class": "PdfPageReadingTests",
             "method": "AWord_IsSelectableWhereItsGlyphsAre"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Pdf/PdfPagesDrawingTests.cs",
+            "class": "PdfPagesDrawingTests",
+            "method": "AShowingIsOnePieceOfWords_EachLetterStandingForWhatSetIt_AndTheSpacingBetweenTwoStringsOnePlace"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Pdf/PdfPagesDrawingTests.cs",
+            "class": "PdfPagesDrawingTests",
+            "method": "BackspaceAfterALetterACodeSet_TakesTheWholeCode"
           }
         ]
       }
@@ -777,11 +789,32 @@
           }
         ]
       }
+    },
+    "layout-words": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LayoutPaint.cs",
+          "class": "LayoutWords"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Prose/LayoutText.cs",
+          "class": "LayoutText",
+          "method": "Words"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LayoutLetters.cs",
+          "class": "LayoutLetters"
+        }
+      ]
     }
   },
   "is_empty": false,
-  "changed_sets": 30,
+  "changed_sets": 31,
   "touched_nodes": [
+    "layout-words",
     "layout-words-source-letters",
     "pdf-blend",
     "pdf-colour",
