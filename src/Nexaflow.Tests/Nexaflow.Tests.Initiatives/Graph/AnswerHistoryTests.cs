@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Nexaflow.Services.Initiatives.Graph;
@@ -123,5 +124,29 @@ public class AnswerHistoryTests
 
         Assert.IsFalse(ok);
         StringAssert.Contains(text, "none has been given here yet");
+    }
+
+    [TestMethod]
+    public void AHandleGivenBeforeARestart_IsRefused_AndItsNumberIsNeverGivenAgain()
+    {
+        var dir = TestTemp.CreateSubdirectory("nexa-answer-numbers-").FullName;
+        try
+        {
+            var numbering = Path.Combine(dir, "graph", "answers.last");
+            var before    = new AnswerHistory(_ => null, numbering);
+            var first     = before.Keep("graph edit move", ["the diff"]);
+            var second    = before.Keep("nfi build App.slnx", ["the errors"]);
+
+            // The resident process ends and another starts, with nothing kept but the number it had reached.
+            var after = new AnswerHistory(_ => null, numbering);
+            var third = after.Keep("graph edit rename", ["another diff"]);
+
+            Assert.IsTrue(third > second, $"@{third} is a new number, not @{first} handed out again");
+            var (text, ok) = after.Read(first, null, whole: true, budget: 1_000);
+            Assert.IsFalse(ok, text);
+            StringAssert.Contains(text, $"@{first} was given before this nfi process started");
+            StringAssert.Contains(after.Read(third, null, whole: true, budget: 1_000).Text, "another diff");
+        }
+        finally { try { Directory.Delete(dir, recursive: true); } catch { } }
     }
 }

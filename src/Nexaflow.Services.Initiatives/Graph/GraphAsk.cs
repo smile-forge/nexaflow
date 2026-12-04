@@ -229,13 +229,11 @@ public static class GraphAsk
         int? number = handle == "@" ? null : int.TryParse(handle.AsSpan(1), out var n) && n > 0 ? n : -1;
         if (number == -1) return $"'{handle}' is not an answer: @ is the last one, @<n> the one numbered n.";
 
-        var (oldest, newest) = history.Range;
         entry = history.Get(number);
         if (entry is not null) return null;
         if (number is { } printed && history.PageOf(printed) is not null)
-            return $"{handle} is what a command printed, not a question's answer - nfi more {handle} reads it, --grep <regex> searches it.";
-        return newest == 0 ? "there is no earlier answer to continue yet."
-                           : $"there is no answer {handle} - the ones kept are @{oldest} to @{newest}.";
+            return $"{handle} is what a command printed, not a question's answer - nfi more {printed} reads it, --grep <regex> searches it.";
+        return number is { } missing ? history.NotKept(missing) : "there is no earlier answer to continue yet.";
     }
 
     /// <summary><c>@3 more</c>: the next part of an answer that was too long to print whole.</summary>

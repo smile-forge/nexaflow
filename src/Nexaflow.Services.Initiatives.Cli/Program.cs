@@ -346,10 +346,10 @@ internal static class Program
                          ask '@3 | like Tests | files'        continue answer @3 - every answer ends with its handle; @ is the last
             more       An answer too long to print whole prints what the command concluded, with each run of detail - an
                        edit's diff, the errors past the first 30, the whole of a failing test's trace - folded into one line
-                       naming the answer's handle, and the resident process keeps all of it. more @7 reads the next part of
-                       answer @7 (@, or nothing, for the newest kept), --all all of it, --grep <regex> the lines matching
+                       naming the answer's handle, and the resident process keeps all of it. more 7 reads the next part of
+                       answer @7 (@ for the newest kept), --all all of it, --grep <regex> the lines matching
                        with two either side - instead of the edit, the build or the run done again. The last 50 answers are
-                       kept, in memory, until the resident process ends.
+                       kept, in memory, until the resident process ends; one started again never gives their numbers again.
             keep       Keeps what is piped in as an answer, for more to read back - how a test run, which runs outside the
                        resident process, keeps its detail.
             test       Builds and runs the tests that exercise a node: the tests that use it, the tests of what uses it
@@ -1049,7 +1049,7 @@ internal static class Program
         else rel = id.StartsWith("file:", StringComparison.Ordinal) ? id["file:".Length..] : id;
 
         var full = CodeFilePath(root, rel, a.Has("--main"));
-        if (full is null) { Console.Error.WriteLine($"error: file not found: {rel}"); return Error; }
+        if (full is null) { Console.Error.WriteLine($"error: {NotInTree(root, rel, a.Has("--main"))}"); return Error; }
 
         AdoptFileIfUnknown(root, a.Has("--main"), rel);
 
@@ -1146,7 +1146,8 @@ internal static class Program
         if (!RequestScope.Serving) return null;
         var tree = Path.GetFullPath(CodeRootFor(productRoot, main)).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         return Histories.GetOrAdd($"{tree}|{main}",
-                                  _ => new AnswerHistory(rel => CodeFilePath(productRoot, rel, main) is { } full ? File.GetLastWriteTimeUtc(full) : null));
+                                  _ => new AnswerHistory(rel => CodeFilePath(productRoot, rel, main) is { } full ? File.GetLastWriteTimeUtc(full) : null,
+                                                         GraphStore(productRoot, main).AnswerNumberFilePath(main)));
     }
 
     /// <summary>Keeps the whole of a long answer a command printed folded, and returns its number - null outside the resident process.</summary>
@@ -1198,11 +1199,17 @@ internal static class Program
     {
         if (!TryRead(Specs.More, args, out var a, out var root, out var parseCode)) return parseCode;
 
+        // The handle is required. PowerShell reads an unquoted @7 as splatting a variable named 7, which is not there, so the
+        // handle arrives as nothing; reading the newest answer then printed another answer as if it were the one asked for.
+        if (a.Positionals.FirstOrDefault(p => p.Length > 0) is not { } handle)
+            return VerbUsage("more reads a kept answer by its handle - 7 (or @7), or @ for the newest - and none reached nfi. "
+                           + "In PowerShell an unquoted @7 is splatting and arrives as nothing: write nfi more 7.");
+
         int? number = null;
-        if (a.Positionals.FirstOrDefault(p => p.Length > 0) is { } handle && handle != "@")
+        if (handle != "@")
         {
-            if (!handle.StartsWith('@') || !int.TryParse(handle.AsSpan(1), out var n) || n <= 0)
-                return VerbUsage($"more reads a kept answer by its handle - @7, or @ for the newest - not '{handle}'");
+            if (!int.TryParse(handle.StartsWith('@') ? handle.AsSpan(1) : handle.AsSpan(), out var n) || n <= 0)
+                return VerbUsage($"more reads a kept answer by its handle - 7 (or @7), or @ for the newest - not '{handle}'");
             number = n;
         }
 
@@ -1244,7 +1251,7 @@ internal static class Program
 
         var lines  = ReadStdin().Replace("\r", "").TrimEnd('\n').Split('\n');
         var number = history.Keep(a.Positionals.FirstOrDefault(p => p.Length > 0) ?? "nfi keep", lines);
-        Console.WriteLine($"kept as @{number}, {lines.Length} line(s) - nfi more @{number} reads it, --grep <regex> searches it.");
+        Console.WriteLine($"kept as @{number}, {lines.Length} line(s) - nfi more {number} reads it, --grep <regex> searches it.");
         return Clean;
     }
 
@@ -2310,19 +2317,27 @@ internal static class Program
         return full is not null ? File.ReadAllText(full).Replace("\r\n", "\n").Split('\n') : null;
     }
 
-    /// <summary>Resolves a repo-relative code file to an absolute path, most-specific first: the caller's own
-    /// working tree (so a graph query from a linked worktree shows the code on the branch being edited), then the
-    /// product root — unless <paramref name="main"/> forces the product (main-checkout) copy. Returns null when the
-    /// file is in neither. In a normal checkout the two roots are the same directory, so this changes nothing.</summary>
+    /// <summary>
+    /// Where <paramref name="rel"/> is in the tree this command is about — the caller's worktree, or the main checkout with
+    /// <c>--main</c> — or null when that tree has not got it. Never another tree's copy: from a worktree, a file its branch
+    /// deleted or never had would be read, and written, in the main checkout as if it were the branch's.
+    /// </summary>
     private static string? CodeFilePath(string productRoot, string rel, bool main)
     {
-        var roots = main ? new[] { productRoot } : FileRootsFor(productRoot);
-        foreach (var r in roots)
-        {
-            var full = Path.Combine(r, rel.Replace('/', Path.DirectorySeparatorChar));
-            if (File.Exists(full)) return full;
-        }
-        return null;
+        var full = Path.Combine(CodeRootFor(productRoot, main), rel.Replace('/', Path.DirectorySeparatorChar));
+        return File.Exists(full) ? full : null;
+    }
+
+    /// <summary>
+    /// Why <paramref name="rel"/> cannot be read from the tree this command is about — and, when that is a worktree that has
+    /// not got it, that the main checkout still has, so a file the branch deleted reads as gone rather than as missing.
+    /// </summary>
+    private static string NotInTree(string productRoot, string rel, bool main)
+    {
+        var tree = CodeRootFor(productRoot, main);
+        return !PathsEqual(tree, productRoot) && File.Exists(Path.Combine(productRoot, rel.Replace('/', Path.DirectorySeparatorChar)))
+            ? $"{rel} is not in this worktree ({tree}) - the main checkout has it; --main reads it there."
+            : $"file not found: {rel}";
     }
 
     /// <summary>One call that packs everything about a node an agent needs to act: identity + metadata, its source

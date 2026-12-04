@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -23,11 +24,12 @@ namespace Nexaflow.Services.Initiatives.Graph;
 /// </para>
 /// <para>
 /// Kept in memory by the resident process: the last <see cref="Kept"/> answers, and of their text no more than
-/// <see cref="KeptChars"/> characters, the oldest going first.
+/// <see cref="KeptChars"/> characters, the oldest going first. The numbers outlive it: the last one given is written
+/// down, and a process that starts again carries on from it, so a handle printed before a restart is refused rather than
+/// coming to name another answer.
 /// </para>
 /// </summary>
-/// <param name="writeTime">When a repo-relative file was last written, or null when it is not there.</param>
-public sealed class AnswerHistory(Func<string, DateTime?> writeTime)
+public sealed class AnswerHistory
 {
     /// <summary>How many answers are kept. A session refers back a few answers, rarely more.</summary>
     private const int Kept = 50;
@@ -49,6 +51,22 @@ public sealed class AnswerHistory(Func<string, DateTime?> writeTime)
     private int _last;
     private long _chars;
 
+    private readonly Func<string, DateTime?> _writeTime;
+    private readonly string? _numbering;
+
+    /// <summary>The last number given before this process started: an answer numbered this or lower is one it never had.</summary>
+    private readonly int _before;
+
+    /// <param name="writeTime">When a repo-relative file was last written, or null when it is not there.</param>
+    /// <param name="numbering">The file the last answer's number is written to, so the numbering carries on across processes
+    /// — null to start from 1 and write nothing.</param>
+    public AnswerHistory(Func<string, DateTime?> writeTime, string? numbering = null)
+    {
+        _writeTime = writeTime;
+        _numbering = numbering;
+        _last      = _before = LastGiven(numbering);
+    }
+
     /// <summary>One question's answer: its number, the question in full, what it found, and when the files it found were written.</summary>
     internal sealed record Entry(int Number, string Question, IReadOnlyList<(string NodeId, List<(int Line, string Text)> Lines)> Found,
                                  IReadOnlyDictionary<string, DateTime?>? Written);
@@ -56,22 +74,16 @@ public sealed class AnswerHistory(Func<string, DateTime?> writeTime)
     /// <summary>An answer kept as text: what it answered, every line of it, how many have been read, and the tally it ends on.</summary>
     internal sealed record PrintedAnswer(string Label, IReadOnlyList<string> Lines, int Shown, string Tally);
 
-    /// <summary>The oldest and newest answer numbers still kept — 0 and 0 before the first.</summary>
-    internal (int First, int Last) Range
-    {
-        get { lock (_gate) return (_numbers.Count == 0 ? 0 : _numbers.Peek(), _last); }
-    }
-
     internal int Add(string question, IReadOnlyList<(GraphNode Node, List<(int Line, string Text)> Lines)> found)
     {
         var files   = found.Select(f => f.Node.FilePath).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var written = files.Count <= StampedFiles
-            ? files.ToDictionary(f => f, f => writeTime(f), StringComparer.OrdinalIgnoreCase)
+            ? files.ToDictionary(f => f, f => _writeTime(f), StringComparer.OrdinalIgnoreCase)
             : null;
 
         lock (_gate)
         {
-            var entry = new Entry(++_last, question, [.. found.Select(f => (f.Node.Id, f.Lines))], written);
+            var entry = new Entry(NextNumber(), question, [.. found.Select(f => (f.Node.Id, f.Lines))], written);
             _entries.Add(entry);
             Remember(entry.Number);
             return entry.Number;
@@ -86,7 +98,7 @@ public sealed class AnswerHistory(Func<string, DateTime?> writeTime)
     {
         lock (_gate)
         {
-            var number = ++_last;
+            var number = NextNumber();
             Store(number, new PrintedAnswer(label, lines, 0, ""));
             Remember(number);
             return number;
@@ -101,7 +113,7 @@ public sealed class AnswerHistory(Func<string, DateTime?> writeTime)
 
     /// <summary>Whether every file the answer was found in is as it was when it was found.</summary>
     internal bool IsCurrent(Entry entry) =>
-        entry.Written is { } written && written.All(file => writeTime(file.Key) == file.Value);
+        entry.Written is { } written && written.All(file => _writeTime(file.Key) == file.Value);
 
     /// <summary>Keeps what question <paramref name="number"/> printed, <paramref name="shown"/> lines of it so far.</summary>
     internal void Keep(int number, IReadOnlyList<string> lines, int shown, string tally)
@@ -157,7 +169,7 @@ public sealed class AnswerHistory(Func<string, DateTime?> writeTime)
         var (page, next) = Page(kept.Lines, kept.Shown, budget);
         Advance(n, next);
         var left = kept.Lines.Count - next;
-        return ($"{stale}{page}{(left > 0 ? $"… {left} more line(s): nfi more @{n}\n" : "")}{tally}", true);
+        return ($"{stale}{page}{(left > 0 ? $"… {left} more line(s): nfi more {n}\n" : "")}{tally}", true);
     }
 
     /// <summary>
@@ -209,18 +221,60 @@ public sealed class AnswerHistory(Func<string, DateTime?> writeTime)
             shown++;
         }
         if (shown < hits.Count)
-            sb.Append($"… {hits.Count - shown} more match(es) not shown - narrow the pattern, or nfi more @{number} --all.\n");
+            sb.Append($"… {hits.Count - shown} more match(es) not shown - narrow the pattern, or nfi more {number} --all.\n");
         return sb.ToString();
     }
 
     /// <summary>Why there is nothing to read back for <paramref name="number"/>.</summary>
     private string Missing(int? number)
     {
-        var (oldest, newest) = Range;
         if (number is null) return "no answer is kept here yet - an answer is kept when it is too long to print whole.";
         if (Get(number) is not null) return $"@{number} printed all of itself - there is no more of it.";
-        return newest == 0 ? $"there is no answer @{number} - none has been given here yet."
-                           : $"there is no answer @{number} - the ones kept are @{oldest} to @{newest}.";
+        return NotKept(number.Value);
+    }
+
+    /// <summary>
+    /// Why answer <paramref name="number"/> is not kept: it has not been given yet, it was let go to keep newer ones, or it was
+    /// given by a process that has since stopped — whose answers went with it, though their numbers are never given again.
+    /// </summary>
+    internal string NotKept(int number)
+    {
+        lock (_gate)
+        {
+            if (number <= _before)
+                return $"@{number} was given before this nfi process started, and kept answers live in its memory - run that command again.";
+            return _numbers.Count == 0
+                ? $"there is no answer @{number} - none has been given here yet."
+                : $"there is no answer @{number} - the ones kept are @{_numbers.Peek()} to @{_last}.";
+        }
+    }
+
+    /// <summary>The number given last by an earlier process, as <paramref name="numbering"/> recorded it — 0 when none was.</summary>
+    private static int LastGiven(string? numbering)
+    {
+        if (numbering is null) return 0;
+        try
+        {
+            return File.Exists(numbering) && int.TryParse(File.ReadAllText(numbering).Trim(), out var last) && last > 0 ? last : 0;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return 0; }
+    }
+
+    /// <summary>
+    /// The next answer's number, written down before it is handed out so no later process gives it again. Called under the
+    /// gate. A number that cannot be written down is still this process's alone; only a restart could give it again.
+    /// </summary>
+    private int NextNumber()
+    {
+        var number = ++_last;
+        if (_numbering is null) return number;
+        try
+        {
+            if (Path.GetDirectoryName(_numbering) is { Length: > 0 } dir) Directory.CreateDirectory(dir);
+            File.WriteAllText(_numbering, number.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return number;
     }
 
     /// <summary>Puts <paramref name="printed"/> under <paramref name="number"/>, counting its text against the cap.</summary>

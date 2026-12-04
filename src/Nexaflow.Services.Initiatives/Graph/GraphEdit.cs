@@ -290,6 +290,12 @@ public static class GraphEdit
             return Result.Fail($"{name} is a member, and a C# member needs a type to live in — move it "
                              + "--to code:<file>#<type path>.");
 
+        // A type nested in another and moved to the top of a file takes an access the top level allows.
+        var (declaration, access) = intoFile && taken.IsType && taken.AstPath.Contains('/', StringComparison.Ordinal)
+            ? StructuralEdit.AtTopLevel(grammar, taken.Declaration)
+            : (taken.Declaration, null);
+        if (access is not null) notes.Add($"{name}: {access}");
+
         Result placed;
         if (!intoFile)
             placed = Plan(graph, destination, StructuralEdit.Op.Append, taken.Declaration, Seen);
@@ -299,12 +305,12 @@ public static class GraphEdit
             placed = last.Count == 0
                 ? Result.Fail($"{destRel} declares nothing for {name} to sit beside. Move it into a type in it "
                             + "(--to code:<file>#<type path>), or to a new file.")
-                : Plan(graph, $"code:{destRel}#{last[^1].AstPath}", StructuralEdit.Op.InsertAfter, taken.Declaration, Seen);
+                : Plan(graph, $"code:{destRel}#{last[^1].AstPath}", StructuralEdit.Op.InsertAfter, declaration, Seen);
         }
         else if (TreeSitterLanguages.ForEdit(destRel) != grammar)
             return Result.Fail($"{destRel} would not parse as {grammar}, which is what {name} is written in.");
         else
-            placed = Create(destRel, StructuralEdit.NewFileFor(grammar, source, taken.Declaration, newlineFor(destRel)),
+            placed = Create(destRel, StructuralEdit.NewFileFor(grammar, source, declaration, newlineFor(destRel)),
                             Seen, newlineFor);
 
         if (!placed.Ok || placed.Changes.Count == 0) return Result.Fail(placed.Message);

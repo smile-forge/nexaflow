@@ -115,7 +115,7 @@ shell.
 | a pattern inside one file | `ask 'grep <regex> --from file:<relpath> \| source'` |
 | near this code | `ask 'node <id> \| near 2 \| grep <regex>'` |
 | to narrow what you just found | `ask '@ \| like <regex> \| files'` — every answer ends with its handle; `@3` is the third |
-| the rest of a long answer — any command's | `more @3` · searched: `more @3 --grep <regex>` · whole: `more @3 --all` — a long answer prints what it concluded and folds its detail into a line naming its handle, kept by the resident process |
+| the rest of a long answer — any command's | `more 3` · searched: `more 3 --grep <regex>` · whole: `more 3 --all` — a long answer prints what it concluded and folds its detail into a line naming its handle (`@3`), kept by the resident process; `more` takes the number bare, since PowerShell swallows an unquoted `@3` |
 | a block's text | `graph code <id> [--lines A-B]` · a file: `graph cat file:<relpath>` (past 400 lines, its outline; `--all` for the whole) |
 | a feature from the tree | `find <term>` · `describe <id> [--code]` · `tree <id> [--full]` |
 
@@ -239,7 +239,7 @@ how many steps it takes far more than by how fast nfi is. Fewer, larger steps �
   `rg`, `sed`, `git grep` and the Read, Grep and Glob tools on a checkout's files; build output and other ignored
   files, the submodules and anything outside the checkout pass, as does a filter fed by a pipe.
 - **An answer is read whole.** A long answer prints what the command concluded — a build's verdict and first errors,
-  an edit's `compile:` and `impact:` — and folds its detail into a line naming its handle; `nfi more @n` reads the
+  an edit's `compile:` and `impact:` — and folds its detail into a line naming its handle; `nfi more <n>` reads the
   rest. So nfi's output is never piped through `Select-Object`, `Select-String`, `head` or `grep`: what a filter cuts
   is what the next call asks for again. An answer too noisy to read whole is an nfi defect — fix its output.
 - **One script per change.** A change across several files is one `graph edit script`, not an edit per file; a
