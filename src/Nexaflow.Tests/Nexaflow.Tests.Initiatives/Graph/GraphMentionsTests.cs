@@ -45,4 +45,24 @@ public class GraphMentionsTests
         Assert.AreEqual("code:src/A.cs#T:A/M:Run", found[0].Owner?.Id);
         Assert.IsNull(found[1].Owner, "the graph records nothing inside a view's line, and nothing is guessed");
     }
+
+    /// <summary>
+    /// A deleted file names every member it held, common words among them, and the list was cut at 2000 lines in path order.
+    /// The test projects sort last, so the compile check never followed the delete into them and said it found nothing.
+    /// </summary>
+    [TestMethod]
+    public void EveryLine_IsFound_HoweverMany_SoAFileLateInPathOrderIsNeverLeftOut()
+    {
+        var files = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["src/App/Busy.cs"]               = string.Concat(Enumerable.Repeat("    var x = Read();\n", 5000)),
+            ["src/Tests/Late/LateTests.cs"]   = "class LateTests\n{\n    void Uses() => Read();\n}\n",
+        };
+
+        var found = GraphMentions.Of(new KnowledgeGraph(), ["Read"], files.Keys, rel => files.GetValueOrDefault(rel));
+
+        Assert.AreEqual(5001, found.Count);
+        Assert.AreEqual("src/Tests/Late/LateTests.cs:3", $"{found[^1].RelativePath}:{found[^1].Line}",
+                        "the file sorting last is still found, however many lines came before it");
+    }
 }

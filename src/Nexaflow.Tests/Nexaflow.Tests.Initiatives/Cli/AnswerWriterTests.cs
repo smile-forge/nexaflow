@@ -53,7 +53,7 @@ public class AnswerWriterTests
         var said = LongEdit().Render(lines => { kept = lines; return 7; });
 
         Assert.AreEqual(405, kept!.Count, "every line is kept, what it concluded and its detail alike");
-        StringAssert.Contains(said, "… 400 line(s) kept: nfi more @7 reads them");
+        StringAssert.Contains(said, "… 400 line(s) kept: nfi more 7 reads them");
         Assert.IsFalse(said.Contains("added line 200", StringComparison.Ordinal), said);
         StringAssert.Contains(said, "compile: no new errors", "what the command concluded prints in full");
         StringAssert.Contains(said, "1 edit to 1 file(s).");
@@ -81,7 +81,7 @@ public class AnswerWriterTests
         var said = answer.Render(_ => 3);
 
         StringAssert.StartsWith(said, "build: App - ok");
-        StringAssert.Contains(said, "… 400 line(s) kept: nfi more @3");
+        StringAssert.Contains(said, "… 400 line(s) kept: nfi more 3");
     }
 
     [TestMethod]
@@ -96,7 +96,7 @@ public class AnswerWriterTests
 
         var end = answer.FinishLive(lines => lines.Count == 2 ? 9 : null);
 
-        StringAssert.Contains(end, "1 line(s) kept: nfi more @9");
+        StringAssert.Contains(end, "1 line(s) kept: nfi more 9");
         Assert.IsFalse(live.ToString().Contains("Widget.Go", StringComparison.Ordinal));
     }
 
@@ -126,7 +126,7 @@ public class AnswerWriterTests
 
             Assert.AreEqual(0, Program.Execute(args));
             var said   = answer.Render(lines => Program.KeepAnswer(root, args, lines));
-            var folded = Regex.Match(said, @"… 501 line\(s\) kept: nfi more @(\d+)");
+            var folded = Regex.Match(said, @"… 501 line\(s\) kept: nfi more (\d+)");
             Assert.IsTrue(folded.Success, said);
             Assert.IsFalse(said.Contains("line 0250", StringComparison.Ordinal), said);
 
@@ -137,5 +137,43 @@ public class AnswerWriterTests
             StringAssert.Contains(found, "+ line 0250 of a long new file");
         }
         finally { try { Directory.Delete(root, recursive: true); } catch { } }
+    }
+
+    /// <summary>
+    /// PowerShell reads an unquoted <c>@34</c> as splatting a variable named 34, so <c>nfi more @34 --all</c> reaches nfi as
+    /// <c>more --all</c>. Reading the newest kept answer then printed another answer whole, as if it were @34.
+    /// </summary>
+    [TestMethod]
+    [DoNotParallelize]   // it reads what the verb printed off the process's console
+    public void More_WithNoHandle_IsRefused_AndTakesTheHandlesNumberBare()
+    {
+        var root               = TestTemp.CreateSubdirectory("nexa-more-").FullName;
+        var (wasOut, wasError) = (Console.Out, Console.Error);
+        try
+        {
+            new ProductStore(root).Initialize("P");
+            var (output, error) = (new StringWriter(), new StringWriter());
+            Console.SetOut(output);
+            Console.SetError(error);
+            using var scope = RequestScope.Begin(output, error, new RequestContext(root));
+
+            var history = Program.HistoryFor(root, main: false)!;
+            var older   = history.Keep("graph edit move", ["the move's diff"]);
+            history.Keep("nfi build App.slnx", ["the newest answer"]);
+
+            Assert.AreNotEqual(0, Program.Execute(["more", "--all"]), "no handle reached nfi, and none is guessed");
+            StringAssert.Contains(error.ToString(), "none reached nfi");
+            Assert.IsFalse(output.ToString().Contains("the newest answer", StringComparison.Ordinal), output.ToString());
+
+            Assert.AreEqual(0, Program.Execute(["more", $"{older}", "--all"]), error.ToString());
+            StringAssert.Contains(output.ToString(), "the move's diff", "the handle's number alone, which no shell rewrites");
+            Assert.AreEqual(0, Program.Execute(["more", $"@{older}", "--all"]), error.ToString());
+        }
+        finally
+        {
+            Console.SetOut(wasOut);
+            Console.SetError(wasError);
+            try { Directory.Delete(root, recursive: true); } catch { }
+        }
     }
 }

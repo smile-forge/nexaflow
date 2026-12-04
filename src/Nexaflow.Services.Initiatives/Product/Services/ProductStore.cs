@@ -160,6 +160,13 @@ public sealed class ProductStore
     /// graph, the per-file material it was built from, and a stamp per file. The Graph viewer opens it.</summary>
     public string GraphFilePath => Path.Combine(GraphDir, "graph.bin");
 
+    /// <summary>
+    /// Where the number of the last answer nfi gave about this tree is written, so a resident process started again carries
+    /// on from it instead of handing out <c>@1</c> anew — a handle printed before the restart must never come to name another
+    /// answer. Answers asked of the main checkout with <c>--main</c> are numbered apart, as they are kept apart.
+    /// </summary>
+    public string AnswerNumberFilePath(bool main) => Path.Combine(GraphDir, main ? "answers-main.last" : "answers.last");
+
     /// <summary>Everything the graph layer knows for this tree, or null when it has never been built.</summary>
     public GraphSnapshot? LoadSnapshot() => GraphArchive.Read(GraphFilePath);
 

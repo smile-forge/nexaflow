@@ -48,9 +48,15 @@ public static class GraphMentions
     /// Every line of <paramref name="files"/> — the C# and XAML among them — naming any of <paramref name="names"/> as a
     /// whole word, in path order. The files come from the caller rather than from the graph's file list, which does not
     /// yet hold a file created a moment ago or a project added since the last build.
+    /// <para>
+    /// Every one, however many: what is found here is what an edit's compile check follows into, what a rename carries to
+    /// and what picks the tests to run, so a line left out is a project left unchecked with nothing said. A deleted file
+    /// names every member it held, <c>Add</c> and <c>Read</c> among them, and a list cut at a count in path order stopped
+    /// short of the test projects, which sort last.
+    /// </para>
     /// </summary>
     public static IReadOnlyList<Mention> Of(KnowledgeGraph graph, IReadOnlyCollection<string> names,
-                                        IEnumerable<string> files, Func<string, string?> read, int limit = 2000)
+                                            IEnumerable<string> files, Func<string, string?> read)
     {
         var wanted = names.Where(n => n.Length > 0).Distinct(StringComparer.Ordinal).ToList();
         if (wanted.Count == 0) return [];
@@ -72,12 +78,8 @@ public static class GraphMentions
             var lines = text.Split('\n');
             var view = rel.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase);
             for (var i = 0; i < lines.Length; i++)
-            {
-                if (!(view ? NamesInView(lines[i], word) : word.IsMatch(lines[i]))) continue;
-
-                found.Add(new Mention(rel, i + 1, lines[i].Trim(), Innermost(declarations.GetValueOrDefault(rel), i + 1)));
-                if (found.Count >= limit) return found;
-            }
+                if (view ? NamesInView(lines[i], word) : word.IsMatch(lines[i]))
+                    found.Add(new Mention(rel, i + 1, lines[i].Trim(), Innermost(declarations.GetValueOrDefault(rel), i + 1)));
         }
         return found;
     }

@@ -178,6 +178,43 @@ public class EditPlanTests
 
     [TestMethod]
     [CoversNode("graph-edit-move")]
+    public void ANestedTypeMovedToTheTopOfAFile_TakesAnAccessTheTopLevelAllows()
+    {
+        var files = Files();
+        files["src/Outer.cs"] =
+            "namespace Shapes;\n\npublic class Outer\n{\n    private sealed class Inner\n    {\n    }\n\n"
+          + "    new protected internal class Wide\n    {\n    }\n\n    public class Open\n    {\n    }\n}\n";
+
+        var outcome = Run(files,
+            new EditPlan.Move("inner", "code:src/Outer.cs#T:Outer/T:Inner", "file:src/Inner.cs"),
+            new EditPlan.Move("wide", "code:src/Outer.cs#T:Outer/T:Wide", "file:src/Inner.cs"),
+            new EditPlan.Move("open", "code:src/Outer.cs#T:Outer/T:Open", "file:src/Open.cs"));
+
+        Assert.IsTrue(outcome.Ok, outcome.Message);
+        var moved = After(outcome, "src/Inner.cs");
+        StringAssert.Contains(moved, "\ninternal sealed class Inner\n", "private is not an access a top-level type can have");
+        StringAssert.Contains(moved, "\npublic class Wide\n", "protected internal widens to public, and new has nothing to hide");
+        StringAssert.Contains(After(outcome, "src/Open.cs"), "\npublic class Open\n", "an access the top level allows is kept");
+        Assert.IsTrue(outcome.Steps[0].Notes.Any(n => n.Contains("Inner: a type at the top of a file cannot be private, so it is internal", StringComparison.Ordinal)),
+                      string.Join("\n", outcome.Steps[0].Notes));
+        Assert.IsFalse(outcome.Steps[2].Notes.Any(n => n.Contains("top of a file cannot", StringComparison.Ordinal)), "nothing changed, so nothing is said");
+    }
+
+    [TestMethod]
+    [CoversNode("graph-edit-move")]
+    public void ANestedTypeMovedIntoAnotherType_KeepsItsAccess()
+    {
+        var files = Files();
+        files["src/Outer.cs"] = "namespace Shapes;\n\npublic class Outer\n{\n    private sealed class Inner\n    {\n    }\n}\n";
+
+        var outcome = Run(files, new EditPlan.Move("move", "code:src/Outer.cs#T:Outer/T:Inner", "code:src/Store.cs#T:Store"));
+
+        Assert.IsTrue(outcome.Ok, outcome.Message);
+        StringAssert.Contains(After(outcome, "src/Store.cs"), "    private sealed class Inner\n", "nested it stays, and private is still allowed");
+    }
+
+    [TestMethod]
+    [CoversNode("graph-edit-move")]
     public void MovingAMemberIntoATypeInAnotherFile_BringsTheImportsItLacks()
     {
         var outcome = Run(Files(),

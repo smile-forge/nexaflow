@@ -564,7 +564,7 @@ public class GraphAskTests
 
         var refused = GraphAsk.Run(Repo(), $"@{kept} | ids", Read, history);
         Assert.IsFalse(refused.Ok);
-        StringAssert.Contains(refused.Text, $"nfi more @{kept}", "a command's text has no nodes to narrow - say how to read it instead");
+        StringAssert.Contains(refused.Text, $"nfi more {kept}", "a command's text has no nodes to narrow - say how to read it instead");
 
         var asked = GraphAsk.Run(Repo(), "search Reader", Read, history);
         StringAssert.EndsWith(asked.Text, $"@{kept + 1}", "a question takes the next number after the command's");

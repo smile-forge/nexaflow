@@ -13,7 +13,7 @@ namespace Nexaflow.Services.Initiatives.Cli.Daemon;
 /// <para>
 /// What is printed is decided once the command is done (<see cref="Render"/>): a short answer whole; a long one with each
 /// run of detail folded into one line naming the number all of it is kept under, so the caller reads what the command
-/// concluded and asks for the rest only when it needs it — <c>nfi more @7</c> — without the work being done again.
+/// concluded and asks for the rest only when it needs it — <c>nfi more 7</c> — without the work being done again.
 /// Filtering a command's output down to size cut exactly what the next call then asked for.
 /// </para>
 /// <para>
@@ -115,7 +115,7 @@ internal sealed class AnswerWriter : TextWriter
     }
 
     private static string Folded(int count, int number, bool hinted) =>
-        $"… {count} line(s) kept: nfi more @{number}" + (hinted ? "" : " reads them, --grep <regex> searches them");
+        $"… {count} line(s) kept: nfi more {number}" + (hinted ? "" : " reads them, --grep <regex> searches them");
 
     /// <summary>Closes a line left open, and hands back the text and the lines.</summary>
     private (string Raw, List<(string Text, bool Detail)> Lines) Finish()

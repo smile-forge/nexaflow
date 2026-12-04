@@ -1,0 +1,48 @@
+{
+  "branch": "claude/nfi-stale-answers-722d9f",
+  "nodes": {
+    "graph-edit-move": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Syntax/StructuralEdit.Move.cs",
+          "class": "StructuralEdit",
+          "method": "Take"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Services.Initiatives/Graph/GraphEdit.cs",
+          "class": "GraphEdit",
+          "method": "Move"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Syntax/StructuralEdit.Move.cs",
+          "class": "StructuralEdit",
+          "method": "AtTopLevel"
+        }
+      ]
+    },
+    "initiatives-root-locator": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Services.Initiatives/Product/Services/ProductRootLocator.cs",
+          "class": "ProductRootLocator"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Services.Initiatives.Cli/Program.cs",
+          "class": "Program",
+          "method": "CodeFilePath"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 2,
+  "touched_nodes": [
+    "graph-edit-move",
+    "initiatives-root-locator"
+  ]
+}

@@ -72,6 +72,67 @@ public static partial class StructuralEdit
         return string.Join(newline + newline, parts) + newline;
     }
 
+    /// <summary>
+    /// <paramref name="declaration"/>, a C# type lifted out of the type it was nested in, as it has to be written at the top
+    /// of a file, and what that changed — null when nothing did. A type at the top of a file is <c>public</c> or
+    /// <c>internal</c>: <c>private</c>, <c>protected</c> and <c>private protected</c> become <c>internal</c>, the nearest the
+    /// top level comes; <c>protected internal</c> becomes <c>public</c>, which it already was to its assembly and to every
+    /// type derived from its own, so every use of it still compiles; and <c>new</c>, which hides an inherited member, goes,
+    /// since a file inherits nothing. Another language, or a declaration that does not parse, comes back as it was.
+    /// </summary>
+    public static (string Declaration, string? Note) AtTopLevel(string grammarId, string declaration)
+    {
+        if (grammarId != "c-sharp") return (declaration, null);
+
+        using var highlighter = CodeHighlighter.TryCreate(grammarId);
+        if (highlighter is null) return (declaration, null);
+
+        List<(int Start, int End, string Word)>? modifiers;
+        try
+        {
+            modifiers = highlighter.WithParseTree(declaration, root =>
+                root.NamedChildren.FirstOrDefault(n => n.Type.EndsWith("_declaration", StringComparison.Ordinal)) is { } type
+                    ? type.NamedChildren.Where(c => c.Type == "modifier").Select(c => (c.StartIndex, c.EndIndex, c.Text)).ToList()
+                    : null);
+        }
+        catch { return (declaration, null); }
+        if (modifiers is null) return (declaration, null);
+
+        var access  = modifiers.Where(m => m.Word is "public" or "internal" or "protected" or "private").ToList();
+        var hiding  = modifiers.Where(m => m.Word == "new").ToList();
+        var written = string.Join(' ', access.Select(m => m.Word));
+        var now     = written switch
+        {
+            "" or "public" or "internal"                  => written,
+            "protected internal" or "internal protected" => "public",
+            _                                             => "internal",
+        };
+        if (now == written && hiding.Count == 0) return (declaration, null);
+
+        // The first access modifier becomes the one the top level allows; every other one, and new, goes with the space after
+        // it. Made from the end, so each change leaves the offsets before it as they were.
+        var changes = access.Skip(1).Concat(hiding).Select(m => (m.Start, m.End, Put: (string?)null)).ToList();
+        if (now != written) changes.Add((access[0].Start, access[0].End, now));
+
+        var text = new System.Text.StringBuilder(declaration);
+        foreach (var (start, end, put) in changes.OrderByDescending(c => c.Start))
+        {
+            if (put is not null)
+            {
+                text.Remove(start, end - start).Insert(start, put);
+                continue;
+            }
+            var through = end;
+            while (through < text.Length && text[through] is ' ' or '\t') through++;
+            text.Remove(start, through - start);
+        }
+
+        var notes = new List<string>();
+        if (now != written) notes.Add($"a type at the top of a file cannot be {written}, so it is {now}");
+        if (hiding.Count > 0) notes.Add("its new is gone, as there is nothing at the top of a file for it to hide");
+        return (text.ToString(), string.Join("; ", notes) + ".");
+    }
+
     /// <summary>The namespace a C# file declares, file-scoped or block — null for another language, or for none.</summary>
     public static string? NamespaceOf(string grammarId, string source)
     {
