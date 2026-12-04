@@ -54,6 +54,9 @@ public partial class PdfView : UserControl
         };
         ViewModel.StopFinding = Pages.Stop;
 
+        // What is printed is the document as the surface shows it, with what it is shown with.
+        ViewModel.Printable = () => Pages.Printable(ViewModel.FileName);
+
         // A link to a place in the document the surface follows itself; one out of it is opened.
         Pages.LinkNavigate += (_, link) => ViewModel.OpenLink(link.Url);
         Pages.PlaceChanged += (_, _) => FollowPlace();

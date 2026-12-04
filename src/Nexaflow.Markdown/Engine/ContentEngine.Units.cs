@@ -52,6 +52,17 @@ public sealed partial class ContentEngine
     private static readonly ConditionalWeakTable<ContentNode, int[]> DiagramsIn = new();
 
     /// <summary>
+    /// What a language whose reading is pages (<see cref="ContentLanguage.Paging"/>) keeps of a whole reading (<see cref="ContentLanguage.Syntax"/>),
+    /// by the version of the document it is of — put here as such a reading is listed to be laid, so paper laying the same version a page at a time
+    /// asks for it rather than working it out again from every character. Let go of with the version.
+    /// </summary>
+    private static readonly ConditionalWeakTable<ContentDocument, StrongBox<(ContentLanguage Language, IReadingSyntax Syntax)>> KeptSyntax = new();
+
+    /// <summary>What <paramref name="language"/> keeps of the whole of <paramref name="document"/>, as some engine already worked it out — or null.</summary>
+    private static IReadingSyntax? SyntaxOf(ContentLanguage language, ContentDocument document) =>
+        KeptSyntax.TryGetValue(document, out var kept) && ReferenceEquals(kept.Value.Language, language) ? kept.Value.Syntax : null;
+
+    /// <summary>
     /// Brings what the units <paramref name="wanted"/> picks out were worked over into up to date: a unit whose tree, showing and the
     /// answers it was given stand is kept, and every other is worked over again, the blocks of those it replaces handed to
     /// <see cref="WithUnchanged"/> first. Every unit no longer read is let go. What the units define is gathered into the document's link
@@ -507,6 +518,12 @@ public sealed partial class ContentEngine
         window.Listed = [.. window.Units.From(0)];
         window.ListedIn = window.Document;
         window.LaidSyntax = window.Units.Syntax;
+
+        // Kept for a reading paper may lay a page at a time, once a version however often it is laid again — a scroll lays the version it laid
+        // before; content written in as it is shown keeps nothing here on a keystroke.
+        if (window.Language.Paging is not null && window.Units.Syntax is { } syntax && window.Placing is null
+            && !(KeptSyntax.TryGetValue(window.Document, out var kept) && ReferenceEquals(kept.Value.Syntax, syntax)))
+            KeptSyntax.AddOrUpdate(window.Document, new StrongBox<(ContentLanguage, IReadingSyntax)>((window.Language, syntax)));
     }
 
     /// <summary>

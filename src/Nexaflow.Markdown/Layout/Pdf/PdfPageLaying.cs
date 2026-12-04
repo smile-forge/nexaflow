@@ -86,6 +86,7 @@ internal sealed class PdfPageLaying
 
         // Paper is white whatever the window's colours: a page is shown as it prints.
         into.Open(PdfPieceKinds.Page, page, at, paints: new LayoutPaint(Clip: medium.Rectangle(paper)));
+        into.PageOn(paper);
         into.Draw(new WashMark(paper, medium.Ink(Paper)));
 
         // What the page draws is a group of its own, laid on its paper only once it is whole: a blend on the page blends with what the

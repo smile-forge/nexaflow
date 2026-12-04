@@ -54,6 +54,21 @@ public sealed class ContentUnits
         return new ContentUnits(language, units, syntax) { Skips = true };
     }
 
+    /// <summary>
+    /// A reading of <paramref name="unit"/> alone, read where it stands at <paramref name="start"/> among <paramref name="length"/> characters,
+    /// what is before and after it skipped — for what wants one stretch of a long reading and nothing else of it, as paper wants one page.
+    /// </summary>
+    public static ContentUnits OneStretch(string language, ContentUnit unit, int start, int length, IReadingSyntax? syntax)
+    {
+        var units = ContentIndex<ContentUnit>.Empty;
+        if (start > 0) units = units.Added(ContentUnit.Skipping(start, last: false));
+
+        units = units.Added(unit);
+        if (!unit.Last && start + unit.Width < length) units = units.Added(ContentUnit.Skipping(length - start - unit.Width, last: true));
+
+        return new ContentUnits(language, units, syntax) { Skips = true };
+    }
+
     /// <summary>Whether any of it is skipped, not read.</summary>
     public bool Skipped
     {

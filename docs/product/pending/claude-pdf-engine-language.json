@@ -859,13 +859,81 @@
           }
         ]
       }
+    },
+    "markdown-paper": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Printing/PaperPages.cs",
+          "class": "PaperPages"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Printing/ContentPrint.cs",
+          "class": "ContentPrint"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.Print.cs",
+          "class": "NexaTextSurface",
+          "method": "Printable"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Export/LayoutExport.cs",
+          "class": "LayoutExport",
+          "method": "IsPicture"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Printing/ContentSheets.cs",
+          "class": "ContentSheets"
+        }
+      ]
+    },
+    "pdf-print": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Printing/PagedSheets.cs",
+          "class": "PagedSheets"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Paper.cs",
+          "class": "ContentEngine",
+          "method": "PageLaid"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/ViewModels/PdfViewModel.cs",
+          "class": "PdfViewModel",
+          "method": "PrintAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Pdf/PdfPageReadingTests.cs",
+            "class": "PdfPageReadingTests",
+            "method": "APrintedPage_IsDrawnWholeOnTheSheet_AsLargeAsFits"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Printing/PdfPaperTests.cs",
+            "class": "PdfPaperTests"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 33,
+  "changed_sets": 36,
   "touched_nodes": [
     "layout-words",
     "layout-words-source-letters",
+    "markdown-paper",
     "pdf-blend",
     "pdf-colour",
     "pdf-document-assembly",
@@ -885,6 +953,7 @@
     "pdf-page-size",
     "pdf-page-split",
     "pdf-page-transform",
+    "pdf-print",
     "pdf-render",
     "pdf-text-selection",
     "pdf-zoom"

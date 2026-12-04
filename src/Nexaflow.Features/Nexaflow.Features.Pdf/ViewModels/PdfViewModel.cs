@@ -2052,15 +2052,21 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     public bool CanPrint => _printing is not null;
 
     /// <summary>
-    /// The document through the printer: each page laid as the reader lays it, centred on its sheet as large as fits; a print still going
-    /// when the tab closes is abandoned with it.
+    /// The document as its page shows it, as something to print — handed in by the view, whose surface the engine lays it for paper through, a
+    /// page to a sheet; null where nothing shows it.
+    /// </summary>
+    public Func<IPrintable>? Printable { get; set; }
+
+    /// <summary>
+    /// The document through the printer, as its page shows it: each page laid by the engine as the reader's are, centred on its sheet as large as
+    /// fits; a print still going when the tab closes is abandoned with it.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanPrint))]
     private async Task PrintAsync()
     {
-        if (_printing is null || !_opened) return;
+        if (_printing is null || !_opened || Printable is not { } printable) return;
 
-        var outcome = await _printing.PrintAsync(new PdfPrint(FileName, _session.Pages), _cts.Token);
+        var outcome = await _printing.PrintAsync(printable(), _cts.Token);
         if (outcome is { End: PrintEnd.Failed, Why: { } why }) ShowPrintFailure(why);
     }
 }

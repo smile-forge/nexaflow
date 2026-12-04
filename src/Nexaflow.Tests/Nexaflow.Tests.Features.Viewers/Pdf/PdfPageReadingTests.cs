@@ -15,6 +15,7 @@ using Nexaflow.Markdown.Pdf.Drawing;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Visuals.Text.Printing;
+using Nexaflow.Visuals.Text.Surface;
 
 namespace Nexaflow.Tests.Features.Pdf;
 
@@ -207,8 +208,9 @@ public class PdfPageReadingTests
             UiThread.Run(() =>
             {
                 var sheet = new LayoutSize(400, 600);
-                using var sheets = new PdfPrint("square.pdf", session.Pages).LayAsync(new PrintSheet(sheet, 600), WpfMedium.OnThisThread, CancellationToken.None)
-                                                                         .GetAwaiter().GetResult()!;
+                var surface = new NexaTextSurface { WrittenIn = "pdf", PdfResources = session.Resources, Document = session.Text };
+                using var sheets = surface.Printable("square.pdf").LayAsync(new PrintSheet(sheet, 600), WpfMedium.OnThisThread, CancellationToken.None)
+                                          .GetAwaiter().GetResult()!;
 
                 Assert.AreEqual(1, sheets.Count);
                 var printed = new SheetPaginator(sheets, sheet, CancellationToken.None).GetPage(0);

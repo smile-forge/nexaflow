@@ -506,6 +506,20 @@ nothing, or landed only for units read again since, lays nothing. A unit whose l
 was laid at until it is laid again (`StagedUnit.LaidStale`), and is laid again only where it is wanted, so what is laid
 follows the screen: work landing for a unit the reader has scrolled away from waits until the reader comes back.
 
+**Paper is a showing of its own.** Whatever a surface shows prints through one printable, the engine's (`ContentPrint`, which
+`NexaTextSurface.Printable` makes from the version shown and what the surface shows it with), in whatever language it is written.
+Nothing is laid when it is made. It is laid once the printer says what sheet it prints on, by an engine of its own made for paper —
+read-only, nothing slid, in the printer's medium — kept for as long as the printable is, so a sheet of another size works nothing over
+again and only lays it again. What is laid is cut into sheets from its layout tree (`PaperPages`): a piece its builder says is a page of
+its own (`LayoutBuilder.PageOn`) is a sheet of its own, drawn whole and as large as the sheet holds it, centred; what flows is cut where
+nothing is cut through, each sheet a stretch of the one long laid page inside the margins, with its number under it. Content whose
+reading is pages (`ContentLanguage.Paging`, a PDF's) is laid a page at a time instead (`PagedSheets`). Its language says how many pages
+there are and where each is written, from what it keeps of the whole reading — the one the engine showing that version worked out, where
+one did (`ContentEngine.KeptSyntax`) — so nothing is read to count them; each sheet the printer asks for reads its page alone, works it
+over and lays it by the language's builder, and is let go of for the next, so a long document holds one page at a time. A page drawn
+before something its host was bringing had arrived (`ContentLanguage.Unsettled`) waits for it (`ContentInputs.SettledAsync`) and is laid
+again, for as long as something arrives.
+
 ## 9. Editing
 
 Everything the reader does reaches the engine as one `ContentInput` (`ContentEngine.Input`): a key, text typed, a
@@ -1105,8 +1119,9 @@ shadings and forms in page space), asking `IPdfResources` only for what the text
 pictures, colours — which IO.Documents serves; and `PdfPagesBuilder` lays each page as a unit of its own, so only the
 pages near the screen are laid. Every page arrangement — split, merge, paper, margins, insert, delete, a picture
 replaced — is a `PdfPageEdits` change of the text, undone as any edit is, and `PdfFromText` writes the text back to a
-file. A page drawn alone (`PdfDrawnPages`, `PdfLaidPage`) is what thumbnails, print and the assistant's pictures of a
-page are made from; the places its words stand for count from where that page starts.
+file. Printing one is printing content (§8): its reading is pages, so it is laid a page at a time through `PdfPagesBuilder`,
+which says which piece is each page, each a sheet of its own. A page drawn alone (`PdfDrawnPages`, `PdfLaidPage`) is what
+thumbnails and the assistant's pictures of a page are made from; the places its words stand for count from where that page starts.
 
 ## The oracles
 

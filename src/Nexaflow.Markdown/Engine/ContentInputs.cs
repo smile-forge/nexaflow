@@ -36,4 +36,13 @@ public sealed record ContentInputs(
 {
     /// <summary>A host with nothing to say.</summary>
     public static ContentInputs None { get; } = new();
+
+    /// <summary>How many of the things the host was asked to bring for the content have arrived — more each time one does.</summary>
+    public long Arrived => PdfResources?.PicturesArrived ?? 0;
+
+    /// <summary>
+    /// Done once everything the host has been asked to bring for the content so far has arrived or been found unreadable — at once, where
+    /// nothing was asked for.
+    /// </summary>
+    public Task SettledAsync(CancellationToken ct) => PdfResources?.SettledAsync(ct) ?? Task.CompletedTask;
 }

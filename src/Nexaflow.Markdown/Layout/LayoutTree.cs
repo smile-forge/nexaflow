@@ -93,6 +93,8 @@ public sealed class LayoutTree
     private readonly LayoutWords?[] _words;
     private readonly IReadOnlyDictionary<int, LayoutActions>? _acts;
     private readonly IReadOnlyDictionary<int, string>? _tips;
+
+    private readonly IReadOnlyDictionary<int, LayoutRect>? _pages;
     private readonly IReadOnlyDictionary<int, LayoutMount>? _mounts;
     private readonly int[] _across;
     private readonly int[] _acrossAt;
@@ -102,7 +104,7 @@ public sealed class LayoutTree
 
     internal LayoutTree(ILayoutMedium medium, LayoutStored[] pieces, LayoutMark[] marks, ISourcePart?[] parts, string[] kinds,
                           LayoutPaint?[] paints, LayoutShape?[] regions, LayoutWords?[] words,
-                          IReadOnlyDictionary<int, LayoutActions>? acts, IReadOnlyDictionary<int, string>? tips,
+                          IReadOnlyDictionary<int, LayoutActions>? acts, IReadOnlyDictionary<int, string>? tips, IReadOnlyDictionary<int, LayoutRect>? pages,
                           IReadOnlyDictionary<int, LayoutMount>? mounts, int[] across, int[] acrossAt, int[] down, int[] downAt, int[][] runs)
     {
         Medium = medium;
@@ -115,6 +117,7 @@ public sealed class LayoutTree
         _words = words;
         _acts = acts;
         _tips = tips;
+        _pages = pages;
         _mounts = mounts;
         _across = across;
         _acrossAt = acrossAt;
@@ -136,6 +139,7 @@ public sealed class LayoutTree
         _words = tree._words;
         _acts = tree._acts;
         _tips = tree._tips;
+        _pages = tree._pages;
         _mounts = mounts is null ? tree._mounts : tree._mounts?.ToDictionary(pair => pair.Key, pair => mounts.TryGetValue(pair.Key, out var again) ? again : pair.Value);
         _across = tree._across;
         _acrossAt = tree._acrossAt;
@@ -327,6 +331,9 @@ public sealed class LayoutTree
 
     /// <summary>What the piece at <paramref name="at"/> says while it is pointed at, as its builder put it in the tips, or null where it says nothing.</summary>
     internal string? TipOf(int at) => _tips is not null && _tips.TryGetValue(at, out var tip) ? tip : null;
+
+    /// <summary>The paper the piece at <paramref name="at"/> stands on as a page of its own, in its own frame, or null where it is no page of its own.</summary>
+    internal LayoutRect? PaperOf(int at) => _pages is not null && _pages.TryGetValue(at, out var paper) ? paper : null;
 
     /// <summary>The tree put down as the piece at <paramref name="at"/> (<see cref="LayoutMount"/>), or null for a piece of this tree's own.</summary>
     internal LayoutMount? MountOf(int at) => _mounts is not null && _mounts.TryGetValue(at, out var mount) ? mount : null;

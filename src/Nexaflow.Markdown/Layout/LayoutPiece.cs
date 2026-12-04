@@ -129,6 +129,12 @@ public readonly record struct LayoutPiece
     /// <summary>What it says while it is pointed at, as its builder put it in the tree's tips — or null where it says nothing.</summary>
     public string? Tip => _tree?.TipOf(_at);
 
+    /// <summary>
+    /// The paper it stands on as a page of its own, in its own frame (<see cref="LayoutBuilder.PageOn"/>) — printed as a sheet of its own,
+    /// whole — or null where it is no page of its own.
+    /// </summary>
+    public LayoutRect? PageOn => _tree?.PaperOf(_at);
+
     /// <summary>Where its anchor is on the page — the nought its box is measured from.</summary>
     internal LayoutVector Anchor => _tree is null ? default : (LayoutVector)LayoutMounted.Composed(_in, _tree.PlacingOf(_at)).Out(default(LayoutPoint));
 

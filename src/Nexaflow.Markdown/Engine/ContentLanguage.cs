@@ -124,6 +124,20 @@ public sealed record ContentLanguage(
     /// </summary>
     public Func<string, IContentCharacters, (int Start, double Below)?>? PlaceOf { get; init; }
 
+    /// <summary>
+    /// How its reading is pages — what paper takes a sheet of each — or null for content that flows onto paper, cut wherever a sheet fills.
+    /// Content in a language whose reading is pages is read a page to a unit for paper, whatever its length, and laid a page at a time; its
+    /// builder says which piece is each page (<see cref="LayoutBuilder.PageOn"/>). A PDF's reading is its pages.
+    /// </summary>
+    public ContentPaging? Paging { get; init; }
+
+    /// <summary>
+    /// Whether a unit worked over was worked over before what its host was bringing for it had all arrived — a PDF page drawn while a picture
+    /// it draws was on its way — so what wants it whole works it over again once more has arrived (<see cref="ContentInputs.SettledAsync"/>);
+    /// or null for a language whose stages never wait on its host.
+    /// </summary>
+    public Func<ContentNode, bool>? Unsettled { get; init; }
+
     /// <summary>A language whose editing means nothing of its own.</summary>
     private sealed class Usual : IContentLanguage
     {
