@@ -120,6 +120,9 @@ public static class PdfAsText
         /// <summary>The objects that are pages, or the tree they hang in: never written among the shared.</summary>
         private readonly HashSet<IndirectReference> _tree = [];
 
+        /// <summary>What the streams written out whole are decoded through.</summary>
+        private readonly PdfFilterProvider _filters = new();
+
         /// <summary>The streams written without their data.</summary>
         public HashSet<long> Held { get; } = [];
 
@@ -331,9 +334,9 @@ public static class PdfAsText
         }
 
         /// <summary>A drawn stream's operators, or null where its filters cannot be undone.</summary>
-        private static byte[]? Decoded(StreamToken stream)
+        private byte[]? Decoded(StreamToken stream)
         {
-            try { return stream.Decode(PdfFilterProvider.Instance).ToArray(); }
+            try { return stream.Decode(_filters).ToArray(); }
             catch (Exception failure) when (failure is not OperationCanceledException) { return null; }
         }
 

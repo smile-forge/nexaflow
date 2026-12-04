@@ -234,8 +234,10 @@ internal static class PdfImpositions
             if (drawing.Form is { } form) edit.Share(form);
         }
 
-        entries["CropBox"] = Rectangle(piece.Clip);
-        entries["Rotate"] = rotate.ToString(CultureInfo.InvariantCulture);
+        // A page shows its whole media box upright unless it says otherwise (7.7.3.3), so a part that is the whole drawing, upright, is
+        // that drawing's page again, saying nothing of either.
+        if (PdfImposition.Rounded(piece.Clip) != PdfImposition.Rounded(drawing.Media)) entries["CropBox"] = Rectangle(piece.Clip);
+        if (rotate != 0) entries["Rotate"] = rotate.ToString(CultureInfo.InvariantCulture);
         return entries;
     }
 

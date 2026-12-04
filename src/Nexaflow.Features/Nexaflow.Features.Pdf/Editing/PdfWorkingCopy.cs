@@ -1,12 +1,13 @@
 using System.IO;
 using Nexaflow.Features.Pdf.Reading;
 using Nexaflow.IO.Common;
+using Nexaflow.Markdown.Editing;
 
 namespace Nexaflow.Features.Pdf.Editing;
 
 /// <summary>
 /// The edited document written whole, for what reads a document whole — its properties and outline, its scans, the
-/// assistant's reads and searches — so none of them has to know pages were moved. It is written in the background a
+/// assistant's reads and searches — so none of them has to know its text was edited. It is written in the background a
 /// moment after the last edit, a newer edit cancelling a write that is under way, and each copy replaces the one
 /// before, which is deleted once nothing reads it.
 /// </summary>
@@ -16,7 +17,7 @@ internal sealed class PdfWorkingCopy : IDisposable
     private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(400);
 
     private readonly string _folder;
-    private readonly Func<PdfPageArrangement, Stream, CancellationToken, Task> _write;
+    private readonly Func<ContentDocument, Stream, CancellationToken, Task> _write;
     private readonly Func<string, PdfSourceDocument> _open;
     private readonly object _gate = new();
 
@@ -27,9 +28,9 @@ internal sealed class PdfWorkingCopy : IDisposable
     private bool _disposed;
 
     /// <param name="folder">Where copies are written: the edit's own draft folder.</param>
-    /// <param name="write">Writes an arrangement as a whole document.</param>
+    /// <param name="write">Writes a version of the document's text as the file it says.</param>
     /// <param name="open">Opens a copy written, to be read.</param>
-    public PdfWorkingCopy(string folder, Func<PdfPageArrangement, Stream, CancellationToken, Task> write, Func<string, PdfSourceDocument> open)
+    public PdfWorkingCopy(string folder, Func<ContentDocument, Stream, CancellationToken, Task> write, Func<string, PdfSourceDocument> open)
     {
         _folder = folder;
         _write = write;
@@ -37,20 +38,20 @@ internal sealed class PdfWorkingCopy : IDisposable
     }
 
     /// <summary>
-    /// The copy of the latest arrangement asked for, once it is written; null when it could not be written.
+    /// The copy of the latest version asked for, once it is written; null when it could not be written.
     /// </summary>
     public Task<PdfSourceDocument?> Current
     {
         get { lock (_gate) return _latest.Task; }
     }
 
-    /// <summary>Raised on the thread pool when a copy of the latest arrangement is ready to read.</summary>
+    /// <summary>Raised on the thread pool when a copy of the latest version is ready to read.</summary>
     public event Action<PdfSourceDocument>? Written;
 
     /// <summary>
-    /// Writes <paramref name="arrangement"/> once edits settle, in place of any write still under way.
+    /// Writes <paramref name="version"/> once edits settle, in place of any write still under way.
     /// </summary>
-    public void Request(PdfPageArrangement arrangement)
+    public void Request(ContentDocument version)
     {
         CancellationTokenSource writing;
         TaskCompletionSource<PdfSourceDocument?> latest;
@@ -64,10 +65,10 @@ internal sealed class PdfWorkingCopy : IDisposable
             latest = _latest;
         }
 
-        _ = Task.Run(() => WriteAsync(arrangement, writing, latest));
+        _ = Task.Run(() => WriteAsync(version, writing, latest));
     }
 
-    private async Task WriteAsync(PdfPageArrangement arrangement, CancellationTokenSource writing, TaskCompletionSource<PdfSourceDocument?> latest)
+    private async Task WriteAsync(ContentDocument version, CancellationTokenSource writing, TaskCompletionSource<PdfSourceDocument?> latest)
     {
         var ct = writing.Token;
         string? path = null;
@@ -77,7 +78,7 @@ internal sealed class PdfWorkingCopy : IDisposable
 
             path = Path.Combine(_folder, $"working-{Interlocked.Increment(ref _written)}.pdf");
             await using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                await _write(arrangement, file, ct).ConfigureAwait(false);
+                await _write(version, file, ct).ConfigureAwait(false);
 
             var copy = _open(path);
             PdfSourceDocument? replaced;

@@ -48,4 +48,8 @@ public sealed record PdfLinkArea(LayoutRect Area, string? Address, int? Page, do
 /// <param name="Content">Everything the page's content draws, then its annotations' appearances, in page space.</param>
 /// <param name="Links">Where a press on the page goes.</param>
 /// <param name="Omissions">What the page asked for that this reading could not carry, in the order met.</param>
-public sealed record PdfPageDrawing(LayoutSize Size, LayoutMatrix FromUser, PdfDrawing Content, IReadOnlyList<PdfLinkArea> Links, IReadOnlyList<PdfOmission> Omissions);
+public sealed record PdfPageDrawing(LayoutSize Size, LayoutMatrix FromUser, PdfDrawing Content, IReadOnlyList<PdfLinkArea> Links, IReadOnlyList<PdfOmission> Omissions)
+{
+    /// <summary>Whether a picture it draws was not there when it was drawn — on its way, or unreadable — so it is drawn without it.</summary>
+    public bool Waiting { get; init; }
+}

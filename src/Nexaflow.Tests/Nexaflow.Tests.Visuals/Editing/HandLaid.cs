@@ -6,7 +6,6 @@ using System.Windows;
 using System.Windows.Media;
 
 using Nexaflow.Markdown.Ast;
-using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Pipeline;
 using Nexaflow.Markdown.Editing;

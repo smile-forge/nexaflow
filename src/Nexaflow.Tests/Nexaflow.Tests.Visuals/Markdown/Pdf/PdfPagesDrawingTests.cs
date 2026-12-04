@@ -230,6 +230,10 @@ public class PdfPagesDrawingTests
     {
         public event EventHandler? Arrived { add { } remove { } }
 
+        public long PicturesArrived => 0;
+
+        public Task SettledAsync(CancellationToken ct) => Task.CompletedTask;
+
         public IPdfFont? Font(string font) => new SquareFont();
 
         public PdfRaster? Picture(string picture) => null;

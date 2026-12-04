@@ -1,13 +1,10 @@
 using System.IO;
-using Nexaflow.Features.Pdf.Document;
-using Nexaflow.Features.Pdf.Editing;
-using Nexaflow.Features.Pdf.Rendering;
 using Nexaflow.IO.Common;
 
 namespace Nexaflow.Features.Pdf.Reading;
 
 /// <summary>
-/// One PDF a tab reads from — the file it shows, or one inserted into it — opened on first use and every reader
+/// One PDF a tab reads whole — the file it shows, or a working copy of its edits — opened on first use and every reader
 /// serialised behind one lock: PdfPig's document is not thread-safe, and re-parsing the cross-reference table per
 /// question is the difference between a fast answer and a slow one on a large report.
 /// <para>
@@ -28,9 +25,8 @@ internal sealed class PdfSourceDocument : IPdfDocumentAccess, IDisposable
     private FileStream? _hold;
     private bool _disposed;
 
-    public PdfSourceDocument(PdfSourceId id, string path, IVirtualFileSystem vfs)
+    public PdfSourceDocument(string path, IVirtualFileSystem vfs)
     {
-        Id = id;
         Path = path;
         _vfs = vfs;
     }
@@ -38,13 +34,10 @@ internal sealed class PdfSourceDocument : IPdfDocumentAccess, IDisposable
     /// <summary>The runtime's file system the document is read through.</summary>
     private readonly IVirtualFileSystem _vfs;
 
-    public PdfSourceId Id { get; }
 
     /// <summary>The document as opened — a path inside an archive or on a location is read through the file system.</summary>
     public string Path { get; }
 
-    /// <summary>Its page slots, once <see cref="ReadSlotsAsync"/> has read them.</summary>
-    public PdfDocumentNode? Slots { get; private set; }
 
     /// <summary>Whether a handle refusing writers is open on the file.</summary>
     public bool IsHeld => _hold is not null;
@@ -52,15 +45,6 @@ internal sealed class PdfSourceDocument : IPdfDocumentAccess, IDisposable
     /// <summary>Whether the document is closed for good: a read of it gives nothing.</summary>
     public bool IsDisposed => _disposed;
 
-    /// <summary>
-    /// Reads the document's page slots, once; null when the document cannot be read at all.
-    /// </summary>
-    public async Task<PdfDocumentNode?> ReadSlotsAsync(CancellationToken ct)
-    {
-        if (Slots is { } known) return known;
-        Slots = await ReadAsync(scope => scope.Pages.ReadDocument(ct), ct).ConfigureAwait(false);
-        return Slots;
-    }
 
     /// <summary>
     /// Runs <paramref name="read"/> against the open document, opening it first when it is not, off the UI thread and

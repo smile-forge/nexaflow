@@ -1,14 +1,13 @@
 using System.IO;
-using System.Windows;
-using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Nexaflow.Features.Images.Editing;
 using Nexaflow.Features.Pdf.Editing;
 using Nexaflow.Features.Pdf.Images;
 using Nexaflow.Features.Pdf.Reading;
-using Nexaflow.Features.Pdf.Rendering;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
+using Nexaflow.Markdown.Layout;
+using Nexaflow.Markdown.Pdf;
 using Nexaflow.Tests.Fixtures;
 using UglyToad.PdfPig.Core;
 using UglyToad.PdfPig.Writer;
@@ -16,9 +15,9 @@ using UglyToad.PdfPig.Writer;
 namespace Nexaflow.Tests.Features.Pdf;
 
 /// <summary>
-/// A document's images edited as files: published as a location of the runtime's file system while the document is
-/// open, found under the pointer on the page that draws them, read as picture files, and replaced through the file system
-/// — the picture drawn in the image's place on every page that draws it, one edit to undo, and written when saved.
+/// A document's images edited as files: published as a location of the runtime's file system while the document is open, found
+/// under the pointer on the page that draws them, read as picture files, and replaced through the file system — the picture drawn in
+/// the image's place on every page that draws it, one edit to undo, and written when saved.
 /// </summary>
 [TestClass]
 [CoversNode("pdf-image-edit")]
@@ -26,6 +25,9 @@ public class PdfImageEditTests
 {
     /// <summary>The pages' height, in points: what turns a place PDF measures up from the bottom into one down from the top.</summary>
     private const double PageHeight = 400;
+
+    /// <summary>Where on the first page the JPEG both pages draw lies, down from its top: it is drawn 20–140 up the page.</summary>
+    private static readonly LayoutPoint OnTheJpeg = new(80, PageHeight - 80);
 
     private string _dir = string.Empty;
     private readonly List<IDisposable> _open = [];
@@ -44,7 +46,7 @@ public class PdfImageEditTests
     [TestCleanup]
     public void Cleanup()
     {
-        foreach (var open in _open) open.Dispose();
+        foreach (var open in Enumerable.Reverse(_open)) open.Dispose();
         if (Directory.Exists(_dir)) Directory.Delete(_dir, recursive: true);
     }
 
@@ -53,12 +55,10 @@ public class PdfImageEditTests
     public async Task AnImage_IsFoundWhereItIsDrawn_AndListedOnce_ThoughTwoPagesDrawIt()
     {
         var (path, _, _) = WriteDocument();
-        var (_, pages, files, root, _) = await Opened(path);
+        var (session, files, root, _) = await Opened(path);
 
-        await pages.LayAsync(0, CancellationToken.None);
-
-        Assert.IsNotNull(pages.ImageAt(0, new Point(80, PageHeight - 80)), "the JPEG is drawn at 20–140 up the page");
-        Assert.IsNull(pages.ImageAt(0, new Point(300, 50)), "nothing is drawn there");
+        Assert.IsNotNull(await ImageAt(session, 0, OnTheJpeg), "the JPEG is drawn at 20–140 up the page");
+        Assert.IsNull(await ImageAt(session, 0, new LayoutPoint(300, 50)), "nothing is drawn there");
 
         var listed = new List<string>();
         await foreach (var entry in files.EnumerateAsync(root)) listed.Add(entry.Name);
@@ -71,9 +71,8 @@ public class PdfImageEditTests
     public async Task APictureSavedThroughTheFileSystem_IsDrawnInTheImagesPlace_OnEveryPage_AsOneEdit_AndIsWritten()
     {
         var (path, jpeg, png) = WriteDocument();
-        var (session, pages, files, root, images) = await Opened(path);
-        await pages.LayAsync(0, CancellationToken.None);
-        var image = pages.ImageAt(0, new Point(80, PageHeight - 80))!.Key;
+        var (session, files, root, images) = await Opened(path);
+        var image = (await ImageAt(session, 0, OnTheJpeg))!.Value.Image;
         var file = root + "\\" + images.NameOf(image, ".jpg");
 
         CollectionAssert.AreEqual(jpeg, await files.ReadAllBytesAsync(file), "the JPEG the document holds, as it is");
@@ -84,13 +83,12 @@ public class PdfImageEditTests
         Assert.IsTrue(session.IsDirty);
         var (pngWidth, pngHeight) = SizeOf(png);
         var (jpegWidth, _) = SizeOf(jpeg);
-        Assert.AreEqual(pngWidth, (await pages.ImagePictureAsync(1, image, CancellationToken.None))!.PixelWidth,
-            "the second page draws the picture in the image's place too");
+        Assert.AreEqual(pngWidth, await WidthDrawn(session, 1, image), "the second page draws the picture in the image's place too");
         CollectionAssert.AreEqual(png, await files.ReadAllBytesAsync(Path.ChangeExtension(file, ".png")), "the file is now the picture");
 
         session.Undo();
         Assert.IsFalse(session.IsDirty, "one edit, undone");
-        Assert.AreEqual(jpegWidth, (await pages.ImagePictureAsync(1, image, CancellationToken.None))!.PixelWidth);
+        Assert.AreEqual(jpegWidth, await WidthDrawn(session, 1, image));
 
         session.Redo();
         await session.SaveAsync(null, CancellationToken.None);
@@ -110,9 +108,8 @@ public class PdfImageEditTests
     public async Task AFileThatIsNoPicture_IsRefused_AndTheDocumentLeftAsItWas()
     {
         var (path, _, _) = WriteDocument();
-        var (session, pages, files, root, images) = await Opened(path);
-        await pages.LayAsync(0, CancellationToken.None);
-        var image = pages.ImageAt(0, new Point(80, PageHeight - 80))!.Key;
+        var (session, files, root, images) = await Opened(path);
+        var image = (await ImageAt(session, 0, OnTheJpeg))!.Value.Image;
 
         await Assert.ThrowsExactlyAsync<InvalidDataException>(() => files.ReplaceAsync(root + "\\" + images.NameOf(image, ".jpg"), [1, 2, 3]).AsTask());
         await Assert.ThrowsExactlyAsync<LocationException>(() => files.WriteAllBytesAsync(root + "\\image-999999.png", [1]).AsTask(),
@@ -126,9 +123,8 @@ public class PdfImageEditTests
     public async Task APictureOfADocument_IsSavedInPlaceByTheImageEditor_ItsEditsLastingTheSession()
     {
         var (path, _, _) = WriteDocument();
-        var (_, pages, files, root, images) = await Opened(path);
-        await pages.LayAsync(0, CancellationToken.None);
-        var image = pages.ImageAt(0, new Point(80, PageHeight - 80))!.Key;
+        var (session, files, root, images) = await Opened(path);
+        var image = (await ImageAt(session, 0, OnTheJpeg))!.Value.Image;
 
         using var services = new ImageEditingServices(files);
         using var edit = new ImageEditSession(root + "\\" + images.NameOf(image, ".jpg"), services);
@@ -144,9 +140,8 @@ public class PdfImageEditTests
     public async Task AnImageOpenElsewhere_HearsItsDocumentsImagesWithdrawn_AndIsGone()
     {
         var (path, _, _) = WriteDocument();
-        var (_, pages, files, root, images) = await Opened(path);
-        await pages.LayAsync(0, CancellationToken.None);
-        var file = root + "\\" + images.NameOf(pages.ImageAt(0, new Point(80, PageHeight - 80))!.Key, ".jpg");
+        var (session, files, root, images) = await Opened(path);
+        var file = root + "\\" + images.NameOf((await ImageAt(session, 0, OnTheJpeg))!.Value.Image, ".jpg");
 
         using var watch = await files.WatchChangesAsync(file, recursive: false);
         Assert.IsNotNull(watch, "a file of a document's images can be watched");
@@ -159,6 +154,16 @@ public class PdfImageEditTests
         await told.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.IsFalse(await files.ExistsAsync(file), "withdrawn, the file is no longer there");
     }
+
+    /// <summary>The last picture page <paramref name="index"/> draws over <paramref name="point"/>, in points down from its top left; null for none.</summary>
+    private static async Task<PdfPlacedPicture?> ImageAt(PdfDocumentSession session, int index, LayoutPoint point) =>
+        (await session.Pages.PicturesAsync(index, CancellationToken.None)).LastOrDefault(picture => picture.Bounds.Contains(point)) is { Image: > 0 } found
+            ? found
+            : null;
+
+    /// <summary>How many pixels across the picture page <paramref name="index"/> draws for <paramref name="image"/> is.</summary>
+    private static async Task<int> WidthDrawn(PdfDocumentSession session, int index, long image) =>
+        (await session.Pages.PicturesAsync(index, CancellationToken.None)).First(picture => picture.Image == image).Picture.Pixels.Across;
 
     /// <summary>Two pages, each drawing the same JPEG at 20–140; the second a PNG too.</summary>
     private (string Path, byte[] Jpeg, byte[] Png) WriteDocument()
@@ -179,23 +184,19 @@ public class PdfImageEditTests
     }
 
     /// <summary>The document open as its tab opens it, its images published on a runtime's file system.</summary>
-    private async Task<(PdfDocumentSession Session, PdfPageSource Pages, LocationFileSystem Files, string Root, PdfImageFiles Images)> Opened(string path)
+    private async Task<(PdfDocumentSession Session, LocationFileSystem Files, string Root, PdfImageFiles Images)> Opened(string path)
     {
-        var session = new PdfDocumentSession(path, VirtualFileSystem.Instance);
+        var session = await PdfSessions.OpenedAsync(path);
         _open.Add(session);
-        Assert.IsTrue(await session.OpenAsync(CancellationToken.None));
 
-        var pages = new PdfPageSource(session.Arrangement, session.Opened(), Brushes.White);
-        session.Changed += (_, next) => pages.Rearrange(next, session.Opened());
-
-        var images = new PdfImageFiles(session, () => pages, action => { action(); return Task.CompletedTask; });
+        var images = new PdfImageFiles(session, edit => edit());
         var files = new LocationFileSystem(VirtualFileSystem.Instance);
         _open.Add(images);
         _location = new PdfImageLocation(images);
         var mount = _location.Mount("pdf-test-" + Guid.NewGuid().ToString("N"), "written.pdf");
         _published = files.Publish(mount);
         _open.Add(_published);
-        return (session, pages, files, mount.Root, images);
+        return (session, files, mount.Root, images);
     }
 
     private static (int Width, int Height) SizeOf(byte[] picture)

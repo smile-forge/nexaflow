@@ -371,11 +371,27 @@
           "class": "PdfHeldImage"
         }
       ]
+    },
+    "layout-words-source-letters": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Painting/WpfLayout.cs",
+          "class": "WpfLayout"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/Prose/LayoutText.cs",
+          "class": "LayoutText",
+          "method": "Lined"
+        }
+      ]
     }
   },
   "is_empty": false,
-  "changed_sets": 11,
+  "changed_sets": 12,
   "touched_nodes": [
+    "layout-words-source-letters",
     "pdf-image-edit",
     "pdf-image-filters",
     "pdf-page-delete",

@@ -141,6 +141,35 @@ public class PdfDocumentResourcesTests
         foreach (var word in words) StringAssert.Contains(drawn, word);
     }
 
+    [TestMethod]
+    public async Task APageDrawnWhole_IsDrawnWithThePicturesItDraws_OnceTheyAreDecoded()
+    {
+        using var document = Opened("image-only.pdf");
+        var text = PdfAsText.Read(document, default).Text;
+        var (key, said) = Pictures(text).First();
+        var width = int.Parse(Regex.Match(said, @"/Width (\d+)").Groups[1].Value);
+        var pages = new PdfDrawnPages(ContentDocument.Of(text), PdfDocumentResources.Of(document));
+
+        var pictures = await pages.PicturesAsync(0, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+
+        var picture = pictures.First(placed => key.StartsWith($"{placed.Image} ", StringComparison.Ordinal));
+        Assert.AreEqual(width, picture.Picture.Pixels.Across, "decoded at its size");
+        Assert.IsFalse(pages.Drawn(0).Drawing.Waiting, "drawn again with them, the page waits for nothing");
+    }
+
+    [TestMethod]
+    public async Task APictureThatCannotBeDecoded_KeepsNoPageWaiting()
+    {
+        using var document = Built("q 200 0 0 200 0 0 cm /Im Do Q", "/XObject << /Im 5 0 R >>",
+            "5 0 obj\n<< /Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length 4 >>\n"
+            + "stream\nnope\nendstream\nendobj\n");
+        var pages = new PdfDrawnPages(ContentDocument.Of(PdfAsText.Read(document, default).Text), PdfDocumentResources.Of(document));
+
+        var pictures = await pages.PicturesAsync(0, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.AreEqual(0, pictures.Count, "found unreadable, the page is drawn whole without it");
+    }
+
     // ── Documents ───────────────────────────────────────────────────────────
 
     /// <summary>The resources of <paramref name="document"/>, reading it as its text says it.</summary>

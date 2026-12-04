@@ -4,7 +4,6 @@ using System.Windows;
 
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Common.Theming;
-using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;

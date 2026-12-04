@@ -72,7 +72,7 @@ public sealed class PdfPainted(IPdfResources? resources, PdfObjects? objects) : 
 
         var drawing = new PdfDrawing(PdfDrawingRole.Root, painted, Rectangle(shown));
 
-        return new PdfDrawnPage(section, new PdfPageDrawing(size, fromUser, drawing, links, log.Omissions));
+        return new PdfDrawnPage(section, new PdfPageDrawing(size, fromUser, drawing, links, log.Omissions) { Waiting = log.Waiting });
     }
 
     private static PdfContour Rectangle(LayoutRect box)
@@ -213,7 +213,10 @@ public sealed class PdfDrawnPage : ContentNode, IDrawnWords
     /// <summary>What the page draws.</summary>
     public PdfPageDrawing Drawing { get; }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Each line of the page's words (<see cref="IDrawnWords"/>), each place counted as the page was read: from the start of the text in
+    /// a document read whole, from where the page starts in a page drawn alone (<see cref="PdfDrawnPages.Drawn"/>).
+    /// </summary>
     public IEnumerable<IReadOnlyList<(string Says, SourcePlace From)>> Lines => _lines ??= PdfPageWords.Lines(Drawing.Content);
 
     protected override ContentNode Reshaped(ContentNode shape) => new PdfDrawnPage(shape, Drawing);

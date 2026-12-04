@@ -10,7 +10,6 @@ using System.Windows.Media;
 using System.Windows.Media.Effects;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;

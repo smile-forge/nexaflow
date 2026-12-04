@@ -1,48 +1,61 @@
 using System.IO;
-using System.Windows;
-using Nexaflow.Features.Pdf.Document;
 using Nexaflow.Features.Pdf.Reading;
-using Nexaflow.Features.Pdf.Rendering;
 using Nexaflow.IO.Common;
-using UglyToad.PdfPig.Writer;
 using Nexaflow.IO.Common.Locations;
-using Nexaflow.Interaction;
+using Nexaflow.IO.Documents.Pdf;
+using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Layout;
+using Nexaflow.Markdown.Pdf;
+using Nexaflow.Markdown.Pdf.Editing;
+using UglyToad.PdfPig;
+using Nexaflow.IO.Documents.Pdf.Resources;
 
 namespace Nexaflow.Features.Pdf.Editing;
 
 /// <summary>
-/// The document a PDF tab shows and edits: the file opened, the PDFs and pictures inserted into it, and its pages in their
-/// current order — what the reader and the page thumbnails draw from, page by page, each from its own source.
+/// The document a PDF tab shows and edits: the file, read as the text of the <c>pdf</c> language (<see cref="PdfAsText"/>), which is
+/// the document — what the reader shows, the page thumbnails draw and a save writes. Every edit of its pages is an edit of that text
+/// (<see cref="PdfPageEdits"/>), one step of its history to undo, and none touches a file until the document is saved, when the text
+/// is written out as the file it says (<see cref="PdfFromText"/>).
 /// <para>
-/// Edits are staged: each makes a new arrangement, kept in a history to undo, and none touches a file until the document
-/// is saved. While there are edits the files they depend on are held against writers, and a working copy of the document
-/// as it now stands is written in the background for what reads the document whole. The pictures inserted, and the
-/// working copies, are written in a draft folder of the session's own, deleted when it is saved or closed.
+/// The file stays open while the tab is: what its text holds back — pictures, fonts, colour profiles — is read from it as pages are
+/// drawn, and handed back as the document is written. What an edit brings — another PDF's streams, a picture made a page or put in an
+/// image's place — is held beside it (<see cref="PdfHeldStreams"/>), so nothing an edit needs is a file of its own. While there are
+/// edits the file is held against writers, and a working copy of the document as it now stands is written in the background for what
+/// reads the document whole.
+/// </para>
+/// <para>
+/// An edit is worked out off the thread it is asked on, from the version the pages were when it was asked, and written on that thread
+/// once it is — refused when the document has moved on meanwhile, since the pages it names are not the pages it would edit.
 /// </para>
 /// </summary>
 internal sealed class PdfDocumentSession : IDisposable
 {
-    private static readonly PdfSourceId WorkingCopies = new(-1);
-
     /// <summary>Why the drafts are on the disk directly: they are the session's own, in a folder of its own under the temp folder.</summary>
-    private const string DraftFolder = "the session's drafts — inserted pictures, working copies — in its own folder under the temp folder";
+    private const string DraftFolder = "the session's drafts — working copies, a save under way — in its own folder under the temp folder";
 
-    /// <summary>How near its place, in points, a page's content may be and be left where it is.</summary>
-    private const double InPlace = 0.05;
-
-    /// <summary>The runtime's file system the documents are read, and saved, through.</summary>
+    /// <summary>The runtime's file system the document is read, and saved, through.</summary>
     private readonly IVirtualFileSystem _vfs;
 
-    private readonly Dictionary<PdfSourceId, PdfSourceDocument> _sources = new();
-    private readonly Dictionary<PdfSourceId, PdfSourceFile> _files = new();
     private readonly Timer _idleTimer;
     private readonly CurrentDocument _document;
-    private SnapshotHistory<PdfPageArrangement> _history = new(PdfPageArrangement.Empty);
-    private PdfPageArrangement _saved = PdfPageArrangement.Empty;
+    private readonly Lock _gate = new();
+
+    /// <summary>The file read whole, for what reads the document as a file: its properties, outline, scans, the assistant's reads.</summary>
+    private PdfSourceDocument _base;
+
+    /// <summary>The file the text was read from, open while the text holds back what it keeps.</summary>
+    private PdfShownFile? _shown;
+
+    /// <summary>The pages of the version last asked for, drawn as they are asked for.</summary>
+    private PdfDrawnPages? _pages;
+
+    /// <summary>Pages inserted from encrypted documents, by their objects: a save writes them plain.</summary>
+    private readonly HashSet<long> _encrypted = [];
+
     private PdfWorkingCopy? _working;
     private string? _drafts;
-    private int _nextSource;
-    private int _nextPage;
     private int _nextDraft;
     private bool _disposed;
 
@@ -55,26 +68,35 @@ internal sealed class PdfDocumentSession : IDisposable
     public PdfDocumentSession(string path, IVirtualFileSystem vfs)
     {
         _vfs = vfs;
-        Base = AddSource(path, new PdfSourceFile(path, null));
+        Path = path;
+        _base = new PdfSourceDocument(path, vfs);
         _document = new CurrentDocument(this);
+        Text.Changed += (_, _) => Settled();
+        Text.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(EditedDocument.IsDirty)) DirtyChanged?.Invoke(Text.IsDirty);
+        };
 
         // Thread-pool timer, not a DispatcherTimer: closing an idle document is background housekeeping and must not
         // depend on (or touch) the UI thread.
-        _idleTimer = new Timer(_ => CloseIdle(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+        _idleTimer = new Timer(_ => _base.CloseIfIdle(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
     }
 
     /// <summary>The file the tab shows.</summary>
-    public PdfSourceDocument Base { get; private set; }
+    public string Path { get; private set; }
 
-    /// <summary>The pages, in order.</summary>
-    public PdfPageArrangement Arrangement => _history.Current;
+    /// <summary>The document: its text as it now stands, what was written so it can be taken back, and whether it was saved.</summary>
+    public EditedDocument Text { get; } = new();
+
+    /// <summary>What the file serves the pages that the text names and does not carry; null until it is open.</summary>
+    public IPdfResources? Resources => _shown?.Resources;
 
     /// <summary>Whether the pages are not as the file has them.</summary>
-    public bool IsDirty => !Arrangement.Equals(_saved);
+    public bool IsDirty => Text.IsDirty;
 
-    public bool CanUndo => _history.CanUndo;
+    public bool CanUndo => Text.CanUndo;
 
-    public bool CanRedo => _history.CanRedo;
+    public bool CanRedo => Text.CanRedo;
 
     /// <summary>
     /// The document as it now stands, for what reads it whole — its properties and outline, its scans, the assistant's
@@ -82,8 +104,25 @@ internal sealed class PdfDocumentSession : IDisposable
     /// </summary>
     public IPdfDocumentAccess Document => _document;
 
-    /// <summary>The pages were rearranged: the arrangement before, and now. Raised on the thread that edited.</summary>
-    public event Action<PdfPageArrangement, PdfPageArrangement>? Changed;
+    /// <summary>The pages of the document as it now stands, each drawn alone as it is asked for.</summary>
+    public PdfDrawnPages Pages
+    {
+        get
+        {
+            var current = Text.Current;
+            lock (_gate)
+            {
+                if (_pages is { } kept && ReferenceEquals(kept.Document, current)) return kept;
+                return _pages = new PdfDrawnPages(current, Resources);
+            }
+        }
+    }
+
+    /// <summary>How many pages the document now has.</summary>
+    public int PageCount => Pages.Count;
+
+    /// <summary>The size, in points, page <paramref name="index"/> is shown at.</summary>
+    public LayoutSize PageSize(int index) => Pages.Size(index);
 
     /// <summary>What <see cref="Document"/> reads changed. Raised on any thread.</summary>
     public event Action? DocumentChanged;
@@ -95,418 +134,263 @@ internal sealed class PdfDocumentSession : IDisposable
     public event Action<string>? Moved;
 
     /// <summary>
-    /// Reads the file's pages; false when it cannot be read at all.
+    /// The file was read — on opening, or again after a save — and what serves its pages is now its (<see cref="Resources"/>): raised
+    /// before its text is the document, so whatever draws the pages has what they name before it draws them.
     /// </summary>
+    public event Action? Opened;
+
+    /// <summary>Reads the file as the text the tab shows; false when it cannot be read at all.</summary>
     public async Task<bool> OpenAsync(CancellationToken ct)
     {
-        var slots = await Base.ReadSlotsAsync(ct);
-        if (slots is null) return false;
+        if (await PdfShownFile.OpenAsync(_vfs, Path, ct) is not { } shown) return false;
 
-        var pages = PdfPageArrangement.Of(slots.Pages.Select(slot => new PdfArrangedPage(NewPageId(), Base.Id, slot.Number)));
-        _history = new SnapshotHistory<PdfPageArrangement>(pages);
-        _saved = pages;
-        return true;
-    }
-
-    public PdfSourceDocument Source(PdfSourceId id)
-    {
-        lock (_sources) return _sources[id];
-    }
-
-    /// <summary>
-    /// Every source whose pages are read, as the page source reads them.
-    /// </summary>
-    public IReadOnlyDictionary<PdfSourceId, PdfOpenedSource> Opened()
-    {
-        lock (_sources)
+        lock (_gate)
         {
-            return _sources.Values
-                .Where(source => source.Slots is not null)
-                .ToDictionary(source => source.Id, source => new PdfOpenedSource(source, source.Slots!));
+            if (_disposed)
+            {
+                shown.Dispose();
+                return false;
+            }
+
+            _shown = shown;
         }
-    }
 
-    /// <summary>
-    /// The size, in points, of the page at <paramref name="index"/> as it is shown — of its part, for a part of a page; of
-    /// its sheet, for pages merged.
-    /// </summary>
-    public Size PageSize(int index) => Arrangement[index].Sheet.ShownSize(ShownSize);
-
-    /// <summary>How large page <paramref name="number"/> of <paramref name="source"/> is shown, in points.</summary>
-    private Size ShownSize(PdfSourceId source, int number)
-    {
-        var slots = Source(source).Slots!.Pages;
-        var at = number - 1;
-        return at >= 0 && at < slots.Count && slots[at].Number == number
-            ? slots[at].Size
-            : slots.First(slot => slot.Number == number).Size;
+        Opened?.Invoke();
+        Text.Load(shown.Text);
+        return true;
     }
 
     // ── Edits ─────────────────────────────────────────────────────────────
 
     /// <summary>The pages at <paramref name="indices"/> moved together into <paramref name="gap"/>.</summary>
-    public void Move(IReadOnlyCollection<int> indices, int gap) => Commit(Arrangement.Move(indices, gap));
+    /// <exception cref="PdfEditRefusedException">The file is open for writing elsewhere, or the document changed while the edit was worked out.</exception>
+    public Task MoveAsync(IReadOnlyCollection<int> indices, int gap) =>
+        EditAsync(version => PdfPageEdits.Moved(version, indices, gap));
 
     /// <summary>The pages at <paramref name="indices"/> deleted. A document keeps at least one page.</summary>
-    public void Delete(IReadOnlyCollection<int> indices) => Commit(Arrangement.Remove(indices));
+    /// <exception cref="PdfEditRefusedException">As <see cref="MoveAsync"/>.</exception>
+    public Task DeleteAsync(IReadOnlyCollection<int> indices) =>
+        EditAsync(version => PdfPageEdits.Deleted(version, indices));
 
     /// <summary>
-    /// The pages at <paramref name="indices"/> each cut into <paramref name="count"/> equal parts the way
-    /// <paramref name="direction"/> says — a part of a page cut into parts of itself — put in the order
-    /// <paramref name="order"/> says: each page's parts in its place, as they lie; or, for a folded booklet's sheets printed two
-    /// to a side, unfolded into reading order; or, for sheets printed on both sides and cut into leaves, each leaf's front then
-    /// its back — those two where the first of the pages was. One edit.
+    /// The pages at <paramref name="indices"/> each cut into <paramref name="count"/> equal parts the way <paramref name="direction"/>
+    /// says, put in the order <paramref name="order"/> says (<see cref="PdfPageEdits.Split"/>). One edit.
     /// </summary>
     /// <exception cref="ArgumentException">A booklet is unfolded from parts other than halves, or a grid asked of a count that makes none.</exception>
-    public void Split(IReadOnlyCollection<int> indices, int count, PdfSplitDirection direction, PdfSplitOrder order)
-    {
-        var sheets = indices.Distinct().Order().ToList();
-        var layouts = sheets.ToDictionary(index => index, index => Layout(index, count, direction));
-        IReadOnlyList<PdfSheet?> PartsOf(int index) => Arrangement[index].Sheet.Split(layouts[index], ShownSize);
-
-        switch (order)
-        {
-            case PdfSplitOrder.FoldedBooklet:
-                if (layouts.Values.Any(layout => layout.Count != 2))
-                    throw new ArgumentException("A booklet is unfolded from sheets of two pages.", nameof(order));
-
-                // A blank half — of a booklet's last sheet, padded out — stays in its place until the halves are in reading
-                // order, and is no page after.
-                Commit(Arrangement.Replace(sheets, Pages(PdfBooklet.Unfold(sheets.SelectMany(PartsOf).ToList()))));
-                return;
-
-            case PdfSplitOrder.DoubleSidedCut:
-                Commit(Arrangement.Replace(sheets, Pages(PdfCutLeaves.Order(sheets.Select(index => (PartsOf(index), layouts[index].Columns)).ToList()))));
-                return;
-        }
-
-        // Last first, so the pages before each one replaced are still where the indices say.
-        var split = Arrangement;
-        for (var at = sheets.Count - 1; at >= 0; at--)
-            split = split.Replace([sheets[at]], Pages(PartsOf(sheets[at])));
-        Commit(split);
-    }
+    /// <exception cref="PdfEditRefusedException">As <see cref="MoveAsync"/>.</exception>
+    public Task SplitAsync(IReadOnlyCollection<int> indices, int count, PdfSplitDirection direction, PdfSplitOrder order) =>
+        EditAsync(version => PdfPageEdits.Split(version, indices, count, direction, order, Resources));
 
     /// <summary>
-    /// How the page at <paramref name="index"/> is cut into <paramref name="count"/> parts the way <paramref name="direction"/>
-    /// says: in a row, or for <see cref="PdfSplitDirection.Grid"/> a grid as many down as across.
+    /// How the page at <paramref name="index"/> is cut into <paramref name="count"/> parts the way <paramref name="direction"/> says: in
+    /// a row, or for <see cref="PdfSplitDirection.Grid"/> a grid as many down as across.
     /// </summary>
     /// <exception cref="ArgumentException">A grid is asked of a count that makes none.</exception>
-    public PdfSplitLayout Layout(int index, int count, PdfSplitDirection direction) => direction == PdfSplitDirection.Grid
-        ? PdfSplitLayout.Square(count) ?? throw new ArgumentException($"{count} parts make no grid as many down as across.", nameof(direction))
-        : PdfSplitLayout.Strip(count, SplitsAcross(index, direction));
-
-    /// <summary>Each of <paramref name="sheets"/> that holds anything, as a page of its own.</summary>
-    private List<PdfArrangedPage> Pages(IEnumerable<PdfSheet?> sheets) =>
-        sheets.OfType<PdfSheet>().Select(sheet => new PdfArrangedPage(NewPageId(), sheet)).ToList();
+    public PdfSplitLayout Layout(int index, int count, PdfSplitDirection direction) => PdfPageEdits.Layout(PageSize(index), count, direction);
 
     /// <summary>
-    /// Whether the page at <paramref name="index"/> is cut <paramref name="direction"/> into parts side by side — for
-    /// <see cref="PdfSplitDirection.Auto"/>, when it is wider than it is tall — rather than one above another.
+    /// The pages at <paramref name="indices"/>, in order, put <paramref name="count"/> to a sheet, or folded into a booklet's sides with
+    /// <paramref name="booklet"/>, each sheet set on <paramref name="paper"/> (<see cref="PdfPageEdits.Merged"/>). One edit.
     /// </summary>
-    public bool SplitsAcross(int index, PdfSplitDirection direction) => direction switch
-    {
-        PdfSplitDirection.Across => true,
-        PdfSplitDirection.Down   => false,
-        _                        => PageSize(index) is var size && size.Width >= size.Height,
-    };
-
-    /// <summary>
-    /// The pages at <paramref name="indices"/>, in order, put <paramref name="count"/> to a sheet — each sheet where the
-    /// first of its pages was, a last one short of pages leaving its cells empty; or, with <paramref name="booklet"/>, taken
-    /// as a booklet's pages in reading order and folded into its sides, two to a sheet, where the first of them was. Each
-    /// page is centred in a cell the size of the largest; the sheet is then set on <paramref name="paper"/>. One edit.
-    /// </summary>
-    public void Merge(IReadOnlyCollection<int> indices, int count, PdfSplitDirection direction, bool booklet, PdfMergePaper paper,
-        PdfBookletCut cut = PdfBookletCut.Uncut)
-    {
-        if (count < 2)
-            throw new ArgumentOutOfRangeException(nameof(count), count, "Pages are merged two to a sheet or more.");
-        if (booklet && count != 2)
-            throw new ArgumentException("A booklet is folded into sheets of two pages.", nameof(booklet));
-            if (!booklet && cut != PdfBookletCut.Uncut)
-                throw new ArgumentException("Only a booklet's sheets are printed two to a paper and cut.", nameof(cut));
-
-        var pages = indices.Distinct().Order().ToList();
-        if (booklet)
-        {
-            var halves = PdfBooklet.Fold(pages.Select(index => Arrangement[index].Sheet).ToList());
-            var cell = Largest(halves);
-            var across = PutsSideBySide(cell, direction);
-            var sides = halves.Chunk(2).Select(side => PdfSheet.Merged(side, across, cell, ShownSize)).ToList();
-
-            // Two booklet sheets to a paper go across its longer side, so the cut between them runs along it.
-            var spread = Largest(sides);
-            var printed = PdfBooklet.OnPapers(sides, cut)
-                .Select(face => face.Count == 1 ? face[0]! : PdfSheet.Merged(face, PutsSideBySide(spread, PdfSplitDirection.Auto), spread, ShownSize))
-                .Select(sheet => new PdfArrangedPage(NewPageId(), OnPaper(sheet, paper, cell)))
-                .ToList();
-            Commit(Arrangement.Replace(pages, printed));
-            return;
-        }
-
-        // Last first, so the pages before each group replaced are still where the indices say.
-        var groups = pages.Chunk(count).ToList();
-        var merged = Arrangement;
-        for (var at = groups.Count - 1; at >= 0; at--)
-        {
-            var sheets = groups[at].Select(index => (PdfSheet?)Arrangement[index].Sheet)
-                .Concat(Enumerable.Repeat<PdfSheet?>(null, count - groups[at].Length))
-                .ToList();
-            var cell = Largest(sheets);
-            var sheet = OnPaper(PdfSheet.Merged(sheets, PutsSideBySide(cell, direction), cell, ShownSize), paper, cell);
-            merged = merged.Replace(groups[at], [new PdfArrangedPage(NewPageId(), sheet)]);
-        }
-
-        Commit(merged);
-    }
+    /// <exception cref="ArgumentException">A count, booklet or cut the pages cannot be merged by.</exception>
+    /// <exception cref="PdfEditRefusedException">As <see cref="MoveAsync"/>.</exception>
+    public Task MergeAsync(IReadOnlyCollection<int> indices, int count, PdfSplitDirection direction, bool booklet, PdfMergePaper paper,
+        PdfBookletCut cut = PdfBookletCut.Uncut) =>
+        EditAsync(version => PdfPageEdits.Merged(version, indices, count, direction, booklet, paper, cut, Resources));
 
     /// <summary>The pages at <paramref name="indices"/> each set on paper as <paramref name="sizing"/> says. One edit.</summary>
-    public void Resize(IReadOnlyCollection<int> indices, PdfPageSizing sizing)
-    {
-        var pages = indices.Distinct().Order().ToList();
-        var resized = Arrangement;
-        foreach (var index in pages)
-        {
-            var sheet = Arrangement[index].Sheet;
-            var (place, paper) = sizing.SetOnPaper(sheet.ShownSize(ShownSize));
-            resized = resized.Replace([index], [new PdfArrangedPage(NewPageId(), sheet.Transformed(place, paper, ShownSize))]);
-        }
-
-        Commit(resized);
-    }
+    /// <exception cref="PdfEditRefusedException">As <see cref="MoveAsync"/>.</exception>
+    public Task ResizeAsync(IReadOnlyCollection<int> indices, PdfPageSizing sizing) =>
+        EditAsync(version => PdfPageEdits.OnPaper(version, indices, sizing, Resources));
 
     /// <summary>
-    /// The pages at the indices <paramref name="content"/> holds each with its content — the box given for it, in points as
-    /// the page is shown, and nothing outside it — moved, and made smaller where it must be, into the room
-    /// <paramref name="margins"/> leave on its paper, which keeps its size. With <paramref name="sameScale"/> every page is made as small as the smallest must be.
-    /// One edit; a page the margins leave no room on, or whose content is already in place, stays as it is.
+    /// The pages at the indices <paramref name="content"/> holds each with its content — the box given for it, in points as the page is
+    /// shown — moved, and made smaller where it must be, into the room <paramref name="margins"/> leave on its paper
+    /// (<see cref="PdfPageEdits.WithinMargins"/>). One edit.
     /// </summary>
-    public void SetMargins(IReadOnlyDictionary<int, Rect> content, PdfMargins margins, bool sameScale)
-    {
-        var pages = content.Keys.Order().ToList();
-        var placements = margins.Placements(pages.Select(index => (content[index], PageSize(index))).ToList(), sameScale);
-        var placed = Arrangement;
-        for (var at = 0; at < pages.Count; at++)
-        {
-            if (placements[at] is not { } place || place.IsCloseTo(PdfPageTransform.Identity, InPlace)) continue;
-
-            // Only the content is moved: what lies outside it — the ends of the marks a sheet was cut by, kept at a page's edges
-            // — goes, rather than coming along into the page.
-            var index = pages[at];
-            var box = content[index];
-            if (Arrangement[index].Sheet.Cropped(box, ShownSize) is not { } cropped) continue;
-            var moved = cropped.Transformed(PdfPageTransform.Translate(box.X, box.Y).Then(place), PageSize(index), ShownSize);
-            placed = placed.Replace([index], [new PdfArrangedPage(NewPageId(), moved)]);
-        }
-
-        Commit(placed);
-    }
+    /// <exception cref="PdfEditRefusedException">As <see cref="MoveAsync"/>.</exception>
+    public Task SetMarginsAsync(IReadOnlyDictionary<int, LayoutRect> content, PdfMargins margins, bool sameScale) =>
+        EditAsync(version => PdfPageEdits.WithinMargins(version, content, margins, sameScale, Resources));
 
     /// <summary>
-    /// <paramref name="replacement"/> put in place of <paramref name="image"/>, wherever the document draws it — the picture
-    /// filling the place each drawing of it had. One edit, undone as any other, and saved with the document.
+    /// <paramref name="picture"/> put in place of image <paramref name="image"/>, wherever the document draws it. One edit, undone as
+    /// any other, and saved with the document.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The image's source is no longer one of the document's.</exception>
-    public void ReplaceImage(PdfImageKey image, PdfImageReplacement replacement)
-    {
-        lock (_sources)
-        {
-            if (!_sources.ContainsKey(image.Source))
-                throw new InvalidOperationException("The image's document is no longer one this document is made from.");
-        }
+    /// <exception cref="ArgumentException">The document has no image <paramref name="image"/>.</exception>
+    /// <exception cref="PdfEditRefusedException">As <see cref="MoveAsync"/>.</exception>
+    public Task ReplaceImageAsync(long image, PdfHeldImage picture) =>
+        EditAsync(version => PdfPageEdits.ImageReplaced(version, image, picture));
 
-        Commit(Arrangement.WithImage(image, replacement, NewPageId));
-    }
-
-    /// <summary>
-    /// Whether pages in cells <paramref name="cell"/> large are merged <paramref name="direction"/> side by side — for
-    /// <see cref="PdfSplitDirection.Auto"/>, when they are taller than they are wide, so a sheet of them splits back the
-    /// way they were put — rather than one above another.
-    /// </summary>
-    public static bool PutsSideBySide(Size cell, PdfSplitDirection direction) => direction switch
-    {
-        PdfSplitDirection.Across => true,
-        PdfSplitDirection.Down   => false,
-        _                        => cell.Height >= cell.Width,
-    };
-
-    /// <summary>The cell every one of <paramref name="sheets"/> fits in: the widest one's width, the tallest one's height.</summary>
-    private Size Largest(IEnumerable<PdfSheet?> sheets)
-    {
-        var sizes = sheets.OfType<PdfSheet>().Select(sheet => sheet.ShownSize(ShownSize)).ToList();
-        return new Size(sizes.Max(size => size.Width), sizes.Max(size => size.Height));
-    }
-
-    /// <summary><paramref name="sheet"/> set on the paper asked for — the pages' own being one <paramref name="cell"/> large.</summary>
-    private PdfSheet OnPaper(PdfSheet sheet, PdfMergePaper paper, Size cell)
-    {
-        if ((paper.OfThePages ? cell : paper.Paper) is not { } on) return sheet;
-
-        var (place, size) = new PdfPageSizing(on, PdfOrientation.Auto, PdfContentFit.Scale).SetOnPaper(sheet.ShownSize(ShownSize));
-        return sheet.Transformed(place, size, ShownSize);
-    }
+    /// <summary>What a picture made a page, or put in an image's place, is held by: the streams beside the file's.</summary>
+    /// <exception cref="InvalidOperationException">The file is not open.</exception>
+    public PdfHeldStreams Held => _shown?.Held ?? throw new InvalidOperationException("The document is not open.");
 
     /// <summary>
     /// Every page of each PDF at <paramref name="paths"/>, in order, inserted into <paramref name="gap"/> — one edit.
     /// </summary>
-    /// <exception cref="PdfEditRefusedException">A file cannot be read, has an XFA form, or is open for writing elsewhere.</exception>
+    /// <exception cref="PdfEditRefusedException">A file cannot be read or has an XFA form, the file is open for writing elsewhere, or the document changed meanwhile.</exception>
     public async Task InsertPdfsAsync(int gap, IReadOnlyList<string> paths, CancellationToken ct)
     {
-        var added = new List<PdfSourceDocument>();
-        var pages = new List<PdfArrangedPage>();
+        var held = Held;
+        var texts = new List<string>();
+        var encrypted = new List<bool>();
+        foreach (var path in paths)
+        {
+            var read = await Task.Run<(string Text, bool Encrypted)?>(async () =>
+            {
+                Stream stream;
+                try
+                {
+                    stream = await _vfs.OpenReadAsync(path, ReadIntent.Random, ct).ConfigureAwait(false);
+                }
+                catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or NotSupportedException)
+                {
+                    return null;
+                }
+
+                using var other = PdfOpening.TryOpen(stream, ct);
+                return other is null ? null : (PdfAsText.Read(other, held, ct).Text, other.IsEncrypted);
+            }, ct);
+
+            if (read is not var (text, locked)) throw new PdfEditRefusedException(path, PdfEditRefusal.Unreadable);
+            texts.Add(text);
+            encrypted.Add(locked);
+        }
+
+        var before = Pages;
         try
         {
-            foreach (var path in paths)
+            await EditAsync(version => PdfPageEdits.Inserted(version, gap, texts, Resources));
+        }
+        catch (PdfInsertRefusedException refused)
+        {
+            throw new PdfEditRefusedException(refused.Document is { } which ? paths[which] : Path, PdfEditRefusal.XfaForm, refused);
+        }
+
+        if (!encrypted.Contains(true)) return;
+
+        // The pages each document brought, in order, stand where they were put: those of an encrypted one are written plain.
+        var now = Pages;
+        var at = Math.Clamp(gap, 0, before.Count);
+        for (var source = 0; source < texts.Count; source++)
+        {
+            var count = PdfObjects.Of(ContentDocument.Of(texts[source])).PageCount;
+            if (encrypted[source])
             {
-                var source = new PdfSourceDocument(new PdfSourceId(Interlocked.Increment(ref _nextSource)), path, _vfs);
-                added.Add(source);
-
-                if (await source.ReadSlotsAsync(ct) is not { } slots)
-                    throw new PdfEditRefusedException(path, PdfEditRefusal.Unreadable);
-                if (await source.ReadAsync(scope => PdfDocumentFacts.HasXfa(scope.Document), ct))
-                    throw new PdfEditRefusedException(path, PdfEditRefusal.XfaForm);
-
-                pages.AddRange(slots.Pages.Select(slot => new PdfArrangedPage(NewPageId(), source.Id, slot.Number)));
+                for (var page = at; page < at + count; page++)
+                    if (now.PageObject(page) is { } made) _encrypted.Add(made);
             }
 
-            foreach (var source in added)
-                Hold(source);
+            at += count;
         }
-        catch
-        {
-            foreach (var source in added)
-                source.Dispose();
-            throw;
-        }
-
-        foreach (var source in added)
-            Register(source, new PdfSourceFile(source.Path, null));
-
-        Commit(Arrangement.Insert(gap, pages));
     }
 
     /// <summary>
-    /// Each picture at <paramref name="paths"/>, in order, inserted into <paramref name="gap"/> as a page of its own
-    /// the size of its neighbour — one edit. In a tagged document each is a Figure, its file name its alternate text.
+    /// Each picture at <paramref name="paths"/>, in order, inserted into <paramref name="gap"/> as a page of its own the size of its
+    /// neighbour — one edit. In a tagged document each is a figure, its file name what it says it shows.
     /// </summary>
-    /// <exception cref="PdfEditRefusedException">A file is not a picture this machine can decode.</exception>
+    /// <exception cref="PdfEditRefusedException">A file is not a picture this machine can decode, the file is open for writing elsewhere, or the document changed meanwhile.</exception>
     public async Task InsertImagesAsync(int gap, IReadOnlyList<string> paths, CancellationToken ct)
     {
-        var size = PageSize(gap > 0 ? gap - 1 : gap);
-        var folder = Drafts();
-        var added = new List<(PdfSourceDocument Source, string Picture)>();
-        try
+        var held = Held;
+        var count = PageCount;
+        var size = count == 0 ? PdfPaper.A4.Size : PageSize(Math.Clamp(gap > 0 ? gap - 1 : gap, 0, count - 1));
+        var pictures = new List<PdfPicturePage>();
+        foreach (var path in paths)
         {
-            foreach (var path in paths)
+            try
             {
-                var page = System.IO.Path.Combine(folder, $"picture-{Interlocked.Increment(ref _nextDraft)}.pdf");
-                try
-                {
-                    var bytes = await _vfs.ReadAllBytesAsync(path, ct);
-                    await Task.Run(() => WriteDraftPage(page, bytes, path, size, ct), ct);
-                }
-                catch (NotSupportedException ex)
-                {
-                    TryDelete(page);
-                    throw new PdfEditRefusedException(path, PdfEditRefusal.NotAPicture, ex);
-                }
-
-                var source = new PdfSourceDocument(new PdfSourceId(Interlocked.Increment(ref _nextSource)), page, _vfs);
-                added.Add((source, path));
-                if (await source.ReadSlotsAsync(ct) is null)
-                    throw new PdfEditRefusedException(path, PdfEditRefusal.NotAPicture);
+                var bytes = await _vfs.ReadAllBytesAsync(path, ct);
+                pictures.Add(await Task.Run(() => PdfHeldPictures.Page(held, bytes, size, System.IO.Path.GetFileName(path)), ct));
+            }
+            catch (NotSupportedException notAPicture)
+            {
+                throw new PdfEditRefusedException(path, PdfEditRefusal.NotAPicture, notAPicture);
             }
         }
-        catch
-        {
-            foreach (var (source, _) in added)
-            {
-                source.Dispose();
-                TryDelete(source.Path);
-            }
 
-            throw;
-        }
-
-        foreach (var (source, picture) in added)
-            Register(source, new PdfSourceFile(source.Path, new AssembledContentTag("Figure", System.IO.Path.GetFileName(picture))));
-
-        Commit(Arrangement.Insert(gap, added.Select(item => new PdfArrangedPage(NewPageId(), item.Source.Id, 1)).ToList()));
-    }
-
-    /// <summary>A picture written as a page of its own, in the drafts.</summary>
-    [LocalDiskOnly(DraftFolder)]
-    private static void WriteDraftPage(string page, byte[] picture, string from, Size size, CancellationToken ct)
-    {
-        using var output = new FileStream(page, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        PdfImagePageWriter.Write(picture, from, size, output, ct);
+        await EditAsync(version => PdfPageEdits.PicturesInserted(version, gap, pictures));
     }
 
     public void Undo()
     {
-        var previous = Arrangement;
-        if (_history.Undo()) Settled(previous);
+        if (Text.CanUndo) Text.Undo(EditState.For(Text.Current));
     }
 
     public void Redo()
     {
-        var previous = Arrangement;
-        if (_history.Redo()) Settled(previous);
+        if (Text.CanRedo) Text.Redo(EditState.For(Text.Current));
+    }
+
+    /// <summary>
+    /// An edit worked out by <paramref name="make"/> from the document as it is asked, off this thread, then written on it as one step to
+    /// undo — the file held against writers first, when it is the first. Nothing, where the edit changes nothing.
+    /// </summary>
+    /// <exception cref="PdfEditRefusedException">The file is open for writing elsewhere, or the document changed while the edit was worked out.</exception>
+    private async Task EditAsync(Func<ContentDocument, ContentChange?> make)
+    {
+        var version = Text.Current;
+        var change = await Task.Run(() => make(version));
+        if (change is null) return;
+        if (!ReferenceEquals(Text.Current, version)) throw new PdfEditRefusedException(Path, PdfEditRefusal.Superseded);
+
+        if (!Text.IsDirty) HoldFile();
+        Text.Write(change);
     }
 
     // ── Saving ────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// What saving changes about the file beyond its pages: an encrypted source is written plain, and a signed document
-    /// is written anew, which invalidates its signatures.
+    /// What saving changes about the file beyond its pages: an encrypted document is written plain, and a signed one is written anew,
+    /// which invalidates its signatures.
     /// </summary>
     public async Task<PdfSaveWarnings> WarningsAsync(CancellationToken ct)
     {
         var warnings = PdfSaveWarnings.None;
-        var used = Arrangement.Pages.SelectMany(page => page.Sheet.Pieces).Select(piece => piece.Source).Prepend(Base.Id).Distinct().ToList();
-        foreach (var id in used)
-        {
-            var source = Source(id);
-            if (await source.ReadAsync(scope => scope.Document.IsEncrypted, ct))
-                warnings |= PdfSaveWarnings.Encrypted;
-        }
+        var pages = Pages;
+        if (_shown is { Document.IsEncrypted: true }
+            || Enumerable.Range(0, pages.Count).Any(index => pages.PageObject(index) is { } page && _encrypted.Contains(page)))
+            warnings |= PdfSaveWarnings.Encrypted;
 
-        if (await Base.ReadAsync(scope => PdfDocumentFacts.IsSigned(scope.Document), ct))
+        if (await _base.ReadAsync(scope => PdfDocumentFacts.IsSigned(scope.Document), ct))
             warnings |= PdfSaveWarnings.Signed;
 
         return warnings;
     }
 
     /// <summary>
-    /// The document as it now stands — every edit in it — written to <paramref name="path"/>, the file and the tab's own
-    /// copies untouched: for a save, and for a reader of the whole document that must not share the tab's copies, such
-    /// as a job that runs on after the tab is closed.
+    /// The document as it now stands — every edit in it — written to <paramref name="path"/>, the file untouched: for a save, and for a
+    /// reader of the whole document that must not share the tab's file, such as a job that runs on after the tab is closed.
     /// </summary>
     [LocalDiskOnly("a copy written beside the file on this disk, or in the session's drafts")]
-    public Task WriteCopyAsync(string path, CancellationToken ct)
+    public async Task WriteCopyAsync(string path, CancellationToken ct)
     {
-        var arrangement = Arrangement;
-        var files = Files();
-        return Task.Run(async () =>
-        {
-            await using var output = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
-            await PdfArrangementWriter.WriteAsync(_vfs, arrangement, files, Base.Id, output, ct);
-        }, ct);
+        var version = Text.Current;
+        await using var output = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
+        await WriteAsync(version, output, ct);
+    }
+
+    /// <summary><paramref name="version"/> of the text written into <paramref name="output"/> as the file it says, off this thread.</summary>
+    private Task WriteAsync(ContentDocument version, Stream output, CancellationToken ct)
+    {
+        var held = Held;
+        return Task.Run(() => PdfFromText.Write(version.ToString(), held, output, ct), ct);
     }
 
     /// <summary>
-    /// Writes the document over its own file, or as <paramref name="target"/>, which it then is. A file inside an
-    /// archive is written back into it.
+    /// Writes the document over its own file, or as <paramref name="target"/>, which it then is. A file inside an archive is written
+    /// back into it. The file is read again once written: its text, as the tab now shows it, with nothing to take back.
     /// </summary>
-    /// <exception cref="IOException">The file could not be written.</exception>
+    /// <exception cref="IOException">The file could not be written, or read back.</exception>
     /// <exception cref="UnauthorizedAccessException">The file, or its archive, cannot be written.</exception>
     public async Task SaveAsync(string? target, CancellationToken ct)
     {
-        var destination = target ?? Base.Path;
-        // On this disk the document is written beside the file and swapped in; anywhere else it is written in the drafts
-        // and put in place through the file system, whole — on a location too, though Windows shows it as a folder: Windows
-        // cannot swap a file in there, and would not keep its permissions.
+        var destination = target ?? Path;
+        var over = string.Equals(destination, Path, StringComparison.OrdinalIgnoreCase);
+
+        // On this disk the document is written beside the file and swapped in; anywhere else it is written in the drafts and put in
+        // place through the file system, whole — on a location too, though Windows shows it as a folder: Windows cannot swap a file in
+        // there, and would not keep its permissions.
         var real = _vfs.IsOnLocation(destination) ? null : _vfs.ResolveOnDisk(destination);
         var written = real is null
             ? System.IO.Path.Combine(Drafts(), $"saving-{Interlocked.Increment(ref _nextDraft)}.pdf")
@@ -516,21 +400,33 @@ internal sealed class PdfDocumentSession : IDisposable
         {
             await WriteCopyAsync(written, ct);
 
-            if (string.Equals(destination, Base.Path, StringComparison.OrdinalIgnoreCase))
+            // The file written over is read whole no longer, and held against writers no longer, so it can be swapped. The text's own
+            // reading of it lets it be (PdfShownFile), and goes on reading it until the file written is read in its place.
+            if (over)
             {
-                await Base.CloseAsync();
-                Base.Release();
+                await _base.CloseAsync();
+                _base.Release();
             }
 
-            if (real is null) await PutInPlaceAsync(written, destination, ct);
-            else SwapOnDisk(written, real);
+            try
+            {
+                if (real is null) await PutInPlaceAsync(written, destination, ct);
+                else SwapOnDisk(written, real);
+            }
+            catch when (over && IsDirty)
+            {
+                // Not written over: the file is as it was, and held again while the edits depend on it.
+                try { _base.Hold(); }
+                catch (IOException) { }
+                throw;
+            }
         }
         finally
         {
             TryDelete(written);
         }
 
-        await RebaseAsync(destination, ct);
+        await ReopenAsync(destination, ct);
     }
 
     /// <summary>The copy written in the drafts made <paramref name="destination"/>'s content, whole or not at all.</summary>
@@ -550,46 +446,39 @@ internal sealed class PdfDocumentSession : IDisposable
         else File.Move(written, real);
     }
 
+
     /// <summary>
-    /// After a save: the file written is the one source, its pages the arrangement's in order, each keeping its id; the
-    /// history starts again from it, and everything the edits needed is let go.
+    /// After a save: the file written is read as the text the tab shows, every step before it let go — the history starts again from
+    /// it — along with what the edits needed: the file before, its working copy and the drafts.
     /// </summary>
-    private async Task RebaseAsync(string path, CancellationToken ct)
+    private async Task ReopenAsync(string path, CancellationToken ct)
     {
-        var moved = !string.Equals(path, Base.Path, StringComparison.OrdinalIgnoreCase);
-        var saved = new PdfSourceDocument(new PdfSourceId(Interlocked.Increment(ref _nextSource)), path, _vfs);
-        if (await saved.ReadSlotsAsync(ct) is null)
+        var moved = !string.Equals(path, Path, StringComparison.OrdinalIgnoreCase);
+        var shown = await PdfShownFile.OpenAsync(_vfs, path, ct) ?? throw new IOException($"'{path}' was written but cannot be read back.");
+
+        PdfShownFile? before;
+        PdfSourceDocument read;
+        lock (_gate)
         {
-            saved.Dispose();
-            throw new IOException($"'{path}' was written but cannot be read back.");
+            before = _shown;
+            _shown = shown;
+            _pages = null;
+            read = _base;
+            _base = new PdfSourceDocument(path, _vfs);
+            Path = path;
         }
 
-        var previous = Arrangement;
-        var rebased = PdfPageArrangement.Of(previous.Pages.Select((page, index) => new PdfArrangedPage(page.Id, saved.Id, index + 1)));
-
-        List<PdfSourceDocument> released;
-        lock (_sources)
-        {
-            released = _sources.Values.ToList();
-            _sources.Clear();
-            _files.Clear();
-        }
-
-        Base = saved;
-        Register(saved, new PdfSourceFile(path, null));
-        foreach (var source in released)
-            source.Dispose();
-
+        read.Dispose();
         _working?.Dispose();
         _working = null;
+        _encrypted.Clear();
         DeleteDrafts();
 
-        _history = new SnapshotHistory<PdfPageArrangement>(rebased);
-        _saved = rebased;
-
-        Changed?.Invoke(previous, rebased);
-        DocumentChanged?.Invoke();
-        DirtyChanged?.Invoke(false);
+        // What serves the pages first, then the text it serves, so the two are never shown apart; the file before is let go of once
+        // nothing reads it.
+        Opened?.Invoke();
+        Text.Load(shown.Text);
+        before?.Dispose();
         if (moved) Moved?.Invoke(path);
     }
 
@@ -600,35 +489,38 @@ internal sealed class PdfDocumentSession : IDisposable
     }
 
     /// <summary>
-    /// Holds the session open — its sources and drafts — until the handle is disposed, past the tab's own close: for work that reads
-    /// the pages after the tab may be gone.
+    /// Holds the session open — its file and drafts — until the handle is disposed, past the tab's own close: for work that reads the
+    /// pages after the tab may be gone.
     /// </summary>
     /// <exception cref="ObjectDisposedException">The session has closed.</exception>
     public IDisposable Hold()
     {
-        lock (_sources)
+        lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             _holders++;
         }
+
         return new Holding(this);
     }
 
-    /// <summary>Lets go of one hold; the last closes the session — its sources, its working copy and its drafts.</summary>
+    /// <summary>Lets go of one hold; the last closes the session — its file, its working copy and its drafts.</summary>
     private void LetGo()
     {
-        lock (_sources)
+        PdfShownFile? shown;
+        lock (_gate)
         {
             if (_disposed || --_holders > 0) return;
             _disposed = true;
+            shown = _shown;
+            _shown = null;
+            _pages = null;
         }
 
         _idleTimer.Dispose();
         _working?.Dispose();
-        List<PdfSourceDocument> sources;
-        lock (_sources) sources = _sources.Values.ToList();
-        foreach (var source in sources)
-            source.Dispose();
+        _base.Dispose();
+        shown?.Dispose();
         DeleteDrafts();
     }
 
@@ -645,101 +537,53 @@ internal sealed class PdfDocumentSession : IDisposable
 
     // ── Inside ────────────────────────────────────────────────────────────
 
-    private void Commit(PdfPageArrangement next)
-    {
-        if (next.Equals(Arrangement)) return;
-        if (!IsDirty) HoldAll();
-
-        var previous = Arrangement;
-        _history.Commit(next);
-        Settled(previous);
-    }
-
     /// <summary>
-    /// After the arrangement changed: the reader rearranges, the working copy is written again — or let go, when the
-    /// pages are back as the file has them — and the dirty state follows.
+    /// After the text changed: the working copy is written again — or let go, when the pages are back as the file has them.
     /// </summary>
-    private void Settled(PdfPageArrangement previous)
+    private void Settled()
     {
-        var wasDirty = !previous.Equals(_saved);
-        Changed?.Invoke(previous, Arrangement);
+        if (_disposed || _shown is null) return;
 
         if (IsDirty)
         {
-            Working().Request(Arrangement);
+            Working().Request(Text.Current);
         }
         else
         {
             _working?.Clear();
             DocumentChanged?.Invoke();
         }
-
-        if (wasDirty != IsDirty) DirtyChanged?.Invoke(IsDirty);
     }
 
     private PdfWorkingCopy Working()
     {
         if (_working is not null) return _working;
 
-        _working = new PdfWorkingCopy(
-            Drafts(),
-            (arrangement, output, ct) => Task.Run(() => PdfArrangementWriter.WriteAsync(_vfs, arrangement, Files(), Base.Id, output, ct), ct),
-            path => new PdfSourceDocument(WorkingCopies, path, _vfs));
+        _working = new PdfWorkingCopy(Drafts(), WriteAsync, path => new PdfSourceDocument(path, _vfs));
         _working.Written += _ => DocumentChanged?.Invoke();
         return _working;
     }
 
-    /// <summary>
-    /// Holds the files the edits depend on against writers — the file and every PDF inserted, never a draft of our own.
-    /// </summary>
-    /// <exception cref="PdfEditRefusedException">Another program has one open for writing.</exception>
-    private void HoldAll()
+    /// <summary>Holds the file the text holds back against writers: its pictures and fonts are read from it until it is saved.</summary>
+    /// <exception cref="PdfEditRefusedException">Another program has it open for writing.</exception>
+    private void HoldFile()
     {
-        List<PdfSourceDocument> sources;
-        lock (_sources) sources = _sources.Values.ToList();
-        foreach (var source in sources)
-            Hold(source);
-    }
-
-    private void Hold(PdfSourceDocument source)
-    {
-        if (_drafts is not null && source.Path.StartsWith(_drafts, StringComparison.OrdinalIgnoreCase)) return;
         try
         {
-            source.Hold();
+            _base.Hold();
         }
         catch (IOException ex)
         {
-            throw new PdfEditRefusedException(source.Path, PdfEditRefusal.InUse, ex);
+            throw new PdfEditRefusedException(Path, PdfEditRefusal.InUse, ex);
         }
     }
-
-    private IReadOnlyDictionary<PdfSourceId, PdfSourceFile> Files()
-    {
-        lock (_sources) return new Dictionary<PdfSourceId, PdfSourceFile>(_files);
-    }
-
-    private PdfSourceDocument AddSource(string path, PdfSourceFile file)
-    {
-        var source = new PdfSourceDocument(new PdfSourceId(_nextSource), path, _vfs);
-        Register(source, file);
-        return source;
-    }
-
-    private void Register(PdfSourceDocument source, PdfSourceFile file)
-    {
-        lock (_sources)
-        {
-            _sources.Add(source.Id, source);
-            _files.Add(source.Id, file);
-        }
-    }
-
-    private PdfPageId NewPageId() => new(Interlocked.Increment(ref _nextPage));
 
     /// <summary>The session's own draft folder, made when first needed.</summary>
     private string Drafts() =>
         _drafts ??= System.IO.Path.GetDirectoryName(DraftLocation.NewFile("pages.pdf"))!;
+
+    /// <summary>The session's draft folder while it has one — working copies, a save under way; null once they are let go.</summary>
+    internal string? DraftsFolder => _drafts;
 
     [LocalDiskOnly(DraftFolder)]
     private void DeleteDrafts()
@@ -749,15 +593,6 @@ internal sealed class PdfDocumentSession : IDisposable
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
         _drafts = null;
-    }
-
-    private void CloseIdle()
-    {
-        if (_disposed) return;
-        List<PdfSourceDocument> sources;
-        lock (_sources) sources = _sources.Values.ToList();
-        foreach (var source in sources)
-            source.CloseIfIdle();
     }
 
     [LocalDiskOnly(DraftFolder)]
@@ -780,14 +615,90 @@ internal sealed class PdfDocumentSession : IDisposable
             while (true)
             {
                 if (!session.IsDirty || session._working is not { } working)
-                    return await session.Base.ReadAsync(read, ct).ConfigureAwait(false);
+                    return await session._base.ReadAsync(read, ct).ConfigureAwait(false);
 
                 var copy = await working.Current.WaitAsync(ct).ConfigureAwait(false);
-                if (copy is null) return default;
+                if (copy is null || copy.IsDisposed)
+                {
+                    if (working.Current.IsCompleted && working.Current.Result is null)
+                        return await session._base.ReadAsync(read, ct).ConfigureAwait(false);
+                    continue;
+                }
 
                 var result = await copy.ReadAsync(read, ct).ConfigureAwait(false);
                 if (!copy.IsDisposed) return result;
             }
         }
+    }
+}
+
+/// <summary>
+/// The file a document's text was read from, open for as long as the text is shown: its text, what it holds back (<see cref="Held"/>),
+/// and what serves its pages from it (<see cref="Resources"/>).
+/// </summary>
+internal sealed class PdfShownFile : IDisposable
+{
+    private PdfShownFile(PdfDocument document, string text)
+    {
+        Document = document;
+        Text = text;
+        Held = PdfHeldStreams.Of(document);
+        Resources = PdfDocumentResources.Of(document);
+    }
+
+    /// <summary>The file, as PdfPig reads it.</summary>
+    public PdfDocument Document { get; }
+
+    /// <summary>The file written out as the text of the <c>pdf</c> language.</summary>
+    public string Text { get; }
+
+    /// <summary>The streams the text holds back, and those edits add beside them.</summary>
+    public PdfHeldStreams Held { get; }
+
+    /// <summary>What serves the pages what the text names and does not carry.</summary>
+    public PdfDocumentResources Resources { get; }
+
+    /// <summary>
+    /// The file at <paramref name="path"/> read as text, open; null where it cannot be read as a PDF at all. A file on this disk is read
+    /// letting another write it in place whole (<see cref="Shared"/>), so the document's own save can swap the file it writes in.
+    /// </summary>
+    public static Task<PdfShownFile?> OpenAsync(IVirtualFileSystem vfs, string path, CancellationToken ct) => Task.Run(async () =>
+    {
+        Stream stream;
+        try
+        {
+            stream = (!vfs.IsOnLocation(path) && vfs.ResolveOnDisk(path) is { } real ? Shared(real) : null)
+                     ?? await vfs.OpenReadAsync(path, ReadIntent.Random, ct).ConfigureAwait(false);
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return null;
+        }
+
+        if (PdfOpening.TryOpen(stream, ct) is not { } document) return null;
+        try
+        {
+            return new PdfShownFile(document, PdfAsText.Read(document, ct).Text);
+        }
+        catch (Exception failure) when (failure is not OperationCanceledException)
+        {
+            document.Dispose();
+            return null;
+        }
+    }, ct);
+
+    /// <summary>
+    /// A file on this disk opened to be read at random, letting others read it, write it, and swap another in for it: Windows keeps what
+    /// this reads as it was until it is closed, so the file a save writes takes its place while the text read from it is still shown.
+    /// Null where no file is there.
+    /// </summary>
+    [LocalDiskOnly("the PDF a tab shows, read where it is on this disk while a save swaps the file written in for it")]
+    private static FileStream? Shared(string real) =>
+        File.Exists(real) ? new(real, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.RandomAccess) : null;
+
+    public void Dispose()
+    {
+        try { Document.Dispose(); }
+        catch (ObjectDisposedException) { }
     }
 }

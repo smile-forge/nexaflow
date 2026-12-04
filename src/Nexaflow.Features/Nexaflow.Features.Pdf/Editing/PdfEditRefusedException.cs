@@ -16,6 +16,9 @@ internal enum PdfEditRefusal
 
     /// <summary>Another program has the file open for writing, so edits that depend on it cannot be held to it.</summary>
     InUse,
+
+    /// <summary>The document changed while the edit was worked out, so the pages it names are no longer the pages it would edit.</summary>
+    Superseded,
 }
 
 /// <summary>

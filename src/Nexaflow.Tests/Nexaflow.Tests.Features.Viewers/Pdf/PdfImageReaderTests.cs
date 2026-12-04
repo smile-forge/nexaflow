@@ -135,7 +135,7 @@ public class PdfFilterProviderTests
     {
         foreach (var name in new[] { "DCTDecode", "JBIG2Decode", "JPXDecode" })
         {
-            var filters = PdfFilterProvider.Instance.GetNamedFilters(
+            var filters = new PdfFilterProvider().GetNamedFilters(
                 [UglyToad.PdfPig.Tokens.NameToken.Create(name)]);
 
             Assert.AreEqual(1, filters.Count, name);
@@ -149,7 +149,7 @@ public class PdfFilterProviderTests
     {
         // A decorator, not a rebuilt table — so a filter added to a future PdfPig keeps working rather than
         // silently vanishing from a copied dictionary.
-        var filters = PdfFilterProvider.Instance.GetNamedFilters(
+        var filters = new PdfFilterProvider().GetNamedFilters(
             [UglyToad.PdfPig.Tokens.NameToken.Create("FlateDecode")]);
 
         Assert.AreEqual(1, filters.Count);

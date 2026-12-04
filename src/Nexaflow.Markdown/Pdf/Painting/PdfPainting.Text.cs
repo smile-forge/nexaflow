@@ -304,6 +304,9 @@ internal sealed class PdfPaintingLog(PdfOptionalShown optional)
     /// <summary>Which optional content shows.</summary>
     public PdfOptionalShown Optional { get; } = optional;
 
+    /// <summary>Whether a picture asked for was not there to draw — on its way, or unreadable — so the page was drawn without it.</summary>
+    public bool Waiting { get; set; }
+
     public void Omitted(PdfOmissionKind kind, string detail)
     {
         if (_reported.Add($"{kind}:{detail}")) Omissions.Add(new PdfOmission(kind, detail));

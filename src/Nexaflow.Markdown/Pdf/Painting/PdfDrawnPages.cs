@@ -17,7 +17,10 @@ public sealed class PdfDrawnPages
     private const int Kept = 24;
 
     private readonly PdfPainted _painting;
-    private readonly LinkedList<(int Index, PdfDrawnPage Page)> _drawn = new();
+    private readonly IPdfResources? _resources;
+
+    /// <summary>The pages drawn, the last asked for first, each with how many pictures had arrived when it was drawn.</summary>
+    private readonly LinkedList<(int Index, PdfDrawnPage Page, long Arrived)> _drawn = new();
     private readonly Lock _keeping = new();
 
     /// <summary>What the pages share, as one number (<see cref="Look"/>).</summary>
@@ -32,6 +35,7 @@ public sealed class PdfDrawnPages
     {
         Document = document;
         Objects = PdfObjects.Of(document);
+        _resources = resources;
         _painting = new PdfPainted(resources, Objects);
         _shared = new Lazy<int>(() => Hash(0, Objects.SharedEnd));
     }
@@ -109,7 +113,10 @@ public sealed class PdfDrawnPages
     /// </summary>
     public double Below(int index, double top) => Box(index).FromUser.Transform(new LayoutPoint(0, top)).Y;
 
-    /// <summary>Page <paramref name="index"/> as it is drawn — kept, while it is among the last asked for.</summary>
+    /// <summary>
+    /// Page <paramref name="index"/> as it is drawn now — kept while it is among the last asked for, and drawn again once a picture has
+    /// arrived where one it draws was on its way when it was drawn.
+    /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The version has no page <paramref name="index"/>.</exception>
     public PdfDrawnPage Drawn(int index)
     {
@@ -123,18 +130,22 @@ public sealed class PdfDrawnPages
                 if (node.Value.Index != index) continue;
 
                 _drawn.Remove(node);
+                if (node.Value.Page.Drawing.Waiting && node.Value.Arrived != Arrived) break;
+
                 _drawn.AddFirst(node);
                 return node.Value.Page;
             }
         }
 
+        // Counted before drawing, so a picture arriving while the page is drawn has it drawn again.
+        var arrived = Arrived;
         var (start, end) = Objects.PageStretch(index);
         // A page's stretch opens with the line that opens it, so it always reads as a page.
         var drawn = _painting.Page(PdfParser.Page(Document.Slice(start, end - start)));
 
         lock (_keeping)
         {
-            _drawn.AddFirst((index, drawn));
+            _drawn.AddFirst((index, drawn, arrived));
             while (_drawn.Count > Kept) _drawn.RemoveLast();
         }
 
@@ -142,13 +153,37 @@ public sealed class PdfDrawnPages
     }
 
     /// <summary>
-    /// The pictures page <paramref name="index"/> draws that are objects of the document — not those written inline in its content, nor
-    /// those only used as masks — in the order it draws them, each where it draws it, in points on the page as shown.
+    /// Page <paramref name="index"/> drawn whole: drawn, and — where a picture it draws was on its way — drawn again once every picture
+    /// asked for has arrived or been found unreadable. What a picture of a page and a page printed are made from.
     /// </summary>
-    public IReadOnlyList<PdfPlacedPicture> Pictures(int index)
+    /// <exception cref="ArgumentOutOfRangeException">The version has no page <paramref name="index"/>.</exception>
+    public async Task<PdfDrawnPage> DrawnAsync(int index, CancellationToken ct)
+    {
+        var drawn = Drawn(index);
+        if (!drawn.Drawing.Waiting || _resources is null) return drawn;
+
+        await _resources.SettledAsync(ct).ConfigureAwait(false);
+        return Drawn(index);
+    }
+
+    /// <summary>How many pictures had arrived from whoever read the document.</summary>
+    private long Arrived => _resources?.PicturesArrived ?? 0;
+
+    /// <summary>
+    /// The pictures page <paramref name="index"/> draws that are objects of the document — not those written inline in its content, nor
+    /// those only used as masks — in the order it draws them, each where it draws it, in points on the page as shown; those on their way
+    /// are not among them yet (<see cref="PicturesAsync"/> waits for them).
+    /// </summary>
+    public IReadOnlyList<PdfPlacedPicture> Pictures(int index) => Placed(Drawn(index));
+
+    /// <summary>The pictures page <paramref name="index"/> draws, as <see cref="Pictures"/> gives them, once every one has arrived.</summary>
+    public async Task<IReadOnlyList<PdfPlacedPicture>> PicturesAsync(int index, CancellationToken ct) =>
+        Placed(await DrawnAsync(index, ct).ConfigureAwait(false));
+
+    private static List<PdfPlacedPicture> Placed(PdfDrawnPage page)
     {
         var placed = new List<PdfPlacedPicture>();
-        Gather(Drawn(index).Drawing.Content, placed);
+        Gather(page.Drawing.Content, placed);
         return placed;
 
         static void Gather(PdfDrawing drawing, List<PdfPlacedPicture> into)

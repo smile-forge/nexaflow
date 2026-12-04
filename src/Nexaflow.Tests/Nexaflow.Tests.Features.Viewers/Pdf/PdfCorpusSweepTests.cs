@@ -8,24 +8,25 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Nexaflow.Features.Pdf.Document;
-using Nexaflow.Features.Pdf.Reading;
+using Nexaflow.Features.Pdf.Editing;
+using Nexaflow.Markdown.Pdf;
+using Nexaflow.Markdown.Pdf.Drawing;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Features.Pdf;
 
 /// <summary>
-/// Every page of a corpus of real PDFs, read as objects — what the native renderer will draw from — and tallied:
-/// what failed to open, what threw out of a page instead of being kept as damage, what pages asked for that the
-/// reading does not carry, and how long pages took.
+/// Every page of a corpus of real PDFs, opened as its tab opens it and drawn by the engine with every picture it draws, and
+/// tallied: what failed to open, what threw out of a page instead of being kept as an omission, what pages drew that the engine
+/// left out, and how long pages took.
 /// <para>
 /// Opt-in and local: <c>NEXAFLOW_PDF_CORPUS</c> points at a folder of PDFs (searched recursively), and the report goes
 /// beside it in <c>pdf-sweep\</c>, not into the repository. <c>NEXAFLOW_PDF_CORPUS_LIMIT</c> reads only the first that
 /// many files, in path order, for a quick pass.
 /// </para>
 /// <para>
-/// The one thing that fails it is an exception escaping a page read: damaged content is the interpreter's to keep
-/// as <see cref="PdfUnsupportedKind.DamagedContent"/>, so an escape is a bug in the reading, never in the document.
+/// The one thing that fails it is an exception escaping a page drawn: damaged content is the engine's to keep as
+/// <see cref="PdfOmissionKind.DamagedContent"/>, so an escape is a bug in the drawing, never in the document.
 /// </para>
 /// </summary>
 [TestClass]
@@ -36,7 +37,7 @@ public class PdfCorpusSweepTests
     private static readonly TimeSpan FileBudget = TimeSpan.FromSeconds(90);
 
     [TestMethod]
-    public void EveryPageOfTheCorpusReads_WithNothingEscapingTheInterpreter()
+    public async Task EveryPageOfTheCorpusDraws_WithNothingEscapingTheEngine()
     {
         if (Environment.GetEnvironmentVariable("NEXAFLOW_PDF_CORPUS") is not { Length: > 0 } corpus)
         {
@@ -50,8 +51,8 @@ public class PdfCorpusSweepTests
 
         var clock = Stopwatch.StartNew();
         var results = new ConcurrentBag<FileResult>();
-        Parallel.ForEach(files, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount },
-            file => results.Add(Read(file)));
+        await Parallel.ForEachAsync(files, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount },
+            async (file, _) => results.Add(await ReadAsync(file)));
 
         var report = Report(results.OrderBy(r => r.Path, StringComparer.Ordinal).ToList(), corpus, clock.Elapsed);
         var folder = Directory.CreateDirectory(Path.Combine(corpus, "pdf-sweep")).FullName;
@@ -59,44 +60,41 @@ public class PdfCorpusSweepTests
 
         var escaped = results.Where(r => r.Escaped.Count > 0).ToList();
         if (escaped.Count > 0)
-            Assert.Fail($"{escaped.Sum(r => r.Escaped.Count)} page read(s) in {escaped.Count} file(s) threw out of the "
-                        + $"interpreter. Report: {Path.Combine(folder, "report.txt")}\n"
+            Assert.Fail($"{escaped.Sum(r => r.Escaped.Count)} page draw(s) in {escaped.Count} file(s) threw out of the "
+                        + $"engine. Report: {Path.Combine(folder, "report.txt")}\n"
                         + string.Join('\n', escaped.Take(10).Select(r => $"  {r.Path}: {r.Escaped[0]}")));
     }
 
-    private static FileResult Read(string path)
+    private static async Task<FileResult> ReadAsync(string path)
     {
         var result = new FileResult(path);
         using var budget = new CancellationTokenSource(FileBudget);
         try
         {
-            using var scope = PdfDocumentScope.TryOpen(File.OpenRead(path), budget.Token);
-            if (scope is null)
+            using var session = new PdfDocumentSession(path, VirtualFileSystem.Instance);
+            if (!await session.OpenAsync(budget.Token))
             {
                 result.Unopenable = true;
                 return result;
             }
 
-            var reader = scope.Pages;
-            var document = reader.ReadDocument(budget.Token);
-            result.Pages = document.Pages.Count;
-            result.Fields = document.Fields.Count;
+            var pages = session.Pages;
+            result.Pages = pages.Count;
 
-            foreach (var slot in document.Pages)
+            for (var index = 0; index < pages.Count; index++)
             {
                 var clock = Stopwatch.StartNew();
                 try
                 {
-                    var page = reader.ReadPage(slot.Number, budget.Token);
+                    var page = await pages.DrawnAsync(index, budget.Token);
                     result.PageTimes.Add(clock.Elapsed.TotalMilliseconds);
-                    result.Nodes += Count(page.Content);
-                    result.TextLength += page.Text.Length;
-                    foreach (var what in page.Unsupported) result.Unsupported.Add(what);
-                    if (page.Size != slot.Size) result.SlotMismatches++;
+                    result.Drawn += Count(page.Drawing.Content);
+                    result.TextLength += page.Lines.Sum(static line => line.Sum(static piece => piece.Says.Length));
+                    result.Omissions.AddRange(page.Drawing.Omissions);
+                    if (page.Drawing.Size != pages.Size(index)) result.SizeMismatches++;
                 }
-                // The budget is spent by closing the document's stream under PdfPig, and what PdfPig makes of a read
-                // failing then varies — an encrypted document reports every failure as its encryption. Whatever a read
-                // throws once the budget has run out is the budget's, not the reading's.
+                // The budget is spent waiting for a page's pictures, and whatever a draw throws once it has run out is the
+                // budget's, not the drawing's.
                 catch (Exception) when (budget.IsCancellationRequested)
                 {
                     result.TimedOut = true;
@@ -104,13 +102,12 @@ public class PdfCorpusSweepTests
                 }
                 catch (Exception ex)
                 {
-                    result.Escaped.Add($"page {slot.Number}: {ex.GetType().Name}: {ex.Message}");
+                    result.Escaped.Add($"page {index + 1}: {ex.GetType().Name}: {ex.Message}");
                 }
             }
         }
-        catch (Exception ex) when (budget.IsCancellationRequested)
+        catch (Exception) when (budget.IsCancellationRequested)
         {
-            _ = ex;
             result.TimedOut = true;
         }
         catch (Exception ex)
@@ -121,11 +118,12 @@ public class PdfCorpusSweepTests
         return result;
     }
 
-    private static int Count(PdfGroupNode group)
+    /// <summary>Everything a drawing holds, itself among them.</summary>
+    private static int Count(PdfDrawing drawing)
     {
         var count = 1;
-        foreach (var child in group.Children)
-            count += child is PdfGroupNode nested ? Count(nested) : 1;
+        foreach (var child in drawing.Children)
+            count += child is PdfDrawing nested ? Count(nested) : 1;
         return count;
     }
 
@@ -140,15 +138,15 @@ public class PdfCorpusSweepTests
         text.AppendLine($"  opened      {opened.Count}");
         text.AppendLine($"  unopenable  {results.Count(r => r.Unopenable)}");
         text.AppendLine($"  timed out   {results.Count(r => r.TimedOut)}");
-        text.AppendLine($"  escaped     {results.Count(r => r.Escaped.Count > 0)} file(s), {results.Sum(r => r.Escaped.Count)} read(s)");
-        text.AppendLine($"  pages read  {times.Count} of {opened.Sum(r => r.Pages)}; slot size differed on {opened.Sum(r => r.SlotMismatches)}");
-        text.AppendLine($"  nodes       {opened.Sum(r => (long)r.Nodes)}; text {opened.Sum(r => (long)r.TextLength)} chars; fields {opened.Sum(r => r.Fields)}");
+        text.AppendLine($"  escaped     {results.Count(r => r.Escaped.Count > 0)} file(s), {results.Sum(r => r.Escaped.Count)} draw(s)");
+        text.AppendLine($"  pages drawn {times.Count} of {opened.Sum(r => r.Pages)}; drawn at another size than shown on {opened.Sum(r => r.SizeMismatches)}");
+        text.AppendLine($"  drawn       {opened.Sum(r => (long)r.Drawn)} piece(s); words {opened.Sum(r => (long)r.TextLength)} chars");
         if (times.Count > 0)
             text.AppendLine($"  page ms     p50 {Percentile(times, 0.5):F1}  p95 {Percentile(times, 0.95):F1}  p99 {Percentile(times, 0.99):F1}  max {times[^1]:F0}");
 
         text.AppendLine();
-        text.AppendLine("Unsupported — kind: files (pages' reports), commonest details");
-        foreach (var kind in opened.SelectMany(r => r.Unsupported.Select(u => (r.Path, u))).GroupBy(x => x.u.Kind)
+        text.AppendLine("Left out — kind: files (pages' reports), commonest details");
+        foreach (var kind in opened.SelectMany(r => r.Omissions.Select(u => (r.Path, u))).GroupBy(x => x.u.Kind)
                      .OrderByDescending(g => g.Select(x => x.Path).Distinct().Count()))
         {
             text.AppendLine($"  {kind.Key}: {kind.Select(x => x.Path).Distinct().Count()} ({kind.Count()})");
@@ -183,12 +181,11 @@ public class PdfCorpusSweepTests
         public bool Unopenable { get; set; }
         public bool TimedOut { get; set; }
         public int Pages { get; set; }
-        public int Fields { get; set; }
-        public int Nodes { get; set; }
+        public int Drawn { get; set; }
         public int TextLength { get; set; }
-        public int SlotMismatches { get; set; }
+        public int SizeMismatches { get; set; }
         public List<double> PageTimes { get; } = [];
-        public List<PdfUnsupported> Unsupported { get; } = [];
+        public List<PdfOmission> Omissions { get; } = [];
         public List<string> Escaped { get; } = [];
     }
 }

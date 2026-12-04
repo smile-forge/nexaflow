@@ -1,6 +1,5 @@
 using System.Windows;
 using Nexaflow.Markdown.Ast;
-using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;

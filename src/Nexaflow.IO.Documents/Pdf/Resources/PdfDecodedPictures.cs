@@ -21,9 +21,34 @@ internal sealed class PdfDecodedPictures(long budget)
     private readonly HashSet<PdfPictureKey> _decoding = [];
     private readonly HashSet<PdfPictureKey> _failed = [];
     private long _bytes;
+    private long _arrived;
+
+    /// <summary>Completed, and let go, once nothing is being decoded; made when something waits for that.</summary>
+    private TaskCompletionSource? _settled;
 
     /// <summary>Raised, on the thread that decoded it, when a picture asked for is ready.</summary>
     public event EventHandler? Decoded;
+
+    /// <summary>How many pictures have been decoded, each counted before <see cref="Decoded"/> is raised for it.</summary>
+    public long Arrived
+    {
+        get
+        {
+            lock (_keeping) return _arrived;
+        }
+    }
+
+    /// <summary>Completes once no picture asked for is being decoded: each decoded, or found undecodable.</summary>
+    public Task SettledAsync(CancellationToken ct)
+    {
+        lock (_keeping)
+        {
+            if (_decoding.Count == 0) return Task.CompletedTask;
+
+            _settled ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            return _settled.Task.WaitAsync(ct);
+        }
+    }
 
     /// <summary>
     /// The picture <paramref name="key"/> names if it is decoded; otherwise null, and — unless it is being decoded already, or could
@@ -59,28 +84,35 @@ internal sealed class PdfDecodedPictures(long budget)
             raster = null;
         }
 
+        TaskCompletionSource? settled;
         lock (_keeping)
         {
             _decoding.Remove(key);
             if (raster is null)
             {
                 _failed.Add(key);
-                return;
             }
-
-            _kept[key] = _recent.AddFirst((key, raster));
-            _bytes += raster.Pixels.Bytes.Length;
-
-            // The picture just decoded stays, however large: it was asked for, and is about to be drawn.
-            while (_bytes > budget && _recent.Last is { } oldest && oldest != _recent.First)
+            else
             {
-                _recent.RemoveLast();
-                _kept.Remove(oldest.Value.Key);
-                _bytes -= oldest.Value.Raster.Pixels.Bytes.Length;
+                _kept[key] = _recent.AddFirst((key, raster));
+                _bytes += raster.Pixels.Bytes.Length;
+                _arrived++;
+
+                // The picture just decoded stays, however large: it was asked for, and is about to be drawn.
+                while (_bytes > budget && _recent.Last is { } oldest && oldest != _recent.First)
+                {
+                    _recent.RemoveLast();
+                    _kept.Remove(oldest.Value.Key);
+                    _bytes -= oldest.Value.Raster.Pixels.Bytes.Length;
+                }
             }
+
+            settled = _decoding.Count == 0 ? _settled : null;
+            if (settled is not null) _settled = null;
         }
 
-        Decoded?.Invoke(this, EventArgs.Empty);
+        if (raster is not null) Decoded?.Invoke(this, EventArgs.Empty);
+        settled?.TrySetResult();
     }
 
     /// <summary>Lets go of every picture kept, and of what could not be decoded: what they were read from reads otherwise now.</summary>

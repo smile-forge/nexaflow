@@ -31,6 +31,8 @@
   <ItemGroup>
     <!-- The PDF image filters' own workings — the colour space a JPEG was written in, the JBIG2 globals kept — which their tests read. -->
     <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
+    <!-- And the colour engine's: Windows' profiles, the press CMYK goes through, the CIELAB profile it writes. -->
+    <InternalsVisibleTo Include="Nexaflow.Tests.IO" />
   </ItemGroup>
 
 </Project>

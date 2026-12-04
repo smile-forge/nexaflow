@@ -54,18 +54,16 @@ public static class PdfOpening
         // opens — opens with none; one that needs a secret does not.
         Password = string.Empty,
 
-        FilterProvider = PdfFilterProvider.Instance,
+        FilterProvider = new PdfFilterProvider(),
 
         // Colours an ICC profile describes go through Windows' colour engine, as every colour-managed reader draws them.
         IccProfileService = IccColourEngine.Shared,
-        Logger = QuietPdfLog.Instance,
+        Logger = new QuietPdfLog(),
     };
 
     /// <summary>PdfPig's account of the damage it read past, which nobody reads.</summary>
     private sealed class QuietPdfLog : ILog
     {
-        public static QuietPdfLog Instance { get; } = new();
-
         public void Debug(string message) { }
 
         public void Debug(string message, Exception ex) { }

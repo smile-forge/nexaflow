@@ -7,7 +7,6 @@ using System.Windows.Input;
 
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Prose;
-using Nexaflow.Visuals.Text.Editing;
 
 using System.Windows.Media;
 using Nexaflow.Markdown.Engine.Stages;

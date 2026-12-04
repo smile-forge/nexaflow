@@ -29,7 +29,7 @@ public class PdfViewModelAiTests
     private static PdfViewModel LoadedVm(string sample = "outline.pdf")
     {
         var vm = new PdfViewModel(Sample(sample), Substitute.For<IShellServices>(), VirtualFileSystem.Instance, new PdfConfig());
-        vm.LoadAsync(System.Windows.Media.Brushes.White).GetAwaiter().GetResult();
+        vm.LoadAsync().GetAwaiter().GetResult();
         return vm;
     }
 
@@ -129,7 +129,7 @@ public class PdfViewModelAiTests
         System.IO.File.Copy(Sample(sample), copy);
         var vm = new PdfViewModel(copy, shell, VirtualFileSystem.Instance, new PdfConfig(),
                                   publisher: new Nexaflow.IO.Common.Locations.LocationFileSystem(VirtualFileSystem.Instance));
-        vm.LoadAsync(System.Windows.Media.Brushes.White).GetAwaiter().GetResult();
+        vm.LoadAsync().GetAwaiter().GetResult();
         vm.PagesPanel.CanEdit = true;
         return vm;
     }
@@ -277,8 +277,8 @@ public class PdfViewModelAiTests
         var none = new PdfViewModel(Sample("image-only.pdf"), RunningShell(), VirtualFileSystem.Instance, new PdfConfig());
         try
         {
-            offered.LoadAsync(System.Windows.Media.Brushes.White).GetAwaiter().GetResult();
-            none.LoadAsync(System.Windows.Media.Brushes.White).GetAwaiter().GetResult();
+            offered.LoadAsync().GetAwaiter().GetResult();
+            none.LoadAsync().GetAwaiter().GetResult();
 
             Assert.IsTrue(offered.HasScans);
             Assert.IsFalse(string.IsNullOrEmpty(offered.ScansSummary));
@@ -306,7 +306,7 @@ public class PdfViewModelAiTests
         var vm = Converting("image-only.pdf", shell, reading);
         try
         {
-            await vm.LoadAsync(System.Windows.Media.Brushes.White);
+            await vm.LoadAsync();
             Assert.IsTrue(vm.ShowsScansNotice);
             var told = new List<string?>();
             vm.PropertyChanged += (_, e) => told.Add(e.PropertyName);
@@ -346,7 +346,7 @@ public class PdfViewModelAiTests
         var vm = Converting("image-only.pdf", RunningShell(), Reading(ToolModelsState.Ready));
         try
         {
-            await vm.LoadAsync(System.Windows.Media.Brushes.White);
+            await vm.LoadAsync();
 
             var scans = await Invoke(vm, "pdf_read_scans");
             var text = await Invoke(vm, "pdf_read_text", new JsonObject { ["page_from"] = 1 });
@@ -385,9 +385,9 @@ public class PdfViewModelAiTests
         var vm = Converting("outline.pdf", shell, reading);
         try
         {
-            await vm.LoadAsync(System.Windows.Media.Brushes.White);
+            await vm.LoadAsync();
             Assert.IsTrue(vm.PageCount > 1, "a document of several pages");
-            var size = vm.Pages!.PageSize(0);
+            var size = vm.PageSizeAt(0)!.Value;
 
             vm.ConvertCommand.Execute(vm.Conversions.Single());
             Assert.IsNotNull(job, "what it runs on is here: the conversion is handed to the workspace at once");
@@ -395,7 +395,7 @@ public class PdfViewModelAiTests
             await job!.RunAsync(Substitute.For<IJobRun>(), CancellationToken.None);
 
             Assert.AreEqual(vm.PageCount, pictures.Count, "every page read, though none is a scan — the tab closed first");
-            Assert.AreEqual(Math.Round(size.Width * 0.75 * 200 / 72), pictures[0].Width, 1, "drawn at 200 dots an inch");
+            Assert.AreEqual(Math.Round(size.Width * 200 / 72), pictures[0].Width, 1, "drawn at 200 dots an inch");
             shell.Received(1).OpenTab("Markdown", Arg.Any<Dictionary<string, string>?>());
         }
         finally { vm.Dispose(); }
@@ -408,7 +408,7 @@ public class PdfViewModelAiTests
         var vm = Converting("image-only.pdf", RunningShell(), Reading(ToolModelsState.Ready));
         try
         {
-            await vm.LoadAsync(System.Windows.Media.Brushes.White);
+            await vm.LoadAsync();
 
             Assert.IsTrue(vm.ShowsScansNotice, "a document of scans says so above it");
             StringAssert.Contains(vm.ScansSummary, "1");
@@ -425,7 +425,7 @@ public class PdfViewModelAiTests
         var vm = Converting("outline.pdf", RunningShell(), Reading(ToolModelsState.Ready));
         try
         {
-            await vm.LoadAsync(System.Windows.Media.Brushes.White);
+            await vm.LoadAsync();
             Assert.IsFalse(vm.ShowsScansNotice);
         }
         finally { vm.Dispose(); }
@@ -438,7 +438,7 @@ public class PdfViewModelAiTests
         var vm = Converting("outline.pdf", RunningShell(), Reading(ToolModelsState.Ready));
         try
         {
-            await vm.LoadAsync(System.Windows.Media.Brushes.White);
+            await vm.LoadAsync();
 
             var result = await Invoke(vm, "pdf_read_scans");
 
@@ -748,7 +748,11 @@ public class PdfViewModelAiTests
         try
         {
             int? shown = null;
-            vm.NavigateToPage = (page, _) => shown = page;
+            vm.NavigateToPage = (page, _) =>
+            {
+                shown = page;
+                return true;
+            };
 
             var moved = await Invoke(vm, "pdf_view_page", new JsonObject { ["page"] = 2 });
             Assert.IsTrue(moved.Success);

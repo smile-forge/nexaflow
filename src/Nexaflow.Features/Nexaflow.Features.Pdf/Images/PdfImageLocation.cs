@@ -115,16 +115,16 @@ internal sealed class PdfImageLocation : ILocationSession, ILocationSessionSourc
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
-    private LocationEntry Entry(PdfImageKey image, PdfImageFile file) =>
+    private LocationEntry Entry(long image, PdfImageFile file) =>
         new(_files.NameOf(image, file.Extension), IsDirectory: false, file.Bytes.Length, file.Modified);
 
-    private async Task<(PdfImageKey Image, PdfImageFile File)> Existing(string path, CancellationToken ct) =>
+    private async Task<(long Image, PdfImageFile File)> Existing(string path, CancellationToken ct) =>
         Image(path) is { } image && await _files.FileAsync(image, ct).ConfigureAwait(false) is { } file
             ? (image, file)
             : throw new LocationException(LocationError.NotFound, path, "No page of the document draws that image.");
 
     /// <summary>The image a provider path names: a file of the one folder; null for anything else.</summary>
-    private PdfImageKey? Image(string path)
+    private long? Image(string path)
     {
         var name = path.TrimStart('/');
         return name.Length > 0 && !name.Contains('/') && _files.TryParse(name, out var image) ? image : null;
@@ -146,7 +146,7 @@ internal sealed class PdfImageLocation : ILocationSession, ILocationSessionSourc
     }
 
     /// <summary>A save of an image: the picture written, then put in the image's place on commit — or nothing, if never committed.</summary>
-    private sealed class ImageWrite(PdfImageFiles files, PdfImageKey image, string path) : ILocationWrite
+    private sealed class ImageWrite(PdfImageFiles files, long image, string path) : ILocationWrite
     {
         private readonly MemoryStream _content = new();
         private bool _committed;

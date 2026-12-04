@@ -1,5 +1,4 @@
 using Nexaflow.Markdown.Editing;
-using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Markdown.Latex;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;

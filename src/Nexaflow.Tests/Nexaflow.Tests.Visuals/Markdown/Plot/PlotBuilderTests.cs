@@ -2,7 +2,6 @@ using System.Linq;
 using System.Windows.Media;
 using Nexaflow.Markdown.Plot;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Layout.Plot;
 using Nexaflow.Markdown.Layout;

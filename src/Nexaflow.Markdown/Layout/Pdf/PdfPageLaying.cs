@@ -69,8 +69,11 @@ internal sealed class PdfPageLaying
         into.Open(PdfPieceKinds.Page, page, at, paints: new LayoutPaint(Clip: medium.Rectangle(paper)));
         into.Draw(new WashMark(paper, medium.Ink(Paper)));
 
+        // What the page draws is a group of its own, laid on its paper only once it is whole: a blend on the page blends with what the
+        // page has painted, never with its paper (11.4.7).
+        laying.Open(PdfPieceKinds.Group, paints: new LayoutPaint(Isolated: true));
         laying.Walk(drawing.Content);
-        laying.EndInk();
+        laying.Close();
 
         foreach (var link in drawing.Links) laying.Link(link);
 
@@ -189,7 +192,8 @@ internal sealed class PdfPageLaying
     /// A line along <paramref name="contour"/>, never thinner than a device-independent pixel — the thinnest a page laid once for
     /// every zoom can promise, and how thin PDF draws a width of nothing. Through a placement that stretches one way more than the
     /// other the line is thicker across one way than the other, which no stroke is: its outline is widened where it was drawn, where
-    /// its pen is round, and filled through the placement.
+    /// its pen is round, and filled through the placement. A mitred line with a join past its miter limit is bevelled there, as PDF
+    /// bevels it, and keeps its miters everywhere else (<see cref="PdfMiters"/>).
     /// </summary>
     private void Stroke(PdfContour contour, LayoutMatrix toTree, bool evenOdd, LayoutInk ink, PdfStrokeStyle style)
     {
@@ -198,18 +202,47 @@ internal sealed class PdfPageLaying
         if (width <= 0) return;
 
         var dashes = Dashes(style, width);
-        var ends = new StrokeEnds(style.Cap, style.Cap, style.Cap, style.Join, Math.Max(style.MiterLimit, 1),
-                                  style.Dashes.Count > 0 ? style.DashPhase / width : 0);
+        StrokeEnds Ends(StrokeJoin join) => new(style.Cap, style.Cap, style.Cap, join, Math.Max(style.MiterLimit, 1),
+                                                style.Dashes.Count > 0 ? style.DashPhase / width : 0);
 
         if (PdfGeometry.IsUniform(toTree))
         {
-            Draw(new GeometryMark(contour.Shaped(Medium, toTree, evenOdd), null, Medium.Stroke(ink, width * scale, dashes, ends)));
+            var shape = contour.Shaped(Medium, toTree, evenOdd);
+            var thickness = width * scale;
+            Draw(Miters(contour, toTree, width, style, scale) is { } restored
+                ? new GeometryMark(Outlined(shape, Medium.Stroke(ink, thickness, dashes, Ends(StrokeJoin.Bevel)), restored), ink, null)
+                : new GeometryMark(shape, null, Medium.Stroke(ink, thickness, dashes, Ends(style.Join))));
             return;
         }
 
-        var widened = Medium.Widen(contour.Shaped(Medium, LayoutMatrix.Identity, evenOdd), Medium.Stroke(ink, width, dashes, ends));
+        var drawn = contour.Shaped(Medium, LayoutMatrix.Identity, evenOdd);
+        var widened = Miters(contour, LayoutMatrix.Identity, width, style, 1) is { } miters
+            ? Outlined(drawn, Medium.Stroke(ink, width, dashes, Ends(StrokeJoin.Bevel)), miters)
+            : Medium.Widen(drawn, Medium.Stroke(ink, width, dashes, Ends(style.Join)));
         Draw(new GeometryMark(Medium.Transformed(widened, toTree), ink, null));
     }
+
+    /// <summary>
+    /// The miters a mitred line <paramref name="width"/> wide lacks at its joins within its limit once those past it are bevelled,
+    /// through <paramref name="through"/> at <paramref name="scale"/> of its units; null where no join is past the limit, or the line is
+    /// not mitred, and its own stroke draws it as it stands.
+    /// </summary>
+    private LayoutShape? Miters(PdfContour contour, LayoutMatrix through, double width, PdfStrokeStyle style, double scale)
+    {
+        if (style.Join != StrokeJoin.Miter || width <= 0) return null;
+
+        var dashes = new double[style.Dashes.Count];
+        for (var at = 0; at < dashes.Length; at++) dashes[at] = style.Dashes[at] * scale;
+
+        return PdfMiters.Restored(Medium, contour, through, width * scale, Math.Max(style.MiterLimit, 1), dashes, style.DashPhase * scale);
+    }
+
+    /// <summary>
+    /// A line as the area it covers: its outline widened with bevelled joins, and <paramref name="miters"/> given back to the joins within
+    /// its limit, filled as one so that a translucent line does not cover itself twice.
+    /// </summary>
+    private LayoutShape Outlined(LayoutShape shape, LayoutStroke bevelled, LayoutShape miters) =>
+        Medium.Group([Medium.Widen(shape, bevelled), miters], evenOdd: false);
 
     /// <summary>A dash pattern as a stroke takes it: in lengths of the line's width, an odd count said twice over as PDF repeats it.</summary>
     private static double[] Dashes(PdfStrokeStyle style, double width)

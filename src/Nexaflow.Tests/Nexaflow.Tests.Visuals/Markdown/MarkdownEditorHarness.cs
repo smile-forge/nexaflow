@@ -10,7 +10,6 @@ using System.Windows.Media;
 using System.Collections.Generic;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Prose;
-using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Markdown.Latex;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;

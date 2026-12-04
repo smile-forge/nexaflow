@@ -7,7 +7,6 @@ using System.Windows.Media.Imaging;
 
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Tests.Visuals.Editing;
 using Nexaflow.Markdown.Ast;

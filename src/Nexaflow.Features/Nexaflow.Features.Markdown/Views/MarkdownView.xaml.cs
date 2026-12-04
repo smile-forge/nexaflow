@@ -9,7 +9,6 @@ using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Visuals.Common.Dropping;
 using Nexaflow.Visuals.Common.Viewing;
-using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Editor;
 using Nexaflow.Visuals.Text.Surface;
 using System;

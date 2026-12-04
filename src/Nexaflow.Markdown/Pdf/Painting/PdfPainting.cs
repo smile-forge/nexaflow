@@ -556,7 +556,12 @@ internal sealed partial class PdfPainting
 
     private void Picture(ContentNode written, ContentNode? dictionary)
     {
-        if (_resources?.Picture(written.Print()) is not { } picture) return;
+        if (_resources is null) return;
+        if (_resources.Picture(written.Print()) is not { } picture)
+        {
+            _log.Waiting = true;
+            return;
+        }
 
         // A picture with a soft mask of its own is masked by that alone (8.9.5.4): its mask takes the place of the graphics state's.
         var ownMask = PdfValues.Entry(dictionary, "SMask") is not null
@@ -585,6 +590,7 @@ internal sealed partial class PdfPainting
 
         var dictionary = "<< " + string.Join(" ", entries.Select(static entry => entry.Print())) + " >>";
         if (_resources.Inline(dictionary, data, named) is { } picture) Drawn(picture, ownMask: false, named: null);
+        else _log.Waiting = true;
     }
 
     private void Drawn(PdfRaster picture, bool ownMask, long? named)
@@ -907,47 +913,4 @@ internal sealed partial class PdfPainting
             return new PdfDrawing(Role, children, Clip, ClipEvenOdd, Opacity, Mask, Blend, Isolated, Tag);
         }
     }
-}
-
-/// <summary>Which of the kinds of colour space a space is, as far as painting needs to know.</summary>
-internal enum PdfColourSpaceKind
-{
-    Gray,
-    Rgb,
-    Cmyk,
-    Pattern,
-    Other,
-}
-
-/// <summary>A colour space as painting holds it: what it is, as the document wrote it, and how many components a colour in it has.</summary>
-/// <param name="Kind">Which kind.</param>
-/// <param name="Written">The space as written, for whoever read the document to measure colours in.</param>
-/// <param name="Count">How many components a colour has.</param>
-/// <param name="Indexed">Whether a colour is an index into a table.</param>
-/// <param name="Tints">Whether a colour is tints of colourants — whose starting colour is all of them in full.</param>
-/// <param name="Underlying">For a pattern space, the space an uncoloured pattern's colour is in.</param>
-internal sealed record PdfColourSpace(PdfColourSpaceKind Kind, string Written, int Count, bool Indexed = false, bool Tints = false, PdfColourSpace? Underlying = null)
-{
-    public static PdfColourSpace Gray { get; } = new(PdfColourSpaceKind.Gray, "/DeviceGray", 1);
-
-    public static PdfColourSpace Rgb { get; } = new(PdfColourSpaceKind.Rgb, "/DeviceRGB", 3);
-
-    public static PdfColourSpace Cmyk { get; } = new(PdfColourSpaceKind.Cmyk, "/DeviceCMYK", 4);
-
-    public static PdfColourSpace Pattern(PdfColourSpace? underlying) => new(PdfColourSpaceKind.Pattern, "/Pattern", underlying?.Count ?? 0, Underlying: underlying);
-
-    /// <summary>The colour every space starts at (8.6.5–8.6.6): black, or every colourant in full.</summary>
-    public double[] Initial => Kind switch
-    {
-        PdfColourSpaceKind.Cmyk => [0, 0, 0, 1],
-        _ when Tints => Enumerable.Repeat(1.0, Count).ToArray(),
-        _ => new double[Math.Max(0, Count)],
-    };
-}
-
-/// <summary>A colour as painting holds it: its space, its components, and the pattern it paints with where its space is a pattern's.</summary>
-internal sealed record Colouring(PdfColourSpace Space, double[] Values, ContentNode? Pattern)
-{
-    /// <summary>The colour a space starts at, set by choosing it.</summary>
-    public static Colouring In(PdfColourSpace space) => new(space, space.Initial, null);
 }

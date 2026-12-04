@@ -17,8 +17,9 @@ namespace Nexaflow.Markdown.Pdf;
 /// </para>
 /// <para>
 /// <strong>Pictures never keep a page waiting.</strong> A picture not yet decoded is answered null, decoded in the background, and
-/// <see cref="Arrived"/> raised when it is ready, so the page is laid again with it. Everything else is small, read once and kept,
-/// and answered at once.
+/// <see cref="Arrived"/> raised when it is ready, so the page is laid again with it; what must show a page whole — a picture of it, a
+/// page printed — waits for <see cref="SettledAsync"/> and draws it again. Everything else is small, read once and kept, and answered
+/// at once.
 /// </para>
 /// </summary>
 public interface IPdfResources
@@ -31,6 +32,15 @@ public interface IPdfResources
 
     /// <summary>Raised when a picture asked for and answered null is ready: whatever was laid without it is to be laid again.</summary>
     event EventHandler? Arrived;
+
+    /// <summary>
+    /// How many pictures have arrived since these resources were made, moved on each time <see cref="Arrived"/> is raised: a page drawn
+    /// while a picture it draws was on its way is drawn again once this has moved on.
+    /// </summary>
+    long PicturesArrived { get; }
+
+    /// <summary>Completes once no picture asked for is on its way: each arrived, or found unreadable.</summary>
+    Task SettledAsync(CancellationToken ct);
 
     /// <summary>The font <paramref name="font"/> is, or null where it cannot be read.</summary>
     IPdfFont? Font(string font);

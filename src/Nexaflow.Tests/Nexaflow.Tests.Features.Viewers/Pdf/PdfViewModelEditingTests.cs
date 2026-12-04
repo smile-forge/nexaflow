@@ -28,7 +28,7 @@ public class PdfViewModelEditingTests
         vm.SaveAsCommand.CanExecuteChanged += (_, _) => told.Add("save as");
         vm.ExtractImagesCommand.CanExecuteChanged += (_, _) => told.Add("extract");
 
-        await vm.LoadAsync(Brushes.White);
+        await vm.LoadAsync();
 
         // A button asks again only when told to: asking the command alone would answer yes without it.
         CollectionAssert.AreEquivalent(new[] { "save as", "extract" }, told.ToArray(), "the buttons are told the document is open");
@@ -36,7 +36,7 @@ public class PdfViewModelEditingTests
         Assert.IsFalse(vm.SaveCommand.CanExecute(null), "nothing to save over the file yet");
 
         vm.PagesPanel.Pages[0].IsSelected = true;
-        vm.PagesPanel.DeleteSelectedCommand.Execute(null);
+        await vm.PagesPanel.DeleteSelectedCommand.ExecuteAsync(null);
 
         Assert.IsTrue(vm.SaveCommand.CanExecute(null));
         Assert.IsTrue(vm.SaveAsCommand.CanExecute(null), "an edited document can be saved as another file");
@@ -74,7 +74,7 @@ public class PdfViewModelEditingTests
     private static async Task<PdfViewModel> Opened(IShellServices shell, string path)
     {
         var vm = new PdfViewModel(path, shell, VirtualFileSystem.Instance, new PdfConfig());
-        await vm.LoadAsync(Brushes.White);
+        await vm.LoadAsync();
         return vm;
     }
 

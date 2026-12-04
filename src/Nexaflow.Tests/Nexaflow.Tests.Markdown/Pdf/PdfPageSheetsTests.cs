@@ -93,7 +93,7 @@ public class PdfPageSheetsTests
         var page = objects.PageObject(0)!.Value;
 
         Assert.AreEqual(2, objects.PageCount);
-        Assert.AreEqual("[0 0 100 200]", Value(objects, page, "CropBox"), "the whole page, through no form");
+        Assert.IsNull(Value(objects, page, "CropBox"), "the whole page, through no form, saying no more of its box than it did");
         Assert.AreEqual("11 0 R", Value(objects, page, "Contents"));
         Assert.AreEqual(Reference(page), Value(objects, 40, "P"));
         Assert.AreEqual($"<< /Type /MCR /Pg {Reference(page)} /MCID 1 >>", Value(objects, 63, "K"));

@@ -19,15 +19,11 @@ namespace Nexaflow.IO.Documents.Pdf;
 /// </summary>
 public sealed class PdfFilterProvider : IFilterProvider
 {
-    public static PdfFilterProvider Instance { get; } = new();
-
     // One instance each serves every document: the DCT and JPX decoders are stateless, and the JBIG2 one keeps only
     // the globals streams lately decoded with, which any page may share.
     private static readonly IFilter Dct   = new PdfDctFilter();
     private static readonly IFilter Jbig2 = new PdfJbig2Filter();
     private static readonly IFilter Jpx   = new PdfJpxFilter();
-
-    private PdfFilterProvider() { }
 
     public IReadOnlyList<IFilter> GetFilters(DictionaryToken dictionary)
         => Substitute(DefaultFilterProvider.Instance.GetFilters(dictionary));

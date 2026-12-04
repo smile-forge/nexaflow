@@ -2,6 +2,7 @@ using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Pdf;
+using Nexaflow.Markdown.Pdf.Drawing;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Markdown.Pdf;
@@ -19,6 +20,11 @@ public class PdfDrawnPagesTests
     private static readonly string Two = Shared
         + Page(1, 10, "/MediaBox [0 0 300 200]", "0 0 1 rg 10 10 50 20 re f")
         + Page(2, 20, "/MediaBox [0 0 300 200] /Rotate 90", "");
+
+    /// <summary>A page drawing a picture: object 30, a pixel stretched over a square.</summary>
+    private static readonly string Pictured = Shared
+        + Page(1, 10, "/MediaBox [0 0 300 200] /Resources << /XObject << /Im 30 0 R >> >>", "q 100 0 0 100 0 0 cm /Im Do Q")
+        + "30 0 obj\n<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length 3 >>\nstream\nabc\nendstream\nendobj\n";
 
     [TestMethod]
     public void APageIsAsLargeAsItsDictionarySays_TurnedByItsRotation()
@@ -111,10 +117,84 @@ public class PdfDrawnPagesTests
         Assert.AreEqual(before.Look(0), moved.Look(1));
     }
 
+    [TestMethod]
+    public async Task APageDrawnWhole_WaitsForThePicturesItDraws_AndIsDrawnAgainWithThem()
+    {
+        var resources = new ArrivingPictures();
+        var pages = new PdfDrawnPages(ContentDocument.Of(Pictured), resources);
+
+        Assert.IsTrue(pages.Drawn(0).Drawing.Waiting, "drawn before its picture arrived, the page says it waits for one");
+        Assert.AreEqual(0, pages.Pictures(0).Count);
+
+        var whole = pages.PicturesAsync(0, CancellationToken.None);
+        Assert.IsFalse(whole.IsCompleted, "drawn whole, it waits");
+        resources.LetThrough();
+
+        var pictures = await whole.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.AreEqual(1, pictures.Count, "and is drawn again with the picture");
+        Assert.AreEqual(30L, pictures[0].Image);
+        Assert.IsFalse(pages.Drawn(0).Drawing.Waiting, "which it then waits for no longer");
+    }
+
+    [TestMethod]
+    public async Task WaitingForAPagesPictures_StopsWhenItIsCancelled()
+    {
+        var pages = new PdfDrawnPages(ContentDocument.Of(Pictured), new ArrivingPictures());
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => pages.DrawnAsync(0, cancelled.Token));
+    }
+
+    [TestMethod]
+    public async Task APageWaitingForNothing_IsTheDrawingAlreadyMade()
+    {
+        var pages = new PdfDrawnPages(ContentDocument.Of(Two), new ArrivingPictures());
+
+        Assert.AreSame(pages.Drawn(0), await pages.DrawnAsync(0, CancellationToken.None));
+    }
+
     /// <summary><paramref name="page"/> as the page numbered <paramref name="number"/>.</summary>
     private static string Renumbered(string page, int number) => $"%%Page {number}" + page[page.IndexOf('\n', StringComparison.Ordinal)..];
 
     private static string Page(int number, int @object, string entries, string content) =>
         $"%%Page {number}\n{@object} 0 obj\n<< /Type /Page {entries} /Contents {@object + 1} 0 R >>\nendobj\n"
         + $"{@object + 1} 0 obj\n<< /Length {content.Length} >>\nstream\n{content}\nendstream\nendobj\n";
+
+    /// <summary>Whoever read the document: a picture is on its way until it is let through, and is then a pixel of red.</summary>
+    private sealed class ArrivingPictures : IPdfResources
+    {
+        private readonly TaskCompletionSource _settled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private PdfRaster? _picture;
+
+        public event EventHandler? Arrived;
+
+        public long PicturesArrived => _picture is null ? 0 : 1;
+
+        public Task SettledAsync(CancellationToken ct) => _settled.Task.WaitAsync(ct);
+
+        /// <summary>The picture decoded: asked for again, it is there.</summary>
+        public void LetThrough()
+        {
+            _picture = new PdfRaster(new LayoutPixels([0, 0, 255, 255], 1, 1), stencil: false, smooth: false);
+            Arrived?.Invoke(this, EventArgs.Empty);
+            _settled.TrySetResult();
+        }
+
+        public IPdfFont? Font(string font) => null;
+
+        public PdfRaster? Picture(string picture) => _picture;
+
+        public PdfRaster? Inline(string dictionary, string data, string? colourSpace) => null;
+
+        public LayoutColor Colour(string space, ReadOnlySpan<double> components) => LayoutColor.Of(0, 0, 0);
+
+        public PdfSmooth? Shading(string shading) => null;
+
+        public byte[]? Transfer(string function) => null;
+
+        public void Reading(PdfObjects objects)
+        {
+        }
+    }
 }

@@ -54,7 +54,7 @@ public sealed class PdfOnADistroTests
             using (var session = new PdfDocumentSession(pdf, files))
             {
                 Assert.IsTrue(await session.OpenAsync(CancellationToken.None));
-                session.Move([2], 0);
+                await session.MoveAsync([2], 0);
                 await session.SaveAsync(null, CancellationToken.None);
             }
 

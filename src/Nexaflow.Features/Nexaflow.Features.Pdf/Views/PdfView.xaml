@@ -1,7 +1,7 @@
 <UserControl x:Class="Nexaflow.Features.Pdf.Views.PdfView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:paged="clr-namespace:Nexaflow.Visuals.Text.Editing.Paged;assembly=Nexaflow.Visuals.Text"
+             xmlns:md="clr-namespace:Nexaflow.Visuals.Text.Surface;assembly=Nexaflow.Visuals.Text"
              xmlns:cv="clr-namespace:Nexaflow.Visuals.Common.Converters;assembly=Nexaflow.Visuals.Common"
 
              xmlns:bh="clr-namespace:Nexaflow.Visuals.Common.Behaviors;assembly=Nexaflow.Visuals.Common"
@@ -812,7 +812,7 @@
                         <TextBlock AutomationProperties.AutomationId="Pdf_Zoom"
                                    Width="44" TextAlignment="Center" VerticalAlignment="Center" FontSize="12"
                                    Foreground="{DynamicResource TextMutedBrush}"
-                                   Text="{Binding Zoom, ElementName=Pages, StringFormat={}{0:P0}}"/>
+                                   Text="{Binding Magnification, ElementName=Pages, StringFormat={}{0:P0}}"/>
                         <Button Style="{StaticResource PdfToolbarBtn}"
                                 AutomationProperties.AutomationId="Pdf_ZoomIn"
                                 Click="ZoomIn_Click"
@@ -979,28 +979,25 @@
     </Border>
 </StackPanel>
 
-<!-- The pages, drawn natively from the document: a paged host over the shared layout tree, scrolling itself
-     so only the pages near the viewport are read and laid. -->
-<ScrollViewer Grid.Row="2"
-              CanContentScroll="True"
-              Focusable="False"
-              HorizontalScrollBarVisibility="Auto"
-              VerticalScrollBarVisibility="Auto">
-    <paged:PagedLayoutElement x:Name="Pages"
-                              AutomationProperties.AutomationId="Pdf_Pages"
-                              Source="{Binding Pages}"
-                              Background="{DynamicResource BgBrush}"
-                              Paper="{DynamicResource Pdf.Paper}"
-                              Selection="{DynamicResource Pdf.Selection}"
-                              Highlight="{DynamicResource Pdf.FindHit}"
-                              CurrentHighlight="{DynamicResource Pdf.FindCurrent}"
-                              ContextMenuOpening="Pages_ContextMenuOpening">
-        <!-- Filled as it opens, for what is under the pointer: an image the document holds, Edit image. -->
-        <paged:PagedLayoutElement.ContextMenu>
-            <ContextMenu Closed="PagesMenu_Closed"/>
-        </paged:PagedLayoutElement.ContextMenu>
-    </paged:PagedLayoutElement>
-</ScrollViewer>
+<!-- The pages: the document's text of the pdf language, drawn by the text surface as any document is, each page laid as it
+     comes into view. Read only: the pages are edited from the Pages tab and the assistant, each an edit of the same text. -->
+<md:NexaTextSurface Grid.Row="2" x:Name="Pages"
+                    AutomationProperties.AutomationId="Pdf_Pages"
+                    WrittenIn="pdf"
+                    IsReadOnly="True"
+                    Document="{Binding Text}"
+                    PdfResources="{Binding PdfResources}"
+                    CentresContent="True"
+                    MagnifiesByWheel="True"
+                    VerticalScrollBarVisibility="Auto"
+                    HorizontalScrollBarVisibility="Auto"
+                    Background="{DynamicResource BgBrush}"
+                    ContextMenuOpening="Pages_ContextMenuOpening">
+    <!-- Filled as it opens, for what is under the pointer: an image the document holds, Edit image. -->
+    <md:NexaTextSurface.ContextMenu>
+        <ContextMenu Closed="PagesMenu_Closed"/>
+    </md:NexaTextSurface.ContextMenu>
+</md:NexaTextSurface>
             <Border Grid.Row="2"
                     AutomationProperties.AutomationId="Pdf_FallbackPanel"
                     Background="{DynamicResource BgBrush}"

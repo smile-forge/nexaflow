@@ -102,6 +102,10 @@ public class PdfPaintedTests
     {
         public event EventHandler? Arrived { add { } remove { } }
 
+        public long PicturesArrived => 0;
+
+        public Task SettledAsync(CancellationToken ct) => Task.CompletedTask;
+
         public IPdfFont? Font(string font) => font == "5 0 R" ? new SquareFont() : null;
 
         public PdfRaster? Picture(string picture) => null;

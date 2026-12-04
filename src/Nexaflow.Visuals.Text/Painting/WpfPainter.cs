@@ -138,6 +138,9 @@ public static class WpfPainter
         return bytes.ToArray();
     }
 
+    /// <summary><paramref name="pixels"/> written as a PNG file, as they are.</summary>
+    public static byte[] Png(LayoutPixels pixels) => Png(WpfPicture.Bitmap(pixels));
+
     /// <summary>One layer of one subtree — see <see cref="Paint"/>, which is both of them.</summary>
     /// <param name="offset">Where the frame <paramref name="piece"/> is measured in stands, against what was last pushed.</param>
     /// <param name="near">What is painted of the pieces keeping pictures, on the page — null for all of them.</param>

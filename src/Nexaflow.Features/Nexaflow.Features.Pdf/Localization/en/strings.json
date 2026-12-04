@@ -131,6 +131,7 @@
   "Pdf.Edit.XfaFormat": "Couldn't insert '{0}': its XFA form lays out the whole document itself, so its pages can't be moved into another.",
   "Pdf.Edit.NotAPictureFormat": "Couldn't insert '{0}': it isn't a picture Windows can read.",
   "Pdf.Edit.InUseFormat": "Couldn't edit the pages: '{0}' is open for writing in another program.",
+  "Pdf.Edit.Superseded": "The pages changed while the edit was being worked out, so it wasn't made. Try it again.",
 
   "Pdf.Scans.Notice": "{0} of {1} pages are scans — their text can't be searched or copied.",
   "Pdf.Scans.Convert": "Convert…",
@@ -167,7 +168,6 @@
   "Pdf.Find.Tip": "Find in document — Enter for the next match, Shift+Enter for the previous, Esc to clear",
   "Pdf.Find.PreviousTip": "Previous match",
   "Pdf.Find.NextTip": "Next match",
-  "Pdf.Find.Searching": "Searching…",
   "Pdf.Find.None": "No matches",
   "Pdf.Find.ResultFormat": "{0} of {1}",
   "Pdf.Fallback.Title": "Can't show the document here",

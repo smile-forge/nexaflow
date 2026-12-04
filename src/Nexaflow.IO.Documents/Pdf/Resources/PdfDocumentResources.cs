@@ -75,6 +75,12 @@ public sealed class PdfDocumentResources : IPdfResources
     /// <remarks>Raised on the thread the picture was decoded on.</remarks>
     public event EventHandler? Arrived;
 
+    /// <inheritdoc/>
+    public long PicturesArrived => _pictures.Arrived;
+
+    /// <inheritdoc/>
+    public Task SettledAsync(CancellationToken ct) => _pictures.SettledAsync(ct);
+
     /// <summary>Taken while the document is read: PdfPig's store of loaded resources and the scanner under it serve one thread at a time.</summary>
     internal Lock ReadingLock { get; } = new();
 

@@ -1,6 +1,5 @@
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using Nexaflow.Features.Pdf.Document;
 
 namespace Nexaflow.Features.Pdf.Rendering;
 

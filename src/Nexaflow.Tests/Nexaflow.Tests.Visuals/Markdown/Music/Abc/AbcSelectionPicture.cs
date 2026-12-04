@@ -8,7 +8,6 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Markdown.Engine.Music;
 
 using Nexaflow.Markdown.Layout;

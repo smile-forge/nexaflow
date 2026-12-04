@@ -5,21 +5,24 @@ using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
-using Nexaflow.Features.Pdf.Document;
+
 using Nexaflow.Features.Pdf.Editing;
 using Nexaflow.Features.Pdf.Rendering;
 using Nexaflow.Visuals.Common.Behaviors;
 using Nexaflow.Localization;
 using Nexaflow.Visuals.Common.Previews;
 using Nexaflow.Media;
+using Nexaflow.Markdown.Layout;
+using Nexaflow.Markdown.Pdf;
+using Nexaflow.Markdown.Pdf.Editing;
 
 namespace Nexaflow.Features.Pdf.ViewModels;
 
 /// <summary>
 /// The Pages tab: a thumbnail of every page in the order the document now has, the page being read marked, and the
 /// page edits — pages dragged or moved into a new place, deleted, split into the pages printed on them or merged several
-/// to a sheet, set on paper of another size, a picture or another PDF inserted between two — each staged on the
-/// document until it is saved.
+/// to a sheet, set on paper of another size, a picture or another PDF inserted between two — each an edit of the
+/// document's text, kept only when it is saved.
 /// </summary>
 public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
 {
@@ -34,7 +37,8 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
 
     /// <summary>Every line a split may cut a page along — what a page's picture is read for, once, whatever is chosen.</summary>
     private static readonly IReadOnlyList<PdfPageCut> EveryCut =
-        SheetParts.SelectMany(count => PdfPagePart.Cuts(count, across: true).Concat(PdfPagePart.Cuts(count, across: false))).Distinct().ToList();
+        SheetParts.SelectMany(count => Cuts(PdfSplitLayout.Strip(count, across: true)).Concat(Cuts(PdfSplitLayout.Strip(count, across: false))))
+            .Distinct().ToList();
 
     /// <summary>The longer side of the picture a page's cuts are read from, in pixels.</summary>
     private const int InkLongest = 480;
@@ -42,28 +46,28 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
     private const double MillimetresPerPoint = 25.4 / 72;
     private const double InchesPerPoint = 1.0 / 72;
 
-    private readonly Func<PdfPageSource?> _source;
-
-    /// <summary>Which of <see cref="EveryCut"/> each page's artwork crosses, by the page it is — read while a split is set up.</summary>
-    private readonly Dictionary<PdfPageId, IReadOnlyDictionary<PdfPageCut, bool>> _ink = new();
+    /// <summary>
+    /// Which of <see cref="EveryCut"/> each page's artwork crosses, by what the page is drawn from (<see cref="PdfDrawnPages.Look"/>) —
+    /// read while a split is set up.
+    /// </summary>
+    private readonly Dictionary<int, IReadOnlyDictionary<PdfPageCut, bool>> _ink = new();
 
     private CancellationTokenSource? _inspecting;
 
     /// <summary>
-    /// The box each page's content covers, in points as the page is shown, by the page it is — null for a page with nothing
-    /// on it — found while margins are set up.
+    /// The box each page's content covers, in points as the page is shown, by what the page is drawn from — null for a page
+    /// with nothing on it — found while margins are set up.
     /// </summary>
-    private readonly Dictionary<PdfPageId, Rect?> _content = new();
+    private readonly Dictionary<int, LayoutRect?> _content = new();
 
     private CancellationTokenSource? _measuring;
 
-    internal PdfPagesPanel(PdfDocumentSession session, IShellServices shell, Func<int, bool> goToPage, Func<PdfPageSource?> source)
+    internal PdfPagesPanel(PdfDocumentSession session, IShellServices shell, Func<int, bool> goToPage)
     {
         _session = session;
         _shell = shell;
         _goToPage = goToPage;
-        _thumbnails = new PdfThumbnails(source);
-        _source = source;
+        _thumbnails = new PdfThumbnails(() => _session.Pages);
 
         SheetEdits =
         [
@@ -425,33 +429,41 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
     internal Task ContentFound { get; private set; } = Task.CompletedTask;
 
     /// <summary>
-    /// Brings the thumbnails into line with the pages: those gone removed, the rest moved, the new added — each kept
-    /// thumbnail the same object, so its picture and selection go where its page goes.
+    /// Brings the thumbnails into line with <paramref name="pages"/>: those gone removed, the rest moved, the new added — each kept
+    /// thumbnail the same object, so its picture and selection go where its page goes — and those drawn from something else now drawn
+    /// again.
     /// </summary>
-    internal void Show(PdfPageArrangement arrangement)
+    internal void Show(PdfDrawnPages pages)
     {
-        var wanted = arrangement.Pages.Select(page => page.Id).ToHashSet();
+        var ids = Enumerable.Range(0, pages.Count).Select(pages.PageObject).ToList();
+        var wanted = ids.OfType<long>().ToHashSet();
         for (var i = Pages.Count - 1; i >= 0; i--)
         {
-            if (wanted.Contains(Pages[i].Id)) continue;
-            _thumbnails.Cancel(Pages[i]);
+            if (Pages[i].Id is { } id && wanted.Contains(id)) continue;
+            _thumbnails.Forget(Pages[i]);
             Pages[i].PropertyChanged -= OnThumbnailChanged;
             Pages.RemoveAt(i);
         }
 
-        var known = Pages.ToDictionary(page => page.Id);
-        for (var i = 0; i < arrangement.Count; i++)
+        var known = Pages.Where(page => page.Id is not null).ToDictionary(page => page.Id!.Value);
+        for (var i = 0; i < ids.Count; i++)
         {
-            var id = arrangement[i].Id;
-            if (i < Pages.Count && Pages[i].Id == id) continue;
-
-            if (known.TryGetValue(id, out var existing))
+            var id = ids[i];
+            var look = pages.Look(i);
+            if (i < Pages.Count && Pages[i].Id is { } there && there == id)
             {
-                Pages.Move(Pages.IndexOf(existing), i);
+                Restate(Pages[i], look);
                 continue;
             }
 
-            var added = new PdfPageThumbnail(id);
+            if (id is { } page && known.TryGetValue(page, out var existing))
+            {
+                Pages.Move(Pages.IndexOf(existing), i);
+                Restate(existing, look);
+                continue;
+            }
+
+            var added = new PdfPageThumbnail(id, look);
             added.PropertyChanged += OnThumbnailChanged;
             Pages.Insert(i, added);
         }
@@ -459,10 +471,18 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
         for (var i = 0; i < Pages.Count; i++)
         {
             Pages[i].Number = i + 1;
-            Pages[i].Fit(_session.PageSize(i));
+            Pages[i].Fit(pages.Size(i));
         }
 
         Selected();
+    }
+
+    /// <summary>A page now drawn from <paramref name="look"/>: drawn again, where that is not what it was drawn from.</summary>
+    private void Restate(PdfPageThumbnail page, int look)
+    {
+        if (page.Look == look) return;
+        page.Look = look;
+        _thumbnails.Restated(page);
     }
 
     /// <summary>Marks page <paramref name="number"/> (from 1) as the one being read.</summary>
@@ -473,23 +493,23 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
     }
 
     /// <summary>A thumbnail's row came into view, its picture wanted <paramref name="width"/> pixels wide.</summary>
-    public void Realized(PdfPageThumbnail page, int width) => _thumbnails.Request(page, width);
+    public void Realized(PdfPageThumbnail page, int width) => _thumbnails.Realized(page, width);
 
     /// <summary>A thumbnail's row left view.</summary>
-    public void Unrealized(PdfPageThumbnail page) => _thumbnails.Cancel(page);
+    public void Unrealized(PdfPageThumbnail page) => _thumbnails.Unrealized(page);
 
     [RelayCommand(CanExecute = nameof(CanEdit))]
-    private void Reorder(ReorderRequest request)
+    private Task Reorder(ReorderRequest request)
     {
         var indices = request.Items.OfType<PdfPageThumbnail>().Select(page => Pages.IndexOf(page)).Where(index => index >= 0).ToList();
-        if (indices.Count > 0) Edit(() => _session.Move(indices, request.ToIndex));
+        return indices.Count > 0 ? EditAsync(() => _session.MoveAsync(indices, request.ToIndex)) : Task.CompletedTask;
     }
 
     [RelayCommand(CanExecute = nameof(CanDeleteSelected))]
-    private void DeleteSelected()
+    private Task DeleteSelected()
     {
         var indices = SelectedIndices();
-        if (indices.Count > 0) Edit(() => _session.Delete(indices));
+        return indices.Count > 0 ? EditAsync(() => _session.DeleteAsync(indices)) : Task.CompletedTask;
     }
 
     private bool CanDeleteSelected() => CanEdit && SelectedCount > 0 && SelectedCount < Pages.Count;
@@ -504,14 +524,14 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
 
     /// <summary>The selected pages moved one place up (<paramref name="step"/> -1) or down (1), together.</summary>
     [RelayCommand(CanExecute = nameof(CanEdit))]
-    private void MoveSelection(int step)
+    private Task MoveSelection(int step)
     {
         var indices = SelectedIndices();
-        if (indices.Count == 0) return;
+        if (indices.Count == 0) return Task.CompletedTask;
 
         var gap = step < 0 ? indices[0] - 1 : indices[^1] + 2;
-        if (gap < 0 || gap > Pages.Count) return;
-        Edit(() => _session.Move(indices, gap));
+        if (gap < 0 || gap > Pages.Count) return Task.CompletedTask;
+        return EditAsync(() => _session.MoveAsync(indices, gap));
     }
 
     /// <summary>Sets up a split of the selected pages: their cut lines drawn, and checked against their artwork.</summary>
@@ -542,7 +562,7 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
 
     /// <summary>What is set up in the bar done, as one edit.</summary>
     [RelayCommand(CanExecute = nameof(CanApplySheetEdit))]
-    private void ApplySheetEdit()
+    private Task ApplySheetEdit()
     {
         var indices = Targets();
         switch (SheetEdit.Value)
@@ -550,28 +570,24 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
             case PdfSheetEdit.Split:
                 var (parts, cut, order) = (SplitCount.Value, SplitDirection.Value, SplitOrder.Value);
                 EndSheetEdit();
-                Edit(() => _session.Split(indices, parts, cut, order));
-                break;
+                return EditAsync(() => _session.SplitAsync(indices, parts, cut, order));
             case PdfSheetEdit.Merge:
                 var fold = MergeBooklet && CanFoldBooklet;
                 var (pages, put, paper, printed) = (MergeCount.Value, MergeDirection.Value, MergePaper.Value, fold ? MergeBookletCut.Value : PdfBookletCut.Uncut);
                 EndSheetEdit();
-                Edit(() => _session.Merge(indices, pages, put, fold, paper, printed));
-                break;
+                return EditAsync(() => _session.MergeAsync(indices, pages, put, fold, paper, printed));
             case PdfSheetEdit.Margins:
-                if (Margins() is not { } margins) return;
+                if (Margins() is not { } margins) return Task.CompletedTask;
                 var content = indices
-                    .Where(index => _content.TryGetValue(Pages[index].Id, out var box) && box is not null)
-                    .ToDictionary(index => index, index => _content[Pages[index].Id]!.Value);
+                    .Where(index => _content.TryGetValue(Pages[index].Look, out var box) && box is not null)
+                    .ToDictionary(index => index, index => _content[Pages[index].Look]!.Value);
                 var sameScale = MarginsSameScale;
                 EndSheetEdit();
-                Edit(() => _session.SetMargins(content, margins, sameScale));
-                break;
+                return EditAsync(() => _session.SetMarginsAsync(content, margins, sameScale));
             default:
-                if (Sizing() is not { } sizing) return;
+                if (Sizing() is not { } sizing) return Task.CompletedTask;
                 EndSheetEdit();
-                Edit(() => _session.Resize(indices, sizing));
-                break;
+                return EditAsync(() => _session.ResizeAsync(indices, sizing));
         }
     }
 
@@ -580,7 +596,7 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
         PdfSheetEdit.Merge   => Targets().Count >= 2,
         PdfSheetEdit.Size    => Targets().Count > 0 && Sizing() is not null,
         PdfSheetEdit.Margins => Margins() is not null && !IsFindingContent
-                                && Targets().Any(index => _content.TryGetValue(Pages[index].Id, out var box) && box is not null),
+                                && Targets().Any(index => _content.TryGetValue(Pages[index].Look, out var box) && box is not null),
         _                    => Targets().Count > 0,
     };
 
@@ -672,8 +688,8 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
     {
         var paper = SizePaper.Value?.Size
                     ?? (Points(CustomWidth, SizeUnit.Value) is { } width && Points(CustomHeight, SizeUnit.Value) is { } height
-                        ? new System.Windows.Size(width, height)
-                        : (System.Windows.Size?)null);
+                        ? new LayoutSize(width, height)
+                        : (LayoutSize?)null);
         return paper is { } size ? new PdfPageSizing(size, SizeOrientation.Value, SizeFit.Value) : null;
     }
 
@@ -732,7 +748,7 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
             }
 
             ShowCuts(page, i);
-            if (!_ink.ContainsKey(page.Id)) unread.Add(page);
+            if (!_ink.ContainsKey(page.Look)) unread.Add(page);
         }
 
         if (unread.Count > 0)
@@ -745,8 +761,12 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
     }
 
     private void ShowCuts(PdfPageThumbnail page, int index) =>
-        page.ShowCuts(PdfPagePart.Cuts(_session.Layout(index, SplitCount.Value, SplitDirection.Value)),
-            cut => _ink.TryGetValue(page.Id, out var crossed) && crossed.TryGetValue(cut, out var crosses) && crosses);
+        page.ShowCuts(Cuts(_session.Layout(index, SplitCount.Value, SplitDirection.Value)),
+            cut => _ink.TryGetValue(page.Look, out var crossed) && crossed.TryGetValue(cut, out var crosses) && crosses);
+
+    /// <summary>The lines <paramref name="layout"/> cuts a page along.</summary>
+    private static IReadOnlyList<PdfPageCut> Cuts(PdfSplitLayout layout) =>
+        layout.Cuts().Select(cut => new PdfPageCut(cut.At, cut.Vertical)).ToList();
 
     /// <summary>
     /// Reads which cuts each of <paramref name="pages"/> has artwork across, from a picture of it, one page at a time.
@@ -755,16 +775,16 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
     {
         foreach (var page in pages)
         {
-            if (_source() is not { } source) return;
-            var index = source.Arrangement.IndexOf(page.Id);
-            if (index < 0) continue;
+            var drawn = _session.Pages;
+            var look = page.Look;
+            if (page.Id is not { } id || drawn.IndexOfPage(id) is not { } index || drawn.Look(index) != look) continue;
 
             IReadOnlyDictionary<PdfPageCut, bool> crossed;
             try
             {
-                var size = _session.PageSize(index);
+                var size = drawn.Size(index);
                 var width = Math.Max(1, (int)Math.Round(InkLongest * size.Width / Math.Max(size.Width, size.Height)));
-                crossed = await source.PaintedAsync(index, width, ct) is { } picture
+                crossed = await PdfPagePainter.PaintedAsync(drawn, index, width, ct) is { } picture
                     ? await Task.Run(() => Crossed(picture), ct)
                     : new Dictionary<PdfPageCut, bool>();
             }
@@ -772,12 +792,8 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
             {
                 return;
             }
-            catch (InvalidOperationException)
-            {
-                crossed = new Dictionary<PdfPageCut, bool>();   // the page's document can no longer be read
-            }
 
-            _ink[page.Id] = crossed;
+            _ink[look] = crossed;
             if (IsSplitShown && IsTarget(page) && Pages.IndexOf(page) is var at and >= 0) ShowCuts(page, at);
             NoteCuts();
         }
@@ -795,7 +811,7 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
         var cut = IsSplitShown ? Pages.Where(page => page.Cuts.Count > 0).ToList() : [];
         var crossed = cut.Where(page => page.Cuts.Any(line => line.CrossesInk)).Select(page => page.Number).ToList();
         SplitWarning = crossed.Count > 0 ? Str.Format("Pdf.Split.CrossesFormat", string.Join(", ", crossed)) : string.Empty;
-        IsCheckingCuts = cut.Any(page => !_ink.ContainsKey(page.Id));
+        IsCheckingCuts = cut.Any(page => !_ink.ContainsKey(page.Look));
     }
 
     /// <summary>
@@ -807,7 +823,7 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
         _measuring?.Cancel();
         _measuring = null;
 
-        var unread = IsMarginsShown ? Pages.Where(page => IsTarget(page) && !_content.ContainsKey(page.Id)).ToList() : [];
+        var unread = IsMarginsShown ? Pages.Where(page => IsTarget(page) && !_content.ContainsKey(page.Look)).ToList() : [];
         if (unread.Count > 0)
         {
             _measuring = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
@@ -824,7 +840,7 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
     private void DrawMargins()
     {
         var margins = IsMarginsShown ? Margins() : null;
-        var found = new List<(PdfPageThumbnail Page, Rect Content, Size Paper)>();
+        var found = new List<(PdfPageThumbnail Page, LayoutRect Content, LayoutSize Paper)>();
         for (var i = 0; i < Pages.Count; i++)
         {
             var page = Pages[i];
@@ -836,7 +852,7 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
 
             var paper = _session.PageSize(i);
             page.ShowMargins(paper, given.Room(paper), null);
-            if (_content.TryGetValue(page.Id, out var box) && box is { } content) found.Add((page, content, paper));
+            if (_content.TryGetValue(page.Look, out var box) && box is { } content) found.Add((page, content, paper));
         }
 
         if (margins is { } set)
@@ -860,25 +876,21 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
     {
         foreach (var page in pages)
         {
-            if (_source() is not { } source) return;
-            var index = source.Arrangement.IndexOf(page.Id);
-            if (index < 0) continue;
+            var drawn = _session.Pages;
+            var look = page.Look;
+            if (page.Id is not { } id || drawn.IndexOfPage(id) is not { } index || drawn.Look(index) != look) continue;
 
-            Rect? box;
+            LayoutRect? box;
             try
             {
-                box = await PdfPageContent.FindAsync(source, index, ct);
+                box = await PdfPageContent.FindAsync(drawn, index, ct);
             }
             catch (OperationCanceledException)
             {
                 return;
             }
-            catch (InvalidOperationException)
-            {
-                box = null;   // the page's document can no longer be read
-            }
 
-            _content[page.Id] = box;
+            _content[look] = box;
             DrawMargins();
         }
     }
@@ -890,13 +902,13 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
     private void NoteMargins(PdfMargins? margins)
     {
         var targets = IsMarginsShown ? Pages.Select((page, index) => (page, index)).Where(entry => IsTarget(entry.page)).ToList() : [];
-        IsFindingContent = targets.Any(entry => !_content.ContainsKey(entry.page.Id));
+        IsFindingContent = targets.Any(entry => !_content.ContainsKey(entry.page.Look));
         ApplySheetEditCommand.NotifyCanExecuteChanged();
 
         var notes = new List<string>();
         if (margins is { } given && targets.Any(entry => given.Room(_session.PageSize(entry.index)) is null))
             notes.Add(Str.Get("Pdf.Margins.NoRoom"));
-        var blank = targets.Where(entry => _content.TryGetValue(entry.page.Id, out var box) && box is null).Select(entry => entry.page.Number).ToList();
+        var blank = targets.Where(entry => _content.TryGetValue(entry.page.Look, out var box) && box is null).Select(entry => entry.page.Number).ToList();
         if (blank.Count > 0)
             notes.Add(Str.Format("Pdf.Margins.BlankFormat", string.Join(", ", blank)));
         MarginsNote = string.Join(" ", notes);
@@ -916,7 +928,7 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
 
     private async Task InsertAsync(int gap, bool pictures)
     {
-        var folder = Path.GetDirectoryName(_session.Base.Path);
+        var folder = Path.GetDirectoryName(_session.Path);
         var paths = await _shell.PickOpenFilesAsync(pictures ? DecodablePictures.Extensions : [".pdf"], folder);
         if (paths.Count == 0) return;
 
@@ -936,11 +948,12 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
         }
     }
 
-    private void Edit(Action edit)
+    /// <summary>Makes <paramref name="edit"/>, the reader told why where it is refused.</summary>
+    private async Task EditAsync(Func<Task> edit)
     {
         try
         {
-            edit();
+            await edit();
         }
         catch (PdfEditRefusedException refused)
         {
@@ -957,6 +970,7 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
             PdfEditRefusal.XfaForm     => Str.Format("Pdf.Edit.XfaFormat", name),
             PdfEditRefusal.NotAPicture => Str.Format("Pdf.Edit.NotAPictureFormat", name),
             PdfEditRefusal.InUse       => Str.Format("Pdf.Edit.InUseFormat", name),
+            PdfEditRefusal.Superseded  => Str.Get("Pdf.Edit.Superseded"),
             _                          => Str.Format("Pdf.Edit.UnreadableFormat", name),
         };
     }

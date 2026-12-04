@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Windows.Media;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Markdown.Layout.Scores;
 using System.Text.RegularExpressions;
 using System.Windows;
