@@ -20,9 +20,6 @@ internal sealed partial class PdfPainting
     /// <summary>Whether colours set are ignored: inside a Type 3 glyph that said, with <c>d1</c>, it is a shape painted in the colour in force.</summary>
     private bool _uncoloured;
 
-    /// <summary>The font in force as its resource was written — where a Type 3 font's procedures are found.</summary>
-    private ContentNode? _fontWritten;
-
     private void Text(string name, List<ContentNode> operands)
     {
         switch (name)
@@ -49,7 +46,7 @@ internal sealed partial class PdfPainting
                 var written = Resource("Font", operands);
                 if (written is null) Omitted(PdfOmissionKind.MissingResource, $"font {operands.ElementAtOrDefault(0)?.Text}");
                 _state.Font = written is null ? null : Font(written);
-                _fontWritten = written;
+                _state.FontWritten = written;
                 _state.FontSize = Number(operands, 1);
                 break;
 
@@ -171,7 +168,9 @@ internal sealed partial class PdfPainting
                 }
             }
 
-            Set(font, outline, toPage, text, shape, fills && outline is not null, strokes && outline is not null, written, spelled);
+            // The run is painted as the rendering mode says, whatever its first glyph: a space that leaves no ink is set in the same
+            // paint as the glyphs after it.
+            Set(font, outline, toPage, text, shape, fills, strokes, written, spelled);
         }
 
         // How far the pen moves (9.4.4): the glyph's own width, the spacing between characters, and between words after a
@@ -219,10 +218,13 @@ internal sealed partial class PdfPainting
     {
         if (_glyphProcedures >= GlyphProcedureDepth || _depth >= Deepest) return;
 
-        var dictionary = _reach.Resolved(_fontWritten);
+        var dictionary = _reach.Resolved(_state.FontWritten);
         if (_reach.Operations(PdfValues.Entry(_reach.Entry(dictionary, "CharProcs"), procedure)) is not { } operations) return;
 
-        var saved = (_tm, _tlm, _resourcesInForce, _uncoloured);
+        // The run setting this glyph is set aside while its procedure draws: what the procedure sets — a path, or text in a font of its
+        // own — is drawn in the glyph's frame, and the run goes on after it as one showing.
+        var saved = (_tm, _tlm, _resourcesInForce, _uncoloured, _run, _shown);
+        _run = null;
         var glyph = new Frame(PdfDrawingRole.Glyph);
         Open.Items.Add(glyph);
         _glyphProcedures++;
@@ -234,12 +236,13 @@ internal sealed partial class PdfPainting
             _state.Ctm = font.FontMatrix * glyphToUser;
             _resourcesInForce = _reach.Entry(dictionary, "Resources") ?? _resourcesInForce;
             Operations(operations);
+            FlushRun();
             Restore();
         }
         finally
         {
             _glyphProcedures--;
-            (_tm, _tlm, _resourcesInForce, _uncoloured) = saved;
+            (_tm, _tlm, _resourcesInForce, _uncoloured, _run, _shown) = saved;
         }
     }
 
@@ -249,9 +252,6 @@ internal sealed partial class PdfPainting
     /// </summary>
     private void FlushRun()
     {
-        // A Type 3 glyph's procedure paints inside the run that sets the glyph; the run closes when its showing does.
-        if (_glyphProcedures > 0) return;
-
         var run = _run;
         _run = null;
         if (run is null || run.Glyphs.Count == 0) return;

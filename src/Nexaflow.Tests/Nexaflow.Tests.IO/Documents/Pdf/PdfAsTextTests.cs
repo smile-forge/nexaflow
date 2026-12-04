@@ -29,6 +29,15 @@ public class PdfAsTextTests
     }
 
     [TestMethod]
+    public void APageDrawnFromAnArrayHeldApart_NamesItsStreamsItself()
+    {
+        var page = Pages(Read("contents-array.pdf").Text)[0];
+
+        StringAssert.Contains(page, "/Contents [4 0 R]", "the streams named on the page, not through an array no object of the text holds");
+        StringAssert.Contains(page, PdfSamples.BodyNeedle, "and written with it");
+    }
+
+    [TestMethod]
     public void APictureIsHeld_ItsDataLeftInTheDocument()
     {
         var read = Read("image-only.pdf");

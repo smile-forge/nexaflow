@@ -65,6 +65,20 @@ public class PdfPagesDrawingTests
     }
 
     [TestMethod]
+    public void AStencilInOneColour_IsDrawnAsAPictureInThatColour_NotThroughAMaskOfItsBits()
+    {
+        var source = Shared + "6 0 obj\n<< /Type /XObject /Subtype /Image /ImageMask true /Width 2 /Height 2 /Held true >>\nendobj\n"
+                     + Page(1, 10, "/MediaBox [0 0 300 200] /Resources << /XObject << /Im1 6 0 R >> >>", "0 g q 100 0 0 100 10 10 cm /Im1 Do Q");
+        var laid = Lay(source);
+        var mark = laid.Root.SelfAndDescendants().SelectMany(static piece => piece.Marks.ToArray()).OfType<PictureMark>().Single();
+        var picture = (System.Windows.Media.Imaging.BitmapSource)((WpfPicture)mark.Picture).Source;
+
+        Assert.AreEqual(PixelFormats.Indexed1, picture.Format);
+        CollectionAssert.AreEqual(new[] { Color.FromArgb(0, 0, 0, 0), Color.FromArgb(255, 0, 0, 0) }, picture.Palette.Colors.ToArray(), "clear, and the paint");
+        Assert.IsFalse(laid.Root.SelfAndDescendants().Any(static piece => piece.Painting?.Mask is not null), "no mask of its bits");
+    }
+
+    [TestMethod]
     public void TheWordsOverAPagesGlyphs_StandForTheCharactersThatSetThem()
     {
         var source = Shared + Page(1, 10, $"/MediaBox [0 0 300 200] {Fonts}", "BT /F1 14 Tf 20 150 Td (the peregrine) Tj ET");
@@ -236,7 +250,10 @@ public class PdfPagesDrawingTests
 
         public IPdfFont? Font(string font) => new SquareFont();
 
-        public PdfRaster? Picture(string picture) => null;
+        public PdfRaster? Picture(string picture) => picture == "6 0 R"
+            ? new PdfRaster(new LayoutPixels([0b0100_0000, 0b1000_0000], 2, 2, LayoutPixelFormat.Indexed1, [new LayoutColor(0, 0, 0, 0), new LayoutColor(255, 0, 0, 0)]),
+                            stencil: true, smooth: false)
+            : null;
 
         public PdfRaster? Inline(string dictionary, string data, string? colourSpace) => null;
 

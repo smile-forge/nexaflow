@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Pdf.Drawing;
@@ -123,4 +124,16 @@ public sealed class PdfRaster(LayoutPixels pixels, bool stencil, bool smooth)
 
     /// <summary>The picture as <paramref name="medium"/> draws it, made once for each medium.</summary>
     public LayoutPicture For(ILayoutMedium medium) => _made.GetValue(medium, made => made.Picture(Pixels));
+
+    private readonly ConditionalWeakTable<ILayoutMedium, ConcurrentDictionary<LayoutColor, LayoutPicture>> _tinted = new();
+
+    /// <summary>
+    /// A stencil as <paramref name="medium"/> draws it painted <paramref name="paint"/>: its bits over clear and that colour — the clear
+    /// in the paint's own colour, so smoothing it where it is drawn smaller than its samples greys nothing. Made once for each medium and
+    /// colour.
+    /// </summary>
+    public LayoutPicture Tinted(ILayoutMedium medium, LayoutColor paint) =>
+        _tinted.GetValue(medium, static _ => new ConcurrentDictionary<LayoutColor, LayoutPicture>())
+            .GetOrAdd(paint, static (colour, made) => made.Medium.Picture(made.Pixels with { Palette = [colour with { A = 0 }, colour] }),
+                (Medium: medium, Pixels));
 }

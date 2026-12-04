@@ -157,6 +157,11 @@ public static class PdfAsText
                 foreach (var key in Shown)
                     if (said.TryGetValue(key, out var value) && Direct(value) is { } direct) said[key] = direct;
 
+                // The streams it is drawn from are named on the page itself, never through an array held apart: that array is no
+                // object the text writes, and a page naming it would be drawn from nothing.
+                if (said.TryGetValue("Contents", out var contents) && contents is IndirectReferenceToken && Resolved(contents) is ArrayToken streams)
+                    said["Contents"] = streams;
+
                 pages.Add(new PageObject(at, new DictionaryToken(said.ToDictionary(pair => NameToken.Create(pair.Key), pair => pair.Value))));
                 return;
             }

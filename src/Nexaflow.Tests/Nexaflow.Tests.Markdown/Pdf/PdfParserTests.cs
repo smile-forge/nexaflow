@@ -122,6 +122,32 @@ public class PdfParserTests : ContentParserContract
     }
 
     [TestMethod, TestCategory("Unit")]
+    public void APicturesDataEndsAtTheEIOperatorsFollow_NotAtOneItsBytesSpell()
+    {
+        // " EI " stands alone inside the bytes, once before bytes past printable, once before a string, once before a word no operator is —
+        // and the EI that ends them is set straight after the last with no space before it.
+        const string data = "\u0090\u0001 EI \u0002\u00ff EI(\u0003)\u0080 EI Zz 1 \u0004\u0005";
+        var image = Parse($"1 0 obj\n<< >>\nstream\nBI /W 1 /H 1 /F /Fl ID {data}EI\nQ 0 0 m\nendstream\nendobj\n")
+            .SelfAndDescendants().First(part => part.Kind == PdfKinds.InlineImage);
+
+        Assert.AreEqual(data, image.Children.First(part => part.Kind == PdfKinds.ImageData).Text);
+        Assert.IsNull(image.Trouble);
+    }
+
+    [TestMethod, TestCategory("Unit")]
+    public void ADictionaryOfManyEntries_AnswersEachByItsKey_TheFirstWhereOneIsSaidTwice()
+    {
+        var entries = string.Concat(Enumerable.Range(0, 40).Select(static n => $"/K{n} {n} "));
+        var dictionary = Parse($"1 0 obj\n<< {entries}/K7 99 /A#20B 5 >>\nendobj\n")
+            .SelfAndDescendants().First(part => part.Kind == PdfKinds.Dictionary);
+
+        Assert.AreEqual(7, PdfValues.Number(PdfValues.Entry(dictionary, "K7")), "the first said");
+        Assert.AreEqual(39, PdfValues.Number(PdfValues.Entry(dictionary, "K39")));
+        Assert.AreEqual(5, PdfValues.Number(PdfValues.Entry(dictionary, "A B")), "a key spelled with an escape");
+        Assert.IsNull(PdfValues.Entry(dictionary, "K40"));
+    }
+
+    [TestMethod, TestCategory("Unit")]
     public void ReadAStretchAtATime_EachStretchIsWhatIsSharedOrOnePage()
     {
         var read = PdfParser.Windowed();

@@ -11,8 +11,9 @@ namespace Nexaflow.Markdown.Layout.Pdf;
 /// <para>
 /// What a page draws is said as it is: a path or a glyph as an outline filled or stroked, a picture as a picture, a shading as the
 /// gradient it is or, a mesh, the pixels it paints; a clip, a fade, a soft mask or a blend as the paint of the piece holding what it
-/// changes. A piece paints its own marks before the pieces inside it, so marks and pieces never share one: what is painted between
-/// two groups gathers in an ink piece of its own, and the pieces stand in painting order.
+/// changes. A piece paints its own marks before the pieces inside it, so what is painted before any piece opens inside one is its
+/// own marks, and what is painted after one gathers in an ink piece of its own: the pieces stand in painting order, and no piece
+/// is laid only to hold marks that the piece around them could.
 /// </para>
 /// <para>
 /// Over each run of glyphs go the words it says, set in the installed face standing in for its font and stretched along its
@@ -44,6 +45,9 @@ internal sealed class PdfPageLaying
     private readonly Stack<LayoutRect> _visible = new();
 
     private bool _inking;
+
+    /// <summary>Whether the innermost piece open holds no piece yet: what is painted now is its own marks, painted before any it will hold.</summary>
+    private bool _bare;
 
     private PdfPageLaying(LayoutBuilder into, Shared shared, LayoutMatrix scale, bool words, LayoutRect visible)
     {
@@ -82,10 +86,13 @@ internal sealed class PdfPageLaying
 
     // ── Pieces ─────────────────────────────────────────────────────────────
 
-    /// <summary>Draws a mark into the ink piece open where the painting has reached, opening one where none is.</summary>
+    /// <summary>
+    /// Draws a mark where the painting has reached: onto the innermost piece open while it holds no piece yet, and otherwise into the
+    /// ink piece open after the last it holds, opening one where none is.
+    /// </summary>
     private void Draw(LayoutMark mark)
     {
-        if (!_inking)
+        if (!_bare && !_inking)
         {
             _into.Open(PdfPieceKinds.Ink);
             _inking = true;
@@ -99,13 +106,15 @@ internal sealed class PdfPageLaying
     {
         EndInk();
         _into.Open(kind, part, paints: paints);
+        _bare = true;
     }
 
-    /// <summary>Closes the innermost piece, and the ink gathered last inside it.</summary>
+    /// <summary>Closes the innermost piece, and the ink gathered last inside it: the piece around it holds a piece now.</summary>
     private void Close()
     {
         EndInk();
         _into.Close();
+        _bare = false;
     }
 
     private void EndInk()
@@ -172,10 +181,9 @@ internal sealed class PdfPageLaying
         var build = new LayoutBuilder(Medium);
         var laying = new PdfPageLaying(build, _shared, scale, words, visible);
 
-        build.Open(PdfPieceKinds.Group);
+        laying.Open(PdfPieceKinds.Group);
         laying.Walk(drawing);
-        laying.EndInk();
-        build.Close();
+        laying.Close();
 
         return build.Seal().Root;
     }
@@ -525,7 +533,6 @@ internal sealed class PdfPageLaying
     /// </summary>
     private void Picture(PdfDrawnPicture drawn)
     {
-        var picture = drawn.Picture.For(Medium);
         var box = new LayoutRect(0, 0, drawn.Picture.Pixels.Across, drawn.Picture.Pixels.Down);
         if (box.Width <= 0 || box.Height <= 0) return;
 
@@ -533,12 +540,23 @@ internal sealed class PdfPageLaying
         var placed = new LayoutMatrix(1.0 / box.Width, 0, 0, -1.0 / box.Height, 0, 1) * drawn.ToPage * _scale;
         var area = Medium.Transformed(Medium.Rectangle(box), placed);
 
-        if (drawn.Stencil is { } paint)
+        LayoutPicture picture;
+        if (drawn.Stencil is PdfFillColour { Colour: var colour })
         {
-            Open(PdfPieceKinds.Group, paints: new LayoutPaint(Opacity: drawn.Opacity, Mask: Medium.PictureInk(picture, box, placed)));
+            // A stencil in one colour is a picture in that colour: drawn as one, it is smoothed as any picture is where it is shown
+            // smaller than its samples, which a mask of its bits is not — a scanned page is a stencil four times finer than the screen.
+            picture = drawn.Picture.Tinted(Medium, colour);
+        }
+        else if (drawn.Stencil is { } paint)
+        {
+            Open(PdfPieceKinds.Group, paints: new LayoutPaint(Opacity: drawn.Opacity, Mask: Medium.PictureInk(drawn.Picture.For(Medium), box, placed)));
             Fill(area, paint);
             Close();
             return;
+        }
+        else
+        {
+            picture = drawn.Picture.For(Medium);
         }
 
         var faded = drawn.Opacity < 1;

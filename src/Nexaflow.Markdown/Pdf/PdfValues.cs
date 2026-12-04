@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Nexaflow.Markdown.Ast;
 
@@ -85,11 +86,41 @@ public static class PdfValues
                 yield return (key, value);
     }
 
+    /// <summary>
+    /// How many entries a dictionary may hold and still be looked through, key by key, for each one asked for. One holding more — a
+    /// page's marked-content properties, a document's named destinations — is asked for its keys over and over, so it is keyed once.
+    /// </summary>
+    private const int LookedThrough = 12;
+
+    /// <summary>The entries of each dictionary of more than <see cref="LookedThrough"/> asked for, by key — the first, where a key is said
+    /// twice. A dictionary read is never changed, so its keys hold for as long as it is kept.</summary>
+    private static readonly ConditionalWeakTable<ContentNode, Dictionary<string, ContentNode>> Keyed = new();
+
+    /// <summary>Whether <paramref name="name"/> is the name <paramref name="key"/>, read without spelling it out where it escapes nothing.</summary>
+    private static bool IsNamed(ContentNode? name, string key)
+    {
+        if (name is not { Kind: PdfKinds.Name }) return false;
+
+        var written = name.Text.AsSpan(1);
+        return written.IndexOf('#') < 0 ? written.SequenceEqual(key) : Name(name) == key;
+    }
+
     /// <summary>The value a dictionary gives <paramref name="key"/>, or null.</summary>
     public static ContentNode? Entry(ContentNode? dictionary, string key)
     {
-        foreach (var (name, value) in Entries(dictionary))
-            if (name == key) return value;
+        if (dictionary is not { Kind: PdfKinds.Dictionary }) return null;
+
+        if (dictionary.Children.Count > LookedThrough)
+            return Keyed.GetValue(dictionary, static said =>
+            {
+                var keyed = new Dictionary<string, ContentNode>(StringComparer.Ordinal);
+                foreach (var (name, value) in Entries(said)) keyed.TryAdd(name, value);
+                return keyed;
+            }).GetValueOrDefault(key);
+
+        foreach (var entry in dictionary.Children)
+            if (entry.Kind == PdfKinds.Entry && IsNamed(entry.Part(PdfRoles.Key), key) && entry.Part(PdfRoles.Value) is { } value)
+                return value;
 
         return null;
     }

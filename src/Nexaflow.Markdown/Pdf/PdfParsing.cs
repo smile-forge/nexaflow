@@ -1,4 +1,5 @@
 using Nexaflow.Markdown.Ast;
+using System.Collections.Frozen;
 
 namespace Nexaflow.Markdown.Pdf;
 
@@ -272,21 +273,110 @@ internal sealed class PdfParsing(string source, int from = 0)
     }
 
     /// <summary>
-    /// Where a picture's data ends that does not say how long it is: before the first <c>EI</c> standing alone — space before it,
-    /// and space, a delimiter or the end after it — and the space before that.
+    /// Where an inline picture's data, from <paramref name="data"/>, ends when its dictionary does not say how long it is: before the first
+    /// <c>EI</c> standing alone that operators follow. A picture's bytes are anything, so <c>EI</c> with a space either side turns up
+    /// inside a large one by chance, and a writer may set <c>EI</c> straight after the last byte with no space at all — so where it stands
+    /// alone is not enough; what follows it has to read as a stream's operations (<see cref="ReadsAsOperators"/>).
     /// </summary>
     private int DataEnd(int data)
     {
         for (var at = data; at + 1 < source.Length; at++)
         {
             if (source[at] != 'E' || source[at + 1] != 'I') continue;
-            if (at > data && !IsSpace(source[at - 1])) continue;
             if (at + 2 < source.Length && Regular(source[at + 2])) continue;
+            if (!ReadsAsOperators(at + 2)) continue;
 
-            return at > data ? at - 1 : at;
+            return at > data && IsSpace(source[at - 1]) ? at - 1 : at;
         }
 
         return source.Length;
+    }
+
+    /// <summary>
+    /// How many characters after an inline picture's <c>EI</c>, outside strings, have to read as a stream's before it is taken for the
+    /// picture's end without an operation's operator among them: so many printable in a row is no run of compressed data.
+    /// </summary>
+    private const int OperatorsLookedAt = 256;
+
+    /// <summary>How many operations after an inline picture's <c>EI</c> have to read as a stream's before it is taken for the picture's end.</summary>
+    private const int OperationsLookedAt = 2;
+
+    /// <summary>The operators a content stream says (ISO 32000-2, Annex A): a word after <c>EI</c> that is none of them is a picture's bytes.</summary>
+    private static readonly FrozenSet<string> ContentOperators = new[]
+    {
+        "b", "B", "b*", "B*", "BDC", "BI", "BMC", "BT", "BX", "c", "cm", "CS", "cs", "d", "d0", "d1", "Do", "DP", "EI", "EMC", "ET", "EX",
+        "f", "F", "f*", "G", "g", "gs", "h", "i", "ID", "j", "J", "K", "k", "l", "m", "M", "MP", "n", "q", "Q", "re", "RG", "rg", "ri",
+        "s", "S", "SC", "sc", "SCN", "scn", "sh", "T*", "Tc", "Td", "TD", "Tf", "Tj", "TJ", "TL", "Tm", "Tr", "Ts", "Tw", "Tz", "v", "w",
+        "W", "W*", "y", "'", "\"",
+    }.ToFrozenSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Whether what follows <paramref name="from"/> reads as a stream's operations: operands and operators PDF knows, every character
+    /// outside a string printable, until <see cref="OperationsLookedAt"/> operations are read, <see cref="OperatorsLookedAt"/> characters
+    /// are, or the stream ends. A string is read to the bracket that closes it, its characters being anything; a comment to its line's end.
+    /// A picture's bytes fail it within a few characters: a byte past printable, a word no operator, a string left open.
+    /// </summary>
+    private bool ReadsAsOperators(int from)
+    {
+        var (at, read, operations) = (from, 0, 0);
+
+        while (true)
+        {
+            while (at < source.Length && IsSpace(source[at])) at++;
+            if (at >= source.Length || string.CompareOrdinal(source, at, "endstream", 0, "endstream".Length) == 0) return true;
+            if (read >= OperatorsLookedAt) return true;
+
+            var c = source[at];
+            if (c is < ' ' or > '~') return false;
+
+            if (c == '(')
+            {
+                at = StringClosed(at);
+                if (at < 0) return false;
+                continue;
+            }
+
+            if (c == '%')
+            {
+                while (at < source.Length && source[at] is not ('\n' or '\r')) at++;
+                continue;
+            }
+
+            if (!Regular(c))
+            {
+                (at, read) = (at + 1, read + 1);
+                continue;
+            }
+
+            var end = WordEnd(at);
+            var word = source.AsSpan(at, end - at);
+            foreach (var letter in word)
+                if (letter is < ' ' or > '~') return false;
+
+            if (!IsNumber(word) && word is not ("true" or "false" or "null"))
+            {
+                if (!ContentOperators.GetAlternateLookup<ReadOnlySpan<char>>().Contains(word)) return false;
+                if (++operations >= OperationsLookedAt) return true;
+            }
+
+            (at, read) = (end, read + word.Length);
+        }
+    }
+
+    /// <summary>Where the string opening at <paramref name="at"/> ends, past its closing bracket — or -1, never closed.</summary>
+    private int StringClosed(int at)
+    {
+        var depth = 0;
+
+        for (; at < source.Length; at++)
+        {
+            var c = source[at];
+            if (c == '\\') at++;
+            else if (c == '(') depth++;
+            else if (c == ')' && --depth == 0) return at + 1;
+        }
+
+        return -1;
     }
 
     // ── Values ──────────────────────────────────────────────────────────────

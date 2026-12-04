@@ -80,6 +80,34 @@ public class PdfPaintedTests
         Assert.IsTrue(page.Omissions.Any(static omission => omission.Kind == PdfOmissionKind.MissingResource));
     }
 
+    [TestMethod]
+    public void TextOpeningWithASpace_IsFilledAsItsRenderingModeSays()
+    {
+        var page = Painted(Page("/MediaBox [0 0 300 200] /Resources << /Font << /F1 5 0 R >> >>", "BT /F1 14 Tf 20 150 Td [( ) -3400 (word)] TJ ET"),
+                           new Resources());
+        var texts = Everything(page.Content).OfType<PdfDrawnText>().ToList();
+
+        StringAssert.Contains(string.Concat(texts.Select(static text => text.Text)), "word");
+        Assert.IsTrue(texts.All(static text => text.Fill == new PdfFillColour(LayoutColor.Of(0, 0, 0))), "a space that leaves no ink, and what follows it, filled");
+    }
+
+    [TestMethod]
+    public void AType3GlyphShowingTextInAFontOfItsOwn_LeavesTheShowingAsItWas()
+    {
+        const string source =
+            "%NFPDF-1\n%%Shared\n5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n"
+            + "6 0 obj\n<< /Type /Font /Subtype /Type3 /FontMatrix [0.001 0 0 0.001 0 0] /CharProcs << /a 7 0 R /b 8 0 R >> "
+            + "/Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n"
+            + "7 0 obj\n<< /Length 23 >>\nstream\nBT /F1 1000 Tf (x) Tj ET\nendstream\nendobj\n"
+            + "8 0 obj\n<< /Length 23 >>\nstream\nBT /F1 1000 Tf (y) Tj ET\nendstream\nendobj\n"
+            + "%%Page 1\n3 0 obj\n<< /Type /Page /MediaBox [0 0 300 200] /Resources << /Font << /T3 6 0 R >> >> /Contents 4 0 R >>\nendobj\n"
+            + "4 0 obj\n<< /Length 33 >>\nstream\nBT /T3 10 Tf 20 150 Td (ab) Tj ET\nendstream\nendobj\n";
+
+        var texts = Everything(Painted(source, new Resources()).Content).OfType<PdfDrawnText>().Select(static text => text.Text).ToList();
+
+        CollectionAssert.AreEquivalent(new[] { "x", "y", "ab" }, texts, "each glyph's own text, and the showing one run of the glyphs it set");
+    }
+
     /// <summary>One page, its dictionary's entries and its content as given, over a shared Helvetica numbered 5.</summary>
     private static string Page(string entries, string content) =>
         "%NFPDF-1\n%%Shared\n5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n%%Page 1\n"
@@ -106,7 +134,12 @@ public class PdfPaintedTests
 
         public Task SettledAsync(CancellationToken ct) => Task.CompletedTask;
 
-        public IPdfFont? Font(string font) => font == "5 0 R" ? new SquareFont() : null;
+        public IPdfFont? Font(string font) => font switch
+        {
+            "5 0 R" => new SquareFont(),
+            "6 0 R" => new ProcedureFont(),
+            _ => null,
+        };
 
         public PdfRaster? Picture(string picture) => null;
 
@@ -143,6 +176,8 @@ public class PdfPaintedTests
 
         public PdfGlyphShape Glyph(int code)
         {
+        if (code == ' ') return new PdfGlyphShape(null, " ", 0.5);
+
             var square = new PdfContour.Writer();
             square.Rectangle(0, 0, 0.5, 0.5);
 
@@ -150,5 +185,29 @@ public class PdfPaintedTests
         }
 
         public string? Procedure(int code) => null;
+    }
+
+    /// <summary>A Type 3 font: every glyph drawn by the procedure its letter names, half an em wide.</summary>
+    private sealed class ProcedureFont : IPdfFont
+    {
+        public string Name => "Procedures";
+
+        public bool Vertical => false;
+
+        public LayoutMatrix FontMatrix => new(0.001, 0, 0, 0.001, 0, 0);
+
+        public double Ascent => 0.8;
+
+        public double Descent => -0.2;
+
+        public int Code(ReadOnlySpan<byte> bytes, out int code)
+        {
+            code = bytes[0];
+            return 1;
+        }
+
+        public PdfGlyphShape Glyph(int code) => new(null, ((char)code).ToString(), 0.5);
+
+        public string? Procedure(int code) => ((char)code).ToString();
     }
 }

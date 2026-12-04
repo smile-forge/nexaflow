@@ -32,7 +32,8 @@ internal sealed class PdfInstalledFaces
 
     private readonly Lazy<IReadOnlyDictionary<string, FaceFile[]>> _families;
     private readonly ConcurrentDictionary<FaceFile, Lazy<StandInFace?>> _faces = new();
-    private readonly ConcurrentDictionary<(string Name, bool Bold, bool Italic, PdfStandInKind Kind), IReadOnlyList<StandInFace>> _chains = new();
+    /// <summary>The faces standing in for each font, nearest first, as the files they are in: found once, each read only when drawn from.</summary>
+    private readonly ConcurrentDictionary<(string Name, bool Bold, bool Italic, PdfStandInKind Kind), FaceFile[]> _chains = new();
 
     private PdfInstalledFaces(IReadOnlyList<string> folders) => _families = new(() => Index(folders));
 
@@ -48,7 +49,7 @@ internal sealed class PdfInstalledFaces
         if (string.IsNullOrWhiteSpace(text)) return PdfContour.Empty;
 
         var faces = _chains.GetOrAdd((name, bold, italic, kind), static (key, self) => self.Chain(key.Name, key.Bold, key.Italic, key.Kind), this);
-        if (faces.Count == 0) return null;
+        if (faces.Length == 0) return null;
 
         var writer = new PdfContour.Writer();
         var x = 0.0;
@@ -70,13 +71,16 @@ internal sealed class PdfInstalledFaces
     }
 
     /// <summary>
-    /// The first face holding <paramref name="character"/>. A symbol face keeps its glyphs at U+F000 plus the code a document sets
-    /// them by rather than at their Unicode meaning, so for a one-letter code it is asked for that too.
+    /// The first face holding <paramref name="character"/>, each read only once those before it lack it — so a page of Latin text never
+    /// reads the CJK faces at the end of its chain. A symbol face keeps its glyphs at U+F000 plus the code a document sets them by rather
+    /// than at their Unicode meaning, so for a one-letter code it is asked for that too.
     /// </summary>
-    private static (StandInFace Face, int Index)? Glyph(IReadOnlyList<StandInFace> faces, int character, int code)
+    private (StandInFace Face, int Index)? Glyph(FaceFile[] files, int character, int code)
     {
-        foreach (var face in faces)
+        foreach (var file in files)
         {
+            if (Face(file) is not { } face) continue;
+
             var index = face.Unicode(character);
             if (index > 0) return (face, index);
             if (code is >= 0 and <= 0xFF && (index = face.Symbol(SymbolPage + code)) > 0) return (face, index);
@@ -85,24 +89,22 @@ internal sealed class PdfInstalledFaces
         return null;
     }
 
-    /// <summary>The faces that stand in for a font, nearest first: the installed family of its name, then those of its kind.</summary>
-    private IReadOnlyList<StandInFace> Chain(string name, bool bold, bool italic, PdfStandInKind kind)
+    /// <summary>The files of the faces that stand in for a font, nearest first: the installed family of its name, then those of its kind.</summary>
+    private FaceFile[] Chain(string name, bool bold, bool italic, PdfStandInKind kind)
     {
-        var faces = new List<StandInFace>();
+        var files = new List<FaceFile>();
         foreach (var family in PdfStandInKinds.Families(kind).Prepend(PdfStandIns.Family(name)))
-            if (Face(family, bold, italic) is { } face && !faces.Contains(face))
-                faces.Add(face);
-        return faces;
+            if (Nearest(family, bold, italic) is { } file && !files.Contains(file))
+                files.Add(file);
+        return [.. files];
     }
 
-    /// <summary>The installed face of <paramref name="family"/> nearest the weight and slant asked for, or null where none is installed.</summary>
-    private StandInFace? Face(string family, bool bold, bool italic)
-    {
-        if (!_families.Value.TryGetValue(family, out var files)) return null;
+    /// <summary>The file of <paramref name="family"/>'s installed face nearest the weight and slant asked for, or null where none is installed.</summary>
+    private FaceFile? Nearest(string family, bool bold, bool italic) =>
+        _families.Value.TryGetValue(family, out var files) ? files.MinBy(file => (file.Bold == bold ? 0 : 2) + (file.Italic == italic ? 0 : 1)) : null;
 
-        var nearest = files.MinBy(file => (file.Bold == bold ? 0 : 2) + (file.Italic == italic ? 0 : 1));
-        return _faces.GetOrAdd(nearest, static file => new Lazy<StandInFace?>(() => Read(file))).Value;
-    }
+    /// <summary>The face <paramref name="file"/> holds, read the first time anything is drawn from it; null where it cannot be read.</summary>
+    private StandInFace? Face(FaceFile file) => _faces.GetOrAdd(file, static file => new Lazy<StandInFace?>(() => Read(file))).Value;
 
     [LocalDiskOnly("fonts installed on this machine")]
     private static StandInFace? Read(FaceFile file)
@@ -163,36 +165,44 @@ internal sealed class PdfInstalledFaces
     /// <summary>One installed face: the file it is in, where its table directory starts there, its family, weight and slant.</summary>
     private readonly record struct FaceFile(string Path, long Offset, string Family, bool Bold, bool Italic);
 
-    /// <summary>An installed face read whole, its glyphs found and drawn one thread at a time.</summary>
+    /// <summary>
+    /// One installed face, shared by every document that draws from it. PdfPig reads a face's tables as it is asked, so it is asked
+    /// one question at a time; what it answers about a letter is kept, so each is asked once and every later page reads it without
+    /// waiting on the others.
+    /// </summary>
     private sealed class StandInFace(TrueTypeFont font)
     {
+        private readonly TrueTypeFont _font = font;
         private readonly Lock _reading = new();
+        private readonly ConcurrentDictionary<int, int> _unicode = new();
+        private readonly ConcurrentDictionary<int, int> _symbol = new();
+        private readonly ConcurrentDictionary<int, (IReadOnlyList<PdfSubpath> Path, double Width)?> _drawn = new();
 
         /// <summary>How many of the face's units make an em.</summary>
         public double UnitsPerEm { get; } = Math.Max(1, font.GetUnitsPerEm());
 
         /// <summary>The glyph the face draws <paramref name="character"/> with, by its Unicode map; 0 where it has none.</summary>
-        public int Unicode(int character)
+        public int Unicode(int character) => _unicode.GetOrAdd(character, static (asked, self) =>
         {
-            lock (_reading) return font.WindowsUnicodeCMap?.CharacterCodeToGlyphIndex(character) ?? 0;
-        }
+            lock (self._reading) return self._font.WindowsUnicodeCMap?.CharacterCodeToGlyphIndex(asked) ?? 0;
+        }, this);
 
         /// <summary>The glyph a symbol face keeps at <paramref name="code"/>; 0 where it is no symbol face, or has none there.</summary>
-        public int Symbol(int code)
+        public int Symbol(int code) => _symbol.GetOrAdd(code, static (asked, self) =>
         {
-            lock (_reading) return font.WindowsSymbolCMap?.CharacterCodeToGlyphIndex(code) ?? 0;
-        }
+            lock (self._reading) return self._font.WindowsSymbolCMap?.CharacterCodeToGlyphIndex(asked) ?? 0;
+        }, this);
 
         /// <summary>Glyph <paramref name="index"/>'s outline in the face's units, and its advance in ems; null where it has no outline.</summary>
-        public (IReadOnlyList<PdfSubpath> Path, double Width)? Drawn(int index)
+        public (IReadOnlyList<PdfSubpath> Path, double Width)? Drawn(int index) => _drawn.GetOrAdd(index, static (asked, self) =>
         {
-            lock (_reading)
+            lock (self._reading)
             {
                 // Asked by its index, the code is not looked up: the mapping given answers it.
-                if (!font.TryGetPath(0, _ => index, out var path) || path is null) return null;
-                return (path, font.TryGetAdvanceWidth(0, _ => index, out var width) ? width / UnitsPerEm : 0);
+                if (!self._font.TryGetPath(0, _ => asked, out var path) || path is null) return null;
+                return (path, self._font.TryGetAdvanceWidth(0, _ => asked, out var width) ? width / self.UnitsPerEm : 0);
             }
-        }
+        }, this);
     }
 
     /// <summary>

@@ -239,7 +239,7 @@ internal sealed partial class PdfPainting
 
     private void Save()
     {
-        if (_glyphProcedures == 0) FlushRun();
+        FlushRun();
 
         _saved.Push(_state.Copy());
         _frames.Push(_nextFrame ?? Open);
@@ -250,7 +250,7 @@ internal sealed partial class PdfPainting
     private void Restore()
     {
         if (_saved.Count == 0 || _frames.Count <= 1) return;
-        if (_glyphProcedures == 0) FlushRun();
+        FlushRun();
 
         _state = _saved.Pop();
         _frames.Pop();
@@ -865,6 +865,10 @@ internal sealed partial class PdfPainting
         public double Scaling = 1;
         public double Leading;
         public IPdfFont? Font;
+
+        /// <summary>The dictionary <see cref="Font"/> was read from, which a Type 3 font's glyphs are drawn from: kept with it, so a
+        /// font set inside a glyph's own drawing, or between q and Q, leaves the one outside it as it was.</summary>
+        public ContentNode? FontWritten;
         public double FontSize;
         public int Render;
         public double Rise;

@@ -12,6 +12,11 @@ internal readonly record struct PdfPictureKey(string Written, string? Data, stri
 /// A document's pictures, decoded in the background and kept within a budget of bytes, the least lately drawn let go first. A
 /// picture asked for and not yet decoded is answered null and decoded once, however often it is asked for meanwhile;
 /// <see cref="Decoded"/> is raised when it is ready. One that cannot be decoded is not tried again.
+/// <para>
+/// A picture decoded is kept until it is asked for again, whatever the budget: it was decoded because a drawing lacked it, and that
+/// drawing is drawn again once its pictures arrive — so a page whose pictures together outgrow the budget still finds every one of
+/// them, rather than each arriving picture letting go of the one before.
+/// </para>
 /// </summary>
 internal sealed class PdfDecodedPictures(long budget)
 {
@@ -20,6 +25,9 @@ internal sealed class PdfDecodedPictures(long budget)
     private readonly LinkedList<(PdfPictureKey Key, PdfRaster Raster)> _recent = new();
     private readonly HashSet<PdfPictureKey> _decoding = [];
     private readonly HashSet<PdfPictureKey> _failed = [];
+
+    /// <summary>Pictures decoded and not yet asked for since: kept whatever the budget, for the drawing that is waiting on them.</summary>
+    private readonly HashSet<PdfPictureKey> _awaited = [];
     private long _bytes;
     private long _arrived;
 
@@ -62,6 +70,7 @@ internal sealed class PdfDecodedPictures(long budget)
             {
                 _recent.Remove(node);
                 _recent.AddFirst(node);
+                _awaited.Remove(key);
                 return node.Value.Raster;
             }
 
@@ -95,15 +104,22 @@ internal sealed class PdfDecodedPictures(long budget)
             else
             {
                 _kept[key] = _recent.AddFirst((key, raster));
+                _awaited.Add(key);
                 _bytes += raster.Pixels.Bytes.Length;
                 _arrived++;
 
-                // The picture just decoded stays, however large: it was asked for, and is about to be drawn.
-                while (_bytes > budget && _recent.Last is { } oldest && oldest != _recent.First)
+                // What has been drawn since it was decoded goes, least lately drawn first; what is still awaited stays, however large.
+                for (var oldest = _recent.Last; _bytes > budget && oldest is not null;)
                 {
-                    _recent.RemoveLast();
-                    _kept.Remove(oldest.Value.Key);
-                    _bytes -= oldest.Value.Raster.Pixels.Bytes.Length;
+                    var newer = oldest.Previous;
+                    if (!_awaited.Contains(oldest.Value.Key))
+                    {
+                        _recent.Remove(oldest);
+                        _kept.Remove(oldest.Value.Key);
+                        _bytes -= oldest.Value.Raster.Pixels.Bytes.Length;
+                    }
+
+                    oldest = newer;
                 }
             }
 
@@ -123,6 +139,7 @@ internal sealed class PdfDecodedPictures(long budget)
             _kept.Clear();
             _recent.Clear();
             _failed.Clear();
+            _awaited.Clear();
             _bytes = 0;
         }
     }

@@ -96,6 +96,7 @@ public sealed class PdfSamples : ISampleSet
         SampleFile.Raw("outline-named.pdf", BuildNamedDestinationOutlineDocument()),
         SampleFile.Raw("two-column.pdf", BuildTwoColumnDocument()),
         SampleFile.Raw("two-up.pdf", BuildTwoUpDocument()),
+        SampleFile.Raw("contents-array.pdf", BuildContentsArrayDocument()),
         SampleFile.Raw("corrupt.pdf", BuildCorruptDocument()),
     ];
 
@@ -352,6 +353,24 @@ public sealed class PdfSamples : ISampleSet
         pdf.Object(5, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /Font << /F1 7 0 R >> >> /Contents 6 0 R >>");
         pdf.Stream(6, null, Ascii("q 0.2 g 300 400 192 120 re f Q BT /F1 20 Tf 72 300 Td (page two) Tj ET BT /F1 20 Tf 468 300 Td (page three) Tj ET"));
         pdf.Object(7, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+
+        return pdf.Finish(rootObject: 1, infoObject: null);
+    }
+
+    /// <summary>
+    /// One page of text drawn from an array of streams that is an object of its own — the page names the array, the array the stream —
+    /// as some writers set a page down.
+    /// </summary>
+    private static byte[] BuildContentsArrayDocument()
+    {
+        var pdf = new PdfBuilder();
+
+        pdf.Object(1, "<< /Type /Catalog /Pages 2 0 R >>");
+        pdf.Object(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+        pdf.Object(3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Resources << /Font << /F1 5 0 R >> >> /Contents 8 0 R >>");
+        pdf.Stream(4, null, Ascii($"BT /F1 14 Tf 20 150 Td (the {BodyNeedle} stoops) Tj ET"));
+        pdf.Object(5, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+        pdf.Object(8, "[4 0 R]");
 
         return pdf.Finish(rootObject: 1, infoObject: null);
     }

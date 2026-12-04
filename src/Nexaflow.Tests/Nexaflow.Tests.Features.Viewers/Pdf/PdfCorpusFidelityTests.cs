@@ -287,6 +287,12 @@ public class PdfCorpusFidelityTests
                 }
 
                 var pages = session.Pages;
+                // A document whose page tree names no page it holds is written down as that, not left out of the run.
+                if (pages.Count == 0)
+                {
+                    rows.Add(Row(relative, 0, default, null, 0, 0, "no pages", null));
+                    return;
+                }
                 for (var r = 0; r < References.Length; r++) opened[r] = References[r].Open(file);
 
                 var chosen = Revisiting?[relative];
