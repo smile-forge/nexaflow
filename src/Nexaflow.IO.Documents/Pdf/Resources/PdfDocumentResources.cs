@@ -119,12 +119,12 @@ public sealed class PdfDocumentResources : IPdfResources
     public IPdfFont? Font(string font) => _fonts.GetOrAdd(font, static (written, self) => self.ReadFont(written), this);
 
     /// <inheritdoc/>
-    public PdfRaster? Picture(string picture) =>
-        _pictures.Kept(new PdfPictureKey(picture, null, null), static (key, self) => self.DecodeNamed(key), this);
+    public PdfRaster? Picture(string picture, long begun) =>
+        _pictures.Kept(new PdfPictureKey(picture, null, null), begun, static (key, self) => self.DecodeNamed(key), this);
 
     /// <inheritdoc/>
-    public PdfRaster? Inline(string dictionary, string data, string? colourSpace) =>
-        _pictures.Kept(new PdfPictureKey(dictionary, data, colourSpace), static (key, self) => self.DecodeInline(key), this);
+    public PdfRaster? Inline(string dictionary, string data, string? colourSpace, long begun) =>
+        _pictures.Kept(new PdfPictureKey(dictionary, data, colourSpace), begun, static (key, self) => self.DecodeInline(key), this);
 
     /// <inheritdoc/>
     public LayoutColor Colour(string space, ReadOnlySpan<double> components) =>

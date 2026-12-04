@@ -118,7 +118,10 @@ public sealed class PdfDrawnPages
     /// arrived where one it draws was on its way when it was drawn.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The version has no page <paramref name="index"/>.</exception>
-    public PdfDrawnPage Drawn(int index)
+    public PdfDrawnPage Drawn(int index) => Current(index).Page;
+
+    /// <summary>Page <paramref name="index"/> as <see cref="Drawn"/> gives it, and how many pictures had arrived when it was drawn.</summary>
+    private (PdfDrawnPage Page, long Arrived) Current(int index)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Count);
@@ -133,7 +136,7 @@ public sealed class PdfDrawnPages
                 if (node.Value.Page.Drawing.Waiting && node.Value.Arrived != Arrived) break;
 
                 _drawn.AddFirst(node);
-                return node.Value.Page;
+                return (node.Value.Page, node.Value.Arrived);
             }
         }
 
@@ -149,21 +152,31 @@ public sealed class PdfDrawnPages
             while (_drawn.Count > Kept) _drawn.RemoveLast();
         }
 
-        return drawn;
+        return (drawn, arrived);
     }
 
     /// <summary>
     /// Page <paramref name="index"/> drawn whole: drawn, and — where a picture it draws was on its way — drawn again once every picture
-    /// asked for has arrived or been found unreadable. What a picture of a page and a page printed are made from.
+    /// asked for has arrived or been found unreadable, for as long as one it was drawn without arrives: a picture another page let go of
+    /// before this one was drawn again is asked for again by drawing it, and waited for in turn. What a picture of a page and a page
+    /// printed are made from.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The version has no page <paramref name="index"/>.</exception>
     public async Task<PdfDrawnPage> DrawnAsync(int index, CancellationToken ct)
     {
-        var drawn = Drawn(index);
-        if (!drawn.Drawing.Waiting || _resources is null) return drawn;
+        var (drawn, arrived) = Current(index);
 
-        await _resources.SettledAsync(ct).ConfigureAwait(false);
-        return Drawn(index);
+        while (drawn.Drawing.Waiting && _resources is not null)
+        {
+            await _resources.SettledAsync(ct).ConfigureAwait(false);
+
+            // Nothing has arrived since it was drawn: what it lacks cannot be read, and drawing it again draws the same.
+            if (Arrived == arrived) break;
+
+            (drawn, arrived) = Current(index);
+        }
+
+        return drawn;
     }
 
     /// <summary>How many pictures had arrived from whoever read the document.</summary>

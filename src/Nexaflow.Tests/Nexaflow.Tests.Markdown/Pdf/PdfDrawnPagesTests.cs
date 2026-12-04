@@ -154,6 +154,27 @@ public class PdfDrawnPagesTests
         Assert.AreSame(pages.Drawn(0), await pages.DrawnAsync(0, CancellationToken.None));
     }
 
+    [TestMethod]
+    public async Task APageDrawnWhole_IsDrawnAgainForAsLongAsAPictureItLacksArrives()
+    {
+        var pages = new PdfDrawnPages(ContentDocument.Of(Pictured), new LostPictures(lost: 2));
+
+        var drawn = await pages.DrawnAsync(0, CancellationToken.None);
+
+        Assert.IsFalse(drawn.Drawing.Waiting, "let go of twice before the page was drawn again, it was asked for and waited for each time");
+        Assert.AreEqual(1, pages.Pictures(0).Count);
+    }
+
+    [TestMethod]
+    public async Task APageDrawnWhole_StopsWaitingWhereNothingItLacksCanArrive()
+    {
+        var pages = new PdfDrawnPages(ContentDocument.Of(Pictured), new LostPictures(lost: int.MaxValue, arrives: false));
+
+        var drawn = await pages.DrawnAsync(0, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.IsTrue(drawn.Drawing.Waiting, "drawn without the picture, which cannot be read");
+    }
+
     /// <summary><paramref name="page"/> as the page numbered <paramref name="number"/>.</summary>
     private static string Renumbered(string page, int number) => $"%%Page {number}" + page[page.IndexOf('\n', StringComparison.Ordinal)..];
 
@@ -183,9 +204,46 @@ public class PdfDrawnPagesTests
 
         public IPdfFont? Font(string font) => null;
 
-        public PdfRaster? Picture(string picture) => _picture;
+        public PdfRaster? Picture(string picture, long begun) => _picture;
 
-        public PdfRaster? Inline(string dictionary, string data, string? colourSpace) => null;
+        public PdfRaster? Inline(string dictionary, string data, string? colourSpace, long begun) => null;
+
+        public LayoutColor Colour(string space, ReadOnlySpan<double> components) => LayoutColor.Of(0, 0, 0);
+
+        public PdfSmooth? Shading(string shading) => null;
+
+        public byte[]? Transfer(string function) => null;
+
+        public void Reading(PdfObjects objects)
+        {
+        }
+    }
+
+    /// <summary>
+    /// Whoever read the document, where the picture is let go of — by another page drawn meanwhile — before this one is drawn again: answered
+    /// null the first <paramref name="lost"/> times it is asked for, arriving after each where <paramref name="arrives"/>, and then a pixel of red.
+    /// </summary>
+    private sealed class LostPictures(int lost, bool arrives = true) : IPdfResources
+    {
+        private int _asked;
+
+        public event EventHandler? Arrived { add { } remove { } }
+
+        public long PicturesArrived { get; private set; }
+
+        public Task SettledAsync(CancellationToken ct) => Task.CompletedTask;
+
+        public PdfRaster? Picture(string picture, long begun)
+        {
+            if (_asked++ >= lost) return new PdfRaster(new LayoutPixels([0, 0, 255, 255], 1, 1), stencil: false, smooth: false);
+
+            if (arrives) PicturesArrived++;
+            return null;
+        }
+
+        public IPdfFont? Font(string font) => null;
+
+        public PdfRaster? Inline(string dictionary, string data, string? colourSpace, long begun) => null;
 
         public LayoutColor Colour(string space, ReadOnlySpan<double> components) => LayoutColor.Of(0, 0, 0);
 

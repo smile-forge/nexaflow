@@ -278,7 +278,8 @@ internal sealed partial class PdfPainting
 }
 
 /// <summary>What one page's painting could not carry, and what it worked out once for every stream it reads.</summary>
-internal sealed class PdfPaintingLog(PdfOptionalShown optional)
+/// <param name="begun">How many pictures had arrived when the painting began (<see cref="IPdfResources.PicturesArrived"/>).</param>
+internal sealed class PdfPaintingLog(PdfOptionalShown optional, long begun)
 {
     private readonly HashSet<string> _reported = [];
     private readonly HashSet<ContentNode> _entered = new(ReferenceEqualityComparer.Instance);
@@ -306,6 +307,9 @@ internal sealed class PdfPaintingLog(PdfOptionalShown optional)
 
     /// <summary>Whether a picture asked for was not there to draw — on its way, or unreadable — so the page was drawn without it.</summary>
     public bool Waiting { get; set; }
+
+    /// <summary>How many pictures had arrived when the painting began: what every picture it asks for is asked with.</summary>
+    public long Begun { get; } = begun;
 
     public void Omitted(PdfOmissionKind kind, string detail)
     {

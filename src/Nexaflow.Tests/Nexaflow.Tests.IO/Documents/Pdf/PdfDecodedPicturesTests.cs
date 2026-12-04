@@ -24,11 +24,30 @@ public class PdfDecodedPicturesTests
         var pictures = new PdfDecodedPictures(budget: 100);
         string[] page = ["1 0 R", "2 0 R", "3 0 R"];
 
-        foreach (var picture in page) Assert.IsNull(pictures.Kept<object?>(Key(picture), Square, null), "asked first, it is decoded in the background");
-        await pictures.SettledAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+        foreach (var picture in page) Assert.IsNull(pictures.Kept<object?>(Key(picture), begun: 0, Square, null), "asked first, it is decoded in the background");
+        await Settled(pictures);
 
+        var again = pictures.Arrived;
         foreach (var picture in page)
-            Assert.IsNotNull(pictures.Kept<object?>(Key(picture), Square, null), $"{picture} arrived for the page waiting on it, and is kept for it");
+            Assert.IsNotNull(pictures.Kept<object?>(Key(picture), again, Square, null), $"{picture} arrived for the page waiting on it, and is kept for it");
+    }
+
+    [TestMethod]
+    public async Task APictureADrawingAsksForTwice_ArrivingBetweenTheTwo_IsStillThereWhenItIsDrawnAgain()
+    {
+        var pictures = new PdfDecodedPictures(budget: 100);
+
+        pictures.Kept<object?>(Key("1 0 R"), begun: 0, Square, null);
+        await Settled(pictures);
+        Assert.IsNotNull(pictures.Kept<object?>(Key("1 0 R"), begun: 0, Square, null), "asked again by the drawing it arrived during");
+
+        // The rest of that drawing's pictures arrive, and take the pictures past the budget.
+        pictures.Kept<object?>(Key("2 0 R"), begun: 0, Square, null);
+        await Settled(pictures);
+
+        var again = pictures.Arrived;
+        Assert.IsNotNull(pictures.Kept<object?>(Key("1 0 R"), again, Square, null), "kept for the drawing that waited on it, though it drew it once");
+        Assert.IsNotNull(pictures.Kept<object?>(Key("2 0 R"), again, Square, null));
     }
 
     [TestMethod]
@@ -37,14 +56,19 @@ public class PdfDecodedPicturesTests
         var pictures = new PdfDecodedPictures(budget: 100);
         string[] drawn = ["1 0 R", "2 0 R"];
 
-        foreach (var picture in drawn) pictures.Kept<object?>(Key(picture), Square, null);
-        await pictures.SettledAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
-        foreach (var picture in drawn) pictures.Kept<object?>(Key(picture), Square, null);
+        foreach (var picture in drawn) pictures.Kept<object?>(Key(picture), begun: 0, Square, null);
+        await Settled(pictures);
 
-        pictures.Kept<object?>(Key("3 0 R"), Square, null);
-        await pictures.SettledAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+        var again = pictures.Arrived;
+        foreach (var picture in drawn) pictures.Kept<object?>(Key(picture), again, Square, null);
 
-        Assert.IsNotNull(pictures.Kept<object?>(Key("3 0 R"), Square, null), "the picture awaited stays");
-        Assert.IsNull(pictures.Kept<object?>(Key("1 0 R"), Square, null), "the least lately drawn goes to bring the rest within the budget");
+        pictures.Kept<object?>(Key("3 0 R"), again, Square, null);
+        await Settled(pictures);
+
+        var after = pictures.Arrived;
+        Assert.IsNotNull(pictures.Kept<object?>(Key("3 0 R"), after, Square, null), "the picture awaited stays");
+        Assert.IsNull(pictures.Kept<object?>(Key("1 0 R"), after, Square, null), "the least lately drawn goes to bring the rest within the budget");
     }
+
+    private static Task Settled(PdfDecodedPictures pictures) => pictures.SettledAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
 }

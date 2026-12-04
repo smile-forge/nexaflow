@@ -55,7 +55,7 @@ public sealed class PdfPainted(IPdfResources? resources, PdfObjects? objects) : 
         var (reach, dictionary, size, fromUser) = (page.Reach, page.Dictionary, page.Box.Size, page.Box.FromUser);
         var shown = new LayoutRect(size);
 
-        var log = new PdfPaintingLog(PdfOptionalShown.From(known.Catalog(), reach));
+        var log = new PdfPaintingLog(PdfOptionalShown.From(known.Catalog(), reach), resources?.PicturesArrived ?? 0);
 
         var contents = PdfValues.Entry(dictionary, "Contents");
         var streams = (reach.Resolved(contents) is { Kind: PdfKinds.Array } array ? PdfValues.Items(array) : contents is null ? [] : [contents])

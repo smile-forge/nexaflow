@@ -52,10 +52,10 @@ public class PdfDocumentResourcesTests
         using var arrived = new ManualResetEventSlim();
         resources.Arrived += (_, _) => arrived.Set();
 
-        Assert.IsNull(resources.Picture(key), "a picture never keeps a page waiting: it is decoded in the background");
+        Assert.IsNull(resources.Picture(key, resources.PicturesArrived), "a picture never keeps a page waiting: it is decoded in the background");
         Assert.IsTrue(arrived.Wait(TimeSpan.FromSeconds(30)), "and says when it is ready");
 
-        var picture = resources.Picture(key);
+        var picture = resources.Picture(key, resources.PicturesArrived);
         Assert.IsNotNull(picture);
         Assert.AreEqual(width, picture.Pixels.Across);
         Assert.AreEqual(height, picture.Pixels.Down);

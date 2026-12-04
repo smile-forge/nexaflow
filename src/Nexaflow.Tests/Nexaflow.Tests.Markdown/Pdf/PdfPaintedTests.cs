@@ -141,9 +141,9 @@ public class PdfPaintedTests
             _ => null,
         };
 
-        public PdfRaster? Picture(string picture) => null;
+        public PdfRaster? Picture(string picture, long begun) => null;
 
-        public PdfRaster? Inline(string dictionary, string data, string? colourSpace) => null;
+        public PdfRaster? Inline(string dictionary, string data, string? colourSpace, long begun) => null;
 
         public LayoutColor Colour(string space, ReadOnlySpan<double> components) => LayoutColor.Of(0, 0, 0);
 

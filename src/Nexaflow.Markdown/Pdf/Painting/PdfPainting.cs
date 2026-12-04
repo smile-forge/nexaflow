@@ -557,7 +557,7 @@ internal sealed partial class PdfPainting
     private void Picture(ContentNode written, ContentNode? dictionary)
     {
         if (_resources is null) return;
-        if (_resources.Picture(written.Print()) is not { } picture)
+        if (_resources.Picture(written.Print(), _log.Begun) is not { } picture)
         {
             _log.Waiting = true;
             return;
@@ -589,7 +589,7 @@ internal sealed partial class PdfPainting
         }
 
         var dictionary = "<< " + string.Join(" ", entries.Select(static entry => entry.Print())) + " >>";
-        if (_resources.Inline(dictionary, data, named) is { } picture) Drawn(picture, ownMask: false, named: null);
+        if (_resources.Inline(dictionary, data, named, _log.Begun) is { } picture) Drawn(picture, ownMask: false, named: null);
         else _log.Waiting = true;
     }
 

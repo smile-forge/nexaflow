@@ -13,20 +13,25 @@ internal readonly record struct PdfPictureKey(string Written, string? Data, stri
 /// picture asked for and not yet decoded is answered null and decoded once, however often it is asked for meanwhile;
 /// <see cref="Decoded"/> is raised when it is ready. One that cannot be decoded is not tried again.
 /// <para>
-/// A picture decoded is kept until it is asked for again, whatever the budget: it was decoded because a drawing lacked it, and that
-/// drawing is drawn again once its pictures arrive — so a page whose pictures together outgrow the budget still finds every one of
-/// them, rather than each arriving picture letting go of the one before.
+/// A picture decoded is kept, whatever the budget, until a drawing begun after it arrived asks for it: it was decoded because a drawing
+/// lacked it, and that drawing is drawn again once its pictures arrive — so a page whose pictures together outgrow the budget still
+/// finds every one of them, rather than each arriving picture letting go of the one before; and a page that draws a picture twice,
+/// and has it arrive between the two, has not let go of it by drawing it the second time.
 /// </para>
 /// </summary>
 internal sealed class PdfDecodedPictures(long budget)
 {
     private readonly Lock _keeping = new();
-    private readonly Dictionary<PdfPictureKey, LinkedListNode<(PdfPictureKey Key, PdfRaster Raster)>> _kept = [];
-    private readonly LinkedList<(PdfPictureKey Key, PdfRaster Raster)> _recent = new();
+    /// <summary>The pictures kept, each with how many had arrived once it had (<see cref="Arrived"/>).</summary>
+    private readonly Dictionary<PdfPictureKey, LinkedListNode<(PdfPictureKey Key, PdfRaster Raster, long Arrival)>> _kept = [];
+    private readonly LinkedList<(PdfPictureKey Key, PdfRaster Raster, long Arrival)> _recent = new();
     private readonly HashSet<PdfPictureKey> _decoding = [];
     private readonly HashSet<PdfPictureKey> _failed = [];
 
-    /// <summary>Pictures decoded and not yet asked for since: kept whatever the budget, for the drawing that is waiting on them.</summary>
+    /// <summary>
+    /// Pictures decoded and not yet asked for by a drawing begun after they arrived: kept whatever the budget, for the drawing that is
+    /// waiting on them.
+    /// </summary>
     private readonly HashSet<PdfPictureKey> _awaited = [];
     private long _bytes;
     private long _arrived;
@@ -60,9 +65,10 @@ internal sealed class PdfDecodedPictures(long budget)
 
     /// <summary>
     /// The picture <paramref name="key"/> names if it is decoded; otherwise null, and — unless it is being decoded already, or could
-    /// not be — <paramref name="decode"/> set to decode it in the background.
+    /// not be — <paramref name="decode"/> set to decode it in the background. Asked by a drawing begun once <paramref name="begun"/>
+    /// pictures had arrived, a picture that arrived since is still kept for the drawing it arrived for.
     /// </summary>
-    public PdfRaster? Kept<TState>(PdfPictureKey key, Func<PdfPictureKey, TState, PdfRaster?> decode, TState state)
+    public PdfRaster? Kept<TState>(PdfPictureKey key, long begun, Func<PdfPictureKey, TState, PdfRaster?> decode, TState state)
     {
         lock (_keeping)
         {
@@ -70,7 +76,7 @@ internal sealed class PdfDecodedPictures(long budget)
             {
                 _recent.Remove(node);
                 _recent.AddFirst(node);
-                _awaited.Remove(key);
+                if (node.Value.Arrival <= begun) _awaited.Remove(key);
                 return node.Value.Raster;
             }
 
@@ -103,10 +109,9 @@ internal sealed class PdfDecodedPictures(long budget)
             }
             else
             {
-                _kept[key] = _recent.AddFirst((key, raster));
+                _kept[key] = _recent.AddFirst((key, raster, ++_arrived));
                 _awaited.Add(key);
                 _bytes += raster.Pixels.Bytes.Length;
-                _arrived++;
 
                 // What has been drawn since it was decoded goes, least lately drawn first; what is still awaited stays, however large.
                 for (var oldest = _recent.Last; _bytes > budget && oldest is not null;)

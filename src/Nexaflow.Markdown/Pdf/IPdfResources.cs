@@ -47,13 +47,19 @@ public interface IPdfResources
     IPdfFont? Font(string font);
 
     /// <summary>The picture <paramref name="picture"/> — an image the page names — or null while it is decoded, or where it cannot be.</summary>
-    PdfRaster? Picture(string picture);
+    /// <param name="begun">
+    /// How many pictures had arrived (<see cref="PicturesArrived"/>) when the drawing asking began. A picture that arrives after that is
+    /// kept for that drawing, however many bytes the pictures come to, until a drawing begun after it arrived asks for it — so a drawing
+    /// that asks for a picture twice, and has it arrive between the two, still finds it when it is drawn again.
+    /// </param>
+    PdfRaster? Picture(string picture, long begun);
 
     /// <summary>
     /// A picture written into a page's content: its dictionary and its data as written, and the colour space its <c>/CS</c> names
-    /// where that is one of the page's resources rather than a space of its own.
+    /// where that is one of the page's resources rather than a space of its own — kept for the drawing asking as
+    /// <see cref="Picture"/> says of <paramref name="begun"/>.
     /// </summary>
-    PdfRaster? Inline(string dictionary, string data, string? colourSpace);
+    PdfRaster? Inline(string dictionary, string data, string? colourSpace, long begun);
 
     /// <summary>The colour <paramref name="components"/> are in the colour space <paramref name="space"/>.</summary>
     LayoutColor Colour(string space, ReadOnlySpan<double> components);

@@ -15,7 +15,7 @@ internal static class PdfMarkedPlaces
         var reach = new PdfReach(new Dictionary<long, ContentNode>(), objects);
         var dictionary = objects.Object(page)?.Part(Roles.Body);
         var box = PdfPageBox.Of(dictionary, reach);
-        var log = new PdfPaintingLog(PdfOptionalShown.From(objects.Catalog(), reach)) { Marked = [] };
+        var log = new PdfPaintingLog(PdfOptionalShown.From(objects.Catalog(), reach), resources?.PicturesArrived ?? 0) { Marked = [] };
 
         var contents = PdfValues.Entry(dictionary, "Contents");
         var streams = (reach.Resolved(contents) is { Kind: PdfKinds.Array } array ? PdfValues.Items(array) : contents is null ? [] : [contents])

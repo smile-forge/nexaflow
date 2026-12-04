@@ -318,12 +318,12 @@ public class PdfPagesDrawingTests
 
         public IPdfFont? Font(string font) => new SquareFont();
 
-        public PdfRaster? Picture(string picture) => picture == "6 0 R"
+        public PdfRaster? Picture(string picture, long begun) => picture == "6 0 R"
             ? new PdfRaster(new LayoutPixels([0b0100_0000, 0b1000_0000], 2, 2, LayoutPixelFormat.Indexed1, [new LayoutColor(0, 0, 0, 0), new LayoutColor(255, 0, 0, 0)]),
                             stencil: true, smooth: false)
             : null;
 
-        public PdfRaster? Inline(string dictionary, string data, string? colourSpace) => null;
+        public PdfRaster? Inline(string dictionary, string data, string? colourSpace, long begun) => null;
 
         public LayoutColor Colour(string space, ReadOnlySpan<double> components) => LayoutColor.Of(0, 0, 0);
 
