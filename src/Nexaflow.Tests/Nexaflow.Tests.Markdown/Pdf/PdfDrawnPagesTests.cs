@@ -76,6 +76,44 @@ public class PdfDrawnPagesTests
         Assert.IsNull(PdfPageLink.Place("https://example.org/", ContentDocument.Of(Two)), "a link out of the document");
     }
 
+    [TestMethod]
+    public void APageMoved_IsDrawnFromWhatItWas_OneChanged_OrDrawnWithWhatChangedInWhatThePagesShare_FromSomethingElse()
+    {
+        var first = Page(1, 10, "/MediaBox [0 0 300 200]", "0 0 1 rg 10 10 50 20 re f");
+        var second = Page(2, 20, "/MediaBox [0 0 300 200]", "");
+        var before = new PdfDrawnPages(ContentDocument.Of(Shared + first + second), null);
+        var moved = new PdfDrawnPages(ContentDocument.Of(Shared + Renumbered(second, 1) + Renumbered(first, 2)), null);
+
+        Assert.AreEqual(before.Look(0), moved.Look(1), "the page moved is drawn from what it was");
+        Assert.AreEqual(before.Look(1), moved.Look(0));
+        Assert.AreEqual(1, moved.IndexOfPage(10));
+        Assert.AreEqual(0, moved.IndexOfPage(20));
+        Assert.IsNull(moved.IndexOfPage(11), "an object that is no page");
+        Assert.IsNull(moved.IndexOfPage(99), "no object at all");
+
+        var changed = new PdfDrawnPages(ContentDocument.Of(Shared + Page(1, 10, "/MediaBox [0 0 300 200]", "1 0 0 rg 10 10 50 20 re f") + second), null);
+        Assert.AreNotEqual(before.Look(0), changed.Look(0), "its content changed");
+        Assert.AreEqual(before.Look(1), changed.Look(1), "the page beside it did not");
+
+        var shared = new PdfDrawnPages(ContentDocument.Of(Shared.Replace("<< /Type /Catalog >>", "<< /Type /Catalog /Lang (en) >>") + first + second), null);
+        Assert.AreNotEqual(before.Look(0), shared.Look(0), "what every page shares changed");
+    }
+
+    [TestMethod]
+    public void WhatAPageIsDrawnFrom_IsTheSameHoweverTheTextIsHeld()
+    {
+        // Long enough to be held as a rope, whose leaves fall elsewhere along a page once it is moved.
+        var drawn = Page(1, 10, "/MediaBox [0 0 300 200]", string.Concat(Enumerable.Repeat("0 0 m 1 1 l S\n", 20_000)));
+        var other = Page(2, 20, "/MediaBox [0 0 300 200]", "");
+        var before = new PdfDrawnPages(ContentDocument.Of(Shared + drawn + other), null);
+        var moved = new PdfDrawnPages(ContentDocument.Of(Shared + Renumbered(other, 1) + Renumbered(drawn, 2)), null);
+
+        Assert.AreEqual(before.Look(0), moved.Look(1));
+    }
+
+    /// <summary><paramref name="page"/> as the page numbered <paramref name="number"/>.</summary>
+    private static string Renumbered(string page, int number) => $"%%Page {number}" + page[page.IndexOf('\n', StringComparison.Ordinal)..];
+
     private static string Page(int number, int @object, string entries, string content) =>
         $"%%Page {number}\n{@object} 0 obj\n<< /Type /Page {entries} /Contents {@object + 1} 0 R >>\nendobj\n"
         + $"{@object + 1} 0 obj\n<< /Length {content.Length} >>\nstream\n{content}\nendstream\nendobj\n";

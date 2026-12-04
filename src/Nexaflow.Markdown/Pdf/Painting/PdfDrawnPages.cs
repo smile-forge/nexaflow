@@ -20,6 +20,12 @@ public sealed class PdfDrawnPages
     private readonly LinkedList<(int Index, PdfDrawnPage Page)> _drawn = new();
     private readonly Lock _keeping = new();
 
+    /// <summary>What the pages share, as one number (<see cref="Look"/>).</summary>
+    private readonly Lazy<int> _shared;
+
+    /// <summary>What each page is drawn from, by index, as far as it has been asked (<see cref="Look"/>).</summary>
+    private int?[]? _looks;
+
     /// <param name="document">The version whose pages these are.</param>
     /// <param name="resources">Whoever read the document, for what its pages name and its text does not carry; null draws only what the text says.</param>
     public PdfDrawnPages(ContentDocument document, IPdfResources? resources)
@@ -27,6 +33,7 @@ public sealed class PdfDrawnPages
         Document = document;
         Objects = PdfObjects.Of(document);
         _painting = new PdfPainted(resources, Objects);
+        _shared = new Lazy<int>(() => Hash(0, Objects.SharedEnd));
     }
 
     /// <summary>The version whose pages these are.</summary>
@@ -62,6 +69,36 @@ public sealed class PdfDrawnPages
 
     /// <summary>The object that is page <paramref name="index"/> — the same object for as long as the page is the same page, however it moves.</summary>
     public long? PageObject(int index) => Objects.PageObject(index);
+
+    /// <summary>The page, counted from nought, that is the object <paramref name="page"/> — null where no page of the version is.</summary>
+    public int? IndexOfPage(long page) =>
+        Objects.Start(page) is { } at && IndexAt(at) is { } index && PageObject(index) == page ? index : null;
+
+    /// <summary>
+    /// What page <paramref name="index"/> is drawn from, as one number: the same wherever the page stands for as long as it, and what the
+    /// pages share, say the same — so whatever keeps a picture of a page knows a page moved is the page it was, and one changed, or drawn
+    /// with something shared that changed, is to be drawn again. Pages that say the same are drawn alike, and have the same.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The version has no page <paramref name="index"/>.</exception>
+    public int Look(int index)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Count);
+
+        lock (_keeping)
+        {
+            _looks ??= new int?[Count];
+            if (_looks[index] is { } known) return known;
+        }
+
+        // The line opening the page says where it stands, which is nothing it draws.
+        var (start, end) = Objects.PageStretch(index);
+        var opened = Document.IndexOf("\n", start, end);
+        var look = HashCode.Combine(_shared.Value, Hash(opened < 0 ? end : opened + 1, end));
+
+        lock (_keeping) _looks[index] = look;
+        return look;
+    }
 
     /// <summary>The size page <paramref name="index"/> is shown at, in points — read from its dictionary alone, nothing it draws.</summary>
     public LayoutSize Size(int index) => Box(index).Size;
@@ -126,6 +163,33 @@ public sealed class PdfDrawnPages
 
     /// <summary>How page <paramref name="index"/> is shown, from its dictionary and what that names.</summary>
     private PdfPageBox Box(int index) => PdfPageBox.Of(Objects, index);
+
+    /// <summary>
+    /// The characters from <paramref name="start"/> to <paramref name="end"/> as one number — the same however the version holds them, in
+    /// one string or in a rope's leaves.
+    /// </summary>
+    private int Hash(int start, int end)
+    {
+        var hash = new HashCode();
+        var pending = -1;
+        foreach (var chunk in Document.Chunks(start, end))
+        {
+            foreach (var character in chunk.Span)
+            {
+                if (pending < 0)
+                {
+                    pending = character;
+                    continue;
+                }
+
+                hash.Add(pending | (character << 16));
+                pending = -1;
+            }
+        }
+
+        if (pending >= 0) hash.Add(pending);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>A picture a page draws that is an object of its document (<see cref="PdfDrawnPages.Pictures"/>).</summary>
