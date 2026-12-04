@@ -1095,6 +1095,19 @@ they are worked out on the panel it lays out, and are tested against R's publish
 drawn; the builder works out what depends on the room it was given, or on something only a type engine knows. So a
 molecule's atom positions are a stage's answer and a plot's bins are the builder's.
 
+### PDF
+
+**A PDF is held as text, and the text is the only truth.** `PdfAsText` (IO.Documents) writes the file as the `pdf`
+language reads it — what the pages share, then each page's objects behind a line opening it — and holds back the bytes
+the text cannot say, a picture's or a font's, by a key the text names. `PdfParser` reads that into objects and pages;
+`PdfPainted` is the stage that reads each page's content into what it draws (`PdfDrawing`: paths, text, pictures,
+shadings and forms in page space), asking `IPdfResources` only for what the text does not carry — fonts, decoded
+pictures, colours — which IO.Documents serves; and `PdfPagesBuilder` lays each page as a unit of its own, so only the
+pages near the screen are laid. Every page arrangement — split, merge, paper, margins, insert, delete, a picture
+replaced — is a `PdfPageEdits` change of the text, undone as any edit is, and `PdfFromText` writes the text back to a
+file. A page drawn alone (`PdfDrawnPages`, `PdfLaidPage`) is what thumbnails, print and the assistant's pictures of a
+page are made from; the places its words stand for count from where that page starts.
+
 ## The oracles
 
 A construct list says what is supported (`AbcConstructs` and its peers in `Nexaflow.Tests.Fixtures`), and a corpus says

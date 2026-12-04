@@ -742,6 +742,7 @@ public class PdfViewModelAiTests
 
     [TestMethod]
     [CoversNode("pdf-ai-act-view-page")]
+    [CoversNode("pdf-page-navigation")]
     public async Task ViewPage_MovesTheReader_AndRefusesAPageTheDocumentLacks()
     {
         var vm = LoadedVm();

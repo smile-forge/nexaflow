@@ -82,6 +82,7 @@ public class PdfPageSheetsTests
     }
 
     [TestMethod]
+    [CoversNode("pdf-page-transform")]
     public void PartsPutBackTogether_AreThePageAgain()
     {
         var split = Split(Pair);

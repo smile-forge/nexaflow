@@ -148,6 +148,7 @@ public class PdfPageReadingTests
 
     [TestMethod]
     [CoversNode("pdf-document-ast")]
+    [CoversNode("pdf-text-selection")]
     public async Task AWord_IsSelectableWhereItsGlyphsAre()
     {
         var page = await ReadAsync("BT /F 24 Tf 20 100 Td (peregrine) Tj ET",

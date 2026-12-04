@@ -17,6 +17,7 @@ namespace Nexaflow.Tests.IO.Documents.Pdf;
 /// </summary>
 [TestClass]
 [CoversNode("pdf-document-ast")]
+[CoversNode("pdf-document-assembly")]
 public class PdfFromTextTests
 {
     [TestMethod]
