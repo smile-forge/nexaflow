@@ -8,7 +8,8 @@ namespace Nexaflow.Markdown.Pdf.Editing;
 /// The logical structure of a tagged document (14.7). Each structure element keeps the content on the pages kept — what its marked
 /// content is, the annotations it holds — and goes when none of what it had is left; where the pages were put in another order its
 /// elements follow their pages. The parent tree lets go of the pages and annotations that went and of the elements that went with
-/// them, and the tree of IDs of those elements.
+/// them, and the tree of IDs of those elements. The structure of a document whose pages are inserted joins this one's
+/// (<see cref="PdfStructureJoin"/>).
 /// <para>
 /// <strong>Content carried onto pages written anew is named where it is now drawn from.</strong> Each place a page's content is drawn
 /// from — each part of it made a page, the one form every placement of it on a sheet draws — names its marked content with a key of
@@ -25,21 +26,21 @@ internal sealed class PdfStructureCarrier : IPdfCarrier
     /// <inheritdoc/>
     public void Carry(PdfCarrying carrying)
     {
-        if (PdfValues.Reference(PdfValues.Entry(carrying.Catalog, "StructTreeRoot")) is not { } treeRoot
-            || carrying.Body(treeRoot) is not { Kind: PdfKinds.Dictionary } tree)
+        if (PdfValues.Reference(PdfValues.Entry(carrying.Catalog, "StructTreeRoot")) is { } treeRoot
+            && carrying.Body(treeRoot) is { Kind: PdfKinds.Dictionary } tree)
         {
-            return;
+            var holders = new PdfContentHolders(carrying, tree);
+            var removed = new HashSet<long>();
+            var (kids, changed, _) = Kids(carrying, holders, tree, null, 0, removed, []);
+            if (changed) carrying.Rewrite(treeRoot, "K", Written(kids));
+
+            foreach (var element in removed) carrying.Edit.Remove(element);
+
+            ParentTree(carrying, holders, treeRoot, tree, removed);
+            IdTree(carrying, treeRoot, tree, removed);
         }
 
-        var holders = new PdfContentHolders(carrying, tree);
-        var removed = new HashSet<long>();
-        var (kids, changed, _) = Kids(carrying, holders, tree, null, 0, removed, []);
-        if (changed) carrying.Rewrite(treeRoot, "K", Written(kids));
-
-        foreach (var element in removed) carrying.Edit.Remove(element);
-
-        ParentTree(carrying, holders, treeRoot, tree, removed);
-        IdTree(carrying, treeRoot, tree, removed);
+        PdfStructureJoin.Join(carrying);
     }
 
     /// <summary>One thing an element holds, as it is to be written, and the earliest page its content now stands on.</summary>

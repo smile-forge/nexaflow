@@ -252,4 +252,16 @@ public static class PdfValues
             ? negative ? -number : number
             : null;
     }
+
+    /// <summary>What a text string (7.9.2.2) says, or null for a value that is no string.</summary>
+    public static string? Text(ContentNode? value) => value?.Kind is PdfKinds.String or PdfKinds.Hex ? TextOf(Bytes(value)) : null;
+
+    /// <summary>What the bytes of a text string say: UTF-16 or UTF-8 where they open with the mark of one, otherwise a character a byte.</summary>
+    public static string TextOf(byte[] bytes)
+    {
+        if (bytes is [0xFE, 0xFF, ..]) return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
+        if (bytes is [0xEF, 0xBB, 0xBF, ..]) return Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
+
+        return Encoding.Latin1.GetString(bytes);
+    }
 }

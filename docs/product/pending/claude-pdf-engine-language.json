@@ -255,14 +255,47 @@
           "method": "Deleted"
         }
       ]
+    },
+    "pdf-page-insert-pdf": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/Editing/PdfDocumentSession.cs",
+          "class": "PdfDocumentSession",
+          "method": "InsertPdfsAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Pdf/Editing/PdfPageEdits.cs",
+          "class": "PdfPageEdits",
+          "method": "Inserted"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Pdf/Editing/PdfStructureJoin.cs",
+          "class": "PdfStructureJoin"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Documents/Pdf/PdfAsText.cs",
+          "class": "PdfAsText",
+          "method": "Read"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Pdf/PdfInsertTests.cs",
+          "class": "PdfInsertTests"
+        }
+      ]
     }
   },
   "is_empty": false,
-  "changed_sets": 8,
+  "changed_sets": 9,
   "touched_nodes": [
     "pdf-image-filters",
     "pdf-page-delete",
     "pdf-page-edits",
+    "pdf-page-insert-pdf",
     "pdf-page-margins",
     "pdf-page-merge",
     "pdf-page-reorder",

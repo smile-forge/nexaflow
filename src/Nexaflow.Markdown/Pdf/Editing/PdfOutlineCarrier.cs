@@ -8,6 +8,11 @@ namespace Nexaflow.Markdown.Pdf.Editing;
 /// heading going nowhere; where the pages were put in another order its items follow their pages; and every item kept keeps its
 /// title, colour, style, element and open or closed state, its links to the items around it and its count worked out again. Items
 /// stay the objects they were, so only what changes of them is written — and an outline nothing happens to is not written at all.
+/// <para>
+/// The outline of a document whose pages are inserted joins this one: its top items placed among this one's by the pages they go
+/// to, each of its items going to its page directly, since the names its own document gave its pages are given apart from this
+/// one's. A document with no outline of its own is given one where what is inserted brings one.
+/// </para>
 /// </summary>
 internal sealed class PdfOutlineCarrier : IPdfCarrier
 {
@@ -20,14 +25,17 @@ internal sealed class PdfOutlineCarrier : IPdfCarrier
     /// <inheritdoc/>
     public void Carry(PdfCarrying carrying)
     {
-        if (carrying.Root is not { } root || PdfValues.Entry(carrying.Catalog, "Outlines") is not { } written) return;
-        if (PdfValues.Reference(written) is not { } outlines || carrying.Lookup.Resolved(written) is not { Kind: PdfKinds.Dictionary } dictionary) return;
+        if (carrying.Root is not { } root) return;
 
+        var written = PdfValues.Entry(carrying.Catalog, "Outlines");
+        var outlines = PdfValues.Reference(written);
         var visited = new HashSet<long>();
-        var read = Read(carrying, dictionary, 0, visited);
+        var read = carrying.Lookup.Resolved(written) is { Kind: PdfKinds.Dictionary } dictionary ? Read(carrying.Lookup, dictionary, 0, visited) : [];
         var kept = Kept(carrying, read);
         Retarget(carrying, kept);
-        if (Same(read, kept)) return;
+
+        var joined = carrying.Inserted.SelectMany(source => Joined(carrying, source)).ToList();
+        if (joined.Count == 0 && Same(read, kept)) return;
 
         var staying = new HashSet<long>();
         Gather(kept, staying);
@@ -35,40 +43,57 @@ internal sealed class PdfOutlineCarrier : IPdfCarrier
             if (!staying.Contains(number))
                 carrying.Edit.Remove(number);
 
-        if (kept.Count == 0)
+        var items = PdfByPage.Interleaved(kept, joined, static item => item.Page);
+        if (items.Count == 0)
         {
             carrying.Edit.Set(root, "Outlines", null);
-            carrying.Edit.Remove(outlines);
+            if (outlines is { } gone) carrying.Edit.Remove(gone);
             return;
         }
 
-        Link(carrying, kept, outlines);
-        carrying.Edit.Set(outlines, "First", PdfWritten.Reference(kept[0].Number));
-        carrying.Edit.Set(outlines, "Last", PdfWritten.Reference(kept[^1].Number));
-        carrying.Edit.Set(outlines, "Count", Visible(kept).ToString(CultureInfo.InvariantCulture));
+        var top = new (string Key, string Value)[]
+        {
+            ("First", PdfWritten.Reference(items[0].Number)),
+            ("Last", PdfWritten.Reference(items[^1].Number)),
+            ("Count", Visible(items).ToString(CultureInfo.InvariantCulture)),
+        };
+
+        long parent;
+        if (outlines is { } existing && carrying.Body(existing) is { Kind: PdfKinds.Dictionary })
+        {
+            parent = existing;
+            foreach (var (key, value) in top) carrying.Edit.Set(parent, key, value);
+        }
+        else
+        {
+            parent = carrying.Edit.Add(PdfWritten.Dictionary([("Type", "/Outlines"), .. top]));
+            carrying.Edit.Set(root, "Outlines", PdfWritten.Reference(parent));
+        }
+
+        Link(carrying, items, parent);
     }
 
-    /// <summary>The items under <paramref name="parent"/>, each read once, with the page each goes to.</summary>
-    private static List<Item> Read(PdfCarrying carrying, ContentNode parent, int depth, HashSet<long> visited)
+    /// <summary>The items under <paramref name="parent"/>, each read once, with the page each goes to, as <paramref name="lookup"/> reads its document.</summary>
+    private static List<Item> Read(PdfLookup lookup, ContentNode parent, int depth, HashSet<long> visited)
     {
         var items = new List<Item>();
         if (depth > Deepest) return items;
 
         var next = PdfValues.Entry(parent, "First");
         while (PdfValues.Reference(next) is { } number && visited.Count < Most && visited.Add(number)
-               && carrying.Lookup.Resolved(next) is { Kind: PdfKinds.Dictionary } dictionary)
+               && lookup.Resolved(next) is { Kind: PdfKinds.Dictionary } dictionary)
         {
             var destination = PdfValues.Entry(dictionary, "Dest");
             var goes = destination ?? PdfValues.Entry(dictionary, "A");
-            var target = destination is not null ? carrying.Lookup.Page(destination) : carrying.Lookup.ActionPage(goes);
+            var target = destination is not null ? lookup.Page(destination) : lookup.ActionPage(goes);
 
             var item = new Item(number, target)
             {
                 Goes = goes,
                 Key = destination is not null ? "Dest" : "A",
-                Open = PdfValues.Number(carrying.Lookup.Resolved(PdfValues.Entry(dictionary, "Count"))) > 0,
+                Open = PdfValues.Number(lookup.Resolved(PdfValues.Entry(dictionary, "Count"))) > 0,
             };
-            item.Read.AddRange(Read(carrying, dictionary, depth + 1, visited));
+            item.Read.AddRange(Read(lookup, dictionary, depth + 1, visited));
             items.Add(item);
 
             next = PdfValues.Entry(dictionary, "Next");
@@ -97,6 +122,33 @@ internal sealed class PdfOutlineCarrier : IPdfCarrier
         }
 
         return carrying.PreservesOrder ? kept : PdfByPage.Ordered(kept, static item => item.Page);
+    }
+
+    /// <summary>
+    /// The top items of inserted <paramref name="source"/>'s outline, every item going to its page directly and placed by where that page
+    /// now stands; the dictionary its own document held them in let go of.
+    /// </summary>
+    private static List<Item> Joined(PdfCarrying carrying, PdfInsertedDocument source)
+    {
+        var written = PdfValues.Entry(source.Catalog, "Outlines");
+        if (source.Lookup.Resolved(written) is not { Kind: PdfKinds.Dictionary } dictionary) return [];
+
+        var items = Read(source.Lookup, dictionary, 0, []);
+        Settle(carrying, source, items);
+        carrying.LetGo(source, written);
+        return items;
+    }
+
+    /// <summary>Each of inserted <paramref name="source"/>'s <paramref name="items"/>, and those under it, kept, going to its page directly, and given the earliest page it and they go to.</summary>
+    private static void Settle(PdfCarrying carrying, PdfInsertedDocument source, List<Item> items)
+    {
+        foreach (var item in items)
+        {
+            Settle(carrying, source, item.Read);
+            item.Kept.AddRange(item.Read);
+            carrying.Explicitly(source, item.Number, item.Key);
+            item.Page = PdfByPage.Earliest(carrying.Now(item.Target), item.Kept.Aggregate((int?)null, static (earliest, child) => PdfByPage.Earliest(earliest, child.Page)));
+        }
     }
 
     /// <summary>The destination <paramref name="goes"/> — an item's own, or its action's — brings into view.</summary>

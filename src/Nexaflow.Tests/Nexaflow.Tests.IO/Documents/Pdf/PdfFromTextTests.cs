@@ -105,6 +105,34 @@ public class PdfFromTextTests
             Assert.AreEqual(Words(document, page), Words(again, page), $"page {page} says what it said");
     }
 
+    [TestMethod]
+    public void PagesOfAnotherFileInsertedInTheText_AreTheFilesPages_ItsPicturesHandedBackAsItPackedThem()
+    {
+        using var document = Opened("text.pdf");
+        var text = ContentDocument.Of(PdfAsText.Read(document, default).Text);
+
+        string guest;
+        List<byte[]> pictures;
+        using (var other = Opened("image-only.pdf"))
+        {
+            guest = PdfAsText.Read(other, PdfHeldStreams.Of(document), default).Text;
+            pictures = [.. other.GetPage(1).GetImages().Select(static image => image.RawMemory.ToArray())];
+        }
+
+        var inserted = text.Apply(PdfPageEdits.Inserted(text, 1, [guest])!);
+        using var written = Again(document, inserted.ToString());
+
+        Assert.AreEqual(document.NumberOfPages + 1, written.NumberOfPages);
+        Assert.AreEqual(Words(document, 1), Words(written, 1));
+        for (var page = 2; page <= document.NumberOfPages; page++)
+            Assert.AreEqual(Words(document, page), Words(written, page + 1), $"page {page} stands one on");
+
+        var placed = written.GetPage(2).GetImages().Select(static image => image.RawMemory.ToArray()).ToList();
+        Assert.IsTrue(pictures.Count > 0, "the sample has a picture");
+        Assert.AreEqual(pictures.Count, placed.Count);
+        for (var at = 0; at < pictures.Count; at++) CollectionAssert.AreEqual(pictures[at], placed[at], "its bytes, as the other file packed them, once it is closed");
+    }
+
     /// <summary>Page <paramref name="number"/> saying <paramref name="says"/>: its dictionary numbered <paramref name="object"/>, its content the next.</summary>
     private static string Page(int number, int @object, string says)
     {

@@ -15,6 +15,10 @@ namespace Nexaflow.Markdown.Pdf.Editing;
 /// further place shows a copy of its own — never of a form's widget, since a field keeps its widgets. Every annotation stays the object
 /// it is where it is first placed, so whatever else names it — a field, a structure element, another annotation — names the same one.
 /// </para>
+/// <para>
+/// An annotation of a page inserted from another document that goes to a page of that document by a name only it knows goes to the
+/// page directly, since its names are given apart from this one's.
+/// </para>
 /// </summary>
 internal sealed class PdfAnnotationCarrier : IPdfCarrier
 {
@@ -63,6 +67,10 @@ internal sealed class PdfAnnotationCarrier : IPdfCarrier
             if (annotations.Count > 0) made.Entries["Annots"] = PdfWritten.Array(annotations);
         }
 
+        foreach (var made in carrying.Pages)
+            if (made.Source is { } source)
+                Explicitly(carrying, source, made.Number);
+
         foreach (var annotation in carrying.AnnotationsGone) carrying.Edit.Remove(annotation);
     }
 
@@ -80,6 +88,37 @@ internal sealed class PdfAnnotationCarrier : IPdfCarrier
             if (PdfValues.Reference(item) is not { } annotation || carrying.PageOf(annotation) != page) continue;
             foreach (var (key, value) in Sets(carrying, annotation, null, null)) carrying.Edit.Set(annotation, key, value);
         }
+    }
+
+    /// <summary>
+    /// The annotations of page object <paramref name="page"/> of inserted <paramref name="source"/> going to their pages directly, where they
+    /// name them by a name only that document knows.
+    /// </summary>
+    private static void Explicitly(PdfCarrying carrying, PdfInsertedDocument source, long page)
+    {
+        var listed = source.Lookup.Items(source.Lookup.Entry(source.Body(page), "Annots"));
+        var written = new List<string>(listed.Count);
+        var changed = false;
+
+        foreach (var item in listed)
+        {
+            if (PdfValues.Reference(item) is { } annotation)
+            {
+                carrying.Explicitly(source, annotation, "Dest");
+                carrying.Explicitly(source, annotation, "A");
+                written.Add(item.Print());
+                continue;
+            }
+
+            var sets = new Dictionary<string, string?>(StringComparer.Ordinal);
+            if (carrying.Explicitly(source, PdfValues.Entry(item, "Dest")) is { } destination) sets["Dest"] = destination;
+            if (carrying.Explicitly(source, PdfValues.Entry(item, "A")) is { } action) sets["A"] = action;
+
+            changed |= sets.Count > 0;
+            written.Add(sets.Count > 0 && item.Kind == PdfKinds.Dictionary ? PdfDictionaryText.With(item, sets) : item.Print());
+        }
+
+        if (changed) carrying.Rewrite(page, "Annots", PdfWritten.Array(written));
     }
 
     /// <summary>

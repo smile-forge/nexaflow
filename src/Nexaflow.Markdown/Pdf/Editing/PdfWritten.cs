@@ -39,6 +39,30 @@ internal static class PdfWritten
         return text.ToString();
     }
 
+    /// <summary>A text string (7.9.2.2): literal where every character is one byte, UTF-16 with its mark, in hex, otherwise.</summary>
+    public static string Text(string text)
+    {
+        if (text.All(static character => character <= 'ÿ'))
+        {
+            var literal = new StringBuilder("(");
+            foreach (var character in text)
+                literal.Append(character switch { '(' => "\\(", ')' => "\\)", '\\' => "\\\\", '\r' => "\\r", '\n' => "\\n", _ => character.ToString() });
+            return literal.Append(')').ToString();
+        }
+
+        return "<FEFF" + Convert.ToHexString(Encoding.BigEndianUnicode.GetBytes(text)) + ">";
+    }
+
+    /// <summary><paramref name="name"/> made apart from every name in <paramref name="taken"/> — itself where it is not one, else with <c>_2</c>, <c>_3</c> and on — and taken.</summary>
+    public static string Apart(string name, ISet<string> taken)
+    {
+        if (taken.Add(name)) return name;
+
+        for (var suffix = 2; ; suffix++)
+            if (taken.Add(name + "_" + suffix.ToString(CultureInfo.InvariantCulture)))
+                return name + "_" + suffix.ToString(CultureInfo.InvariantCulture);
+    }
+
     /// <summary><c>[a b c]</c>.</summary>
     public static string Array(IEnumerable<string> items) => "[" + string.Join(' ', items) + "]";
 

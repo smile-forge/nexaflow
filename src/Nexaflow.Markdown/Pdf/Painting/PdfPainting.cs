@@ -779,7 +779,7 @@ internal sealed partial class PdfPainting
             : properties;
 
         var hides = PdfValues.Name(tag) == "OC" && !Shows(named);
-        var actual = PdfValues.Entry(_reach.Resolved(named), "ActualText") is { } said ? TextOf(PdfValues.Bytes(_reach.Resolved(said))) : null;
+        var actual = PdfValues.Entry(_reach.Resolved(named), "ActualText") is { } said ? PdfValues.TextOf(PdfValues.Bytes(_reach.Resolved(said))) : null;
 
         _marked.Push(new Marked(hides, _actualText, _actualPending, _mcid));
 
@@ -818,15 +818,6 @@ internal sealed partial class PdfPainting
 
     /// <summary>Whether content in the optional content group or membership <paramref name="membership"/> shows — and content in none does.</summary>
     private bool Shows(ContentNode? membership) => membership is null || _log.Optional.Shows(membership, _reach);
-
-    /// <summary>A text string (7.9.2.2): UTF-16 or UTF-8 where it opens with their marks, otherwise a byte a character.</summary>
-    internal static string TextOf(byte[] bytes)
-    {
-        if (bytes is [0xFE, 0xFF, ..]) return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
-        if (bytes is [0xEF, 0xBB, 0xBF, ..]) return Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
-
-        return Encoding.Latin1.GetString(bytes);
-    }
 
     // ── Reading operands ────────────────────────────────────────────────────
 

@@ -5,7 +5,8 @@ namespace Nexaflow.Markdown.Pdf.Editing;
 
 /// <summary>
 /// Article threads (12.4.3). Each thread keeps the beads on the pages kept, closed again into a ring in the order they ran; a thread
-/// left with no bead goes with its pages.
+/// left with no bead goes with its pages. The threads of a document whose pages are inserted follow this one's, their beads on the
+/// pages they were on.
 /// </summary>
 internal sealed class PdfThreadCarrier : IPdfCarrier
 {
@@ -52,8 +53,16 @@ internal sealed class PdfThreadCarrier : IPdfCarrier
             }
         }
 
-        if (threads.Count != listed.Count)
-            carrying.Rewrite(root, "Threads", threads.Count == 0 ? null : PdfWritten.Array(threads.Select(static thread => thread.Print())));
+        var joined = new List<ContentNode>();
+        foreach (var source in carrying.Inserted)
+        {
+            var theirs = PdfValues.Entry(source.Catalog, "Threads");
+            joined.AddRange(source.Lookup.Items(theirs));
+            carrying.LetGo(source, theirs);
+        }
+
+        if (threads.Count != listed.Count || joined.Count > 0)
+            carrying.Rewrite(root, "Threads", threads.Count + joined.Count == 0 ? null : PdfWritten.Array(threads.Concat(joined).Select(static thread => thread.Print())));
 
         foreach (var (at, beads) in on) carrying.Pages[at].Entries["B"] = PdfWritten.Array(beads.Select(PdfWritten.Reference));
     }

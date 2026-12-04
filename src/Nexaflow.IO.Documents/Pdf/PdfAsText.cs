@@ -49,10 +49,20 @@ public static class PdfAsText
     private static readonly string[] Shown = ["MediaBox", "CropBox", "Rotate"];
 
     /// <summary><paramref name="document"/> written out as text — see <see cref="PdfAsText"/>.</summary>
-    public static PdfTextDocument Read(PdfDocument document, CancellationToken ct)
+    public static PdfTextDocument Read(PdfDocument document, CancellationToken ct) => Text(document, null, ct);
+
+    /// <summary>
+    /// <paramref name="document"/> written out as text to be joined into another's (<c>PdfPageEdits.Inserted</c>): every stream of it
+    /// written without its data held by <paramref name="heldBy"/>, the streams of the document it joins, as one added there (<c>/Held</c>
+    /// and a number). Its bytes are copied, so the text says the same once <paramref name="document"/> is closed. See <see cref="PdfAsText"/>.
+    /// </summary>
+    public static PdfTextDocument Read(PdfDocument document, PdfHeldStreams heldBy, CancellationToken ct) => Text(document, heldBy, ct);
+
+    /// <summary><paramref name="document"/> written out as text, its streams held by <paramref name="heldBy"/> where it is given, else by the document.</summary>
+    private static PdfTextDocument Text(PdfDocument document, PdfHeldStreams? heldBy, CancellationToken ct)
     {
         var scanner = document.Structure.TokenScanner;
-        var writing = new Writing(scanner, ct);
+        var writing = new Writing(scanner, heldBy, ct);
 
         var pages = writing.Pages(document.Structure.Catalog.CatalogDictionary);
 
@@ -98,8 +108,11 @@ public static class PdfAsText
     /// <summary>One page as the page tree holds it: its object, with what it inherits said on it.</summary>
     private sealed record PageObject(IndirectReference Reference, DictionaryToken Dictionary);
 
-    /// <summary>One writing of one document: the objects found to write, and how each is written.</summary>
-    private sealed class Writing(IPdfTokenScanner scanner, CancellationToken ct)
+    /// <summary>
+    /// One writing of one document: the objects found to write, and how each is written — a stream written without its data held by
+    /// <paramref name="heldBy"/> where it is given.
+    /// </summary>
+    private sealed class Writing(IPdfTokenScanner scanner, PdfHeldStreams? heldBy, CancellationToken ct)
     {
         /// <summary>Every object written in the shared section, by number, with whether a stream of it is drawn from.</summary>
         private readonly SortedDictionary<long, (IndirectReference Reference, bool Drawn)> _shared = [];
@@ -291,8 +304,15 @@ public static class PdfAsText
                 else
                 {
                     var said = stream.StreamDictionary.Data.ToDictionary(pair => NameToken.Create(pair.Key), pair => pair.Value);
-                    said[NameToken.Create(HeldKey)] = BooleanToken.True;
-                    Held.Add(Key(at));
+                    if (heldBy is not null)
+                    {
+                        said[NameToken.Create(HeldKey)] = new NumericToken(heldBy.Add(stream.Data.ToArray()));
+                    }
+                    else
+                    {
+                        said[NameToken.Create(HeldKey)] = BooleanToken.True;
+                        Held.Add(Key(at));
+                    }
 
                     PdfSyntax.Write(new DictionaryToken(said), text);
                 }

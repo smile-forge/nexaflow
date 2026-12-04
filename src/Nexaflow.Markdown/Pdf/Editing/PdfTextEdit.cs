@@ -29,6 +29,8 @@ internal sealed class PdfTextEdit
     private readonly HashSet<long> _shared = [];
     private readonly List<(long Copy, long Of, IReadOnlyDictionary<string, string?> Sets)> _copies = [];
     private HashSet<long> _lifted = [];
+
+    private readonly List<PdfInsertedDocument> _inserted = [];
     private IReadOnlyList<PdfPageText>? _pages;
     private long _next;
 
@@ -95,6 +97,22 @@ internal sealed class PdfTextEdit
         return copy;
     }
 
+    /// <summary>
+    /// Another PDF's text — <paramref name="text"/>, as <see cref="PdfParser"/> reads one — joined into this one: numbered past every
+    /// object this edit has numbered, what its pages share written among what this document's pages share once the change is said, and
+    /// its pages where <see cref="Arrange"/> puts them (<see cref="PageText"/>). What is set of its objects is written in them.
+    /// </summary>
+    public PdfInsertedDocument Insert(string text)
+    {
+        var inserted = new PdfInsertedDocument(text, _next - 1);
+        _next = Math.Max(_next, inserted.Highest + 1);
+        _inserted.Add(inserted);
+        return inserted;
+    }
+
+    /// <summary>Page <paramref name="index"/> of <paramref name="inserted"/> as this edit leaves it: its objects, the page's first.</summary>
+    public string PageText(PdfInsertedDocument inserted, int index) => Joined(inserted.PageObjects[index]);
+
     /// <summary>A number no object of the text has, for an object this edit writes into a page of its own (<see cref="PdfPageText.Written"/>).</summary>
     public long Number() => _next++;
 
@@ -107,7 +125,9 @@ internal sealed class PdfTextEdit
     {
         _lifted = [.. _shared.Where(number => !_removed.Contains(number) && Objects.Start(number) is { } start && start >= Objects.SharedEnd)];
 
-        var added = new List<ContentDocument>(_added);
+        var added = new List<ContentDocument>(_inserted.Count + _added.Count);
+        foreach (var inserted in _inserted) added.Add(ContentDocument.Of(Joined(inserted.Shared)));
+        added.AddRange(_added);
         foreach (var (copy, of, sets) in _copies) added.AddRange(Copied(copy, of, sets));
         foreach (var number in _lifted.Order()) added.AddRange(Lifted(number));
 
@@ -196,6 +216,31 @@ internal sealed class PdfTextEdit
         var head = Document.Slice(start, from - start);
         var generation = head.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).ElementAtOrDefault(1) ?? "0";
         return number.ToString(CultureInfo.InvariantCulture) + " " + generation + " obj\n";
+    }
+
+    /// <summary>Objects of a document joined into this one, as this edit leaves them, each and the line it ends — those taken out left out.</summary>
+    private string Joined(IEnumerable<ContentNode> objects)
+    {
+        var text = new StringBuilder();
+        foreach (var written in objects)
+        {
+            if (PdfInsertedDocument.Number(written) is not { } number || _removed.Contains(number)) continue;
+
+            var printed = written.Print();
+            if (written.Part(Roles.Body) is not { } body || Said(number, body) is not { } said)
+            {
+                text.Append(printed);
+            }
+            else
+            {
+                var from = body.Offset ?? 0;
+                text.Append(printed, 0, from).Append(said).Append(printed, from + body.Width, printed.Length - from - body.Width);
+            }
+
+            text.Append('\n');
+        }
+
+        return text.ToString();
     }
 
     /// <summary>Object <paramref name="number"/>, written in a page's stretch, written again among what the pages share.</summary>

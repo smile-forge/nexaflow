@@ -46,6 +46,12 @@ internal sealed class PdfNewPage(int at, long number, int? index, PdfImposition?
     /// <summary>For a page written anew, the objects written after it in its own stretch.</summary>
     public string Objects { get; set; } = string.Empty;
 
+    /// <summary>For a page of a document inserted, that document; null otherwise.</summary>
+    public PdfInsertedDocument? Source { get; init; }
+
+    /// <summary>For a page of a document inserted, which of its pages it is, counted from nought.</summary>
+    public int SourceIndex { get; init; }
+
     /// <summary>For a sheet placing forms, the form each drawing it places is drawn from.</summary>
     public Dictionary<PdfImposedDrawing, long> Forms { get; } = [];
 }
@@ -61,10 +67,14 @@ internal sealed class PdfCarrying
     private readonly Dictionary<long, LayoutMatrix> _shown = [];
     private readonly Lazy<Annotations> _annotations;
 
-    /// <exception cref="ArgumentException">A page is made of neither a page the document has nor a sheet.</exception>
-    public PdfCarrying(PdfTextEdit edit, IReadOnlyList<PdfPageMade> made, IPdfResources? resources = null)
+    /// <exception cref="ArgumentException">
+    /// A page is made of neither a page the document has, a page of a document inserted, nor a sheet; or pages are inserted other than
+    /// among every page the document has, each kept as it is and in its order.
+    /// </exception>
+    public PdfCarrying(PdfTextEdit edit, IReadOnlyList<PdfPageMade> made, IReadOnlyList<PdfInsertedDocument> inserted, IPdfResources? resources = null)
     {
         Edit = edit;
+        Inserted = inserted;
         Lookup = new PdfLookup(edit.Objects);
         Made = made;
         Resources = resources;
@@ -83,33 +93,46 @@ internal sealed class PdfCarrying
             switch (made[at])
             {
                 case PdfPageMade.Kept { Index: var index } when index >= 0 && index < before.Length && before[index] is { } page:
-                    pages.Add(new PdfNewPage(at, page, index, null, OldFromUser(page)));
-                    Home(page, new PdfPageHome(at, page, Whole(page), LayoutMatrix.Identity, Kept: true));
-                    inOrder &= index > last;
-                    last = index;
-                    break;
+                pages.Add(new PdfNewPage(at, page, index, null, OldFromUser(page)));
+                Home(page, new PdfPageHome(at, page, Whole(page), LayoutMatrix.Identity, Kept: true));
+                inOrder &= index > last;
+                last = index;
+                break;
 
                 case PdfPageMade.Kept kept:
-                    throw new ArgumentException($"The document has no page {kept.Index} to keep.", nameof(made));
+                throw new ArgumentException($"The document has no page {kept.Index} to keep.", nameof(made));
+
+                case PdfPageMade.Inserted { Document: var document, Index: var index } when document >= 0 && document < inserted.Count && index >= 0 && index < inserted[document].Pages.Count:
+                var source = inserted[document];
+                var own = source.Pages[index];
+                var box = PdfPageBox.Of(source.Body(own), new PdfReach(new Dictionary<long, ContentNode>(), source.Objects));
+                _shown[own] = PdfImposition.Rounded(box.FromUser);
+                pages.Add(new PdfNewPage(at, own, null, null, _shown[own]) { Source = source, SourceIndex = index });
+                Home(own, new PdfPageHome(at, own, new LayoutRect(box.Size), LayoutMatrix.Identity, Kept: true));
+                break;
 
                 case PdfPageMade.Sheet { Imposition: var sheet }:
-                    var number = edit.Number();
-                    pages.Add(new PdfNewPage(at, number, null, sheet, PdfImpositions.FromUser(sheet)));
-                    foreach (var origin in sheet.Pieces.SelectMany(static piece => piece.Origins))
-                    {
-                        if (origin.Page < 0 || origin.Page >= before.Length || before[origin.Page] is not { } from) continue;
+                var number = edit.Number();
+                pages.Add(new PdfNewPage(at, number, null, sheet, PdfImpositions.FromUser(sheet)));
+                foreach (var origin in sheet.Pieces.SelectMany(static piece => piece.Origins))
+                {
+                    if (origin.Page < 0 || origin.Page >= before.Length || before[origin.Page] is not { } from) continue;
 
-                        Home(from, new PdfPageHome(at, number, origin.Area, origin.ToSheet, Kept: false));
-                        inOrder &= origin.Page >= last;
-                        last = Math.Max(last, origin.Page);
-                    }
+                    Home(from, new PdfPageHome(at, number, origin.Area, origin.ToSheet, Kept: false));
+                    inOrder &= origin.Page >= last;
+                    last = Math.Max(last, origin.Page);
+                }
 
-                    break;
+                break;
 
                 default:
-                    throw new ArgumentException($"A page is made of a page the document has, or of a sheet; {made[at]} is neither.", nameof(made));
+                throw new ArgumentException($"A page is made of a page the document has, a page of a document inserted, or a sheet; {made[at]} is none of them.", nameof(made));
             }
         }
+
+        var keptInOrder = pages.Where(static page => page.Index is not null).Select(static page => page.Index!.Value).SequenceEqual(Enumerable.Range(0, before.Length));
+        if (inserted.Count > 0 && (!keptInOrder || pages.Any(static page => page.Sheet is not null)))
+            throw new ArgumentException("Pages are inserted among every page the document has, each kept as it is and in its order.", nameof(made));
 
         Pages = pages;
         PreservesOrder = inOrder;
@@ -126,6 +149,9 @@ internal sealed class PdfCarrying
 
     /// <summary>What each page is to be, in order.</summary>
     public IReadOnlyList<PdfPageMade> Made { get; }
+
+    /// <summary>The documents the edit inserts pages of, numbered past this one, in order.</summary>
+    public IReadOnlyList<PdfInsertedDocument> Inserted { get; }
 
     /// <summary>The pages made, in order.</summary>
     public IReadOnlyList<PdfNewPage> Pages { get; }
@@ -163,8 +189,12 @@ internal sealed class PdfCarrying
     /// <summary>Whether object <paramref name="page"/> is a page of the document whose content now stands on pages written anew, and on no page kept as it is.</summary>
     public bool Carried(long? page) => Homes(page) is { Count: > 0 } homes && !homes.Any(static home => home.Kept);
 
-    /// <summary>The dictionary of object <paramref name="number"/>, or null.</summary>
-    public ContentNode? Body(long? number) => number is { } said ? Edit.Objects.Object(said)?.Part(Roles.Body) : null;
+    /// <summary>The dictionary of object <paramref name="number"/> — of this document, or of one inserted — or null.</summary>
+    public ContentNode? Body(long? number) =>
+        number is { } said ? Edit.Objects.Object(said)?.Part(Roles.Body) ?? SourceOf(said)?.Body(said) : null;
+
+    /// <summary>The document inserted object <paramref name="number"/> is one of, or null for one of this document's.</summary>
+    public PdfInsertedDocument? SourceOf(long number) => Inserted.FirstOrDefault(source => source.Holds(number));
 
     /// <summary>How page object <paramref name="page"/> was shown: from its user space to it as shown.</summary>
     public LayoutMatrix OldFromUser(long page)
@@ -338,7 +368,50 @@ internal sealed class PdfCarrying
         return HomeOf(page, PdfSheetGeometry.Point(array, PdfImpositions.Crop(Lookup, page), Lookup))?.At;
     }
 
+    /// <summary>
+    /// The text a destination or go-to action of document <paramref name="source"/>, inserted, is written as where it names its page by a
+    /// name only that document knows — going to the page directly, its names being given apart from this one's; null where it reads as it
+    /// did, or is held in an object of its own, which is written again in its place.
+    /// </summary>
+    public string? Explicitly(PdfInsertedDocument source, ContentNode? written) => Explicitly(source, written, 0);
+
+    private string? Explicitly(PdfInsertedDocument source, ContentNode? written, int depth)
+    {
+        if (written is null || depth > 4) return null;
+
+        if (PdfValues.Reference(written) is { } number)
+        {
+            if (source.Body(number) is { } held && Explicitly(source, held, depth + 1) is { } text) Edit.Replace(number, text);
+            return null;
+        }
+
+        if (written.Kind is PdfKinds.String or PdfKinds.Hex or PdfKinds.Name) return source.Lookup.Explicit(written)?.Print();
+        if (written.Kind != PdfKinds.Dictionary || PdfValues.Name(source.Lookup.Resolved(PdfValues.Entry(written, "S"))) is not (null or "GoTo")) return null;
+
+        return Explicitly(source, PdfValues.Entry(written, "D"), depth + 1) is { } inner
+            ? PdfDictionaryText.With(written, new Dictionary<string, string?> { ["D"] = inner })
+            : null;
+    }
+
+    /// <summary>Points the destination or action object <paramref name="owner"/> of inserted <paramref name="source"/> holds as <paramref name="key"/> at its page directly.</summary>
+    public void Explicitly(PdfInsertedDocument source, long owner, string key)
+    {
+        if (Explicitly(source, PdfValues.Entry(source.Body(owner), key)) is { } value) Edit.Set(owner, key, value);
+    }
+
     // ── Writing ─────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Takes out of the text what held <paramref name="written"/> — a value inserted <paramref name="source"/>'s catalog, or a part of it,
+    /// says, which this document now says in its own way: the object it names, and the nodes under it, where it is a tree.
+    /// </summary>
+    public void LetGo(PdfInsertedDocument source, ContentNode? written)
+    {
+        if (written is null) return;
+
+        foreach (var node in source.Lookup.TreeNodes(written)) Edit.Remove(node);
+        if (PdfValues.Reference(written) is { } number) Edit.Remove(number);
+    }
 
     /// <summary>
     /// Gives <paramref name="key"/> of object <paramref name="owner"/> <paramref name="value"/> — written as the object it names, where
@@ -407,4 +480,20 @@ internal static class PdfByPage
     /// <summary>The earlier of two pages, where null is no page.</summary>
     public static int? Earliest(int? first, int? second) =>
         first is null ? second : second is null ? first : Math.Min(first.Value, second.Value);
+
+    /// <summary>
+    /// <paramref name="kept"/> with <paramref name="joined"/> put among them by page: each, in the order of its page, before the first of
+    /// those already placed that is on a later page — after the last, where none is, or it is on no page.
+    /// </summary>
+    public static List<T> Interleaved<T>(IReadOnlyList<T> kept, IReadOnlyList<T> joined, Func<T, int?> page)
+    {
+        var placed = kept.ToList();
+        foreach (var item in Ordered(joined, page))
+        {
+            var at = page(item) is { } on ? placed.FindIndex(other => page(other) > on) : -1;
+            placed.Insert(at < 0 ? placed.Count : at, item);
+        }
+
+        return placed;
+    }
 }

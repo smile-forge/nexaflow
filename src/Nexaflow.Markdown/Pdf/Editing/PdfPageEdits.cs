@@ -17,6 +17,9 @@ public abstract record PdfPageMade
 
     /// <summary>A page written anew, showing <paramref name="Imposition"/>: parts of the document's pages, placed on a sheet.</summary>
     internal sealed record Sheet(PdfImposition Imposition) : PdfPageMade;
+
+    /// <summary>Page <paramref name="Index"/>, counted from nought, of document <paramref name="Document"/> of those an edit inserts.</summary>
+    internal sealed record Inserted(int Document, int Index) : PdfPageMade;
 }
 
 /// <summary>
@@ -43,7 +46,7 @@ public static class PdfPageEdits
     private static readonly IPdfCarrier[] Carriers =
     [
         new PdfLabelCarrier(), new PdfOutlineCarrier(), new PdfAnnotationCarrier(), new PdfFormCarrier(), new PdfNameCarrier(),
-        new PdfThreadCarrier(), new PdfStructureCarrier(),
+        new PdfThreadCarrier(), new PdfStructureCarrier(), new PdfCatalogCarrier(),
     ];
 
     /// <summary>
@@ -52,23 +55,69 @@ public static class PdfPageEdits
     /// pages draw with, marked content of a page split is named with the part it is drawn in.
     /// </summary>
     /// <exception cref="ArgumentException">A page is kept twice, or one the document does not have.</exception>
-    public static ContentChange? Arranged(ContentDocument document, IReadOnlyList<PdfPageMade> pages, IPdfResources? resources = null)
+    public static ContentChange? Arranged(ContentDocument document, IReadOnlyList<PdfPageMade> pages, IPdfResources? resources = null) =>
+        Arranged(document, pages, [], resources);
+
+    /// <summary>
+    /// <paramref name="document"/> with the pages <paramref name="pages"/> says, among them pages of the documents
+    /// <paramref name="inserted"/> — each one's text — and everything that names them kept true, what those documents bring joined in.
+    /// </summary>
+    private static ContentChange? Arranged(ContentDocument document, IReadOnlyList<PdfPageMade> pages, IReadOnlyList<string> inserted, IPdfResources? resources)
     {
         if (pages.Count == 0) return null;
 
         var edit = new PdfTextEdit(document, PdfObjects.Of(document));
-        var carrying = new PdfCarrying(edit, pages, resources);
+        var sources = inserted.Select(edit.Insert).ToList();
+        var carrying = new PdfCarrying(edit, pages, sources, resources);
         foreach (var page in carrying.Pages)
             if (page.Sheet is not null)
                 PdfImpositions.Write(edit, carrying.Lookup, page);
 
         foreach (var carrier in Carriers) carrier.Carry(carrying);
 
-        edit.Arrange([.. carrying.Pages.Select(static page => page.Index is { } index
-            ? (PdfPageText)new PdfPageText.Kept(index)
-            : new PdfPageText.Written(PdfWritten.Object(page.Number, PdfWritten.Dictionary(page.Entries.Select(static entry => (entry.Key, entry.Value))), null) + page.Objects))]);
+        edit.Arrange([.. carrying.Pages.Select(page => page switch
+        {
+            { Index: { } index } => (PdfPageText)new PdfPageText.Kept(index),
+            { Source: { } source } => new PdfPageText.Written(edit.PageText(source, page.SourceIndex)),
+            _ => new PdfPageText.Written(PdfWritten.Object(page.Number, PdfWritten.Dictionary(page.Entries.Select(static entry => (entry.Key, entry.Value))), null) + page.Objects),
+        })]);
 
         return edit.Change();
+    }
+
+    /// <summary>
+    /// Every page of each of <paramref name="documents"/> — each another PDF's text, as <see cref="PdfParser"/> reads one, a stream of
+    /// it held naming its data as this document holds it — in order, put before page <paramref name="before"/>, or after the last where
+    /// that is the count of pages; and what each brings beyond its pages joined into this one: its outline among this one's by page,
+    /// its named destinations and other names, its form's fields, its threads, its logical structure, its optional content. A name it
+    /// gives that this document gives too is given apart. Null where no page is inserted.
+    /// </summary>
+    /// <exception cref="PdfInsertRefusedException">A document has an XFA form, which cannot follow its pages.</exception>
+    public static ContentChange? Inserted(ContentDocument document, int before, IReadOnlyList<string> documents, IPdfResources? resources = null)
+    {
+        var objects = PdfObjects.Of(document);
+        var theirs = documents.Select(static text => PdfObjects.Of(ContentDocument.Of(text))).ToList();
+        var inserted = theirs.SelectMany(static (other, source) => Enumerable.Range(0, other.PageCount).Select(index => (PdfPageMade)new PdfPageMade.Inserted(source, index))).ToList();
+        if (inserted.Count == 0) return null;
+
+        const string laidOut = "The document has an XFA form, which lays out the whole document itself and cannot follow its pages.";
+        if (HasXfa(objects)) throw new PdfInsertRefusedException(PdfInsertRefusal.XfaForm, null, laidOut);
+        for (var source = 0; source < theirs.Count; source++)
+            if (HasXfa(theirs[source]))
+                throw new PdfInsertRefusedException(PdfInsertRefusal.XfaForm, source, laidOut);
+
+        var count = objects.PageCount;
+        var at = Math.Clamp(before, 0, count);
+        var pages = Enumerable.Range(0, at).Select(static index => (PdfPageMade)new PdfPageMade.Kept(index))
+            .Concat(inserted).Concat(Enumerable.Range(at, count - at).Select(static index => new PdfPageMade.Kept(index))).ToList();
+        return Arranged(document, pages, documents, resources);
+    }
+
+    /// <summary>Whether a document's form is laid out by XFA (12.7.9).</summary>
+    private static bool HasXfa(PdfObjects objects)
+    {
+        var lookup = new PdfLookup(objects);
+        return PdfValues.Entry(lookup.Entry(objects.Catalog(), "AcroForm"), "XFA") is not null;
     }
 
     /// <summary>
@@ -350,7 +399,7 @@ public static class PdfPageEdits
 
             if (made.Count == _objects.PageCount && made.Select(static (page, at) => page is PdfPageMade.Kept { Index: var index } && index == at).All(static same => same)) return null;
 
-            return PdfPageEdits.Arranged(document, made, resources);
+            return PdfPageEdits.Arranged(document, made, [], resources);
         }
 
         /// <summary>The page <paramref name="sheet"/> shows as it is — whose drawing it is, placed as that page places it; null for any other sheet.</summary>
