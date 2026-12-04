@@ -295,6 +295,12 @@ internal sealed class PdfPaintingLog(PdfOptionalShown optional)
     /// <summary>Fonts, by how their resources were written.</summary>
     public Dictionary<string, IPdfFont?> Fonts { get; } = [];
 
+    /// <summary>
+    /// Where each marked content the page's own streams name lies, by its identifier, in page space — gathered only where it is asked
+    /// for, by this being given; null otherwise.
+    /// </summary>
+    public Dictionary<int, LayoutRect>? Marked { get; init; }
+
     /// <summary>Which optional content shows.</summary>
     public PdfOptionalShown Optional { get; } = optional;
 

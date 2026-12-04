@@ -24,7 +24,11 @@ internal sealed class PdfTextEdit
     private readonly Dictionary<long, Dictionary<string, string?>> _entries = [];
     private readonly Dictionary<long, string> _bodies = [];
     private readonly HashSet<long> _removed = [];
-    private readonly StringBuilder _added = new();
+    private readonly List<ContentDocument> _added = [];
+
+    private readonly HashSet<long> _shared = [];
+    private readonly List<(long Copy, long Of, IReadOnlyDictionary<string, string?> Sets)> _copies = [];
+    private HashSet<long> _lifted = [];
     private IReadOnlyList<PdfPageText>? _pages;
     private long _next;
 
@@ -64,8 +68,31 @@ internal sealed class PdfTextEdit
     public long Add(string body, string? stream = null)
     {
         var number = _next++;
-        _added.Append(PdfWritten.Object(number, body, stream));
+        _added.Add(ContentDocument.Of(PdfWritten.Object(number, body, stream)));
         return number;
+    }
+
+    /// <summary>
+    /// Puts object <paramref name="number"/> among what the pages share, where it is written in a page's own stretch — a page's content
+    /// stream another page, or a form, now draws too — keeping its number, so whatever names it names it still; nothing, where it is
+    /// shared already.
+    /// </summary>
+    public void Share(long number) => _shared.Add(number);
+
+    /// <summary>
+    /// Adds a copy of object <paramref name="number"/> as this edit leaves it, with <paramref name="sets"/> given its dictionary, to what
+    /// the pages share; the number it is given. A stream is copied with what it is drawn with; one whose data is held (<c>/Held</c>) is
+    /// no object to copy, its data being the original's alone.
+    /// </summary>
+    /// <exception cref="ArgumentException">The object is held, or the text has no such object.</exception>
+    public long Copy(long number, IReadOnlyDictionary<string, string?> sets)
+    {
+        if (Objects.Object(number)?.Part(Roles.Body) is not { } body) throw new ArgumentException($"The text has no object {number} to copy.", nameof(number));
+        if (PdfValues.Entry(body, Held) is not null) throw new ArgumentException($"Object {number}'s data is held, so it is shared rather than copied.", nameof(number));
+
+        var copy = _next++;
+        _copies.Add((copy, number, sets));
+        return copy;
     }
 
     /// <summary>A number no object of the text has, for an object this edit writes into a page of its own (<see cref="PdfPageText.Written"/>).</summary>
@@ -78,11 +105,17 @@ internal sealed class PdfTextEdit
     /// <exception cref="ArgumentException">A page is kept twice, or a page the text does not hold is kept.</exception>
     public ContentChange? Change()
     {
+        _lifted = [.. _shared.Where(number => !_removed.Contains(number) && Objects.Start(number) is { } start && start >= Objects.SharedEnd)];
+
+        var added = new List<ContentDocument>(_added);
+        foreach (var (copy, of, sets) in _copies) added.AddRange(Copied(copy, of, sets));
+        foreach (var number in _lifted.Order()) added.AddRange(Lifted(number));
+
         var ops = new List<Op>();
-        if (_added.Length > 0) ops.Add(Op.Writing(Objects.SharedEnd, Objects.SharedEnd, ContentDocument.Of(_added.ToString())));
+        if (added.Count > 0) ops.Add(Op.Writing(Objects.SharedEnd, Objects.SharedEnd, added));
 
         var objectOps = new List<Op>();
-        foreach (var number in _entries.Keys.Concat(_bodies.Keys).Concat(_removed).Distinct())
+        foreach (var number in _entries.Keys.Concat(_bodies.Keys).Concat(_removed).Concat(_lifted).Distinct())
             if (ObjectOp(number) is { } op) objectOps.Add(op);
 
         ops.AddRange(_pages is null ? objectOps : Arranged(objectOps, _pages));
@@ -102,7 +135,7 @@ internal sealed class PdfTextEdit
     {
         if (Objects.Start(number) is not { } start || Objects.Object(number) is not { } written) return null;
 
-        if (_removed.Contains(number))
+        if (_removed.Contains(number) || _lifted.Contains(number))
         {
             var end = start + written.Width;
             if (end < Document.Length && Document.Slice(end, 1) == "\r") end++;
@@ -110,17 +143,69 @@ internal sealed class PdfTextEdit
             return new Op(start, end);
         }
 
-        if (written.Part(Roles.Body) is not { } body) return null;
-
-        var said = body.Print();
-        var replaced = _bodies.GetValueOrDefault(number);
-        var text = replaced ?? said;
-        if (_entries.TryGetValue(number, out var entries)) text = PdfDictionaryText.With(replaced is null ? body : Reread(replaced), entries);
-        if (text == said) return null;
+        if (written.Part(Roles.Body) is not { } body || Said(number, body) is not { } text) return null;
 
         var from = start + (body.Offset ?? 0);
         return Op.Writing(from, from + body.Width, ContentDocument.Of(text));
     }
+
+    /// <summary>Object <paramref name="number"/>'s value <paramref name="body"/> as this edit says it — null where it says it as it was.</summary>
+    private string? Said(long number, ContentNode body)
+    {
+        var said = body.Print();
+        var replaced = _bodies.GetValueOrDefault(number);
+        var text = replaced ?? said;
+        if (_entries.TryGetValue(number, out var entries)) text = PdfDictionaryText.With(replaced is null ? body : Reread(replaced), entries);
+        return text == said ? null : text;
+    }
+
+    /// <summary>
+    /// Object <paramref name="number"/> written whole, as this edit leaves it, numbered <paramref name="as"/> and given
+    /// <paramref name="sets"/> — what is written after its value, its stream, shared from the text — and the line it ends.
+    /// </summary>
+    private List<ContentDocument> Written(long number, long @as, IReadOnlyDictionary<string, string?>? sets)
+    {
+        var start = Objects.Start(number)!.Value;
+        var written = Objects.Object(number)!;
+        var body = written.Part(Roles.Body)!;
+        var from = start + (body.Offset ?? 0);
+        var end = start + written.Width;
+
+        var value = Said(number, body);
+        if (sets is not null) value = PdfDictionaryText.With(value is null ? body : Reread(value), sets);
+
+        var pieces = new List<ContentDocument>();
+        if (@as == number && value is null)
+        {
+            pieces.Add(Document.Stretch(start, end - start));
+        }
+        else
+        {
+            pieces.Add(@as == number ? Document.Stretch(start, from - start) : ContentDocument.Of(Header(@as, start, from)));
+            pieces.Add(value is null ? Document.Stretch(from, body.Width) : ContentDocument.Of(value));
+            if (end > from + body.Width) pieces.Add(Document.Stretch(from + body.Width, end - from - body.Width));
+        }
+
+        pieces.Add(ContentDocument.Of("\n"));
+        return pieces;
+    }
+
+    /// <summary>The line opening the object written from <paramref name="start"/>, its value from <paramref name="from"/>, again — numbered <paramref name="number"/>, its generation as it was.</summary>
+    private string Header(long number, int start, int from)
+    {
+        var head = Document.Slice(start, from - start);
+        var generation = head.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).ElementAtOrDefault(1) ?? "0";
+        return number.ToString(CultureInfo.InvariantCulture) + " " + generation + " obj\n";
+    }
+
+    /// <summary>Object <paramref name="number"/>, written in a page's stretch, written again among what the pages share.</summary>
+    private List<ContentDocument> Lifted(long number) => Written(number, number, null);
+
+    /// <summary>Copy <paramref name="copy"/> of object <paramref name="of"/>, written among what the pages share.</summary>
+    private List<ContentDocument> Copied(long copy, long of, IReadOnlyDictionary<string, string?> sets) => Written(of, copy, sets);
+
+    /// <summary>The entry a stream whose data the text does not hold is marked with.</summary>
+    private const string Held = "Held";
 
     /// <summary><paramref name="body"/> read as a value, to set entries in.</summary>
     private static ContentNode Reread(string body) =>

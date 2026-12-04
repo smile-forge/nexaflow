@@ -55,6 +55,9 @@ internal sealed partial class PdfPainting
     private string? _actualText;
     private bool _actualPending;
 
+    /// <summary>The marked content of the page's own streams what is drawn now lies in, where the log gathers where each lies.</summary>
+    private int? _mcid;
+
     /// <param name="reach">The objects the page reaches.</param>
     /// <param name="resources">Whoever read the document, answering what its text does not say; null where none does, so only what
     /// the text says is drawn.</param>
@@ -704,6 +707,8 @@ internal sealed partial class PdfPainting
     private void Add(PdfDrawn drawn, bool ownMask = false)
     {
         if (_hidden > 0) return;
+        if (_mcid is { } marked && _log.Marked is { } located)
+            located[marked] = located.TryGetValue(marked, out var was) ? LayoutRect.Union(was, drawn.Bounds) : drawn.Bounds;
 
         var mask = !ownMask && _state.Mask is { } set ? Mask(set) : null;
         var blend = _state.Blend;
@@ -776,7 +781,15 @@ internal sealed partial class PdfPainting
         var hides = PdfValues.Name(tag) == "OC" && !Shows(named);
         var actual = PdfValues.Entry(_reach.Resolved(named), "ActualText") is { } said ? TextOf(PdfValues.Bytes(_reach.Resolved(said))) : null;
 
-        _marked.Push(new Marked(hides, _actualText, _actualPending));
+        _marked.Push(new Marked(hides, _actualText, _actualPending, _mcid));
+
+        // Marked content of the page's own streams is located; a form's names its own, from a key of the form's.
+        if (_log.Marked is not null && _forms == 0 && _depth == 0 && PdfValues.Number(_reach.Resolved(PdfValues.Entry(_reach.Resolved(named), "MCID"))) is { } mcid)
+        {
+            FlushRun();
+            _mcid = (int)mcid;
+        }
+
         if (hides) _hidden++;
 
         if (actual is not null)
@@ -792,6 +805,12 @@ internal sealed partial class PdfPainting
 
         var frame = _marked.Pop();
         if (frame.Hides) _hidden--;
+
+        if (_mcid != frame.Mcid)
+        {
+            FlushRun();
+            _mcid = frame.Mcid;
+        }
 
         _actualText = frame.ActualText;
         _actualPending = frame.ActualPending;
@@ -859,7 +878,7 @@ internal sealed partial class PdfPainting
     /// <summary>A soft mask as a named graphics state set it: its dictionary, and the matrix in force when it was set, which its group is drawn by.</summary>
     private sealed record MaskSet(ContentNode Dictionary, LayoutMatrix Ctm);
 
-    private readonly record struct Marked(bool Hides, string? ActualText, bool ActualPending);
+    private readonly record struct Marked(bool Hides, string? ActualText, bool ActualPending, int? Mcid);
 
     /// <summary>A group being gathered: its items are what it draws, and groups still being gathered, in painting order.</summary>
     private sealed class Frame(PdfDrawingRole role)

@@ -1,4 +1,5 @@
 using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Layout;
 
 namespace Nexaflow.Markdown.Pdf.Editing;
 
@@ -18,6 +19,7 @@ internal sealed class PdfThreadCarrier : IPdfCarrier
 
         var listed = carrying.Lookup.Items(PdfValues.Entry(carrying.Catalog, "Threads"));
         var threads = new List<ContentNode>();
+        var on = new Dictionary<int, List<long>>();
 
         foreach (var thread in listed)
         {
@@ -38,6 +40,7 @@ internal sealed class PdfThreadCarrier : IPdfCarrier
             }
 
             threads.Add(thread);
+            foreach (var bead in kept) Place(carrying, bead, on);
             if (kept.Count == beads.Count) continue;
 
             carrying.Edit.Set(number, "F", PdfWritten.Reference(kept[0]));
@@ -51,6 +54,28 @@ internal sealed class PdfThreadCarrier : IPdfCarrier
 
         if (threads.Count != listed.Count)
             carrying.Rewrite(root, "Threads", threads.Count == 0 ? null : PdfWritten.Array(threads.Select(static thread => thread.Print())));
+
+        foreach (var (at, beads) in on) carrying.Pages[at].Entries["B"] = PdfWritten.Array(beads.Select(PdfWritten.Reference));
+    }
+
+    /// <summary>
+    /// A bead on a page whose content was carried onto pages written anew, put on the one its centre lies on, its rectangle carried there
+    /// — and gathered into <paramref name="on"/>, the beads each such page lists.
+    /// </summary>
+    private static void Place(PdfCarrying carrying, long bead, Dictionary<int, List<long>> on)
+    {
+        var said = carrying.Body(bead);
+        if (PdfValues.Reference(PdfValues.Entry(said, "P")) is not { } page || !carrying.Carried(page)) return;
+
+        var rect = PdfSheetGeometry.Rectangle(PdfValues.Entry(said, "R"), carrying.Lookup);
+        var centre = rect is { } box ? new LayoutPoint(box.X + (box.Width / 2), box.Y + (box.Height / 2)) : default;
+        if ((rect is null ? carrying.Homes(page).FirstOrDefault() : carrying.HomeOf(page, centre)) is not { } home) return;
+
+        carrying.Edit.Set(bead, "P", PdfWritten.Reference(home.Page));
+        if (rect is { } moved) carrying.Edit.Set(bead, "R", PdfImpositions.Rectangle(PdfImposition.Rounded(LayoutRect.Transform(moved, carrying.UserToUser(page, home)))));
+
+        if (!on.TryGetValue(home.At, out var beads)) on[home.At] = beads = [];
+        beads.Add(bead);
     }
 
     /// <summary>A thread's beads, from its first round the ring, each once.</summary>

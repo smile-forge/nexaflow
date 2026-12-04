@@ -81,6 +81,30 @@ public class PdfFromTextTests
             Assert.IsTrue(item.PageNumber >= 1 && item.PageNumber <= written.NumberOfPages, $"'{item.Title}' goes to a page the file has");
     }
 
+    [TestMethod]
+    public void PagesMergedAndSplitInTheText_AreTheFilesPages()
+    {
+        using var document = Opened("outline.pdf");
+        var count = document.NumberOfPages;
+        var (first, second) = (document.GetPage(1), document.GetPage(2));
+
+        var text = ContentDocument.Of(PdfAsText.Read(document, default).Text);
+        var merged = text.Apply(PdfPageEdits.Merged(text, [0, 1], 2, PdfSplitDirection.Across, booklet: false, PdfMergePaper.None)!);
+        var split = merged.Apply(PdfPageEdits.Split(merged, [0], 2, PdfSplitDirection.Across, PdfSplitOrder.AsTheyLie)!);
+
+        using var sheet = Again(document, merged.ToString());
+        Assert.AreEqual(count - 1, sheet.NumberOfPages);
+        Assert.AreEqual(2 * Math.Max(first.Width, second.Width), sheet.GetPage(1).Width, 0.01, "two pages side by side");
+        var placed = Words(sheet, 1).Split(' ');
+        foreach (var word in Words(document, 1).Split(' ').Concat(Words(document, 2).Split(' ')))
+            CollectionAssert.Contains(placed, word, "the sheet shows both pages' words");
+
+        using var again = Again(document, split.ToString());
+        Assert.AreEqual(count, again.NumberOfPages, "split back, each page is a page of its own again");
+        for (var page = 1; page <= count; page++)
+            Assert.AreEqual(Words(document, page), Words(again, page), $"page {page} says what it said");
+    }
+
     /// <summary>Page <paramref name="number"/> saying <paramref name="says"/>: its dictionary numbered <paramref name="object"/>, its content the next.</summary>
     private static string Page(int number, int @object, string says)
     {

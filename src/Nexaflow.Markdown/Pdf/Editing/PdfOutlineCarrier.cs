@@ -26,6 +26,7 @@ internal sealed class PdfOutlineCarrier : IPdfCarrier
         var visited = new HashSet<long>();
         var read = Read(carrying, dictionary, 0, visited);
         var kept = Kept(carrying, read);
+        Retarget(carrying, kept);
         if (Same(read, kept)) return;
 
         var staying = new HashSet<long>();
@@ -57,12 +58,14 @@ internal sealed class PdfOutlineCarrier : IPdfCarrier
         while (PdfValues.Reference(next) is { } number && visited.Count < Most && visited.Add(number)
                && carrying.Lookup.Resolved(next) is { Kind: PdfKinds.Dictionary } dictionary)
         {
-            var target = PdfValues.Entry(dictionary, "Dest") is { } destination
-                ? carrying.Lookup.Page(destination)
-                : carrying.Lookup.ActionPage(PdfValues.Entry(dictionary, "A"));
+            var destination = PdfValues.Entry(dictionary, "Dest");
+            var goes = destination ?? PdfValues.Entry(dictionary, "A");
+            var target = destination is not null ? carrying.Lookup.Page(destination) : carrying.Lookup.ActionPage(goes);
 
             var item = new Item(number, target)
             {
+                Goes = goes,
+                Key = destination is not null ? "Dest" : "A",
                 Open = PdfValues.Number(carrying.Lookup.Resolved(PdfValues.Entry(dictionary, "Count"))) > 0,
             };
             item.Read.AddRange(Read(carrying, dictionary, depth + 1, visited));
@@ -88,12 +91,26 @@ internal sealed class PdfOutlineCarrier : IPdfCarrier
             if (item.LeftOut && item.Kept.Count == 0) continue;
 
             item.Page = PdfByPage.Earliest(
-                item.LeftOut ? null : carrying.Now(item.Target),
+                item.LeftOut ? null : carrying.Landing(Destination(carrying, item.Goes)),
                 item.Kept.Aggregate((int?)null, static (earliest, child) => PdfByPage.Earliest(earliest, child.Page)));
             kept.Add(item);
         }
 
         return carrying.PreservesOrder ? kept : PdfByPage.Ordered(kept, static item => item.Page);
+    }
+
+    /// <summary>The destination <paramref name="goes"/> — an item's own, or its action's — brings into view.</summary>
+    private static ContentNode? Destination(PdfCarrying carrying, ContentNode? goes) =>
+        carrying.Lookup.Resolved(goes) is { Kind: PdfKinds.Dictionary } action ? PdfValues.Entry(action, "D") : goes;
+
+    /// <summary>Each item kept going where it went, to where its point now lies on a page its page's content was carried onto.</summary>
+    private static void Retarget(PdfCarrying carrying, List<Item> items)
+    {
+        foreach (var item in items)
+        {
+            if (!item.LeftOut) carrying.Retarget(item.Number, item.Key);
+            Retarget(carrying, item.Kept);
+        }
     }
 
     /// <summary>Whether the items kept are the items read, in their order, none of them going nowhere now.</summary>
@@ -153,6 +170,12 @@ internal sealed class PdfOutlineCarrier : IPdfCarrier
         public long? Target { get; } = target;
 
         public bool Open { get; init; }
+
+        /// <summary>What it goes to: its destination, or its action.</summary>
+        public ContentNode? Goes { get; init; }
+
+        /// <summary>The entry it says where it goes in: <c>Dest</c> or <c>A</c>.</summary>
+        public string Key { get; init; } = "Dest";
 
         public List<Item> Read { get; } = [];
 
