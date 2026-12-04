@@ -38,10 +38,14 @@ public sealed class PdfContour
     private readonly Step[] _steps;
     private readonly double[] _coordinates;
 
+    /// <summary>The smallest rectangle holding every point of the outline as it is written — measured once, however often it is drawn.</summary>
+    private readonly LayoutRect _extent;
+
     private PdfContour(Step[] steps, double[] coordinates)
     {
         _steps = steps;
         _coordinates = coordinates;
+        _extent = Reach(coordinates, LayoutMatrix.Identity);
     }
 
     /// <summary>An outline of <paramref name="steps"/>, consuming <paramref name="coordinates"/> as each step takes them.</summary>
@@ -92,15 +96,29 @@ public sealed class PdfContour
     /// The smallest rectangle holding every point of the outline once <paramref name="through"/> is applied — control points
     /// included, so it can be larger than the drawn ink but never smaller.
     /// </summary>
+    /// <remarks>
+    /// A glyph's outline is drawn wherever the glyph is set, so its extent is measured once: through a matrix that only scales and
+    /// moves, the extent's corners are the corners of the extent there. Through one that turns or slants they are not, and every
+    /// point is taken through it.
+    /// </remarks>
     public LayoutRect Bounds(LayoutMatrix through)
     {
         if (_coordinates.Length == 0) return LayoutRect.Empty;
+        if (through.M12 != 0 || through.M21 != 0) return Reach(_coordinates, through);
+
+        return new LayoutRect(through.Transform(new LayoutPoint(_extent.X, _extent.Y)), through.Transform(new LayoutPoint(_extent.Right, _extent.Bottom)));
+    }
+
+    /// <summary>The smallest rectangle holding every point of <paramref name="coordinates"/> once <paramref name="through"/> is applied.</summary>
+    private static LayoutRect Reach(double[] coordinates, LayoutMatrix through)
+    {
+        if (coordinates.Length == 0) return LayoutRect.Empty;
 
         double left = double.PositiveInfinity, top = double.PositiveInfinity;
         double right = double.NegativeInfinity, bottom = double.NegativeInfinity;
-        for (var i = 0; i < _coordinates.Length; i += 2)
+        for (var i = 0; i < coordinates.Length; i += 2)
         {
-            var p = through.Transform(new LayoutPoint(_coordinates[i], _coordinates[i + 1]));
+            var p = through.Transform(new LayoutPoint(coordinates[i], coordinates[i + 1]));
             if (p.X < left) left = p.X;
             if (p.X > right) right = p.X;
             if (p.Y < top) top = p.Y;

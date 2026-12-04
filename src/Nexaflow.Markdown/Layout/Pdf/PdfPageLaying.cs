@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Markdown.Pdf;
@@ -16,8 +18,8 @@ namespace Nexaflow.Markdown.Layout.Pdf;
 /// is laid only to hold marks that the piece around them could.
 /// </para>
 /// <para>
-/// Over each run of glyphs go the words it says, set in the installed face standing in for its font and stretched along its
-/// baseline — invisible, and what a press, a drag and a search land on. A showing is one piece of words, each of its letters
+/// Over each run of glyphs go the words it says, each letter placed where its glyph was drawn (<see cref="LayoutPlacedText"/>) —
+/// invisible, and what a press, a drag and a search land on. A showing is one piece of words, each of its letters
 /// standing for the characters of its string that set it (<see cref="LayoutLetters"/>) — a code of several, the brackets and
 /// spacing written between two strings left between two letters — so a showing is pressed, picked out and erased letter by letter
 /// without a piece for each glyph.
@@ -55,6 +57,13 @@ internal sealed class PdfPageLaying
 
     private readonly List<int> _letterTo = [];
 
+    /// <summary>The words being laid, and where along their line each of their characters stands.</summary>
+    private readonly StringBuilder _says = new();
+
+    private readonly List<double> _placedFrom = [];
+
+    private readonly List<double> _placedTo = [];
+
     private PdfPageLaying(LayoutBuilder into, Shared shared, LayoutMatrix scale, bool words, LayoutRect visible)
     {
         _into = into;
@@ -69,11 +78,11 @@ internal sealed class PdfPageLaying
     private LayoutRect Visible => _visible.Peek();
 
     /// <summary>Lays <paramref name="drawing"/> — the page <paramref name="page"/> was read into — at <paramref name="at"/>, on its paper.</summary>
-    public static void Page(LayoutBuilder into, ILayoutMedium medium, LayoutStyle style, ContentPart page, PdfPageDrawing drawing, LayoutPoint at)
+    public static void Page(LayoutBuilder into, ILayoutMedium medium, ContentPart page, PdfPageDrawing drawing, LayoutPoint at)
     {
         var scale = LayoutMatrix.Scaling(PdfPageMeasure.DipsPerPoint, PdfPageMeasure.DipsPerPoint);
         var paper = new LayoutRect(0, 0, drawing.Size.Width * PdfPageMeasure.DipsPerPoint, drawing.Size.Height * PdfPageMeasure.DipsPerPoint);
-        var laying = new PdfPageLaying(into, new Shared(medium, style, page), scale, words: true, paper);
+        var laying = new PdfPageLaying(into, new Shared(medium, page), scale, words: true, paper);
 
         // Paper is white whatever the window's colours: a page is shown as it prints.
         into.Open(PdfPieceKinds.Page, page, at, paints: new LayoutPaint(Clip: medium.Rectangle(paper)));
@@ -566,9 +575,9 @@ internal sealed class PdfPageLaying
 
     /// <summary>
     /// The glyphs from <paramref name="first"/> up to <paramref name="after"/> as words a caret can stand in — where they stand for
-    /// <paramref name="part"/>, their letters written there as <paramref name="letters"/> says: set in the face standing in
-    /// for the run's font at its em, then stretched along its baseline from the first glyph's origin to the last one's advance — so a
-    /// press on a glyph lands on its letter, give or take how the two faces divide the line between them.
+    /// <paramref name="part"/>, their letters written there as <paramref name="letters"/> says: each letter placed along the run's
+    /// baseline from its glyph's origin to its advance, as tall as the font's ascent and descent — so a press on a glyph lands on the
+    /// letter it draws, and nothing is shaped to know where that is.
     /// </summary>
     private void Set(PdfDrawnText text, int first, int after, ISourcePart? part, LayoutLetters? letters)
     {
@@ -581,20 +590,60 @@ internal sealed class PdfPageLaying
         var em = Math.Sqrt((up.X * up.X) + (up.Y * up.Y));
         if (along <= 0 || em <= 0) return;
 
-        var says = string.Concat(Enumerable.Range(first, after - first).Select(at => text.Glyphs[at].Text));
-        var words = Medium.Shape(says, _shared.Style.Face(PdfStandIns.Family(text.FontName)), em, _shared.Style.Text);
-        var set = words.WidthWithSpace;
-        if (set <= 0) return;
+        var (acrossX, acrossY) = (dx / along, dy / along);
+        double Along(LayoutPoint point) => ((point.X - origin.X) * acrossX) + ((point.Y - origin.Y) * acrossY);
 
+        _says.Clear();
+        _placedFrom.Clear();
+        _placedTo.Clear();
+        for (var at = first; at < after; at++)
+        {
+            var glyph = text.Glyphs[at];
+            var toTree = glyph.ToPage * _scale;
+            Place(glyph.Text, Along(toTree.Transform(new LayoutPoint(0, 0))), Along(toTree.Transform(new LayoutPoint(glyph.Advance, 0))));
+        }
+
+        var words = new LayoutPlacedText(_says.ToString(), [.. _placedFrom], [.. _placedTo], (text.Ascent - text.Descent) * em, text.Ascent * em);
         var turn = LayoutMatrix.Translation(0, -words.Baseline)
-                   * LayoutMatrix.Scaling(along / set, 1)
                    * LayoutMatrix.Rotation(Math.Atan2(dy, dx) * 180 / Math.PI)
                    * LayoutMatrix.Translation(origin.X, origin.Y);
 
         Open(LayoutPieces.Words, part, new LayoutPaint(Turn: [Medium.Turn(turn)]));
         _into.Words(new LayoutWords(words, default, Maps: part is not null, Letters: letters));
-        _into.Covers(new LayoutRect(0, 0, set, words.Height));
+        _into.Covers(words.Covers(default, 0, words.Text.Length));
         Close();
+    }
+
+    /// <summary>
+    /// Places what one glyph says between <paramref name="from"/> and <paramref name="to"/> along the line: each of its letters — a
+    /// character and the marks or surrogate set with it — an even share, so a ligature's letters each have a side to press; a glyph
+    /// saying nothing only widens the letter before it.
+    /// </summary>
+    private void Place(string says, double from, double to)
+    {
+        (from, to) = (Math.Min(from, to), Math.Max(from, to));
+        if (says.Length == 0)
+        {
+            if (_placedTo.Count > 0) _placedTo[^1] = Math.Max(_placedTo[^1], to);
+            return;
+        }
+
+        var letters = StringInfo.ParseCombiningCharacters(says);
+        var share = (to - from) / letters.Length;
+        for (var letter = 0; letter < letters.Length; letter++)
+        {
+            var (begins, ends) = (from + (share * letter), from + (share * (letter + 1)));
+            var next = letter + 1 < letters.Length ? letters[letter + 1] : says.Length;
+
+            // A character set with the one before it stands at the letter's end, so a caret never lands inside a letter.
+            for (var character = letters[letter]; character < next; character++)
+            {
+                _placedFrom.Add(character == letters[letter] ? begins : ends);
+                _placedTo.Add(ends);
+            }
+        }
+
+        _says.Append(says);
     }
 
     /// <summary>
@@ -670,12 +719,10 @@ internal sealed class PdfPageLaying
         alpha >= 1 ? colour : new LayoutColor((byte)Math.Round(colour.A * Math.Clamp(alpha, 0, 1)), colour.R, colour.G, colour.B);
 
     /// <summary>What every laying of one page shares: its medium and style, the parts its words stand for, and what was laid once for it.</summary>
-    private sealed class Shared(ILayoutMedium medium, LayoutStyle style, ContentPart page)
+    private sealed class Shared(ILayoutMedium medium, ContentPart page)
     {
         private Dictionary<ContentNode, ContentPart>? _parts;
         public ILayoutMedium Medium { get; } = medium;
-
-        public LayoutStyle Style { get; } = style;
 
         /// <summary>Pattern cells laid, by the drawing each is — laid once however often the page paints with it.</summary>
         public Dictionary<PdfDrawing, LayoutPiece> Cells { get; } = new(ReferenceEqualityComparer.Instance);

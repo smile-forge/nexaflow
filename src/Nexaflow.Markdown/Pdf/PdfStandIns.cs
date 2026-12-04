@@ -3,8 +3,8 @@ using System.Text.RegularExpressions;
 namespace Nexaflow.Markdown.Pdf;
 
 /// <summary>
-/// The installed family that stands in for a font a PDF names — for the words a reader selects over its glyphs, and for a font the
-/// document names without carrying: the standard fonts by the faces every machine has, anything else by its own name, spaced.
+/// The installed family that stands in for a font a PDF names without carrying: the standard fonts by the faces every machine has,
+/// anything else by its own name, spaced.
 /// </summary>
 public static partial class PdfStandIns
 {

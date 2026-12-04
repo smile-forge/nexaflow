@@ -206,9 +206,7 @@ internal sealed partial class PdfPainting
                            style with { Width = style.Width * PdfGeometry.MeanScale(_state.Ctm * _output) });
         }
 
-        var ascent = font.Ascent is > 0 and <= 2 ? font.Ascent : 0.8;
-        var descent = font.Descent is < 0 and >= -1 ? font.Descent : -0.2;
-        var box = new LayoutRect(new LayoutPoint(0, descent), new LayoutPoint(Math.Max(shape.Advance, 0), ascent));
+        var box = new LayoutRect(new LayoutPoint(0, _run.Descent), new LayoutPoint(Math.Max(shape.Advance, 0), _run.Ascent));
 
         _run.Glyphs.Add(new PdfDrawnGlyph(outline, toPage, text, Math.Max(shape.Advance, 0), PdfGeometry.Transform(box, toPage), written, spelled));
     }
@@ -258,7 +256,7 @@ internal sealed partial class PdfPainting
         if (_onPage && !run.Glyphs.Any(glyph => glyph.Box.IntersectsWith(_visible))) return;
 
         // A run that paints nothing still counts: invisible text over a scanned page is how its words are found.
-        Add(new PdfDrawnText(run.Glyphs, run.Fill, run.Stroke, run.Style, run.Font.Name, run.Font.Vertical));
+        Add(new PdfDrawnText(run.Glyphs, run.Fill, run.Stroke, run.Style, run.Font.Name, run.Font.Vertical, run.Ascent, run.Descent));
     }
 
     private sealed class Run(IPdfFont font, int shown, PdfFill? fill, PdfFill? stroke, PdfStrokeStyle style)
@@ -272,6 +270,12 @@ internal sealed partial class PdfPainting
         public PdfFill? Stroke { get; } = stroke;
 
         public PdfStrokeStyle Style { get; } = style;
+
+        /// <summary>How far above the baseline the font's letters reach, in ems — as it says, where what it says is a height a letter has.</summary>
+        public double Ascent { get; } = font.Ascent is > 0 and <= 2 ? font.Ascent : 0.8;
+
+        /// <summary>How far below the baseline they reach, in ems — as it says, where what it says is a depth a letter has.</summary>
+        public double Descent { get; } = font.Descent is < 0 and >= -1 ? font.Descent : -0.2;
 
         public List<PdfDrawnGlyph> Glyphs { get; } = [];
     }

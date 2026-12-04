@@ -21,7 +21,7 @@ internal static class PdfPagePainter
     {
         // Drawn with every picture it draws, then laid from that drawing.
         await pages.DrawnAsync(index, ct).ConfigureAwait(false);
-        var laid = PdfLaidPage.Of(pages, index, WpfMedium.OnThisThread, WpfStyles.Light);
+        var laid = PdfLaidPage.Of(pages, index, WpfMedium.OnThisThread);
         if (laid.Size.Width <= 0 || laid.Size.Height <= 0) return null;
 
         ct.ThrowIfCancellationRequested();

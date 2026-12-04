@@ -33,7 +33,7 @@ public sealed class PdfPagesBuilder(ContentReading reading, EditState state, Lay
             if (page.Node is not PdfDrawnPage drawn) continue;
 
             var size = drawn.Drawing.Size;
-            PdfPageLaying.Page(build, Medium, Style, page, drawn.Drawing, new LayoutPoint(PdfPageMeasure.Margin, tall + PdfPageMeasure.Margin));
+            PdfPageLaying.Page(build, Medium, page, drawn.Drawing, new LayoutPoint(PdfPageMeasure.Margin, tall + PdfPageMeasure.Margin));
 
             wide = Math.Max(wide, PdfPageMeasure.Wide(size));
             tall += PdfPageMeasure.Tall(size);

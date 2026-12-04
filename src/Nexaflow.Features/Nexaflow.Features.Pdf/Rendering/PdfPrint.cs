@@ -41,7 +41,7 @@ internal sealed class PdfSheets(PdfDrawnPages pages, LayoutSize area, ILayoutMed
         // Drawn with every picture it draws without this thread, which the printer may be waiting on, then laid on it, in the medium it
         // prints in.
         await Task.Run(() => pages.DrawnAsync(index, ct), ct).ConfigureAwait(true);
-        var laid = PdfLaidPage.Of(pages, index, medium, WpfStyles.Light);
+        var laid = PdfLaidPage.Of(pages, index, medium);
 
         var scale = Math.Min(area.Width / laid.Size.Width, area.Height / laid.Size.Height);
         var at = new LayoutPoint((area.Width - (laid.Size.Width * scale)) / 2, (area.Height - (laid.Size.Height * scale)) / 2);

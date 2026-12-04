@@ -622,6 +622,12 @@
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Pdf/PdfPagesDrawingTests.cs",
             "class": "PdfPagesDrawingTests",
             "method": "BackspaceAfterALetterACodeSet_TakesTheWholeCode"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Pdf/PdfPagesDrawingTests.cs",
+            "class": "PdfPagesDrawingTests",
+            "method": "EachLetterStandsWhereItsGlyphIsDrawn_HoweverFarTheShowingSpacesThem"
           }
         ]
       }
@@ -663,7 +669,21 @@
           "doc": "src/Nexaflow.IO.Documents/Pdf/PdfAsText.cs",
           "class": "PdfAsText"
         }
-      ]
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Pdf/PdfPageReadingTests.cs",
+            "class": "PdfPageReadingTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Pdf/PdfContourTests.cs",
+            "class": "PdfContourTests"
+          }
+        ]
+      }
     },
     "pdf-page-navigation": {
       "concerns": {
@@ -807,12 +827,36 @@
           "type": "code",
           "doc": "src/Nexaflow.Markdown/Layout/LayoutLetters.cs",
           "class": "LayoutLetters"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LayoutPlacedText.cs",
+          "class": "LayoutPlacedText"
         }
-      ]
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Editing/LayoutWordsTests.cs",
+            "class": "LayoutWordsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Editing/ContentWordsTests.cs",
+            "class": "ContentWordsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Layout/LayoutPlacedTextTests.cs",
+            "class": "LayoutPlacedTextTests"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 31,
+  "changed_sets": 33,
   "touched_nodes": [
     "layout-words",
     "layout-words-source-letters",

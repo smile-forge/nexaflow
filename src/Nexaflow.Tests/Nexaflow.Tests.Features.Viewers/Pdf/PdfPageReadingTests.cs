@@ -914,7 +914,7 @@ public class PdfPageReadingTests
             Assert.IsNotNull(picture, "the page draws");
 
             var (start, _) = pages.Objects.PageStretch(0);
-            return new ReadPage(drawn, PdfLaidPage.Of(pages, 0, WpfMedium.OnThisThread, WpfStyles.Light), picture, PdfSessions.Written(pages, 0), start);
+            return new ReadPage(drawn, PdfLaidPage.Of(pages, 0, WpfMedium.OnThisThread), picture, PdfSessions.Written(pages, 0), start);
         }
         finally
         {

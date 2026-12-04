@@ -159,6 +159,22 @@ public class PdfPagesDrawingTests
     }
 
     [TestMethod]
+    public void EachLetterStandsWhereItsGlyphIsDrawn_HoweverFarTheShowingSpacesThem()
+    {
+        // Each glyph is half its 20 point size wide, and the spacing moves the second a whole em on from where the first ends.
+        var source = Shared + Page(1, 10, $"/MediaBox [0 0 300 200] {Fonts}", "BT /F1 20 Tf 20 150 Td [(a) -1000 (b)] TJ ET");
+        var root = Lay(source).Root;
+        var (a, b) = (source.IndexOf("(a)", StringComparison.Ordinal) + 1, source.IndexOf("(b)", StringComparison.Ordinal) + 1);
+        var scale = PdfPageMeasure.DipsPerPoint;
+
+        var (beforeA, beforeB, afterB) = (root.CaretRect(a), root.CaretRect(b), root.CaretRect(b + 1));
+        Assert.AreEqual(30 * scale, beforeB.X - beforeA.X, 1e-6, "the second letter begins where its glyph does, not part-way along the run");
+        Assert.AreEqual(10 * scale, afterB.X - beforeB.X, 1e-6, "and ends where its glyph's advance does");
+        Assert.AreEqual(20 * scale, beforeA.Height, 1e-6, "as tall as the font reaches, ascent to descent");
+        Assert.AreEqual(b + 1, root.OffsetAt(new LayoutPoint(beforeB.X + (8 * scale), beforeB.Y + (beforeB.Height / 2))), "a press on the glyph's right half");
+    }
+
+    [TestMethod]
     public void ASearchFindsTheWordsAPageDraws_WhereTheyWereWritten()
     {
         var source = Shared + Page(1, 10, $"/MediaBox [0 0 300 200] {Fonts}", "BT /F1 14 Tf 20 150 Td (the peregrine) Tj ET");
@@ -235,7 +251,7 @@ public class PdfPagesDrawingTests
         var source = Shared + Page(1, 10, "/MediaBox [0 0 300 200]", "") + Page(2, 20, "/MediaBox [0 0 300 100]", "0 0 1 rg 10 10 50 20 re f");
         var pages = new PdfDrawnPages(ContentDocument.Of(source), new SquareResources());
 
-        var laid = PdfLaidPage.Of(pages, 1, WpfMedium.OnThisThread, WpfStyles.Light);
+        var laid = PdfLaidPage.Of(pages, 1, WpfMedium.OnThisThread);
         var page = laid.Root.SelfAndDescendants().Single(static piece => piece.Kind == PdfPieceKinds.Page);
 
         Assert.AreEqual(new LayoutRect(0, 0, 300 * PdfPageMeasure.DipsPerPoint, 100 * PdfPageMeasure.DipsPerPoint), page.Bounds);

@@ -179,7 +179,10 @@ public sealed class PdfDrawnText : PdfDrawn
     /// <param name="style">How the outline is shaped, its width in page space.</param>
     /// <param name="fontName">The font's name as the document gave it, without a subset prefix.</param>
     /// <param name="vertical">Whether the font writes top to bottom.</param>
-    public PdfDrawnText(IReadOnlyList<PdfDrawnGlyph> glyphs, PdfFill? fill, PdfFill? stroke, PdfStrokeStyle style, string fontName, bool vertical)
+    /// <param name="ascent">How far above the baseline the font's letters reach, in ems.</param>
+    /// <param name="descent">How far below it, in ems: less than nothing.</param>
+    public PdfDrawnText(IReadOnlyList<PdfDrawnGlyph> glyphs, PdfFill? fill, PdfFill? stroke, PdfStrokeStyle style, string fontName, bool vertical,
+                        double ascent, double descent)
     {
         Glyphs = glyphs;
         Fill = fill;
@@ -187,6 +190,8 @@ public sealed class PdfDrawnText : PdfDrawn
         Style = style;
         FontName = fontName;
         Vertical = vertical;
+        Ascent = ascent;
+        Descent = descent;
         Text = string.Concat(glyphs.Select(static g => g.Text));
         Bounds = Measure(glyphs);
     }
@@ -202,6 +207,12 @@ public sealed class PdfDrawnText : PdfDrawn
     public string FontName { get; }
 
     public bool Vertical { get; }
+
+    /// <summary>How far above the baseline the font's letters reach, in ems.</summary>
+    public double Ascent { get; }
+
+    /// <summary>How far below the baseline the font's letters reach, in ems: less than nothing.</summary>
+    public double Descent { get; }
 
     /// <summary>The run's text: every glyph's, in order.</summary>
     public string Text { get; }

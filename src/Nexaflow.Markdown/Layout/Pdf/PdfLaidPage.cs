@@ -14,13 +14,13 @@ public static class PdfLaidPage
     /// Page <paramref name="index"/> of <paramref name="pages"/>, laid with its paper's corner at the origin, at its own size in
     /// device-independent pixels, for where the page is written in the text.
     /// </summary>
-    public static Laid Of(PdfDrawnPages pages, int index, ILayoutMedium medium, LayoutStyle style)
+    public static Laid Of(PdfDrawnPages pages, int index, ILayoutMedium medium)
     {
         var drawn = pages.Drawn(index);
 
         var build = new LayoutBuilder(medium);
         build.Open(PdfPieceKinds.Pages);
-        PdfPageLaying.Page(build, medium, style, ContentPart.Of(drawn, pages.Start(index)), drawn.Drawing, new LayoutPoint(0, 0));
+        PdfPageLaying.Page(build, medium, ContentPart.Of(drawn, pages.Start(index)), drawn.Drawing, new LayoutPoint(0, 0));
         build.Close();
 
         var size = drawn.Drawing.Size;

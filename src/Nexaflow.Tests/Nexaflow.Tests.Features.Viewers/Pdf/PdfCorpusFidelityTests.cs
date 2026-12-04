@@ -328,7 +328,7 @@ public class PdfCorpusFidelityTests
                 // The budget bounds the wait for the page's pictures: drawing the page itself is the engine's, and is not cut short.
                 using var budget = new CancellationTokenSource(PageBudget);
                 page = pages.DrawnAsync(index, budget.Token).GetAwaiter().GetResult();
-                laid = PdfLaidPage.Of(pages, index, WpfMedium.OnThisThread, WpfStyles.Light);
+                laid = PdfLaidPage.Of(pages, index, WpfMedium.OnThisThread);
             }
             catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
             {
