@@ -60,4 +60,29 @@ public sealed class WpfText(string text, CultureInfo culture, Typeface face, dou
 
     public LayoutRect Covers(LayoutPoint at, int from, int count) =>
         BuildHighlightGeometry(at.ToWpf(), from, count) is { } shape ? shape.Bounds.ToLayout() : LayoutRect.Empty;
+
+    /// <summary>Where each letter is set, worked out once for the room and alignment it is set in.</summary>
+    private LayoutRect[]? _letters;
+
+    private (double Room, TextAlignment Align) _lettersSetIn;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// WPF answers where a letter is only by building a geometry round it, so every letter is worked out the first time one is asked
+    /// for, and again only once the text is given other room or another alignment.
+    /// </remarks>
+    public LayoutRect LetterAt(int index)
+    {
+        if ((uint)index >= (uint)Text.Length) return LayoutRect.Empty;
+
+        var setIn = (MaxTextWidth, TextAlignment);
+        if (_letters is null || _lettersSetIn != setIn)
+        {
+            var letters = new LayoutRect[Text.Length];
+            for (var letter = 0; letter < letters.Length; letter++) letters[letter] = Covers(default, letter, 1);
+            (_letters, _lettersSetIn) = (letters, setIn);
+        }
+
+        return _letters[index];
+    }
 }

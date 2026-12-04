@@ -252,5 +252,7 @@ public sealed record LayoutWords(IShapedText Glyphs, LayoutPoint At, bool Maps, 
 
     /// <summary>Where one letter was drawn, in the piece's own frame.</summary>
     private LayoutRect Box(int index) =>
-        Glyphs.Covers(At, index, 1) is { IsEmpty: false } box ? box : new LayoutRect(At.X, At.Y, 0, Glyphs.Height);
+        Glyphs.LetterAt(index) is { IsEmpty: false } box
+            ? new LayoutRect(box.X + At.X, box.Y + At.Y, box.Width, box.Height)
+            : new LayoutRect(At.X, At.Y, 0, Glyphs.Height);
 }

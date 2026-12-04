@@ -361,6 +361,13 @@ public interface IShapedText
     /// it covers nothing.
     /// </summary>
     LayoutRect Covers(LayoutPoint at, int from, int count);
+
+    /// <summary>
+    /// Where letter <paramref name="index"/> is set, measured from where the text is drawn; empty where it covers nothing. A press is
+    /// weighed against every letter of the run it lands in, each time it lands, so a medium whose covering costs anything works each
+    /// letter out once and keeps it.
+    /// </summary>
+    LayoutRect LetterAt(int index) => Covers(default, index, 1);
 }
 
 /// <summary>Glyphs placed by a typesetter, as a medium holds them.</summary>

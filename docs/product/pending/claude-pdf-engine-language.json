@@ -850,6 +850,12 @@
             "type": "code",
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Markdown/Layout/LayoutPlacedTextTests.cs",
             "class": "LayoutPlacedTextTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Editing/LayoutWordsTests.cs",
+            "class": "LayoutWordsTests",
+            "method": "ARunGivenOtherRoomAfterItWasPressed_IsPressedWhereItsLettersNowAre"
           }
         ]
       }
