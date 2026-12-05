@@ -20,7 +20,7 @@ internal sealed unsafe class LlamaContext : IDisposable
     private readonly IntPtr _memory;
     private IntPtr _context;
     private readonly int _vocabulary;
-    private LlamaNative.Batch _batch;
+    private readonly LlamaBatch _batch;
 
     /// <summary>The threads a context's CPU work runs on: one a core, half the logical processors where each core runs two.</summary>
     internal static int CpuThreads => Math.Max(1, Environment.ProcessorCount / 2);
@@ -55,7 +55,12 @@ internal sealed unsafe class LlamaContext : IDisposable
             throw new HostRequestException(HostErrorKind.Runtime, $"llama.cpp could not make a context of {contextTokens} tokens; see the host's log.");
         _memory = LlamaNative.ContextMemory(_context);
         _vocabulary = model.VocabSize;
-        _batch = LlamaNative.BatchInit(batch, 0, 1);
+        try { _batch = new LlamaBatch(_context); }
+        catch
+        {
+            LlamaNative.ContextFree(_context);
+            throw;
+        }
         Tokens = (int)LlamaNative.ContextSize(_context);
         Sequences = sequences;
         Batch = batch;
@@ -96,25 +101,19 @@ internal sealed unsafe class LlamaContext : IDisposable
         if (reads.Length == 0 || count > Batch) throw new ArgumentOutOfRangeException(nameof(reads), count, $"1 to {Batch} tokens per read.");
         lock (_gate)
         {
-            var batch = _batch;
-            batch.TokenCount = count;
-            var last = new int[reads.Length];
-            int at = 0, asking = 0;
-            for (int r = 0; r < reads.Length; r++)
-            {
-                var tokens = reads[r].Tokens.Span;
-                for (int i = 0; i < tokens.Length; i++, at++)
-                {
-                    batch.Token[at] = tokens[i];
-                    batch.Position[at] = reads[r].Position + i;
-                    batch.SequenceIdCount[at] = 1;
-                    batch.SequenceId[at][0] = reads[r].Sequence;
-                    batch.Logits[at] = (sbyte)(reads[r].Sample && i == tokens.Length - 1 ? 1 : 0);
-                }
-                last[r] = at - 1;
-                if (reads[r].Sample) asking++;
-            }
-        Check(LlamaNative.Decode(Handle, batch));
+        _batch.Clear();
+        var last = new int[reads.Length];
+        int at = 0, asking = 0;
+        for (int r = 0; r < reads.Length; r++)
+        {
+            var tokens = reads[r].Tokens.Span;
+            for (int i = 0; i < tokens.Length; i++, at++)
+                _batch.Add(reads[r].Sequence, tokens[i], reads[r].Position + i,
+                           reads[r].Sample && i == tokens.Length - 1 ? BatchOutput.Scores : BatchOutput.None);
+            last[r] = at - 1;
+            if (reads[r].Sample) asking++;
+        }
+        Check(_batch.Read());
 
             if (asking > 1)
             {
@@ -222,8 +221,7 @@ internal sealed unsafe class LlamaContext : IDisposable
         lock (_gate)
         {
             if (_context == IntPtr.Zero) return;
-            LlamaNative.BatchFree(_batch);
-
+            _batch.Dispose();
             LlamaNative.ContextFree(_context);
 
             _context = IntPtr.Zero;
