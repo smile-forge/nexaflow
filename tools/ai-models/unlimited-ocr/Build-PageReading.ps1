@@ -6,8 +6,7 @@
 .DESCRIPTION
     Nexaflow converts the makers' weights once, offline, and publishes the result; the app never converts anything on a
     user's machine. Every input is pinned: Unlimited-OCR at a Hugging Face revision, checked by hash; llama.cpp's
-    converter at the commit of the release the AI host runs (b11606), and that release's quantizer, checked by the hash
-    the host's project pins; PP-OCRv5's detector at a Hugging Face revision, checked by hash.
+    converter at release b11606's commit, and that release's quantizer, checked by hash; PP-OCRv5's detector at a Hugging Face revision, checked by hash.
 
       <Out>\reader\unlimited-ocr-q8_0.gguf          the language model, 8-bit
       <Out>\reader\unlimited-ocr-mmproj-f16.gguf    the vision encoder and projector, fp16
@@ -68,8 +67,8 @@ $DetectorFiles = [ordered]@{
 }
 $DetectorLicence = @('https://raw.githubusercontent.com/PaddlePaddle/PaddleOCR/dab3fe35379033fdcb2d0e9572fac0b36c9a9ebf/LICENSE',
                      '3840c5c0c61c294264d2dd77b8777be6ddd90121ef4e0e64abcd22edea581d6e')
-# llama.cpp as the AI host runs it: the converter at release b11606's commit, the quantizer from that release's CPU
-# build, checked by the hash Nexaflow.AiHost.csproj pins.
+# llama.cpp as the published build was made with: the converter at release b11606's commit, the quantizer from that
+# release's CPU build, checked by its hash.
 $LlamaCpp = @('https://github.com/ggml-org/llama.cpp', '1b70350c92563449576bcbbf552994b1d1ed847d')
 $LlamaBuild = @('https://github.com/ggml-org/llama.cpp/releases/download/b11606/llama-b11606-bin-win-cpu-x64.zip',
                 '8c0f4f2a1b808eebe00e738edf027cceea1aa9e6c883618bd37151666093f1b4')

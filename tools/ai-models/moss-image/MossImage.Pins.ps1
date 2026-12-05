@@ -9,7 +9,7 @@ $Packages = @('diffusers==0.41.0', 'transformers==5.19.0', 'accelerate==1.15.0',
                             'nvidia-ml-py==13.615.71')
 
 # MOSS-Image's text encoder is Qwen/Qwen3.5-9B unchanged; these are its llama.cpp builds at the revision the catalog's
-# Qwen3.5-9B chat model is pinned to, and the llama.cpp build the host runs them with.
+# Qwen3.5-9B chat model is pinned to, and the llama.cpp build the comparison ran them with.
 $Gguf         = 'unsloth/Qwen3.5-9B-GGUF'
 $GgufRevision = '3885219b6810b007914f3a7950a8d1b469d598a5'
 $GgufFiles    = [ordered]@{

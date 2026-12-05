@@ -96,12 +96,12 @@ internal static unsafe partial class LlamaNative
         public float YarnBetaFast;
         public float YarnBetaSlow;
         public uint YarnOriginalContext;
-        public float DefragThreshold;
         public IntPtr EvalCallback;
         public IntPtr EvalCallbackUserData;
         public int KeyType;
         public int ValueType;
         public nuint MoeCacheSize;
+        public float MoeCacheCpuShare;
         public IntPtr AbortCallback;
         public IntPtr AbortCallbackData;
         public byte Embeddings;
@@ -113,18 +113,6 @@ internal static unsafe partial class LlamaNative
         public IntPtr Samplers;
         public nuint SamplerCount;
         public IntPtr ContextOther;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    public struct Batch
-    {
-        public int TokenCount;
-        public int* Token;
-        public float* Embedding;
-        public int* Position;
-        public int* SequenceIdCount;
-        public int** SequenceId;
-        public sbyte* Logits;
     }
 
     public enum LogLevel
@@ -314,14 +302,44 @@ internal static unsafe partial class LlamaNative
     public static partial int TokenToPiece(IntPtr vocab, int token, byte* buffer, int length, int leftStrip,
                                            [MarshalAs(UnmanagedType.U1)] bool special);
 
-    [LibraryImport(Llama, EntryPoint = "llama_batch_init")]
-    public static partial Batch BatchInit(int tokens, int embedding, int maxSequences);
+    /// <summary><c>llama_process_type</c>: what a read of a batch does with it.</summary>
+    public enum ProcessType
+    {
+        Encode = 0,
+        Decode = 1,
+    }
 
-    [LibraryImport(Llama, EntryPoint = "llama_batch_free")]
-    public static partial void BatchFree(Batch batch);
+    /// <summary><c>llama_batch_ext_init</c>: a batch for <paramref name="context"/>, holding as many tokens as it reads at once.</summary>
+    [LibraryImport(Llama, EntryPoint = "llama_batch_ext_init")]
+    public static partial IntPtr BatchInit(IntPtr context);
 
-    [LibraryImport(Llama, EntryPoint = "llama_decode")]
-    public static partial int Decode(IntPtr context, Batch batch);
+    [LibraryImport(Llama, EntryPoint = "llama_batch_ext_free")]
+    public static partial void BatchFree(IntPtr batch);
+
+    [LibraryImport(Llama, EntryPoint = "llama_batch_ext_clear")]
+    public static partial void BatchClear(IntPtr batch);
+
+    /// <summary>Adds a token to <paramref name="sequence"/>, its position not yet set: its index in the batch; -1 where the batch is
+    /// full, -2 where the token is not the vocabulary's, -3 where the sequence is not the context's.</summary>
+    [LibraryImport(Llama, EntryPoint = "llama_batch_ext_add_token")]
+    public static partial int BatchAdd(IntPtr batch, int sequence, int token);
+
+    /// <summary>Sets the position of the batch's <paramref name="index"/>-th token — one, for a token.</summary>
+    [LibraryImport(Llama, EntryPoint = "llama_batch_ext_set_pos")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool BatchSetPosition(IntPtr batch, int index, int* position);
+
+    [LibraryImport(Llama, EntryPoint = "llama_batch_ext_set_output_logits")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool BatchSetOutputScores(IntPtr batch, int index, [MarshalAs(UnmanagedType.U1)] bool value);
+
+    [LibraryImport(Llama, EntryPoint = "llama_batch_ext_set_output_embd")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool BatchSetOutputHiddenState(IntPtr batch, int index, [MarshalAs(UnmanagedType.U1)] bool value);
+
+    /// <summary>Reads <paramref name="batch"/> into <paramref name="context"/>: 0 read, 1 no room left, 2 stopped, any other failed.</summary>
+    [LibraryImport(Llama, EntryPoint = "llama_process")]
+    public static partial int Process(IntPtr context, ProcessType type, IntPtr batch);
 
     [LibraryImport(Llama, EntryPoint = "llama_sampler_init_greedy")]
     public static partial IntPtr SamplerGreedy();

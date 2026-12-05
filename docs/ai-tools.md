@@ -242,8 +242,8 @@ on four CPU threads, so a page can ask it of every picture it shows — and a pa
 Baidu's Unlimited-OCR: its columns as one text, headings at levels from their numbering, maths as LaTeX, tables, its
 figures cut out of it, and a diagram drawn again as Mermaid by the workspace's image model.
 
-**The models.** `tools/ai-models/unlimited-ocr` converts the makers' weights with llama.cpp's own converter at the
-release the host runs (b11606), quantises the language model to 8-bit — 4-bit read nothing of a page of a few lines —
+**The models.** `tools/ai-models/unlimited-ocr` converts the makers' weights with llama.cpp's own converter at
+release b11606, quantises the language model to 8-bit — 4-bit read nothing of a page of a few lines —
 and sets the makers' chat template after the start token their code puts first; the detector goes to ONNX through
 paddle2onnx and is held to Paddle's predictor to 1e-4. The reference is the makers' transformers code and Paddle's
 predictor on pages of the Unlimited-OCR paper, the paper set in small print on one page, and in two scanned columns.

@@ -13,7 +13,7 @@ internal sealed unsafe class LlamaHiddenStates : IDisposable
     private readonly object _gate = new();
     private readonly IntPtr _memory;
     private IntPtr _context;
-    private LlamaNative.Batch _batch;
+    private readonly LlamaBatch _batch;
 
     /// <param name="longest">The most tokens a read takes: the context is made that long.</param>
     /// <exception cref="HostRequestException">llama.cpp would not make the context.</exception>
@@ -31,7 +31,12 @@ internal sealed unsafe class LlamaHiddenStates : IDisposable
         if (_context == IntPtr.Zero)
             throw new HostRequestException(HostErrorKind.Runtime, $"llama.cpp could not make a context of {longest} tokens; see the host's log.");
         _memory = LlamaNative.ContextMemory(_context);
-        _batch = LlamaNative.BatchInit(LlamaContext.DefaultBatch, 0, 1);
+        try { _batch = new LlamaBatch(_context); }
+        catch
+        {
+            LlamaNative.ContextFree(_context);
+            throw;
+        }
         Width = LlamaNative.ModelWidth(model.Handle);
         Longest = (int)LlamaNative.ContextSize(_context);
     }
@@ -52,20 +57,13 @@ internal sealed unsafe class LlamaHiddenStates : IDisposable
         {
             var context = _context != IntPtr.Zero ? _context : throw new ObjectDisposedException(nameof(LlamaHiddenStates));
             LlamaNative.MemoryClear(_memory, data: true);
-            var batch = _batch;
             for (int start = 0; start < tokens.Length; start += LlamaContext.DefaultBatch)
             {
                 int count = Math.Min(LlamaContext.DefaultBatch, tokens.Length - start);
-                batch.TokenCount = count;
+                _batch.Clear();
                 for (int i = 0; i < count; i++)
-                {
-                    batch.Token[i] = tokens[start + i];
-                    batch.Position[i] = start + i;
-                    batch.SequenceIdCount[i] = 1;
-                    batch.SequenceId[i][0] = 0;
-                    batch.Logits[i] = 1;
-                }
-                LlamaContext.Check(LlamaNative.Decode(context, batch));
+                    _batch.Add(0, tokens[start + i], start + i, BatchOutput.HiddenState);
+                LlamaContext.Check(_batch.Read());
                 for (int i = 0; i < count; i++)
                 {
                     float* row = LlamaNative.HiddenState(context, i);
@@ -82,7 +80,7 @@ internal sealed unsafe class LlamaHiddenStates : IDisposable
         lock (_gate)
         {
             if (_context == IntPtr.Zero) return;
-            LlamaNative.BatchFree(_batch);
+            _batch.Dispose();
             LlamaNative.ContextFree(_context);
             _context = IntPtr.Zero;
         }

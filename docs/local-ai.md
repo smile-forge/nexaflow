@@ -60,7 +60,7 @@ sherpa-onnx 1.13.8, Foundry Local 2.1.0.
 
 ### The model
 
-**Gemma 4 E4B** (text, image and audio in; text out) runs on llama.cpp b11606 from Google's
+**Gemma 4 E4B** (text, image and audio in; text out) runs on llama.cpp b13016 from Google's
 [QAT Q4_0 GGUF](https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf) and its multimodal projector, through the
 host's own decode loop over llama.cpp's C API and its multimodal library.
 
@@ -1242,8 +1242,10 @@ Hugging Face repository and checked by SHA-256 — the runtime each part is buil
 download. A language model's part says what it holds on a GPU with no context, its projector at work included, what
 each token of context adds, and the context it is given where there is room.
 
-**The language models**, as the host runs them — llama.cpp b11606, eight conversations in one cache, the projector
-loaded, sliding-window layers holding their window alone (RTX PRO 6000):
+**The language models**, as the host runs them — measured on llama.cpp b11606, eight conversations in one cache, the
+projector loaded, sliding-window layers holding their window alone (RTX PRO 6000). On b13016, the build the host runs,
+llama.cpp's own benchmark writes 5–9% faster and reads prompts 6–57% faster on the four it was run on (Gemma 4 E4B and
+26B-A4B, Qwen 3.5 9B and 3.6 35B-A3B), and no slower with the experts in this machine's memory:
 
 | Model | Build | Download | Holds at 8k / 32k | Writes | Sees | Tool calls | Offered from |
 |---|---|---|---|---|---|---|---|
@@ -1278,8 +1280,8 @@ A machine is offered such a model only where the host's share of its memory hold
 18.1 GB for Qwen 3.6.
 
 FreeToken's split of a token's missed experts — some copied to the cache, the rest read on the CPU where they lie, in the
-ratio of the link's bandwidth to the memory's — is not built: llama.cpp's cache is upstream's, and the split would need a
-fork of it and a CUDA build of our own. What it would win is where the cache is small — the 10 GB card's no cache writes
+ratio of the link's bandwidth to the memory's — is a share llama.cpp's context takes (`moe_cache_cpu_share`, experimental),
+which the host leaves at none, every missed expert copied. What it would win is where the cache is small — the 10 GB card's no cache writes
 48 tokens/s, its estimated best near 60 — while a card with a quarter of the experts' room is already at 145.
 
 - Reading a large photo adds 0.3–0.6 GB while it is read; the catalog's figures include it.
