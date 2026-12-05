@@ -675,7 +675,8 @@ twin (`Nexaflow.Visuals.Avalonia.Text`) in one process, each toolkit on a thread
 to so nothing regresses, not a picture to match: where the two differ, the question is which is right.
 
 - `report` writes a page saying, for each sample, whether the two laid trees hold the same pieces, how far apart their furthest edges
-  stand, and how many pixels of the two pictures differ, with both pictures and their difference.
+  stand, and how many pixels of the two pictures differ, with both pictures and their difference — kept in
+  `%LOCALAPPDATA%\Nexaflow\text-parity` unless `--out` says otherwise.
 - `view --only <name>` shows one sample live in a window of each toolkit, side by side; the window being used leads, and the other
   follows it through the document.
 - `trees` lists the edges standing furthest apart (`--in-order` in the order they are painted, so the first to move comes first), and

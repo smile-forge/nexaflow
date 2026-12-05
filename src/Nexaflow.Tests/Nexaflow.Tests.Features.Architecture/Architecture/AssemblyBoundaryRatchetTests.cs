@@ -88,6 +88,8 @@ public class AssemblyBoundaryRatchetTests
     private static readonly string[] EngineMakers =
     [
         "src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.cs",
+        // The same text control on Avalonia: a second painter over the same engine, which makes and keeps its own as the WPF one does.
+        "src/Nexaflow.Visuals.Avalonia.Text/Surface/NexaTextSurface.cs",
         "src/Nexaflow.Markdown/Engine/OffScreen.cs",
     ];
 

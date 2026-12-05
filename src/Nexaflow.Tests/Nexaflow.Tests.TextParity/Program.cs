@@ -24,7 +24,7 @@ internal static class Program
         switch (verb)
         {
             case "report":
-                return await Report(wpf, avalonia, Option(args, "--out") ?? Path.Combine(Path.GetTempPath(), "nexaflow-text-parity"), only);
+                return await Report(wpf, avalonia, Option(args, "--out") ?? Kept("text-parity"), only);
 
             case "probe":
                 await Probe.Run(wpf, avalonia, Option(args, "--text") ?? "", Option(args, "--family") ?? "Segoe UI",
@@ -45,7 +45,7 @@ internal static class Program
 
             case "bench":
                 Console.WriteLine(await Bench.RunAsync(wpf, avalonia, Corpus.All(only), int.TryParse(Option(args, "--repeats"), out var repeats) ? Math.Max(1, repeats) : 5,
-                                                       Option(args, "--out") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Nexaflow", "text-parity-bench"),
+                                                       Option(args, "--out") ?? Kept("text-parity-bench"),
                                                        Option(args, "--label"), Option(args, "--commit")));
                 return 0;
 
@@ -57,6 +57,13 @@ internal static class Program
                 return 2;
         }
     }
+
+    /// <summary>
+    /// Where what a verb writes is kept unless it is told otherwise: beside the app's other measurements, under the local application data,
+    /// so a report or a run stays to be read and compared after the tool has gone.
+    /// </summary>
+    private static string Kept(string folder) =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Nexaflow", folder);
 
     private static async Task<int> Report(WpfSide wpf, AvaloniaSide avalonia, string folder, string? only)
     {
