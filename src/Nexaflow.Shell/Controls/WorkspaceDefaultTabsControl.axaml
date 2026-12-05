@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:ctrl="using:Nexaflow.Shell.Controls"
+             x:Class="Nexaflow.Shell.Controls.WorkspaceDefaultTabsControl">
+
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+        <StackPanel Margin="0,0,0,12">
+            <TextBlock Text="{loc:Str Shell.Workspace.DefaultTabs.Title}" FontSize="15" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6"/>
+            <TextBlock TextWrapping="Wrap" FontSize="12" Classes="muted" Text="{loc:Str Shell.Workspace.DefaultTabs.Intro}"/>
+        </StackPanel>
+
+        <TextBlock x:Name="EmptyText" Grid.Row="1" Margin="0,4,0,0" FontSize="12" FontStyle="Italic" Classes="muted" IsVisible="False"
+                   Text="{loc:Str Shell.Workspace.DefaultTabs.Empty}"/>
+
+        <ScrollViewer Grid.Row="2" Margin="0,6,0,0" VerticalScrollBarVisibility="Auto">
+            <ItemsControl x:Name="RowsList">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="ctrl:DefaultTabRow">
+                        <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                CornerRadius="6" Padding="10,7" Margin="0,0,0,6">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{Binding Display}" VerticalAlignment="Center" FontSize="13"
+                                           Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"/>
+                                <Button Grid.Column="1" Classes="icon remove" Content="✕" Click="OnRemoveClick" Width="26" Height="26" FontSize="12"
+                                        ToolTip.Tip="{loc:Str Shell.Workspace.DefaultTabs.RemoveTip}"
+                                        AutomationProperties.AutomationId="DefaultTabs_Remove"/>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <Border Grid.Row="3" Margin="0,12,0,0" Padding="0,12,0,0" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+            <StackPanel>
+                <CheckBox x:Name="NoSessionRestoreCheck" Content="{loc:Str Shell.Workspace.DefaultTabs.NeverRestore}" FontSize="12"
+                          IsCheckedChanged="OnNoSessionRestoreChanged" AutomationProperties.AutomationId="DefaultTabs_NoSessionRestore"/>
+                <TextBlock TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0" Classes="muted"
+                           Text="{loc:Str Shell.Workspace.DefaultTabs.NeverRestoreNote}"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

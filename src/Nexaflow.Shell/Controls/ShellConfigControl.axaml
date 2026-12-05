@@ -1,0 +1,140 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:vm="using:Nexaflow.Shell.ViewModels"
+             x:Class="Nexaflow.Shell.Controls.ShellConfigControl"
+             x:DataType="vm:ShellConfigViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Grid.settingRow">
+            <Setter Property="Margin" Value="0,6"/>
+        </Style>
+        <Style Selector="Grid.settingRow > TextBlock.label">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.note">
+            <Setter Property="Margin" Value="180,2,0,12"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="ToggleSwitch">
+            <Setter Property="OnContent" Value="{x:Null}"/>
+            <Setter Property="OffContent" Value="{x:Null}"/>
+            <Setter Property="MinWidth" Value="0"/>
+        </Style>
+        <Style Selector="StackPanel.switchLine > TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="10,0,0,0"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <!-- Never scrolled sideways: a viewer that may scroll across measures its content at infinite width, where a * column stops
+         sharing the viewport and the notes are never given a width to wrap at. -->
+    <ScrollViewer Padding="20,12" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
+
+            <!-- Theme: applied as it is picked, so the choice is seen before it is saved. -->
+            <Grid Classes="settingRow" ColumnDefinitions="180,*">
+                <TextBlock Classes="label" Text="{loc:Str Shell.Options.Shell.Theme}"/>
+                <ComboBox Grid.Column="1" AutomationProperties.AutomationId="ShellThemeCombo" HorizontalAlignment="Stretch"
+                          ItemsSource="{Binding ThemeOptions}" SelectedItem="{Binding SelectedTheme}"
+                          DisplayMemberBinding="{Binding Display, x:DataType=vm:ThemeChoice}"/>
+            </Grid>
+            <ItemsControl Margin="180,4,0,12" ItemsSource="{Binding Swatches}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4"/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="Color">
+                        <Rectangle Width="18" Height="18" RadiusX="3" RadiusY="3">
+                            <Rectangle.Fill><SolidColorBrush Color="{Binding}"/></Rectangle.Fill>
+                        </Rectangle>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Language: the installed language packs. -->
+            <Grid Classes="settingRow" ColumnDefinitions="180,*">
+                <TextBlock Classes="label" Text="{loc:Str Shell.Options.Shell.Language}"/>
+                <ComboBox Grid.Column="1" AutomationProperties.AutomationId="ShellLanguageCombo" HorizontalAlignment="Stretch"
+                          ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SelectedLanguage}"/>
+            </Grid>
+            <TextBlock Classes="note" Text="{loc:Str Shell.Options.Shell.LanguageRestartNote}"/>
+
+            <!-- Text size, with a sample drawn at the size picked. -->
+            <Grid Classes="settingRow" ColumnDefinitions="180,*">
+                <TextBlock Classes="label" Text="{loc:Str Shell.Options.Shell.TextSize}"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <ComboBox Width="80" AutomationProperties.AutomationId="ShellTextSizeCombo"
+                              ItemsSource="{Binding TextSizeOptions}" SelectedItem="{Binding TextFontSize}"/>
+                    <TextBlock Text="{loc:Str Shell.Options.Shell.TextSample}" Margin="12,0,0,0" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextBrush}" FontSize="{Binding TextFontSize}"/>
+                </StackPanel>
+            </Grid>
+            <TextBlock Classes="note" Text="{loc:Str Shell.Options.Shell.TextSizeNote}"/>
+
+            <!-- Start with Windows -->
+            <Grid Classes="settingRow" ColumnDefinitions="180,*" Margin="0,12,0,2">
+                <TextBlock Classes="label" Text="{loc:Str Shell.Options.Shell.Startup}"/>
+                <StackPanel Grid.Column="1" Classes="switchLine" Orientation="Horizontal">
+                    <ToggleSwitch AutomationProperties.AutomationId="ShellPrestartToggle" IsChecked="{Binding PrestartAtLogin}"/>
+                    <TextBlock Text="{loc:Str Shell.Options.Shell.Preload}"/>
+                </StackPanel>
+            </Grid>
+            <TextBlock Classes="note" Text="{loc:Str Shell.Options.Shell.PreloadNote}"/>
+
+            <!-- Keep a window ready: a choice about the resident app, so only offered while it is on. -->
+            <StackPanel Margin="180,0,0,0" IsVisible="{Binding PrestartAtLogin}">
+                <StackPanel Classes="switchLine" Orientation="Horizontal">
+                    <ToggleSwitch AutomationProperties.AutomationId="ShellKeepWindowReadyToggle" IsChecked="{Binding KeepWindowReady}"/>
+                    <TextBlock Text="{loc:Str Shell.Options.Shell.KeepWindowReady}"/>
+                </StackPanel>
+                <TextBlock Classes="note" Margin="0,2,0,12" Text="{loc:Str Shell.Options.Shell.KeepWindowReadyNote}"/>
+            </StackPanel>
+
+            <!-- Workspaces you leave -->
+            <Grid Classes="settingRow" ColumnDefinitions="180,*">
+                <TextBlock Classes="label" Text="{loc:Str Shell.Options.Shell.Dormant}"/>
+                <ComboBox Grid.Column="1" Width="140" HorizontalAlignment="Left" AutomationProperties.AutomationId="ShellDormantWorkspaceCombo"
+                          ItemsSource="{Binding DormancyOptions}" SelectedItem="{Binding SelectedDormancy}"
+                          DisplayMemberBinding="{Binding Label, x:DataType=vm:DormancyOption}"/>
+            </Grid>
+            <TextBlock Classes="note" Text="{loc:Str Shell.Options.Shell.DormantNote}"/>
+
+            <!-- Background animations on battery -->
+            <Grid Classes="settingRow" ColumnDefinitions="180,*" Margin="0,12,0,2">
+                <TextBlock Classes="label" Text="{loc:Str Shell.Options.Shell.Battery}"/>
+                <StackPanel Grid.Column="1" Classes="switchLine" Orientation="Horizontal">
+                    <ToggleSwitch AutomationProperties.AutomationId="ShellBatteryAnimationsToggle" IsChecked="{Binding DisableAnimationsOnBattery}"/>
+                    <TextBlock Text="{loc:Str Shell.Options.Shell.BatteryToggle}"/>
+                </StackPanel>
+            </Grid>
+            <TextBlock Classes="note" Text="{loc:Str Shell.Options.Shell.BatteryNote}"/>
+
+            <!-- Enhanced AI protection -->
+            <Grid Classes="settingRow" ColumnDefinitions="180,*" Margin="0,12,0,2">
+                <TextBlock Classes="label" Text="{loc:Str Shell.Options.Shell.Protection}"/>
+                <StackPanel Grid.Column="1" Classes="switchLine" Orientation="Horizontal">
+                    <ToggleSwitch AutomationProperties.AutomationId="ShellAiProtectionToggle" IsChecked="{Binding EnhancedAiProtection}"/>
+                    <TextBlock Text="{loc:Str Shell.Options.Shell.AiProtection}"/>
+                </StackPanel>
+            </Grid>
+            <TextBlock Classes="note" Text="{loc:Str Shell.Options.Shell.AiProtectionNote}"/>
+
+            <!-- Safety logging -->
+            <Grid Classes="settingRow" ColumnDefinitions="180,*" Margin="0,12,0,2">
+                <TextBlock Classes="label" Text="{loc:Str Shell.Options.Shell.Diagnostics}"/>
+                <StackPanel Grid.Column="1" Classes="switchLine" Orientation="Horizontal">
+                    <ToggleSwitch AutomationProperties.AutomationId="ShellSafetyLoggingToggle" IsChecked="{Binding SafetyLogging}"/>
+                    <TextBlock Text="{loc:Str Shell.Options.Shell.SafetyLogging}"/>
+                </StackPanel>
+            </Grid>
+            <TextBlock Classes="note" Text="{loc:Str Shell.Options.Shell.SafetyLoggingNote}"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

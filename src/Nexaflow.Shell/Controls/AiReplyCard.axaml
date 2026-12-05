@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:svc="using:Nexaflow.Shell.Services"
+             xmlns:md="using:Nexaflow.Visuals.Avalonia.Text.Surface"
+             xmlns:beh="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Shell.Controls.AiReplyCard"
+             x:DataType="svc:ShellAIResponseHandler">
+
+    <!-- The whole of what the AI bar's line holds, rendered: a reply, what an approval explains, or a plan. Shown on hover over the
+         reply, pinned by a click on it; nothing behind it is blocked. -->
+    <Border Classes="popup" Padding="0" IsVisible="{Binding Card.IsOpen}"
+            PointerEntered="OnCardPointerEntered" PointerExited="OnCardPointerExited">
+        <Grid RowDefinitions="Auto,*">
+            <DockPanel Margin="14,8,8,0">
+                <Button DockPanel.Dock="Right" Classes="topBarAction" AutomationProperties.AutomationId="AiCard_Close"
+                        Command="{Binding Card.CloseCommand}" ToolTip.Tip="{loc:Str Shell.AiResponse.Close}">
+                    <TextBlock Text="✕" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                </Button>
+                <TextBlock Text="{Binding AiResponseAiName}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextMutedBrush}"/>
+            </DockPanel>
+
+            <!-- The scroller is outside the surface so a reply being written can be followed to its end. -->
+            <ScrollViewer Grid.Row="1" beh:ScrollFollowsEnd.IsEnabled="True"
+                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <md:NexaTextSurface Document="{Binding AiResponseText, Converter={x:Static md:AsEditedDocument.Instance}}"
+                                    Margin="14,6,14,12"/>
+            </ScrollViewer>
+        </Grid>
+    </Border>
+</UserControl>

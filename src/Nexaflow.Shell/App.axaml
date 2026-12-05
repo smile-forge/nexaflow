@@ -1,0 +1,33 @@
+<!--
+    The app's look. Fluent is the base: each theme rides on Fluent's Light or Dark palette, whichever it inherits, and its accent is
+    Fluent's (ThemeManager), so the controls Nexaflow does not restyle follow every theme's accent. Above it, the shell's own looks
+    (Themes/Styles.axaml) and its templated controls' themes.
+
+    The themes themselves are variants: ThemeManager adds a theme's dictionary to ThemeDictionaries when it is first chosen and
+    switches RequestedThemeVariant, live. Resources resolve in Avalonia's order — a dictionary's own entries, then the variant's
+    dictionary, then the merged dictionaries newest first — so a theme's overrides sit above the tokens and the features' own.
+-->
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Nexaflow.Shell.App"
+             RequestedThemeVariant="Dark">
+    <Application.Styles>
+        <!-- Fluent reads its palettes once, as it loads, and changes only their accent after; so both are here from the start. -->
+        <FluentTheme>
+            <FluentTheme.Palettes>
+                <ColorPaletteResources x:Key="Light"/>
+                <ColorPaletteResources x:Key="Dark"/>
+            </FluentTheme.Palettes>
+        </FluentTheme>
+        <StyleInclude Source="avares://Nexaflow.Shell/Themes/Styles.axaml"/>
+    </Application.Styles>
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://Nexaflow.Visuals.Avalonia.Common/Themes/Generic.axaml"/>
+                <MergeResourceInclude Source="avares://Nexaflow.Shell/Themes/ControlThemes.axaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

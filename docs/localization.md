@@ -135,12 +135,19 @@ How the pane opens beside a page, follows it and searches is covered under `Help
 Never put a culture in a file name under `Localization/` (`Help.fr.md`): MSBuild's culture detection would split it
 off into a satellite assembly instead of the pack.
 
+## Avalonia twins
+
+A project ported to Avalonia names the WPF project it replaces in its project file — `<WpfTwin>Nexaflow.Core</WpfTwin>` in
+`Nexaflow.Shell`, `<WpfTwin>Nexaflow.Visuals.Common</WpfTwin>` in `Nexaflow.Visuals.Avalonia.Common`. The two are one area:
+the port reads its twin's table and keeps an identical copy of it, so the words stay when the WPF project is removed. The guard
+holds each copy to what its twin says. A new port declares its twin and needs nothing else.
+
 ## What keeps it honest
 
 | Guard | Catches |
 |---|---|
 | `LanguagePackContentTests` | a shipped pack that doesn't hold exactly the source files; a mangled name; a satellite |
-| `LocalizationContentGuardTests` | a help page for a page kind its project doesn't register; an index outside Core; a missing picture; a key used in code but missing from English, or outside its project's area; a translation with keys or pages English lacks; a `locate:` link naming an AutomationId no view declares |
+| `LocalizationContentGuardTests` | a help page for a page kind its project doesn't register; an index outside Core; a missing picture; a key used in code but missing from English, or outside its project's area; a key two projects define, unless they are twins that word it alike; a translation with keys or pages English lacks; a `locate:` link naming an AutomationId no view declares |
 | `ConfigLabelGuardTests` | an Options row or enum value with no `[ConfigDisplayName]`, or with text where its key belongs; a section title (outside a provider) not read through `Str` |
 | `LanguageManagerTests`, `LocalizedStringsTests` | discovery that loads packs; the fallback chain; a pack loaded twice |
 | `nexaflowSetup.wixproj` | an installer payload missing a pack |

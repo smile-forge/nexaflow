@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:Nexaflow.Shell.Controls"
+             xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             x:Class="Nexaflow.Shell.Controls.PaneView"
+             x:Name="PaneRoot">
+    <Grid RowDefinitions="38,*">
+        <!-- Tab bar: breadcrumb left, tabs right. -->
+        <Border Grid.Row="0" Background="{DynamicResource TabStrip.Bg}" BorderBrush="{DynamicResource TabStrip.Border}"
+                BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="0.35*,0.65*">
+                <ctrl:BreadcrumbBar x:Name="BreadcrumbBarControl" Grid.Column="0"
+                                    AutomationProperties.AutomationId="Chrome_BreadcrumbBar"
+                                    BorderBrush="{DynamicResource TabStrip.Border}" BorderThickness="0,0,1,0"/>
+                <ctrl:TabStrip x:Name="TabStripControl" Grid.Column="1" AutomationProperties.AutomationId="TabStrip"/>
+            </Grid>
+        </Border>
+
+        <!-- The page, wrapped so a theme can draw a backdrop ("Page" region) behind whatever page is shown. -->
+        <vcc:ThemedRegion Grid.Row="1" Region="Page">
+            <ContentControl x:Name="ContentHost" Classes="pageHost"/>
+        </vcc:ThemedRegion>
+    </Grid>
+</UserControl>

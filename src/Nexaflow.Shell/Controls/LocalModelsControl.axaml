@@ -1,0 +1,121 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Shell.ViewModels"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Shell.Controls.LocalModelsControl"
+             x:DataType="vm:LocalModelsViewModel">
+
+    <UserControl.Styles>
+        <!-- A model the machine cannot run is listed, greyed, never chosen. -->
+        <Style Selector="ComboBox.localChoice ComboBoxItem" x:DataType="vm:LocalChoiceViewModel">
+            <Setter Property="IsEnabled" Value="{Binding Runs}"/>
+        </Style>
+        <Style Selector="ComboBox.localChoice ComboBoxItem:disabled">
+            <Setter Property="Opacity" Value="0.45"/>
+        </Style>
+        <!-- A model's mark: to download (⬇), here (✓), or not for this machine (⊘). -->
+        <Style Selector="TextBlock.choiceMark">
+            <Setter Property="Text" Value="⬇"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.choiceMark.here">
+            <Setter Property="Text" Value="✓"/>
+            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.choiceMark.cannotRun">
+            <Setter Property="Text" Value="⊘"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <DockPanel Margin="16,12">
+        <TextBlock DockPanel.Dock="Top" Text="{loc:Str Shell.Config.Local.Heading}" FontSize="13" FontWeight="SemiBold"
+                   Foreground="{DynamicResource TextBrush}"/>
+        <TextBlock DockPanel.Dock="Top" Text="{loc:Str Shell.Config.Local.Intro}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,10"
+                   Classes="muted"/>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <ItemsControl ItemsSource="{Binding Jobs}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:LocalJobViewModel">
+                            <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="0,10">
+                                <Grid ColumnDefinitions="200,*">
+                                    <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Top" Margin="0,6,0,0"
+                                               Foreground="{DynamicResource TextBrush}"/>
+                                    <StackPanel Grid.Column="1">
+                                        <ComboBox Classes="localChoice" AutomationProperties.AutomationId="LocalModels_Choice"
+                                                  AutomationProperties.Name="{Binding Label}"
+                                                  ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}"
+                                                  IsVisible="{Binding CanChoose}" HorizontalAlignment="Left" MinWidth="380">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:LocalChoiceViewModel">
+                                                    <DockPanel MinWidth="320">
+                                                        <TextBlock DockPanel.Dock="Left" Width="18" FontSize="12" Classes="choiceMark"
+                                                                   Classes.here="{Binding IsHere}" Classes.cannotRun="{Binding !Runs}"/>
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" FontSize="11" Margin="12,0,0,0"
+                                                                   Classes="muted" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding DisplayName}" FontSize="12" Foreground="{DynamicResource TextBrush}"/>
+                                                    </DockPanel>
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                        <TextBlock Text="{Binding Remark}" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" Classes="muted"
+                                                   IsVisible="{Binding Remark, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                                        <TextBlock Text="{Binding Note}" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" Classes="muted"
+                                                   IsVisible="{Binding !CanChoose}"/>
+                                        <TextBlock Text="{Binding Status}" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" Classes="muted"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- The tools: app-wide, each with what it does and Download while it is not here. -->
+                <TextBlock Text="{loc:Str Shell.Config.Local.ToolsHeading}" Margin="0,20,0,0" FontSize="13" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextBrush}"/>
+                <TextBlock Text="{loc:Str Shell.Config.Local.ToolsIntro}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,4" Classes="muted"/>
+
+                <!-- The CUDA pack, while a machine that runs on its GPU is without it: one download for every tool and model, so a tool
+                     whose own files are here offers none of its own. -->
+                <Border DataContext="{Binding CudaPack}" x:DataType="vm:LocalCudaPackViewModel" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="0,0,0,1" Padding="0,10" IsVisible="{Binding IsMissing, FallbackValue=False}">
+                    <Grid ColumnDefinitions="200,*">
+                        <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Top" Margin="0,2,0,0"
+                                   Foreground="{DynamicResource TextBrush}"/>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="{Binding About}" FontSize="11" TextWrapping="Wrap" Classes="muted"/>
+                            <Button Classes="row" Content="{Binding DownloadLabel}" Command="{Binding DownloadCommand}"
+                                    IsVisible="{Binding CanDownload}" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                    AutomationProperties.AutomationId="LocalModels_CudaPackDownload"
+                                    AutomationProperties.Name="{Binding DownloadLabel}"/>
+                            <TextBlock Text="{Binding Status}" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" Classes="muted"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <ItemsControl ItemsSource="{Binding Tools}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:LocalToolViewModel">
+                            <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="0,10">
+                                <Grid ColumnDefinitions="200,*">
+                                    <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Top" Margin="0,2,0,0"
+                                               AutomationProperties.AutomationId="LocalModels_Tool" Foreground="{DynamicResource TextBrush}"/>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="{Binding About}" FontSize="11" TextWrapping="Wrap" Classes="muted"/>
+                                        <Button Classes="row" Content="{Binding DownloadLabel}" Command="{Binding DownloadCommand}"
+                                                IsVisible="{Binding CanDownload}" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                                AutomationProperties.AutomationId="LocalModels_ToolDownload"
+                                                AutomationProperties.Name="{Binding DownloadLabel}"/>
+                                        <TextBlock Text="{Binding Status}" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" Classes="muted"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

@@ -1,0 +1,712 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctrl="using:Nexaflow.Shell.Controls"
+        xmlns:ribbon="using:Nexaflow.Shell.Controls.Ribbon"
+        xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons">
+    <!--
+        The shell's own looks, over Fluent (which draws the base controls in the active theme's palette — ThemeManager hands it
+        that). Every colour is a theme key reached dynamically, so a theme switch restyles open windows at once. A look shared by
+        many views is a style class; a control the shell owns has a control theme.
+    -->
+
+    <Style Selector="Window, UserControl">
+        <Setter Property="FontFamily" Value="Segoe UI, Inter, $Default"/>
+    </Style>
+    <Style Selector="TextBlock, SelectableTextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+    </Style>
+    <Style Selector="TextBlock.heading">
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="TextBlock.sectionHeading">
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="TextBlock.muted">
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+    </Style>
+
+    <!-- ══ Surfaces ══ -->
+    <Style Selector="Border.popup">
+        <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderLightBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="BoxShadow" Value="0 4 24 0 #80000000"/>
+    </Style>
+
+    <!-- ══ Text boxes ══ -->
+    <Style Selector="TextBox">
+        <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource AccentSubtleBrush}"/>
+        <Setter Property="CornerRadius" Value="7"/>
+        <Setter Property="Padding" Value="10,6"/>
+        <Setter Property="FontSize" Value="13"/>
+    </Style>
+    <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+    </Style>
+    <Style Selector="SelectableTextBlock">
+        <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}"/>
+    </Style>
+
+    <!-- The AI bar's box: transparent in its field, the AI's colour while the assistant is typing into it. -->
+    <Style Selector="ctrl|PlaceholderTextBox.aiInput">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Style Selector="^ /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+    </Style>
+    <Style Selector="ctrl|PlaceholderTextBox.aiInput.aiTyping">
+        <Setter Property="Foreground" Value="{DynamicResource AiBar.AiTyping}"/>
+    </Style>
+
+    <!-- ══ Buttons ══ -->
+    <!-- The window's caption buttons: drawn glyphs, so no font is needed for them. -->
+    <Style Selector="Button.caption">
+        <Setter Property="Width" Value="44"/>
+        <Setter Property="Height" Value="19"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="CornerRadius" Value="0"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        <Setter Property="VerticalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Chrome.CaptionHover}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Chrome.CaptionHover}"/>
+        </Style>
+        <Style Selector="^.close:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Chrome.CloseHover}"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+        </Style>
+    </Style>
+    <Style Selector="Path.caption">
+        <Setter Property="Width" Value="10"/>
+        <Setter Property="Height" Value="10"/>
+        <Setter Property="Stretch" Value="None"/>
+        <Setter Property="StrokeThickness" Value="1"/>
+        <Setter Property="Stroke" Value="{Binding $parent[Button].Foreground}"/>
+    </Style>
+
+    <!-- A text link in the top bar and its popups: muted, brightening under the pointer. -->
+    <Style Selector="Button.topBarAction">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{TemplateBinding Background}"/>
+        </Style>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="^.danger">
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+        </Style>
+        <Style Selector="^.primary">
+            <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="5"/>
+        </Style>
+    </Style>
+
+    <!-- The answer a question leads with, and the one beside it. -->
+    <Style Selector="Button.primaryAction, Button.secondaryAction, Button.dialog">
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Padding" Value="10,2"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Transitions">
+            <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.1"/></Transitions>
+        </Setter>
+    </Style>
+    <!-- Of two styles matching a button, the later wins, whatever their selectors: so the secondary look comes first, and the
+         primary one, which a dialog's confirming button adds to it, after. -->
+    <Style Selector="Button.secondaryAction, Button.dialog">
+        <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+    </Style>
+    <Style Selector="Button.dialog">
+        <Setter Property="MinWidth" Value="90"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="CornerRadius" Value="7"/>
+        <Setter Property="Padding" Value="8,6"/>
+    </Style>
+    <!-- A primary button keeps its own colour in every state, so a variant (danger, warning) sets only that colour. -->
+    <Style Selector="Button.primaryAction, Button.dialog.primary">
+        <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{Binding $parent[Button].Background}"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+            <Setter Property="Opacity" Value="0.85"/>
+        </Style>
+        <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{Binding $parent[Button].Background}"/>
+        </Style>
+        <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{Binding $parent[Button].Background}"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+            <Setter Property="Opacity" Value="0.5"/>
+        </Style>
+    </Style>
+    <Style Selector="Button.primaryAction.danger">
+        <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+    </Style>
+
+    <!-- A plain button in a settings row: Delete beside a downloaded model, Download beside a tool. -->
+    <Style Selector="Button.row">
+        <Setter Property="Padding" Value="10,4"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="CornerRadius" Value="5"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="ToolTip.ShowOnDisabled" Value="True"/>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Opacity" Value="0.4"/>
+        </Style>
+    </Style>
+
+    <!-- A link-like action: accent words, no frame. -->
+    <Style Selector="Button.link">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Padding" Value="8,0"/>
+        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Opacity" Value="0.85"/>
+        </Style>
+    </Style>
+
+    <!-- A button with no chrome of its own: its content is all it shows. -->
+    <Style Selector="Button.bare">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+    </Style>
+
+    <!-- A square icon button. -->
+    <Style Selector="Button.icon">
+        <Setter Property="Width" Value="28"/>
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="CornerRadius" Value="7"/>
+        <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderLightBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <!-- The AI bar's mic, filled red while it is on. -->
+        <Style Selector="^.mic">
+            <Setter Property="Width" Value="NaN"/>
+            <Setter Property="Height" Value="NaN"/>
+        </Style>
+        <Style Selector="^.mic.live">
+            <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+        </Style>
+        <!-- The AI box's clear, shown while the pointer is over the box. -->
+        <Style Selector="^.clear">
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+            <Setter Property="Opacity" Value="0"/>
+        </Style>
+    </Style>
+    <Style Selector="Border.userField:pointerover Button.icon.clear">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+
+    <!-- The AI bar's send: accent, or Cancel in red while a request is in flight; the same look for Queue. -->
+    <Style Selector="Button.send">
+        <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource AiBar.SendForeground}"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="VerticalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AiBar.SendForeground}"/>
+            <Setter Property="Opacity" Value="0.85"/>
+        </Style>
+        <Style Selector="^.cancel">
+            <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+            </Style>
+        </Style>
+    </Style>
+
+    <!-- The AI bar's background-tasks pill. -->
+    <Style Selector="Button.pill">
+        <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="Padding" Value="8,1"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Opacity" Value="0.85"/>
+        </Style>
+    </Style>
+
+    <!-- The page-context toggle: accent while on. -->
+    <Style Selector="ToggleButton.context">
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="CornerRadius" Value="7"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderLightBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="^:checked /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+        </Style>
+    </Style>
+
+    <!-- A ribbon-strip button: flat on the ribbon's own fill. -->
+    <Style Selector="Button.ribbon">
+        <Setter Property="Background" Value="{DynamicResource Ribbon.ButtonBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="0"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="FontWeight" Value="Medium"/>
+        <Setter Property="Padding" Value="14,0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+        </Style>
+    </Style>
+
+    <!-- A half-height ribbon-style button: the editor's and a settings page's small actions. -->
+    <Style Selector="Button.ribbonHalf">
+        <Setter Property="Background" Value="{DynamicResource Ribbon.ButtonBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="4"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Padding" Value="8,2"/>
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+        </Style>
+        <!-- Disabled, it looks as it does enabled, as the WPF shell's does: an action waiting on a choice is not greyed out. -->
+        <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{Binding $parent[Button].Background}"/>
+            <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}"/>
+        </Style>
+        <!-- An action that leads — Done, Add — in the accent's colour. Not "accent": Fluent's own class of that name fills the button. -->
+        <Style Selector="^.accentText">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+    </Style>
+
+    <!-- An entry in an overflow list: the whole width, its content to the left. -->
+    <Style Selector="Button.overflowEntry">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="4"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Padding" Value="8,6"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+    </Style>
+
+    <!-- ══ Tabs ══ -->
+    <!-- A shell tab: an underline in the accent when active; its close mark shows while the pointer is over it. -->
+    <Style Selector="TabStripItem.nexaTab">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        <Setter Property="BorderThickness" Value="0,0,0,2"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="CornerRadius" Value="6,6,0,0"/>
+        <Setter Property="Padding" Value="12,0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="VerticalAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                      Foreground="{TemplateBinding Foreground}"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^ TextBlock">
+            <Setter Property="Foreground" Value="{Binding $parent[TabStripItem].Foreground}"/>
+        </Style>
+        <Style Selector="^:pointerover">
+            <Setter Property="Background" Value="{DynamicResource Tab.HoverBg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="^:selected">
+            <Setter Property="Background" Value="{DynamicResource Tab.ActiveBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Tab.Accent}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Tab.Accent}"/>
+        </Style>
+    </Style>
+    <Style Selector="Button.tabClose">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Opacity" Value="0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Style Selector="^ TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="^:pointerover TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+    </Style>
+    <Style Selector="TabStripItem.nexaTab:pointerover Button.tabClose">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+
+    <!-- A section switcher's tabs inside a page: an underline under the one shown. -->
+    <Style Selector="TabItem.themed">
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Padding" Value="18,9"/>
+        <Style Selector="^:selected">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+    </Style>
+
+    <!-- ══ Lists ══ -->
+    <!-- A plain list: its rows are PlainListBoxItems, which a list's own styles may still pad differently. -->
+    <Style Selector="ListBox.plain">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="ItemContainerTheme" Value="{DynamicResource PlainListBoxItem}"/>
+    </Style>
+
+    <!-- ══ The AI bar ══ -->
+    <Style Selector="Border.aiField">
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        <Style Selector="^.voice">
+            <Setter Property="BorderBrush" Value="{DynamicResource AiBar.Voice.Assistant}"/>
+        </Style>
+        <Style Selector="^.held">
+            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+        </Style>
+    </Style>
+    <Style Selector="Rectangle.contextFill">
+        <Setter Property="Fill" Value="{DynamicResource TextMutedBrush}"/>
+        <Style Selector="^.nearlyFull">
+            <Setter Property="Fill" Value="{DynamicResource WarningBrush}"/>
+        </Style>
+    </Style>
+    <Style Selector="TextBlock.voiceLine">
+        <Setter Property="Foreground" Value="{DynamicResource AiBar.Voice.Assistant}"/>
+        <Style Selector="^.held">
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+        </Style>
+    </Style>
+    <!-- The user's last turn: shown a while, then fading as it gives its line back. -->
+    <Style Selector="TextBlock.voiceTurn">
+        <Setter Property="IsVisible" Value="False"/>
+        <Setter Property="Opacity" Value="0"/>
+        <Setter Property="Transitions">
+            <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.8"/></Transitions>
+        </Setter>
+        <Style Selector="^.fresh">
+            <Setter Property="IsVisible" Value="True"/>
+            <Setter Property="Opacity" Value="0.75"/>
+        </Style>
+    </Style>
+
+    <!-- ══ The toast ══ -->
+    <!-- The popup surface with a severity-coloured border; once its time is up it fades over two seconds. -->
+    <Style Selector="Border.toast">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="Opacity" Value="1"/>
+        <Style Selector="^.warning">
+            <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}"/>
+        </Style>
+        <Style Selector="^.error">
+            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+        </Style>
+        <Style Selector="^.fading">
+            <Setter Property="Opacity" Value="0"/>
+            <Setter Property="Transitions">
+                <Transitions><DoubleTransition Property="Opacity" Duration="0:0:2"/></Transitions>
+            </Setter>
+        </Style>
+    </Style>
+    <Style Selector="icons|IconGlyph.toastGlyph">
+        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+    </Style>
+    <Style Selector="Border.toast.warning icons|IconGlyph.toastGlyph">
+        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+    </Style>
+    <Style Selector="Border.toast.error icons|IconGlyph.toastGlyph">
+        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+    </Style>
+
+    <!-- ══ Menus ══ -->
+    <Style Selector="MenuItem.danger">
+        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+    </Style>
+
+    <!-- ══ The ribbon's button ══ -->
+    <!-- Every ribbon button, full or compact, in any shape. The control reads its item and hands these plain values down; a
+         frame shape fills the button, a badge shape sits behind the icon. The item's own colours are local values, so they hold
+         under the pointer; a custom frame is tinted rather than replaced. -->
+    <Style Selector="ribbon|RibbonItemButton">
+        <Setter Property="Background" Value="{DynamicResource Ribbon.ButtonBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="MinWidth" Value="45"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid Background="Transparent">
+                    <!-- The frame is drawn to the size the button was given, so it must not ask for one. -->
+                    <Canvas>
+                        <Path Name="frame" Data="{TemplateBinding FrameGeometry}" Fill="{TemplateBinding Background}"
+                              Stroke="{TemplateBinding BorderBrush}" StrokeThickness="{TemplateBinding FrameStroke}"/>
+                        <Path Name="tint" Data="{TemplateBinding FrameGeometry}" Fill="{DynamicResource Ribbon.HoverOverlay}" IsVisible="False"/>
+                    </Canvas>
+                    <StackPanel Name="content" Margin="0,6,0,2" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Grid Name="iconHost" HorizontalAlignment="Center">
+                            <Path Name="badge" IsVisible="{TemplateBinding IsBadge}"
+                                  Width="{TemplateBinding BadgeSize}" Height="{TemplateBinding BadgeSize}"
+                                  Data="{TemplateBinding BadgeGeometry}" Fill="{TemplateBinding BadgeFill}"
+                                  Stroke="{TemplateBinding BorderBrush}" StrokeThickness="{TemplateBinding BadgeStroke}"/>
+                            <icons:ResourceIcon Name="icon" FontSize="24" Icon="{TemplateBinding Icon}" Resource="{TemplateBinding IconResource}"
+                                                Foreground="{TemplateBinding IconForeground}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                        <TextBlock Name="label" Margin="1,4,1,0" HorizontalAlignment="Center" Text="{TemplateBinding Caption}"
+                                   Foreground="{TemplateBinding Foreground}"/>
+                    </StackPanel>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:shaped /template/ StackPanel#content">
+            <Setter Property="Margin" Value="6,6,6,2"/>
+        </Style>
+        <Style Selector="^:compact /template/ StackPanel#content">
+            <Setter Property="Orientation" Value="Horizontal"/>
+            <Setter Property="Margin" Value="10,4"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+        </Style>
+        <Style Selector="^:compact /template/ Grid#iconHost">
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="^:compact /template/ icons|ResourceIcon#icon">
+            <Setter Property="FontSize" Value="16"/>
+        </Style>
+        <Style Selector="^:compact /template/ TextBlock#label">
+            <Setter Property="Margin" Value="1,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="^:pointerover">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="^:pointerover /template/ Path#frame">
+            <Setter Property="Fill" Value="{DynamicResource BorderBrush}"/>
+        </Style>
+        <Style Selector="^:pressed /template/ Path#frame">
+            <Setter Property="Fill" Value="{DynamicResource Surface2Brush}"/>
+        </Style>
+        <Style Selector="^:customFrame:pointerover /template/ Path#frame">
+            <Setter Property="Fill" Value="{Binding $parent[ribbon:RibbonItemButton].Background}"/>
+        </Style>
+        <Style Selector="^:customFrame:pointerover /template/ Path#tint">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+    </Style>
+    <!-- ── Settings editors ───────────────────────────────────────────────────────────────────── -->
+
+    <!-- A path that is not usable: the box says so in the danger colour, and why as its tooltip. -->
+    <Style Selector="TextBox.invalid">
+        <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+    </Style>
+    <Style Selector="TextBox.invalid:pointerover /template/ Border#PART_BorderElement, TextBox.invalid:focus /template/ Border#PART_BorderElement">
+        <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+    </Style>
+
+    <!-- Clearing a value: out of the way until the row is pointed at or holds the focus. -->
+    <Style Selector="Button.clearValue">
+        <Setter Property="Width" Value="22"/>
+        <Setter Property="Height" Value="22"/>
+        <Setter Property="Padding" Value="3"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="4"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Opacity" Value="0"/>
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.12"/>
+            </Transitions>
+        </Setter>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+        </Style>
+    </Style>
+    <Style Selector="Grid.optionRow:pointerover Button.clearValue, Grid.optionRow:focus-within Button.clearValue">
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+
+    <!-- A colour in a swatch bank: a round chip, the colour itself. -->
+    <Style Selector="Button.swatch">
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="999"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <!-- The chip is its colour: no button chrome over it, pointed at or not. -->
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"/>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover">
+            <Setter Property="BorderBrush" Value="{DynamicResource TextBrush}"/>
+        </Style>
+    </Style>
+
+    <!-- Removing a row: quiet until pointed at, then the danger colour. -->
+    <Style Selector="Button.icon.remove">
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+        </Style>
+    </Style>
+
+    <!-- ── Pickers ────────────────────────────────────────────────────────────────────────────── -->
+
+    <Style Selector="Border.pickerHeader">
+        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        <Setter Property="Padding" Value="22,18"/>
+    </Style>
+    <Style Selector="Border.pickerFoot">
+        <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        <Setter Property="BorderThickness" Value="0,1,0,0"/>
+        <Setter Property="Padding" Value="22,14"/>
+    </Style>
+    <Style Selector="Border.pickerButtons">
+        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        <Setter Property="BorderThickness" Value="0,1,0,0"/>
+        <Setter Property="Padding" Value="22,15"/>
+    </Style>
+    <Style Selector="TreeView.picker">
+        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Margin" Value="12"/>
+        <Setter Property="Padding" Value="6,8"/>
+        <Setter Property="FontSize" Value="13"/>
+    </Style>
+
+    <!-- Save as Replace: the confirming button goes the warning colour while the file is already there. -->
+    <Style Selector="Button.dialog.primary.warning">
+        <Setter Property="Background" Value="{DynamicResource WarningBrush}"/>
+    </Style>
+</Styles>

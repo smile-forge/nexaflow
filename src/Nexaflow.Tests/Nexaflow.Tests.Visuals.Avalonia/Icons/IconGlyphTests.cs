@@ -1,5 +1,11 @@
+using System.Runtime.InteropServices;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Headless;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Nexaflow.Icons;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Avalonia.Icons;
@@ -7,8 +13,9 @@ using Nexaflow.Visuals.Avalonia.Icons;
 namespace Nexaflow.Tests.Visuals.Avalonia.Icons;
 
 /// <summary>
-/// An icon drawn as text: a Fluent icon in the bundled face, an emoji in the surrounding text's, and beside it, on a button, a
-/// label only when there is one to show.
+/// An icon drawn as a glyph: a Fluent icon in the bundled face, an emoji in the surrounding text's family and then the emoji
+/// faces, tinted with the foreground unless its own colours are asked for; and beside it, on a button, a label only when there is
+/// one to show.
 /// </summary>
 [TestClass]
 [NoCoverage("Nexaflow.Visuals.Avalonia.Icons has no node in the product tree")]
@@ -21,18 +28,50 @@ public class IconGlyphTests
     {
         var glyph = new IconGlyph { Icon = Fluent.Icon };
 
-        Assert.AreEqual(IconFonts.FluentFont, glyph.FontFamily);
-        Assert.AreEqual(Fluent.Glyph, glyph.Text);
+        Assert.AreEqual(IconFonts.FluentFont, glyph.Family);
+        Assert.AreEqual(Fluent.Glyph, glyph.Glyph);
     });
 
     [TestMethod]
-    public void AnEmoji_IsItself_InTheSurroundingFont() => AvaloniaSession.Run(() =>
+    public void AnEmoji_IsItself_InTheFirstFaceHoldingIt() => AvaloniaSession.Run(() =>
     {
-        var glyph = new IconGlyph { Icon = Fluent.Icon };
+        var glyph = new IconGlyph { Icon = Fluent.Icon, FontFamily = new FontFamily("Segoe UI") };
         glyph.Icon = IconRef.Emoji("🚀");
 
-        Assert.IsFalse(glyph.IsSet(TextBlock.FontFamilyProperty), "the Fluent face outlived the Fluent icon");
-        Assert.AreEqual("🚀", glyph.Text);
+        Assert.AreEqual("🚀", glyph.Glyph);
+        Assert.AreEqual("Segoe UI Emoji", glyph.Family.Name, "the surrounding face has no rocket, so the emoji face draws it");
+
+        glyph.Icon = IconRef.Emoji("A");
+        Assert.AreEqual("Segoe UI", glyph.Family.Name, "a character the surrounding face holds is drawn in that face");
+    });
+
+    [TestMethod]
+    public void TheSystemsOwnChoice_NeverComesBeforeTheEmojiFaces() => AvaloniaSession.Run(() =>
+    {
+        // The symbol face holds this one too, in an older design; the emoji face, ahead of it, is the one WPF draws.
+        var glyph = new IconGlyph { Icon = IconRef.Emoji("🗂"), FontFamily = new FontFamily("Segoe UI, Inter, $Default") };
+
+        Assert.AreEqual("Segoe UI Emoji", glyph.Family.Name);
+    });
+
+    [TestMethod]
+    public void AShape_IsTheSymbolFacesPlainDesign_AsWpfDrawsIt() => AvaloniaSession.Run(() =>
+    {
+        // ◀ is in the emoji face too, boxed; WPF's composite font looks for geometric shapes in the symbol face instead.
+        var glyph = new IconGlyph { Icon = IconRef.Emoji("◀"), FontFamily = new FontFamily("Segoe UI") };
+
+        Assert.AreEqual("Segoe UI Symbol", glyph.Family.Name);
+    });
+
+    [TestMethod]
+    public void AnEmoji_IsOneTint_UnlessItsOwnColoursAreAskedFor() => AvaloniaSession.Run(() =>
+    {
+        var abacus = IconRef.Emoji("🧮");
+
+        var tinted = Drawn(abacus, IconInk.Tinted);
+        Assert.IsTrue(HasInk(tinted), "a tinted emoji drew nothing");
+        Assert.IsFalse(HasColour(tinted), "a tinted emoji showed colours other than its foreground");
+        Assert.IsTrue(HasColour(Drawn(abacus, IconInk.Colour)), "an emoji in its own colours showed only one");
     });
 
     [TestMethod]
@@ -66,4 +105,47 @@ public class IconGlyphTests
         Assert.AreEqual(14, ((IconGlyph)label.Children[0]).FontSize);
         window.Close();
     });
+
+    /// <summary><paramref name="icon"/> drawn large in pure red on white, as the window shows it.</summary>
+    private static WriteableBitmap Drawn(IconRef icon, IconInk ink)
+    {
+        var glyph = new IconGlyph { Icon = icon, FontSize = 64, Foreground = Brushes.Red, Ink = ink };
+        var window = new Window { Width = 120, Height = 120, Content = new Border { Background = Brushes.White, Child = glyph } };
+        window.Show();
+        var frame = window.CaptureRenderedFrame() ?? throw new AssertFailedException("no frame was drawn");
+        window.Close();
+        return frame;
+    }
+
+    /// <summary>
+    /// Whether any pixel is off the line from white to red — every shade a red glyph's edge can blend to over white has equal green
+    /// and blue, so a pixel where they differ is a colour the glyph brought itself.
+    /// </summary>
+    private static bool HasColour(WriteableBitmap frame)
+    {
+        using var pixels = frame.Lock();
+        var blue = pixels.Format == PixelFormat.Rgba8888 ? 2 : 0;
+        var row = new byte[pixels.RowBytes];
+        for (var y = 0; y < pixels.Size.Height; y++)
+        {
+            Marshal.Copy(pixels.Address + y * pixels.RowBytes, row, 0, row.Length);
+            for (var x = 0; x < pixels.Size.Width; x++)
+                if (Math.Abs(row[x * 4 + 1] - row[x * 4 + blue]) > 24) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Whether the glyph drew at all: a pixel whose green has gone well below the white around it.</summary>
+    private static bool HasInk(WriteableBitmap frame)
+    {
+        using var pixels = frame.Lock();
+        var row = new byte[pixels.RowBytes];
+        for (var y = 0; y < pixels.Size.Height; y++)
+        {
+            Marshal.Copy(pixels.Address + y * pixels.RowBytes, row, 0, row.Length);
+            for (var x = 0; x < pixels.Size.Width; x++)
+                if (row[x * 4 + 1] < 128) return true;
+        }
+        return false;
+    }
 }

@@ -1,0 +1,538 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+        xmlns:vm="using:Nexaflow.Shell.ViewModels"
+        xmlns:ctrl="using:Nexaflow.Shell.Controls"
+        xmlns:ribbon="using:Nexaflow.Shell.Controls.Ribbon"
+        xmlns:cvn="using:Nexaflow.Shell.Converters"
+        xmlns:dlg="using:Nexaflow.Interaction"
+        xmlns:m="using:Nexaflow.Session.Models"
+        xmlns:fc="using:Nexaflow.Features.Common"
+        xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+        xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+        xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+        xmlns:md="using:Nexaflow.Visuals.Avalonia.Text.Surface"
+        x:Class="Nexaflow.Shell.Windows.NexaWindow"
+        x:DataType="vm:NexaWindowViewModel"
+        Title="NexaFlow" Width="1280" Height="880" MinWidth="980" MinHeight="600"
+        AutomationProperties.AutomationId="MainWindow"
+        Background="{DynamicResource BgBrush}"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="19"
+        WindowDecorations="BorderOnly">
+
+    <Window.KeyBindings>
+        <KeyBinding Gesture="Escape" Command="{Binding EscapeCommand}"/>
+        <KeyBinding Gesture="Ctrl+W" Command="{Binding CloseActiveTabCommand}"/>
+        <KeyBinding Gesture="F1" Command="{Binding ToggleHelpCommand}"/>
+    </Window.KeyBindings>
+
+    <Window.DataTemplates>
+        <!-- The built-in questions, above Options and Configure in the modal host. -->
+        <DataTemplate DataType="dlg:ConfirmationRequest">
+            <Border Classes="popup" Width="420" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="20">
+                <StackPanel>
+                    <TextBlock Text="{Binding Title}" Classes="heading" Margin="0,0,0,10"/>
+                    <TextBlock Text="{Binding Prompt}" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,18"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                        <Button Classes="dialog" AutomationProperties.AutomationId="Chrome_ConfirmCancel"
+                                Content="{Binding CancelLabel}" Command="{Binding CancelCommand}"/>
+                        <!-- A third answer, when the question has one: "Discard" beside "Apply" and "Keep editing". -->
+                        <Button Classes="dialog" AutomationProperties.AutomationId="Chrome_ConfirmAlternate"
+                                Content="{Binding AlternateLabel}" Command="{Binding AlternateCommand}"
+                                IsVisible="{Binding HasAlternate}"/>
+                        <Button Classes="dialog primary" AutomationProperties.AutomationId="Chrome_ConfirmOk"
+                                Content="{Binding ConfirmLabel}" Command="{Binding ConfirmCommand}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate DataType="dlg:PromptRequest">
+            <Border Classes="popup" Width="420" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="20">
+                <StackPanel>
+                    <TextBlock Text="{Binding Title}" Classes="heading" Margin="0,0,0,10"/>
+                    <TextBlock Text="{Binding Label}" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,6"/>
+                    <TextBox ctrl:FocusOnLoad.Enabled="True" AutomationProperties.AutomationId="ShellPromptBox"
+                             Text="{Binding Value}" Margin="0,0,0,18" AcceptsReturn="False">
+                        <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter"  Command="{Binding ConfirmCommand}"/>
+                            <KeyBinding Gesture="Escape" Command="{Binding CancelCommand}"/>
+                        </TextBox.KeyBindings>
+                    </TextBox>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                        <Button Classes="dialog" AutomationProperties.AutomationId="ShellPromptCancel"
+                                Content="{loc:Str Shell.Prompt.Cancel}" Command="{Binding CancelCommand}"/>
+                        <Button Classes="dialog primary" AutomationProperties.AutomationId="ShellPromptOk"
+                                Content="{loc:Str Shell.Prompt.Ok}" Command="{Binding ConfirmCommand}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate DataType="vm:OptionsViewModel">
+            <Grid ColumnDefinitions="*,8*,*" RowDefinitions="*,8*,*">
+                <Border Grid.Row="1" Grid.Column="1" Classes="popup"
+                        MinWidth="720" MinHeight="460" MaxWidth="1400" MaxHeight="1000">
+                    <ctrl:OptionsPanel AutomationProperties.AutomationId="Chrome_OptionsPanel"/>
+                </Border>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate DataType="vm:WorkspaceConfigViewModel">
+            <Border Classes="popup" Width="960" Height="600" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <ctrl:WorkspaceConfigPanel/>
+            </Border>
+        </DataTemplate>
+
+        <!-- The pane tree: a lone Pane is one PaneView; a SplitPaneNode is two side by side. Each pane view takes the window's
+             commands from the window it is in. -->
+        <DataTemplate DataType="vm:Pane">
+            <ctrl:PaneView Pane="{Binding}" Shell="{Binding $parent[Window].DataContext}"/>
+        </DataTemplate>
+        <DataTemplate DataType="vm:SplitPaneNode">
+            <ctrl:SplitPaneView/>
+        </DataTemplate>
+
+        <DataTemplate DataType="vm:RibbonEditorViewModel">
+            <ribbon:RibbonEditor AutomationProperties.AutomationId="Chrome_RibbonEditor"
+                                 RibbonWidth="{Binding #RibbonControl.Bounds.Width}"/>
+        </DataTemplate>
+    </Window.DataTemplates>
+
+    <Grid x:Name="RootGrid" RowDefinitions="19,72,*,5,90">
+
+        <!-- WINDOW BACKDROP — the theme's scene behind every row. A plain theme supplies none and this is inert. -->
+        <vcc:ThemedRegion Grid.Row="0" Grid.RowSpan="5" Region="Window" IsHitTestVisible="False" ZIndex="-10"/>
+
+        <!-- ROW 0 — CAPTION. The window system drags, snaps and double-clicks it; the buttons are its caption buttons, so
+             Windows 11 offers snap layouts over Maximise. -->
+        <Border Grid.Row="0" Background="{DynamicResource Chrome.Deep}"
+                WindowDecorationProperties.ElementRole="TitleBar"/>
+        <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="MinimizeButton" Classes="caption" AutomationProperties.AutomationId="Chrome_Minimize"
+                    WindowDecorationProperties.ElementRole="MinimizeButton"
+                    ToolTip.Tip="{loc:Str Shell.Caption.Minimise}" Click="OnMinimizeClick">
+                <Path Classes="caption" Data="M0,5 H10"/>
+            </Button>
+            <Button x:Name="MaximizeRestoreButton" Classes="caption" AutomationProperties.AutomationId="Chrome_MaximizeRestore"
+                    WindowDecorationProperties.ElementRole="MaximizeButton"
+                    ToolTip.Tip="{loc:Str Shell.Caption.Maximise}" Click="OnMaximizeRestoreClick">
+                <Path x:Name="MaximizeGlyph" Classes="caption" Data="M0.5,0.5 H9.5 V9.5 H0.5 Z"/>
+            </Button>
+            <Button x:Name="CloseButton" Classes="caption close" AutomationProperties.AutomationId="Chrome_Close"
+                    WindowDecorationProperties.ElementRole="CloseButton"
+                    ToolTip.Tip="{loc:Str Shell.Caption.Close}" Click="OnCloseClick">
+                <Path Classes="caption" Data="M0,0 L10,10 M10,0 L0,10"/>
+            </Button>
+        </StackPanel>
+
+        <!-- ROW 1 — TOP BAR: logo and activity | the ribbon | Help, Options and Messages. -->
+        <Grid Grid.Row="1" x:Name="TopBar" ColumnDefinitions="200,*,180" Background="{DynamicResource Chrome.Panel}">
+
+            <Border Grid.Column="0" Background="{DynamicResource Chrome.Deep}" BorderBrush="{DynamicResource Chrome.Border}"
+                    BorderThickness="0,0,1,0" ClipToBounds="True">
+                <Grid Margin="20,0" RowDefinitions="*,Auto">
+                    <!-- The logo's gradient follows the theme's accent. -->
+                    <TextBlock Grid.Row="0" VerticalAlignment="Center" Text="⬡ NexaFlow" FontSize="20" FontWeight="Bold"
+                               Foreground="{DynamicResource AccentGradientBrush}" ToolTip.Tip="NexaFlow"/>
+                    <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
+                        <!-- Controls a page left running in the background, such as audio's transport. -->
+                        <ItemsControl Grid.Column="0" VerticalAlignment="Bottom" Margin="0,0,6,10" ItemsSource="{Binding MediatedTasks}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="fc:MediatedTaskRegistration">
+                                    <ctrl:MediatedTaskHost Registration="{Binding}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <ctrl:ActivityTicker Grid.Column="1" x:Name="ActivityTicker" Margin="0,0,0,10" ItemsSource="{Binding BackgroundTasks}"/>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1" Background="{DynamicResource Chrome.Bg}" BorderBrush="{DynamicResource Chrome.Border}"
+                    BorderThickness="0,1,0,0">
+                <ribbon:RibbonControl x:Name="RibbonControl"
+                                      AutomationProperties.AutomationId="RibbonControl"
+                                      Runtime="{Binding CurrentRuntime}"
+                                      Workspace="{Binding CurrentRuntime.Workspace}"
+                                      Workspaces="{Binding Workspaces}"
+                                      CanSwitchWorkspace="{Binding CanSwitchWorkspace}"
+                                      SelectWorkspaceCommand="{Binding SelectWorkspaceCommand}"
+                                      ConfigureWorkspaceCommand="{Binding ConfigureCurrentWorkspaceCommand}"
+                                      NewWorkspaceCommand="{Binding NewWorkspaceCommand}"
+                                      UseTabsetAsDefaultCommand="{Binding UseTabsetAsDefaultCommand}"
+                                      OpenPageCommand="{Binding OpenRibbonItemCommand}"
+                                      OpenPageInNewWindowCommand="{Binding OpenRibbonItemInNewWindowCommand}"
+                                      Shell="{Binding ShellServices}"/>
+            </Border>
+
+            <Border Grid.Column="2" BorderBrush="{DynamicResource Chrome.Border}" BorderThickness="1,0,0,0"
+                    Background="{DynamicResource Chrome.RightPanel}">
+                <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,20,10">
+                    <!-- Help: this page's help, beside it (also F1); pressed again while it shows that page, it closes. -->
+                    <Button Classes="topBarAction" Command="{Binding ToggleHelpCommand}" HorizontalAlignment="Right" Margin="0,0,0,4"
+                            AutomationProperties.AutomationId="Chrome_HelpButton"
+                            AutomationProperties.Name="{loc:Str Shell.Help.Button}" ToolTip.Tip="{loc:Str Shell.Help.Tooltip}">
+                        <!-- A ring, not a rounded border: a shape is drawn as one smooth outline at any scaling. -->
+                        <Panel Width="15" Height="15">
+                            <Ellipse Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.2"/>
+                            <TextBlock Text="?" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Panel>
+                    </Button>
+                    <Button Classes="topBarAction" Command="{Binding ToggleOptionsCommand}" HorizontalAlignment="Right" Margin="0,0,0,6"
+                            AutomationProperties.AutomationId="Chrome_OptionsButton">
+                        <TextBlock Text="{loc:Str Shell.TopBar.Options}" Foreground="{DynamicResource TextMutedBrush}" FontSize="12"/>
+                    </Button>
+                    <Button x:Name="MessagesButton" Classes="topBarAction" Command="{Binding ToggleNotificationsCommand}"
+                            HorizontalAlignment="Right" AutomationProperties.AutomationId="NotificationsButton">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="M2 2h12v9H9l-3 3V11H2z" Fill="{DynamicResource TextMutedBrush}" Width="12" Height="12"
+                                  Stretch="Uniform" Margin="0,0,5,0"/>
+                            <TextBlock Text="{loc:Str Shell.TopBar.Messages}" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" Margin="0,0,4,0"/>
+                            <Border Background="{DynamicResource AccentBrush}" CornerRadius="8" Padding="4,1"
+                                    IsVisible="{Binding UnreadCount, Converter={x:Static cv:CountConverters.IsPositive}}">
+                                <TextBlock Text="{Binding UnreadCount}" Foreground="{DynamicResource OnAccentBrush}" FontSize="9" FontWeight="SemiBold"/>
+                            </Border>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- ROW 2 — CONTENT: the pane tree, drawn by the data templates above. -->
+        <ContentControl Grid.Row="2" x:Name="RootPaneHost" Content="{Binding RootPaneNode}"/>
+
+        <!-- REPLY CARD — the whole of the AI bar's reply, just above the bar. -->
+        <ctrl:AiReplyCard x:Name="ReplyCardView" Grid.Row="0" Grid.RowSpan="4" ZIndex="100" DataContext="{Binding Ai}"
+                          HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="54,80,12,6" MaxWidth="960"/>
+
+        <!-- Voice mode: what a spoken reply holds that speech cannot carry, over the page until Escape or the conversation's end. -->
+        <ItemsControl x:Name="VoiceShown" Grid.Row="0" Grid.RowSpan="4" ZIndex="90" ItemsSource="{Binding Voice.Shown}"
+                      Focusable="False" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="760">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ShownBlockViewModel">
+                    <Border Classes="popup" Padding="10" Margin="0,8,0,0">
+                        <ScrollViewer MaxHeight="460" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <md:NexaTextSurface Document="{Binding Markdown, Converter={x:Static md:AsEditedDocument.Instance}}"/>
+                        </ScrollViewer>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- ROW 3 — SPLITTER between the page and the AI bar. -->
+        <GridSplitter Grid.Row="3" ResizeDirection="Rows" Background="Transparent"/>
+
+        <!-- ROW 4 — AI BAR, the "AiBar" region: a theme may paint a backdrop here apart from the page. -->
+        <vcc:ThemedRegion Grid.Row="4" Region="AiBar">
+            <Border Background="Transparent" BorderBrush="{DynamicResource AiBar.Border}" BorderThickness="0,1,0,0">
+                <Grid x:Name="AiBarGrid" Margin="12,5" ColumnDefinitions="30,*,56" RowDefinitions="Auto,*">
+
+                    <!-- The AI's field: its status dot and, while it has something to say, one line beside it. -->
+                    <Border x:Name="AiField" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" Classes="aiField"
+                            Classes.voice="{Binding Voice.IsActive}" Classes.held="{Binding Voice.Confirmation?.IsHeld, TargetNullValue=False}"
+                            Margin="0,0,0,4" Padding="3,2" HorizontalAlignment="Left" Width="30" CornerRadius="8" BorderThickness="1"
+                            Background="{DynamicResource AiBar.InputBg}">
+                        <DockPanel>
+                            <!-- Along the line's foot: how much of the model's context the conversation fills. -->
+                            <Grid DockPanel.Dock="Bottom" Height="1.5" Margin="6,2,6,0" ToolTip.Tip="{Binding AiContextUse?.Text}"
+                                  IsVisible="{Binding AiContextUse, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{Binding AiContextUse?.Fill, Converter={x:Static cvn:ShareConverters.Star}}"/>
+                                    <ColumnDefinition Width="{Binding AiContextUse?.Rest, Converter={x:Static cvn:ShareConverters.Star}}"/>
+                                </Grid.ColumnDefinitions>
+                                <Rectangle Grid.Column="0" Classes="contextFill" Classes.nearlyFull="{Binding AiContextUse?.IsNearlyFull, TargetNullValue=False}"/>
+                                <Rectangle Grid.Column="1" Fill="{DynamicResource BorderBrush}" Opacity="0.5"/>
+                            </Grid>
+                            <ctrl:AiStatusDot DockPanel.Dock="Left" AutomationProperties.AutomationId="AiBar_StatusDot"
+                                              IsBusy="{Binding AiIsBusy}" HandlerSymbol="{Binding AiHandlerSymbol}"
+                                              Warning="{Binding LocalAiNotice}" IsListening="{Binding AiIsListening}"
+                                              Width="22" Height="22"/>
+                            <!-- The workspace's background tasks, while it has any; the pill opens their list. -->
+                            <Button x:Name="TasksPill" DockPanel.Dock="Right" Classes="pill" AutomationProperties.AutomationId="AiBar_BackgroundTasks"
+                                    Command="{Binding WorkspaceTasks.ToggleCommand}" ToolTip.Tip="{loc:Str Shell.BackgroundTasks.Header}"
+                                    IsVisible="{Binding WorkspaceTasks.Any}" AutomationProperties.Name="{Binding WorkspaceTasks.Label}"
+                                    VerticalAlignment="Center" Margin="8,0,2,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="⟳" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}"/>
+                                    <TextBlock Text="{Binding WorkspaceTasks.Label}" FontSize="12" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" IsVisible="{Binding Voice.IsConfirming}">
+                                    <Button Classes="primaryAction" Classes.danger="{Binding Voice.Confirmation?.IsHeld, TargetNullValue=False}"
+                                            AutomationProperties.AutomationId="AiBar_VoiceStop" Margin="6,0,0,0"
+                                            Content="{Binding Voice.Confirmation?.StopLabel}" Command="{Binding Voice.StopActionCommand}"/>
+                                    <Button Classes="secondaryAction" AutomationProperties.AutomationId="AiBar_VoiceProceed" Margin="6,0,0,0"
+                                            Content="{Binding Voice.Confirmation?.ProceedLabel}" Command="{Binding Voice.ProceedCommand}"
+                                            IsVisible="{Binding Voice.Confirmation?.IsHeld, Converter={x:Static BoolConverters.Not}}"/>
+                                </StackPanel>
+                                <Button Classes="link" AutomationProperties.AutomationId="AiBar_VoiceOpenConversation" Margin="6,0,0,0"
+                                        Content="{loc:Str Shell.Voice.OpenConversation}" Command="{Binding Voice.OpenInConversationCommand}"
+                                        IsVisible="{Binding Voice.IsActive}"/>
+                            </StackPanel>
+                            <!-- Answering a typed request: Allow and Deny for an approval; continue and close for a reply. -->
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding Ai.InBar}">
+                                <StackPanel Orientation="Horizontal" IsVisible="{Binding Ai.AiOverlayIsApproval}">
+                                    <Button Classes="primaryAction" AutomationProperties.AutomationId="AiBar_Allow" Margin="6,0,0,0"
+                                            Content="{loc:Str Shell.AiResponse.Accept}" Command="{Binding Ai.AcceptToolBatchCommand}"/>
+                                    <Button Classes="secondaryAction" AutomationProperties.AutomationId="AiBar_Deny" Margin="6,0,0,0"
+                                            Content="{loc:Str Shell.AiResponse.Deny}" Command="{Binding Ai.DenyToolBatchCommand}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" IsVisible="{Binding Ai.AiOverlayIsMessage}">
+                                    <Button Classes="link" AutomationProperties.AutomationId="AiBar_ContinueAsConversation" Margin="6,0,0,0"
+                                            Content="{loc:Str Shell.AiResponse.ContinueAsConversation}" Command="{Binding Ai.ContinueAsConversationCommand}"/>
+                                    <Button Classes="icon" AutomationProperties.AutomationId="AiBar_ReplyDismiss" Margin="2,0,0,0"
+                                            ToolTip.Tip="{loc:Str Shell.AiResponse.Dismiss}" Command="{Binding Ai.CloseAiResponseOverlayCommand}">
+                                        <TextBlock Text="✕" FontSize="11"/>
+                                    </Button>
+                                </StackPanel>
+                            </StackPanel>
+                            <!-- The reply so far on one line: as it outgrows the line, its newest words stay in view. -->
+                            <Grid>
+                                <vcc:TailClip Margin="8,0" VerticalAlignment="Center" IsVisible="{Binding Ai.BarShowsWork}">
+                                    <TextBlock Text="{Binding Ai.BarLine}" FontSize="13" Foreground="{DynamicResource TextMutedBrush}"/>
+                                </vcc:TailClip>
+                                <!-- What was said, from its start: hovering shows the whole of it in the reply card, a click pins it. -->
+                                <Button x:Name="AiReplyLine" Classes="bare" AutomationProperties.AutomationId="AiBar_Reply"
+                                        AutomationProperties.Name="{Binding Ai.BarLine}" Command="{Binding Ai.Card.TogglePinCommand}"
+                                        Margin="8,0" VerticalAlignment="Center" IsVisible="{Binding Ai.BarShowsSaid}"
+                                        PointerEntered="OnAiReplyPointerEntered" PointerExited="OnAiReplyPointerExited">
+                                    <TextBlock Text="{Binding Ai.BarLine}" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                                </Button>
+                                <!-- With nothing else to say: why the workspace's own models cannot run. -->
+                                <TextBlock AutomationProperties.AutomationId="AiBar_LocalAiNotice" Margin="8,0" VerticalAlignment="Center" FontSize="13"
+                                           Text="{Binding LocalAiNotice}" ToolTip.Tip="{Binding LocalAiNotice}" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource WarningBrush}" IsVisible="{Binding ShowsLocalAiNotice}"/>
+                                <vcc:TailClip Margin="8,0" VerticalAlignment="Center" IsVisible="{Binding Voice.IsActive}">
+                                    <TextBlock AutomationProperties.AutomationId="AiBar_VoiceReply" FontSize="13" Classes="voiceLine"
+                                               Classes.held="{Binding Voice.Confirmation?.IsHeld, TargetNullValue=False}"
+                                               Text="{Binding Voice.BarText}"/>
+                                </vcc:TailClip>
+                            </Grid>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Top right: the page-context toggle; Queue in its place while a run is in flight. -->
+                    <Grid Grid.Row="0" Grid.Column="2" Margin="8,0,0,4">
+                        <ToggleButton Classes="context" AutomationProperties.AutomationId="AiBar_ContextToggle"
+                                      ToolTip.Tip="{loc:Str Shell.AiBar.IncludeContext}" IsChecked="{Binding IncludeContext}"
+                                      HorizontalAlignment="Stretch" IsVisible="{Binding !AiIsBusy}">
+                            <icons:IconGlyph Icon="🔗" FontSize="13"/>
+                        </ToggleButton>
+                        <Button Classes="send" AutomationProperties.AutomationId="AiBar_Queue" Content="➤＋" FontSize="13"
+                                ToolTip.Tip="{loc:Str Shell.AiBar.Queue}" Command="{Binding SendAiMessageCommand}"
+                                IsVisible="{Binding AiIsBusy}"/>
+                    </Grid>
+
+                    <!-- The user's line: the mic, then the box. ItemStatus says whether the mic would start a conversation. -->
+                    <Button Grid.Row="1" Grid.Column="0" Classes="icon mic" Classes.live="{Binding IsRecording}"
+                            AutomationProperties.AutomationId="AiBar_Mic" AutomationProperties.ItemStatus="{Binding VoiceAvailable}"
+                            ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding VoiceTooltip}"
+                            Command="{Binding ToggleVoiceCommand}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                        <icons:IconGlyph Icon="🎙" FontSize="14"/>
+                    </Button>
+
+                    <!-- The user's field: full height out of voice mode; in it, it gives the top line to the AI. -->
+                    <Border x:Name="UserField" Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" Margin="6,0,0,0" Classes="userField"
+                            Background="{DynamicResource AiBar.InputBg}" BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="8">
+                        <Grid>
+                            <DockPanel>
+                                <!-- The user's last turn, as the assistant was given it: a while, then it fades. -->
+                                <TextBlock DockPanel.Dock="Top" Classes="voiceTurn" Classes.fresh="{Binding Voice.IsTurnFresh}"
+                                           AutomationProperties.AutomationId="AiBar_VoiceTurn" Text="{Binding Voice.TurnText}"
+                                           FontSize="11" Margin="8,3,28,0" TextTrimming="CharacterEllipsis"/>
+                                <ctrl:PlaceholderTextBox x:Name="AiInput" AutomationProperties.AutomationId="AiInputBox"
+                                                         PlaceholderText="{loc:Str Shell.AiBar.Placeholder}"
+                                                         Text="{Binding AiInputText}"
+                                                         Classes="aiInput" Classes.aiTyping="{Binding AiInputIsAiTyping}"
+                                                         IsEnabled="{Binding !AiIsBusy}"
+                                                         FontSize="13" Padding="8,3,28,3" TextWrapping="Wrap" AcceptsReturn="True"
+                                                         SendCommand="{Binding SendAiMessageCommand}"
+                                                         CompletionText="{Binding AiCompletionSuggestion}">
+                                    <!-- The box is the field's: it keeps the field's colour as it takes focus or the pointer. -->
+                                    <ctrl:PlaceholderTextBox.Resources>
+                                        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent"/>
+                                        <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent"/>
+                                        <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="Transparent"/>
+                                    </ctrl:PlaceholderTextBox.Resources>
+                                </ctrl:PlaceholderTextBox>
+                            </DockPanel>
+                            <!-- Clear: a red ✕ at the box's right, shown while the pointer is over the box. -->
+                            <Button Classes="icon clear" AutomationProperties.AutomationId="AiBar_Clear" ToolTip.Tip="{loc:Str Shell.AiBar.Clear}"
+                                    Command="{Binding ClearAiInputCommand}" IsEnabled="{Binding !AiIsBusy}"
+                                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,4,0">
+                                <TextBlock Text="✕" FontSize="12"/>
+                            </Button>
+                        </Grid>
+                    </Border>
+
+                    <!-- Send, or Cancel while a run is in flight. -->
+                    <Button Grid.Row="1" Grid.Column="2" Classes="send" Classes.cancel="{Binding AiIsBusy}"
+                            AutomationProperties.AutomationId="AiBar_Send" Margin="8,0,0,0" MinWidth="48" FontSize="16"
+                            Content="{Binding SendGlyph}" ToolTip.Tip="{Binding SendTooltip}" Command="{Binding SendOrCancelCommand}"/>
+                </Grid>
+            </Border>
+        </vcc:ThemedRegion>
+
+        <!-- The workspace's background jobs, opened from the pill: what each does, for how long, and its controls. -->
+        <Popup Grid.Row="0" PlacementTarget="{Binding #TasksPill}" Placement="TopEdgeAlignedRight" ShouldUseOverlayLayer="True"
+               IsLightDismissEnabled="True" IsOpen="{Binding WorkspaceTasks.IsOpen, Mode=TwoWay}">
+            <Border Classes="popup" Width="460" Padding="12" Margin="0,0,0,6">
+                <StackPanel>
+                    <TextBlock Text="{loc:Str Shell.BackgroundTasks.Header}" Classes="sectionHeading" Margin="0,0,0,10"/>
+                    <ItemsControl ItemsSource="{Binding WorkspaceTasks.Jobs}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="m:BackgroundTask">
+                                <Border Padding="8" CornerRadius="6" Margin="0,2" Background="{DynamicResource Surface2Brush}">
+                                    <Grid ColumnDefinitions="*,Auto,Auto">
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Description}" FontSize="12" FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11"
+                                                       Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Text="{Binding ElapsedText}" Foreground="{DynamicResource TextMutedBrush}"
+                                                   FontSize="12" Margin="10,0" VerticalAlignment="Center" IsVisible="{Binding !IsPaused}"/>
+                                        <TextBlock Grid.Column="1" Text="{loc:Str Shell.BackgroundTasks.Paused}" Foreground="{DynamicResource TextMutedBrush}"
+                                                   FontSize="12" Margin="10,0" VerticalAlignment="Center" IsVisible="{Binding IsPaused}"/>
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Classes="topBarAction" Padding="10,4" AutomationProperties.AutomationId="AiBar_BackgroundTaskPause"
+                                                    Content="{loc:Str Shell.BackgroundTasks.Pause}" Command="{Binding PauseCommand}" IsVisible="{Binding CanPause}"/>
+                                            <Button Classes="topBarAction danger" Padding="10,4" AutomationProperties.AutomationId="AiBar_BackgroundTaskStop"
+                                                    Content="{loc:Str Shell.BackgroundTasks.Stop}" Command="{Binding StopCommand}" IsVisible="{Binding CanStop}"/>
+                                            <Button Classes="topBarAction" Padding="10,4" AutomationProperties.AutomationId="AiBar_BackgroundTaskResume"
+                                                    Content="{loc:Str Shell.BackgroundTasks.Resume}" Command="{Binding ResumeCommand}" IsVisible="{Binding CanResume}"/>
+                                            <Button Classes="topBarAction" Padding="10,4" AutomationProperties.AutomationId="AiBar_BackgroundTaskOpen"
+                                                    Content="{loc:Str Shell.BackgroundTasks.Open}" Command="{Binding OpenCommand}" IsVisible="{Binding CanOpen}"/>
+                                            <Button Classes="topBarAction danger" Padding="10,4" AutomationProperties.AutomationId="AiBar_BackgroundTaskDelete"
+                                                    Content="{loc:Str Shell.BackgroundTasks.Delete}" Command="{Binding DeleteCommand}" IsVisible="{Binding CanDelete}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </Popup>
+
+        <!-- The inbox, opened from Messages: every message the session holds, with its actions. -->
+        <Popup Grid.Row="0" PlacementTarget="{Binding #MessagesButton}" Placement="BottomEdgeAlignedRight" ShouldUseOverlayLayer="True"
+               IsLightDismissEnabled="True" IsOpen="{Binding NotificationsOpen, Mode=TwoWay}">
+            <Border Classes="popup" Width="640" Padding="12" Margin="0,6,0,0" AutomationProperties.AutomationId="Chrome_NotificationsPanel">
+                <StackPanel>
+                    <TextBlock Text="{loc:Str Shell.Notifications.Header}" Classes="sectionHeading" Margin="0,0,0,10"/>
+                    <ScrollViewer MaxHeight="560" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding Notifications}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="m:NotificationItem">
+                                    <Border Padding="8" CornerRadius="6" Margin="0,2" Background="{DynamicResource Surface2Brush}">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <StackPanel>
+                                                <!-- The workspace the message is about. -->
+                                                <StackPanel Orientation="Horizontal" Margin="0,0,0,3"
+                                                            IsVisible="{Binding Workspace, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                                    <Ellipse Width="7" Height="7" VerticalAlignment="Center"
+                                                             Fill="{Binding Workspace?.Color, Converter={x:Static cv:ColorStringToBrushConverter.Instance}}"/>
+                                                    <TextBlock Text="{Binding Workspace?.Name}" Margin="5,0,0,0" FontSize="10"
+                                                               Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                                <SelectableTextBlock Text="{Binding Title}" FontSize="12" FontWeight="Medium" TextWrapping="Wrap"/>
+                                                <SelectableTextBlock Text="{Binding Body}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11"
+                                                                     Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                                <ItemsControl ItemsSource="{Binding Actions}" IsVisible="{Binding HasActions}" Margin="0,6,0,0">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6"/></ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="m:MessageAction">
+                                                            <Button Classes="topBarAction" Padding="10,4" AutomationProperties.AutomationId="Notif_ItemAction"
+                                                                    Content="{Binding Label}" Command="{Binding Command}"/>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Classes="topBarAction" VerticalAlignment="Top" AutomationProperties.AutomationId="Notif_Dismiss"
+                                                    Command="{Binding $parent[Window].((vm:NexaWindowViewModel)DataContext).DismissNotificationCommand}"
+                                                    CommandParameter="{Binding}">
+                                                <TextBlock Text="✕" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            </Button>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <TextBlock Text="{loc:Str Shell.Notifications.Empty}" Foreground="{DynamicResource TextMutedBrush}" FontSize="12"
+                               HorizontalAlignment="Center" Margin="0,12" IsVisible="{Binding !Notifications.Count}"/>
+                </StackPanel>
+            </Border>
+        </Popup>
+
+        <!-- RIBBON EDITOR — holds nothing until the editor opens. -->
+        <ContentControl x:Name="RibbonEditorHost" Grid.Row="0" Grid.RowSpan="5" ZIndex="60" Focusable="False"
+                        Content="{Binding #RibbonControl.ViewModel.Editor}"/>
+
+        <!-- OVERLAY HOST — whichever modal panel is open (Options, Configure, a feature's), drawn by its data template. -->
+        <Grid Grid.Row="0" Grid.RowSpan="5" ZIndex="150" IsVisible="{Binding ActiveOverlay, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Border Background="{DynamicResource ScrimBrush}" PointerPressed="OnOverlayBackdropPressed"/>
+            <ContentControl Content="{Binding ActiveOverlay}"/>
+        </Grid>
+
+        <!-- MODAL HOST — a confirmation or prompt, above the overlay host so a question raised from a panel answers for it. -->
+        <Grid Grid.Row="0" Grid.RowSpan="5" ZIndex="160" IsVisible="{Binding ActiveModal, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Border Background="{DynamicResource ScrimBrush}"/>
+            <ContentControl Content="{Binding ActiveModal}"/>
+        </Grid>
+
+        <!-- TOAST — the active message, coloured by its severity, fading once its time is up. -->
+        <Border Grid.Row="0" Grid.RowSpan="5" ZIndex="210" Classes="popup toast" Classes.fading="{Binding ToastFading}"
+                Classes.warning="{Binding ActiveToast?.Severity, Converter={x:Static cvn:SeverityConverters.IsWarning}}"
+                Classes.error="{Binding ActiveToast?.Severity, Converter={x:Static cvn:SeverityConverters.IsError}}"
+                IsVisible="{Binding ToastVisible}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Margin="0,0,24,110" MaxWidth="460" Padding="16,14">
+            <Grid RowDefinitions="Auto,Auto,Auto" DataContext="{Binding ActiveToast}" x:DataType="m:NotificationItem">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <icons:IconGlyph Grid.Column="0" Classes="toastGlyph" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0"
+                                     Icon="{Binding Severity, Converter={x:Static cvn:SeverityConverters.Glyph}}"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,3"
+                                    IsVisible="{Binding Workspace, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <Ellipse Width="7" Height="7" VerticalAlignment="Center"
+                                     Fill="{Binding Workspace?.Color, Converter={x:Static cv:ColorStringToBrushConverter.Instance}}"/>
+                            <TextBlock Text="{Binding Workspace?.Name}" Margin="5,0,0,0" FontSize="10"
+                                       Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <Button Grid.Column="2" Classes="topBarAction" VerticalAlignment="Top" Margin="10,0,0,0"
+                            AutomationProperties.AutomationId="Toast_Dismiss"
+                            Command="{Binding $parent[Window].((vm:NexaWindowViewModel)DataContext)?.DismissActiveToastCommand}">
+                        <TextBlock Text="✕" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                    </Button>
+                </Grid>
+                <ScrollViewer Grid.Row="1" MaxHeight="120" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,10,0,0">
+                    <TextBlock Text="{Binding Body}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+                </ScrollViewer>
+                <ItemsControl Grid.Row="2" ItemsSource="{Binding Actions}" IsVisible="{Binding HasActions}" Margin="0,12,0,0" HorizontalAlignment="Right">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8"/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="m:MessageAction">
+                            <Button Classes="topBarAction" Classes.primary="{Binding IsPrimary}" Padding="12,5"
+                                    AutomationProperties.AutomationId="Toast_Action" Content="{Binding Label}"
+                                    Command="{Binding $parent[Window].((vm:NexaWindowViewModel)DataContext).RunToastActionCommand}"
+                                    CommandParameter="{Binding}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

@@ -200,6 +200,7 @@ All under `src/Nexaflow.Tests/`:
 | `Nexaflow.Tests.UIJourneys` | `net10.0-windows10.0.19041.0`, MSTest exe | **Every test that launches the app.** `Core\` for the shell, `Features\<Feature>\` for the rest | `Nexaflow.Tests.Fixtures` **and nothing else** — a journey knows the app as a running process, never as an assembly |
 | `Nexaflow.Tests.Sandbox` | `net10.0-windows` exe | Not a test project: [runs the journeys in Windows Sandbox](#running-journeys-in-windows-sandbox) and drives the app there | FlaUI + `Nexaflow.Tests.Fixtures` **and nothing else** — like the journeys, it knows the app as a running process |
 | `Nexaflow.Tests.Core` | `net10.0-windows10.0.19041.0`, MSTest exe | The shell **only** — the WPF app (`Nexaflow.Core`) and the session, assistant and composition root it adapts: config/workspaces, the feature catalog and DI, shell services, the agent loop, the `?` search route, theming | `Nexaflow.Core` (and through it `Nexaflow.Host`, `.Session`, `.Assistant`), `Nexaflow.Tests.Fixtures` |
+| `Nexaflow.Tests.Shell` | `net10.0-windows10.0.19041.0`, MSTest exe | The Avalonia app (`Nexaflow.Shell`) on Avalonia's headless platform with its own application — Fluent, its styles, its themes — drawing with Skia: every theme shown live and holding every key the WPF themes define, every scene built and painted, the key translation, how its pages are made, the lifetime. One session serves the assembly (`HeadlessShell`) | `Nexaflow.Shell`, `Nexaflow.Tests.Fixtures` |
 | `Nexaflow.Tests.Visuals` | `net10.0-windows`, MSTest exe | `Nexaflow.Visuals.*` — markdown/LaTeX/music rendering, the inline editor, the shared controls and layout, the WebView surface, and the editor-side highlighting | `Visuals.Common/.Text/.Web/.Viewport`, `Syntax`, `Search`, `IO.Common`, `Features.Common`, `Nexaflow.Tests.Fixtures` — **never Core** |
 | `Nexaflow.Tests.Visuals.Avalonia` | `net10.0-windows`, MSTest exe | The `Nexaflow.Visuals.Avalonia.*` libraries on Avalonia's headless platform, drawing with Skia: Avalonia.Common's controls and behaviours, the faces Avalonia.Icons ships, and Avalonia.Text — how its medium sets words, its painter, a surface's editing and text pattern, and the XPS pages it prints. One session serves the assembly (`AvaloniaSession`) | `Visuals.Avalonia.Common/.Icons/.Text`, `Interaction`, `Icons`, `IO.Common`, `Localization`, `Nexaflow.Tests.Fixtures` |
 | `Nexaflow.Tests.Visuals.Avalonia.Automation` | `net10.0-windows`, MSTest exe | The UI Automation bridge for Avalonia windows, its providers asked through their COM vtables as UI Automation asks them | `Visuals.Avalonia.Automation`, `Nexaflow.Tests.Fixtures` |
@@ -301,6 +302,16 @@ machine you are not using:
 
 ```powershell
 src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/bin/x64/Debug/net10.0-windows10.0.19041.0/Nexaflow.Tests.UIJourneys.exe
+```
+
+The journeys drive the WPF app unless `NEXAFLOW_TEST_JOURNEY_APP` is `Shell`: then they start the Avalonia app
+(`Nexaflow.Shell.exe`), which keeps their contract — the same switches, AutomationIds, crash and binding logs, and the
+`MainWindow` window. Being a `NEXAFLOW_TEST_` variable, Windows Sandbox carries it in, and `start` copies the Avalonia
+app's build in place of the WPF one's; set it before `start`. A journey that opens a feature's page passes there once
+that feature has its Avalonia view.
+
+```powershell
+$env:NEXAFLOW_TEST_JOURNEY_APP = 'Shell'
 ```
 
 ### Running journeys in Windows Sandbox

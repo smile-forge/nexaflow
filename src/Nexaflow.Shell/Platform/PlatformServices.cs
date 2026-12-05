@@ -1,0 +1,35 @@
+using Avalonia.Controls;
+
+using Nexaflow.Shell.Platform.Windows;
+
+namespace Nexaflow.Shell.Platform;
+
+/// <summary>
+/// What the shell asks of the operating system that Avalonia does not answer: the monitors by their stable ids and where the
+/// pointer is, whether the machine runs on battery, when the clipboard changes, the taskbar's jump list, handing the foreground
+/// to the instance a launch is forwarded to, a window's placement as the user meant it, hiding a built window from sight, and how
+/// long the user has been away from the machine, and how the user has text smoothed.
+/// One per process, picked by <see cref="ForThisMachine"/>; nothing outside <c>Platform/</c> knows which operating system answers.
+/// </summary>
+/// <param name="Placement">Makes the placement tracking of one window, installed before it is first shown.</param>
+/// <param name="Cloak">Makes the means of hiding one window from sight while it is laid out and drawn.</param>
+/// <param name="UserIdle">How long since the user last touched the machine — an idle text box stops its caret blinking.</param>
+/// <param name="FontSmoothing">Subpixel or grayscale text, which every window the shell builds follows.</param>
+public sealed record PlatformServices(
+    IMonitors Monitors,
+    IPowerSource Power,
+    Func<IClipboardWatch> ClipboardWatch,
+    IJumpList JumpList,
+    IForegroundHandoff Foreground,
+    Func<Window, IWindowPlacement> Placement,
+    Func<Window, IWindowCloak> Cloak,
+    IUserIdleClock UserIdle,
+    IFontSmoothing FontSmoothing)
+{
+    /// <summary>The implementations for the operating system this process runs on.</summary>
+    public static PlatformServices ForThisMachine()
+        => OperatingSystem.IsWindows()
+            ? WindowsPlatform.Create()
+            : throw new PlatformNotSupportedException(
+                $"Nexaflow.Shell has platform services for Windows only; {Environment.OSVersion} needs its own under Platform/.");
+}

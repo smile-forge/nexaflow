@@ -1,0 +1,88 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Nexaflow on Avalonia: the shell window, its ribbon, panes and AI bar, the Options and Configure overlays, the setup wizard and
+    the themes, drawn by Avalonia over the same session (Nexaflow.Host) the WPF app adapts. It references no feature: what it opens
+    is what the catalog finds beside it. Windows-only pieces sit behind Platform\ seams, each with its Windows implementation.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- The session's own floor (Nexaflow.Host targets the Win10 SDK moniker). -->
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationIcon>Appicon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Company>Smile-Forge</Company>
+    <Product>Nexaflow</Product>
+    <Description>Nexaflow is an open-source Windows shell replacement</Description>
+    <AssemblyVersion>1.9.1.0</AssemblyVersion>
+    <FileVersion>1.9.1.0</FileVersion>
+    <Version>1.9.1</Version>
+    <NeutralLanguage>en</NeutralLanguage>
+    <AssemblyName>Nexaflow.Shell</AssemblyName>
+    <RootNamespace>Nexaflow.Shell</RootNamespace>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- The WPF app this one replaces: the localization guard reads it as this project's twin, which keeps a copy of its words. -->
+    <WpfTwin>Nexaflow.Core</WpfTwin>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Skia" Version="12.2.1" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.15" />
+    <!-- The machine's power changes (Platform\Windows\WindowsPowerSource), which WPF carries itself and Avalonia does not. -->
+    <PackageReference Include="Microsoft.Win32.SystemEvents" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Shown by the setup wizard's "What's New" step and the Options "About" page, read through AssetLoader. -->
+    <AvaloniaResource Include="Assets\WhatsNew.md" />
+    <AvaloniaResource Include="Assets\ThirdPartyNotices.md" />
+    <AvaloniaResource Include="Appicon.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The session, the assistant and the composition root over them: what this Avalonia app adapts. -->
+    <ProjectReference Include="..\Nexaflow.Host\Nexaflow.Host.csproj" />
+    <ProjectReference Include="..\Nexaflow.Providers\Nexaflow.Providers.Common\Nexaflow.Providers.Common.csproj" />
+    <ProjectReference Include="..\Nexaflow.Providers\Nexaflow.Providers.Local\Nexaflow.Providers.Local.csproj" />
+    <ProjectReference Include="..\Nexaflow.Providers\Nexaflow.Providers.Aria\Nexaflow.Providers.Aria.csproj" />
+    <ProjectReference Include="..\Nexaflow.Providers\Nexaflow.Providers.Claude\Nexaflow.Providers.Claude.csproj" />
+    <ProjectReference Include="..\Nexaflow.Providers\Nexaflow.Providers.Ollama\Nexaflow.Providers.Ollama.csproj" />
+    <ProjectReference Include="..\Nexaflow.Providers\Nexaflow.Providers.OpenAI\Nexaflow.Providers.OpenAI.csproj" />
+    <ProjectReference Include="..\Nexaflow.Providers\Nexaflow.Providers.AiHost\Nexaflow.Providers.AiHost.csproj" />
+    <ProjectReference Include="..\Nexaflow.Providers\Nexaflow.Providers.Gemini\Nexaflow.Providers.Gemini.csproj" />
+    <ProjectReference Include="..\Nexaflow.Providers\Nexaflow.Providers.XAI\Nexaflow.Providers.XAI.csproj" />
+    <ProjectReference Include="..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <ProjectReference Include="..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
+    <ProjectReference Include="..\Nexaflow.Visuals.Avalonia.Text\Nexaflow.Visuals.Avalonia.Text.csproj" />
+    <ProjectReference Include="..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- What the shell's own text is copied to the clipboard as (ContentClipboard). -->
+    <ProjectReference Include="..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
+    <ProjectReference Include="..\Nexaflow.Media\Nexaflow.Media.csproj" />
+    <!-- Location backends: found by the catalog's sweep of Nexaflow.IO.Location.*.dll beside the app, so referenced only to land
+         there. The WSL one brings its in-distro helpers with it, under wsl-helper\. -->
+    <ProjectReference Include="..\Nexaflow.IO.Location.Wsl\Nexaflow.IO.Location.Wsl.csproj" />
+    <!-- Subfeature metadata the catalog scan reads. -->
+    <ProjectReference Include="..\Nexaflow.Plugins.Contracts\Nexaflow.Plugins.Contracts.csproj" />
+    <!-- Elevation: the launcher uses the contract DTOs. The AI host: the client starts the host exe. The bridge and the host exes
+         themselves ship through Nexaflow.Host.Deploy.targets, imported below. -->
+    <ProjectReference Include="..\Nexaflow.Elevation\Nexaflow.Elevation.Contracts\Nexaflow.Elevation.Contracts.csproj" />
+    <ProjectReference Include="..\Nexaflow.AiHost\Nexaflow.AiHost.Client\Nexaflow.AiHost.Client.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
+  </ItemGroup>
+
+  <!-- What the session reads beside the exe: AiHost\, PrivilegeBridge\ and the language packs in Languages\. -->
+  <Import Project="..\Nexaflow.Host\Nexaflow.Host.Deploy.targets" />
+
+</Project>

@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:ctrl="using:Nexaflow.Shell.Controls"
+             xmlns:vm="using:Nexaflow.Shell.ViewModels"
+             x:Class="Nexaflow.Shell.Controls.OptionsPanel"
+             x:DataType="vm:OptionsViewModel">
+
+    <UserControl.Resources>
+        <ctrl:PropertyEditors x:Key="PropertyRow" AutomationPrefix="Options" Clearable="True" ToggleAutomationId="Options_Toggle"/>
+    </UserControl.Resources>
+
+    <Grid RowDefinitions="Auto,*,Auto">
+        <!-- Header -->
+        <Grid Margin="20,16,20,8">
+            <TextBlock Text="{loc:Str Shell.Options.Title}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"/>
+            <Button AutomationProperties.AutomationId="Options_CloseX" HorizontalAlignment="Right" Classes="topBarAction"
+                    Command="{Binding $parent[Window].((vm:NexaWindowViewModel)DataContext).DismissOptionsCommand}">
+                <TextBlock Text="✕" FontSize="14" Classes="muted"/>
+            </Button>
+        </Grid>
+
+        <!-- The sections down the left; the selected one's page, or its property grid, on the right. -->
+        <Grid Grid.Row="1" ColumnDefinitions="180,*">
+            <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
+                <!-- The section list is a journey's handle on the Options interior: each item is known by its section's name. -->
+                <ListBox AutomationProperties.AutomationId="Options_SectionList" Classes="plain" Padding="8,4"
+                         ItemsSource="{Binding Sections}" SelectedItem="{Binding SelectedSection}">
+                    <ListBox.Styles>
+                        <Style Selector="ListBoxItem" x:DataType="vm:ConfigEditViewModel">
+                            <Setter Property="Padding" Value="10,8"/>
+                            <Setter Property="AutomationProperties.Name" Value="{Binding FriendlyName}"/>
+                        </Style>
+                    </ListBox.Styles>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ConfigEditViewModel">
+                            <TextBlock Text="{Binding FriendlyName}" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+
+            <Grid Grid.Column="1">
+                <ctrl:OptionsSectionHost AutomationProperties.AutomationId="Options_CustomSection"
+                                         Content="{Binding SelectedSection?.CustomControlInstance}"
+                                         IsVisible="{Binding SelectedSection?.HasCustomControl, TargetNullValue=False}"/>
+                <ScrollViewer AutomationProperties.AutomationId="Options_PropertyGrid" Padding="20,12"
+                              HorizontalScrollBarVisibility="Disabled"
+                              IsVisible="{Binding SelectedSection?.HasCustomControl, Converter={x:Static BoolConverters.Not}}">
+                    <ItemsControl ItemsSource="{Binding SelectedSection?.Properties}"
+                                  ItemTemplate="{StaticResource PropertyRow}"/>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+
+        <!-- Footer -->
+        <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16,12">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                <Button AutomationProperties.AutomationId="Options_Cancel" Classes="dialog" Content="{loc:Str Shell.Options.Cancel}"
+                        Command="{Binding $parent[Window].((vm:NexaWindowViewModel)DataContext).CloseOptionsCommand}"/>
+                <Button AutomationProperties.AutomationId="Options_Save" Classes="dialog primary" Content="{loc:Str Shell.Options.Save}"
+                        IsEnabled="{Binding CanSave}" Command="{Binding SaveCommand}"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

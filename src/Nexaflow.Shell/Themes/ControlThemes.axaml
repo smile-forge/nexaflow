@@ -1,0 +1,394 @@
+<!-- The control themes of the shell's own templated controls, and of the base controls whose look the shell keeps from its WPF
+     twin rather than Fluent's — the combo box, the toggle switch, the scroll bar: how each draws and how it shows its states. Keyed
+     by type in the application's resources, they are found before Fluent's. Every colour is a theme token, so each theme
+     art-directs them. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+                    xmlns:ctrl="using:Nexaflow.Shell.Controls">
+
+    <ControlTheme x:Key="{x:Type ctrl:AiStatusDot}" TargetType="ctrl:AiStatusDot">
+        <Setter Property="Width" Value="28"/>
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <!-- Drawn at 28 and scaled to the size the dot is given, so it stays round. The panel keeps the full 28 while the
+                     busy pulse shrinks the dot, or the scale would undo the pulse. -->
+                <Viewbox>
+                    <Panel Width="28" Height="28">
+                        <Ellipse Name="PART_Dot" Width="28" Height="28" Fill="{DynamicResource AiStatus.Ready}"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Border Name="PART_Disc" Width="28" Height="28" CornerRadius="14" IsVisible="False">
+                            <Panel>
+                                <TextBlock Name="PART_Symbol" Text="{TemplateBinding HandlerSymbol}" FontSize="13" FontWeight="SemiBold"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource AiStatus.HandlerText}"/>
+                                <icons:IconGlyph Name="PART_Warning" Icon="⚠" FontSize="13" IsVisible="False"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource WarningBrush}"/>
+                            </Panel>
+                        </Border>
+                    </Panel>
+                </Viewbox>
+            </ControlTemplate>
+        </Setter>
+
+        <Style Selector="^:busy /template/ Ellipse#PART_Dot">
+            <Setter Property="Fill" Value="{DynamicResource AiStatus.Busy}"/>
+            <Style.Animations>
+                <Animation Duration="0:0:0.8" IterationCount="INFINITE" PlaybackDirection="Alternate" Easing="SineEaseInOut">
+                    <KeyFrame Cue="0%"><Setter Property="Width" Value="24"/></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="Width" Value="28"/></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+
+        <Style Selector="^:listening /template/ Ellipse#PART_Dot">
+            <Setter Property="Fill" Value="{DynamicResource AiStatus.ListenBrush}"/>
+            <Style.Animations>
+                <Animation Duration="0:0:1.4" IterationCount="INFINITE" PlaybackDirection="Alternate" Easing="SineEaseInOut">
+                    <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0.4"/></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1"/></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+
+        <Style Selector="^:handler">
+            <Style Selector="^ /template/ Ellipse#PART_Dot"><Setter Property="IsVisible" Value="False"/></Style>
+            <Style Selector="^ /template/ Border#PART_Disc">
+                <Setter Property="IsVisible" Value="True"/>
+                <Setter Property="Background" Value="{DynamicResource AiStatus.Handler}"/>
+            </Style>
+        </Style>
+
+        <Style Selector="^:warning">
+            <Style Selector="^ /template/ Ellipse#PART_Dot"><Setter Property="IsVisible" Value="False"/></Style>
+            <Style Selector="^ /template/ Border#PART_Disc">
+                <Setter Property="IsVisible" Value="True"/>
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}"/>
+                <Setter Property="BorderThickness" Value="2"/>
+            </Style>
+            <Style Selector="^ /template/ TextBlock#PART_Symbol"><Setter Property="IsVisible" Value="False"/></Style>
+            <Style Selector="^ /template/ icons|IconGlyph#PART_Warning"><Setter Property="IsVisible" Value="True"/></Style>
+        </Style>
+    </ControlTheme>
+
+    <!-- ══ Chip ══ A one-of-several choice as a pill: muted, the text brightening under the pointer, and filled with the accent
+         while chosen — its text then the colour that reads on the accent. The states set the item's own foreground, which its
+         content takes. -->
+    <ControlTheme x:Key="ChipItem" TargetType="ListBoxItem">
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Margin" Value="0,0,4,0"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="chip" Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="10" Padding="10,3">
+                    <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="^:selected">
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+            <Style Selector="^ /template/ Border#chip">
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+        </Style>
+    </ControlTheme>
+
+    <!-- ══ Plain list row ══ Rounded, the border's grey under the pointer and while selected — the shell's section and choice
+         lists. Its padding is the theme's, so a list's own style can pad its rows otherwise. -->
+    <ControlTheme x:Key="PlainListBoxItem" TargetType="ListBoxItem">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Padding" Value="8,5"/>
+        <Setter Property="CornerRadius" Value="4"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ContentPresenter Name="PART_ContentPresenter" Background="{TemplateBinding Background}"
+                                  CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}"
+                                  Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalContentAlignment="Center"/>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+        </Style>
+        <Style Selector="^:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+        </Style>
+    </ControlTheme>
+
+    <!-- ══ Combo box ══ A rounded box in the surface tone, a muted chevron, and its list in a raised panel beneath. -->
+    <ControlTheme x:Key="{x:Type ComboBoxItem}" TargetType="ComboBoxItem">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="Padding" Value="10,6"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ContentPresenter Name="PART_ContentPresenter" Background="{TemplateBinding Background}"
+                                  Foreground="{TemplateBinding Foreground}" Padding="{TemplateBinding Padding}"
+                                  Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalContentAlignment="Center"/>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+        </Style>
+        <Style Selector="^:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type ComboBox}" TargetType="ComboBox">
+        <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="5"/>
+        <Setter Property="Padding" Value="8,5"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="PlaceholderForeground" Value="{DynamicResource TextMutedBrush}"/>
+        <Setter Property="MaxDropDownHeight" Value="400"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Border Name="Background" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Name="PlaceholderTextBlock" Text="{TemplateBinding PlaceholderText}"
+                                       Foreground="{TemplateBinding PlaceholderForeground}" Margin="{TemplateBinding Padding}"
+                                       VerticalAlignment="Center">
+                                <TextBlock.IsVisible>
+                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                        <Binding Path="SelectionBoxItem" RelativeSource="{RelativeSource TemplatedParent}"
+                                                 Converter="{x:Static ObjectConverters.IsNull}"/>
+                                        <Binding Path="!IsEditable" RelativeSource="{RelativeSource TemplatedParent}"/>
+                                    </MultiBinding>
+                                </TextBlock.IsVisible>
+                            </TextBlock>
+                            <ContentControl Name="ContentPresenter" Content="{TemplateBinding SelectionBoxItem}"
+                                            ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" Margin="{TemplateBinding Padding}"
+                                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                            IsVisible="{TemplateBinding IsEditable, Converter={x:Static BoolConverters.Not}}"/>
+                            <!-- An editable combo types into this part instead; the combo finds it by name and keeps Text in step. -->
+                            <TextBox Name="PART_EditableTextBox" Text="{TemplateBinding Text, Mode=TwoWay}"
+                                     PlaceholderText="{TemplateBinding PlaceholderText}" Padding="{TemplateBinding Padding}"
+                                     Foreground="{TemplateBinding Foreground}" Background="Transparent" BorderThickness="0"
+                                     VerticalAlignment="Center" IsVisible="{TemplateBinding IsEditable}">
+                                <TextBox.Resources>
+                                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent"/>
+                                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent"/>
+                                </TextBox.Resources>
+                            </TextBox>
+                            <TextBlock Grid.Column="1" Text="⌄" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
+                                       Margin="4,0,10,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                        </Grid>
+                    </Border>
+                    <Popup Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
+                           MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
+                           MaxHeight="{TemplateBinding MaxDropDownHeight}" IsLightDismissEnabled="True" InheritsTransform="True">
+                        <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderLightBrush}"
+                                BorderThickness="1" CornerRadius="5" Padding="2" Margin="0,2,0,12" BoxShadow="0 2 12 0 #66000000">
+                            <ScrollViewer HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                                          VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}"
+                                          IsScrollChainingEnabled="False">
+                                <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}"/>
+                            </ScrollViewer>
+                        </Border>
+                    </Popup>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover /template/ Border#Background">
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderLightBrush}"/>
+        </Style>
+        <Style Selector="^:dropdownopen /template/ Border#Background">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Opacity" Value="0.5"/>
+        </Style>
+    </ControlTheme>
+
+    <!-- ══ Toggle switch ══ A rounded track with a knob that slides across, the accent and a white knob while on. The control
+         places the knob itself, by Canvas.Left within PART_SwitchKnob, so a drag follows the pointer and a click slides. -->
+    <ControlTheme x:Key="{x:Type ToggleSwitch}" TargetType="ToggleSwitch">
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="KnobTransitions">
+            <Transitions>
+                <DoubleTransition Property="Canvas.Left" Duration="0:0:0.12"/>
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel Orientation="Horizontal" Background="Transparent">
+                    <Border Name="Track" Width="42" Height="22" CornerRadius="11" BorderThickness="1" VerticalAlignment="Center"
+                            Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}">
+                        <!-- As wide as the knob travels: the control moves the knob by this canvas's width. -->
+                        <Canvas Name="PART_SwitchKnob" Width="20" Height="16" Margin="2,0" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <Panel Name="PART_MovingKnobs" Width="16" Height="16" Transitions="{TemplateBinding KnobTransitions}">
+                                <Ellipse Name="Knob" Fill="{DynamicResource TextMutedBrush}"/>
+                            </Panel>
+                        </Canvas>
+                    </Border>
+                    <!-- What it says beside the track: on and off words where it has them, then its own content. -->
+                    <Panel VerticalAlignment="Center">
+                        <ContentPresenter Name="PART_OffContentPresenter" Margin="8,0,0,0" Content="{TemplateBinding OffContent}"
+                                          ContentTemplate="{TemplateBinding OffContentTemplate}"
+                                          IsVisible="{TemplateBinding OffContent, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                        <ContentPresenter Name="PART_OnContentPresenter" Margin="8,0,0,0" Opacity="0" Content="{TemplateBinding OnContent}"
+                                          ContentTemplate="{TemplateBinding OnContentTemplate}"
+                                          IsVisible="{TemplateBinding OnContent, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                    </Panel>
+                    <ContentPresenter Name="PART_ContentPresenter" Margin="8,0,0,0" VerticalAlignment="Center"
+                                      Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      IsVisible="{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:checked">
+            <Style Selector="^ /template/ Border#Track">
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+            <Style Selector="^ /template/ Ellipse#Knob">
+                <Setter Property="Fill" Value="White"/>
+            </Style>
+            <Style Selector="^ /template/ ContentPresenter#PART_OnContentPresenter">
+                <Setter Property="Opacity" Value="1"/>
+            </Style>
+            <Style Selector="^ /template/ ContentPresenter#PART_OffContentPresenter">
+                <Setter Property="Opacity" Value="0"/>
+            </Style>
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Opacity" Value="0.5"/>
+        </Style>
+    </ControlTheme>
+
+    <!-- ══ Scroll bar ══ Thin and always there: a muted rounded thumb on a clear track, which a click pages along. -->
+    <ControlTheme x:Key="ScrollBarThumbTheme" TargetType="Thumb">
+        <Setter Property="Background" Value="{DynamicResource TextMutedBrush}"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="ThumbBorder" Background="{TemplateBinding Background}" CornerRadius="3" Opacity="0.6"/>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover /template/ Border#ThumbBorder">
+            <Setter Property="Opacity" Value="0.85"/>
+        </Style>
+        <Style Selector="^:pressed /template/ Border#ThumbBorder">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="ScrollBarPageTheme" TargetType="RepeatButton">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"/>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type ScrollBar}" TargetType="ScrollBar">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="AllowAutoHide" Value="False"/>
+        <Style Selector="^:vertical">
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}">
+                        <Track Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                               Value="{TemplateBinding Value, Mode=TwoWay}" ViewportSize="{TemplateBinding ViewportSize}"
+                               Orientation="{TemplateBinding Orientation}" IsDirectionReversed="True"
+                               DeferThumbDrag="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}">
+                            <Track.DecreaseButton>
+                                <RepeatButton Name="PART_PageUpButton" Theme="{StaticResource ScrollBarPageTheme}"/>
+                            </Track.DecreaseButton>
+                            <Track.IncreaseButton>
+                                <RepeatButton Name="PART_PageDownButton" Theme="{StaticResource ScrollBarPageTheme}"/>
+                            </Track.IncreaseButton>
+                            <Thumb Theme="{StaticResource ScrollBarThumbTheme}" MinHeight="24"/>
+                        </Track>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="^:horizontal">
+            <Setter Property="Height" Value="8"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}">
+                        <Track Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                               Value="{TemplateBinding Value, Mode=TwoWay}" ViewportSize="{TemplateBinding ViewportSize}"
+                               Orientation="{TemplateBinding Orientation}"
+                               DeferThumbDrag="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}">
+                            <Track.DecreaseButton>
+                                <RepeatButton Name="PART_PageUpButton" Theme="{StaticResource ScrollBarPageTheme}"/>
+                            </Track.DecreaseButton>
+                            <Track.IncreaseButton>
+                                <RepeatButton Name="PART_PageDownButton" Theme="{StaticResource ScrollBarPageTheme}"/>
+                            </Track.IncreaseButton>
+                            <Thumb Theme="{StaticResource ScrollBarThumbTheme}" MinWidth="24"/>
+                        </Track>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+    </ControlTheme>
+
+    <!-- ══ Scroll viewer ══ The bars beside the content, never over it: what scrolls keeps its whole width, as on WPF. -->
+    <ControlTheme x:Key="{x:Type ScrollViewer}" TargetType="ScrollViewer">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="*,Auto">
+                    <ScrollContentPresenter Name="PART_ContentPresenter" Background="{TemplateBinding Background}"
+                                            HorizontalSnapPointsType="{TemplateBinding HorizontalSnapPointsType}"
+                                            VerticalSnapPointsType="{TemplateBinding VerticalSnapPointsType}"
+                                            HorizontalSnapPointsAlignment="{TemplateBinding HorizontalSnapPointsAlignment}"
+                                            VerticalSnapPointsAlignment="{TemplateBinding VerticalSnapPointsAlignment}"
+                                            Padding="{TemplateBinding Padding}"
+                                            ScrollViewer.IsScrollInertiaEnabled="{TemplateBinding IsScrollInertiaEnabled}">
+                        <ScrollContentPresenter.GestureRecognizers>
+                            <ScrollGestureRecognizer CanHorizontallyScroll="{Binding CanHorizontallyScroll, ElementName=PART_ContentPresenter}"
+                                                     CanVerticallyScroll="{Binding CanVerticallyScroll, ElementName=PART_ContentPresenter}"
+                                                     IsScrollInertiaEnabled="{Binding (ScrollViewer.IsScrollInertiaEnabled), ElementName=PART_ContentPresenter}"
+                                                     Offset="{Binding Offset, ElementName=PART_ContentPresenter}"
+                                                     Viewport="{Binding Viewport, ElementName=PART_ContentPresenter}"
+                                                     Extent="{Binding Extent, ElementName=PART_ContentPresenter}"/>
+                        </ScrollContentPresenter.GestureRecognizers>
+                    </ScrollContentPresenter>
+                    <ScrollBar Name="PART_HorizontalScrollBar" Grid.Row="1" Orientation="Horizontal"/>
+                    <ScrollBar Name="PART_VerticalScrollBar" Grid.Column="1" Orientation="Vertical"/>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+</ResourceDictionary>

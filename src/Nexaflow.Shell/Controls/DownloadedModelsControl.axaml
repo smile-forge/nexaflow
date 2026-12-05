@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Shell.ViewModels"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Shell.Controls.DownloadedModelsControl"
+             x:DataType="vm:DownloadedModelsViewModel">
+
+    <DockPanel Margin="16,12">
+        <DockPanel DockPanel.Dock="Top">
+            <TextBlock DockPanel.Dock="Right" Text="{Binding Total}" FontSize="12" VerticalAlignment="Center" Classes="muted"/>
+            <TextBlock Text="{loc:Str Shell.Config.Downloaded.Heading}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{loc:Str Shell.Config.Downloaded.Intro}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,10"
+                   Classes="muted"/>
+        <TextBlock DockPanel.Dock="Top" Text="{loc:Str Shell.Config.Downloaded.Empty}" FontSize="12" Margin="0,8" Classes="muted"
+                   IsVisible="{Binding IsEmpty}"/>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding Models}" AutomationProperties.AutomationId="DownloadedModels_List">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:DownloadedModelViewModel">
+                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="0,8">
+                            <Grid ColumnDefinitions="*,Auto,Auto">
+                                <StackPanel VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                        <TextBlock Text="{Binding Kind}" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center" Classes="muted"/>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding UsedBy}" FontSize="11" Classes="muted"/>
+                                </StackPanel>
+                                <TextBlock Grid.Column="1" Text="{Binding Size}" FontSize="12" Margin="12,0" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextBrush}"/>
+                                <Button Grid.Column="2" Classes="row" Command="{Binding DeleteCommand}"
+                                        Content="{loc:Str Shell.Config.Downloaded.Delete}" ToolTip.Tip="{Binding DeleteTip}"
+                                        AutomationProperties.AutomationId="DownloadedModels_Delete"/>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

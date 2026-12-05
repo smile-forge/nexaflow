@@ -332,9 +332,10 @@ public partial class LocalizationContentGuardTests
         => SourceFiles(project, "*.xaml").Concat(SourceFiles(project, "*.axaml"));
 
     // The areas a project's keys live under: its short name (Nexaflow.Features.Markdown → Markdown); the shell's projects — the
-    // session, the assistant, the composition root and the app over them — own the shell's and the help pane's.
+    // session, the assistant, the composition root and the app over them, and any project that is a shell project's twin — own the
+    // shell's and the help pane's.
     private static HashSet<string> AreasOf(string project)
-        => ShellProjects.Contains(project)
+        => ShellProjects.Contains(project) || (WpfTwinOf(project) is { } twin && ShellProjects.Contains(twin))
             ? new(StringComparer.Ordinal) { "Shell", "Help" }
             : new(StringComparer.Ordinal) { project.Split('.')[^1] };
 
@@ -358,18 +359,18 @@ public partial class LocalizationContentGuardTests
         return seen;
     }
 
-    // An Avalonia visuals library (Nexaflow.Visuals.Avalonia.Common) is the twin of the WPF one of the same name
-    // (Nexaflow.Visuals.Common): the same controls saying the same words, under the same area. It reads the WPF one's table, and
-    // may keep a copy of its own — the WPF library goes once the app runs on Avalonia, and its words must not go with it. A copy
-    // says what its twin says (TwinsSayingOtherwise), so whichever of the two the language pack serves last, a reader sees one text.
-    private static string? WpfTwinOf(string project)
-        => project.StartsWith(AvaloniaVisualsPrefix, StringComparison.Ordinal) ? "Nexaflow.Visuals." + project[AvaloniaVisualsPrefix.Length..] : null;
+    // A project ported to Avalonia names the WPF project it replaces in its own project file — <WpfTwin>Nexaflow.Core</WpfTwin> —
+    // and is that project's twin: the same views saying the same words, under the same area. It reads the WPF one's table, and may
+    // keep a copy of its own — the WPF project goes once the app runs on Avalonia, and its words must not go with it. A copy says what
+    // its twin says (TwinsSayingOtherwise), so whichever of the two the language pack serves last, a reader sees one text. Declared
+    // by the project, so a new port needs nothing of this guard.
+    private static string? WpfTwinOf(string project) => DeclaredTwins.Value.GetValueOrDefault(project);
 
-    // Whether the projects defining one key are an Avalonia visuals library and its WPF twin, which may both define it.
+    // Whether the projects defining one key are an Avalonia project and its WPF twin, which may both define it.
     private static bool Twinned(IReadOnlyList<string> projects)
         => projects.Count == 2 && (WpfTwinOf(projects[0]) == projects[1] || WpfTwinOf(projects[1]) == projects[0]);
 
-    // Every key an Avalonia visuals library and its WPF twin both define, in a language both carry, that they word differently: the
+    // Every key an Avalonia project and its WPF twin both define, in a language both carry, that they word differently: the
     // pack merges every table into one, so a twin's copy that drifted would leave which one a reader sees to the order they load in.
     private static IEnumerable<string> TwinsSayingOtherwise()
     {
@@ -386,13 +387,21 @@ public partial class LocalizationContentGuardTests
         }
     }
 
-    private const string AvaloniaVisualsPrefix = "Nexaflow.Visuals.Avalonia.";
+    [GeneratedRegex(@"<WpfTwin>\s*([^<\s]+)\s*</WpfTwin>")]
+    private static partial Regex DeclaredTwin();
 
     // Each project's file, by its name.
     private static readonly Lazy<Dictionary<string, string>> ProjectFiles = new(() =>
         ProjectDirs().SelectMany(dir => Directory.GetFiles(dir, "*.csproj"))
                      .GroupBy(Path.GetFileNameWithoutExtension, StringComparer.Ordinal)
                      .ToDictionary(g => g.Key!, g => g.First(), StringComparer.Ordinal));
+
+    // Each project that names a WPF twin (<WpfTwin> in its project file), with the twin it names. After ProjectFiles, which it reads.
+    private static readonly Lazy<Dictionary<string, string>> DeclaredTwins = new(() =>
+        ProjectFiles.Value
+            .Select(p => (Project: p.Key, Twin: DeclaredTwin().Match(File.ReadAllText(p.Value))))
+            .Where(p => p.Twin.Success)
+            .ToDictionary(p => p.Project, p => p.Twin.Groups[1].Value.Trim(), StringComparer.Ordinal));
 
     [GeneratedRegex(@"<ProjectReference\s+Include=""([^""]+)""")]
     private static partial Regex ProjectReference();

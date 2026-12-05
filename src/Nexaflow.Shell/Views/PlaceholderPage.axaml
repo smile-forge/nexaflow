@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Shell.Views.PlaceholderPage"
+             AutomationProperties.AutomationId="PlaceholderPage">
+    <Panel Background="{DynamicResource BgBrush}">
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420">
+            <icons:IconGlyph Icon="📄" FontSize="48" HorizontalAlignment="Center" Opacity="0.3"/>
+            <TextBlock x:Name="HeadlineText" AutomationProperties.AutomationId="PlaceholderPage_Headline"
+                       Text="{loc:Str Shell.Placeholder.Headline}" Classes="muted" FontSize="14" Margin="0,12,0,0"
+                       HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+            <TextBlock x:Name="DetailText" AutomationProperties.AutomationId="PlaceholderPage_Detail" Classes="muted" FontSize="11"
+                       Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" IsVisible="False"/>
+        </StackPanel>
+    </Panel>
+</UserControl>

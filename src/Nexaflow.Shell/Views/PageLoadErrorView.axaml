@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:fd="using:Nexaflow.Features.Common.Dependencies"
+             x:Class="Nexaflow.Shell.Views.PageLoadErrorView"
+             AutomationProperties.AutomationId="PageLoadError">
+    <Panel Background="{DynamicResource BgBrush}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel MaxWidth="620" Margin="24,32" HorizontalAlignment="Center">
+                <icons:IconGlyph Icon="⚠" FontSize="40" HorizontalAlignment="Center" Foreground="{DynamicResource DangerBrush}"/>
+                <TextBlock x:Name="HeadlineText" FontSize="17" FontWeight="Bold" Margin="0,12,0,0" HorizontalAlignment="Center"
+                           TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"/>
+                <TextBlock Text="{loc:Str Shell.PageError.Summary}" FontSize="12" Margin="0,8,0,0" HorizontalAlignment="Center"
+                           TextAlignment="Center" TextWrapping="Wrap" Classes="muted"/>
+
+                <!-- Missing components that would explain the failure; not shown when nothing is missing, so no cause is invented. -->
+                <Border x:Name="DependencyPanel" IsVisible="False" Margin="0,18,0,0" Padding="14" CornerRadius="6" BorderThickness="1"
+                        BorderBrush="{DynamicResource DangerBrush}" Background="{DynamicResource DangerSubtleBrush}">
+                    <StackPanel>
+                        <TextBlock Text="{loc:Str Shell.PageError.ProbableCause}" FontSize="13" FontWeight="Bold"
+                                   Foreground="{DynamicResource DangerBrush}"/>
+                        <ItemsControl x:Name="DependencyList" Margin="0,8,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="fd:ExternalDependencyReport">
+                                    <StackPanel Margin="0,0,0,8">
+                                        <TextBlock Text="{Binding DisplayName}" FontSize="12" FontWeight="Bold" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource TextBrush}"/>
+                                        <TextBlock Text="{Binding Description}" FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap" Classes="muted"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock FontSize="11" TextWrapping="Wrap" Classes="muted" Text="{loc:Str Shell.PageError.ComponentsHint}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- The exception itself, selectable and copyable; read-only and borderless, so it reads as text. -->
+                <Border Margin="0,18,0,0" Padding="12" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
+                    <StackPanel>
+                        <TextBlock Text="{loc:Str Shell.PageError.TechnicalDetail}" FontSize="12" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextBrush}"/>
+                        <!-- A text box, as a journey reads it, but read-only and borderless, so it reads as text. -->
+                        <TextBox x:Name="DetailText" AutomationProperties.AutomationId="PageLoadError_Detail" Margin="0,8,0,0"
+                                 IsReadOnly="True" TextWrapping="Wrap" MaxHeight="180" BorderThickness="0" Background="Transparent"
+                                 FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0" Spacing="8">
+                    <Button AutomationProperties.AutomationId="PageLoadError_Copy" Classes="primaryAction"
+                            Content="{loc:Str Shell.PageError.Copy}" Padding="14,6" Click="OnCopyClick"/>
+                    <Button AutomationProperties.AutomationId="PageLoadError_Components" Classes="secondaryAction"
+                            Content="{loc:Str Shell.PageError.Components}" Padding="14,6" Click="OnComponentsClick"/>
+                </StackPanel>
+
+                <TextBlock x:Name="LogPathText" FontSize="11" Margin="0,14,0,0" HorizontalAlignment="Center" TextAlignment="Center"
+                           TextWrapping="Wrap" Classes="muted"/>
+            </StackPanel>
+        </ScrollViewer>
+    </Panel>
+</UserControl>

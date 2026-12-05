@@ -1,0 +1,303 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             xmlns:bh="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
+             xmlns:th="using:Nexaflow.Visuals.Avalonia.Common.Theming"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:ctrl="using:Nexaflow.Shell.Controls"
+             xmlns:ribbon="using:Nexaflow.Shell.Controls.Ribbon"
+             xmlns:m="using:Nexaflow.Session.Models"
+             xmlns:vm="using:Nexaflow.Shell.ViewModels"
+             x:Class="Nexaflow.Shell.Controls.Ribbon.RibbonEditor"
+             x:DataType="vm:RibbonEditorViewModel"
+             x:Name="EditorRoot">
+    <UserControl.Resources>
+        <!-- A card: ringed in the border's grey under the pointer, in the accent while selected — under the pointer too. -->
+        <ControlTheme x:Key="StripCard" TargetType="ListBoxItem">
+            <Setter Property="Margin" Value="2,4"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="ring" BorderThickness="2" CornerRadius="6" Padding="2" BorderBrush="Transparent" Background="Transparent">
+                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#ring">
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            </Style>
+            <Style Selector="^:selected /template/ Border#ring">
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+        </ControlTheme>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <!-- Headings over each group of controls. -->
+        <Style Selector="TextBlock.caption">
+            <Setter Property="FontSize" Value="9"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
+        <!-- The strip's cards and the shape previews: each a list item, so each is a control a journey can select. -->
+        <Style Selector="ListBox.cards">
+            <Setter Property="ItemContainerTheme" Value="{DynamicResource StripCard}"/>
+        </Style>
+        <!-- Chips for a one-of-several choice: section, colour slot, outline weight — each known by its choice's id. -->
+        <Style Selector="ListBox.chips">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="ItemContainerTheme" Value="{DynamicResource ChipItem}"/>
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.chips ListBoxItem" x:DataType="vm:IRibbonEditorChoice">
+            <Setter Property="AutomationProperties.AutomationId" Value="{Binding AutomationId}"/>
+        </Style>
+        <Style Selector="ListBox.wrap">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.usedColour">
+            <Setter Property="Width" Value="22"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="Margin" Value="0,0,4,4"/>
+            <Setter Property="CornerRadius" Value="11"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+    </UserControl.Styles>
+
+    <!-- The editing card follows the live ribbon's width, so the surface matches the strip it edits. -->
+    <vcc:ModalCard IsOpen="True" Background="{DynamicResource Surface2Brush}" Padding="24"
+                   CancelCommand="{Binding CancelCommand}" CardWidth="{Binding #EditorRoot.RibbonWidth}" CardMinWidth="760">
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto">
+
+            <!-- ── Header ── -->
+            <Grid Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="{loc:Str Shell.RibbonEditor.Title}" FontSize="16" FontWeight="Bold"/>
+                    <TextBlock Text="{loc:Str Shell.RibbonEditor.Hint}" FontSize="11" Margin="0,4,0,0" Foreground="{DynamicResource TextMutedBrush}"/>
+                </StackPanel>
+                <Button Classes="topBarAction" AutomationProperties.AutomationId="RibbonEditor_CloseX"
+                        HorizontalAlignment="Right" VerticalAlignment="Top" Command="{Binding CancelCommand}">
+                    <TextBlock Text="✕" FontSize="14" Foreground="{DynamicResource TextMutedBrush}"/>
+                </Button>
+            </Grid>
+
+            <!-- ── The ribbon, as cards: select to style, drag to reorder ── -->
+            <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="6" Margin="0,0,0,12" MinHeight="84">
+                <ListBox Classes="cards" AutomationProperties.AutomationId="RibbonEditor_Strip"
+                         ItemsSource="{Binding Cards}" SelectedItem="{Binding Selected}"
+                         bh:DragReorder.Command="{Binding ReorderCommand}"
+                         Background="Transparent" BorderThickness="0" Margin="4,0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <!-- A card: the ribbon's own button, drawn as the ribbon draws it, or a divider. -->
+                        <DataTemplate x:DataType="vm:RibbonEditorCard">
+                            <Panel AutomationProperties.AutomationId="{Binding AutomationId}">
+                                <ribbon:RibbonItemButton AutomationProperties.AutomationId="RibbonEditor_CardPreview"
+                                                         Item="{Binding Item}" IsCompact="{Binding Item.IsHalf}"
+                                                         IsHitTestVisible="False" Focusable="False" VerticalAlignment="Center"
+                                                         IsVisible="{Binding !IsSeparator}"/>
+                                <Rectangle Width="1" Margin="6,8" Fill="{DynamicResource BorderBrush}" VerticalAlignment="Stretch"
+                                           IsVisible="{Binding IsSeparator}"/>
+                            </Panel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+
+            <!-- ── The selection ── -->
+            <Border Grid.Row="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="6" Padding="16,12" Margin="0,0,0,12" MinHeight="48">
+                <Grid>
+                    <TextBlock Text="{loc:Str Shell.RibbonEditor.NoSelection}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasSelection}"/>
+
+                    <!-- A separator: all there is to do is move or remove it. -->
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding IsSeparatorSelected}">
+                        <TextBlock Text="{loc:Str Shell.RibbonEditor.Separator}" FontSize="12" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,16,0"/>
+                        <Button Classes="ribbonHalf" AutomationProperties.AutomationId="RibbonEditor_SeparatorLeft"
+                                Padding="10,6" Margin="0,0,4,0" Command="{Binding MoveLeftCommand}"><icons:IconGlyph Icon="◀"/></Button>
+                        <Button Classes="ribbonHalf" AutomationProperties.AutomationId="RibbonEditor_SeparatorRight"
+                                Padding="10,6" Margin="0,0,16,0" Command="{Binding MoveRightCommand}"><icons:IconGlyph Icon="▶"/></Button>
+                        <Button Classes="ribbonHalf" AutomationProperties.AutomationId="RibbonEditor_DeleteSeparator" Padding="12,6"
+                                Command="{Binding DeleteCommand}">
+                            <TextBlock Text="{loc:Str Shell.RibbonEditor.Delete}" FontSize="12" Foreground="{DynamicResource DangerBrush}"/>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- A button: its name, size and place on the left, its look on the right. -->
+                    <Grid ColumnDefinitions="200,24,*" IsVisible="{Binding IsButtonSelected}">
+                        <StackPanel>
+                            <TextBlock Classes="caption" Text="{loc:Str Shell.RibbonEditor.Preview}"/>
+                            <Border Background="{DynamicResource Chrome.Bg}" CornerRadius="6" Height="72" Margin="0,0,0,12">
+                                <ribbon:RibbonItemButton AutomationProperties.AutomationId="RibbonEditor_Preview"
+                                                         Item="{Binding SelectedItem}" IsCompact="{Binding SelectedItem?.IsHalf, TargetNullValue=False}"
+                                                         IsHitTestVisible="False" Focusable="False"
+                                                         HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+
+                            <TextBlock Classes="caption" Text="{loc:Str Shell.RibbonEditor.Name}"/>
+                            <TextBox AutomationProperties.AutomationId="RibbonEditor_Name" Padding="6,4" FontSize="12" Margin="0,0,0,12"
+                                     Text="{Binding SelectedItem?.Label}"/>
+
+                            <TextBlock Classes="caption" Text="{loc:Str Shell.RibbonEditor.Arrange}"/>
+                            <WrapPanel Margin="0,0,0,12">
+                                <Button Classes="ribbonHalf" AutomationProperties.AutomationId="RibbonEditor_SizeToggle" Padding="10,6" Margin="0,0,4,4"
+                                        Content="{Binding SizeToggleText}" Command="{Binding ToggleSizeCommand}"/>
+                                <Button Classes="ribbonHalf" AutomationProperties.AutomationId="RibbonEditor_MoveLeft"
+                                        ToolTip.Tip="{loc:Str Shell.RibbonEditor.MoveLeft}" Padding="10,6" Margin="0,0,4,4"
+                                        Command="{Binding MoveLeftCommand}"><icons:IconGlyph Icon="◀"/></Button>
+                                <Button Classes="ribbonHalf" AutomationProperties.AutomationId="RibbonEditor_MoveRight"
+                                        ToolTip.Tip="{loc:Str Shell.RibbonEditor.MoveRight}" Padding="10,6" Margin="0,0,4,4"
+                                        Command="{Binding MoveRightCommand}"><icons:IconGlyph Icon="▶"/></Button>
+                            </WrapPanel>
+                            <WrapPanel>
+                                <Button Classes="ribbonHalf" AutomationProperties.AutomationId="RibbonEditor_ResetLook" Padding="10,6" Margin="0,0,4,4"
+                                        Content="{loc:Str Shell.RibbonEditor.ResetLook}" Command="{Binding ResetLookCommand}"/>
+                                <Button Classes="ribbonHalf" AutomationProperties.AutomationId="RibbonEditor_DeleteItem" Padding="10,6" Margin="0,0,4,4"
+                                        Command="{Binding DeleteCommand}">
+                                    <TextBlock Text="{loc:Str Shell.RibbonEditor.Delete}" FontSize="12" Foreground="{DynamicResource DangerBrush}"/>
+                                </Button>
+                            </WrapPanel>
+                        </StackPanel>
+
+                        <Grid Grid.Column="2" RowDefinitions="Auto,300">
+                            <ListBox Classes="chips" Margin="0,0,0,10" AutomationProperties.AutomationId="RibbonEditor_Sections"
+                                     ItemsSource="{Binding Sections}" SelectedItem="{Binding SelectedSection}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:IRibbonEditorChoice">
+                                        <TextBlock Text="{Binding Name}" Foreground="{Binding $parent[ListBoxItem].Foreground}"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+
+                            <!-- Icon: every emoji and Fluent icon, searchable. -->
+                            <ctrl:IconPicker Grid.Row="1" AutomationPrefix="RibbonEditor_Icons"
+                                             SelectedIcon="{Binding SelectedItem?.Icon, Mode=TwoWay}"
+                                             IsVisible="{Binding IsIconSection}"/>
+
+                            <!-- Colours: one picker, pointed at the icon-and-text, background or border colour. -->
+                            <Grid Grid.Row="1" ColumnDefinitions="*,20,170" IsVisible="{Binding IsColoursSection}">
+                                <StackPanel>
+                                    <ListBox Classes="chips" Margin="0,0,0,8" AutomationProperties.AutomationId="RibbonEditor_Slots"
+                                             ItemsSource="{Binding Slots}" SelectedItem="{Binding SelectedSlot}">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:IRibbonEditorChoice">
+                                                <TextBlock Text="{Binding Name}" Foreground="{Binding $parent[ListBoxItem].Foreground}"/>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <vcc:ColorPicker AutomationPrefix="RibbonEditor_Colour" Value="{Binding SelectedColour, Mode=TwoWay}"
+                                                     DefaultColor="{Binding SlotDefaultColor}" BaselineKey="{Binding ColourBaseline}"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2">
+                                    <StackPanel IsVisible="{Binding IsBorderSlot}" Margin="0,0,0,12">
+                                        <TextBlock Classes="caption" Text="{loc:Str Shell.RibbonEditor.Outline}"/>
+                                        <ListBox Classes="chips" AutomationProperties.AutomationId="RibbonEditor_Weights"
+                                                 ItemsSource="{Binding BorderWeights}" SelectedItem="{Binding SelectedBorderWeight}">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:IRibbonEditorChoice">
+                                                    <TextBlock Text="{Binding Name}" Foreground="{Binding $parent[ListBoxItem].Foreground}"/>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                    </StackPanel>
+
+                                    <TextBlock Classes="caption" Text="{loc:Str Shell.RibbonEditor.UsedColours}"/>
+                                    <ItemsControl ItemsSource="{Binding UsedColours}" Margin="0,0,0,12" Focusable="False">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="th:ColorSpec">
+                                                <Button Classes="usedColour" AutomationProperties.AutomationId="RibbonEditor_UsedColour"
+                                                        ToolTip.Tip="{Binding}"
+                                                        Background="{Binding Converter={x:Static cv:ColorSpecToBrushConverter.Instance}}"
+                                                        Command="{Binding #EditorRoot.((vm:RibbonEditorViewModel)DataContext).UseColourCommand}"
+                                                        CommandParameter="{Binding}"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <TextBlock Classes="caption" Text="{loc:Str Shell.RibbonEditor.Readability}"/>
+                                    <TextBlock Text="{Binding ContrastText}" FontSize="12" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{loc:Str Shell.RibbonEditor.ContrastAdvice}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"
+                                               Foreground="{DynamicResource WarningBrush}" IsVisible="{Binding IsLowContrast}"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Shape: the selected button drawn in every shape. -->
+                            <ListBox Grid.Row="1" Classes="wrap cards" AutomationProperties.AutomationId="RibbonEditor_Shapes"
+                                     ItemsSource="{Binding ShapeOptions}" SelectedItem="{Binding SelectedShape}" IsVisible="{Binding IsShapeSection}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:RibbonShapeOption">
+                                        <StackPanel Width="96" Margin="4" AutomationProperties.AutomationId="{Binding AutomationId}">
+                                            <Border Background="{DynamicResource Chrome.Bg}" CornerRadius="6" Height="72">
+                                                <ribbon:RibbonItemButton AutomationProperties.AutomationId="RibbonEditor_ShapePreview"
+                                                                         Item="{Binding Preview}" IsHitTestVisible="False" Focusable="False"
+                                                                         HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <TextBlock Text="{Binding Name}" FontSize="11" HorizontalAlignment="Center" Margin="0,4,0,0"
+                                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- ── Footer ── -->
+            <Grid Grid.Row="3" ColumnDefinitions="*,Auto">
+                <!-- Add a button for any page that may be opened from the ribbon. -->
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{loc:Str Shell.RibbonEditor.AddPage}" FontSize="12" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,8,0"/>
+                    <ComboBox AutomationProperties.AutomationId="RibbonEditor_PageCatalog" Width="220" MaxDropDownHeight="280"
+                              ItemsSource="{Binding AvailablePages}" SelectedItem="{Binding PageToAdd}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="m:RibbonCatalogEntry">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Icon}" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBlock Text="{Binding Title}" FontSize="12" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Classes="ribbonHalf accentText" AutomationProperties.AutomationId="RibbonEditor_AddPage" Content="{loc:Str Shell.RibbonEditor.Add}"
+                            Padding="12,6" FontSize="12" Margin="8,0,0,0" Command="{Binding AddPageCommand}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                    <Button Classes="ribbonHalf" AutomationProperties.AutomationId="RibbonEditor_AddSeparator"
+                            Content="{loc:Str Shell.RibbonEditor.InsertSeparator}" Padding="12,6" FontSize="12" Command="{Binding AddSeparatorCommand}"/>
+                    <Button Classes="ribbonHalf" AutomationProperties.AutomationId="RibbonEditor_ResetDefaults"
+                            Content="{loc:Str Shell.RibbonEditor.ResetDefaults}" Padding="12,6" FontSize="12" Command="{Binding ResetDefaultsCommand}"/>
+                    <Button Classes="ribbonHalf" AutomationProperties.AutomationId="RibbonEditor_Cancel"
+                            Content="{loc:Str Shell.RibbonEditor.Cancel}" Padding="16,6" FontSize="12" Command="{Binding CancelCommand}"/>
+                    <Button Classes="ribbonHalf accentText" AutomationProperties.AutomationId="RibbonEditor_Done"
+                            Content="{loc:Str Shell.RibbonEditor.Done}" Padding="20,6" FontSize="12" Command="{Binding DoneCommand}"/>
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </vcc:ModalCard>
+</UserControl>

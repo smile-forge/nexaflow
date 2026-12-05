@@ -1,0 +1,13 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Shell.ViewModels"
+             xmlns:ctrl="using:Nexaflow.Shell.Controls"
+             x:Class="Nexaflow.Shell.Controls.SplitPaneView"
+             x:DataType="vm:SplitPaneNode">
+    <!-- Two panes side by side, each acting through the window it is in. Neither may be dragged narrower than 30% of the width. -->
+    <Grid x:Name="SplitGrid" ColumnDefinitions="*,Auto,*">
+        <ctrl:PaneView Grid.Column="0" Pane="{Binding First}" Shell="{Binding $parent[Window].DataContext}"/>
+        <GridSplitter Grid.Column="1" Width="4" ResizeDirection="Columns" Background="{DynamicResource TabStrip.Border}"/>
+        <ctrl:PaneView Grid.Column="2" Pane="{Binding Second}" Shell="{Binding $parent[Window].DataContext}"/>
+    </Grid>
+</UserControl>

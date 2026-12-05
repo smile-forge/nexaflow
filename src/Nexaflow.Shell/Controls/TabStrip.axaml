@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Shell.Controls.TabStrip">
+    <!-- One row of tabs; the overflow button overlays the right edge, so the room the tabs have never changes as it comes and goes.
+         The transparent background makes the empty strip hit-testable, so a right-click there opens the strip's own menu. -->
+    <Grid Background="Transparent">
+        <StackPanel x:Name="VisiblePanel" Orientation="Horizontal" ClipToBounds="True" VerticalAlignment="Stretch" Margin="8,0"/>
+
+        <Button x:Name="OverflowBtn" Classes="ribbon" HorizontalAlignment="Right" VerticalAlignment="Stretch" IsVisible="False"
+                Padding="10,0" ToolTip.Tip="{loc:Str Shell.Tabs.More.Tooltip}" Click="OnOverflowClick"
+                AutomationProperties.AutomationId="Chrome_TabOverflow">
+            <TextBlock Text="•••" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}"/>
+        </Button>
+
+        <Popup x:Name="OverflowPopup" PlacementTarget="{Binding #OverflowBtn}" Placement="BottomEdgeAlignedRight"
+               IsLightDismissEnabled="True" ShouldUseOverlayLayer="True">
+            <Border Classes="popup" Padding="6" MinWidth="180">
+                <StackPanel x:Name="OverflowList"/>
+            </Border>
+        </Popup>
+    </Grid>
+</UserControl>

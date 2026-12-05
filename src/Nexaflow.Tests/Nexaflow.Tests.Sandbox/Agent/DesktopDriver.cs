@@ -17,7 +17,10 @@ namespace Nexaflow.Tests.Sandbox.Agent;
 /// </summary>
 internal sealed class DesktopDriver(UIA3Automation automation)
 {
-    private const string AppProcess = "Nexaflow";
+    /// <summary>The app's process name: that of the app the journeys drive (<see cref="BuiltOutput.App"/>), looked up once.</summary>
+    private static string AppProcess => AppProcessLazy.Value;
+
+    private static readonly Lazy<string> AppProcessLazy = new(() => Path.GetFileNameWithoutExtension(BuiltOutput.App));
     private const int TreeLineLimit = 5000;
     private static readonly TimeSpan FindTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan ForegroundTimeout = TimeSpan.FromSeconds(5);
