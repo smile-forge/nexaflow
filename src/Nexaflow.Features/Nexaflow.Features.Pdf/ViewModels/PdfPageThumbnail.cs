@@ -29,7 +29,7 @@ public sealed partial class PdfPageThumbnail : ObservableObject
     /// <summary>The object that is the page in the document's text; null for a page that is no object of its own.</summary>
     internal long? Id { get; }
 
-    /// <summary>What the page is drawn from, as <see cref="Markdown.Pdf.PdfDrawnPages.Look"/> stamps it.</summary>
+    /// <summary>What the page is drawn from, as <see cref="Markdown.Pdf.PdfPageFacts.Look"/> stamps it.</summary>
     internal int Look { get; set; }
 
     /// <summary>The page's place in the document, from 1.</summary>

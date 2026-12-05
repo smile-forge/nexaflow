@@ -88,7 +88,7 @@ internal sealed partial class PdfImageFiles : IDisposable
             for (var index = 0; index < pages.Count; index++)
             {
                 ct.ThrowIfCancellationRequested();
-                foreach (var picture in await pages.PicturesAsync(index, ct).ConfigureAwait(false))
+                foreach (var picture in await _session.PicturesAsync(pages, index, ct).ConfigureAwait(false))
                     if (seen.Add(picture.Image)) all.Add(picture.Image);
             }
 
@@ -107,7 +107,7 @@ internal sealed partial class PdfImageFiles : IDisposable
 
             var said = written.Print();
             if (Kept(image, said) is { } kept) return kept;
-            if (await FirstDrawnAsync(pages, image, ct).ConfigureAwait(false) is not { } picture) return null;
+            if (await this.FirstDrawnAsync(pages, image, ct).ConfigureAwait(false) is not { } picture) return null;
 
             DateTime modified;
             lock (_gate) modified = _modified.GetValueOrDefault(image, _opened);
@@ -186,13 +186,13 @@ internal sealed partial class PdfImageFiles : IDisposable
         });
     }
 
-    /// <summary>The first picture of <paramref name="image"/> a page draws, reading the pages in order until one does; null for none.</summary>
-    private static async Task<PdfRaster?> FirstDrawnAsync(PdfDrawnPages pages, long image, CancellationToken ct)
+    /// <summary>The picture <paramref name="image"/> is drawn as, on the first page of <paramref name="pages"/> that draws it; null where none does.</summary>
+    private async Task<PdfRaster?> FirstDrawnAsync(PdfPageFacts pages, long image, CancellationToken ct)
     {
         for (var index = 0; index < pages.Count; index++)
         {
             ct.ThrowIfCancellationRequested();
-            foreach (var picture in await pages.PicturesAsync(index, ct).ConfigureAwait(false))
+            foreach (var picture in await _session.PicturesAsync(pages, index, ct).ConfigureAwait(false))
                 if (picture.Image == image) return picture.Picture;
         }
 

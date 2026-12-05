@@ -157,13 +157,13 @@ public class PdfImageEditTests
 
     /// <summary>The last picture page <paramref name="index"/> draws over <paramref name="point"/>, in points down from its top left; null for none.</summary>
     private static async Task<PdfPlacedPicture?> ImageAt(PdfDocumentSession session, int index, LayoutPoint point) =>
-        (await session.Pages.PicturesAsync(index, CancellationToken.None)).LastOrDefault(picture => picture.Bounds.Contains(point)) is { Image: > 0 } found
+        (await session.PicturesAsync(session.Pages, index, CancellationToken.None)).LastOrDefault(picture => picture.Bounds.Contains(point)) is { Image: > 0 } found
             ? found
             : null;
 
     /// <summary>How many pixels across the picture page <paramref name="index"/> draws for <paramref name="image"/> is.</summary>
     private static async Task<int> WidthDrawn(PdfDocumentSession session, int index, long image) =>
-        (await session.Pages.PicturesAsync(index, CancellationToken.None)).First(picture => picture.Image == image).Picture.Pixels.Across;
+        (await session.PicturesAsync(session.Pages, index, CancellationToken.None)).First(picture => picture.Image == image).Picture.Pixels.Across;
 
     /// <summary>Two pages, each drawing the same JPEG at 20–140; the second a PNG too.</summary>
     private (string Path, byte[] Jpeg, byte[] Png) WriteDocument()

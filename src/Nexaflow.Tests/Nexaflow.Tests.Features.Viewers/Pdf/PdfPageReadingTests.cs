@@ -7,6 +7,8 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Nexaflow.Features.Pdf.Rendering;
 using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Engine.Printing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Pdf;
 using Nexaflow.Markdown.Layout.Printing;
@@ -158,7 +160,7 @@ public class PdfPageReadingTests
         // Helvetica's "pere" is 2001 thousandths of an em wide, its "g" 556: at 24 points the fifth letter's middle is 74.7 points
         // in, and its body about 6 points above the baseline, 100 down from the top.
         var dips = PdfPageMeasure.DipsPerPoint;
-        var offset = page.Laid.OffsetAt(new LayoutPoint(74.7 * dips, 94 * dips)) - page.Offset("(peregrine)") - 1;
+        var offset = page.Laid.OffsetAt(page.Laying(new LayoutPoint(74.7 * dips, 94 * dips))) - page.Offset("(peregrine)") - 1;
 
         Assert.IsTrue(offset is >= 3 and <= 5, $"a press on the fifth letter lands at {offset}, not on it");
     }
@@ -184,14 +186,14 @@ public class PdfPageReadingTests
 
         // A press means what the pieces placed under it answer to, as every host of a layout tree reads it.
         var dips = PdfPageMeasure.DipsPerPoint;
-        Assert.AreEqual("https://example.org/falcons", Pressed(page.Laid, new LayoutPoint(50 * dips, 170 * dips)), "a press on the link follows it");
-        Assert.AreEqual(new PdfPageLink(1, 150).Href, Pressed(page.Laid, new LayoutPoint(50 * dips, 90 * dips)), "and on a link to a page, goes there");
+        Assert.AreEqual("https://example.org/falcons", Pressed(page.Sheet, new LayoutPoint(50 * dips, 170 * dips)), "a press on the link follows it");
+        Assert.AreEqual(new PdfPageLink(1, 150).Href, Pressed(page.Sheet, new LayoutPoint(50 * dips, 90 * dips)), "and on a link to a page, goes there");
     }
 
     /// <summary>What the one piece placed under <paramref name="at"/> that answers a click goes to.</summary>
-    private static string? Pressed(Laid laid, LayoutPoint at)
+    private static string? Pressed(LayoutPiece sheet, LayoutPoint at)
     {
-        var answers = laid.Root.Placed().Where(placed => placed.Where.Contains(at) && placed.Piece.Acts?.Click is not null).ToList();
+        var answers = sheet.Placed().Where(placed => placed.Where.Contains(at) && placed.Piece.Acts?.Click is not null).ToList();
         Assert.AreEqual(1, answers.Count, $"one piece answers a press at {at}");
         return answers[0].Piece.Acts!.Click!.Target;
     }
@@ -883,8 +885,10 @@ public class PdfPageReadingTests
     /// A page as the reader reads and draws it: drawn by the engine with every picture it draws, laid as the reader shows it,
     /// painted one pixel a point, and its text as the document writes it from <see cref="Start"/>.
     /// </summary>
-    private sealed record ReadPage(PdfDrawnPage Drawn, Laid Laid, BitmapSource Picture, string Written, int Start)
+    private sealed record ReadPage(PdfDrawnPage Drawn, LayoutPiece Sheet, Laid Laid, LayoutPoint Standing, BitmapSource Picture, string Written, int Start)
     {
+        /// <summary>Where <paramref name="onPage"/>, a point on the page, stands in what was laid, where the page stands where its builder put it.</summary>
+        public LayoutPoint Laying(LayoutPoint onPage) => new(Standing.X + onPage.X, Standing.Y + onPage.Y);
         public IReadOnlyList<PdfOmission> Omissions => Drawn.Drawing.Omissions;
 
         /// <summary>The pixel at <paramref name="x"/>, <paramref name="y"/> — the page's own point, counted down from its top.</summary>
@@ -911,12 +915,23 @@ public class PdfPageReadingTests
         {
             using var session = await PdfSessions.OpenedAsync(path);
             var pages = session.Pages;
-            var drawn = await pages.DrawnAsync(0, CancellationToken.None);
-            var picture = await PdfPagePainter.PaintedAsync(pages, 0, (int)Side, CancellationToken.None);
+            var drawn = await PdfSessions.DrawnAsync(session, 0, CancellationToken.None);
+            var picture = await PdfPagePainter.PaintedAsync(session, pages, 0, (int)Side, CancellationToken.None);
             Assert.IsNotNull(picture, "the page draws");
 
             var (start, _) = pages.Objects.PageStretch(0);
-            return new ReadPage(drawn, PdfLaidPage.Of(pages, 0, WpfMedium.OnThisThread), picture, PdfSessions.Written(pages, 0), start);
+            // The page's own sheet, as large as the page: where its pieces stand is where they stand on the page.
+            var points = pages.Size(0);
+            var area = new LayoutSize(points.Width * PdfPageMeasure.DipsPerPoint, points.Height * PdfPageMeasure.DipsPerPoint);
+            var print = new ContentPrint("page", pages.Document, WpfStyles.Light, new ContentInputs(PdfResources: session.Resources), PdfParser.Language);
+            using var sheets = print.Lay(area, WpfMedium.OnThisThread);
+            var sheet = await sheets.SheetAsync(0, CancellationToken.None);
+
+            // And the page laid alone, as the engine lays it for that sheet, for what asks its layout where a press lands.
+            var laid = print.LaidPage(0, area.Width, WpfMedium.OnThisThread, CancellationToken.None);
+            var standing = laid.Root.Placed().Single(static placed => placed.Piece.PageOn is not null).Where.Location;
+
+            return new ReadPage(drawn, sheet, laid, standing, picture, PdfSessions.Written(pages, 0), start);
         }
         finally
         {

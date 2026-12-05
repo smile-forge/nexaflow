@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Nexaflow.IO.Documents.Pdf;
 using Nexaflow.IO.Documents.Pdf.Resources;
+using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout;
@@ -148,13 +149,12 @@ public class PdfDocumentResourcesTests
         var text = PdfAsText.Read(document, default).Text;
         var (key, said) = Pictures(text).First();
         var width = int.Parse(Regex.Match(said, @"/Width (\d+)").Groups[1].Value);
-        var pages = new PdfDrawnPages(ContentDocument.Of(text), PdfDocumentResources.Of(document));
 
-        var pictures = await pages.PicturesAsync(0, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+        var (pictures, waiting) = await DrawnWholeAsync(text, PdfDocumentResources.Of(document)).WaitAsync(TimeSpan.FromSeconds(30));
 
         var picture = pictures.First(placed => key.StartsWith($"{placed.Image} ", StringComparison.Ordinal));
         Assert.AreEqual(width, picture.Picture.Pixels.Across, "decoded at its size");
-        Assert.IsFalse(pages.Drawn(0).Drawing.Waiting, "drawn again with them, the page waits for nothing");
+        Assert.IsFalse(waiting, "drawn again with them, the page waits for nothing");
     }
 
     [TestMethod]
@@ -163,11 +163,36 @@ public class PdfDocumentResourcesTests
         using var document = Built("q 200 0 0 200 0 0 cm /Im Do Q", "/XObject << /Im 5 0 R >>",
             "5 0 obj\n<< /Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length 4 >>\n"
             + "stream\nnope\nendstream\nendobj\n");
-        var pages = new PdfDrawnPages(ContentDocument.Of(PdfAsText.Read(document, default).Text), PdfDocumentResources.Of(document));
 
-        var pictures = await pages.PicturesAsync(0, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+        var (pictures, _) = await DrawnWholeAsync(PdfAsText.Read(document, default).Text, PdfDocumentResources.Of(document)).WaitAsync(TimeSpan.FromSeconds(30));
 
         Assert.AreEqual(0, pictures.Count, "found unreadable, the page is drawn whole without it");
+    }
+
+    /// <summary>
+    /// The pictures the first page of <paramref name="text"/> draws, the pdf language's stage run on its own as a stage's test runs it — and run
+    /// again, as the engine runs it, while a picture it was drawn without arrives from <paramref name="resources"/> — and whether the page still
+    /// waits for one (<see cref="ContentLanguage.Unsettled"/>).
+    /// </summary>
+    private static async Task<(IReadOnlyList<PdfPlacedPicture> Pictures, bool Waiting)> DrawnWholeAsync(string text, IPdfResources resources)
+    {
+        var document = ContentDocument.Of(text);
+        var pdf = ContentLanguages.For(PdfParser.Language) ?? throw new InvalidOperationException("PDF is a language Nexaflow reads.");
+
+        while (true)
+        {
+            var arrived = resources.PicturesArrived;
+            var drawn = new PdfPainted(resources, PdfObjects.Of(document)).Run(PdfParser.Parse(text));
+            var waiting = pdf.Unsettled?.Invoke(drawn) == true;
+
+            if (waiting)
+            {
+                await resources.SettledAsync(CancellationToken.None);
+                if (resources.PicturesArrived != arrived) continue;
+            }
+
+            return (PdfPlacedPicture.On(ContentReading.Of(drawn, 0, document).Root), waiting);
+        }
     }
 
     // ── Documents ───────────────────────────────────────────────────────────

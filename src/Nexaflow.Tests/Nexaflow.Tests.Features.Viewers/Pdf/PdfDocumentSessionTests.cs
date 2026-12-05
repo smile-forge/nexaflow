@@ -129,7 +129,7 @@ public class PdfDocumentSessionTests
 
         CollectionAssert.AreEqual(new[] { "first page", string.Empty, "second page", "third page" }, PdfSessions.Said(session));
         Assert.AreEqual(session.PageSize(0), session.PageSize(1));
-        Assert.AreEqual(1, (await session.Pages.PicturesAsync(1, CancellationToken.None)).Count, "the page draws the picture");
+        Assert.AreEqual(1, (await session.PicturesAsync(session.Pages, 1, CancellationToken.None)).Count, "the page draws the picture");
     }
 
     [TestMethod]

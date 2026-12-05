@@ -345,9 +345,9 @@
         },
         {
           "type": "code",
-          "doc": "src/Nexaflow.Markdown/Pdf/Painting/PdfDrawnPages.cs",
-          "class": "PdfDrawnPages",
-          "method": "Pictures"
+          "doc": "src/Nexaflow.Markdown/Pdf/Painting/PdfPlacedPicture.cs",
+          "class": "PdfPlacedPicture",
+          "method": "On"
         },
         {
           "type": "code",
@@ -371,6 +371,12 @@
           "type": "code",
           "doc": "src/Nexaflow.Markdown/Pdf/Editing/PdfHeldImage.cs",
           "class": "PdfHeldImage"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/Editing/PdfDocumentSession.cs",
+          "class": "PdfDocumentSession",
+          "method": "PicturesAsync"
         }
       ]
     },
@@ -651,8 +657,8 @@
         },
         {
           "type": "code",
-          "doc": "src/Nexaflow.Markdown/Pdf/Painting/PdfDrawnPages.cs",
-          "class": "PdfDrawnPages"
+          "doc": "src/Nexaflow.Markdown/Pdf/Painting/PdfPageFacts.cs",
+          "class": "PdfPageFacts"
         },
         {
           "type": "code",
@@ -926,14 +932,119 @@
           }
         ]
       }
+    },
+    "pdf-panel-pages": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/ViewModels/PdfPagesPanel.cs",
+          "class": "PdfPagesPanel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/Rendering/PdfThumbnails.cs",
+          "class": "PdfThumbnails"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/ViewModels/PdfPageThumbnail.cs",
+          "class": "PdfPageThumbnail"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Text/Printing/PaperThread.cs",
+          "class": "PaperThread"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/Rendering/PdfPagePainter.cs",
+          "class": "PdfPagePainter"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Pdf/PdfPagesPanelTests.cs",
+            "class": "PdfPagesPanelTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Pdf/PdfJourneyTests.cs",
+            "class": "PdfJourneyTests",
+            "method": "Pdf_Controls_RespondInOnePass"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Printing/PaperThreadTests.cs",
+            "class": "PaperThreadTests"
+          }
+        ]
+      }
+    },
+    "pdf-ai-act-page-image": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/ViewModels/PdfViewModel.cs",
+          "class": "PdfViewModel",
+          "method": "GetClientTools"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/ViewModels/PdfViewModel.cs",
+          "class": "PdfViewModel",
+          "method": "PageImageToolAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Pdf/Rendering/PdfPagePainter.cs",
+          "class": "PdfPagePainter",
+          "method": "PngAsync"
+        }
+      ]
+    },
+    "markdown-anchors": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Pointer.cs",
+          "class": "ContentEngine",
+          "method": "Anchored"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Prose/WithOutline.cs",
+          "class": "WithOutline"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Ast/ContentOutline.cs",
+          "class": "ContentOutline",
+          "method": "Named"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/ContentEngine.Outline.cs",
+          "class": "ContentEngine",
+          "method": "Sought"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Pipeline/IAstStage.cs",
+          "class": "IOutlineStage"
+        }
+      ]
     }
   },
   "is_empty": false,
-  "changed_sets": 36,
+  "changed_sets": 40,
   "touched_nodes": [
     "layout-words",
     "layout-words-source-letters",
+    "markdown-anchors",
     "markdown-paper",
+    "pdf-ai-act-page-image",
     "pdf-blend",
     "pdf-colour",
     "pdf-document-assembly",
@@ -953,6 +1064,7 @@
     "pdf-page-size",
     "pdf-page-split",
     "pdf-page-transform",
+    "pdf-panel-pages",
     "pdf-print",
     "pdf-render",
     "pdf-text-selection",

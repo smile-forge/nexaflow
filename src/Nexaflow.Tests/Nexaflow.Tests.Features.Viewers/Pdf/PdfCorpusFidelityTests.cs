@@ -28,6 +28,8 @@ using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Engine.Printing;
 
 namespace Nexaflow.Tests.Features.Pdf;
 
@@ -210,7 +212,7 @@ public class PdfCorpusFidelityTests
 
             // Rows measure one build's drawing at one resolution, so a run resumes only what that build at that resolution
             // began; what any other left is put aside.
-            var build = string.Join('+', new[] { typeof(PdfDrawnPages), typeof(PdfDocumentResources), typeof(WpfPainter), typeof(PdfDocumentSession) }
+            var build = string.Join('+', new[] { typeof(PdfPageFacts), typeof(PdfDocumentResources), typeof(WpfPainter), typeof(PdfDocumentSession) }
                             .Select(static type => type.Assembly.ManifestModule.ModuleVersionId))
                         + $" {dpi.ToString(CultureInfo.InvariantCulture)} dpi" + (revisit ? " review" : "");
             if (File.Exists(pages) && (revisit || !File.Exists(stamp) || File.ReadAllText(stamp).Trim() != build)) PutAside();
@@ -295,10 +297,13 @@ public class PdfCorpusFidelityTests
                 }
                 for (var r = 0; r < References.Length; r++) opened[r] = References[r].Open(file);
 
+                // Laid for paper here, on this thread, as the engine lays a page for a picture of it — a print of its own, as one print lays on one thread.
+                var print = new ContentPrint(relative, pages.Document, WpfStyles.Light, new ContentInputs(PdfResources: session.Resources), PdfParser.Language);
+
                 var chosen = Revisiting?[relative];
                 for (var index = 0; index < pages.Count; index++)
                     if (chosen is null || chosen.Contains(index + 1))
-                        rows.Add(Page(relative, pages, index, opened, trees));
+                        rows.Add(Page(relative, print, pages, index, opened, trees));
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
@@ -316,7 +321,7 @@ public class PdfCorpusFidelityTests
         /// Page <paramref name="index"/> drawn by the engine with every picture it draws, laid as the reader shows it and painted at the
         /// sweep's resolution, then held against each reference.
         /// </summary>
-        private string Page(string relative, PdfDrawnPages pages, int index, ReferenceDocument?[] opened, StringBuilder trees)
+        private string Page(string relative, ContentPrint print, PdfPageFacts pages, int index, ReferenceDocument?[] opened, StringBuilder trees)
         {
             var number = index + 1;
             PdfDrawnPage page;
@@ -327,8 +332,8 @@ public class PdfCorpusFidelityTests
             {
                 // The budget bounds the wait for the page's pictures: drawing the page itself is the engine's, and is not cut short.
                 using var budget = new CancellationTokenSource(PageBudget);
-                page = pages.DrawnAsync(index, budget.Token).GetAwaiter().GetResult();
-                laid = PdfLaidPage.Of(pages, index, WpfMedium.OnThisThread);
+                page = PdfSessions.DrawnOn(print.WorkedOver(index, WpfMedium.OnThisThread, budget.Token).Root);
+                laid = print.LaidPage(index, pages.Size(index).Width * PdfPageMeasure.DipsPerPoint, WpfMedium.OnThisThread, budget.Token);
             }
             catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
             {
@@ -347,8 +352,11 @@ public class PdfCorpusFidelityTests
             var omissions = page.Drawing.Omissions;
             try
             {
-                ours = WpfPainter.Painted(laid.Root, new Rect(0, 0, laid.Size.Width, laid.Size.Height), PixelsPerPoint(points) * points.Width / laid.Size.Width,
-                    Brushes.Black, Brushes.White);
+                // The page's own sheet, as large as the page, painted as a picture of the page is.
+                var area = new LayoutSize(points.Width * PdfPageMeasure.DipsPerPoint, points.Height * PdfPageMeasure.DipsPerPoint);
+                using var sheets = print.Lay(area, WpfMedium.OnThisThread);
+                var sheet = sheets.SheetAsync(index, CancellationToken.None).AsTask().GetAwaiter().GetResult();
+                ours = WpfPainter.Painted(sheet, new Rect(0, 0, area.Width, area.Height), PixelsPerPoint(points) * points.Width / area.Width, Brushes.Black, Brushes.White);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {

@@ -10,6 +10,10 @@ using Nexaflow.Markdown.Pdf;
 using Nexaflow.Markdown.Pdf.Editing;
 using UglyToad.PdfPig;
 using Nexaflow.IO.Documents.Pdf.Resources;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Engine.Printing;
+using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Text.Printing;
 
 namespace Nexaflow.Features.Pdf.Editing;
 
@@ -49,7 +53,19 @@ internal sealed class PdfDocumentSession : IDisposable
     private PdfShownFile? _shown;
 
     /// <summary>The pages of the version last asked for, drawn as they are asked for.</summary>
-    private PdfDrawnPages? _pages;
+    private PdfPageFacts? _pages;
+
+    /// <summary>The version laid for anything but a printer last, and it as something to lay for paper (<see cref="PrintableOf"/>).</summary>
+    private (ContentDocument Version, ContentPrint Print)? _printable;
+
+    /// <summary>The thread the document's pages are laid, pictured and worked over on, once something has asked (<see cref="Paper"/>).</summary>
+    private PaperThread? _paper;
+
+    /// <summary>
+    /// How many pages the document's paper keeps laid, the last asked for: as many as the Pages tab shows at once and a little more, so the
+    /// margins, the cut lines and what a page draws, asked of a page just pictured, find it laid.
+    /// </summary>
+    private const int PagesKept = 24;
 
     /// <summary>Pages inserted from encrypted documents, by their objects: a save writes them plain.</summary>
     private readonly HashSet<long> _encrypted = [];
@@ -105,7 +121,7 @@ internal sealed class PdfDocumentSession : IDisposable
     public IPdfDocumentAccess Document => _document;
 
     /// <summary>The pages of the document as it now stands, each drawn alone as it is asked for.</summary>
-    public PdfDrawnPages Pages
+    public PdfPageFacts Pages
     {
         get
         {
@@ -113,10 +129,50 @@ internal sealed class PdfDocumentSession : IDisposable
             lock (_gate)
             {
                 if (_pages is { } kept && ReferenceEquals(kept.Document, current)) return kept;
-                return _pages = new PdfDrawnPages(current, Resources);
+                return _pages = new PdfPageFacts(current);
             }
         }
     }
+
+    /// <summary>
+    /// <paramref name="version"/> of the document as something to lay for paper, with what whoever read it serves (<see cref="Resources"/>): what
+    /// its pages are pictured and worked over from on <see cref="Paper"/>. Made once for the version asked for last.
+    /// </summary>
+    public ContentPrint PrintableOf(ContentDocument version)
+    {
+        lock (_gate)
+        {
+            if (_printable is { } kept && ReferenceEquals(kept.Version, version)) return kept.Print;
+
+            var print = new ContentPrint(System.IO.Path.GetFileName(Path), version, WpfStyles.Light, new ContentInputs(PdfResources: Resources), PdfParser.Language)
+            {
+                PagesKept = PagesKept,
+            };
+
+            _printable = (version, print);
+            return print;
+        }
+    }
+
+    /// <summary>
+    /// The thread the document's pages are laid, pictured and worked over on for anything but a printer — one request at a time, off the window's
+    /// thread — made when something first asks, and let go of with the document.
+    /// </summary>
+    public PaperThread Paper
+    {
+        get
+        {
+            lock (_gate) return _paper ??= new PaperThread($"PDF pages of {System.IO.Path.GetFileName(Path)}");
+        }
+    }
+
+    /// <summary>
+    /// The pictures page <paramref name="index"/> of <paramref name="pages"/> — a version of the document — draws that are objects of it, in the
+    /// order it draws them, each where it draws it, in points on the page as shown: the page as the engine works it over on <see cref="Paper"/>,
+    /// once every picture it draws has arrived (<see cref="PdfPlacedPicture.On"/>).
+    /// </summary>
+    public async Task<IReadOnlyList<PdfPlacedPicture>> PicturesAsync(PdfPageFacts pages, int index, CancellationToken ct) =>
+        PdfPlacedPicture.On((await this.Paper.WorkedOverAsync(this.PrintableOf(pages.Document), index, ct).ConfigureAwait(false)).Root);
 
     /// <summary>How many pages the document now has.</summary>
     public int PageCount => Pages.Count;
@@ -463,6 +519,7 @@ internal sealed class PdfDocumentSession : IDisposable
             before = _shown;
             _shown = shown;
             _pages = null;
+            _printable = null;
             read = _base;
             _base = new PdfSourceDocument(path, _vfs);
             Path = path;
@@ -514,8 +571,11 @@ internal sealed class PdfDocumentSession : IDisposable
             _disposed = true;
             shown = _shown;
             _shown = null;
-            _pages = null;
+        _pages = null;
+        _printable = null;
         }
+
+        _paper?.Dispose();
 
         _idleTimer.Dispose();
         _working?.Dispose();

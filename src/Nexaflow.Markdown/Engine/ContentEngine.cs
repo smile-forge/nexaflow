@@ -130,24 +130,28 @@ public sealed partial class ContentEngine
     /// the reader folded away of it worked out — the whole put together as one layout.
     /// </summary>
     private Laid LaidFrom(ContentLanguage language, string? named, ContentWindow window, EditState state, LayoutStyle style, double room,
-                          bool readOnly, Keeping holding, Func<double[], IReadOnlyCollection<int>> wanted)
+                          bool readOnly, Keeping holding, Func<double[], IReadOnlyCollection<int>> wanted) =>
+        this.Laying(window, language, this.ShowingFor(language, named, window, state.Raw, style, readOnly), room, readOnly, holding,
+                    LayoutStanding.Alone, wanted, window.Units.Done ? 0 : window.Document.Length - window.Units.Reached);
+
+    /// <summary>
+    /// What <paramref name="window"/> has read, taken in to be worked over (<see cref="Listing"/>) with what the reader opened in each diagram, or in
+    /// the content itself where it is a diagram — and the showing its units are worked over and laid for.
+    /// </summary>
+    private ContentShowing ShowingFor(ContentLanguage language, string? named, ContentWindow window, RawZone? raw, LayoutStyle style, bool readOnly)
     {
         Listing(window);
 
-        // What the reader opened in each diagram, or in the content itself where it is a diagram.
         Views(window, language);
         if (_top is { } opened) style = this.OpenedIn(style, opened);
 
-        var showing = Showing(named ?? string.Empty, style, !readOnly, state.Raw, 0) with
+        return Showing(named ?? string.Empty, style, !readOnly, raw, 0) with
         {
             Unchanged = _unchanged,
             Targets = window.Targets,
             Syntax = window.LaidSyntax is { } syntax ? (syntax, 0) : null,
             WrapsLines = _wrapsLines,
         };
-
-        return this.Laying(window, language, showing, room, readOnly, holding, LayoutStanding.Alone, wanted,
-                           window.Units.Done ? 0 : window.Document.Length - window.Units.Reached);
     }
 
     /// <summary>

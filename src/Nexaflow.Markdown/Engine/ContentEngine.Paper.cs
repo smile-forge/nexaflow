@@ -14,9 +14,9 @@ namespace Nexaflow.Markdown.Engine;
 /// <summary>
 /// Content in a language whose reading is pages (<see cref="ContentLanguage.Paging"/>) laid for paper a page at a time. How many pages it has and
 /// where each is written are told by the language from what it keeps of the whole reading, so nothing is read to count or find them. Each page
-/// asked for is read alone, where it stands, worked over and laid by the language's builder on its own — again, where it was drawn without
-/// something its host was still bringing, once that has arrived — and let go of once another is asked for, so paper holds one page at a time
-/// however long the content.
+/// asked for is read alone, where it stands, worked over — again, where it was drawn without something its host was still bringing, once that
+/// has arrived — and only then laid, once, by the language's builder on its own; and let go of once more pages than paper keeps (<see cref="PagesKept"/>)
+/// have been asked for since, so paper holds a few pages at most however long the content.
 /// </summary>
 public sealed partial class ContentEngine
 {
@@ -28,35 +28,73 @@ public sealed partial class ContentEngine
 
     /// <summary>
     /// Page <paramref name="page"/> of <paramref name="document"/>, counted from nought, read alone, worked over and laid at <paramref name="room"/>
-    /// in <paramref name="style"/> as nobody writes in it. Where it was drawn without something its host was still bringing, it waits for that to
-    /// arrive and is laid again, for as long as something does.
+    /// in <paramref name="style"/> as nobody writes in it — laid once, when whatever it draws that its host was still bringing has arrived
+    /// (<see cref="SettledPage"/>).
     /// </summary>
     internal Laid PageLaid(string? named, ContentDocument document, int page, LayoutStyle style, double room, CancellationToken ct)
     {
         var language = Language(named);
+        var (window, unit) = this.SettledPage(language, named, document, page, style, ct);
+
+        this.LaidFrom(language, named, window, EditState.For(document), style, room, readOnly: true, new KeptInContent(window, document), _ => [unit]);
+
+        return window.Staged[window.Units[unit].Unit.Tree].Laid?.Laid ?? throw new InvalidOperationException("A page asked for is laid.");
+    }
+
+    /// <summary>
+    /// Page <paramref name="page"/> of <paramref name="document"/>, counted from nought, read alone and worked over as nobody writes in it, whatever
+    /// it draws that its host was still bringing arrived first (<see cref="SettledPage"/>), and laid nowhere — for what wants what a page draws
+    /// rather than a picture of it.
+    /// </summary>
+    internal ContentReading PageWorkedOver(string? named, ContentDocument document, int page, CancellationToken ct)
+    {
+        var (window, unit) = this.SettledPage(Language(named), named, document, page, _style, ct);
+
+        return PlacedIn(window, window.Staged[window.Units[unit].Unit.Tree], window.Listed[unit].Start);
+    }
+
+    /// <summary>
+    /// Page <paramref name="page"/> of <paramref name="document"/> read alone and worked over in <paramref name="style"/> as nobody writes in it — and,
+    /// where it was worked over without something its host was still bringing, waited for and worked over again for as long as something arrives,
+    /// so whatever lays it lays it once, with everything it draws. The reading of the page, and which of its units the page is.
+    /// </summary>
+    private (ContentWindow Window, int Unit) SettledPage(ContentLanguage language, string? named, ContentDocument document, int page, LayoutStyle style,
+                                                         CancellationToken ct)
+    {
         var (window, unit) = this.Paged(language, named, document).Read(page);
         var read = window.Units[unit].Unit.Tree;
         var arrived = _inputs.Arrived;
 
         while (true)
         {
-            this.LaidFrom(language, named, window, EditState.For(document), style, room, readOnly: true, new KeptInContent(window, document), _ => [unit]);
+            this.Stage(window, language, [unit], this.ShowingFor(language, named, window, null, style, readOnly: true));
 
             var staged = window.Staged[read];
-            var laid = staged.Laid?.Laid ?? throw new InvalidOperationException("A page asked for is laid.");
+            if (language.Unsettled?.Invoke(staged.Tree) != true || !this.ArrivedSince(ref arrived, ct)) return (window, unit);
 
-            if (language.Unsettled?.Invoke(staged.Tree) != true) return laid;
-
-            // Waited for here: the printer asks for a sheet on its own thread and waits for it, and what the page waits for arrives without it.
-            _inputs.SettledAsync(ct).GetAwaiter().GetResult();
-
-            // Nothing has arrived since it was drawn: what it lacks cannot be read, and working it over again draws the same.
-            if (_inputs.Arrived == arrived) return laid;
-
-            arrived = _inputs.Arrived;
             staged.Stale = true;
         }
     }
+
+    /// <summary>
+    /// Waits, here, for what the host was asked to bring to arrive — whoever wants a page whole asks on a thread of its own and waits for it, and
+    /// what the page waits for arrives without that thread — and says whether anything arrived since <paramref name="arrived"/>, moving it on.
+    /// Nothing arriving means what was missing cannot be read, and working the page over again would draw the same.
+    /// </summary>
+    private bool ArrivedSince(ref long arrived, CancellationToken ct)
+    {
+        _inputs.SettledAsync(ct).GetAwaiter().GetResult();
+        if (_inputs.Arrived == arrived) return false;
+
+        arrived = _inputs.Arrived;
+        return true;
+    }
+
+    /// <summary>
+    /// How many pages paper keeps read, worked over and laid, the last asked for — one, for a printer taking its sheets in order; more where the
+    /// same pages are asked for again, as pictures of them are and what they draw.
+    /// </summary>
+    internal int PagesKept { get; init; } = 1;
 
     /// <summary>What paper reads <paramref name="document"/> as — what it read of it before, where that is of this version.</summary>
     private PagedReading Paged(ContentLanguage language, string? named, ContentDocument document)
@@ -67,20 +105,21 @@ public sealed partial class ContentEngine
         var parse = language.Windowed?.Invoke() ?? throw new InvalidOperationException("A language whose reading is pages reads a page at a time.");
 
         // What the language keeps of all of it, as the engine showing this version worked it out, where one has.
-        var syntax = SyntaxOf(language, document) ?? language.Syntax?.Invoke(document);
+        var syntax = SyntaxFor(language, document);
 
-        return _paged = new PagedReading(language, named ?? string.Empty, document, parse, syntax, paging, _targets, StretchLength);
+        return _paged = new PagedReading(language, named ?? string.Empty, document, parse, syntax, paging, _targets, StretchLength, Math.Max(1, this.PagesKept));
     }
 
     /// <summary>
     /// Content whose reading is pages as paper reads it: a page at a time, each read alone where it is written, with what is before and after it
-    /// skipped — the page read last kept, so laying it again reads nothing, and let go of once another is asked for.
+    /// skipped — the last <paramref name="kept"/> asked for kept, with whatever was worked over and laid of them, so asking again reads nothing, and
+    /// the one asked for longest ago let go of past them.
     /// </summary>
     private sealed class PagedReading(ContentLanguage language, string named, ContentDocument document, Func<ContentStretch, ContentParse> parse,
-                                      IReadingSyntax? syntax, ContentPaging paging, LinkTargets targets, int length)
+                                      IReadingSyntax? syntax, ContentPaging paging, LinkTargets targets, int length, int kept)
     {
-        /// <summary>The page read last, the reading of it, and which of the reading's units it is.</summary>
-        private (int Page, ContentWindow Window, int Unit)? _read;
+        /// <summary>The pages read, the last asked for first, each with the reading of it and which of the reading's units it is.</summary>
+        private readonly LinkedList<(int Page, ContentWindow Window, int Unit)> _read = new();
 
         public ContentLanguage Language => language;
 
@@ -95,14 +134,24 @@ public sealed partial class ContentEngine
             ArgumentOutOfRangeException.ThrowIfNegative(page);
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(page, this.Count);
 
-            if (_read is { } read && read.Page == page) return (read.Window, read.Unit);
+            for (var node = _read.First; node is not null; node = node.Next)
+            {
+                if (node.Value.Page != page) continue;
 
-            var (start, _) = paging.Stretch(syntax, page);
-            var units = ContentUnits.OneStretch(named, ContentUnit.Read(parse, document, start, length, null), start, document.Length, syntax);
+                _read.Remove(node);
+                _read.AddFirst(node);
+                return (node.Value.Window, node.Value.Unit);
+            }
+
+            // Read to where the page ends in one go: a window shorter than the page would be read, found short and read again, larger, from the start.
+            var (start, end) = paging.Stretch(syntax, page);
+            var units = ContentUnits.OneStretch(named, ContentUnit.Read(parse, document, start, Math.Max(length, end - start), null), start, document.Length, syntax);
             var window = new ContentWindow(language, document, units, parse) { Length = length, Targets = targets };
             var unit = units.IndexAt(start);
 
-            _read = (page, window, unit);
+            _read.AddFirst((page, window, unit));
+            while (_read.Count > kept) _read.RemoveLast();
+
             return (window, unit);
         }
     }

@@ -287,7 +287,7 @@ public partial class PdfView : UserControl
         var contentPerPixel = page.Width / shown.Width;
         var onPage = new LayoutPoint((pointer.X - shown.X) * contentPerPixel / PdfPageMeasure.DipsPerPoint,
                                      (pointer.Y - shown.Y) * contentPerPixel / PdfPageMeasure.DipsPerPoint);
-        if (ViewModel.EditableImageAt(index, onPage) is not { } image)
+        if (ViewModel.EditableImageAt(part, onPage) is not { } image)
         {
             e.Handled = true;
             return;

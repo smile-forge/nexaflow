@@ -32,23 +32,6 @@ public sealed class PdfPainted(IPdfResources? resources, PdfObjects? objects) : 
     private ContentNode Painted(ContentNode section, PdfObjects known) =>
         section.Kind != PdfKinds.Page || section is PdfDrawnPage ? section : Drawn(section, known);
 
-    /// <summary>
-    /// One page drawn alone, as <see cref="Run"/> draws each of a document's (<see cref="PdfDrawnPages"/>): <paramref name="section"/>, read
-    /// by itself (<see cref="PdfParser.Page"/>), finding what it names among the objects of the reading this stage was made for.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">The stage was made without the objects of its reading.</exception>
-    /// <exception cref="ArgumentException"><paramref name="section"/> is no page.</exception>
-    public PdfDrawnPage Page(ContentNode section)
-    {
-        if (section is PdfDrawnPage drawn) return drawn;
-        if (section.Kind != PdfKinds.Page) throw new ArgumentException("Only a page is drawn alone.", nameof(section));
-
-        var known = objects ?? throw new InvalidOperationException("A page is drawn alone among the objects of its reading, which this stage was made without.");
-        resources?.Reading(known);
-
-        return Drawn(section, known);
-    }
-
     private PdfDrawnPage Drawn(ContentNode section, PdfObjects known)
     {
         var page = new PdfPageSection(section, known);
@@ -215,7 +198,7 @@ public sealed class PdfDrawnPage : ContentNode, IDrawnWords
 
     /// <summary>
     /// Each line of the page's words (<see cref="IDrawnWords"/>), each place counted as the page was read: from the start of the text in
-    /// a document read whole, from where the page starts in a page drawn alone (<see cref="PdfDrawnPages.Drawn"/>).
+    /// a document read whole, from where the page starts in a page drawn alone (<see cref="PdfPageFacts.Drawn"/>).
     /// </summary>
     public IEnumerable<IReadOnlyList<(string Says, SourcePlace From)>> Lines => _lines ??= PdfPageWords.Lines(Drawing.Content);
 

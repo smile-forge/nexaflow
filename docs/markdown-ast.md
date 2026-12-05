@@ -451,7 +451,8 @@ element again.
 **What a reading's blocks come to across its units is the engine's outline** (`ContentOutline`), the same question in
 every language and so answered once, as Word's outline view answers it. A language's stages promote a piece into it by
 hanging an outline part on it (`Kinds.Outline`, `OutlineMark`: how high it ranks, what its words call it, what it says) —
-markdown a heading (`WithOutline`); a language promoting nothing has an outline of blocks alone. The engine gathers each
+markdown a heading (`WithOutline`). A stage that promotes says so by what it is (`IOutlineStage`), so a language promoting
+nothing has an outline of blocks alone, counted without looking inside any of them — a PDF page is never walked for headings. The engine gathers each
 unit's entries as the unit is worked over (`OutlineUnit`, a function of the unit's parts alone, so a unit kept keeps
 them), into an index kept in step with every unit read — laid or not, since a unit not laid is worked over in the
 background for what it says (§11), and one not worked over yet stands for its characters alone — that sums their
@@ -518,7 +519,11 @@ there are and where each is written, from what it keeps of the whole reading —
 one did (`ContentEngine.KeptSyntax`) — so nothing is read to count them; each sheet the printer asks for reads its page alone, works it
 over and lays it by the language's builder, and is let go of for the next, so a long document holds one page at a time. A page drawn
 before something its host was bringing had arrived (`ContentLanguage.Unsettled`) waits for it (`ContentInputs.SettledAsync`) and is laid
-again, for as long as something arrives.
+again, for as long as something arrives. Paper keeps the last pages asked for (`ContentPrint.PagesKept`): one for a printer taking its sheets
+in order, more where the same pages are asked for again. The same sheets serve anything but a printer — a picture of a page is its sheet
+painted at a size, and what a page draws is the page worked over and laid nowhere (`ContentPrint.WorkedOver`) — on a thread of the
+document's own (`PaperThread`), one request at a time, since an engine lays on one thread: so a page pictured, printed or read for what it
+draws is worked over and laid by the one engine path, and never by the window's thread.
 
 ## 9. Editing
 
@@ -1120,8 +1125,11 @@ pictures, colours — which IO.Documents serves; and `PdfPagesBuilder` lays each
 pages near the screen are laid. Every page arrangement — split, merge, paper, margins, insert, delete, a picture
 replaced — is a `PdfPageEdits` change of the text, undone as any edit is, and `PdfFromText` writes the text back to a
 file. Printing one is printing content (§8): its reading is pages, so it is laid a page at a time through `PdfPagesBuilder`,
-which says which piece is each page, each a sheet of its own. A page drawn alone (`PdfDrawnPages`, `PdfLaidPage`) is what
-thumbnails and the assistant's pictures of a page are made from; the places its words stand for count from where that page starts.
+which says which piece is each page, each a sheet of its own. A picture of a page — a thumbnail, the cut lines and content found
+on it, page reading's, the assistant's — is the same: a sheet of the document's printable painted at a size, laid on a thread of the
+document's own (§8). What a page draws, which image stands where, is the page as the engine works it over (`PdfPlacedPicture.On`):
+through that thread for a page asked for by number, and the screen's own page for one pressed. What the pages are, drawing nothing —
+how many, where each is written, how large each is shown, what each is drawn from — is its object index's (`PdfPageFacts`).
 
 ## The oracles
 

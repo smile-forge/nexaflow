@@ -63,6 +63,30 @@ public sealed partial class ContentEngine
         KeptSyntax.TryGetValue(document, out var kept) && ReferenceEquals(kept.Value.Language, language) ? kept.Value.Syntax : null;
 
     /// <summary>
+    /// What <paramref name="language"/> keeps of the whole of <paramref name="document"/> (<see cref="ContentLanguage.Syntax"/>). For a language
+    /// whose reading is pages, the one any engine — or anything else asking the engine — already worked out for that version, else worked out now
+    /// and kept with the version for whatever asks next: so the screen, its pages' facts and paper read one index of the version. For any other,
+    /// worked out afresh, as nothing else asks for it.
+    /// </summary>
+    private static IReadingSyntax? SyntaxFor(ContentLanguage language, ContentDocument document)
+    {
+        if (language.Syntax is null) return null;
+        if (language.Paging is null) return language.Syntax(document);
+        if (SyntaxOf(language, document) is { } kept) return kept;
+
+        var made = language.Syntax(document);
+        if (made is not null) KeptSyntax.AddOrUpdate(document, new StrongBox<(ContentLanguage, IReadingSyntax)>((language, made)));
+
+        return made;
+    }
+
+    /// <summary>
+    /// What the language called <paramref name="named"/> keeps of the whole of <paramref name="document"/> — for a language whose reading is pages,
+    /// the one already worked out for the version wherever that was (<see cref="SyntaxFor"/>); null for a language that keeps nothing.
+    /// </summary>
+    public static IReadingSyntax? ReadingSyntaxOf(string named, ContentDocument document) => SyntaxFor(Language(named), document);
+
+    /// <summary>
     /// Brings what the units <paramref name="wanted"/> picks out were worked over into up to date: a unit whose tree, showing and the
     /// answers it was given stand is kept, and every other is worked over again, the blocks of those it replaces handed to
     /// <see cref="WithUnchanged"/> first. Every unit no longer read is let go. What the units define is gathered into the document's link
@@ -154,7 +178,8 @@ public sealed partial class ContentEngine
 
             var worked = stages.Count == 0 ? tree : new AstPipeline(stages).Run(tree);
 
-            this.Said(unit.Tree, new UnitFacts(OutlineUnit.Of(worked.Children, unit.Width), targets.Reported, targets.Defined));
+            this.Said(unit.Tree, new UnitFacts(OutlineUnit.Of(worked.Children, unit.Width, promoted: stages.Any(stage => stage is IOutlineStage)),
+                                               targets.Reported, targets.Defined));
 
             return new StagedUnit(unit.Tree, worked, unit.Width, this.KeyFor(showing, start, unit.Width), targets, window.Defined);
         }

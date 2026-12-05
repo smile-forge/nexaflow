@@ -68,9 +68,11 @@ public sealed class OutlineUnit : IContentWidth
 
     /// <summary>
     /// What <paramref name="parts"/> say — a unit's parts, <paramref name="width"/> characters together, standing
-    /// <paramref name="start"/> characters along from where the unit starts.
+    /// <paramref name="start"/> characters along from where the unit starts. Where nothing could have promoted a piece in them
+    /// (<paramref name="promoted"/> false: none of the stages that worked them over is an <see cref="IOutlineStage"/>), only their blocks are
+    /// counted, and nothing inside one is looked at.
     /// </summary>
-    public static OutlineUnit Of(IReadOnlyList<ContentNode> parts, int width, int start = 0)
+    public static OutlineUnit Of(IReadOnlyList<ContentNode> parts, int width, int start = 0, bool promoted = true)
     {
         var entries = new List<OutlineEntry>();
         var shown = 0;
@@ -80,7 +82,7 @@ public sealed class OutlineUnit : IContentWidth
             var part = parts[block];
             if (part.IsDerived) continue;
 
-            Marked(part, part, block, shown, start, entries);
+            if (promoted) Marked(part, part, block, shown, start, entries);
             if (part.Role != Roles.Trivia) shown++;
         }
 

@@ -91,8 +91,8 @@ public class PdfCorpusDrawingTests
         if (pages.Count == 0) return null;
 
         const int index = 0;
-        var drawn = await pages.DrawnAsync(index, budget.Token);
-        if (await PdfPagePainter.PaintedAsync(pages, index, ReviewWidth, budget.Token) is not { } ours) return null;
+        var drawn = await PdfSessions.DrawnAsync(session, index, budget.Token);
+        if (await PdfPagePainter.PaintedAsync(session, pages, index, ReviewWidth, budget.Token) is not { } ours) return null;
 
         var theirs = Windows(file, index, ReviewWidth);
 

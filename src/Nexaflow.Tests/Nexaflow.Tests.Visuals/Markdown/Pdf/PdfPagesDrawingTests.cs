@@ -7,6 +7,7 @@ using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Editing;
+using Nexaflow.Markdown.Engine.Printing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Pdf;
 using Nexaflow.Markdown.Layout.Prose;
@@ -246,18 +247,20 @@ public class PdfPagesDrawingTests
     }
 
     [TestMethod]
-    public void APageLaidAlone_StandsAtTheOrigin_AtItsOwnSize_ForWhereItIsWritten()
+    public void APageOnPaper_IsASheetOfItsOwn_AtItsOwnSize_LaidForWhereItIsWritten()
     {
         var source = Shared + Page(1, 10, "/MediaBox [0 0 300 200]", "") + Page(2, 20, "/MediaBox [0 0 300 100]", "0 0 1 rg 10 10 50 20 re f");
-        var pages = new PdfDrawnPages(ContentDocument.Of(source), new SquareResources());
+        var area = new LayoutSize(300 * PdfPageMeasure.DipsPerPoint, 100 * PdfPageMeasure.DipsPerPoint);
 
-        var laid = PdfLaidPage.Of(pages, 1, WpfMedium.OnThisThread);
-        var page = laid.Root.SelfAndDescendants().Single(static piece => piece.Kind == PdfPieceKinds.Page);
+        using var sheets = new ContentPrint("Pages", ContentDocument.Of(source), WpfStyles.Light, new ContentInputs(PdfResources: new SquareResources()), PdfParser.Language)
+                               .Lay(area, WpfMedium.OnThisThread);
+        var sheet = sheets.SheetAsync(1, CancellationToken.None).AsTask().GetAwaiter().GetResult();
+        var (page, where) = sheet.Placed().Single(static placed => placed.Piece.Kind == PdfPieceKinds.Page);
 
-        Assert.AreEqual(new LayoutRect(0, 0, 300 * PdfPageMeasure.DipsPerPoint, 100 * PdfPageMeasure.DipsPerPoint), page.Bounds);
-        Assert.AreEqual(100 * PdfPageMeasure.DipsPerPoint, laid.Height, 1e-6);
+        Assert.AreEqual(2, sheets.Count, "a sheet to each page");
+        Assert.AreEqual(new LayoutRect(new LayoutPoint(0, 0), area), where, "the page is the whole of a sheet its size");
         Assert.AreEqual(source.IndexOf("%%Page 2", StringComparison.Ordinal), page.Part!.Start, "laid for where the page is written");
-        Assert.IsTrue(laid.Root.SelfAndDescendants().SelectMany(static piece => piece.Marks.ToArray()).OfType<GeometryMark>().Any(), "drawing what the page draws");
+        Assert.IsTrue(sheet.Placed().SelectMany(static placed => placed.Piece.Marks.ToArray()).OfType<GeometryMark>().Any(), "drawing what the page draws");
     }
 
     [TestMethod]

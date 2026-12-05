@@ -36,6 +36,7 @@ using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Printing;
 using Nexaflow.Markdown.Pdf;
 using Nexaflow.Markdown.Pdf.Editing;
+using Nexaflow.Markdown.Ast;
 
 namespace Nexaflow.Features.Pdf.ViewModels;
 
@@ -667,18 +668,15 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     }
 
     /// <summary>
-    /// The image page <paramref name="index"/> (from 0) draws at <paramref name="point"/> — in points on the page as shown — that
-    /// Edit image opens, the last drawn where several are; null where it draws none there, or its images cannot be edited.
+    /// The image the document draws at <paramref name="point"/>, in points, on <paramref name="page"/> — the page as the reader's surface worked it
+    /// over, pressed there — that can be edited: the last drawn there, so the one on top; null where none is, or the document can't be edited.
     /// </summary>
-    internal PdfPlacedPicture? EditableImageAt(int index, LayoutPoint point)
+    internal PdfPlacedPicture? EditableImageAt(ISourcePart page, LayoutPoint point)
     {
-        if (_images is null || !PagesPanel.CanEdit) return null;
-
-        var pages = _session.Pages;
-        if (index < 0 || index >= pages.Count) return null;
+        if (_images is null || !PagesPanel.CanEdit || page is not ContentPart worked) return null;
 
         PdfPlacedPicture? under = null;
-        foreach (var picture in pages.Pictures(index))
+        foreach (var picture in PdfPlacedPicture.On(worked))
             if (picture.Bounds.Contains(point)) under = picture;
         return under;
     }
@@ -801,7 +799,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
         try
         {
             var pages = _session.Pages;
-            var content = PagesToRead(Enumerable.Range(1, pages.Count).ToList(), "pages", new PdfPagePictures(pages, _session.Document, _scans)) with { Holding = held };
+            var content = PagesToRead(Enumerable.Range(1, pages.Count).ToList(), "pages", new PdfPagePictures(_session, pages, _session.Document, _scans)) with { Holding = held };
             _shell.StartWorkspaceJob(conversion.Convert(content, _tab));
         }
         catch
@@ -851,12 +849,12 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
 
     /// <summary>The scanned pages as pictures to read, drawn as the tab shows them; null until the document is open.</summary>
     private PagePictures? ScanPages() =>
-        _opened ? PagesToRead(_scans, "scans", new PdfPagePictures(_session.Pages, _session.Document, _scans)) : null;
+        _opened ? PagesToRead(_scans, "scans", new PdfPagePictures(_session, _session.Pages, _session.Document, _scans)) : null;
 
     /// <summary>Every page as pictures to read, drawn as the tab shows them; null until the document is open.</summary>
     private PagePictures? DocumentPages() =>
         _opened && _session.Pages is var pages
-            ? PagesToRead([.. Enumerable.Range(1, pages.Count)], "pages", new PdfPagePictures(pages, _session.Document, _scans))
+            ? PagesToRead([.. Enumerable.Range(1, pages.Count)], "pages", new PdfPagePictures(_session, pages, _session.Document, _scans))
             : null;
 
     /// <summary>
@@ -1564,7 +1562,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
 
         if (_opened && _session.Pages is var pages && page >= 1 && page <= pages.Count)
         {
-            var png = await PdfPagePainter.PngAsync(pages, page - 1, PagePictureWidth, ct);
+            var png = await PdfPagePainter.PngAsync(_session, pages, page - 1, PagePictureWidth, ct);
             if (png is { Length: > 0 })
                 return ToolResult.Ok(
                     $"Drew page {page} as the reader shows it.",
@@ -1712,7 +1710,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
         var blank = new List<int>();
         foreach (var number in numbers)
         {
-            if (await PdfPageContent.FindAsync(pages, number - 1, ct) is { } box) content[number - 1] = box;
+            if (await PdfPageContent.FindAsync(_session, pages, number - 1, ct) is { } box) content[number - 1] = box;
             else blank.Add(number);
         }
 
@@ -1742,7 +1740,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
         var pages = _session.Pages;
         if (page < 1 || page > pages.Count) return ToolResult.Error($"{FileName} has no page {page}; it has {pages.Count}.");
 
-        var drawn = (await Task.Run(() => pages.PicturesAsync(page - 1, ct), ct)).DistinctBy(image => image.Image).ToList();
+        var drawn = (await _session.PicturesAsync(pages, page - 1, ct)).DistinctBy(image => image.Image).ToList();
 
         if (drawn.Count == 0)
             return ToolResult.Ok($"page {page} has no image to edit",

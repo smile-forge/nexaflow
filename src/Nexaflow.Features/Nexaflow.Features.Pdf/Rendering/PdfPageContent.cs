@@ -1,5 +1,6 @@
 using System.Threading;
 using System.Threading.Tasks;
+using Nexaflow.Features.Pdf.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Pdf;
 
@@ -15,13 +16,16 @@ internal static class PdfPageContent
     /// <summary>The longer side of the picture a page's content is found in, in pixels: fine enough to place it to a point or so.</summary>
     private const int Longest = 1000;
 
-    /// <summary>The box page <paramref name="index"/>'s content covers, in points on the page as shown; null for a page with nothing on it.</summary>
+    /// <summary>
+    /// The box page <paramref name="index"/> of <paramref name="pages"/> — a version of <paramref name="session"/>'s document — has its content in,
+    /// in points on the page as shown; null for a page with nothing on it.
+    /// </summary>
     /// <exception cref="System.ArgumentOutOfRangeException">The version has no page <paramref name="index"/>.</exception>
-    public static async Task<LayoutRect?> FindAsync(PdfDrawnPages pages, int index, CancellationToken ct)
+    public static async Task<LayoutRect?> FindAsync(PdfDocumentSession session, PdfPageFacts pages, int index, CancellationToken ct)
     {
         var size = pages.Size(index);
         var width = System.Math.Max(1, (int)System.Math.Round(Longest * size.Width / System.Math.Max(size.Width, size.Height)));
-        var extent = await PdfPagePainter.PaintedAsync(pages, index, width, ct).ConfigureAwait(false) is { } picture
+        var extent = await PdfPagePainter.PaintedAsync(session, pages, index, width, ct).ConfigureAwait(false) is { } picture
             ? await Task.Run(() => PdfInk.Of(picture).Extent(), ct).ConfigureAwait(false)
             : null;
         if (extent is not { } part) return null;

@@ -30,25 +30,33 @@ internal static class PdfSessions
         return session;
     }
 
-    /// <summary>What each page of <paramref name="session"/> now says, as the reader draws it.</summary>
-    public static List<string> Said(PdfDocumentSession session)
-    {
-        var pages = session.Pages;
-        return [.. Enumerable.Range(0, pages.Count).Select(index => Said(pages, index))];
-    }
+    /// <summary>What each page of <paramref name="session"/> now says, as the engine draws it.</summary>
+    public static List<string> Said(PdfDocumentSession session) =>
+        [.. Enumerable.Range(0, session.Pages.Count).Select(index => Said(session, index))];
 
-    /// <summary>What page <paramref name="index"/> of <paramref name="pages"/> says, as the reader draws it.</summary>
-    public static string Said(PdfDrawnPages pages, int index) =>
-        string.Join(" ", pages.Drawn(index).Lines
+    /// <summary>What page <paramref name="index"/> of what <paramref name="session"/> now shows says, as the engine draws it.</summary>
+    public static string Said(PdfDocumentSession session, int index) =>
+        string.Join(" ", DrawnAsync(session, index, CancellationToken.None).GetAwaiter().GetResult().Lines
             .Select(static line => string.Concat(line.Select(static piece => piece.Says)))
             .SelectMany(static line => line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
 
+    /// <summary>
+    /// Page <paramref name="index"/> of what <paramref name="session"/> now shows, as the engine works it over on the document's paper —
+    /// whatever it draws arrived first.
+    /// </summary>
+    public static async Task<PdfDrawnPage> DrawnAsync(PdfDocumentSession session, int index, CancellationToken ct) =>
+        DrawnOn((await session.Paper.WorkedOverAsync(session.PrintableOf(session.Pages.Document), index, ct)).Root);
+
+    /// <summary>The page a reading the engine worked over holds: the part itself where it is one.</summary>
+    public static PdfDrawnPage DrawnOn(ContentPart page) =>
+        page.Node as PdfDrawnPage ?? page.Children.Select(static part => part.Node).OfType<PdfDrawnPage>().Single();
+
     /// <summary>What page <paramref name="index"/>'s dictionary writes under <paramref name="key"/>, as the text writes it; null where it writes nothing.</summary>
-    public static string? Entry(PdfDrawnPages pages, int index, string key) =>
+    public static string? Entry(PdfPageFacts pages, int index, string key) =>
         PdfValues.Entry(pages.Objects.Object(pages.PageObject(index)!.Value)?.Part(Roles.Body), key)?.Print();
 
     /// <summary>Page <paramref name="index"/> as the document's text writes it: its own objects, what it draws and what it holds.</summary>
-    public static string Written(PdfDrawnPages pages, int index)
+    public static string Written(PdfPageFacts pages, int index)
     {
         var (start, end) = pages.Objects.PageStretch(index);
         return pages.Document.Slice(start, end - start);

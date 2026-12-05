@@ -47,7 +47,7 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
     private const double InchesPerPoint = 1.0 / 72;
 
     /// <summary>
-    /// Which of <see cref="EveryCut"/> each page's artwork crosses, by what the page is drawn from (<see cref="PdfDrawnPages.Look"/>) —
+    /// Which of <see cref="EveryCut"/> each page's artwork crosses, by what the page is drawn from (<see cref="PdfPageFacts.Look"/>) —
     /// read while a split is set up.
     /// </summary>
     private readonly Dictionary<int, IReadOnlyDictionary<PdfPageCut, bool>> _ink = new();
@@ -67,7 +67,7 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
         _session = session;
         _shell = shell;
         _goToPage = goToPage;
-        _thumbnails = new PdfThumbnails(() => _session.Pages);
+        _thumbnails = new PdfThumbnails(_session);
 
         SheetEdits =
         [
@@ -433,7 +433,7 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
     /// thumbnail the same object, so its picture and selection go where its page goes — and those drawn from something else now drawn
     /// again.
     /// </summary>
-    internal void Show(PdfDrawnPages pages)
+    internal void Show(PdfPageFacts pages)
     {
         var ids = Enumerable.Range(0, pages.Count).Select(pages.PageObject).ToList();
         var wanted = ids.OfType<long>().ToHashSet();
@@ -784,7 +784,7 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
             {
                 var size = drawn.Size(index);
                 var width = Math.Max(1, (int)Math.Round(InkLongest * size.Width / Math.Max(size.Width, size.Height)));
-                crossed = await PdfPagePainter.PaintedAsync(drawn, index, width, ct) is { } picture
+                crossed = await PdfPagePainter.PaintedAsync(_session, drawn, index, width, ct) is { } picture
                     ? await Task.Run(() => Crossed(picture), ct)
                     : new Dictionary<PdfPageCut, bool>();
             }
@@ -883,7 +883,7 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
             LayoutRect? box;
             try
             {
-                box = await PdfPageContent.FindAsync(drawn, index, ct);
+                box = await PdfPageContent.FindAsync(_session, drawn, index, ct);
             }
             catch (OperationCanceledException)
             {

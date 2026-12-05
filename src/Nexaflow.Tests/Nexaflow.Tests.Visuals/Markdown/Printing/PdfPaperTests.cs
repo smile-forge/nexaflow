@@ -19,15 +19,15 @@ namespace Nexaflow.Tests.Visuals.Markdown.Printing;
 [CoversNode("pdf-print")]
 public class PdfPaperTests
 {
-    private const string Shared = "%NFPDF-1\n%%Shared\ntrailer\n<< /Root 1 0 R >>\n1 0 obj\n<< /Type /Catalog >>\nendobj\n";
+    internal const string Shared = "%NFPDF-1\n%%Shared\ntrailer\n<< /Root 1 0 R >>\n1 0 obj\n<< /Type /Catalog >>\nendobj\n";
 
     /// <summary>A page as wide as it is tall twice over, and one turned on its side.</summary>
-    private static readonly string Two = Shared
+    internal static readonly string Two = Shared
         + Page(1, 10, "/MediaBox [0 0 300 150]", "0 0 1 rg 10 10 50 20 re f")
         + Page(2, 20, "/MediaBox [0 0 300 150] /Rotate 90", "");
 
     /// <summary>A page drawing a picture: object 30, a pixel stretched over a square.</summary>
-    private static readonly string Pictured = Shared
+    internal static readonly string Pictured = Shared
         + Page(1, 10, "/MediaBox [0 0 300 200] /Resources << /XObject << /Im 30 0 R >> >>", "q 100 0 0 100 0 0 cm /Im Do Q")
         + "30 0 obj\n<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length 3 >>\nstream\nabc\nendstream\nendobj\n";
 
@@ -79,44 +79,7 @@ public class PdfPaperTests
         sheets.SheetAsync(index, CancellationToken.None).AsTask().GetAwaiter().GetResult().Placed()
               .Single(placed => placed.Piece.Kind == PrintPieces.Page);
 
-    private static string Page(int number, int @object, string entries, string content) =>
+    internal static string Page(int number, int @object, string entries, string content) =>
         $"%%Page {number}\n{@object} 0 obj\n<< /Type /Page {entries} /Contents {@object + 1} 0 R >>\nendobj\n"
         + $"{@object + 1} 0 obj\n<< /Length {content.Length} >>\nstream\n{content}\nendstream\nendobj\n";
-
-    /// <summary>Whoever read the document: a picture is on its way until it is let through, and is then a pixel of red.</summary>
-    private sealed class ArrivingPictures : IPdfResources
-    {
-        private readonly TaskCompletionSource _settled = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private volatile PdfRaster? _picture;
-
-        public event EventHandler? Arrived;
-
-        public long PicturesArrived => _picture is null ? 0 : 1;
-
-        public Task SettledAsync(CancellationToken ct) => _settled.Task.WaitAsync(ct);
-
-        /// <summary>The picture decoded: asked for again, it is there.</summary>
-        public void LetThrough()
-        {
-            _picture = new PdfRaster(new LayoutPixels([0, 0, 255, 255], 1, 1), stencil: false, smooth: false);
-            Arrived?.Invoke(this, EventArgs.Empty);
-            _settled.TrySetResult();
-        }
-
-        public IPdfFont? Font(string font) => null;
-
-        public PdfRaster? Picture(string picture, long begun) => _picture;
-
-        public PdfRaster? Inline(string dictionary, string data, string? colourSpace, long begun) => null;
-
-        public LayoutColor Colour(string space, ReadOnlySpan<double> components) => LayoutColor.Of(0, 0, 0);
-
-        public PdfSmooth? Shading(string shading) => null;
-
-        public byte[]? Transfer(string function) => null;
-
-        public void Reading(PdfObjects objects)
-        {
-        }
-    }
 }

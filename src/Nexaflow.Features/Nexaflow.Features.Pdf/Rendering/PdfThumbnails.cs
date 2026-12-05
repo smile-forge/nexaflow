@@ -1,4 +1,5 @@
 using System.Windows.Media.Imaging;
+using Nexaflow.Features.Pdf.Editing;
 using Nexaflow.Features.Pdf.ViewModels;
 using Nexaflow.Markdown.Pdf;
 
@@ -7,7 +8,7 @@ namespace Nexaflow.Features.Pdf.Rendering;
 /// <summary>
 /// The pictures of the Pages tab. A page is asked for as its row comes into view and forgotten as it leaves; pictures are drawn one at
 /// a time, the latest asked for first — the rows the reader has scrolled to, not those they scrolled past — from the pages as they now
-/// stand (<see cref="PdfPagePainter"/>). A picture is kept by what the page is drawn from (<see cref="PdfDrawnPages.Look"/>), so a page
+/// stand (<see cref="PdfPagePainter"/>). A picture is kept by what the page is drawn from (<see cref="PdfPageFacts.Look"/>), so a page
 /// moved keeps its picture and one edited is drawn again, for as long as the pictures kept fit their budget.
 /// </summary>
 internal sealed class PdfThumbnails : IDisposable
@@ -15,7 +16,7 @@ internal sealed class PdfThumbnails : IDisposable
     /// <summary>What the pictures kept may take, in bytes.</summary>
     private const long Budget = 32L * 1024 * 1024;
 
-    private readonly Func<PdfDrawnPages?> _pages;
+    private readonly PdfDocumentSession _session;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly Dictionary<(int Look, int Width), LinkedListNode<Kept>> _kept = new();
     private readonly LinkedList<Kept> _recent = new();
@@ -27,10 +28,10 @@ internal sealed class PdfThumbnails : IDisposable
     private long _bytes;
     private bool _drawing;
 
-    /// <param name="pages">The pages as they now stand.</param>
-    public PdfThumbnails(Func<PdfDrawnPages?> pages)
+    /// <param name="session">The document whose pages are pictured, as they now stand.</param>
+    public PdfThumbnails(PdfDocumentSession session)
     {
-        _pages = pages;
+        _session = session;
     }
 
     /// <summary>
@@ -92,7 +93,7 @@ internal sealed class PdfThumbnails : IDisposable
                 var (page, width) = _waiting[^1];
                 _waiting.RemoveAt(_waiting.Count - 1);
 
-                if (_pages() is not { } pages) break;
+                var pages = _session.Pages;
 
                 // Drawn as the pages now stand only where the page is still the one asked for, drawn as it was asked.
                 var look = page.Look;
@@ -101,7 +102,7 @@ internal sealed class PdfThumbnails : IDisposable
                 BitmapSource? picture;
                 try
                 {
-                    picture = await PdfPagePainter.PaintedAsync(pages, index, width, _lifetime.Token);
+                    picture = await PdfPagePainter.PaintedAsync(_session, pages, index, width, _lifetime.Token);
                 }
                 catch (OperationCanceledException)
                 {

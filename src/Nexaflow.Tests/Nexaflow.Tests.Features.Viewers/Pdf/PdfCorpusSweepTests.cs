@@ -86,7 +86,7 @@ public class PdfCorpusSweepTests
                 var clock = Stopwatch.StartNew();
                 try
                 {
-                    var page = await pages.DrawnAsync(index, budget.Token);
+                    var page = await PdfSessions.DrawnAsync(session, index, budget.Token);
                     result.PageTimes.Add(clock.Elapsed.TotalMilliseconds);
                     result.Drawn += Count(page.Drawing.Content);
                     result.TextLength += page.Lines.Sum(static line => line.Sum(static piece => piece.Says.Length));

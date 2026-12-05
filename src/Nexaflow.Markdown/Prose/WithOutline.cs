@@ -20,7 +20,7 @@ namespace Nexaflow.Markdown.Prose;
 /// do (<see cref="OutlineEntry.Heads"/>).
 /// </para>
 /// </summary>
-public sealed class WithOutline : IAstStage
+public sealed class WithOutline : IOutlineStage
 {
     /// <inheritdoc/>
     public string Name => "markdown:outline";
