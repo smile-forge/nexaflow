@@ -74,6 +74,11 @@ internal sealed class SandboxAgent : IDisposable
         var added = VisualCppRuntime.Install(_session.Redist);
         Log(added.Count == 0 ? "Visual C++ runtime already present" : $"installed the Visual C++ runtime: {string.Join(", ", added)}");
 
+        // The host's NEXAFLOW_TEST_* variables, which every journey run is given, are the agent's too: the app it launches to be
+        // looked at is the one the journeys drive (BuiltOutput.JourneyAppVariable), found in this session's copy of the build.
+        foreach (var (name, value) in SessionFolder.ReadJson<Dictionary<string, string>>(_session.EnvironmentFile) ?? [])
+            Environment.SetEnvironmentVariable(name, value);
+
         // Inside the sandbox, a mapped folder's listing is cached for the better part of twenty seconds unless something
         // watches it: the watch both wakes the loop and keeps the listing current.
         using var arrived = new AutoResetEvent(initialState: true);

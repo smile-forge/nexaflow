@@ -1,0 +1,24 @@
+<vcc:AnimatedScene xmlns="https://github.com/avaloniaui"
+                   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                   xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+                   x:Class="Nexaflow.Shell.Themes.Scenes.SunnyScene"
+                   IsHitTestVisible="False">
+    <vcc:AnimatedScene.Styles>
+        <!-- The scene's sprites turn and scale about their own top-left, as they are authored. -->
+        <Style Selector="Canvas#Layer Control">
+            <Setter Property="RenderTransformOrigin" Value="0,0"/>
+        </Style>
+    </vcc:AnimatedScene.Styles>
+    <Panel ClipToBounds="True">
+        <Panel.Background>
+            <!-- A bright, cheerful sky warming toward the horizon. -->
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                <GradientStop Color="#8CD2FF" Offset="0"/>
+                <GradientStop Color="#B4E4FF" Offset="0.4"/>
+                <GradientStop Color="#E0F4FF" Offset="0.72"/>
+                <GradientStop Color="#FFEFC6" Offset="1"/>
+            </LinearGradientBrush>
+        </Panel.Background>
+        <Canvas x:Name="Layer"/>
+    </Panel>
+</vcc:AnimatedScene>

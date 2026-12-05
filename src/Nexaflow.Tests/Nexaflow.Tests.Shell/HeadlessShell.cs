@@ -1,0 +1,58 @@
+using Avalonia;
+using Avalonia.Headless;
+using Avalonia.Threading;
+
+using Nexaflow.Localization;
+using Nexaflow.Shell;
+using Nexaflow.Tests.Fixtures;
+
+namespace Nexaflow.Tests.Shell;
+
+/// <summary>
+/// The one headless Avalonia session the assembly's tests run in, on the shell's own application — Fluent, the shell's styles, its
+/// themes — started before the first test and ended after the last. It draws with Skia, not the headless stub, so a scene is
+/// painted as the app paints it.
+/// </summary>
+[TestClass]
+public static class HeadlessShell
+{
+    private static HeadlessUnitTestSession? _session;
+
+    [AssemblyInitialize]
+    public static void Start(TestContext context)
+    {
+        // English from the source tree behind Str, so what a page or a dialog says is the sentence, not the bare key.
+        Str.Source = new EnglishStrings(EnglishStringTable.Load());
+
+        // One Avalonia for the assembly, as the app has one.
+        _session = HeadlessUnitTestSession.StartNew(typeof(ShellTestApp), AvaloniaTestIsolationLevel.PerAssembly);
+    }
+
+    private sealed class EnglishStrings(IReadOnlyDictionary<string, string> strings) : ILocalizedStringSource
+    {
+        public string? Find(string key) => strings.GetValueOrDefault(key);
+    }
+
+    [AssemblyCleanup]
+    public static void End() => _session?.Dispose();
+
+    /// <summary>Runs <paramref name="test"/> on the session's UI thread and waits for it.</summary>
+    public static void Run(Action test) => Session.Dispatch(test, CancellationToken.None).GetAwaiter().GetResult();
+
+    /// <summary>Waits until the UI thread has run everything queued on it, down to its idlest work.</summary>
+    public static void Settle() => Session.Dispatch(async () =>
+    {
+        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.SystemIdle);
+        return true;
+    }, CancellationToken.None).GetAwaiter().GetResult();
+
+    private static HeadlessUnitTestSession Session => _session ?? throw new InvalidOperationException("the headless session has not started");
+}
+
+/// <summary>The shell's application as the session runs it: on the headless platform, drawn by Skia.</summary>
+public static class ShellTestApp
+{
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
+        .UseSkia()
+        .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+}

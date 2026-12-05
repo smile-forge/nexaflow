@@ -1,0 +1,197 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Shell.ViewModels"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Shell.Controls.AiAbilityGridControl"
+             x:DataType="vm:AiAbilityGridViewModel">
+
+    <UserControl.Styles>
+        <!-- A cell: one column's place in one row's chain, chosen by a click. -->
+        <Style Selector="Button.cell">
+            <Setter Property="Width" Value="130"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="ToolTip.ShowOnDisabled" Value="True"/>
+            <Setter Property="ToolTip.Tip" Value="{loc:Str Shell.Config.AiGrid.CellTip}"/>
+        </Style>
+        <Style Selector="Button.cell:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+        </Style>
+        <!-- A Local cell says what it holds, or why it cannot be used — greyed, its tip shown all the same. -->
+        <Style Selector="Button.cell.local" x:DataType="vm:AiAbilityCellViewModel">
+            <Setter Property="ToolTip.Tip" Value="{Binding Note}"/>
+        </Style>
+        <Style Selector="Button.removeColumn">
+            <Setter Property="Width" Value="16"/>
+            <Setter Property="Height" Value="16"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+        </Style>
+        <Style Selector="Button.removeColumn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.ability">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.ability.unassigned">
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <DockPanel Margin="16,12">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+            <Button DockPanel.Dock="Right" Classes="secondaryAction" HorizontalAlignment="Right" Padding="10,5" FontSize="12"
+                    Command="{Binding OpenAddPanelCommand}" IsVisible="{Binding !ShowAddPanel}"
+                    Content="{loc:Str Shell.Options.Abilities.AddColumn}" AutomationProperties.AutomationId="AiGrid_AddColumn"/>
+            <TextBlock Text="{loc:Str Shell.Options.Abilities.Title}" FontSize="13" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+        </DockPanel>
+
+        <TextBlock DockPanel.Dock="Top" Text="{loc:Str Shell.Config.AiGrid.ChainHint}" FontSize="11" TextWrapping="Wrap" Classes="muted"
+                   Margin="0,0,0,10"/>
+
+        <!-- What the Local column needs: its models downloaded — at once, from here — or a cloud service where this machine runs none. -->
+        <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" CornerRadius="5"
+                Background="{DynamicResource Surface2Brush}" Padding="12,8" Margin="0,0,0,10"
+                IsVisible="{Binding LocalNotice, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Classes="primaryAction" AutomationProperties.AutomationId="AiGrid_DownloadLocal"
+                        Content="{loc:Str Shell.Config.AiGrid.Local.DownloadAll}" Command="{Binding DownloadLocalCommand}"
+                        IsVisible="{Binding CanDownloadLocal}" Padding="12,4" FontSize="12" Margin="12,0,0,0"/>
+                <TextBlock Text="{Binding LocalNotice}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextBrush}"/>
+            </DockPanel>
+        </Border>
+
+        <!-- Adding a column: a provider and one of its models. -->
+        <Border DockPanel.Dock="Top" IsVisible="{Binding ShowAddPanel}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                CornerRadius="5" Background="{DynamicResource Surface2Brush}" Padding="12,10" Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock Text="{loc:Str Shell.Options.Abilities.AddColumnTitle}" FontSize="12" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8"/>
+                <StackPanel Orientation="Horizontal">
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock Text="{loc:Str Shell.Options.Abilities.Provider}" FontSize="11" Classes="muted" Margin="0,0,0,4"/>
+                        <ComboBox ItemsSource="{Binding AvailableOffers}" SelectedItem="{Binding NewOffer}" Width="210"
+                                  DisplayMemberBinding="{Binding Display, x:DataType=vm:ProviderOffer}"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,12,0">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <TextBlock Text="{loc:Str Shell.Options.Abilities.Model}" FontSize="11" Classes="muted"/>
+                            <TextBlock Text="{loc:Str Shell.Options.Abilities.Loading}" FontSize="11" Classes="muted"
+                                       IsVisible="{Binding IsLoadingModels}"/>
+                        </StackPanel>
+                        <ComboBox ItemsSource="{Binding SuggestedModels}" SelectedItem="{Binding NewModelName}" Width="200"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Margin="0,0,0,1" Spacing="6">
+                        <Button Classes="primaryAction" Content="{loc:Str Shell.Options.Abilities.Add}" Command="{Binding ConfirmAddCommand}"
+                                Padding="12,5" FontSize="12" AutomationProperties.AutomationId="AiGrid_ConfirmAdd"/>
+                        <Button Classes="secondaryAction" Content="{loc:Str Shell.Options.Cancel}" Command="{Binding CancelAddCommand}"
+                                Padding="12,5" FontSize="12" AutomationProperties.AutomationId="AiGrid_CancelAdd"/>
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- The grid: a header of columns, then a row per ability. -->
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Background="{DynamicResource SurfaceBrush}"
+                        Height="72">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Panel Width="170"/>
+                        <ItemsControl ItemsSource="{Binding Columns}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:AiColumnViewModel">
+                                    <Grid Width="130" Margin="0,2">
+                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                            <TextBlock Text="{Binding ProviderName}" FontSize="12" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="{Binding Model}" FontSize="10" Classes="muted" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="{Binding KindLabel}" FontSize="10" Classes="muted" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="{loc:Str Shell.Config.AiGrid.StaysOnMachine}"
+                                                       ToolTip.Tip="{loc:Str Shell.Config.AiGrid.StaysOnMachineTip}" FontSize="10"
+                                                       Foreground="{DynamicResource SuccessBrush}" HorizontalAlignment="Center"
+                                                       IsVisible="{Binding StaysOnMachine}"/>
+                                        </StackPanel>
+                                        <Button Classes="removeColumn" Margin="0,2,4,0"
+                                                Command="{Binding $parent[UserControl].((vm:AiAbilityGridViewModel)DataContext).RemoveColumnCommand}"
+                                                CommandParameter="{Binding}" IsVisible="{Binding CanRemove}"
+                                                ToolTip.Tip="{loc:Str Shell.Options.Abilities.RemoveColumn}"
+                                                AutomationProperties.AutomationId="AiGrid_RemoveColumn">
+                                            <TextBlock Text="×" FontSize="10" Classes="muted"/>
+                                        </Button>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:AiAbilityRowViewModel">
+                            <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Height="40">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <!-- A row with nothing assigned: marked, in the warning colour, as disabled. -->
+                                    <StackPanel Width="170" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding AbilityName}" FontSize="12" VerticalAlignment="Center" Classes="ability"
+                                                   Classes.unassigned="{Binding IsUnassigned}"/>
+                                        <TextBlock Text="{loc:Str Shell.Config.AiGrid.Disabled}" ToolTip.Tip="{loc:Str Shell.Config.AiGrid.DisabledTip}"
+                                                   FontSize="10" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource WarningBrush}" IsVisible="{Binding IsUnassigned}"/>
+                                    </StackPanel>
+                                    <ItemsControl ItemsSource="{Binding Cells}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <!-- An empty ring, or the column's place in the row's chain. -->
+                                            <DataTemplate x:DataType="vm:AiAbilityCellViewModel">
+                                                <Button Classes="cell" Classes.local="{Binding Column.IsLocal}" Command="{Binding ToggleCommand}"
+                                                        AutomationProperties.AutomationId="AiGrid_Cell">
+                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                        <Panel>
+                                                            <TextBlock Text="–" FontSize="13" Classes="muted" HorizontalAlignment="Center"
+                                                                       VerticalAlignment="Center" IsVisible="{Binding IsGreyed}"/>
+                                                            <Panel Width="20" Height="20" IsVisible="{Binding IsUsable}">
+                                                                <Ellipse Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.5"
+                                                                         IsVisible="{Binding !IsInChain}"/>
+                                                                <Panel IsVisible="{Binding IsInChain}">
+                                                                    <Ellipse Fill="{DynamicResource AccentBrush}"/>
+                                                                    <TextBlock Text="{Binding Position}" FontSize="11" FontWeight="SemiBold"
+                                                                               Foreground="{DynamicResource OnAccentBrush}"
+                                                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                </Panel>
+                                                            </Panel>
+                                                        </Panel>
+                                                        <!-- A Local model the row uses that is not downloaded yet. -->
+                                                        <TextBlock Text="{loc:Str Shell.Config.AiGrid.Local.RequiresDownload}" FontSize="10"
+                                                                   Margin="6,0,0,0" Foreground="{DynamicResource WarningBrush}"
+                                                                   VerticalAlignment="Center" IsVisible="{Binding RequiresDownload}"/>
+                                                    </StackPanel>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

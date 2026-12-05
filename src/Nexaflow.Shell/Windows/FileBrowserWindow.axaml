@@ -1,0 +1,84 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+        xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+        xmlns:ctrl="using:Nexaflow.Shell.Controls"
+        x:Class="Nexaflow.Shell.Windows.FileBrowserWindow"
+        x:DataType="ctrl:FileBrowserViewModel"
+        Title="{loc:Str Shell.Picker.SelectFile}"
+        Width="720" Height="640" MinWidth="560" MinHeight="460"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        ExtendClientAreaToDecorationsHint="True" WindowDecorations="BorderOnly"
+        Background="{DynamicResource BgBrush}">
+
+    <Grid RowDefinitions="Auto,*,Auto,Auto">
+        <!-- The header is the caption: the window is dragged by it. -->
+        <Border Classes="pickerHeader" WindowDecorationProperties.ElementRole="TitleBar">
+            <StackPanel>
+                <TextBlock x:Name="HeaderText" Text="{loc:Str Shell.Picker.SelectFile}" FontSize="16" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextBrush}"/>
+                <TextBlock x:Name="SubText" Margin="0,4,0,0" FontSize="12.5" Classes="muted" TextTrimming="CharacterEllipsis" IsVisible="False"/>
+            </StackPanel>
+        </Border>
+
+        <TreeView x:Name="FileTree" Grid.Row="1" Classes="picker" ItemsSource="{Binding Roots}"
+                  SelectionChanged="OnSelectionChanged" KeyDown="OnTreeKeyDown" DoubleTapped="OnTreeDoubleTapped">
+            <TreeView.Styles>
+                <Style Selector="TreeViewItem" x:DataType="ctrl:FileNodeViewModel">
+                    <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+                    <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
+                </Style>
+            </TreeView.Styles>
+            <TreeView.ItemTemplate>
+                <TreeDataTemplate x:DataType="ctrl:FileNodeViewModel" ItemsSource="{Binding Children}">
+                    <StackPanel Orientation="Horizontal">
+                        <!-- Choosing several: a tick beside each file. -->
+                        <CheckBox IsChecked="{Binding IsTicked}" Focusable="False" Margin="0,0,6,0" VerticalAlignment="Center" MinWidth="0"
+                                  AutomationProperties.AutomationId="FileBrowser_Tick" IsVisible="{Binding CanTick}"/>
+                        <icons:FileIcon Path="{Binding IconPath}" IsFolder="{Binding IsDirectory}" Fallback="{Binding Glyph}" Margin="0,0,4,0"
+                                        VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
+                    </StackPanel>
+                </TreeDataTemplate>
+            </TreeView.ItemTemplate>
+        </TreeView>
+
+        <!-- What a save would come to: the name being typed, the file it makes, and what writing it would mean. Shown in place of
+             the row below, which is all an Open needs. -->
+        <Border x:Name="SaveFoot" Grid.Row="2" Classes="pickerFoot" Padding="22,16" IsVisible="False">
+            <StackPanel>
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <TextBlock Text="{loc:Str Shell.Picker.Name}" Margin="0,0,12,0" Classes="muted" FontSize="12.5" VerticalAlignment="Center"/>
+                    <TextBox x:Name="NameBox" Grid.Column="1" FontSize="13.5" TextChanged="OnNameChanged"/>
+                    <TextBlock x:Name="ExtText" Grid.Column="2" Margin="10,0,0,0" Classes="muted" FontSize="13" VerticalAlignment="Center"/>
+                    <!-- What to save it as, where the caller offers more than one kind of file. -->
+                    <ComboBox x:Name="TypeChoice" Grid.Column="2" Margin="10,0,0,0" MinWidth="220" IsVisible="False"
+                              AutomationProperties.AutomationId="FileBrowser_SaveType" AutomationProperties.Name="{loc:Str Shell.Picker.SaveType}"
+                              SelectionChanged="OnTypeChosen"/>
+                </Grid>
+                <TextBlock x:Name="WhereText" Margin="0,13,0,0" FontSize="12.5" FontFamily="Consolas" Opacity="0.88"
+                           Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="RoomText" Margin="0,5,0,0" FontSize="12.5" Classes="muted" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="FlagText" Margin="0,5,0,0" FontSize="12.5" TextWrapping="Wrap" IsVisible="False"/>
+            </StackPanel>
+        </Border>
+
+        <Border x:Name="OpenFoot" Grid.Row="2" Classes="pickerFoot">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="ChoiceLabel" Text="{loc:Str Shell.Picker.FileLabel}" Classes="muted" FontSize="12.5" VerticalAlignment="Center"/>
+                <TextBlock x:Name="SelectedPathText" Foreground="{DynamicResource TextBrush}" FontSize="12.5" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="3" Classes="pickerButtons">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+                <Button Classes="dialog" Content="{loc:Str Shell.Prompt.Cancel}" IsCancel="True" Click="OnCancelClick"
+                        AutomationProperties.AutomationId="FileBrowser_Cancel"/>
+                <!-- Save, or Replace — in the warning colour — when the file is already there. -->
+                <Button x:Name="OkButton" Classes="dialog primary" Content="{loc:Str Shell.Prompt.Ok}" IsDefault="True" IsEnabled="False"
+                        Click="OnOkClick" AutomationProperties.AutomationId="FileBrowser_Ok"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

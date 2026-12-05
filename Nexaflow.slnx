@@ -320,6 +320,9 @@
     <Project Path="src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Nexaflow.Tests.Visuals.Avalonia.csproj">
       <Platform Project="x64" />
     </Project>
+    <Project Path="src/Nexaflow.Tests/Nexaflow.Tests.Shell/Nexaflow.Tests.Shell.csproj">
+      <Platform Project="x64" />
+    </Project>
     <Project Path="src/Nexaflow.Tests/Nexaflow.Tests.TextParity/Nexaflow.Tests.TextParity.csproj">
       <Platform Project="x64" />
     </Project>
@@ -333,6 +336,9 @@
   <!-- The installer (nexaflowSetup.wixproj + nexaflowBundle.wixproj) lives in NexaflowSetup.slnx so a
        normal app build never compiles it. See that solution to build the MSI/bundle. -->
   <Project Path="src/Nexaflow.Core/Nexaflow.Core.csproj" Id="eed52ce5-c185-4a39-af4b-8df86d69359a">
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="src/Nexaflow.Shell/Nexaflow.Shell.csproj">
     <Platform Project="x64" />
   </Project>
   <Project Path="src/Nexaflow.IO.Common/Nexaflow.IO.Common.csproj">

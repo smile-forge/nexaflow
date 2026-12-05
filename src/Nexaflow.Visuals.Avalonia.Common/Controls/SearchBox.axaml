@@ -43,8 +43,10 @@
             BorderThickness="1"
             CornerRadius="7">
         <Grid ColumnDefinitions="Auto,*,Auto">
-            <TextBlock Grid.Column="0" Text="🔍" FontSize="12" Margin="10,0,6,0" VerticalAlignment="Center"
-                       Foreground="{DynamicResource TextMutedBrush}"/>
+            <!-- The magnifier, drawn rather than typed: an emoji is drawn in its own colours here, and this one is the muted text's. -->
+            <Path Grid.Column="0" Width="13" Height="13" Margin="10,0,6,0" VerticalAlignment="Center"
+                  Data="M5.5,1 A4.5,4.5 0 1 1 5.5,10 A4.5,4.5 0 1 1 5.5,1 M8.8,8.8 L12,12"
+                  Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.5" StrokeLineCap="Round"/>
 
             <!-- The box's own placeholder is the watermark: shown while it is empty, by the box itself. -->
             <TextBox Name="Input" Grid.Column="1"

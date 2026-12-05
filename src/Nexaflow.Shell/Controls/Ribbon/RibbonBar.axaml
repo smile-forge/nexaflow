@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Shell.Controls.Ribbon.RibbonBar">
+    <UserControl.Styles>
+        <!-- The overflow and customise buttons: full height, a divider on their left, the border colour under the pointer. -->
+        <Style Selector="Button.stripEnd">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1,0,0,0"/>
+            <Setter Property="CornerRadius" Value="0"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            </Style>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid ColumnDefinitions="*,Auto,Auto">
+        <!-- An empty hit-testable fill, so a drag works in the gap after the last button. -->
+        <Border Grid.Column="0" Background="Transparent"/>
+        <StackPanel x:Name="ItemsPanel" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Stretch"/>
+
+        <Button x:Name="OverflowBtn" Grid.Column="1" Classes="stripEnd" IsVisible="False" Padding="8,0"
+                ToolTip.Tip="{loc:Str Shell.Ribbon.More.Tooltip}" Click="OnOverflowClick"
+                AutomationProperties.AutomationId="Chrome_RibbonOverflow">
+            <TextBlock Text="{loc:Str Shell.Ribbon.More}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8,0"/>
+        </Button>
+        <Popup x:Name="OverflowPopup" PlacementTarget="{Binding #OverflowBtn}" Placement="BottomEdgeAlignedRight"
+               IsLightDismissEnabled="True" ShouldUseOverlayLayer="True">
+            <Border Classes="popup" Padding="4" CornerRadius="4">
+                <StackPanel x:Name="OverflowList" MinWidth="120"/>
+            </Border>
+        </Popup>
+
+        <!-- Customise: full height at the right edge, its arrow at the foot. -->
+        <Button x:Name="EditBtn" Grid.Column="2" Classes="stripEnd" Width="28" Padding="0"
+                AutomationProperties.AutomationId="Chrome_RibbonEdit" ToolTip.Tip="{loc:Str Shell.Ribbon.Customise.Tooltip}"
+                VerticalContentAlignment="Bottom" HorizontalContentAlignment="Center" Click="OnEditClick">
+            <Path Data="M0 0 L6 0 L3 4 Z" Fill="{DynamicResource TextMutedBrush}" Width="6" Height="4" Stretch="Fill" Margin="0,0,0,8"/>
+        </Button>
+
+        <!-- The pickers a button's menu pops out: one at a time, anchored to the button it styles. -->
+        <Popup x:Name="StyleFlyout" Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="True" ShouldUseOverlayLayer="True">
+            <Border x:Name="StyleFlyoutCard" Classes="popup" Padding="8" CornerRadius="6" Background="{DynamicResource DeepBgBrush}"/>
+        </Popup>
+    </Grid>
+</UserControl>

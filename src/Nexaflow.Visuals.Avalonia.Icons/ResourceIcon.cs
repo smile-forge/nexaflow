@@ -1,9 +1,9 @@
-using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Media.TextFormatting;
 using Nexaflow.Icons;
 using Nexaflow.IO.Common.Shell;
 
@@ -32,9 +32,11 @@ public sealed class ResourceIcon : Control
 
     public static readonly StyledProperty<IBrush?> ForegroundProperty = TextElement.ForegroundProperty.AddOwner<ResourceIcon>();
 
+    public static readonly StyledProperty<IconInk> InkProperty = IconAppearance.InkProperty.AddOwner<ResourceIcon>();
+
     static ResourceIcon()
     {
-        AffectsRender<ResourceIcon>(IconProperty, ResourceProperty, FontSizeProperty, FontFamilyProperty, ForegroundProperty);
+        AffectsRender<ResourceIcon>(IconProperty, ResourceProperty, FontSizeProperty, FontFamilyProperty, ForegroundProperty, InkProperty);
         AffectsMeasure<ResourceIcon>(IconProperty, FontSizeProperty, FontFamilyProperty);
     }
 
@@ -47,12 +49,18 @@ public sealed class ResourceIcon : Control
     /// <summary>The glyph's size, and the picture's edge, in device-independent units.</summary>
     public double FontSize { get => GetValue(FontSizeProperty); set => SetValue(FontSizeProperty, value); }
 
-    /// <summary>The family an emoji glyph is drawn in; a Fluent glyph is always drawn in the bundled font.</summary>
+    /// <summary>The family of the text around the icon, which an emoji glyph is looked for in first (<see cref="IconFonts.FamilyFor"/>);
+    /// a Fluent glyph is always drawn in the bundled font.</summary>
     public FontFamily FontFamily { get => GetValue(FontFamilyProperty); set => SetValue(FontFamilyProperty, value); }
 
     public IBrush? Foreground { get => GetValue(ForegroundProperty); set => SetValue(ForegroundProperty, value); }
 
+    /// <summary>Whether the glyph is tinted with <see cref="Foreground"/> or drawn in its own colours; inherited.</summary>
+    public IconInk Ink { get => GetValue(InkProperty); set => SetValue(InkProperty, value); }
+
     private readonly ShellIconRequest _request;
+
+    private readonly IconGlyphPainter _painter = new();
 
     public ResourceIcon()
     {
@@ -87,7 +95,8 @@ public sealed class ResourceIcon : Control
         }
 
         var glyph = Glyph();
-        context.DrawText(glyph, new Point((bounds.Width - glyph.WidthIncludingTrailingWhitespace) / 2, (bounds.Height - glyph.Height) / 2));
+        _painter.Paint(context, new Point((bounds.Width - glyph.WidthIncludingTrailingWhitespace) / 2, (bounds.Height - glyph.Height) / 2),
+                       Foreground, Ink);
     }
 
     private void Ask()
@@ -102,7 +111,5 @@ public sealed class ResourceIcon : Control
         _request.Ask(arrived => ShellResourceIcons.Shared.Request(resource, pixels, DispatcherAnswerThread.For(Dispatcher), arrived));
     }
 
-    private FormattedText Glyph() => new(
-        IconCatalog.GlyphFor(Icon), CultureInfo.CurrentUICulture, FlowDirection,
-        new Typeface(IconFonts.FontFor(Icon) ?? FontFamily), FontSize, Foreground);
+    private TextLayout Glyph() => _painter.Layout(IconCatalog.GlyphFor(Icon), IconFonts.FamilyFor(Icon, FontFamily), FontSize, FlowDirection);
 }

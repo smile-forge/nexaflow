@@ -1,0 +1,13 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Shell.Controls.AiPersonaControl">
+    <Grid Margin="20,16" RowDefinitions="Auto,Auto,12,Auto,*">
+        <TextBlock Text="{loc:Str Shell.Options.Persona.Name}" Classes="muted" FontSize="12" Margin="0,0,0,4"/>
+        <TextBox Grid.Row="1" x:Name="NameBox" FontSize="13" Padding="8,6" TextChanged="OnTextChanged"/>
+
+        <TextBlock Grid.Row="3" Text="{loc:Str Shell.Options.Persona.SystemPrompt}" Classes="muted" FontSize="12" Margin="0,0,0,4"/>
+        <TextBox Grid.Row="4" x:Name="PromptBox" FontSize="13" Padding="8,6" AcceptsReturn="True" TextWrapping="Wrap"
+                 VerticalContentAlignment="Top" ScrollViewer.VerticalScrollBarVisibility="Auto" TextChanged="OnTextChanged"/>
+    </Grid>
+</UserControl>

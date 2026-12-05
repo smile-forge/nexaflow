@@ -1,0 +1,69 @@
+<!-- The fields and the preview draw an editing copy of the workspace (EditPanel's DataContext, set in code); the swatches are the
+     control's own. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             xmlns:vm="using:Nexaflow.Shell.ViewModels"
+             xmlns:sm="using:Nexaflow.Session.Models"
+             x:Class="Nexaflow.Shell.Controls.WorkspaceIdentityControl"
+             x:Name="Root">
+
+    <StackPanel x:Name="EditPanel" MaxWidth="540" HorizontalAlignment="Left" x:DataType="sm:Workspace">
+        <TextBlock Text="{loc:Str Shell.Workspace.Identity.Title}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"
+                   Margin="0,0,0,4"/>
+        <TextBlock Text="{loc:Str Shell.Workspace.Identity.Intro}" Classes="muted" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,16"/>
+
+        <!-- The tile as it will look, the name and the symbol. -->
+        <Grid Margin="0,0,0,16" ColumnDefinitions="Auto,*,Auto">
+            <Border Width="56" Height="56" CornerRadius="8" Margin="0,0,16,0" VerticalAlignment="Center"
+                    Background="{Binding Color, Converter={x:Static cv:ColorStringToBrushConverter.Instance}}">
+                <TextBlock Text="{Binding Icon}" FontSize="28" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Text="{loc:Str Shell.Workspace.Name}" Classes="muted" FontSize="11" Margin="0,0,0,4"/>
+                <TextBox FontSize="13" AutomationProperties.AutomationId="identity_Name" Text="{Binding Name}"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0" Width="64">
+                <TextBlock Text="{loc:Str Shell.Workspace.Symbol}" Classes="muted" FontSize="11" Margin="0,0,0,4"/>
+                <TextBox FontSize="13" MaxLength="3" AutomationProperties.AutomationId="identity_Icon" Text="{Binding Icon}"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Colour: the swatch bank, and the value as hex. -->
+        <TextBlock Text="{loc:Str Shell.Workspace.Colour}" Classes="muted" FontSize="11" Margin="0,0,0,6"/>
+        <Grid ColumnDefinitions="*,Auto">
+            <ItemsControl VerticalAlignment="Top" ItemsSource="{Binding #Root.Swatches}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:WorkspaceSwatch">
+                        <Button Classes="swatch" Width="22" Height="22" Margin="0,0,6,6" Background="{Binding Brush}"
+                                ToolTip.Tip="{Binding Hex}" Click="OnSwatchClick" AutomationProperties.AutomationId="identity_Swatch"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBox Grid.Column="1" Width="100" Margin="8,0,0,0" Padding="4" VerticalAlignment="Top" FontSize="12"
+                     AutomationProperties.AutomationId="identity_Color" Text="{Binding Color}"
+                     ToolTip.Tip="{loc:Str Shell.Workspace.HexTip}"/>
+        </Grid>
+
+        <!-- Conversations: exported as markdown. -->
+        <Separator Margin="0,22,0,16"/>
+        <TextBlock Text="{loc:Str Shell.Workspace.Conversations.Title}" FontSize="13" FontWeight="SemiBold"
+                   Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
+        <TextBlock Text="{loc:Str Shell.Workspace.Conversations.Intro}" Classes="muted" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
+        <Button Content="{loc:Str Shell.Workspace.Conversations.Export}" Classes="secondaryAction" MinWidth="160" HorizontalAlignment="Left"
+                Click="OnExportClick" AutomationProperties.AutomationId="identity_Export"/>
+
+        <!-- Danger zone: deleting the workspace. -->
+        <Separator Margin="0,22,0,16"/>
+        <TextBlock Text="{loc:Str Shell.Workspace.DeleteZone.Title}" FontSize="13" FontWeight="SemiBold"
+                   Foreground="{DynamicResource DangerBrush}" Margin="0,0,0,4"/>
+        <TextBlock Text="{loc:Str Shell.Workspace.DeleteZone.Detail}" Classes="muted" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
+        <Button x:Name="DeleteButton" Content="{loc:Str Shell.Workspace.DeleteZone.Button}" Classes="primaryAction danger" MinWidth="160"
+                HorizontalAlignment="Left" ToolTip.ShowOnDisabled="True" Click="OnDeleteClick"
+                AutomationProperties.AutomationId="identity_Delete"/>
+    </StackPanel>
+</UserControl>

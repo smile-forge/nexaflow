@@ -1,0 +1,20 @@
+<!-- One config's editor: its own page where a view draws it, or its reflected property grid. The surface the Options and Configure
+     panels show, for the setup wizard and the workspace panel to reuse. DataContext = a ConfigEditViewModel. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:Nexaflow.Shell.Controls"
+             xmlns:vm="using:Nexaflow.Shell.ViewModels"
+             x:Class="Nexaflow.Shell.Controls.ConfigEditorView"
+             x:DataType="vm:ConfigEditViewModel">
+
+    <UserControl.Resources>
+        <ctrl:PropertyEditors x:Key="PropertyRow" AutomationPrefix="ConfigEditor" TakesTextAsTyped="True"/>
+    </UserControl.Resources>
+
+    <Panel>
+        <ContentControl Content="{Binding CustomControlInstance}" IsVisible="{Binding HasCustomControl}"/>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !HasCustomControl}">
+            <ItemsControl ItemsSource="{Binding Properties}" ItemTemplate="{StaticResource PropertyRow}"/>
+        </ScrollViewer>
+    </Panel>
+</UserControl>

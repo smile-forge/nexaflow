@@ -543,6 +543,47 @@ pale override gets dark text without the author asking.
 - Cross-dictionary `{StaticResource}` (a token in `Tokens.xaml` aliasing a colour in `Colors.*.xaml`)
   resolves because the palette is merged first — the same pattern `Styles.xaml` already relied on.
 
+## The Avalonia shell
+
+`Nexaflow.Shell` carries the same themes on Avalonia, keyed the same, so a view ported from Core finds every brush and
+template it names; `ThemeVariantTests` holds every key the WPF themes define to being found under the same theme.
+
+- **A theme is a theme variant.** `NexaThemes` names one per `ThemeOption`, each inheriting Avalonia's `Dark` or `Light`.
+  Switching theme sets `Application.RequestedThemeVariant`: every themed reference is `{DynamicResource}`, so open
+  windows follow at once, with no window rebuilt. A language change still rebuilds the window.
+- **A theme is one dictionary**, `Themes/<Theme>.axaml`, added to the application's `ThemeDictionaries` under its
+  variant the first time it is shown. Its own entries are the theme's region overrides and `Scene.*` templates; its
+  palette (`Colors.<Theme>.axaml`) and the region tokens (`Tokens.axaml`) are `ResourceInclude`s beneath them, so an
+  override wins by key. Not `MergeResourceInclude`: that copies the included entries into the dictionary itself,
+  where an override of the same key is a duplicate and throws as the theme loads.
+- **Feature contributions** are `ResourceInclude`s in the application's merged dictionaries, below every theme, so a
+  theme still overrides a contributed key by name.
+- **Fluent is the base**, and it has palettes for its own `Light` and `Dark` only, read once as it loads but for their
+  accent. A theme draws Fluent's controls in the palette of the variant it inherits, with its own `AccentColor` as
+  Fluent's accent; both palettes are declared in `App.axaml` so the accent can follow the theme.
+- **Styles are selectors, and the later of two matching styles wins**, whatever their specificity: a style that adds
+  to another (`Button.dialog.primary` over `Button.dialog`) comes after it in `Themes/Styles.axaml`. A variant of a
+  primary button (`danger`, `warning`) sets only its `Background`; the pointer-over, pressed and disabled states draw
+  the button's own.
+- **Scenes** derive from `Nexaflow.Visuals.Avalonia.Common/Controls/AnimatedScene`, the same `Loop` / `Animate` /
+  `Follow` / `Cache` model, with their motions written as curves (`Themes/Scenes/SceneMotion`). Avalonia turns an
+  element about its centre by default, so each scene's layer sets `RenderTransformOrigin` to the top-left, as WPF's
+  is; a scale or a skew about another point goes through `SceneMotion.About`. `SceneBackdropTests` builds and paints
+  every one.
+- **The base controls keep the WPF shell's look**, not Fluent's: the combo box, the toggle switch, the scroll bar and scroll
+  viewer, and the plain list row (`PlainListBoxItem`) have control themes in `Themes/ControlThemes.axaml`, keyed by type in the
+  application's resources, so they are found before Fluent's. Their template parts are the ones Avalonia's code asks for — the
+  toggle switch moves its knob by the width of `PART_SwitchKnob`, so that canvas is as wide as the knob travels.
+- **Icons are drawn as WPF draws them.** An emoji icon is drawn in the first face that holds it — the surrounding text's, then
+  the faces WPF's composite font maps the character's block to (Segoe UI Emoji first for emoji and most dingbats, Segoe UI
+  Symbol for arrows and shapes) — named outright, since Avalonia hands a missing glyph to the platform's own match. It is tinted
+  with the foreground: the glyph's own outline, read through GDI where Skia gives a colour glyph no path.
+  `IconAppearance.Ink="Colour"` on a container draws its icons in their own colours instead.
+- **Fluent's class names are taken.** A shell class named like one of Fluent's (`accent` on a button) picks up Fluent's look as
+  well as its own, so a shell class is named for what it does (`accentText`).
+- **Text is smoothed as the system smooths it** — subpixel (ClearType) or grayscale, which WPF follows — with baselines on whole
+  pixels; each shell window takes this as it is built (`ShellTextOptions`).
+
 ## File map
 
 | File | Role |

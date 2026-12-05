@@ -1,0 +1,25 @@
+<vcc:AnimatedScene xmlns="https://github.com/avaloniaui"
+                   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                   xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+                   x:Class="Nexaflow.Shell.Themes.Scenes.ForestScene"
+                   IsHitTestVisible="False">
+    <vcc:AnimatedScene.Styles>
+        <!-- The scene's sprites move about their own top-left, as they are authored. -->
+        <Style Selector="Canvas#Layer Control">
+            <Setter Property="RenderTransformOrigin" Value="0,0"/>
+        </Style>
+    </vcc:AnimatedScene.Styles>
+    <Panel ClipToBounds="True">
+        <Panel.Background>
+            <!-- Sunlit woodland: warm light filtering through the canopy at the top, fading to a shaded forest floor below. -->
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                <GradientStop Color="#7BAA5A" Offset="0"/>
+                <GradientStop Color="#62954C" Offset="0.28"/>
+                <GradientStop Color="#4E8242" Offset="0.55"/>
+                <GradientStop Color="#3C6C36" Offset="0.80"/>
+                <GradientStop Color="#2E562C" Offset="1"/>
+            </LinearGradientBrush>
+        </Panel.Background>
+        <Canvas x:Name="Layer"/>
+    </Panel>
+</vcc:AnimatedScene>

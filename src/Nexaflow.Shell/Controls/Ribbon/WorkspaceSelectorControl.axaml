@@ -1,0 +1,86 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Nexaflow.Session.Models"
+             xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Shell.Controls.Ribbon.WorkspaceSelectorControl"
+             x:Name="Root">
+    <UserControl.Styles>
+        <Style Selector="Button.selector">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Workspace.SelectorHover}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Workspace.SelectorPressed}"/>
+            </Style>
+        </Style>
+        <Style Selector="Button.switchItem">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="0"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+        </Style>
+    </UserControl.Styles>
+
+    <!-- The workspace's colour, full height; its icon on it. A click lists the workspaces to move to; a right-click configures
+         this one, saves this window's tabs as its startup tabs, or makes a new one from it. -->
+    <Border x:Name="SelectorBorder" ClipToBounds="True"
+            Background="{Binding #Root.CurrentWorkspace?.Color, Converter={x:Static cv:ColorStringToBrushConverter.Instance}}">
+        <Button x:Name="TriggerButton" Classes="selector" AutomationProperties.AutomationId="Workspace_Selector"
+                ToolTip.Tip="{Binding #Root.CurrentWorkspace?.Name, StringFormat={}{0} Workspace}"
+                Click="OnTriggerClick" ContextRequested="OnTriggerContextRequested">
+            <TextBlock Text="{Binding #Root.CurrentWorkspace?.Icon}" FontSize="22"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <FlyoutBase.AttachedFlyout>
+                <Flyout Placement="BottomEdgeAlignedLeft">
+                    <Border Classes="popup" MinWidth="180" Padding="0,4" CornerRadius="4">
+                        <ItemsControl ItemsSource="{Binding #Root.Workspaces}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="m:Workspace">
+                                    <Button Classes="switchItem" AutomationProperties.AutomationId="Workspace_SwitchItem"
+                                            Click="OnSwitchItemClick">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border Width="12" Height="12" CornerRadius="2" Margin="0,0,8,0"
+                                                    Background="{Binding Color, Converter={x:Static cv:ColorStringToBrushConverter.Instance}}"/>
+                                            <TextBlock Text="{Binding Icon}" FontSize="13" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </Flyout>
+            </FlyoutBase.AttachedFlyout>
+            <Button.ContextFlyout>
+                <MenuFlyout>
+                    <MenuItem Header="{loc:Str Shell.Workspace.Menu.Configure}" Command="{Binding #Root.ConfigureCommand}"
+                              IsVisible="{Binding #Root.ConfigureCommand, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                    <MenuItem Header="{loc:Str Shell.Workspace.Menu.UseTabset}" Command="{Binding #Root.UseTabsetAsDefaultCommand}"
+                              IsVisible="{Binding #Root.UseTabsetAsDefaultCommand, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                    <Separator IsVisible="{Binding #Root.NewWorkspaceCommand, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                    <MenuItem Header="{loc:Str Shell.Workspace.Menu.New}" Command="{Binding #Root.NewWorkspaceCommand}"
+                              IsVisible="{Binding #Root.NewWorkspaceCommand, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                </MenuFlyout>
+            </Button.ContextFlyout>
+        </Button>
+    </Border>
+</UserControl>

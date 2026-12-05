@@ -1,0 +1,24 @@
+<vcc:AnimatedScene xmlns="https://github.com/avaloniaui"
+                   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                   xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+                   x:Class="Nexaflow.Shell.Themes.Scenes.FlowerbedScene"
+                   IsHitTestVisible="False">
+    <vcc:AnimatedScene.Styles>
+        <!-- The motifs' parts turn about their own top-left, as they are authored; a whole plant names its root itself. -->
+        <Style Selector="Canvas#Layer Control">
+            <Setter Property="RenderTransformOrigin" Value="0,0"/>
+        </Style>
+    </vcc:AnimatedScene.Styles>
+    <Panel ClipToBounds="True">
+        <Panel.Background>
+            <!-- Unprinted paper: a barely-there warm gradient, so the sheet reads as stock rather than as a flat fill. The botanical
+                 motifs are laid over this. -->
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="35%,100%">
+                <GradientStop Color="#FCF8F0" Offset="0"/>
+                <GradientStop Color="#F9F3E7" Offset="0.55"/>
+                <GradientStop Color="#F4ECDC" Offset="1"/>
+            </LinearGradientBrush>
+        </Panel.Background>
+        <Canvas x:Name="Layer"/>
+    </Panel>
+</vcc:AnimatedScene>

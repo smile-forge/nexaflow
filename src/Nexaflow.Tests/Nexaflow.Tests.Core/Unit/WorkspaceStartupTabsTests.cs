@@ -88,6 +88,30 @@ public class WorkspaceStartupTabsTests
 
     // ── Setting the default tabset: the round trip through disk ──
 
+    // ── Only what a feature here opens ──
+
+    [TestMethod]
+    public void OnlyRegistered_LeavesOutKindsNoFeatureOpens_AndKeepsTheRestInOrder()
+    {
+        var unopened = new List<string>();
+        var kept = ShellServices.OnlyRegistered(
+            [Tab("FileSystem"), Tab("Terminal", pane: 1, active: true), Tab("Markdown")],
+            kind => kind != "FileSystem",
+            tab => unopened.Add(tab.PageKind));
+
+        CollectionAssert.AreEqual(new[] { "Terminal", "Markdown" }, kept.Select(t => t.PageKind).ToArray());
+        Assert.IsTrue(kept[0].IsActive && kept[0].Pane == 1, "what is kept is kept as it was saved");
+        CollectionAssert.AreEqual(new[] { "FileSystem" }, unopened, "each tab left closed is reported");
+    }
+
+    [TestMethod]
+    public void OnlyRegistered_WithNoFeatures_StartsBlank()
+    {
+        var kept = ShellServices.OnlyRegistered([Tab("FileSystem")], _ => false, _ => { });
+
+        Assert.AreEqual(0, kept.Count, "a shell carrying no features opens no tab rather than a missing-feature placeholder");
+    }
+
     [TestMethod]
     public void ADefaultTabsetIsPersisted_AndComesBackFieldForField()
     {

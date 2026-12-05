@@ -1,0 +1,57 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+        xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+        xmlns:ctrl="using:Nexaflow.Shell.Controls"
+        x:Class="Nexaflow.Shell.Windows.FolderBrowserWindow"
+        x:DataType="ctrl:FolderBrowserViewModel"
+        Title="{loc:Str Shell.Picker.SelectFolder}"
+        Width="640" Height="600" MinWidth="520" MinHeight="440"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        ExtendClientAreaToDecorationsHint="True" WindowDecorations="BorderOnly"
+        Background="{DynamicResource BgBrush}">
+
+    <Grid RowDefinitions="Auto,*,Auto,Auto">
+        <!-- The header is the caption: the window is dragged by it. -->
+        <Border Classes="pickerHeader" WindowDecorationProperties.ElementRole="TitleBar">
+            <StackPanel>
+                <TextBlock Text="{loc:Str Shell.Picker.SelectFolder}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                <TextBlock Text="{loc:Str Shell.Picker.SelectFolderSub}" Margin="0,4,0,0" FontSize="12.5" Classes="muted"/>
+            </StackPanel>
+        </Border>
+
+        <TreeView x:Name="FolderTree" Grid.Row="1" Classes="picker" ItemsSource="{Binding Roots}" SelectionChanged="OnSelectionChanged">
+            <TreeView.Styles>
+                <Style Selector="TreeViewItem" x:DataType="ctrl:FolderNodeViewModel">
+                    <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+                    <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
+                </Style>
+            </TreeView.Styles>
+            <TreeView.ItemTemplate>
+                <TreeDataTemplate x:DataType="ctrl:FolderNodeViewModel" ItemsSource="{Binding Children}">
+                    <StackPanel Orientation="Horizontal">
+                        <icons:FileIcon Path="{Binding IconPath}" IsFolder="True" Fallback="{Binding Glyph}" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
+                    </StackPanel>
+                </TreeDataTemplate>
+            </TreeView.ItemTemplate>
+        </TreeView>
+
+        <Border Grid.Row="2" Classes="pickerFoot">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{loc:Str Shell.Picker.FolderLabel}" Classes="muted" FontSize="12.5" VerticalAlignment="Center"/>
+                <TextBlock x:Name="SelectedPathText" Foreground="{DynamicResource TextBrush}" FontSize="12.5" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="3" Classes="pickerButtons">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+                <Button Classes="dialog" Content="{loc:Str Shell.Prompt.Cancel}" IsCancel="True" Click="OnCancelClick"
+                        AutomationProperties.AutomationId="FolderBrowser_Cancel"/>
+                <Button x:Name="OkButton" Classes="dialog primary" Content="{loc:Str Shell.Prompt.Ok}" IsDefault="True" IsEnabled="False"
+                        Click="OnOkClick" AutomationProperties.AutomationId="FolderBrowser_Ok"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

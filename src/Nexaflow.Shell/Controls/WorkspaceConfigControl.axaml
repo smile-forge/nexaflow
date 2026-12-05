@@ -1,0 +1,92 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             xmlns:beh="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
+             xmlns:vm="using:Nexaflow.Shell.ViewModels"
+             xmlns:sm="using:Nexaflow.Session.Models"
+             x:Class="Nexaflow.Shell.Controls.WorkspaceConfigControl"
+             x:Name="Root"
+             x:DataType="vm:WorkspacesConfigViewModel">
+
+    <ScrollViewer Padding="20,12">
+        <StackPanel>
+            <Button Content="{loc:Str Shell.Workspace.Add}" Classes="topBarAction" HorizontalAlignment="Left" Margin="0,0,0,10"
+                    Click="OnAddClick" AutomationProperties.AutomationId="Workspaces_Add"/>
+
+            <!-- The saved workspaces, as copies edited here and written back on Apply; dragged to reorder. -->
+            <ItemsControl x:Name="WorkspaceItems" beh:DragReorder.ShowsInsertion="True">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="sm:Workspace">
+                        <Border Margin="0,0,0,6" Padding="5" Background="{DynamicResource Surface2Brush}"
+                                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                <!-- The workspace's tile, which a drag reorders by. -->
+                                <Border Width="48" Height="48" CornerRadius="6" Margin="0,0,12,0" VerticalAlignment="Center" Cursor="SizeAll"
+                                        ToolTip.Tip="{loc:Str Shell.Workspace.DragTip}"
+                                        Background="{Binding Color, Converter={x:Static cv:ColorStringToBrushConverter.Instance}}">
+                                    <TextBlock Text="{Binding Icon}" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+
+                                <StackPanel Grid.Column="1">
+                                    <Grid Margin="0,0,0,6" ColumnDefinitions="44,*,36,56">
+                                        <TextBlock Text="{loc:Str Shell.Workspace.Name}" Classes="muted" FontSize="11" VerticalAlignment="Center"/>
+                                        <TextBox Grid.Column="1" Text="{Binding Name}" FontSize="12"/>
+                                        <TextBlock Grid.Column="2" Text="{loc:Str Shell.Workspace.Icon}" Margin="10,0,0,0" Classes="muted"
+                                                   FontSize="11" VerticalAlignment="Center"/>
+                                        <TextBox Grid.Column="3" Text="{Binding Icon}" MaxLength="3" FontSize="12"/>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <ItemsControl HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                      ItemsSource="{Binding #Root.Swatches}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:WorkspaceSwatch">
+                                                    <Button Classes="swatch" Width="18" Height="18" Margin="0,0,4,0" Background="{Binding Brush}"
+                                                            ToolTip.Tip="{Binding Hex}" Click="OnSwatchClick"
+                                                            AutomationProperties.AutomationId="Workspaces_Swatch"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBox Grid.Column="1" Width="95" Margin="4,0,0,0" Padding="4" VerticalAlignment="Center"
+                                                 Text="{Binding Color}" FontSize="12" ToolTip.Tip="{loc:Str Shell.Workspace.HexTip}"/>
+                                    </Grid>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0" MinWidth="108" Spacing="4">
+                                    <Button Classes="topBarAction" Height="24" HorizontalContentAlignment="Left"
+                                            ToolTip.Tip="{loc:Str Shell.Workspace.ConfigureTip}" Click="OnConfigureClick"
+                                            AutomationProperties.AutomationId="Workspaces_Configure">
+                                        <StackPanel Orientation="Horizontal">
+                                            <icons:IconGlyph Icon="⚙" FontSize="13" Margin="0,0,8,0"/>
+                                            <TextBlock Text="{loc:Str Shell.Workspace.Configure}" FontSize="12"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Classes="topBarAction" Height="24" HorizontalContentAlignment="Left"
+                                            ToolTip.Tip="{loc:Str Shell.Workspace.CloneTip}" Click="OnCloneClick"
+                                            AutomationProperties.AutomationId="Workspaces_Clone">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="⧉" FontSize="13" Margin="0,0,8,0"/>
+                                            <TextBlock Text="{loc:Str Shell.Workspace.Clone}" FontSize="12"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <!-- Not offered for a workspace a window shows: it cannot be removed. -->
+                                    <Button Classes="topBarAction danger" Height="24" HorizontalContentAlignment="Left"
+                                            ToolTip.Tip="{loc:Str Shell.Workspace.RemoveTip}" Click="OnRemoveClick"
+                                            IsVisible="{Binding !IsInUse}" AutomationProperties.AutomationId="Workspaces_Remove">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="✕" FontSize="13" Margin="0,0,8,0" Foreground="{DynamicResource DangerBrush}"/>
+                                            <TextBlock Text="{loc:Str Shell.Workspace.Delete}" FontSize="12" Foreground="{DynamicResource DangerBrush}"/>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

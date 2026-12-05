@@ -1,0 +1,86 @@
+<!-- The Light theme as one dictionary: its palette and the region tokens merged beneath, and the theme's own overrides and scenes as
+     this dictionary's entries, which Avalonia finds before anything merged — so an override wins by key, and a token or an
+     override refers to the palette statically. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:t="using:Nexaflow.Shell.Themes.Scenes">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://Nexaflow.Shell/Themes/Colors.Light.axaml"/>
+        <ResourceInclude Source="avares://Nexaflow.Shell/Themes/Tokens.axaml"/>
+    </ResourceDictionary.MergedDictionaries>
+
+
+    <!-- ════════════════════════════════════════════════════════════════════════
+         LIGHT — region overrides (no scene; Pro theme).
+         A soft grey app FRAME (chrome, tabs, sidebar, AI bar) wraps the lighter content canvas, so
+         white panels, the active tab and input fields read as LIFTED. Structure comes from this
+         three-step zoning + crisp borders + strong text, not from harsh value jumps.
+            wings  #DDE3EC  <  frame #E6ECF3  <  content (BgColor) #F1F4F8  <  white panels #FFFFFF
+         ════════════════════════════════════════════════════════════════════════ -->
+
+    <!-- Chrome: grey frame; logo column / drag bar a step deeper. -->
+    <SolidColorBrush x:Key="Chrome.Deep"  Color="#DDE3EC"/>
+    <SolidColorBrush x:Key="Chrome.Panel" Color="#E6ECF3"/>
+    <SolidColorBrush x:Key="Chrome.RightPanel" Color="#DDE3EC"/> <!-- mirror the logo wing so the right panel reads distinct from the ribbon strip -->
+    <SolidColorBrush x:Key="Chrome.Bg"    Color="#E6ECF3"/>
+
+    <!-- Tab strip: grey frame; the active tab lifts to white, hover is a subtle lighten. -->
+    <SolidColorBrush x:Key="TabStrip.Bg"  Color="#E6ECF3"/>
+    <SolidColorBrush x:Key="Tab.HoverBg"  Color="#EFF2F7"/>
+    <SolidColorBrush x:Key="Tab.ActiveBg" Color="#FFFFFF"/>
+
+    <!-- AI bar: grey frame with a clean white input field. -->
+    <SolidColorBrush x:Key="AiBar.Bg"      Color="#E6ECF3"/>
+    <SolidColorBrush x:Key="AiBar.InputBg" Color="#FFFFFF"/>
+
+    <!-- File view tree + action strip: part of the grey frame around the white-ish list. -->
+    <SolidColorBrush x:Key="FileList.PanelBg" Color="#E6ECF3"/>
+
+    <!-- User chat bubble: soft accent tint so near-black text (#172230) stays readable (~15:1). -->
+    <SolidColorBrush x:Key="UserBubbleBrush" Color="#DBEAFE"/>
+
+    <!-- Danger hover: 15% red is nearly invisible on white — strengthen so the Delete button
+         clearly reddens on hover. -->
+    <SolidColorBrush x:Key="DangerSubtleBrush" Color="#55DC2626"/>
+
+    <!-- Locate lasso: the dark themes' bright red thins out over a light surface — deepen it so the loop still shouts. -->
+    <SolidColorBrush x:Key="Locate.Stroke" Color="#D9001B"/>
+
+    <!-- AI status dot: deepen the indicator hues so they read on the light grey/white AI bar
+         (the bright dark-theme versions wash out). Still mutually distinct. -->
+    <SolidColorBrush x:Key="AiStatus.Ready"   Color="#16A34A"/>  <!-- green  -->
+    <SolidColorBrush x:Key="AiStatus.Busy"    Color="#EA580C"/>  <!-- orange -->
+    <SolidColorBrush x:Key="AiStatus.Handler" Color="#4F46E5"/>  <!-- indigo -->
+    <LinearGradientBrush x:Key="AiStatus.ListenBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+        <!-- violet → fuchsia: deep enough to read on the light bar, distinct from green/orange -->
+        <GradientStop Color="#7C3AED" Offset="0"/>
+        <GradientStop Color="#DB2777" Offset="1"/>
+    </LinearGradientBrush>
+
+    <!-- The "White" post-it blends into this theme's light canvas — give it a soft blue-grey paper so
+         it stays visible while the fixed dark ink remains readable (~9:1). Other note colours keep the
+         contributed pastel defaults. -->
+    <LinearGradientBrush x:Key="PostIt.White.Fill" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Color="#DCE3EF" Offset="0"/>
+        <GradientStop Color="#C6D0E0" Offset="1"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="PostIt.White.Header" Color="#ADBAD0"/>
+
+    <!-- Syntax palette — dark inks for the light editor canvas (VS Light family). -->
+    <SolidColorBrush x:Key="TextSwatch.Comment"   Color="#008000"/>
+    <SolidColorBrush x:Key="TextSwatch.Keyword"   Color="#0000FF"/>
+    <SolidColorBrush x:Key="TextSwatch.String"    Color="#A31515"/>
+    <SolidColorBrush x:Key="TextSwatch.Number"    Color="#098658"/>
+    <SolidColorBrush x:Key="TextSwatch.Type"      Color="#267F99"/>
+    <SolidColorBrush x:Key="TextSwatch.Constant"  Color="#0070C1"/>
+    <SolidColorBrush x:Key="TextSwatch.Function"  Color="#795E26"/>
+    <SolidColorBrush x:Key="TextSwatch.Operator"  Color="#383838"/>
+    <SolidColorBrush x:Key="TextSwatch.Whitespace" Color="#8054637A"/>
+    <SolidColorBrush x:Key="TextSwatch.CurrentLine" Color="#10000000"/>
+    <SolidColorBrush x:Key="TextSwatch.Inserted" Color="#22863A"/>
+    <SolidColorBrush x:Key="TextSwatch.Deleted"  Color="#B31D28"/>
+    <SolidColorBrush x:Key="TextSwatch.Parameter" Color="#001080"/>
+    <SolidColorBrush x:Key="TextSwatch.Tag"       Color="#800000"/>
+    <SolidColorBrush x:Key="TextSwatch.Attribute" Color="#E50000"/>
+
+</ResourceDictionary>

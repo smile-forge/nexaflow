@@ -19,6 +19,7 @@ using Nexaflow.IO.Common.Locations;
 using Nexaflow.Interaction;
 using Nexaflow.Features.Common.Jobs;
 using TaskStatus = Nexaflow.Session.Models.TaskStatus;
+using Microsoft.Extensions.Logging;
 
 namespace Nexaflow.Session.Services;
 
@@ -64,6 +65,9 @@ public sealed class ShellServices : IShellServices, IDisposable
     /// <summary>The session's configuration, which a feature's global config is saved through.</summary>
     private readonly ConfigManager _config;
 
+    /// <summary>Where the shell puts on record what it chose not to do, such as a startup tab no feature here can open.</summary>
+    private readonly ILogger<ShellServices> _log;
+
     internal ShellServices(WorkspaceRuntime workspace, RuntimeSessionServices session)
     {
         _workspace    = workspace;
@@ -78,6 +82,7 @@ public sealed class ShellServices : IShellServices, IDisposable
         _features     = session.Features;
         _savedWorkspaces = session.SavedWorkspaces;
         _config       = session.Config;
+        _log          = session.Logs.CreateLogger<ShellServices>();
         Clipboard     = session.Clipboard;
         _folders.Busy.Changed += OnBusyFoldersChanged;
     }
@@ -417,13 +422,34 @@ public sealed class ShellServices : IShellServices, IDisposable
 
     /// <summary>
     /// The tabs a window opening on this workspace shows: the session the workspace left, at once, when the window is resuming it
-    /// from dormancy; its startup tabs otherwise (<see cref="OpenDefaultTabs"/>).
+    /// from dormancy; its startup tabs otherwise (<see cref="OpenDefaultTabs"/>). Either way only the pages a feature here opens:
+    /// a saved tab whose feature this build does not carry is left closed rather than opened as a missing-feature placeholder, so
+    /// a shell carrying fewer features starts on the tabs it can show.
     /// </summary>
     public void OpenWorkspaceTabs()
     {
-        if (_workspace.TakeResumedSession() is { Count: > 0 } session) OpenLayout(session);
-        else OpenDefaultTabs(_workspace.Workspace.DefaultTabs);
+        if (_workspace.TakeResumedSession() is { Count: > 0 } session) OpenLayout(OnlyRegistered(session, _features.IsRegistered, LogUnopened));
+        else OpenDefaultTabs(OnlyRegistered(_workspace.Workspace.DefaultTabs, _features.IsRegistered, LogUnopened));
     }
+
+    /// <summary>
+    /// <paramref name="tabs"/> without those whose page kind <paramref name="isRegistered"/> does not know, in their order, each one
+    /// left out handed to <paramref name="unopened"/>. Separated from the opening so it can be asserted without a feature registry.
+    /// </summary>
+    internal static IReadOnlyList<DefaultTabDescriptor> OnlyRegistered(
+        IReadOnlyList<DefaultTabDescriptor> tabs, Func<string, bool> isRegistered, Action<DefaultTabDescriptor> unopened)
+    {
+        var kept = new List<DefaultTabDescriptor>(tabs.Count);
+        foreach (var tab in tabs)
+        {
+            if (isRegistered(tab.PageKind)) kept.Add(tab);
+            else unopened(tab);
+        }
+        return kept;
+    }
+
+    private void LogUnopened(DefaultTabDescriptor tab)
+        => _log.LogInformation("The startup tab '{PageKind}' was not opened: no feature in this build opens it", tab.PageKind);
 
     private void OnDefaultTabsTick()
     {

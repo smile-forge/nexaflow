@@ -1,0 +1,23 @@
+<vcc:AnimatedScene xmlns="https://github.com/avaloniaui"
+                   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                   xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+                   x:Class="Nexaflow.Shell.Themes.Scenes.SandstoneWall"
+                   IsHitTestVisible="False">
+    <vcc:AnimatedScene.Styles>
+        <!-- The scene's sprites move about their own top-left, as they are authored. -->
+        <Style Selector="Canvas#Layer Control">
+            <Setter Property="RenderTransformOrigin" Value="0,0"/>
+        </Style>
+    </vcc:AnimatedScene.Styles>
+    <Panel ClipToBounds="True">
+        <Panel.Background>
+            <!-- Warm sandstone, a touch more sunlit toward the top. The masonry and travelling light are drawn over this. -->
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                <GradientStop Color="#CBB084" Offset="0"/>
+                <GradientStop Color="#BDA176" Offset="0.5"/>
+                <GradientStop Color="#AC8F64" Offset="1"/>
+            </LinearGradientBrush>
+        </Panel.Background>
+        <Canvas x:Name="Layer"/>
+    </Panel>
+</vcc:AnimatedScene>

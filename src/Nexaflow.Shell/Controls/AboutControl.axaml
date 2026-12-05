@@ -1,0 +1,136 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:md="using:Nexaflow.Visuals.Avalonia.Text.Surface"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:ctrl="using:Nexaflow.Shell.Controls"
+             xmlns:vm="using:Nexaflow.Shell.ViewModels"
+             x:Class="Nexaflow.Shell.Controls.AboutControl"
+             x:DataType="vm:AboutViewModel">
+
+    <UserControl.Styles>
+        <!-- A heading that opens and closes what follows it: a chevron that turns as it opens. -->
+        <Style Selector="ToggleButton.disclosure">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                        <TextBlock Name="Chevron" Text="▸" FontSize="11" Margin="0,0,6,0" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextMutedBrush}"/>
+                        <ContentPresenter Content="{TemplateBinding Content}"/>
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ToggleButton.disclosure:checked /template/ TextBlock#Chevron">
+            <Setter Property="Text" Value="▾"/>
+        </Style>
+        <Style Selector="TextBlock.sectionTitle">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <!-- The page never scrolls: the product above, the danger zone always below, and between them the two sections, which share
+         the room left when open and each scroll within themselves where their content wants more. -->
+    <DockPanel Margin="20,16">
+
+        <!-- Product, version, where this build stands against its newest release, and the source. -->
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Nexaflow" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"/>
+            <TextBlock x:Name="VersionText" Margin="0,2,0,0" FontSize="12" Classes="muted"/>
+
+            <!-- The update state is the app's own (AboutViewModel.Updates), so an update the startup check offered is still offered
+                 here after its toast is dismissed. Update replaces Check for updates while a release is offered. -->
+            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                <TextBlock x:Name="UpdateStatusText" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                <Button x:Name="CheckUpdatesButton" AutomationProperties.AutomationId="About_CheckForUpdates" Classes="secondaryAction"
+                        Content="{loc:Str Shell.About.Updates.Check}" Margin="10,0,0,0" Padding="12,4" Click="OnCheckUpdatesClick"/>
+                <Button x:Name="InstallUpdateButton" AutomationProperties.AutomationId="About_InstallUpdate" Classes="primaryAction"
+                        Content="{loc:Str Shell.About.Updates.Install}" Margin="10,0,0,0" Padding="12,4" IsVisible="False"
+                        Click="OnInstallUpdateClick"/>
+            </StackPanel>
+            <TextBlock Margin="0,8,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"
+                       Text="{loc:Str Shell.About.Tagline}"/>
+            <HyperlinkButton Margin="0,8,0,0" Padding="0" FontSize="12" Foreground="{DynamicResource AccentBrush}"
+                             NavigateUri="https://github.com/smile-forge/nexaflow" Content="github.com/smile-forge/nexaflow"/>
+        </StackPanel>
+
+        <!-- Danger zone: wipe all app data and restart, once confirmed. -->
+        <Border DockPanel.Dock="Bottom" Margin="0,16,0,0" Padding="14" BorderBrush="{DynamicResource DangerBrush}" BorderThickness="1"
+                CornerRadius="6" Background="{DynamicResource DangerSubtleBrush}">
+            <StackPanel>
+                <TextBlock Text="{loc:Str Shell.About.Reset.Title}" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource DangerBrush}"/>
+                <TextBlock Margin="0,4,0,10" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"
+                           Text="{loc:Str Shell.About.Reset.Detail}"/>
+                <Button Classes="primaryAction danger" Content="{loc:Str Shell.About.Reset.Button}" HorizontalAlignment="Left"
+                        Padding="14,6" Click="OnResetClick" AutomationProperties.AutomationId="About_ResetConfig"/>
+            </StackPanel>
+        </Border>
+
+        <ctrl:SharingStack>
+            <!-- The system components. Opened at once when something required is missing, so the one case a user comes here to
+                 diagnose is not hidden. -->
+            <StackPanel Orientation="Horizontal" Margin="0,18,0,6" HorizontalAlignment="Left">
+                <ToggleButton x:Name="ComponentsToggle" Classes="disclosure" AutomationProperties.AutomationId="About_ComponentsToggle">
+                    <TextBlock Classes="sectionTitle" Text="{loc:Str Shell.About.Components}"/>
+                </ToggleButton>
+                <TextBlock x:Name="ComponentsSummary" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center" Classes="muted"/>
+            </StackPanel>
+
+            <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6"
+                    ctrl:SharingStack.SharesHeight="True" IsVisible="{Binding #ComponentsToggle.IsChecked}">
+                <ScrollViewer Padding="12,10" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <TextBlock Margin="0,0,0,8" FontSize="11" TextWrapping="Wrap" Classes="muted" Text="{loc:Str Shell.About.ComponentsIntro}"/>
+
+                        <ItemsControl x:Name="ComponentsList" AutomationProperties.AutomationId="About_ComponentsList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ComponentRow">
+                                    <Grid Margin="0,0,0,10" ColumnDefinitions="Auto,*">
+                                        <!-- The status pip: its glyph and brush are the row's, from the theme. -->
+                                        <TextBlock Text="{Binding Glyph}" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Top" Foreground="{Binding Brush}"/>
+                                        <StackPanel Grid.Column="1">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding DisplayName}" FontSize="12" FontWeight="Bold" TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource TextBrush}"/>
+                                                <TextBlock Text="{Binding StatusLabel}" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                           Foreground="{Binding Brush}"/>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Description}" FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap" Classes="muted"/>
+                                            <TextBlock Text="{Binding Provenance}" FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap" Classes="muted"/>
+                                            <HyperlinkButton Margin="0,3,0,0" Padding="0" FontSize="11" Foreground="{DynamicResource AccentBrush}"
+                                                             IsVisible="{Binding HasInstallLink}" NavigateUri="{Binding InstallUri}"
+                                                             Content="{Binding InstallLinkText}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock x:Name="ComponentsEmptyText" FontSize="11" TextWrapping="Wrap" IsVisible="False" Classes="muted"/>
+
+                        <Button x:Name="RecheckButton" AutomationProperties.AutomationId="About_Recheck" Classes="secondaryAction"
+                                Content="{loc:Str Shell.About.Recheck}" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="12,4"
+                                Click="OnRecheckClick"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
+            <!-- The bundled third-party notices, closed until asked for. -->
+            <ToggleButton x:Name="NoticesToggle" Classes="disclosure" AutomationProperties.AutomationId="About_NoticesToggle"
+                          Margin="0,18,0,6" HorizontalAlignment="Left">
+                <TextBlock Classes="sectionTitle" Text="{loc:Str Shell.About.Notices}"/>
+            </ToggleButton>
+            <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6"
+                    ctrl:SharingStack.SharesHeight="True" IsVisible="{Binding #NoticesToggle.IsChecked}">
+                <ScrollViewer Padding="12,8" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <md:NexaTextSurface x:Name="NoticesView"/>
+                </ScrollViewer>
+            </Border>
+        </ctrl:SharingStack>
+    </DockPanel>
+</UserControl>

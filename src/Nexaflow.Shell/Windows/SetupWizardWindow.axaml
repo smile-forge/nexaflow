@@ -1,0 +1,174 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctrl="using:Nexaflow.Shell.Controls"
+        xmlns:vm="using:Nexaflow.Shell.ViewModels"
+        xmlns:cvn="using:Nexaflow.Shell.Converters"
+        xmlns:md="using:Nexaflow.Visuals.Avalonia.Text.Surface"
+        xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+        x:Class="Nexaflow.Shell.Windows.SetupWizardWindow"
+        x:DataType="vm:SetupWizardViewModel"
+        Title="{loc:Str Shell.Wizard.WindowTitle}"
+        Width="780" Height="620" CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        ExtendClientAreaToDecorationsHint="True"
+        WindowDecorations="BorderOnly"
+        Background="{DynamicResource SurfaceBrush}">
+
+    <Window.DataTemplates>
+        <!-- A config step: the shared editor. -->
+        <DataTemplate DataType="vm:ConfigEditViewModel">
+            <ctrl:ConfigEditorView/>
+        </DataTemplate>
+
+        <!-- What's New. -->
+        <DataTemplate DataType="vm:WizardMarkdownContent">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <md:NexaTextSurface Document="{Binding Markdown, Converter={x:Static md:AsEditedDocument.Instance}}"/>
+            </ScrollViewer>
+        </DataTemplate>
+
+        <!-- The provider. -->
+        <DataTemplate DataType="vm:WizardProviderPickContent">
+            <StackPanel>
+                <TextBlock Text="{loc:Str Shell.Wizard.Provider.Intro}" Classes="muted" FontSize="12" Margin="0,0,0,10" TextWrapping="Wrap"/>
+                <ListBox Classes="plain" ItemsSource="{Binding Providers}" SelectedItem="{Binding SelectedProvider}"
+                         AutomationProperties.AutomationId="WizardProviderList" BorderThickness="0">
+                    <ListBox.Styles>
+                        <Style Selector="ListBoxItem">
+                            <Setter Property="Padding" Value="12,10"/>
+                            <Setter Property="FontSize" Value="13"/>
+                        </Style>
+                    </ListBox.Styles>
+                </ListBox>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- Who runs the AI: Nexaflow's own models, or a cloud provider. -->
+        <DataTemplate DataType="vm:WizardHarnessContent">
+            <StackPanel>
+                <TextBlock Text="{loc:Str Shell.Wizard.Harness.Intro}" Classes="muted" FontSize="12" Margin="0,0,0,14" TextWrapping="Wrap"/>
+                <RadioButton GroupName="Harness" IsChecked="{Binding IsOwned}" Margin="0,0,0,12"
+                             AutomationProperties.AutomationId="WizardHarness_Owned">
+                    <StackPanel>
+                        <TextBlock Text="{loc:Str Shell.Wizard.Harness.Owned}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                        <TextBlock Text="{Binding OwnedText}" FontSize="12" Classes="muted" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton GroupName="Harness" IsChecked="{Binding IsBridged}" Margin="0,0,0,16"
+                             AutomationProperties.AutomationId="WizardHarness_Bridged">
+                    <StackPanel>
+                        <TextBlock Text="{loc:Str Shell.Wizard.Harness.Bridged}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                        <TextBlock Text="{loc:Str Shell.Wizard.Harness.BridgedDetail}" FontSize="12" Classes="muted" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </RadioButton>
+                <TextBlock Text="{Binding HardwareText}" FontSize="12" Classes="muted" TextWrapping="Wrap"/>
+                <TextBlock Text="{loc:Str Shell.Wizard.Harness.DownloadsNext}" FontSize="12" Classes="muted" TextWrapping="Wrap" Margin="0,4,0,0"
+                           IsVisible="{Binding IsOwned}"/>
+                <TextBlock Text="{loc:Str Shell.Wizard.Harness.BothLater}" FontSize="12" Classes="muted" TextWrapping="Wrap" Margin="0,12,0,0"/>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- The models this machine still needs, the room they take: downloaded now, or later. -->
+        <DataTemplate DataType="vm:WizardModelDownloadContent">
+            <StackPanel>
+                <TextBlock Text="{loc:Str Shell.Wizard.Downloads.Intro}" Classes="muted" FontSize="12" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:WizardModelDownloadRow">
+                            <Grid Margin="0,0,0,10" ColumnDefinitions="*,90,220">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
+                                    <TextBlock Text="{Binding Job}" FontSize="11" Classes="muted"/>
+                                </StackPanel>
+                                <TextBlock Grid.Column="1" Text="{Binding Size}" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextBrush}"/>
+                                <StackPanel Grid.Column="2" Margin="16,0,0,0" VerticalAlignment="Center">
+                                    <ProgressBar Height="4" MinHeight="4" Maximum="100" Value="{Binding Download?.Percent, TargetNullValue=0}"
+                                                 IsVisible="{Binding Download?.IsRunning, TargetNullValue=False}"/>
+                                    <TextBlock Text="{Binding Progress}" FontSize="11" Classes="muted" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding Total}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,4"/>
+                <TextBlock Text="{Binding Room}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,14" Classes="muted"/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="{loc:Str Shell.Wizard.Downloads.Now}" Height="32" Padding="16,0" FontSize="12" Classes="topBarAction"
+                            AutomationProperties.AutomationId="WizardDownloads_Now" IsVisible="{Binding Fits}"
+                            Command="{Binding DownloadNowCommand}"/>
+                    <Button Content="{loc:Str Shell.Wizard.Downloads.Later}" Height="32" Padding="16,0" FontSize="12" Classes="topBarAction"
+                            AutomationProperties.AutomationId="WizardDownloads_Later" Command="{Binding LaterCommand}"/>
+                </StackPanel>
+                <TextBlock Text="{Binding Outcome}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0" Foreground="{DynamicResource TextBrush}"/>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- The provider's other kinds of model: one chosen for each, or none. -->
+        <DataTemplate DataType="vm:WizardModelKindsContent">
+            <StackPanel>
+                <TextBlock Text="{loc:Str Shell.Wizard.Kinds.Intro}" Classes="muted" FontSize="12" Margin="0,0,0,10" TextWrapping="Wrap"/>
+                <TextBlock Text="{loc:Str Shell.Wizard.LoadingModels}" Classes="muted" FontSize="13" Margin="0,0,0,8" IsVisible="{Binding IsLoading}"/>
+                <ItemsControl ItemsSource="{Binding Kinds}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:WizardModelKindChoice">
+                            <Grid Margin="0,0,0,10" ColumnDefinitions="200,*">
+                                <TextBlock Text="{Binding Label}" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
+                                <!-- The none entry is an invariant value beside the model names; only what it shows is translated. -->
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding Models}" SelectedItem="{Binding SelectedModel}"
+                                          AutomationProperties.AutomationId="{Binding AutomationId}" AutomationProperties.Name="{Binding Label}"
+                                          DisplayMemberBinding="{Binding Converter={x:Static cvn:WizardConverters.ModelName}, x:DataType=x:String}"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- The model. Shown loading only while fetching; the list is empty until it arrives, so the two never overlap. -->
+        <DataTemplate DataType="vm:WizardModelPickContent">
+            <StackPanel>
+                <TextBlock Text="{loc:Str Shell.Wizard.Model.Intro}" Classes="muted" FontSize="12" Margin="0,0,0,10" TextWrapping="Wrap"/>
+                <TextBlock Text="{loc:Str Shell.Wizard.LoadingModels}" Classes="muted" FontSize="13" Margin="0,0,0,8" IsVisible="{Binding IsLoading}"/>
+                <ListBox Classes="plain" ItemsSource="{Binding Models}" SelectedItem="{Binding SelectedModel}"
+                         AutomationProperties.AutomationId="WizardModelList" BorderThickness="0" MaxHeight="360">
+                    <ListBox.Styles>
+                        <Style Selector="ListBoxItem">
+                            <Setter Property="Padding" Value="12,8"/>
+                            <Setter Property="FontSize" Value="13"/>
+                        </Style>
+                    </ListBox.Styles>
+                </ListBox>
+            </StackPanel>
+        </DataTemplate>
+    </Window.DataTemplates>
+
+    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+        <Grid RowDefinitions="Auto,*,Auto">
+            <!-- The header doubles as the title bar: the window is dragged by it. -->
+            <Border Background="{DynamicResource Surface2Brush}" Padding="24,18" WindowDecorationProperties.ElementRole="TitleBar">
+                <StackPanel>
+                    <TextBlock Text="{Binding CurrentStep?.Title}" FontSize="18" FontWeight="Bold"
+                               Foreground="{DynamicResource TextBrush}"/>
+                    <TextBlock Text="{Binding StepIndicator}" FontSize="12" Classes="muted" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <ContentControl Grid.Row="1" Margin="24,18" Content="{Binding CurrentStep?.Content}"/>
+
+            <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="20,14">
+                <Grid>
+                    <Button Content="{loc:Str Shell.Wizard.Back}" HorizontalAlignment="Left" Width="90" Height="34" FontSize="12"
+                            Classes="topBarAction" AutomationProperties.AutomationId="WizardBackButton"
+                            IsVisible="{Binding ShowBack}" Command="{Binding BackCommand}"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                        <Button Content="{loc:Str Shell.Wizard.Skip}" Width="90" Height="34" FontSize="12" Classes="topBarAction"
+                                AutomationProperties.AutomationId="WizardSkipButton" Command="{Binding SkipCommand}"/>
+                        <Button Content="{Binding NextButtonText}" Width="110" Height="34" FontSize="12" Classes="dialog primary"
+                                AutomationProperties.AutomationId="WizardNextButton" Command="{Binding NextCommand}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

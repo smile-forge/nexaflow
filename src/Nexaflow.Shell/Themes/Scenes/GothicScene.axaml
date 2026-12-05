@@ -1,0 +1,26 @@
+<vcc:AnimatedScene xmlns="https://github.com/avaloniaui"
+                   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                   xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+                   x:Class="Nexaflow.Shell.Themes.Scenes.GothicScene"
+                   IsHitTestVisible="False">
+    <vcc:AnimatedScene.Styles>
+        <!-- The scene's sprites move about their own top-left, as they are authored. -->
+        <Style Selector="Canvas#Layer Control">
+            <Setter Property="RenderTransformOrigin" Value="0,0"/>
+        </Style>
+    </vcc:AnimatedScene.Styles>
+    <Panel ClipToBounds="True">
+        <Panel.Background>
+            <!-- Midnight sky: near-black at the crown, a bruised purple bloom through the middle where the moon hangs, sinking back to
+                 black at the foot where the tower and fog sit. -->
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                <GradientStop Color="#070410" Offset="0"/>
+                <GradientStop Color="#0E0820" Offset="0.30"/>
+                <GradientStop Color="#170C2A" Offset="0.55"/>
+                <GradientStop Color="#1A0E2E" Offset="0.72"/>
+                <GradientStop Color="#0C0718" Offset="1"/>
+            </LinearGradientBrush>
+        </Panel.Background>
+        <Canvas x:Name="Layer"/>
+    </Panel>
+</vcc:AnimatedScene>

@@ -1,0 +1,87 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:i="using:Nexaflow.Shell.Controls"
+             x:Class="Nexaflow.Shell.Controls.IconPicker"
+             x:Name="Self" Focusable="False">
+    <UserControl.Styles>
+        <!-- A set chip (ChipItem), known by its set's id. -->
+        <Style Selector="ListBox.sets ListBoxItem">
+            <Setter Property="AutomationProperties.AutomationId" Value="{Binding AutomationId, x:DataType=i:IconFilterOption}"/>
+        </Style>
+        <!-- An icon's cell: outlined in the accent while it is the icon chosen. -->
+        <Style Selector="Button.iconCell">
+            <Setter Property="Width" Value="38"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Margin" Value="1"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="CornerRadius" Value="5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1.5"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            </Style>
+            <Style Selector="^.chosen">
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+            </Style>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid x:Name="Root" RowDefinitions="Auto,Auto,*,Auto" x:DataType="i:IconPickerViewModel">
+        <c:SearchBox x:Name="Search" Text="{Binding SearchText, Mode=TwoWay}"
+                     Placeholder="{loc:Str Shell.IconPicker.SearchPlaceholder}" AutomationPrefix="{Binding AutomationPrefix}"/>
+
+        <ListBox Grid.Row="1" Classes="sets" Margin="0,6" ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter}"
+                 ItemContainerTheme="{DynamicResource ChipItem}"
+                 Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="i:IconFilterOption">
+                    <TextBlock Text="{Binding Label}" Foreground="{Binding $parent[ListBoxItem].Foreground}"/>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <!-- Rows of icons, only those in view realised: the rows' panel virtualises inside a scroll viewer around the list —
+             a scroll viewer templated into the list itself measures every row. -->
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
+                      SizeChanged="OnIconGridSizeChanged">
+            <ItemsControl x:Name="IconGrid" ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="i:IconRow">
+                        <ItemsControl ItemsSource="{Binding Cells}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="i:IconCell">
+                                    <Button Classes="iconCell" Classes.chosen="{Binding IsSelected}"
+                                            Command="{Binding #Root.((i:IconPickerViewModel)DataContext).PickCommand}" CommandParameter="{Binding}"
+                                            ToolTip.Tip="{Binding Entry.Name}" AutomationProperties.AutomationId="{Binding AutomationId}"
+                                            AutomationProperties.Name="{Binding Entry.Name}">
+                                        <icons:IconGlyph Icon="{Binding Entry.Icon}" FontSize="20"/>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <TextBlock Grid.Row="3" Margin="0,4,0,0" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" Text="{Binding Summary}"/>
+    </Grid>
+</UserControl>

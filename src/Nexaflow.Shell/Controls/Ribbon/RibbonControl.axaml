@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ribbon="using:Nexaflow.Shell.Controls.Ribbon"
+             xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             x:Class="Nexaflow.Shell.Controls.Ribbon.RibbonControl"
+             x:Name="Root">
+    <Grid>
+        <!-- Bevel: the top 10 px in the panel's colour, the first 240 px of it in the workspace's. -->
+        <Border VerticalAlignment="Top" Height="10" Background="{DynamicResource Chrome.Panel}"/>
+        <Border VerticalAlignment="Top" HorizontalAlignment="Left" Width="240" Height="10"
+                Background="{Binding #Root.Workspace?.Color, Converter={x:Static cv:ColorStringToBrushConverter.Instance}}"/>
+
+        <ribbon:WorkspaceSelectorControl HorizontalAlignment="Left" Width="42"
+                                         CurrentWorkspace="{Binding #Root.Workspace}"
+                                         Workspaces="{Binding #Root.Workspaces}"
+                                         CanSwitch="{Binding #Root.CanSwitchWorkspace}"
+                                         SelectWorkspaceCommand="{Binding #Root.SelectWorkspaceCommand}"
+                                         ConfigureCommand="{Binding #Root.ConfigureWorkspaceCommand}"
+                                         NewWorkspaceCommand="{Binding #Root.NewWorkspaceCommand}"
+                                         UseTabsetAsDefaultCommand="{Binding #Root.UseTabsetAsDefaultCommand}"/>
+
+        <!-- The strip, right of the selector. -->
+        <ribbon:RibbonBar x:Name="RibbonBarControl" Margin="48,10,0,0" Owner="{Binding #Root}"/>
+    </Grid>
+</UserControl>

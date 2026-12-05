@@ -1,0 +1,27 @@
+<vcc:AnimatedScene xmlns="https://github.com/avaloniaui"
+                   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                   xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+                   x:Class="Nexaflow.Shell.Themes.Scenes.OceanReefScene"
+                   IsHitTestVisible="False">
+    <vcc:AnimatedScene.Styles>
+        <!-- The scene's sprites turn and scale about their own top-left, as they are authored. -->
+        <Style Selector="Canvas#Layer Control">
+            <Setter Property="RenderTransformOrigin" Value="0,0"/>
+        </Style>
+    </vcc:AnimatedScene.Styles>
+    <Panel ClipToBounds="True">
+        <Panel.Background>
+            <!-- Sunlit reef: deep teal at the surface fading to warm sand at the floor. -->
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                <GradientStop Color="#0A5A70" Offset="0"/>
+                <GradientStop Color="#0E7F95" Offset="0.12"/>
+                <GradientStop Color="#1AA3B4" Offset="0.30"/>
+                <GradientStop Color="#3CC2C8" Offset="0.50"/>
+                <GradientStop Color="#74D6CB" Offset="0.70"/>
+                <GradientStop Color="#AEDFC6" Offset="0.86"/>
+                <GradientStop Color="#D8D6B2" Offset="1"/>
+            </LinearGradientBrush>
+        </Panel.Background>
+        <Canvas x:Name="Layer"/>
+    </Panel>
+</vcc:AnimatedScene>
