@@ -1,0 +1,111 @@
+using Avalonia;
+using Nexaflow.Interaction;
+using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Prose;
+
+namespace Nexaflow.Visuals.Avalonia.Text.Surface;
+
+/// <summary>
+/// Writing on somebody's behalf: a block the host puts in, something dropped, and the symbol palette's keys.
+///
+/// <para>
+/// <strong>"The formula under the caret" is a question about the tree.</strong> Whether the caret is in a formula is whether a part written as
+/// maths holds it — asked of what was laid, which names every part it drew. So a palette key lands in the formula the reader is writing, and
+/// says so where there is none rather than typing <c>\frac{}{}</c> into a sentence.
+/// </para>
+/// </summary>
+public sealed partial class NexaTextSurface : IDropTarget
+{
+    /// <summary>Puts the caret at the end of what is written and takes the keyboard — for a note just made, to be written in.</summary>
+    public void BeginEdit()
+    {
+        Focus();
+        Editor.TakeCaret(Editor.State.Document.Length);
+    }
+
+    /// <summary>
+    /// Takes the keyboard and puts the caret in the first thing written — for focus arriving without a press, a host opening straight onto the
+    /// content. False where nothing is written. Where the caret goes is the engine's; this only asks.
+    /// </summary>
+    public bool FocusFirstBlock()
+    {
+        Focus();
+        return _engine.TakeFirstBlock();
+    }
+
+    /// <summary>
+    /// Writes <paramref name="change"/> as though the reader typed it here — more of their writing, joining the step it carries on from, the caret
+    /// after it. What another view of the same document hands over: the raw half of a page beside this one. The page stays where it is, since the
+    /// reader is looking at the half it was written in.
+    /// </summary>
+    public void Write(ContentChange change)
+    {
+        _writingGiven = true;
+        try
+        {
+            Editor.WriteAsGiven(change);
+        }
+        finally
+        {
+            _writingGiven = false;
+        }
+    }
+
+    /// <summary>Whether what another view wrote is being written here, so the caret it leaves is not brought onto the page.</summary>
+    private bool _writingGiven;
+
+    /// <summary><paramref name="text"/> written over <paramref name="length"/> characters from <paramref name="start"/>, as <see cref="Write"/> writes it.</summary>
+    public void Replace(int start, int length, string text) => Write(ContentChange.Write(start, length, text));
+
+    // ── Something dropped ───────────────────────────────────────────────────
+
+    private static readonly string[] WrittenKinds = [DragKinds.Text, DragKinds.Html, DragKinds.Markdown];
+
+    /// <inheritdoc/>
+    public IReadOnlyList<string> AcceptedKinds => WrittenKinds;
+
+    /// <summary>Words are written here. Files are not, whatever words come with them: those are the host's, which takes them as a target of its own around this one.</summary>
+    public DropOffer? OfferDrop(DropRequest request) => IsReadOnly || request.Payload.CarriesFiles() ? null : new DropOffer(DropEffect.Copy);
+
+    /// <inheritdoc/>
+    public Task AcceptDropAsync(DropRequest request)
+    {
+        DropContent(request.Payload, new Point(request.At.X, request.At.Y));
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// What was dragged in from somewhere else, written where it was let go — at the end, where that was past the last of what is written. The
+    /// host is asked first (<see cref="Dropping"/>) and either says what it comes to in words and in markdown or deals with it itself, marking it
+    /// handled having said neither. Words nobody claimed are written as a paste of them would be read; files nobody claimed are not.
+    /// </summary>
+    public void DropContent(IDragPayload data, Point pointInEditor)
+    {
+        if (IsReadOnly) return;
+
+        var asked = new ContentDroppingEventArgs(DroppingEvent, data, pointInEditor);
+        RaiseEvent(asked);
+
+        string? words, markdown;
+        if (asked.Handled)
+        {
+            (words, markdown) = (asked.Words, asked.Markdown);
+        }
+        else
+        {
+            if (data.CarriesFiles()) return;
+            (words, markdown) = (data.Text(), HtmlToMarkdown.Best(data.Read(DragKinds.Markdown) as string, data.Html(), data.Text()));
+        }
+
+        if (string.IsNullOrEmpty(words) && string.IsNullOrEmpty(markdown)) return;
+
+        _engine.Brought(words ?? string.Empty, markdown ?? string.Empty, InContent(pointInEditor));
+    }
+
+    /// <summary>
+    /// Lays the document again, because something it reads and nothing watches has moved on — the data its bindings read (<see cref="DataSource"/>)
+    /// — so it draws what that now says.
+    /// </summary>
+    public void Refresh() => _engine.Refresh();
+}

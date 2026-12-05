@@ -46,6 +46,9 @@ public static class AvaloniaSession
     /// <summary>Runs <paramref name="test"/> on the session's UI thread and hands back what it answered.</summary>
     public static T Run<T>(Func<T> test) => Session.Dispatch(test, CancellationToken.None).GetAwaiter().GetResult();
 
+    /// <summary>Runs <paramref name="test"/> on the session's UI thread, the dispatcher pumping while it awaits, and hands back what it answered.</summary>
+    public static T Run<T>(Func<Task<T>> test) => Session.Dispatch(test, CancellationToken.None).GetAwaiter().GetResult();
+
     /// <summary>Waits until the UI thread has run everything queued on it, down to its idlest work.</summary>
     public static void Settle() => Session.Dispatch(async () =>
     {

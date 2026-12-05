@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Windows UI Automation for an Avalonia window, answered by Nexaflow rather than by Avalonia's own bridge. A window opts in
+    once (AutomationBridge.Install); from then its WM_GETOBJECT is ours, and UI Automation reads the window through Avalonia's
+    public automation peers: every property, pattern and event Avalonia's bridge gives a control, and the Text pattern that
+    bridge has no way to give — which a peer supplies through this library's own contract (Text/).
+  -->
+  <PropertyGroup>
+    <!-- Windows only: UI Automation is Windows' own, reached through UIAutomationCore, comctl32, user32 and oleaut32. -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <!-- The providers are source-generated COM ([GeneratedComInterface] / [GeneratedComClass]), whose stubs, and the
+         SAFEARRAY and VARIANT marshalling beside them, are unsafe code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Source-generated marshalling only: a VARIANT (ComVariant) crosses into UIAutomationCore and through the providers as
+         the struct it is, which the runtime's own marshalling would refuse to pass. -->
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.DisableRuntimeMarshallingAttribute" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nexaflow.Tests.Visuals.Avalonia.Automation" />
+  </ItemGroup>
+
+</Project>
