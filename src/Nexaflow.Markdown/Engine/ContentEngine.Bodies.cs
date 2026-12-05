@@ -45,7 +45,7 @@ public sealed partial class ContentEngine
             if (!_parses.TryGetValue(language, out var parse)) _parses[language] = parse = language.Parser();
 
             var reads = ReadingWhole(parse);
-            whole = new ContentWindow(language, document, new ContentUnits(named ?? string.Empty).WithSyntax(language.Syntax?.Invoke(document)).ReadOn(reads, document, int.MaxValue), reads)
+            whole = new ContentWindow(language, document, new ContentUnits(named ?? string.Empty).WithSyntax(SyntaxFor(language, document)).ReadOn(reads, document, int.MaxValue), reads)
             {
                 Length = int.MaxValue,
                 Targets = _targets,

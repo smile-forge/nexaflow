@@ -5,7 +5,6 @@ using System.Windows.Media;
 using Nexaflow.Markdown.Pipeline;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Engine.Stages;
 using Nexaflow.Markdown.Layout;

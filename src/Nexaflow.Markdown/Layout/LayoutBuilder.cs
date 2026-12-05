@@ -16,6 +16,9 @@ public sealed class LayoutBuilder
     private readonly List<LayoutWords?> _words;
     private readonly Dictionary<int, LayoutActions> _acts = [];
     private readonly Dictionary<int, string> _tips = [];
+
+    /// <summary>The pieces that are each a page of their own, with their paper — made only once a builder lays one, since hardly any does.</summary>
+    private Dictionary<int, LayoutRect>? _pages;
     private readonly Dictionary<int, LayoutMount> _mounts = [];
     private readonly List<LayoutMark> _marks;
     private readonly List<(int[] Members, bool Vertical)> _runs = [];
@@ -145,6 +148,12 @@ public sealed class LayoutBuilder
     /// </summary>
     public void Tip(string says) => _tips[_open.Peek().At] = says;
 
+    /// <summary>
+    /// Says the open piece is a page of its own, standing on <paramref name="paper"/> in its own frame — a PDF's page — so that on paper it
+    /// is a sheet of its own, drawn whole, where content flowing onto paper is cut wherever a sheet fills.
+    /// </summary>
+    public void PageOn(LayoutRect paper) => (_pages ??= [])[_open.Peek().At] = paper;
+
     /// <summary>Says the open piece leads somewhere: one press on it follows it.</summary>
     public void Links(string href, string? tip = null) =>
         Acts(new LayoutActions { Click = new LayoutAsk(LayoutVerbs.Navigate, href, tip) });
@@ -185,6 +194,7 @@ public sealed class LayoutBuilder
             if (tree.ActsOf(piece) is { } acts) _acts[_pieces.Count - 1] = acts;
             if (tree.MountOf(piece) is { } mount) _mounts[_pieces.Count - 1] = mount;
             if (tree.TipOf(piece) is { } tip) _tips[_pieces.Count - 1] = tip;
+            if (tree.PaperOf(piece) is { } paper) (_pages ??= [])[_pieces.Count - 1] = paper;
         }
 
         for (var run = 0; run < tree.RunCount; run++)
@@ -326,6 +336,7 @@ public sealed class LayoutBuilder
         return new LayoutTree(_medium, [.. _pieces], [.. _marks], [.. _parts], [.. _kinds], [.. _paints], [.. _regions], [.. _words],
                                 _acts.Count == 0 ? null : new Dictionary<int, LayoutActions>(_acts),
                                 _tips.Count == 0 ? null : new Dictionary<int, string>(_tips),
+                                _pages is not { Count: > 0 } pages ? null : new Dictionary<int, LayoutRect>(pages),
                                 _mounts.Count == 0 ? null : new Dictionary<int, LayoutMount>(_mounts), across, acrossAt, down, downAt, runs);
     }
 
@@ -404,6 +415,7 @@ public sealed class LayoutBuilder
         _words.Clear();
         _acts.Clear();
         _tips.Clear();
+        _pages?.Clear();
         _mounts.Clear();
         _marks.Clear();
         _runs.Clear();

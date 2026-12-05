@@ -15,11 +15,11 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using Nexaflow.Features.Pdf.Document;
-using Nexaflow.Features.Pdf.Reading;
-using Nexaflow.Features.Pdf.Rendering;
+using Nexaflow.Features.Pdf.Editing;
+using Nexaflow.IO.Documents.Pdf.Resources;
+using Nexaflow.Markdown.Layout.Pdf;
+using Nexaflow.Markdown.Pdf;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Editing;
 using PDFiumCore;
 using Windows.Storage;
 using Windows.Storage.Streams;
@@ -28,6 +28,8 @@ using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Engine.Printing;
 
 namespace Nexaflow.Tests.Features.Pdf;
 
@@ -210,8 +212,9 @@ public class PdfCorpusFidelityTests
 
             // Rows measure one build's drawing at one resolution, so a run resumes only what that build at that resolution
             // began; what any other left is put aside.
-            var build = $"{typeof(PdfPageLayout).Assembly.ManifestModule.ModuleVersionId} {dpi.ToString(CultureInfo.InvariantCulture)} dpi"
-                        + (revisit ? " review" : "");
+            var build = string.Join('+', new[] { typeof(PdfPageFacts), typeof(PdfDocumentResources), typeof(WpfPainter), typeof(PdfDocumentSession) }
+                            .Select(static type => type.Assembly.ManifestModule.ModuleVersionId))
+                        + $" {dpi.ToString(CultureInfo.InvariantCulture)} dpi" + (revisit ? " review" : "");
             if (File.Exists(pages) && (revisit || !File.Exists(stamp) || File.ReadAllText(stamp).Trim() != build)) PutAside();
             File.WriteAllText(stamp, build);
 
@@ -264,24 +267,43 @@ public class PdfCorpusFidelityTests
 
             try
             {
-                using var open = new CancellationTokenSource(PageBudget);
-                using var scope = PdfDocumentScope.TryOpen(File.OpenRead(file), open.Token);
-                if (scope is null)
+                using var session = new PdfDocumentSession(file, VirtualFileSystem.Instance);
+                bool open;
+                using (var budget = new CancellationTokenSource(PageBudget))
+                {
+                    try
+                    {
+                        open = session.OpenAsync(budget.Token).GetAwaiter().GetResult();
+                    }
+                    catch (OperationCanceledException) when (budget.IsCancellationRequested)
+                    {
+                        rows.Add(Row(relative, 0, default, null, 0, 0, "timeout", null));
+                        return;
+                    }
+                }
+
+                if (!open)
                 {
                     rows.Add(Row(relative, 0, default, null, 0, 0, "unopenable", null));
                     return;
                 }
 
-                // The scope holds its token for as long as it is open, and closes the file when it fires: the budget is
-                // for opening only, so it is disarmed once the document is open. Each page has its own.
-                open.CancelAfter(Timeout.InfiniteTimeSpan);
-                var document = scope.Pages.ReadDocument(CancellationToken.None);
+                var pages = session.Pages;
+                // A document whose page tree names no page it holds is written down as that, not left out of the run.
+                if (pages.Count == 0)
+                {
+                    rows.Add(Row(relative, 0, default, null, 0, 0, "no pages", null));
+                    return;
+                }
                 for (var r = 0; r < References.Length; r++) opened[r] = References[r].Open(file);
 
+                // Laid for paper here, on this thread, as the engine lays a page for a picture of it — a print of its own, as one print lays on one thread.
+                var print = new ContentPrint(relative, pages.Document, WpfStyles.Light, new ContentInputs(PdfResources: session.Resources), PdfParser.Language);
+
                 var chosen = Revisiting?[relative];
-                for (var index = 0; index < document.Pages.Count; index++)
-                    if (chosen is null || chosen.Contains(document.Pages[index].Number))
-                        rows.Add(Page(relative, scope, document.Pages[index], index, opened, trees));
+                for (var index = 0; index < pages.Count; index++)
+                    if (chosen is null || chosen.Contains(index + 1))
+                        rows.Add(Page(relative, print, pages, index, opened, trees));
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
@@ -295,19 +317,23 @@ public class PdfCorpusFidelityTests
             }
         }
 
-        private string Page(string relative, PdfDocumentScope scope, PdfPageSlot slot, int index, ReferenceDocument?[] opened,
-            StringBuilder trees)
+        /// <summary>
+        /// Page <paramref name="index"/> drawn by the engine with every picture it draws, laid as the reader shows it and painted at the
+        /// sweep's resolution, then held against each reference.
+        /// </summary>
+        private string Page(string relative, ContentPrint print, PdfPageFacts pages, int index, ReferenceDocument?[] opened, StringBuilder trees)
         {
-            var number = slot.Number;
-            PdfPageNode page;
-            LayoutTree tree;
+            var number = index + 1;
+            PdfDrawnPage page;
+            Laid laid;
             BitmapSource? ours;
             var clock = Stopwatch.StartNew();
             try
             {
+                // The budget bounds the wait for the page's pictures: drawing the page itself is the engine's, and is not cut short.
                 using var budget = new CancellationTokenSource(PageBudget);
-                page = scope.Pages.ReadPage(number, budget.Token);
-                tree = PdfPageLayout.Lay(page, Brushes.White, budget.Token);
+                page = PdfSessions.DrawnOn(print.WorkedOver(index, WpfMedium.OnThisThread, budget.Token).Root);
+                laid = print.LaidPage(index, pages.Size(index).Width * PdfPageMeasure.DipsPerPoint, WpfMedium.OnThisThread, budget.Token);
             }
             catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
             {
@@ -319,23 +345,27 @@ public class PdfCorpusFidelityTests
                 return Row(relative, number, default, null, clock.ElapsedMilliseconds, 0, $"escaped: {Clean(ex.Message)}", null);
             }
 
-            trees.Append("## page ").Append(number).Append('\n').Append(PdfLayoutSnapshot.Of(tree));
+            trees.Append("## page ").Append(number).Append('\n').Append(PdfLayoutSnapshot.Of(laid.Tree));
 
-            var size = Pixels(page.Size);
-            var dips = new Rect(0, 0, page.Size.Width * PdfPageLayout.DipsPerPoint, page.Size.Height * PdfPageLayout.DipsPerPoint);
+            var points = pages.Size(index);
+            var size = Pixels(points);
+            var omissions = page.Drawing.Omissions;
             try
             {
-                ours = WpfPainter.Painted(tree.Root, dips, PixelsPerPoint(page.Size) / PdfPageLayout.DipsPerPoint,
-                    Brushes.Black, Brushes.White);
+                // The page's own sheet, as large as the page, painted as a picture of the page is.
+                var area = new LayoutSize(points.Width * PdfPageMeasure.DipsPerPoint, points.Height * PdfPageMeasure.DipsPerPoint);
+                using var sheets = print.Lay(area, WpfMedium.OnThisThread);
+                var sheet = sheets.SheetAsync(index, CancellationToken.None).AsTask().GetAwaiter().GetResult();
+                ours = WpfPainter.Painted(sheet, new Rect(0, 0, area.Width, area.Height), PixelsPerPoint(points) * points.Width / area.Width, Brushes.Black, Brushes.White);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 Escaped.Enqueue($"{relative} p{number} drawing: {ex.GetType().Name}: {ex.Message}");
-                return Row(relative, number, size, null, clock.ElapsedMilliseconds, page.Unsupported.Count, $"escaped: {Clean(ex.Message)}", null);
+                return Row(relative, number, size, null, clock.ElapsedMilliseconds, omissions.Count, $"escaped: {Clean(ex.Message)}", null);
             }
 
             var oursMs = clock.ElapsedMilliseconds;
-            if (ours is null) return Row(relative, number, size, null, oursMs, page.Unsupported.Count, "ours-drew-nothing", null);
+            if (ours is null) return Row(relative, number, size, null, oursMs, omissions.Count, "ours-drew-nothing", null);
 
             var pictures = new BitmapSource?[References.Length];
             var held = new Held[References.Length];
@@ -350,7 +380,7 @@ public class PdfCorpusFidelityTests
             }
 
             if (pictures.All(static p => p is null))
-                return Row(relative, number, size, null, oursMs, page.Unsupported.Count, "no reference: " + string.Join("; ", unmeasured), null, held: held);
+                return Row(relative, number, size, null, oursMs, omissions.Count, "no reference: " + string.Join("; ", unmeasured), null, held: held);
 
             double? between = null;
             for (var a = 0; a < pictures.Length; a++)
@@ -363,8 +393,8 @@ public class PdfCorpusFidelityTests
             // A revisited page is reviewed whatever it now measures: how far it came is the point.
             if (verdict != Verdict.Matches || Revisiting is not null) KeepForReview(relative, number, ours, pictures[nearer]!);
 
-            var status = page.Unsupported.Count == 0 ? "ok" : "ok " + string.Join(';', page.Unsupported.Select(static u => u.Kind).Distinct());
-            return Row(relative, number, size, held[nearer].Measures, oursMs, page.Unsupported.Count, status, verdict,
+            var status = omissions.Count == 0 ? "ok" : "ok " + string.Join(';', omissions.Select(static u => u.Kind).Distinct());
+            return Row(relative, number, size, held[nearer].Measures, oursMs, omissions.Count, status, verdict,
                 References[nearer].Key, between, held, string.Join("; ", unmeasured));
         }
 
@@ -373,7 +403,7 @@ public class PdfCorpusFidelityTests
         private sealed record Held(Measures? Measures, long Ms);
 
         /// <summary>The page's size in pixels at the sweep's resolution, its longest side held to <see cref="LongestSide"/>.</summary>
-        private (int Width, int Height) Pixels(Size points)
+        private (int Width, int Height) Pixels(LayoutSize points)
         {
             var scale = PixelsPerPoint(points);
             return (Math.Max(1, (int)Math.Round(points.Width * scale)), Math.Max(1, (int)Math.Round(points.Height * scale)));
@@ -384,7 +414,7 @@ public class PdfCorpusFidelityTests
         /// <see cref="LongestSide"/>. Ours is drawn at exactly this, never at a scale taken back from a rounded width, which
         /// on a tall page falls short of Windows' by a pixel for every few hundred.
         /// </summary>
-        private double PixelsPerPoint(Size points) =>
+        private double PixelsPerPoint(LayoutSize points) =>
             _dpi / 72 * Math.Min(1, LongestSide / (Math.Max(points.Width, points.Height) / 72 * _dpi));
 
         /// <summary>

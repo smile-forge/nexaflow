@@ -7,7 +7,6 @@ using System.Windows.Media;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Mermaid;

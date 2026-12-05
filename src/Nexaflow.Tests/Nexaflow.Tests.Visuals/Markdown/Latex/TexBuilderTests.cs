@@ -6,7 +6,6 @@ using System.Text;
 using System.Threading;
 using Nexaflow.Markdown.Latex;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Editing;
 
 using Nexaflow.Visuals.Text.Fonts;
 using Nexaflow.Markdown.Layout.Maths;

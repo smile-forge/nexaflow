@@ -131,6 +131,7 @@
   "Pdf.Edit.XfaFormat": "Impossible d'insérer « {0} » : son formulaire XFA met lui-même en page tout le document, ses pages ne peuvent donc pas être déplacées dans un autre.",
   "Pdf.Edit.NotAPictureFormat": "Impossible d'insérer « {0} » : ce n'est pas une image que Windows peut lire.",
   "Pdf.Edit.InUseFormat": "Impossible de modifier les pages : « {0} » est ouvert en écriture dans un autre programme.",
+  "Pdf.Edit.Superseded": "Les pages ont changé pendant que la modification était préparée : elle n'a pas été faite. Réessayez.",
 
   "Pdf.Scans.Notice": "{0} des {1} pages sont numérisées — leur texte ne peut être ni recherché ni copié.",
   "Pdf.Scans.Convert": "Convertir…",
@@ -167,7 +168,6 @@
   "Pdf.Find.Tip": "Rechercher dans le document — Entrée pour l'occurrence suivante, Maj+Entrée pour la précédente, Échap pour effacer",
   "Pdf.Find.PreviousTip": "Occurrence précédente",
   "Pdf.Find.NextTip": "Occurrence suivante",
-  "Pdf.Find.Searching": "Recherche…",
   "Pdf.Find.None": "Aucune occurrence",
   "Pdf.Find.ResultFormat": "{0} sur {1}",
   "Pdf.Fallback.Title": "Impossible d'afficher le document ici",

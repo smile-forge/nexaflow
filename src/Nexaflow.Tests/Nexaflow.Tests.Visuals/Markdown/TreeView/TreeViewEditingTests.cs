@@ -10,7 +10,6 @@ using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.TreeView;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;

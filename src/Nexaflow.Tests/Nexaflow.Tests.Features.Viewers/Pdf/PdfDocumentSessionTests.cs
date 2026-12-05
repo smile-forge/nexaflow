@@ -1,4 +1,3 @@
-using Nexaflow.IO.Common;
 using System.IO;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -9,13 +8,17 @@ using UglyToad.PdfPig;
 namespace Nexaflow.Tests.Features.Pdf;
 
 /// <summary>
-/// The document a tab edits: edits staged on an arrangement of its pages, undone and redone; the whole-document view
-/// following them through the working copy; the files they depend on held against writers; and a save writing them,
-/// after which the document is the file written. Every test works on its own copy of a sample.
+/// The document a tab edits: its text, each edit of it undone and redone; the whole-document view following it through the working
+/// copy; the file the text holds back from, held against writers; and a save writing it, after which the document is the file written.
+/// Every test works on its own copy of a sample whose pages say "first page", "second page" and "third page".
 /// </summary>
 [TestClass]
 public class PdfDocumentSessionTests
 {
+    private const string Sample = "outline.pdf";
+
+    private static readonly string[] AsSaved = ["first page", "second page", "third page"];
+
     [TestMethod]
     [TestCategory("Unit")]
     [CoversNode("pdf-page-edit-history")]
@@ -25,19 +28,19 @@ public class PdfDocumentSessionTests
         var dirty = new List<bool>();
         session.DirtyChanged += dirty.Add;
 
-        session.Move([2], 0);
-        session.Delete([1]);
-        Assert.AreEqual("3 2", Numbers(session));
+        await session.MoveAsync([2], 0);
+        await session.DeleteAsync([1]);
+        CollectionAssert.AreEqual(new[] { "third page", "second page" }, PdfSessions.Said(session));
         Assert.IsTrue(session.IsDirty);
 
         session.Undo();
         session.Undo();
-        Assert.AreEqual("1 2 3", Numbers(session));
+        CollectionAssert.AreEqual(AsSaved, PdfSessions.Said(session));
         Assert.IsFalse(session.IsDirty);
         Assert.IsTrue(session.CanRedo);
 
         session.Redo();
-        Assert.AreEqual("3 1 2", Numbers(session));
+        CollectionAssert.AreEqual(new[] { "third page", "first page", "second page" }, PdfSessions.Said(session));
         CollectionAssert.AreEqual(new[] { true, false, true }, dirty);
     }
 
@@ -48,7 +51,7 @@ public class PdfDocumentSessionTests
     {
         using var session = await Opened();
 
-        session.Delete([0]);
+        await session.DeleteAsync([0]);
         var texts = await session.Document.ReadAsync(scope => scope.Document.GetPages().Select(page => page.Text).ToList(), CancellationToken.None);
 
         CollectionAssert.AreEqual(new[] { "second page", "third page" }, texts);
@@ -63,10 +66,10 @@ public class PdfDocumentSessionTests
     [CoversNode("pdf-page-edits")]
     public async Task WhileEdited_TheFileIsHeldAgainstWriters_AndLetGoOnceSaved()
     {
-        var path = Copy();
-        using var session = await Opened(path);
+        var path = PdfSessions.Copy(Sample);
+        using var session = await PdfSessions.OpenedAsync(path);
 
-        session.Move([0], 3);
+        await session.MoveAsync([0], 3);
         Assert.ThrowsExactly<IOException>(() => new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite).Dispose());
 
         await session.SaveAsync(null, CancellationToken.None);
@@ -78,16 +81,17 @@ public class PdfDocumentSessionTests
     [CoversNode("pdf-save")]
     public async Task Saving_WritesTheEdits_AndTheDocumentIsThatFileFromThen()
     {
-        var path = Copy();
-        using var session = await Opened(path);
-        session.Move([2], 0);
-        var ids = session.Arrangement.Pages.Select(page => page.Id).ToList();
+        var path = PdfSessions.Copy(Sample);
+        using var session = await PdfSessions.OpenedAsync(path);
+        await session.MoveAsync([2], 0);
+        var pages = PageObjects(session);
 
         await session.SaveAsync(null, CancellationToken.None);
 
         Assert.IsFalse(session.IsDirty);
         Assert.IsFalse(session.CanUndo, "the history starts again from the file saved");
-        CollectionAssert.AreEqual(ids, session.Arrangement.Pages.Select(page => page.Id).ToList(), "every page keeps its id");
+        CollectionAssert.AreEqual(pages, PageObjects(session), "every page is the object it was, so what follows a page follows it across the save");
+        CollectionAssert.AreEqual(new[] { "third page", "first page", "second page" }, PdfSessions.Said(session));
         using var saved = PdfDocument.Open(path);
         Assert.AreEqual("third page", saved.GetPage(1).Text);
     }
@@ -97,17 +101,17 @@ public class PdfDocumentSessionTests
     [CoversNode("pdf-save")]
     public async Task SavingAs_LeavesTheFileAsItWas_AndMovesTheDocumentToTheNewOne()
     {
-        var path = Copy();
+        var path = PdfSessions.Copy(Sample);
         var target = Path.Combine(TestTemp.CreateSubdirectory().FullName, "edited.pdf");
-        using var session = await Opened(path);
+        using var session = await PdfSessions.OpenedAsync(path);
         string? moved = null;
         session.Moved += to => moved = to;
-        session.Delete([0]);
+        await session.DeleteAsync([0]);
 
         await session.SaveAsync(target, CancellationToken.None);
 
         Assert.AreEqual(target, moved);
-        Assert.AreEqual(target, session.Base.Path);
+        Assert.AreEqual(target, session.Path);
         using (var original = PdfDocument.Open(path)) Assert.AreEqual(3, original.NumberOfPages);
         using (var written = PdfDocument.Open(target)) Assert.AreEqual(2, written.NumberOfPages);
     }
@@ -123,9 +127,9 @@ public class PdfDocumentSessionTests
 
         await session.InsertImagesAsync(1, [picture], CancellationToken.None);
 
-        Assert.AreEqual(4, session.Arrangement.Count);
+        CollectionAssert.AreEqual(new[] { "first page", string.Empty, "second page", "third page" }, PdfSessions.Said(session));
         Assert.AreEqual(session.PageSize(0), session.PageSize(1));
-        Assert.AreNotEqual(session.Arrangement[0].Sheet.Pieces[0].Source, session.Arrangement[1].Sheet.Pieces[0].Source);
+        Assert.AreEqual(1, (await session.PicturesAsync(session.Pages, 1, CancellationToken.None)).Count, "the page draws the picture");
     }
 
     [TestMethod]
@@ -135,13 +139,14 @@ public class PdfDocumentSessionTests
     {
         using var session = await Opened();
 
-        await session.InsertPdfsAsync(3, [Copy("text.pdf")], CancellationToken.None);
-        Assert.AreEqual(4, session.Arrangement.Count);
+        await session.InsertPdfsAsync(3, [PdfSessions.Copy("text.pdf")], CancellationToken.None);
+        Assert.AreEqual(4, session.PageCount);
+        CollectionAssert.AreEqual(AsSaved, PdfSessions.Said(session).Take(3).ToArray(), "after the document's own pages");
 
         var refused = await Assert.ThrowsExactlyAsync<PdfEditRefusedException>(
-            () => session.InsertPdfsAsync(0, [Copy("corrupt.pdf")], CancellationToken.None));
+            () => session.InsertPdfsAsync(0, [PdfSessions.Copy("corrupt.pdf")], CancellationToken.None));
         Assert.AreEqual(PdfEditRefusal.Unreadable, refused.Reason);
-        Assert.AreEqual(4, session.Arrangement.Count, "a refused insert changes nothing");
+        Assert.AreEqual(4, session.PageCount, "a refused insert changes nothing");
     }
 
     [TestMethod]
@@ -165,40 +170,29 @@ public class PdfDocumentSessionTests
     [CoversNode("pdf-page-edits")]
     public async Task TheDraftsOfAnEdit_AreGoneOnceSavedOrClosed()
     {
-        var path = Copy();
-        var session = await Opened(path);
-        var picture = TestTemp.CreateFile(".png");
-        File.WriteAllBytes(picture, Png());
-        await session.InsertImagesAsync(0, [picture], CancellationToken.None);
-        var draft = session.Source(session.Arrangement[0].Sheet.Pieces[0].Source).Path;
-        Assert.IsTrue(File.Exists(draft));
+        var session = await PdfSessions.OpenedAsync(PdfSessions.Copy(Sample));
+        await session.DeleteAsync([0]);
+        await session.Document.ReadAsync(scope => scope.Document.NumberOfPages, CancellationToken.None);
+        var drafts = session.DraftsFolder;
+        Assert.IsNotNull(drafts, "the edits are read from a working copy in the drafts");
+        Assert.IsTrue(Directory.EnumerateFiles(drafts).Any());
 
         await session.SaveAsync(null, CancellationToken.None);
-        Assert.IsFalse(File.Exists(draft), "saved: the picture's page is in the file, its draft gone");
+        Assert.IsFalse(Directory.Exists(drafts), "saved: the edits are in the file, the drafts gone");
 
-        await session.InsertImagesAsync(0, [picture], CancellationToken.None);
-        draft = session.Source(session.Arrangement[0].Sheet.Pieces[0].Source).Path;
+        await session.DeleteAsync([0]);
+        await session.Document.ReadAsync(scope => scope.Document.NumberOfPages, CancellationToken.None);
+        drafts = session.DraftsFolder;
+        Assert.IsNotNull(drafts);
         session.Dispose();
-        Assert.IsFalse(File.Exists(draft), "closed: the draft goes with the tab");
+        Assert.IsFalse(Directory.Exists(drafts), "closed: the drafts go with the tab");
     }
 
-    private static async Task<PdfDocumentSession> Opened(string? path = null)
-    {
-        var session = new PdfDocumentSession(path ?? Copy(), VirtualFileSystem.Instance);
-        Assert.IsTrue(await session.OpenAsync(CancellationToken.None));
-        return session;
-    }
+    private static Task<PdfDocumentSession> Opened() => PdfSessions.OpenedAsync(PdfSessions.Copy(Sample));
 
-    private static string Copy(string sample = "outline.pdf")
-    {
-        var path = Path.Combine(TestTemp.CreateSubdirectory().FullName, sample);
-        File.Copy(TestSampleData.Path("pdf", sample), path);
-        return path;
-    }
-
-    /// <summary>Each page's source page numbers, a sheet's pieces joined by bars: "12|1 2|11".</summary>
-    private static string Numbers(PdfDocumentSession session) =>
-        string.Join(" ", session.Arrangement.Pages.Select(page => string.Join("|", page.Sheet.Pieces.Select(piece => piece.Number))));
+    /// <summary>The object each page is, in order.</summary>
+    private static List<long?> PageObjects(PdfDocumentSession session) =>
+        [.. Enumerable.Range(0, session.PageCount).Select(session.Pages.PageObject)];
 
     private static byte[] Png()
     {

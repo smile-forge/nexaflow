@@ -24,15 +24,15 @@
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
-    <!-- The image codecs PdfPig leaves unhandled, Nexaflow.Media's own decoders: JPEG for DCTDecode (by far the most
-         common), JBIG2 for JBIG2Decode (what document scanners emit) and JPEG 2000 for JPXDecode (archival scans),
-         through Reading/PdfDctFilter, PdfJbig2Filter and PdfJpxFilter. Without them TryGetPng declines those images
-         and "extract images" quietly skips most of a scanned document. -->
+    <!-- Which picture files this machine decodes (DecodablePictures): what the pages panel offers to insert as pages. -->
     <ProjectReference Include="..\..\Nexaflow.Media\Nexaflow.Media.csproj" />
+    <!-- A PDF read as the text of the pdf language and written back from it, and how a PDF is opened: the image filters PdfPig is
+         handed (PdfFilterProvider). -->
+    <ProjectReference Include="..\..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
 
-<!-- Pages are laid as the shared layout tree every document is drawn from and shown by its paged host; scanned
-     pages are converted to Markdown by the page reading the image viewer shares. -->
+<!-- The pages are the document's text, shown by the text surface every document is drawn on, and pictures of a page are painted
+     from what the engine lays; scanned pages are converted to Markdown by the page reading the image viewer shares. -->
 <ProjectReference Include="..\..\Nexaflow.Visuals.Text\Nexaflow.Visuals.Text.csproj" />  </ItemGroup>
 
   <ItemGroup>

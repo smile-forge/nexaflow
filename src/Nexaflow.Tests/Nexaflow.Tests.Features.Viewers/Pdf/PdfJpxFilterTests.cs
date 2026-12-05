@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Nexaflow.Features.Pdf.Reading;
+using Nexaflow.IO.Documents.Pdf;
 using Nexaflow.Tests.Fixtures;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Content;
@@ -55,7 +56,7 @@ public class PdfJpxFilterTests
     private static PdfDocument Open(string document) =>
         PdfDocument.Open(
             Path.Combine(TestSampleData.RepoRoot, "external", "PdfPig", "src", "UglyToad.PdfPig.Tests", "Integration", document),
-            new ParsingOptions { UseLenientParsing = true, SkipMissingFonts = true, FilterProvider = PdfFilterProvider.Instance });
+            new ParsingOptions { UseLenientParsing = true, SkipMissingFonts = true, FilterProvider = new PdfFilterProvider() });
 
     private static List<IPdfImage> JpxImages(PdfDocument document) =>
         document.GetPages().SelectMany(page => page.GetImages()).Where(IsJpx).ToList();

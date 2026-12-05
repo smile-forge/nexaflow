@@ -3,6 +3,7 @@ using Nexaflow.Media.Jbig2;
 using Nexaflow.Tests.Fixtures;
 using UglyToad.PdfPig.Filters;
 using static Nexaflow.Tests.Features.Pdf.DecodeTiming;
+using Nexaflow.IO.Documents.Pdf;
 
 namespace Nexaflow.Tests.Features.Pdf;
 

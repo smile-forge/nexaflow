@@ -4,7 +4,6 @@ using System.Windows;
 using System.Windows.Media;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Ast;
-using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
@@ -171,5 +170,22 @@ public class LayoutWordsTests
         Assert.AreEqual(0, words.IndexAt(new LayoutPoint(first.X, first.Y - 50)), "above every line is the first");
         Assert.IsTrue(words.IndexAt(new LayoutPoint(first.Right + 400, first.Y + (first.Height / 2))) < said.Length / 2,
                       "past the end of the first line is the end of that line");
+    });
+
+    [TestMethod]
+    public void ARunGivenOtherRoomAfterItWasPressed_IsPressedWhereItsLettersNowAre() => UiThread.Run(() =>
+    {
+        const string said = "one two three four five six";
+        var set = Set(said);
+        var words = new LayoutWords(set, default, Maps: true);
+        var last = words.Covers(said.Length - 1, said.Length);
+        Assert.AreEqual(said.Length - 1, words.IndexAt(new LayoutPoint(last.X + (last.Width * 0.25), last.Y + (last.Height / 2))), "set on one line");
+
+        set.Bound(set.Width / 2.5, LayoutAlign.Left);
+        var moved = words.Covers(said.Length - 1, said.Length);
+
+        Assert.IsTrue(moved.Y > last.Y, "broken into lines, its last letter is on another");
+        Assert.AreEqual(new LayoutPoint(moved.X, moved.Y), words.Caret(said.Length - 1).Location, "the caret before it stands where it now does");
+        Assert.AreEqual(said.Length - 1, words.IndexAt(new LayoutPoint(moved.X + (moved.Width * 0.25), moved.Y + (moved.Height / 2))));
     });
 }

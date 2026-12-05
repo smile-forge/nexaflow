@@ -1,11 +1,14 @@
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Pdf.Models;
-using Nexaflow.Features.Pdf.Rendering;
 using Nexaflow.Features.Pdf.ViewModels;
+using Nexaflow.IO.Documents;
+using Nexaflow.Markdown.Layout;
+using Nexaflow.Markdown.Layout.Pdf;
 using Nexaflow.Visuals.Common.Behaviors;
 using Nexaflow.Localization;
+using Nexaflow.Visuals.Common.Dropping;
 using Nexaflow.Visuals.Common.Viewing;
-using Nexaflow.Visuals.Text.Editing.Paged;
+using Nexaflow.Visuals.Text.Surface;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -21,8 +24,8 @@ using System.Windows.Media;
 namespace Nexaflow.Features.Pdf.Views;
 
 /// <summary>
-/// The PDF reader tab: the document's pages drawn natively by the paged host, with the reader's toolbar over them and
-/// Nexaflow's document panel beside them.
+/// The PDF reader tab: the document's pages, its text of the <c>pdf</c> language drawn by the text surface, with the reader's
+/// toolbar over them and Nexaflow's document panel beside them.
 /// </summary>
 [ViewFor(typeof(PdfViewModel))]
 public partial class PdfView : UserControl
@@ -38,13 +41,26 @@ public partial class PdfView : UserControl
         ViewModel   = viewModel;
         DataContext = viewModel;
 
+        // Copying the pages' text: placed on the clipboard as IO.Documents writes a copy.
+        NexaTextSurface.AddCopyingHandler(this, (_, e) => e.Placed = ContentClipboard.PlaceAsync(ClipboardRouter.ClipboardFor(this), e.Copy));
+
         ViewModel.NavigateToPage = (page, offsetFromTop) =>
-            Pages.GoToPage(page - 1, (offsetFromTop ?? 0) * PdfPageLayout.DipsPerPoint);
-        Pages.LinkActivated += (_, link) => ViewModel.FollowLink(link);
-        Pages.CopyRequested += (_, text) => ViewModel.CopyTextCommand.Execute(text);
-        Pages.PageLaid      += (_, _) => ShowFindHits(reveal: false);
-        DependencyPropertyDescriptor.FromProperty(PagedLayoutElement.CurrentPageProperty, typeof(PagedLayoutElement))
-            .AddValueChanged(Pages, (_, _) => ViewModel.CurrentPage = Pages.CurrentPage + 1);
+            ViewModel.PageStart(page - 1) is { } start && Pages.ShowOn(start, (offsetFromTop ?? 0) * PdfPageMeasure.DipsPerPoint);
+        ViewModel.FindInPages = FindInPages;
+        ViewModel.StepFound = by =>
+        {
+            Pages.Step(by);
+            return Pages.At;
+        };
+        ViewModel.StopFinding = Pages.Stop;
+
+        // What is printed is the document as the surface shows it, with what it is shown with.
+        ViewModel.Printable = () => Pages.Printable(ViewModel.FileName);
+
+        // A link to a place in the document the surface follows itself; one out of it is opened.
+        Pages.LinkNavigate += (_, link) => ViewModel.OpenLink(link.Url);
+        Pages.PlaceChanged += (_, _) => FollowPlace();
+        Pages.SizeChanged  += (_, _) => ViewModel.OpenPendingPage();
 
         // Collapsing the panel Border alone would leave its 300px column behind as a blank gutter, so the
         // grid columns have to collapse with it.
@@ -56,9 +72,7 @@ public partial class PdfView : UserControl
                     if (!_makingRoom) _closedForRoom = false;   // the reader opened or closed it: theirs from now on
                     ApplyPanelWidth();
                     break;
-                case nameof(PdfViewModel.FoundRanges): ShowFindHits(reveal: false); break;
-                case nameof(PdfViewModel.FindIndex):   ShowFindHits(reveal: true); break;
-                case nameof(PdfViewModel.Pages):       ViewModel.OpenPendingPage(); break;
+                case nameof(PdfViewModel.PageCount):   ViewModel.OpenPendingPage(); break;
                 case nameof(PdfViewModel.CurrentPage): RevealCurrentThumbnail(); break;
             }
         };
@@ -78,9 +92,14 @@ public partial class PdfView : UserControl
         if (_loaded) return;
         _loaded = true;
 
-        var paper = TryFindResource("Pdf.Paper") as Brush ?? Brushes.White;
-        await ViewModel.LoadAsync(paper.IsFrozen ? paper : (Brush)paper.GetCurrentValueAsFrozen());
+        await ViewModel.LoadAsync();
         Pages.Focus();
+    }
+
+    /// <summary>The page being read: the one the surface shows from, as it scrolls.</summary>
+    private void FollowPlace()
+    {
+        if (Pages.ShownFrom is var shown and >= 0 && ViewModel.PageIndexAt(shown) is { } index) ViewModel.CurrentPage = index + 1;
     }
 
     /// <summary>The panel width to restore: whatever the user last dragged the splitter to.</summary>
@@ -186,13 +205,23 @@ public partial class PdfView : UserControl
         Pages.Focus();
     }
 
-    private void ZoomOut_Click(object sender, RoutedEventArgs e) => Pages.Zoom /= ZoomStep;
+    private void ZoomOut_Click(object sender, RoutedEventArgs e) => Pages.Magnification /= ZoomStep;
 
-    private void ZoomIn_Click(object sender, RoutedEventArgs e) => Pages.Zoom *= ZoomStep;
+    private void ZoomIn_Click(object sender, RoutedEventArgs e) => Pages.Magnification *= ZoomStep;
 
-    private void FitWidth_Click(object sender, RoutedEventArgs e) => Pages.FitWidth();
+    /// <summary>The page being read made as wide as the view, its room either side included.</summary>
+    private void FitWidth_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.PageSizeAt(ViewModel.CurrentPage - 1) is { } page && Pages.ViewportWidth > 0)
+            Pages.Magnification = Pages.ViewportWidth / PdfPageMeasure.Wide(page);
+    }
 
-    private void FitPage_Click(object sender, RoutedEventArgs e) => Pages.FitPage();
+    /// <summary>The page being read made as large as the view shows whole.</summary>
+    private void FitPage_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.PageSizeAt(ViewModel.CurrentPage - 1) is { } page && Pages.ViewportWidth > 0 && Pages.ViewportHeight > 0)
+            Pages.Magnification = Math.Min(Pages.ViewportWidth / PdfPageMeasure.Wide(page), Pages.ViewportHeight / PdfPageMeasure.Tall(page));
+    }
 
     /// <summary>Enter finds the next hit, Shift+Enter the previous; Escape clears the search and returns to the pages.</summary>
     private void FindBox_KeyDown(object sender, KeyEventArgs e)
@@ -215,13 +244,25 @@ public partial class PdfView : UserControl
         }
     }
 
-    /// <summary>The search's hits washed over the pages; the one being looked at brought into view when it moved.</summary>
-    private void ShowFindHits(bool reveal)
+    /// <summary>
+    /// Looks for <paramref name="term"/> in the pages as they are drawn, and goes to the first place it is on or after the page being
+    /// read — how many places it is, and which of them is looked at.
+    /// </summary>
+    private (int Count, int At) FindInPages(string term)
     {
-        var hits = ViewModel.FoundRanges;
-        var index = ViewModel.FindIndex;
-        Pages.ShowHighlights(hits, index);
-        if (reveal && index >= 0 && index < hits.Count) _ = Pages.RevealAsync(hits[index]);
+        var count = Pages.Find(term);
+        if (count > 0 && ViewModel.PageStart(ViewModel.CurrentPage - 1) is { } from)
+        {
+            var found = Pages.Found;
+            for (var at = 0; at < found.Count; at++)
+            {
+                if (found[at].Start < from) continue;
+                Pages.Step(at - Pages.At);
+                break;
+            }
+        }
+
+        return (count, Pages.At);
     }
 
     /// <summary>
@@ -233,25 +274,37 @@ public partial class PdfView : UserControl
         var menu = Pages.ContextMenu;
         menu.Items.Clear();
 
-        if (Pages.PagePointAt(Mouse.GetPosition(Pages)) is not var (page, local)
-            || ViewModel.EditableImageAt(page, new Point(local.X / PdfPageLayout.DipsPerPoint, local.Y / PdfPageLayout.DipsPerPoint)) is not { } image)
+        // The page under the pointer, where it stands in the content and on the surface, and the pointer on it in points.
+        var pointer = Mouse.GetPosition(Pages);
+        if (Pages.PieceUnder(pointer, PdfPieceKinds.Page) is not var (part, page)
+            || ViewModel.PageIndexAt(part.Start) is not { } index
+            || Pages.FromContent(page) is not { Width: > 0 } shown)
         {
             e.Handled = true;
             return;
         }
 
-    menu.Items.Add(MenuItemFor(Str.Get("Pdf.Menu.EditImage"), "Pdf_Page_EditImage", ViewModel.EditImageCommand, image));
+        var contentPerPixel = page.Width / shown.Width;
+        var onPage = new LayoutPoint((pointer.X - shown.X) * contentPerPixel / PdfPageMeasure.DipsPerPoint,
+                                     (pointer.Y - shown.Y) * contentPerPixel / PdfPageMeasure.DipsPerPoint);
+        if (ViewModel.EditableImageAt(part, onPage) is not { } image)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        menu.Items.Add(MenuItemFor(Str.Get("Pdf.Menu.EditImage"), "Pdf_Page_EditImage", ViewModel.EditImageCommand, image));
 
         // The image the menu is for, framed while it is open.
-        var dips = new Rect(image.Bounds.X * PdfPageLayout.DipsPerPoint, image.Bounds.Y * PdfPageLayout.DipsPerPoint,
-                            image.Bounds.Width * PdfPageLayout.DipsPerPoint, image.Bounds.Height * PdfPageLayout.DipsPerPoint);
+        var framed = new LayoutRect(page.X + (image.Bounds.X * PdfPageMeasure.DipsPerPoint), page.Y + (image.Bounds.Y * PdfPageMeasure.DipsPerPoint),
+                                    image.Bounds.Width * PdfPageMeasure.DipsPerPoint, image.Bounds.Height * PdfPageMeasure.DipsPerPoint);
         if (_areaMarker is null && AdornerLayer.GetAdornerLayer(Pages) is { } layer)
         {
             _areaMarker = new PdfAreaMarker(Pages);
             layer.Add(_areaMarker);
         }
 
-        _areaMarker?.Show(Pages.ElementRectOf(page, dips));
+        _areaMarker?.Show(Pages.FromContent(framed));
     }
 
     /// <summary>The frame round what the pages' menu is for, made when it is first needed.</summary>

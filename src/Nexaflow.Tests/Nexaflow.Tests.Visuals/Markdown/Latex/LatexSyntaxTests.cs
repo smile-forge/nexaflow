@@ -1,6 +1,5 @@
 using System.Linq;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Markdown.Latex;
 using Nexaflow.Tests.Features.Fixtures;
 using Nexaflow.Markdown.Layout;

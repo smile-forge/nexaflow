@@ -7,7 +7,6 @@ using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Engine.Printing;
 using Nexaflow.Markdown.Layout;
@@ -16,6 +15,7 @@ using Nexaflow.Visuals.Text.Painting;
 using Nexaflow.Visuals.Text.Printing;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Pipeline;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Printing;
 
@@ -29,6 +29,31 @@ namespace Nexaflow.Tests.Visuals.Markdown.Printing;
 [CoversNode("markdown-paper")]
 public class MarkdownPaperTests
 {
+    /// <summary>Markdown whose working over is counted (<see cref="_worked"/>).</summary>
+    private const string Counted = "paper-counted";
+
+    /// <summary>How many times content written in <see cref="Counted"/> has been worked over.</summary>
+    private static int _worked;
+
+    static MarkdownPaperTests() =>
+        ContentLanguages.Register(ContentLanguages.Markdown with
+        {
+            Reads = static word => word == Counted,
+            Stages = static (tree, show) => [.. ContentLanguages.Markdown.Stages(tree, show), new Counting()],
+        });
+
+    /// <summary>A stage that changes nothing and counts each time it runs.</summary>
+    private sealed class Counting : IAstStage
+    {
+        public string Name => "paper:counting";
+
+        public ContentNode Run(ContentNode tree)
+        {
+            Interlocked.Increment(ref _worked);
+            return tree;
+        }
+    }
+
     private static readonly Size Room = new(300, 240);
 
     private const double Hair = 0.5;
@@ -145,6 +170,46 @@ public class MarkdownPaperTests
     });
 
     [TestMethod]
+    public void APageTheContentHasOfItsOwn_IsASheetOfItsOwn_AndWhatFlowsRoundItIsCutAsEver() => UiThread.Run(() =>
+    {
+        var medium = WpfMedium.OnThisThread;
+        var build = new LayoutBuilder(medium);
+        build.Open("Document");
+        Line(build, 0);
+
+        build.Open("Page", at: new LayoutPoint(8, 40));
+        build.PageOn(new LayoutRect(0, 0, 200, 100));
+        build.Draw(new WashMark(new LayoutRect(0, 0, 200, 100), medium.Ink(LayoutColors.Black)));
+        Line(build, 30);
+        build.Close();
+
+        Line(build, 160);
+        build.Close();
+
+        var pages = PaperPages.Cut(new Laid(build.Seal(), Room.Width, 180, []), new LayoutSize(Room.Width, Room.Height));
+
+        Assert.AreEqual(3, pages.Count, "what flows before the page, the page, and what flows after it");
+        Assert.IsNull(pages[0].Page);
+        Assert.AreEqual(new LayoutRect(8, 40, 200, 100), pages[1].Page, "the page is its paper, where it stands, whatever is drawn on it");
+        Assert.IsNull(pages[2].Page);
+        Assert.AreEqual(40, pages[0].Bottom, Hair, "what flows before it reaches up to it");
+        Assert.AreEqual(140, pages[2].Top, Hair, "and what flows after it starts where it ends");
+    });
+
+    [TestMethod]
+    public void LaidForASheetOfAnotherSize_NothingIsWorkedOverAgain_AndItIsOnlyLaidAgain() => UiThread.Run(() =>
+    {
+        var print = new ContentPrint("Notes", ContentDocument.Of(Prose(12)), WpfStyles.Light, language: Counted);
+        var narrow = print.Lay(new LayoutSize(400, 500), WpfMedium.OnThisThread);
+        var worked = Interlocked.CompareExchange(ref _worked, 0, 0);
+        var wide = print.Lay(new LayoutSize(800, 500), WpfMedium.OnThisThread);
+
+        Assert.IsTrue(worked > 0, "it is worked over to be laid");
+        Assert.AreEqual(worked, Interlocked.CompareExchange(ref _worked, 0, 0), "laid for a sheet of another size, nothing is worked over again");
+        Assert.IsTrue(wide.Count < narrow.Count, $"and it is laid again for the wider sheet, onto fewer of them: {wide.Count}, not {narrow.Count}");
+    });
+
+    [TestMethod]
     public void NothingWritten_IsOneBlankSheet() => UiThread.Run(() =>
     {
         var paper = Paper(string.Empty, new LayoutSize(816, 1056));
@@ -156,14 +221,14 @@ public class MarkdownPaperTests
     [TestMethod]
     public void EverySheetIsPaintedAtTheSizeOfTheSheet_TheDocumentInsideItsMargins() => UiThread.Run(() =>
     {
-        var sheet = new Size(Room.Width + (2 * MarkdownPrint.Margin), Room.Height + (2 * MarkdownPrint.Margin));
-        var inside = new Rect(new Point(MarkdownPrint.Margin, MarkdownPrint.Margin), Room);
-        var sheets = new MarkdownPrint("Notes", Prose(20), WpfStyles.Light).Lay(new LayoutSize(sheet.Width, sheet.Height), WpfMedium.OnThisThread);
+        var sheet = new Size(Room.Width + (2 * ContentPrint.Margin), Room.Height + (2 * ContentPrint.Margin));
+        var inside = new Rect(new Point(ContentPrint.Margin, ContentPrint.Margin), Room);
+        var sheets = new ContentPrint("Notes", ContentDocument.Of(Prose(20)), WpfStyles.Light).Lay(new LayoutSize(sheet.Width, sheet.Height), WpfMedium.OnThisThread);
         var paper = new SheetPaginator(sheets, new LayoutSize(sheet.Width, sheet.Height), default);
 
         Assert.IsTrue(paper.IsPageCountValid);
-        Assert.AreEqual(sheets.Pages.Count, paper.PageCount);
-        Assert.AreEqual(new LayoutSize(Room.Width, Room.Height), sheets.Room);
+        Assert.AreEqual(sheets.Count, paper.PageCount);
+        Assert.AreEqual(new LayoutSize(Room.Width, Room.Height), ContentPrint.Room(new LayoutSize(sheet.Width, sheet.Height)));
         Assert.AreSame(DocumentPage.Missing, paper.GetPage(paper.PageCount));
 
         for (var at = 0; at < paper.PageCount; at++)
@@ -172,7 +237,7 @@ public class MarkdownPaperTests
 
             Assert.AreEqual(sheet, page.Size);
             Assert.IsTrue(Colours(page.Visual, inside).Any(colour => colour.A > 0), $"sheet {at + 1} has the document on it");
-            Assert.IsTrue(Colours(page.Visual, new Rect(0, 0, sheet.Width, MarkdownPrint.Margin)).All(colour => colour.A == 0),
+            Assert.IsTrue(Colours(page.Visual, new Rect(0, 0, sheet.Width, ContentPrint.Margin)).All(colour => colour.A == 0),
                           $"and nothing of it is printed in sheet {at + 1}'s top margin: each band shows its own stretch of the page and no more");
         }
     });
@@ -181,7 +246,7 @@ public class MarkdownPaperTests
     public void ASurfacePrintsOnWhitePaper_WhateverItIsDrawnIn() => UiThread.Run(() =>
     {
         var surface = new NexaTextSurface { Palette = WpfStyles.Dark, Document = new EditedDocument(Prose(3)) };
-        var sheet = new LayoutSize(Room.Width + (2 * MarkdownPrint.Margin), Room.Height + (2 * MarkdownPrint.Margin));
+        var sheet = new LayoutSize(Room.Width + (2 * ContentPrint.Margin), Room.Height + (2 * ContentPrint.Margin));
         var printed = new SheetPaginator(surface.Printable("Notes").Lay(sheet, WpfMedium.OnThisThread), sheet, default).GetPage(0);
         var ink = Colours(printed.Visual, new Rect(0, 0, sheet.Width, sheet.Height)).Where(colour => colour.A > 200).ToList();
 
@@ -198,6 +263,15 @@ public class MarkdownPaperTests
 
     private static Laid Laid(string markdown) =>
         new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark).Lay(null, EditState.For(markdown), WpfStyles.Light, Room.Width, readOnly: true);
+
+    /// <summary>A line of words laid <paramref name="down"/> from the top of what is open in <paramref name="build"/>.</summary>
+    private static void Line(LayoutBuilder build, double down)
+    {
+        var style = WpfStyles.Light;
+        build.Open("Line", at: new LayoutPoint(0, down));
+        build.Draw(new TextMark(build.Medium.Shape("Some words", style.Face(style.TextFont), style.TextSize, style.Text), default, style.Text));
+        build.Close();
+    }
 
     /// <summary>Every line of words, where it is on the page.</summary>
     private static IEnumerable<LayoutRect> Words(Laid laid) =>
@@ -225,7 +299,7 @@ public class MarkdownPaperTests
 
     /// <summary><paramref name="markdown"/> on sheets whose printable area is <paramref name="sheet"/>, as WPF's print system takes them.</summary>
     private static SheetPaginator Paper(string markdown, LayoutSize sheet) =>
-        new(new MarkdownPrint("Notes", markdown, WpfStyles.Light).Lay(sheet, WpfMedium.OnThisThread), sheet, default);
+        new(new ContentPrint("Notes", ContentDocument.Of(markdown), WpfStyles.Light).Lay(sheet, WpfMedium.OnThisThread), sheet, default);
 
     private static List<Color> Colours(Visual visual, Rect within)
     {

@@ -3,7 +3,6 @@ using System.Linq;
 
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Icons;
-using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;

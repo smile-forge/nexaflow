@@ -1021,8 +1021,10 @@ dialog: its view-model hands an `IPrintable` to the `IPrinting` it was given, an
 
 - **`IPrintable`** — what a page offers: a title, which way up its sheets want to be, and `LayAsync(PrintSheet, ILayoutMedium)`,
   which lays its sheets as layout trees for the printable area the printer leaves, with the medium the printer hands it. It
-  never chooses how a sheet is drawn. `MarkdownPrint` (a document cut by `PaperPages`), `PdfPrint` (each page fitted to its
-  sheet) and `PicturePrint` (a picture's tiles) are the three there are.
+  never chooses how a sheet is drawn. `ContentPrint` — whatever a text surface shows, in any language, laid by the engine for
+  paper ([markdown-ast.md §8](markdown-ast.md#8-the-engine)): a Markdown document cut into sheets, a PDF a page to a sheet — and
+  `PicturePrint` (a picture's tiles) are the two there are. A page showing content prints what its surface shows
+  (`NexaTextSurface.Printable`), which its view hands its view-model.
 - **`IPrintedSheets`** — the sheets, asked for one at a time as the printer takes them, so a long document holds one sheet's
   tree at a time.
 - **`IPrinting`** — the platform's printer, supplied by the UI app in `ShellPlatform.Printing` and given to features as an

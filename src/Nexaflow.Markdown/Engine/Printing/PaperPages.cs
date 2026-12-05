@@ -26,8 +26,16 @@ public readonly record struct PaperBand(double Top, double Bottom, double Scale)
     public double Drawn => Height * Scale;
 }
 
-/// <summary>One sheet: the bands of the document it holds, one under the other, top to bottom — one, unless something on it is drawn smaller.</summary>
-public sealed record PaperPage(IReadOnlyList<PaperBand> Bands)
+/// <summary>
+/// One sheet: the bands of the document it holds, one under the other, top to bottom — one, unless something on it is drawn smaller — or a
+/// page the content has of its own (<see cref="Page"/>).
+/// </summary>
+/// <param name="Bands">The stretches of the laid page the sheet shows, top to bottom; for a page of the content's own, the one it stands on.</param>
+/// <param name="Page">
+/// Where on the laid page a page of the content's own stands (<see cref="LayoutPiece.PageOn"/>), for a sheet that is that page: drawn
+/// whole, as large as the sheet holds it, centred — null for a sheet the content flows onto.
+/// </param>
+public sealed record PaperPage(IReadOnlyList<PaperBand> Bands, LayoutRect? Page = null)
 {
     /// <summary>Where on the laid page the sheet starts.</summary>
     public double Top => Bands[0].Top;
@@ -62,21 +70,49 @@ public static class PaperPages
     {
         if (!(room.Width > 0) || !(room.Height > 0)) throw new ArgumentOutOfRangeException(nameof(room), room, "A sheet has room on it.");
 
-        var stretches = Stretches(Wholes(laid, room.Width));
+        var (wholes, pages) = Found(laid, room.Width);
+        var stretches = Stretches(wholes);
         var end = Math.Max(laid.Size.Height, stretches.Count > 0 ? stretches[^1].Bottom : 0);
-        var pages = new List<PaperPage>();
+        var sheets = new List<PaperPage>();
+        var (next, from) = (0, 0.0);
+
+        // Each page the content has of its own is a sheet of its own; what flows between them is cut wherever a sheet fills.
+        foreach (var page in pages)
+        {
+            var before = next;
+            while (before < stretches.Count && stretches[before].Top < page.Top) before++;
+
+            Flowed(sheets, stretches, next, before, from, page.Top, room);
+            sheets.Add(new PaperPage([new PaperBand(page.Top, page.Bottom, 1)], page));
+            (next, from) = (before, page.Bottom);
+        }
+
+        Flowed(sheets, stretches, next, stretches.Count, from, Math.Max(end, from), room);
+
+        // Content that draws nothing still prints as a sheet.
+        if (sheets.Count == 0) sheets.Add(new PaperPage([new PaperBand(0, Math.Min(end, room.Height), 1)]));
+
+        return sheets;
+    }
+
+    /// <summary>
+    /// The stretches from <paramref name="first"/> up to <paramref name="last"/> put on sheets of <paramref name="room"/>, from
+    /// <paramref name="from"/> on the laid page to <paramref name="end"/>: a sheet ends where the next stretch would not fit on it, and the
+    /// space after each goes with it as far as its sheet has room for. Nothing is added where there is no stretch.
+    /// </summary>
+    private static void Flowed(List<PaperPage> sheets, List<Stretch> stretches, int first, int last, double from, double end, LayoutSize room)
+    {
         var bands = new List<PaperBand>();
         var used = 0.0;
-        var from = 0.0;
 
-        for (var at = 0; at < stretches.Count; at++)
+        for (var at = first; at < last; at++)
         {
             var stretch = stretches[at];
             var drawn = stretch.Drawn(from);
 
             if (bands.Count > 0 && used + drawn > room.Height + Hair)
             {
-                pages.Add(new PaperPage(bands));
+                sheets.Add(new PaperPage(bands));
                 bands = [];
                 used = 0;
             }
@@ -96,7 +132,7 @@ public static class PaperPages
 
             // The space after it, up to the next, goes with it as far as the sheet has room for.
             var scale = bands[^1].Scale;
-            var next = at + 1 < stretches.Count ? stretches[at + 1].Top : end;
+            var next = at + 1 < last ? stretches[at + 1].Top : end;
             var until = Math.Max(stretch.Bottom, Math.Min(next, stretch.Bottom + ((room.Height - used) / scale)));
 
             used += (until - stretch.Bottom) * scale;
@@ -104,10 +140,7 @@ public static class PaperPages
             from = until;
         }
 
-        if (bands.Count == 0) bands.Add(new PaperBand(0, Math.Min(end, room.Height), 1));
-        pages.Add(new PaperPage(bands));
-
-        return pages;
+        if (bands.Count > 0) sheets.Add(new PaperPage(bands));
     }
 
     /// <summary>Closer than this and two edges on the page are the one edge.</summary>
@@ -155,11 +188,13 @@ public static class PaperPages
     /// <summary>
     /// What has to stay whole, as the layout draws it — what another language drew, each line of words, and each leaf that
     /// draws anything but rules and grounds, and of those each rule drawn across the page — each at the size its block is
-    /// drawn at on a sheet <paramref name="width"/> wide.
+    /// drawn at on a sheet <paramref name="width"/> wide; and the pages the content has of its own, top to bottom, each where its
+    /// paper stands on the laid page, nothing on one having a say in where what flows is cut.
     /// </summary>
-    private static List<Whole> Wholes(Laid laid, double width)
+    private static (List<Whole> Wholes, List<LayoutRect> Pages) Found(Laid laid, double width)
     {
         var found = new List<(LayoutRect Where, int Block, bool WithNext)>();
+        var pages = new List<LayoutRect>();
         var reach = new Dictionary<int, double>();
         var block = -1;
         var passing = int.MaxValue;
@@ -170,6 +205,15 @@ public static class PaperPages
             var depth = piece.Depth;
             if (depth > passing) continue;
             passing = int.MaxValue;
+
+            // A page of its own is a sheet of its own, whatever it holds. Its paper is drawn in its own frame, whose nought is where its
+            // box starts short of where it stands.
+            if (piece.PageOn is { } paper)
+            {
+                pages.Add(LayoutRect.Offset(paper, where.Location - piece.Box.Location));
+                passing = depth;
+                continue;
+            }
 
             // Each block the document holds is drawn at one size: as wide as the widest of it allows.
             if (depth <= 1) block = piece.At;
@@ -189,8 +233,9 @@ public static class PaperPages
                     found.Add((inked, block, Heads(piece)));
         }
 
-        return found.ConvertAll(whole =>
-            new Whole(whole.Where.Top, whole.Where.Bottom, Fit(width, reach[whole.Block]), whole.WithNext));
+        pages.Sort(static (one, other) => one.Top.CompareTo(other.Top));
+
+        return (found.ConvertAll(whole => new Whole(whole.Where.Top, whole.Where.Bottom, Fit(width, reach[whole.Block]), whole.WithNext)), pages);
     }
 
     /// <summary>How much smaller something reaching <paramref name="right"/> is drawn to fit <paramref name="width"/>.</summary>

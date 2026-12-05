@@ -1,6 +1,5 @@
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Latex;
-using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Editing;

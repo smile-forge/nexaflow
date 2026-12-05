@@ -10,7 +10,6 @@ using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Layout;
-using Nexaflow.Visuals.Text.Editing;
 
 namespace Nexaflow.Visuals.Text.Surface;
 
@@ -126,6 +125,21 @@ public sealed partial class NexaTextSurface
     {
         if (offset < 0 || _shown.ActualHeight <= 0) return false;
         if (_engine.View.StandFrom(offset) is not { } at) return false;
+
+        // Content shown whole has whatever holds it bring the place onto its screen.
+        if (!_engine.View.Scrolls) HolderBrings(at);
+
+        return true;
+    }
+
+    /// <summary>
+    /// Puts what was laid for the part of the source starting at <paramref name="start"/> at the top of the page, <paramref name="below"/> of
+    /// it scrolled past, in the content's own units — where a PDF's page, and a height on it, are gone to (<see cref="ContentView.StandOn"/>).
+    /// </summary>
+    public bool ShowOn(int start, double below = 0)
+    {
+        if (start < 0 || _shown.ActualHeight <= 0) return false;
+        if (_engine.View.StandOn(start, below) is not { } at) return false;
 
         // Content shown whole has whatever holds it bring the place onto its screen.
         if (!_engine.View.Scrolls) HolderBrings(at);

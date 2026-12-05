@@ -21,8 +21,18 @@
          picture written as PNG. Both WPF-free. -->
     <ProjectReference Include="..\Nexaflow.Interaction\Nexaflow.Interaction.csproj" />
     <ProjectReference Include="..\Nexaflow.Media\Nexaflow.Media.csproj" />
-        <!-- CacheLocation: the notes are held under their budget as every kept thing is. -->
-        <ProjectReference Include="..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- CacheLocation: the notes are held under their budget as every kept thing is. -->
+    <ProjectReference Include="..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- A PDF read into the text the engine's pdf language reads, and its pictures, fonts and colours served to it (Pdf\):
+         PdfPig from its smile-forge fork (docs/externals.md), whose image filters Nexaflow.Media's decoders complete. -->
+    <ProjectReference Include="..\..\external\PdfPig\src\UglyToad.PdfPig\UglyToad.PdfPig.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The PDF image filters' own workings — the colour space a JPEG was written in, the JBIG2 globals kept — which their tests read. -->
+    <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
+    <!-- And the colour engine's: Windows' profiles, the press CMYK goes through, the CIELAB profile it writes. -->
+    <InternalsVisibleTo Include="Nexaflow.Tests.IO" />
   </ItemGroup>
 
 </Project>

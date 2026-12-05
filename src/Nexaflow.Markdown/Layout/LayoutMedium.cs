@@ -189,6 +189,41 @@ public interface ILayoutMedium
 
     /// <summary><paramref name="pixels"/> as a picture this medium draws, a pixel of it to a device-independent pixel where nothing sizes it.</summary>
     LayoutPicture Picture(LayoutPixels pixels);
+
+    /// <summary>
+    /// An ink that paints <paramref name="picture"/> stretched over <paramref name="box"/>, the whole carried by
+    /// <paramref name="placement"/> — a picture filling an outline it is turned, skewed or mirrored into, or the stencil a picture
+    /// makes where it masks what is drawn through it.
+    /// </summary>
+    LayoutInk PictureInk(LayoutPicture picture, LayoutRect box, LayoutMatrix placement);
+
+    /// <summary>
+    /// An ink that paints <paramref name="cell"/> over and over: what it draws inside <paramref name="cellBox"/>, repeated every
+    /// <paramref name="step"/> across and down, the whole carried by <paramref name="placement"/>. Where <paramref name="tint"/> is
+    /// said, the cell paints in it wherever it paints at all, whatever it was laid in — a pattern that brings only its shapes.
+    /// <paramref name="reach"/> is as far as anything filled with it can be drawn, so a cell repeated only once there is drawn as itself.
+    /// </summary>
+    LayoutInk TileInk(LayoutPiece cell, LayoutRect cellBox, LayoutVector step, LayoutMatrix placement, LayoutRect reach, LayoutInk? tint = null);
+
+    /// <summary>
+    /// An ink to mask with (<see cref="LayoutPaint.Mask"/>) whose alpha is what <paramref name="drawn"/> paints, read as
+    /// <paramref name="reads"/> says: its own alpha, or its brightness where it is drawn over <paramref name="backdrop"/>. Each level
+    /// goes through <paramref name="transfer"/> where one is said, 256 levels to 256. Over the rest of <paramref name="reach"/>, where
+    /// nothing is drawn, the level is the backdrop's — none read as alpha, its brightness read as luminosity — through the transfer too.
+    /// </summary>
+    LayoutInk MaskInk(LayoutPiece drawn, LayoutMaskReads reads, LayoutColor backdrop, byte[]? transfer, LayoutRect reach);
+
+    /// <summary>
+    /// An ink running through <paramref name="stops"/> between two circles: from the one of <paramref name="fromRadius"/> about
+    /// <paramref name="fromCentre"/> to the one of <paramref name="toRadius"/> about <paramref name="toCentre"/>, each stop on the circle
+    /// as far between them, and padded with its end colours past them — measured where what it fills is drawn, as
+    /// <see cref="LinearGradient"/> is. Where neither circle has room it paints nothing.
+    /// </summary>
+    LayoutInk RadialGradient(IReadOnlyList<(LayoutColor Color, double At)> stops, LayoutPoint fromCentre, double fromRadius, LayoutPoint toCentre,
+                             double toRadius, LayoutMatrix transform);
+
+    /// <summary>The outline <paramref name="stroke"/> would ink tracing <paramref name="shape"/>: its thickness, its ends, its corners and its dashes.</summary>
+    LayoutShape Widen(LayoutShape shape, LayoutStroke stroke);
 }
 
 /// <summary>
@@ -326,6 +361,13 @@ public interface IShapedText
     /// it covers nothing.
     /// </summary>
     LayoutRect Covers(LayoutPoint at, int from, int count);
+
+    /// <summary>
+    /// Where letter <paramref name="index"/> is set, measured from where the text is drawn; empty where it covers nothing. A press is
+    /// weighed against every letter of the run it lands in, each time it lands, so a medium whose covering costs anything works each
+    /// letter out once and keeps it.
+    /// </summary>
+    LayoutRect LetterAt(int index) => Covers(default, index, 1);
 }
 
 /// <summary>Glyphs placed by a typesetter, as a medium holds them.</summary>
@@ -405,8 +447,53 @@ public abstract class LayoutPicture
     public abstract LayoutPixels? Pixels(double widest);
 }
 
-/// <summary>A picture read as pixels: four bytes to each — blue, green, red, alpha — a row at a time, from the top.</summary>
-public sealed record LayoutPixels(byte[] Bgra, int Across, int Down);
+/// <summary>
+/// A picture read as pixels, a row at a time from the top, each row starting on a whole byte: four bytes to each — blue, green,
+/// red, alpha — unless <paramref name="Format"/> says otherwise. A picture drawn in two colours keeps a bit to a pixel, and one
+/// drawn in greys a byte, so a page scanned at a printer's resolution is not held four times over.
+/// </summary>
+/// <param name="Palette">The colours an <see cref="LayoutPixelFormat.Indexed1"/> picture's bits stand for: nought, then one.</param>
+public sealed record LayoutPixels(byte[] Bytes, int Across, int Down, LayoutPixelFormat Format = LayoutPixelFormat.Bgra32,
+                                  IReadOnlyList<LayoutColor>? Palette = null)
+{
+    /// <summary>How many bytes one row takes.</summary>
+    public int Stride => Format switch
+    {
+        LayoutPixelFormat.Rgb24 => Across * 3,
+        LayoutPixelFormat.Gray8 => Across,
+        LayoutPixelFormat.Indexed1 => (Across + 7) / 8,
+        _ => Across * 4,
+    };
+}
+
+/// <summary>How a picture's pixels are held (<see cref="LayoutPixels"/>).</summary>
+public enum LayoutPixelFormat
+{
+    /// <summary>Blue, green, red, alpha, the colour as it is however much of it shows.</summary>
+    Bgra32,
+
+    /// <summary>Blue, green, red, alpha, the colour already multiplied by how much of it shows.</summary>
+    Pbgra32,
+
+    /// <summary>Red, green, blue, nothing see-through.</summary>
+    Rgb24,
+
+    /// <summary>A grey, nought black to 255 white.</summary>
+    Gray8,
+
+    /// <summary>A bit to a pixel, the first leftmost in its byte, standing for one of the two colours of its palette.</summary>
+    Indexed1,
+}
+
+/// <summary>What an ink made to mask with reads of what it was drawn from (<see cref="ILayoutMedium.MaskInk"/>).</summary>
+public enum LayoutMaskReads
+{
+    /// <summary>How much of each part is drawn on.</summary>
+    Alpha,
+
+    /// <summary>How bright each part comes out, drawn over its backdrop.</summary>
+    Luminosity,
+}
 
 /// <summary>What an outline is stroked with, as a medium holds it.</summary>
 public abstract class LayoutStroke

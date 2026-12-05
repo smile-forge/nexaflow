@@ -126,7 +126,7 @@ public static class LayoutQuery
 
         // Inside a run of text the press means the letter it landed on rather than the nearer end of the whole run.
         if (piece is { Words: { Maps: true } words, Part: { } inside })
-            return inside.Start + words.IndexAt(Local(piece, point));
+            return inside.Start + words.WrittenAt(Local(piece, point));
 
         var at = piece.Sits();
         if (at.Length <= 0) return at.Start;
@@ -152,7 +152,7 @@ public static class LayoutQuery
             if (nearest is null || off < nearest.Value.Off) nearest = (piece, off);
         }
 
-        return nearest is { Piece: { Words: { } words, Part: { } part } run } ? part.Start + words.IndexAt(Local(run, point)) : null;
+        return nearest is { Piece: { Words: { } words, Part: { } part } run } ? part.Start + words.WrittenAt(Local(run, point)) : null;
     }
 
     /// <summary>
@@ -747,7 +747,7 @@ public static class LayoutQuery
     {
         // A caret inside a run of text stands between two of its letters, which only the run can say.
         if (root.WordsAt(offset) is { Words: { } words, Part: { } written } run)
-            return Page(run, words.Caret(offset - written.Start));
+            return Page(run, words.Caret(words.LettersBefore(offset - written.Start)));
 
         if (root.StopAt(offset) is >= 0 and var stop) return Index(root)[stop].CaretRect();
 
@@ -968,7 +968,7 @@ public static class LayoutQuery
         if (letter.IsEmpty) return null;
 
         var across = piece.Frame.Out(letter);
-        return (part.Start + index, end ? across.Right : across.Left);
+        return (part.Start + (end ? words.WrittenTo(index) : words.WrittenFrom(index)), end ? across.Right : across.Left);
     }
 
     /// <summary>
@@ -998,7 +998,7 @@ public static class LayoutQuery
         // jumping in front of it. A run offers the place between its letters under the column.
         return line
             .SelectMany(piece => piece is { Words: { Maps: true } words, Part: { } part }
-                ? new[] { (Offset: part.Start + words.IndexAt(Local(piece, new LayoutPoint(column, piece.Bounds.Top)).X),
+                ? new[] { (Offset: part.Start + words.WrittenTo(words.IndexAt(Local(piece, new LayoutPoint(column, piece.Bounds.Top)).X)),
                            X: Math.Clamp(column, piece.Bounds.Left, piece.Bounds.Right)) }
                 : new[] { (Offset: piece.Sits().Start, X: piece.Bounds.X), (Offset: piece.Sits().End, X: piece.Bounds.Right) })
             .OrderBy(place => Math.Abs(place.X - column))
@@ -1241,7 +1241,7 @@ public static class LayoutQuery
             .Where(piece => piece is { Words.Maps: true } && piece.Part is { Length: > 0 } written
                             && written.Start < start + length && written.End() > start
                             && (written.Start < start || written.End() > start + length))
-            .Select(piece => Page(piece, piece.Words!.Covers(start - piece.Part!.Start, start + length - piece.Part!.Start)))
+            .Select(piece => Page(piece, piece.Words!.CoversWritten(start - piece.Part!.Start, start + length - piece.Part!.Start)))
             .Where(rect => !rect.IsEmpty);
 
         return [.. whole.Concat(part)];

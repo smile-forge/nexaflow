@@ -1,3 +1,4 @@
+using Nexaflow.IO.Documents.Pdf;
 using Nexaflow.Media.Jpeg2000;
 using UglyToad.PdfPig.Tokens;
 

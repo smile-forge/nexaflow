@@ -97,12 +97,12 @@ public static class ContentClipboard
         if (picture.Pixels(double.PositiveInfinity) is not { } drawn) return null;
 
         var rgb = new byte[drawn.Across * drawn.Down * 3];
-        for (int from = 0, to = 0; from < drawn.Bgra.Length; from += 4, to += 3)
+        for (int from = 0, to = 0; from < drawn.Bytes.Length; from += 4, to += 3)
         {
-            int alpha = drawn.Bgra[from + 3];
-            rgb[to]     = OnWhite(drawn.Bgra[from + 2], alpha);
-            rgb[to + 1] = OnWhite(drawn.Bgra[from + 1], alpha);
-            rgb[to + 2] = OnWhite(drawn.Bgra[from], alpha);
+            int alpha = drawn.Bytes[from + 3];
+            rgb[to]     = OnWhite(drawn.Bytes[from + 2], alpha);
+            rgb[to + 1] = OnWhite(drawn.Bytes[from + 1], alpha);
+            rgb[to + 2] = OnWhite(drawn.Bytes[from], alpha);
         }
 
         return PngEncoder.EncodeRgb(rgb, drawn.Across, drawn.Down);

@@ -488,7 +488,7 @@ public sealed partial class ContentEngine
         var named = (first.Tree as BlockNode)?.Language ?? _named ?? string.Empty;
 
         // A language read from any line start reads where the reader is and skips the rest; any other reads on from the start.
-        var syntax = language.Syntax?.Invoke(document);
+        var syntax = SyntaxFor(language, document);
         var units = language.ReadsFromLineStarts
             ? ContentUnits.Skipping(named, first, document.Length, syntax)
             : new ContentUnits(named).WithSyntax(syntax).Added(first);
@@ -763,7 +763,8 @@ public sealed partial class ContentEngine
 
             var worked = stages.Count > 0 ? new AstPipeline(stages).Run(unit.Tree) : unit.Tree;
 
-            return new UnitFacts(OutlineUnit.Of(worked.Children, unit.Width), targets.Reported, targets.Defined);
+            return new UnitFacts(OutlineUnit.Of(worked.Children, unit.Width, promoted: stages.Any(stage => stage is IOutlineStage)), targets.Reported,
+                                 targets.Defined);
         }
         catch (Exception)
         {

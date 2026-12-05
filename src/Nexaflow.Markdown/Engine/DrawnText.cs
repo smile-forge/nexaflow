@@ -37,7 +37,7 @@ public sealed class DrawnText
     public string Text { get; }
 
     /// <summary>
-    /// What <paramref name="tree"/> reads as: the words of every run of words in it (<see cref="Kinds.Words"/>), in order, a line
+    /// What <paramref name="tree"/> reads as: the words of every run of words in it (<see cref="Kinds.Words"/>) and of every node that says its own (<see cref="IDrawnWords"/>), in order, a line
     /// between one run and the next, and every character with the stretch of source it stands for. A character written as an
     /// escape — an RTF <c>\'e9</c>, a markdown <c>&amp;eacute;</c> — reads as what it decodes to, standing for the whole escape;
     /// nothing else in a run that is not a word is read.
@@ -56,6 +56,23 @@ public sealed class DrawnText
     private static void Runs(ContentNode node, StringBuilder text, List<SourcePlace> from)
     {
         if (node.IsDerived) return;
+
+        // A node that says its own words — what it draws is not what it holds — says them a line at a time.
+        if (node is IDrawnWords drawn)
+        {
+            foreach (var line in drawn.Lines)
+            {
+                Lined(text, from);
+
+                foreach (var (says, place) in line)
+                {
+                    text.Append(says);
+                    for (var letter = 0; letter < says.Length; letter++) from.Add(place);
+                }
+            }
+
+            return;
+        }
 
         if (node.Kind == Kinds.Words)
         {

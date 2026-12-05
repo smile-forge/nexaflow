@@ -2,7 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
-using Nexaflow.Features.Pdf.Document;
+
 using Nexaflow.Features.Pdf.Editing;
 using Nexaflow.Features.Pdf.Images;
 using Nexaflow.Features.Pdf.Models;
@@ -14,7 +14,7 @@ using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.Localization.Formatting;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Text.Editing.Paged;
+
 using Nexaflow.Features.Common.Conversion;
 using System.ComponentModel;
 using System;
@@ -24,23 +24,28 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using UglyToad.PdfPig;
+using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Printing;
-using Nexaflow.Markdown.Layout.Paged;
+using Nexaflow.Markdown.Pdf;
+using Nexaflow.Markdown.Pdf.Editing;
+using Nexaflow.Markdown.Ast;
 
 namespace Nexaflow.Features.Pdf.ViewModels;
 
 /// <summary>
-/// Drives the PDF reader tab: the document's pages, read as objects and laid on the shared layout tree for the paged
-/// host to show; the document's properties and table of contents in the side panel; finding text; and a tool surface
-/// that lets the AI read the text, look at a page, and pull out a figure.
+/// Drives the PDF reader tab: the document's pages, the text of the <c>pdf</c> language the text surface shows; the document's
+/// properties and table of contents in the side panel; finding text; and a tool surface that lets the AI read the text, look at a
+/// page, and pull out a figure.
 /// <para>
-/// The document is a <see cref="PdfDocumentSession"/>: the file and the pages in their order, each source opened once
-/// for the tab's lifetime and read behind its own lock.
+/// The document is a <see cref="PdfDocumentSession"/>: the file read as that text, which every page edit edits and a save writes.
 /// </para>
 /// </summary>
 public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDisposable
@@ -227,8 +232,14 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
 
     // ── Pages ─────────────────────────────────────────────────────────────
 
-    /// <summary>The document's pages, once its page slots are read; what the paged host shows.</summary>
-    [ObservableProperty] private IPagedLayoutSource? _pages;
+    /// <summary>The document: its text as it now stands, what the text surface shows and edits.</summary>
+    public EditedDocument Text => _session.Text;
+
+    /// <summary>What serves the pages what their text names and does not carry — pictures, fonts — once the file is open.</summary>
+    [ObservableProperty] private IPdfResources? _pdfResources;
+
+    /// <summary>Whether the document is open: its text read, its pages shown.</summary>
+    private bool _opened;
 
     /// <summary>How many pages the document has; zero until it is read.</summary>
     [ObservableProperty]
@@ -239,7 +250,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     /// <summary>"of N", beside the page being read.</summary>
     public string PageCountText => Str.Format("Pdf.Toolbar.PageCountFormat", PageCount);
 
-    /// <summary>The page being read, 1-based, as the paged host reports it.</summary>
+    /// <summary>The page being read, 1-based, as the text surface reports it.</summary>
     [ObservableProperty] private int _currentPage = 1;
 
     /// <summary>True when the document could not be read at all — damaged past recovery, or locked with a password.</summary>
@@ -247,35 +258,40 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
 
     [ObservableProperty] private string _failureMessage = string.Empty;
 
-    private PdfPageSource? _source;
-
-    /// <summary>What pages are laid on, from the theme, once the document is open — and what a conversion's own drawing of them is laid on.</summary>
-    private System.Windows.Media.Brush? _paper;
 
     // ── Finding text ──────────────────────────────────────────────────────
 
     /// <summary>What the reader is looking for.</summary>
     [ObservableProperty] private string _findText = string.Empty;
 
-    /// <summary>Where a search stands: searching, how many hits, or none.</summary>
+    /// <summary>Where a search stands: how many hits, and which is looked at, or none.</summary>
     [ObservableProperty] private string _findStatus = string.Empty;
 
-    /// <summary>Every hit of the last search, page by page in reading order.</summary>
-    public IReadOnlyList<PageRange> FoundRanges { get; private set; } = [];
-
-    /// <summary>The hit being looked at, or -1.</summary>
-    [ObservableProperty] private int _findIndex = -1;
-
+    /// <summary>What was last looked for, found again as the document changes.</summary>
     private string _foundFor = string.Empty;
-    private CancellationTokenSource? _finding;
+
+    /// <summary>How many places the last search found.</summary>
+    private int _foundCount;
 
     // ── View-supplied hooks ───────────────────────────────────────────────
 
     /// <summary>
-    /// Set by the view: scrolls the paged host to a 1-based page, optionally to a position measured down from the top
-    /// of it in points.
+    /// Set by the view: brings a 1-based page into view, optionally a position measured down from the top of it in points — false
+    /// where the view cannot show it yet.
     /// </summary>
-    public Action<int, double?>? NavigateToPage { get; set; }
+    public Func<int, double?, bool>? NavigateToPage { get; set; }
+
+    /// <summary>
+    /// Set by the view: looks for a phrase in the pages as they are drawn, going to the first place it is on or after the page being
+    /// read — how many places it is, and which of them is looked at.
+    /// </summary>
+    internal Func<string, (int Count, int At)>? FindInPages { get; set; }
+
+    /// <summary>Set by the view: steps on (1) or back (-1) through the places found, coming round at either end — which is looked at.</summary>
+    internal Func<int, int>? StepFound { get; set; }
+
+    /// <summary>Set by the view: stops showing the places found.</summary>
+    internal Action? StopFinding { get; set; }
 
     /// <param name="conversions">What the features convert content into: the document's pages are offered to those that take pages.</param>
     /// <param name="texts">The text page reading reads off pages, for the assistant to read the scanned pages; none where the app cannot read pages.</param>
@@ -296,8 +312,9 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
         Conversions = conversions?.For(typeof(PagePictures)) ?? [];
 
         _session  = new PdfDocumentSession(path, vfs);
-        PagesPanel = new PdfPagesPanel(_session, shell, page => GoToPage(page), () => _source);
-        _session.Changed         += OnArrangementChanged;
+        PagesPanel = new PdfPagesPanel(_session, shell, page => GoToPage(page));
+        _session.Text.Changed    += OnTextChanged;
+        _session.Opened          += OnOpened;
         _session.DocumentChanged += () => _ = _shell.RunOnUiAsync(() => _ = RefreshDocumentPanelAsync());
         _session.DirtyChanged    += OnDirtyChanged;
         _session.Moved           += OnMoved;
@@ -315,11 +332,10 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     private PdfDocumentInfo? _info;
 
     /// <summary>
-    /// Reads the document's page slots, for the pages to be shown, and everything cheap about it for the panel. Runs
-    /// entirely off the UI thread; the pages appear as soon as their slots are read, before the panel is filled.
+    /// Reads the document as its text, for the pages to be shown, and everything cheap about it for the panel. Runs off the UI
+    /// thread; the pages appear as soon as the text is read, before the panel is filled.
     /// </summary>
-    /// <param name="paper">What pages are laid on, from the theme.</param>
-    public async Task LoadAsync(System.Windows.Media.Brush paper)
+    public async Task LoadAsync()
     {
         var opened = false;
         await DescribeFileAsync();
@@ -339,13 +355,10 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
         }
         else
         {
-            _paper    = paper;
-            _source   = new PdfPageSource(_session.Arrangement, _session.Opened(), paper);
-            PageCount = _source.PageCount;
-            Pages     = _source;
-            PagesPanel.Show(_session.Arrangement);
-            PagesPanel.MarkCurrent(CurrentPage);
+            _opened = true;
+            await ShowPagesAsync();
             PublishImages();
+            OpenPendingPage();
 
             try
             {
@@ -410,7 +423,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
         foreach (var entry in info.Outline)
             Contents.Add(new PdfOutlineItem(entry.Title, entry.Level, entry.PageNumber, entry.OffsetFromTop)
             {
-                CanJump = entry.PageNumber is not null && _source is not null,
+                CanJump = entry.PageNumber is not null && _opened,
             });
 
         HasProperties     = Properties.Count > 0;
@@ -561,24 +574,46 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     }
 
     /// <summary>
-    /// The pages were rearranged: the reader is told where each page went and keeps its place, the thumbnails follow, and
-    /// a search is run again over the pages as they now are.
+    /// The document's text changed — opened, edited, an edit undone, saved and read again: the thumbnails follow the pages, and a
+    /// search is run again over them as they now are. The text surface keeps the reader's place itself.
     /// </summary>
-    private void OnArrangementChanged(PdfPageArrangement previous, PdfPageArrangement next)
+    private void OnTextChanged(object? sender, ContentSourceChange change)
     {
-        if (_source is null) return;
-
-        _source.Rearrange(next, _session.Opened());
-        // A save makes the document another file, its images other objects: they are published afresh, so a name handed out
-        // before can never come to mean another image.
-        if (_images is { } images && images.Base != _session.Base.Id) PublishImages();
-        PageCount = next.Count;
-        PagesPanel.Show(next);
-        PagesPanel.MarkCurrent(CurrentPage);
-        if (_foundFor.Length > 0) _ = FindAllAsync(_foundFor);
-
         UndoCommand.NotifyCanExecuteChanged();
         RedoCommand.NotifyCanExecuteChanged();
+        if (_opened) _ = ShowPagesAsync();
+    }
+
+    /// <summary>
+    /// Brings the page count and the thumbnails into line with the pages as they now stand — what each page is drawn from worked out
+    /// off this thread first, since a long document's pages are each read for it.
+    /// </summary>
+    private async Task ShowPagesAsync()
+    {
+        var pages = _session.Pages;
+
+        // Told at once, so what asks how many pages there are after an edit is answered by the edit, not by the pictures it waits on.
+        PageCount = pages.Count;
+        await Task.Run(() =>
+        {
+            for (var index = 0; index < pages.Count; index++) pages.Look(index);
+        });
+
+        if (_disposed || !ReferenceEquals(pages.Document, _session.Text.Current)) return;
+
+        PagesPanel.Show(pages);
+        PagesPanel.MarkCurrent(CurrentPage);
+        if (_foundFor.Length > 0) FindAll(_foundFor);
+    }
+
+    /// <summary>
+    /// The file was read — on opening, or again after a save: the surface draws its pages with what the file serves. A save makes the
+    /// document's images other objects, so they are published afresh, and a name handed out before never comes to mean another image.
+    /// </summary>
+    private void OnOpened()
+    {
+        PdfResources = _session.Resources;
+        if (_images is not null) PublishImages();
     }
 
     private void OnDirtyChanged(bool dirty)
@@ -617,9 +652,13 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
         _imagesLocation = null;
         _images = null;
         _imagesRoot = null;
-        if (_disposed || _publisher is null || _source is null) return;
+        if (_disposed || _publisher is null || !_opened) return;
 
-        var files = new PdfImageFiles(_session, () => _source, _shell.RunOnUiAsync);
+        var files = new PdfImageFiles(_session, work => _shell.RunOnUiAsync(async () =>
+        {
+            await work();
+            return true;
+        }));
         var location = new PdfImageLocation(files);
         var mount = location.Mount("pdf-" + Guid.NewGuid().ToString("N"), FileName);
         _imagesPublished = _publisher.Publish(mount);
@@ -629,24 +668,31 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     }
 
     /// <summary>
-    /// The image page <paramref name="index"/> (from 0) draws at <paramref name="point"/> — in points on the page as shown —
-    /// that Edit image opens; null where it draws none there, or its images cannot be edited.
+    /// The image the document draws at <paramref name="point"/>, in points, on <paramref name="page"/> — the page as the reader's surface worked it
+    /// over, pressed there — that can be edited: the last drawn there, so the one on top; null where none is, or the document can't be edited.
     /// </summary>
-    internal PdfPlacedImage? EditableImageAt(int index, System.Windows.Point point) =>
-        _images is null || !PagesPanel.CanEdit ? null : _source?.ImageAt(index, point);
+    internal PdfPlacedPicture? EditableImageAt(ISourcePart page, LayoutPoint point)
+    {
+        if (_images is null || !PagesPanel.CanEdit || page is not ContentPart worked) return null;
+
+        PdfPlacedPicture? under = null;
+        foreach (var picture in PdfPlacedPicture.On(worked))
+            if (picture.Bounds.Contains(point)) under = picture;
+        return under;
+    }
 
     /// <summary>Opens an image in the image editor, as the pages' menu offers it: <see cref="EditImageAsync"/>.</summary>
-    internal IAsyncRelayCommand<PdfPlacedImage?> EditImageCommand => _editImage ??= new AsyncRelayCommand<PdfPlacedImage?>(EditImageAsync);
+    internal IAsyncRelayCommand<PdfPlacedPicture?> EditImageCommand => _editImage ??= new AsyncRelayCommand<PdfPlacedPicture?>(EditImageAsync);
 
-    private IAsyncRelayCommand<PdfPlacedImage?>? _editImage;
+    private IAsyncRelayCommand<PdfPlacedPicture?>? _editImage;
 
     /// <summary>The image editor opened on <paramref name="image"/>, as the pages' menu asks — the reader told where it cannot be.</summary>
-    private async Task EditImageAsync(PdfPlacedImage? image)
+    private async Task EditImageAsync(PdfPlacedPicture? image)
     {
-        if (image is null) return;
+        if (image is not { } picture) return;
         try
         {
-            if (await OpenImageInEditorAsync(image.Key, _cts.Token) is null) _shell.ShowError(Str.Get("Pdf.EditImage.Unreadable"));
+            if (await OpenImageInEditorAsync(picture.Image, _cts.Token) is null) _shell.ShowError(Str.Get("Pdf.EditImage.Unreadable"));
         }
         catch (OperationCanceledException)
         {
@@ -659,7 +705,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     /// back to the document. Gives the file's name and the file opened; null when the document cannot read the image, or its
     /// images are not published.
     /// </summary>
-    private async Task<(string Name, PdfImageFile File)?> OpenImageInEditorAsync(PdfImageKey image, CancellationToken ct)
+    private async Task<(string Name, PdfImageFile File)?> OpenImageInEditorAsync(long image, CancellationToken ct)
     {
         if (_images is not { } files || _imagesRoot is not { } root) return null;
 
@@ -748,12 +794,12 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     /// </summary>
     private void Begin(IContentConversion conversion)
     {
-        if (_source is null || _paper is null) return;
+        if (!_opened) return;
         var held = _session.Hold();
         try
         {
-            var pages = new PdfPageSource(_session.Arrangement, _session.Opened(), _paper);
-            var content = PagesToRead(Enumerable.Range(1, pages.PageCount).ToList(), "pages", new PdfPagePictures(pages, _session.Document, _scans)) with { Holding = held };
+            var pages = _session.Pages;
+            var content = PagesToRead(Enumerable.Range(1, pages.Count).ToList(), "pages", new PdfPagePictures(_session, pages, _session.Document, _scans)) with { Holding = held };
             _shell.StartWorkspaceJob(conversion.Convert(content, _tab));
         }
         catch
@@ -768,23 +814,48 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
 
     /// <summary>
     /// The pages numbered <paramref name="numbers"/> as pictures to read, drawn by <paramref name="pictures"/> when the reading reaches
-    /// each. They are named by this file as it now stands and by <paramref name="what"/> of it they are — the whole document, or its
-    /// scans — so a reading kept for them is found again.
+    /// each. They are named by this file, by the version of it they are (<see cref="VersionKey"/>) and by <paramref name="what"/> of it
+    /// they are — the whole document, or its scans — so a reading kept for them is found again, and only for them.
     /// </summary>
     private PagePictures PagesToRead(IReadOnlyList<int> numbers, string what, PdfPagePictures pictures)
     {
-        string key = $"{_path}|{_entry?.Size ?? 0}|{_entry?.Modified.ToUniversalTime().Ticks ?? 0}|{_session.Arrangement.GetHashCode()}|{what}";
+        string key = $"{_path}|{_entry?.Size ?? 0}|{_entry?.Modified.ToUniversalTime().Ticks ?? 0}|{VersionKey()}|{what}";
         return new PagePictures(key, _path, numbers.Count, (at, ct) => pictures.PictureAsync(numbers[at], ct),
                                 PdfTabRegistration.StaticPageKind, new Dictionary<string, string> { ["path"] = _path });
     }
 
+    /// <summary>The version <see cref="VersionKey"/> last named, and its name.</summary>
+    private (ContentDocument Version, string Key)? _versionKey;
+
+    /// <summary>
+    /// Which version of the file the document now is: the file as it was saved, or its text as edited since, named by what it says —
+    /// so the same edits, made again, name the same version, and a reading of them kept is found again.
+    /// </summary>
+    private string VersionKey()
+    {
+        if (!_session.IsDirty) return "saved";
+
+        var current = _session.Text.Current;
+        if (_versionKey is { } kept && ReferenceEquals(kept.Version, current)) return kept.Key;
+
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (var chunk in current.Chunks())
+            hash.AppendData(MemoryMarshal.AsBytes(chunk.Span));
+        var key = System.Convert.ToHexString(hash.GetHashAndReset());
+
+        _versionKey = (current, key);
+        return key;
+    }
+
     /// <summary>The scanned pages as pictures to read, drawn as the tab shows them; null until the document is open.</summary>
     private PagePictures? ScanPages() =>
-        _source is { } source ? PagesToRead(_scans, "scans", new PdfPagePictures(source, _session.Document, _scans)) : null;
+        _opened ? PagesToRead(_scans, "scans", new PdfPagePictures(_session, _session.Pages, _session.Document, _scans)) : null;
 
     /// <summary>Every page as pictures to read, drawn as the tab shows them; null until the document is open.</summary>
     private PagePictures? DocumentPages() =>
-        _source is { } source ? PagesToRead([.. Enumerable.Range(1, source.PageCount)], "pages", new PdfPagePictures(source, _session.Document, _scans)) : null;
+        _opened && _session.Pages is var pages
+            ? PagesToRead([.. Enumerable.Range(1, pages.Count)], "pages", new PdfPagePictures(_session, pages, _session.Document, _scans))
+            : null;
 
     /// <summary>
     /// One row per fact the document actually states. Empty fields are omitted rather than rendered as a
@@ -860,39 +931,31 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     // ── Page navigation ───────────────────────────────────────────────────
 
     /// <summary>Scrolls the reader to a 1-based page, optionally to a position that many points down it.</summary>
-    /// <returns>False when the page is not one of the document's, or nothing is showing it.</returns>
-    public bool GoToPage(int page, double? offsetFromTop = null)
-    {
-        if (NavigateToPage is null || page < 1 || page > PageCount) return false;
-        NavigateToPage(page, offsetFromTop);
-        return true;
-    }
+    /// <returns>False when the page is not one of the document's, or nothing can show it yet.</returns>
+    public bool GoToPage(int page, double? offsetFromTop = null) =>
+        NavigateToPage is { } navigate && page >= 1 && page <= PageCount && navigate(page, offsetFromTop);
 
     /// <summary>
-    /// Follows a link to a place in this document from the page it is on (0-based): the page its own document names, where
-    /// that page now is, at the height it names when that page has been read.
+    /// A link on a page that leads out of the document, opened as an address — a web page or a mail. A link to a place in the
+    /// document is the text surface's to follow, and never comes here.
     /// </summary>
-    internal bool GoToTarget(int fromPage, PdfPageTarget target) =>
-        _source is { } source && fromPage >= 0 && fromPage < source.PageCount
-        && source.Arrangement[fromPage].Sheet.Pieces is var pieces && target.Piece >= 0 && target.Piece < pieces.Length
-        && source.Locate(pieces[target.Piece].Source, target) is { } at
-        && GoToPage(at.Index + 1, at.Offset);
-
-    /// <summary>A link on a page: a place in this document is scrolled to, anything else opened as an address.</summary>
-    public void FollowLink(PageLink link)
+    public void OpenLink(string href)
     {
-        if (PdfLinks.TryRead(link.Href, out var target))
-        {
-            GoToTarget(link.Page, target);
-            return;
-        }
-
-        if (!Uri.TryCreate(link.Href, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https" or "mailto"))
+        if (!Uri.TryCreate(href, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https" or "mailto"))
             return;
 
         try { Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); }
         catch (Exception ex) { _shell.ShowError(Str.Format("Pdf.Error.OpenLinkFormat", ex.Message)); }
     }
+
+    /// <summary>Where page <paramref name="index"/> (from 0) starts in the document's text; null where there is no such page.</summary>
+    internal int? PageStart(int index) => _opened && _session.Pages is var pages && index >= 0 && index < pages.Count ? pages.Start(index) : null;
+
+    /// <summary>The page (from 0) the place <paramref name="offset"/> in the document's text is written on; null before the document is open.</summary>
+    internal int? PageIndexAt(int offset) => _opened ? _session.Pages.IndexAt(offset) : null;
+
+    /// <summary>How large page <paramref name="index"/> (from 0) is shown, in points; null where there is no such page.</summary>
+    internal LayoutSize? PageSizeAt(int index) => _opened && _session.Pages is var pages && index >= 0 && index < pages.Count ? pages.Size(index) : null;
 
     /// <summary>A page asked for before the pages were ready (an initial "page" param), gone to once they are.</summary>
     private int? _pendingPage;
@@ -1497,9 +1560,9 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
                                                   $"{FileName} page {page}")] };
         }
 
-        if (_source is not null && page >= 1 && page <= PageCount)
+        if (_opened && _session.Pages is var pages && page >= 1 && page <= pages.Count)
         {
-            var png = await _source.PictureAsync(page - 1, PagePictureWidth, ct);
+            var png = await PdfPagePainter.PngAsync(_session, pages, page - 1, PagePictureWidth, ct);
             if (png is { Length: > 0 })
                 return ToolResult.Ok(
                     $"Drew page {page} as the reader shows it.",
@@ -1595,7 +1658,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     /// </summary>
     private async Task<ToolResult> SetMarginsToolAsync(JsonObject args, CancellationToken ct)
     {
-        if (_source is not { } pages) return Unreadable();
+        if (!_opened) return Unreadable();
         if (!PagesPanel.CanEdit) return ToolResult.Error("This document's pages can't be edited: an XFA form lays the whole document out itself.");
 
         var unit = ReadText(args, "unit") ?? "mm";
@@ -1634,38 +1697,29 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
         var margins = new PdfMargins(given[0], given[1], given[2], given[3], across.Value, down.Value);
         var sameScale = ReadFlag(args, "same_scale") ?? true;
 
-        var arrangement = _session.Arrangement;
-        var numbers = ReadNumbers(args, "pages") is { Count: > 0 } asked ? asked.Distinct().Order().ToList() : Enumerable.Range(1, arrangement.Count).ToList();
-        if (numbers.FirstOrDefault(number => number < 1 || number > arrangement.Count) is var stray and not 0)
-            return ToolResult.Error($"{FileName} has no page {stray}; it has {arrangement.Count}.");
+        // The version measured: the edit is made to it, or not at all.
+        var pages = _session.Pages;
+        var numbers = ReadNumbers(args, "pages") is { Count: > 0 } asked ? asked.Distinct().Order().ToList() : Enumerable.Range(1, pages.Count).ToList();
+        if (numbers.FirstOrDefault(number => number < 1 || number > pages.Count) is var stray and not 0)
+            return ToolResult.Error($"{FileName} has no page {stray}; it has {pages.Count}.");
 
-        var noRoom = numbers.Where(number => margins.Room(_session.PageSize(number - 1)) is null).ToList();
+        var noRoom = numbers.Where(number => margins.Room(pages.Size(number - 1)) is null).ToList();
         if (noRoom.Count > 0) return ToolResult.Error($"Those margins leave no room on page {string.Join(", ", noRoom)}.");
 
-        var content = new Dictionary<int, System.Windows.Rect>();
+        var content = new Dictionary<int, LayoutRect>();
         var blank = new List<int>();
-        try
+        foreach (var number in numbers)
         {
-            foreach (var number in numbers)
-            {
-                if (await PdfPageContent.FindAsync(pages, number - 1, ct) is { } box) content[number - 1] = box;
-                else blank.Add(number);
-            }
-        }
-        catch (InvalidOperationException)
-        {
-            return Unreadable();
+            if (await PdfPageContent.FindAsync(_session, pages, number - 1, ct) is { } box) content[number - 1] = box;
+            else blank.Add(number);
         }
 
         if (content.Count == 0) return ToolResult.Ok("nothing to move", $"The pages asked for have nothing on them; {FileName} is as it was.");
 
-        var made = await _shell.RunOnUiAsync(() =>
-        {
-            if (!ReferenceEquals(_session.Arrangement, arrangement)) return Task.FromResult(false);
-            _session.SetMargins(content, margins, sameScale);
-            return Task.FromResult(true);
-        });
-        if (!made) return ToolResult.Error("The pages changed while their content was being found, so nothing was moved; ask again.");
+        if (await EditPagesAsync(() => ReferenceEquals(_session.Text.Current, pages.Document)
+                ? _session.SetMarginsAsync(content, margins, sameScale)
+                : throw new PdfEditRefusedException(_path, PdfEditRefusal.Superseded)) is { } refused)
+            return ToolResult.Error(refused);
 
         var said = string.Create(CultureInfo.InvariantCulture,
             $"Set margins on {content.Count} page(s) of {FileName}: top {given[1] * perPoint:0.#}, bottom {given[3] * perPoint:0.#}, "
@@ -1679,20 +1733,14 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     private async Task<ToolResult> EditImageToolAsync(JsonObject args, CancellationToken ct)
     {
         if (ReadInt(args, "page") is not int page) return ToolResult.Error("No page number was given.");
-        if (_source is not { } pages) return Unreadable();
+        if (!_opened) return Unreadable();
         if (_images is null) return ToolResult.Error("This document's images can't be opened in the image editor here.");
         if (!PagesPanel.CanEdit) return ToolResult.Error("This document can't be edited: an XFA form lays the whole document out itself.");
-        if (page < 1 || page > pages.PageCount) return ToolResult.Error($"{FileName} has no page {page}; it has {pages.PageCount}.");
 
-        IReadOnlyList<PdfPlacedImage> drawn;
-        try
-        {
-            drawn = (await pages.ImagesAsync(page - 1, ct)).DistinctBy(image => image.Key).ToList();
-        }
-        catch (InvalidOperationException)
-        {
-            return Unreadable();
-        }
+        var pages = _session.Pages;
+        if (page < 1 || page > pages.Count) return ToolResult.Error($"{FileName} has no page {page}; it has {pages.Count}.");
+
+        var drawn = (await _session.PicturesAsync(pages, page - 1, ct)).DistinctBy(image => image.Image).ToList();
 
         if (drawn.Count == 0)
             return ToolResult.Ok($"page {page} has no image to edit",
@@ -1703,7 +1751,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
             return ToolResult.Error($"Page {page} draws {drawn.Count} images that can be edited; say which with 'index' (1–{drawn.Count}):\n" + Described(drawn));
 
         var image = drawn[(index ?? 1) - 1];
-        if (await OpenImageInEditorAsync(image.Key, ct) is not var (name, file))
+        if (await OpenImageInEditorAsync(image.Image, ct) is not var (name, file))
             return ToolResult.Error("That image can't be read from the document, so it can't be edited.");
 
         return ToolResult.Ok($"opened {name} in the image editor",
@@ -1715,7 +1763,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     /// <summary><c>pdf_split_pages</c>: the sheets asked for cut into their pages and put in the order asked for, as one edit.</summary>
     private async Task<ToolResult> SplitPagesToolAsync(JsonObject args, CancellationToken ct)
     {
-        if (_source is null) return Unreadable();
+        if (!_opened) return Unreadable();
         if (!PagesPanel.CanEdit) return ToolResult.Error("This document's pages can't be edited: an XFA form lays the whole document out itself.");
         if (ReadInt(args, "parts") is not { } parts || parts is not (2 or 3 or 4)) return ToolResult.Error("'parts' is 2, 3 or 4: how many pages each sheet holds.");
 
@@ -1741,10 +1789,10 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
             return ToolResult.Error("A folded booklet unfolds from halves only: parts 2.");
 
         if (Targets(args) is not { } targets) return ToolResult.Error(NoSuchPage(args));
-        var before = _session.Arrangement.Count;
-        if (await EditPagesAsync(() => _session.Split(targets, parts, direction.Value, order.Value)) is { } refused) return ToolResult.Error(refused);
+        var before = _session.PageCount;
+        if (await EditPagesAsync(() => _session.SplitAsync(targets, parts, direction.Value, order.Value)) is { } refused) return ToolResult.Error(refused);
 
-        var now = _session.Arrangement.Count;
+        var now = _session.PageCount;
         return ToolResult.Ok($"split {targets.Count} page(s) into {now - before + targets.Count}",
             $"Split {targets.Count} page(s) of {FileName} into {now - before + targets.Count} pages, {Said(order.Value)}; the document now has {now} pages. "
             + "The user can undo it, and keeps it by saving the PDF.");
@@ -1760,7 +1808,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     /// <summary><c>pdf_merge_pages</c>: the pages asked for put several to a sheet, or folded into a booklet, as one edit.</summary>
     private async Task<ToolResult> MergePagesToolAsync(JsonObject args, CancellationToken ct)
     {
-        if (_source is null) return Unreadable();
+        if (!_opened) return Unreadable();
         if (!PagesPanel.CanEdit) return ToolResult.Error("This document's pages can't be edited: an XFA form lays the whole document out itself.");
         if (ReadInt(args, "per_sheet") is not { } perSheet || perSheet is not (2 or 3 or 4)) return ToolResult.Error("'per_sheet' is 2, 3 or 4: how many pages go on each sheet.");
 
@@ -1799,9 +1847,9 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
 
         if (Targets(args) is not { } targets) return ToolResult.Error(NoSuchPage(args));
         if (targets.Count < 2) return ToolResult.Error("Pages are merged two or more at a time.");
-        if (await EditPagesAsync(() => _session.Merge(targets, perSheet, direction.Value, booklet, paper.Value, cut.Value)) is { } refused) return ToolResult.Error(refused);
+        if (await EditPagesAsync(() => _session.MergeAsync(targets, perSheet, direction.Value, booklet, paper.Value, cut.Value)) is { } refused) return ToolResult.Error(refused);
 
-        var now = _session.Arrangement.Count;
+        var now = _session.PageCount;
         var onPaper = asked.ToLowerInvariant() switch { "none" => string.Empty, "pages_own" => ", each on the pages' own paper", _ => $", on {asked}" };
         var done = booklet
             ? $"Folded {targets.Count} page(s) of {FileName} into a stapled booklet's sheets{onPaper}, {Printed(cut.Value)}"
@@ -1823,42 +1871,42 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     /// </summary>
     private IReadOnlyCollection<int>? Targets(JsonObject args)
     {
-        var count = _session.Arrangement.Count;
+        var count = _session.PageCount;
         if (ReadNumbers(args, "pages") is not { Count: > 0 } asked) return Enumerable.Range(0, count).ToList();
         return asked.All(number => number >= 1 && number <= count) ? asked.Distinct().Order().Select(number => number - 1).ToList() : null;
     }
 
     private string NoSuchPage(JsonObject args) =>
-        $"{FileName} has no page {ReadNumbers(args, "pages")!.First(number => number < 1 || number > _session.Arrangement.Count)}; it has {_session.Arrangement.Count}.";
+        $"{FileName} has no page {ReadNumbers(args, "pages")!.First(number => number < 1 || number > _session.PageCount)}; it has {_session.PageCount}.";
 
     /// <summary>A page edit made on the thread edits are made on; why it was refused, or null when it was made.</summary>
-    private async Task<string?> EditPagesAsync(Action edit)
+    private async Task<string?> EditPagesAsync(Func<Task> edit)
     {
-        string? refused = null;
-        await _shell.RunOnUiAsync(() =>
+        try
         {
-            try
+            await _shell.RunOnUiAsync(async () =>
             {
-                edit();
-            }
-            catch (PdfEditRefusedException refusal)
-            {
-                refused = PdfPagesPanel.Refusal(refusal);
-            }
-            catch (ArgumentException wrong)
-            {
-                refused = wrong.Message;
-            }
-        });
-        return refused;
+                await edit();
+                return true;
+            });
+            return null;
+        }
+        catch (PdfEditRefusedException refusal)
+        {
+            return PdfPagesPanel.Refusal(refusal);
+        }
+        catch (ArgumentException wrong)
+        {
+            return wrong.Message;
+        }
     }
 
     /// <summary>Where an image is drawn on its page, in points from the page's top left, as the assistant is told it.</summary>
-    private static string Placement(PdfPlacedImage image) => string.Create(CultureInfo.InvariantCulture,
+    private static string Placement(PdfPlacedPicture image) => string.Create(CultureInfo.InvariantCulture,
         $"drawn {image.Bounds.Width:0}×{image.Bounds.Height:0} pt at {image.Bounds.X:0}, {image.Bounds.Y:0} pt from the page's top left");
 
     /// <summary>A page's editable images, one to a line, numbered as <c>pdf_edit_image</c> takes them.</summary>
-    private static string Described(IReadOnlyList<PdfPlacedImage> drawn) =>
+    private static string Described(IReadOnlyList<PdfPlacedPicture> drawn) =>
         string.Join("\n", drawn.Select((image, at) => $"{at + 1}: {Placement(image)}"));
 
     private static double? ReadNumber(JsonObject args, string name)
@@ -1944,16 +1992,16 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
 
     /// <summary>The next hit of <see cref="FindText"/>, searching the document first when the text changed.</summary>
     [RelayCommand]
-    private Task FindNextAsync() => FindStepAsync(forward: true);
+    private void FindNext() => FindStep(forward: true);
 
     /// <summary>The previous hit of <see cref="FindText"/>, searching the document first when the text changed.</summary>
     [RelayCommand]
-    private Task FindPreviousAsync() => FindStepAsync(forward: false);
+    private void FindPrevious() => FindStep(forward: false);
 
-    private async Task FindStepAsync(bool forward)
+    private void FindStep(bool forward)
     {
         var query = FindText.Trim();
-        if (query.Length == 0 || _source is null)
+        if (query.Length == 0 || !_opened || FindInPages is null)
         {
             ClearFind();
             return;
@@ -1961,87 +2009,35 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
 
         if (!string.Equals(query, _foundFor, StringComparison.Ordinal))
         {
-            await FindAllAsync(query);
+            FindAll(query);
             return;
         }
 
-        if (FoundRanges.Count == 0) return;
-        FindIndex = (FindIndex + (forward ? 1 : -1) + FoundRanges.Count) % FoundRanges.Count;
-        FindStatus = Str.Format("Pdf.Find.ResultFormat", FindIndex + 1, FoundRanges.Count);
+        if (_foundCount == 0 || StepFound is not { } step) return;
+        FindStatus = Str.Format("Pdf.Find.ResultFormat", step(forward ? 1 : -1) + 1, _foundCount);
     }
 
     /// <summary>
-    /// Every hit of <paramref name="query"/>, page by page from the page being read round to the one before it, so the
-    /// first hit shown is the nearest ahead. A page's text is the text the reader selects, so a hit is a stretch of it the
-    /// reader can wash. Hits are shown as each page is searched; a new search abandons this one.
+    /// Every place the pages say <paramref name="query"/> — where it is drawn, as the reader reads it — found by the text surface, the
+    /// one looked at the nearest on or after the page being read.
     /// </summary>
-    private async Task FindAllAsync(string query)
+    private void FindAll(string query)
     {
-        _finding?.Cancel();
-        var finding = _finding = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+        if (FindInPages is not { } find) return;
+
         _foundFor = query;
-        FoundRanges = [];
-        FindIndex = -1;
-        OnPropertyChanged(nameof(FoundRanges));
-        FindStatus = Str.Get("Pdf.Find.Searching");
-
-        var hits = new List<PageRange>();
-        var start = Math.Clamp(CurrentPage - 1, 0, Math.Max(0, PageCount - 1));
-        try
-        {
-            for (var step = 0; step < PageCount; step++)
-            {
-                var index = (start + step) % PageCount;
-                var text = await _source!.TextAsync(index, finding.Token);
-                for (var at = text.IndexOf(query, StringComparison.CurrentCultureIgnoreCase);
-                     at >= 0;
-                     at = text.IndexOf(query, at + query.Length, StringComparison.CurrentCultureIgnoreCase))
-                    hits.Add(new PageRange(index, at, query.Length));
-
-                if (hits.Count > 0 && FindIndex < 0)
-                {
-                    Publish(hits, 0);
-                    FindStatus = Str.Format("Pdf.Find.ResultFormat", 1, hits.Count);
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        if (finding != _finding) return;
-        Publish(hits, hits.Count == 0 ? -1 : Math.Max(FindIndex, 0));
-        FindStatus = hits.Count == 0
-            ? Str.Get("Pdf.Find.None")
-            : Str.Format("Pdf.Find.ResultFormat", FindIndex + 1, hits.Count);
-    }
-
-    private void Publish(List<PageRange> hits, int index)
-    {
-        // Hits are kept in reading order, which is not the order they were found in when the search started part-way.
-        FoundRanges = [.. hits.OrderBy(static h => h.Page).ThenBy(static h => h.Start)];
-        OnPropertyChanged(nameof(FoundRanges));
-        FindIndex = index < 0 ? -1 : FirstFrom(CurrentPage - 1, index);
-    }
-
-    /// <summary>The hit to show first: the first on or after the page being read.</summary>
-    private int FirstFrom(int page, int fallback)
-    {
-        for (var i = 0; i < FoundRanges.Count; i++)
-            if (FoundRanges[i].Page >= page) return i;
-        return Math.Min(fallback, FoundRanges.Count - 1);
+        var (count, at) = find(query);
+        _foundCount = count;
+        FindStatus = count == 0 ? Str.Get("Pdf.Find.None") : Str.Format("Pdf.Find.ResultFormat", at + 1, count);
     }
 
     /// <summary>Drops the search and its hits.</summary>
     [RelayCommand]
     private void ClearFind()
     {
-        _finding?.Cancel();
         _foundFor = string.Empty;
-        FoundRanges = [];
-        OnPropertyChanged(nameof(FoundRanges));
-        FindIndex = -1;
+        _foundCount = 0;
+        StopFinding?.Invoke();
         FindStatus = string.Empty;
     }
 
@@ -2054,15 +2050,21 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     public bool CanPrint => _printing is not null;
 
     /// <summary>
-    /// The document through the printer: each page laid as the reader lays it, centred on its sheet as large as fits; a print still going
-    /// when the tab closes is abandoned with it.
+    /// The document as its page shows it, as something to print — handed in by the view, whose surface the engine lays it for paper through, a
+    /// page to a sheet; null where nothing shows it.
+    /// </summary>
+    public Func<IPrintable>? Printable { get; set; }
+
+    /// <summary>
+    /// The document through the printer, as its page shows it: each page laid by the engine as the reader's are, centred on its sheet as large as
+    /// fits; a print still going when the tab closes is abandoned with it.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanPrint))]
     private async Task PrintAsync()
     {
-        if (_printing is null || _source is not { } source) return;
+        if (_printing is null || !_opened || Printable is not { } printable) return;
 
-        var outcome = await _printing.PrintAsync(new PdfPrint(FileName, source), _cts.Token);
+        var outcome = await _printing.PrintAsync(printable(), _cts.Token);
         if (outcome is { End: PrintEnd.Failed, Why: { } why }) ShowPrintFailure(why);
     }
 }

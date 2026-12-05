@@ -3,7 +3,6 @@ using System.Linq;
 using System.Windows.Media;
 using Nexaflow.Markdown.Music;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Scores.Model;
 using Nexaflow.Markdown.Scores.Rendering;

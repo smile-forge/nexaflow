@@ -1,7 +1,7 @@
 namespace Nexaflow.Markdown.Layout;
 
 /// <summary>
-/// How a piece is painted beyond the marks it holds: turned, scaled, snapped to a pixel grid, clipped, faded, masked, and
+/// How a piece is painted beyond the marks it holds: turned, scaled, snapped to a pixel grid, clipped, faded, masked, blended, and
 /// kept as a picture once painted. A side table, null for nearly every piece.
 /// </summary>
 /// <param name="Turn">How the piece is turned inside whatever holds it, applied in order about its own anchor.</param>
@@ -11,11 +11,20 @@ namespace Nexaflow.Markdown.Layout;
 /// <param name="Clip">The only part of the piece that shows, in its own frame.</param>
 /// <param name="Opacity">How strongly the piece shows, from 0 to 1.</param>
 /// <param name="Mask">How strongly each part shows, as the alpha of an ink laid over it.</param>
+/// <param name="Blend">
+/// How the piece is put onto what is already drawn under it: over it, as nearly everything is, or blended with it as the mode
+/// says — every pixel of the piece worked out from its own colour and the colour under it.
+/// </param>
+/// <param name="Isolated">
+/// Whether what a piece inside blends with stops here: true where only what this piece itself draws counts as being under it,
+/// and nothing drawn before it does — a page, whatever else is drawn beside it. The root of a tree always is.
+/// </param>
 public sealed record LayoutPaint(IReadOnlyList<LayoutTurn>? Turn = null, LayoutGuides? Snap = null, LayoutKept? Kept = null,
-                                   double Scale = 1, LayoutShape? Clip = null, double Opacity = 1, LayoutInk? Mask = null)
+                                   double Scale = 1, LayoutShape? Clip = null, double Opacity = 1, LayoutInk? Mask = null,
+                                   LayoutBlend Blend = LayoutBlend.Normal, bool Isolated = false)
 {
     public bool Matters => Turn is { Count: > 0 } || Snap is not null || Kept is not null || Scale != 1 || Clip is not null
-                           || Opacity < 1 || Mask is not null;
+                           || Opacity < 1 || Mask is not null || Blend != LayoutBlend.Normal || Isolated;
 
     public bool Applies => Turn is { Count: > 0 } || Scale != 1;
 
@@ -35,6 +44,61 @@ public sealed record LayoutPaint(IReadOnlyList<LayoutTurn>? Turn = null, LayoutG
             return applied;
         }
     }
+}
+
+/// <summary>
+/// How a piece is put onto what is drawn under it (<see cref="LayoutPaint.Blend"/>): the modes every page-description language
+/// shares, worked on each colour the piece draws, <c>B(under, own)</c>.
+/// </summary>
+public enum LayoutBlend
+{
+    /// <summary>Its own colour, over what is under it.</summary>
+    Normal,
+
+    /// <summary>The two multiplied: never lighter than either.</summary>
+    Multiply,
+
+    /// <summary>The two inverted, multiplied and inverted back: never darker than either.</summary>
+    Screen,
+
+    /// <summary>Multiplied or screened as what is under it is dark or light.</summary>
+    Overlay,
+
+    /// <summary>The darker of the two.</summary>
+    Darken,
+
+    /// <summary>The lighter of the two.</summary>
+    Lighten,
+
+    /// <summary>What is under it brightened to show its own colour.</summary>
+    ColorDodge,
+
+    /// <summary>What is under it darkened to show its own colour.</summary>
+    ColorBurn,
+
+    /// <summary>Multiplied or screened as its own colour is dark or light.</summary>
+    HardLight,
+
+    /// <summary>Darkened or lightened as its own colour is dark or light, softly.</summary>
+    SoftLight,
+
+    /// <summary>The darker taken from the lighter.</summary>
+    Difference,
+
+    /// <summary>Like <see cref="Difference"/>, lower in contrast.</summary>
+    Exclusion,
+
+    /// <summary>Its own hue, with the saturation and luminosity of what is under it.</summary>
+    Hue,
+
+    /// <summary>Its own saturation, with the hue and luminosity of what is under it.</summary>
+    Saturation,
+
+    /// <summary>Its own hue and saturation, with the luminosity of what is under it.</summary>
+    Color,
+
+    /// <summary>Its own luminosity, with the hue and saturation of what is under it.</summary>
+    Luminosity,
 }
 
 /// <summary>
@@ -81,8 +145,29 @@ public sealed class LayoutKept
 /// Whether pressing it shows what was written so it can be typed into: true for a run that is a formatted view of its own source,
 /// false for one that says something about a part rather than showing it, like the share of a pie a slice takes.
 /// </param>
-public sealed record LayoutWords(IShapedText Glyphs, LayoutPoint At, bool Maps, bool Writes = false)
+/// <param name="Letters">
+/// Where each letter is written in the part, for a run that maps its letters to what was written but not one character apiece —
+/// letters set by codes, or with something written between them; null where each letter is the character at its own place.
+/// </param>
+public sealed record LayoutWords(IShapedText Glyphs, LayoutPoint At, bool Maps, bool Writes = false, LayoutLetters? Letters = null)
 {
+    /// <summary>Where letter <paramref name="index"/> begins in the part the run stands for; past the last letter, where the last ends.</summary>
+    public int WrittenFrom(int index) => Letters?.Start(index) ?? index;
+
+    /// <summary>Where the letters before position <paramref name="index"/> end in the part the run stands for: where a caret put there is.</summary>
+    public int WrittenTo(int index) => Letters?.End(index) ?? index;
+
+    /// <summary>Where in the part the run stands for <paramref name="at"/> means, in its piece's own frame — as <see cref="IndexAt(LayoutPoint)"/>.</summary>
+    public int WrittenAt(LayoutPoint at) => WrittenTo(IndexAt(at));
+
+    /// <summary>The position a place in the part the run stands for is drawn at: after every letter written wholly before it.</summary>
+    public int LettersBefore(int offset) => Letters?.Before(offset) ?? offset;
+
+    /// <summary>How many of its letters begin before a place in the part the run stands for.</summary>
+    public int LettersBegun(int offset) => Letters?.Begun(offset) ?? offset;
+
+    /// <summary>What a stretch of the part the run stands for covers, in the piece's own frame: every letter it reaches into.</summary>
+    public LayoutRect CoversWritten(int from, int to) => Covers(LettersBefore(from), LettersBegun(to));
     /// <summary>How many characters are drawn.</summary>
     public int Length => Glyphs.Text.Length;
 
@@ -167,5 +252,7 @@ public sealed record LayoutWords(IShapedText Glyphs, LayoutPoint At, bool Maps, 
 
     /// <summary>Where one letter was drawn, in the piece's own frame.</summary>
     private LayoutRect Box(int index) =>
-        Glyphs.Covers(At, index, 1) is { IsEmpty: false } box ? box : new LayoutRect(At.X, At.Y, 0, Glyphs.Height);
+        Glyphs.LetterAt(index) is { IsEmpty: false } box
+            ? new LayoutRect(box.X + At.X, box.Y + At.Y, box.Width, box.Height)
+            : new LayoutRect(At.X, At.Y, 0, Glyphs.Height);
 }

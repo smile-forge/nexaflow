@@ -8,7 +8,6 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Media.TextFormatting;
 using Nexaflow.Markdown.Layout;
-using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Visuals.Text.Fonts;
 using Nexaflow.Markdown.Prose;
@@ -269,6 +268,39 @@ public sealed class WpfMedium : ILayoutMedium
             RadiusY = radiusY,
         }, stops, transform);
 
+    /// <inheritdoc/>
+    /// <remarks>
+    /// WPF's radial gradient runs out from a focus to one ellipse, which is the two circles exactly where one holds the other — the
+    /// shape nearly everything is written in: the larger is the ellipse, the smaller's centre the focus, and the stops moved out to
+    /// where the smaller's edge falls. Two circles apart are drawn the same way, as near as that comes.
+    /// </remarks>
+    public LayoutInk RadialGradient(IReadOnlyList<(LayoutColor Color, double At)> stops, LayoutPoint fromCentre, double fromRadius, LayoutPoint toCentre,
+                                    double toRadius, LayoutMatrix transform)
+    {
+        var outward = toRadius >= fromRadius;
+        var (inner, innerRadius, outer, outerRadius) = outward
+            ? (fromCentre, fromRadius, toCentre, toRadius)
+            : (toCentre, toRadius, fromCentre, fromRadius);
+        if (outerRadius <= 0) return Ink(new LayoutColor(0, 0, 0, 0));
+
+        var start = innerRadius / outerRadius;
+        var placed = new List<(LayoutColor Color, double At)>(stops.Count);
+        if (outward)
+            foreach (var (color, at) in stops) placed.Add((color, start + ((1 - start) * at)));
+        else
+            for (var at = stops.Count - 1; at >= 0; at--) placed.Add((stops[at].Color, start + ((1 - start) * (1 - stops[at].At))));
+
+        return Measured(new RadialGradientBrush
+        {
+            MappingMode = BrushMappingMode.Absolute,
+            Center = outer.ToWpf(),
+            GradientOrigin = inner.ToWpf(),
+            RadiusX = outerRadius,
+            RadiusY = outerRadius,
+            SpreadMethod = GradientSpreadMethod.Pad,
+        }, placed, transform);
+    }
+
     /// <summary>A gradient measured where what it fills is drawn: its stops, carried by <paramref name="transform"/>, and frozen.</summary>
     private static WpfInk Measured(GradientBrush ink, IReadOnlyList<(LayoutColor Color, double At)> stops, LayoutMatrix transform)
     {
@@ -291,6 +323,10 @@ public sealed class WpfMedium : ILayoutMedium
 
     public LayoutShape Widen(LayoutShape shape, double thickness) =>
         WpfShape.Of(((WpfShape)shape).Geometry.GetWidenedPathGeometry(new Pen(Brushes.Black, thickness)));
+
+    /// <inheritdoc/>
+    public LayoutShape Widen(LayoutShape shape, LayoutStroke stroke) =>
+        WpfShape.Of(((WpfShape)shape).Geometry.GetWidenedPathGeometry(((WpfStroke)stroke).PenFor(Brushes.Black)));
 
     public LayoutShape Resolved(LayoutShape shape)
     {
@@ -316,12 +352,237 @@ public sealed class WpfMedium : ILayoutMedium
     public LayoutPicture Picture(ImageSource picture) => WpfPicture.Of(picture);
 
     /// <inheritdoc/>
-    public LayoutPicture Picture(LayoutPixels pixels)
+    public LayoutPicture Picture(LayoutPixels pixels) => WpfPicture.Of(WpfPicture.Bitmap(pixels));
+
+    /// <inheritdoc/>
+    public LayoutInk PictureInk(LayoutPicture picture, LayoutRect box, LayoutMatrix placement)
     {
-        var picture = BitmapSource.Create(pixels.Across, pixels.Down, 96, 96, PixelFormats.Bgra32, null, pixels.Bgra, pixels.Across * 4);
+        var ink = new ImageBrush(((WpfPicture)picture).Source)
+        {
+            Stretch = Stretch.Fill,
+            ViewportUnits = BrushMappingMode.Absolute,
+            Viewport = box.ToWpf(),
+        };
+
+        if (!placement.IsIdentity) ink.Transform = new MatrixTransform(placement.ToWpf());
+        RenderOptions.SetBitmapScalingMode(ink, BitmapScalingMode.HighQuality);
+        ink.Freeze();
+
+        return new WpfInk(ink);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// WPF draws a tile brush by drawing its whole tile, gaps and all, into one picture of bounded size, so a cell stepped far wider
+    /// than itself — a picture repeated 99999 apart so that it shows once — would be drawn so small it blurs. Where no more than one
+    /// of its repeats reaches <paramref name="reach"/>, that one is drawn on its own, as it would be by itself.
+    /// </remarks>
+    public LayoutInk TileInk(LayoutPiece cell, LayoutRect cellBox, LayoutVector step, LayoutMatrix placement, LayoutRect reach, LayoutInk? tint = null)
+    {
+        var stride = new Vector(Math.Abs(step.X), Math.Abs(step.Y));
+        if (stride.X <= 0 || stride.Y <= 0) return Ink(new LayoutColor(0, 0, 0, 0));
+
+        var drawn = WpfPainter.Recording(cell, Brushes.Black);
+        if (tint is WpfInk { Brush: var tinting }) drawn = Tinted(drawn, tinting);
+
+        var bounds = cellBox.ToWpf();
+        var tile = new Rect(bounds.Left, bounds.Top, stride.X, stride.Y);
+
+        // What one cell keeps of its drawing is its box; the tile is the step, which may be larger (gaps) or smaller (overlap, which
+        // a tile cannot show — the overlap is cut).
+        var kept = new DrawingGroup { ClipGeometry = new RectangleGeometry(bounds) };
+        kept.Children.Add(drawn);
+        kept.Freeze();
+
+        var placing = placement.ToWpf();
+
+        DrawingBrush ink;
+        switch (Repeats(bounds, stride, placing, reach.ToWpf()))
+        {
+            case { Count: 0 }:
+                return Ink(new LayoutColor(0, 0, 0, 0));
+
+            case { Count: 1, Offset: var offset }:
+                ink = new DrawingBrush(kept)
+                {
+                    TileMode = TileMode.None,
+                    Stretch = Stretch.Fill,
+                    ViewboxUnits = BrushMappingMode.Absolute,
+                    Viewbox = bounds,
+                    ViewportUnits = BrushMappingMode.Absolute,
+                    Viewport = Rect.Offset(bounds, offset),
+                };
+                break;
+
+            default:
+                ink = new DrawingBrush(kept)
+                {
+                    TileMode = TileMode.Tile,
+                    Stretch = Stretch.None,
+                    AlignmentX = AlignmentX.Left,
+                    AlignmentY = AlignmentY.Top,
+                    ViewboxUnits = BrushMappingMode.Absolute,
+                    Viewbox = tile,
+                    ViewportUnits = BrushMappingMode.Absolute,
+                    Viewport = tile,
+                };
+                break;
+        }
+
+        if (!placing.IsIdentity) ink.Transform = new MatrixTransform(placing);
+        ink.Freeze();
+
+        return new WpfInk(ink);
+    }
+
+    /// <summary>A cell in <paramref name="tint"/>: the colour shown wherever it paints, by how much it paints there.</summary>
+    private static Drawing Tinted(Drawing cell, Brush tint)
+    {
+        var area = cell.Bounds;
+        if (area.IsEmpty) return cell;
+
+        var shapes = new DrawingBrush(cell)
+        {
+            Stretch = Stretch.Fill,
+            ViewboxUnits = BrushMappingMode.Absolute,
+            Viewbox = area,
+            ViewportUnits = BrushMappingMode.Absolute,
+            Viewport = area,
+        };
+
+        var tinted = new DrawingGroup { OpacityMask = shapes };
+        tinted.Children.Add(new GeometryDrawing(tint, null, new RectangleGeometry(area)));
+        tinted.Freeze();
+
+        return tinted;
+    }
+
+    /// <summary>
+    /// How many of a cell's repeats — <paramref name="bounds"/> moved by whole steps of <paramref name="stride"/>, in the cell's own
+    /// frame — reach <paramref name="reach"/> through <paramref name="placement"/>, counted no further than two; and, where it is one,
+    /// how far that one is moved.
+    /// </summary>
+    private static (int Count, Vector Offset) Repeats(Rect bounds, Vector stride, Matrix placement, Rect reach)
+    {
+        if (!placement.HasInverse || reach.IsEmpty) return (2, default);
+
+        var back = placement;
+        back.Invert();
+        var within = Rect.Transform(reach, back);
+
+        static (long From, long To) Steps(double cellFrom, double cellTo, double reachFrom, double reachTo, double step) =>
+            ((long)Math.Ceiling((reachFrom - cellTo) / step), (long)Math.Floor((reachTo - cellFrom) / step));
+
+        var (fromX, toX) = Steps(bounds.Left, bounds.Right, within.Left, within.Right, stride.X);
+        var (fromY, toY) = Steps(bounds.Top, bounds.Bottom, within.Top, within.Bottom, stride.Y);
+        var across = Math.Max(0, toX - fromX + 1);
+        var down = Math.Max(0, toY - fromY + 1);
+
+        if (across == 0 || down == 0) return (0, default);
+        if (across > 1 || down > 1) return (2, default);
+
+        return (1, new Vector(fromX * stride.X, fromY * stride.Y));
+    }
+
+    /// <summary>How finely a mask read as levels is sampled, in pixels to a device-independent pixel: twice the layout's, so its soft edges stay clean when it is read close up.</summary>
+    private const double MaskResolution = 2;
+
+    /// <summary>The most pixels one mask read as levels is drawn into, however large it is.</summary>
+    private const double MaskPixels = 8_000_000;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// A mask read as its alpha with nothing to go through is its drawing, whose alpha is what an opacity mask reads. Read as
+    /// luminosity, or through a transfer, it is painted into a picture — over its backdrop where it is read as luminosity — whose
+    /// alpha is each pixel's level (<see cref="LayoutCompositing.Levels"/>).
+    /// </remarks>
+    public LayoutInk MaskInk(LayoutPiece drawn, LayoutMaskReads reads, LayoutColor backdrop, byte[]? transfer, LayoutRect reach)
+    {
+        var drawing = WpfPainter.Recording(drawn, Brushes.Black);
+        var bounds = drawing.Bounds;
+        var outside = LayoutCompositing.Transferred(
+            reads == LayoutMaskReads.Luminosity ? LayoutCompositing.Luma(backdrop.R, backdrop.G, backdrop.B) : (byte)0, transfer);
+        var area = reach.ToWpf();
+
+        Brush? ink = null;
+        if (!bounds.IsEmpty && bounds.Width > 0 && bounds.Height > 0)
+        {
+            if (reads == LayoutMaskReads.Alpha && transfer is null)
+                ink = new DrawingBrush(drawing)
+                {
+                    Stretch = Stretch.Fill,
+                    ViewboxUnits = BrushMappingMode.Absolute,
+                    Viewbox = bounds,
+                    ViewportUnits = BrushMappingMode.Absolute,
+                    Viewport = bounds,
+                };
+            else if (Rect.Intersect(bounds, area) is { IsEmpty: false, Width: > 0, Height: > 0 } shown)
+                ink = Around(Levels(drawing, shown, reads, backdrop, transfer), shown, outside, area);
+
+            ink?.Freeze();
+        }
+
+        if (ink is null)
+        {
+            var none = new SolidColorBrush(Color.FromArgb(outside, 0, 0, 0));
+            none.Freeze();
+            ink = none;
+        }
+
+        return new WpfInk(ink);
+    }
+
+    /// <summary>A mask's drawing over <paramref name="shown"/> as the levels it masks with: a picture whose alpha is each level.</summary>
+    private static ImageBrush Levels(Drawing drawing, Rect shown, LayoutMaskReads reads, LayoutColor backdrop, byte[]? transfer)
+    {
+        var resolution = Math.Min(MaskResolution, Math.Sqrt(MaskPixels / (shown.Width * shown.Height)));
+        var width = Math.Max(1, (int)Math.Ceiling(shown.Width * resolution));
+        var height = Math.Max(1, (int)Math.Ceiling(shown.Height * resolution));
+
+        var under = reads == LayoutMaskReads.Luminosity ? new SolidColorBrush(Color.FromRgb(backdrop.R, backdrop.G, backdrop.B)) : null;
+        var pixels = WpfPainter.Rastered(width, height, dc =>
+        {
+            if (under is not null) dc.DrawRectangle(under, null, new Rect(0, 0, width, height));
+            dc.PushTransform(new ScaleTransform(resolution, resolution));
+            dc.PushTransform(new TranslateTransform(-shown.X, -shown.Y));
+            dc.DrawDrawing(drawing);
+            dc.Pop();
+            dc.Pop();
+        });
+
+        var picture = BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null, LayoutCompositing.Levels(pixels, reads, transfer), width * 4);
         picture.Freeze();
 
-        return WpfPicture.Of(picture);
+        return new ImageBrush(picture)
+        {
+            Stretch = Stretch.Fill,
+            ViewportUnits = BrushMappingMode.Absolute,
+            Viewport = shown,
+        };
+    }
+
+    /// <summary>
+    /// <paramref name="inner"/> where a mask's drawing is, and the level <paramref name="outside"/> over the rest of
+    /// <paramref name="reach"/> — just <paramref name="inner"/> where the rest hides everything anyway.
+    /// </summary>
+    private static Brush Around(Brush inner, Rect shown, byte outside, Rect reach)
+    {
+        if (outside == 0 || reach.IsEmpty) return inner;
+
+        var level = new SolidColorBrush(Color.FromArgb(outside, 0, 0, 0));
+        var whole = new DrawingGroup();
+        whole.Children.Add(new GeometryDrawing(level, null,
+            new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(reach), new RectangleGeometry(shown))));
+        whole.Children.Add(new GeometryDrawing(inner, null, new RectangleGeometry(shown)));
+
+        return new DrawingBrush(whole)
+        {
+            Stretch = Stretch.Fill,
+            ViewboxUnits = BrushMappingMode.Absolute,
+            Viewbox = reach,
+            ViewportUnits = BrushMappingMode.Absolute,
+            Viewport = reach,
+        };
     }
 
     /// <inheritdoc/>
@@ -384,395 +645,4 @@ public sealed class WpfMedium : ILayoutMedium
     /// <inheritdoc/>
     public byte[]? PaintedPng(LayoutPiece laid, LayoutRect area, double scale, LayoutInk text) =>
         WpfPainter.Painted(laid, area.ToWpf(), scale, text.Brush(), null) is { } painted ? WpfPainter.Png(painted) : null;
-}
-
-/// <summary>The renderer-free layout's values said in WPF's terms, and back.</summary>
-public static class WpfLayout
-{
-    public static Rect ToWpf(this LayoutRect rect) => rect.IsEmpty ? Rect.Empty : new Rect(rect.X, rect.Y, rect.Width, rect.Height);
-
-    public static LayoutRect ToLayout(this Rect rect) => rect.IsEmpty ? LayoutRect.Empty : new LayoutRect(rect.X, rect.Y, rect.Width, rect.Height);
-
-    public static Size ToWpf(this LayoutSize size) => new(size.Width, size.Height);
-
-    public static LayoutSize ToLayout(this Size size) => new(size.Width, size.Height);
-
-    public static Point ToWpf(this LayoutPoint point) => new(point.X, point.Y);
-
-    public static LayoutPoint ToLayout(this Point point) => new(point.X, point.Y);
-
-    public static LayoutMatrix ToLayout(this Matrix matrix) =>
-        new(matrix.M11, matrix.M12, matrix.M21, matrix.M22, matrix.OffsetX, matrix.OffsetY);
-
-    public static Matrix ToWpf(this LayoutMatrix matrix) =>
-        new(matrix.M11, matrix.M12, matrix.M21, matrix.M22, matrix.OffsetX, matrix.OffsetY);
-}
-
-/// <summary>An ink, as the brush WPF paints it with.</summary>
-public sealed class WpfInk(Brush brush) : LayoutInk
-{
-    public Brush Brush { get; } = brush;
-
-    public override LayoutColor Color => Brush is SolidColorBrush { Color: var color }
-        ? new LayoutColor(color.A, color.R, color.G, color.B)
-        : default;
-
-    public override bool Solid => Brush is SolidColorBrush;
-}
-
-/// <summary>A face, as the typeface WPF sets words in and the glyph typeface it places glyphs from.</summary>
-public sealed class WpfFace : LayoutFace
-{
-    public WpfFace(Typeface typeface)
-    {
-        Typeface = typeface;
-        Glyphs = typeface.TryGetGlyphTypeface(out var glyphs) ? glyphs : null;
-    }
-
-    /// <summary>A face for the font a typesetter's glyphs were already taken from.</summary>
-    public WpfFace(GlyphTypeface glyphs)
-    {
-        Typeface = new Typeface(new FontFamily(glyphs.FontUri.ToString()), glyphs.Style, glyphs.Weight, glyphs.Stretch);
-        Glyphs = glyphs;
-    }
-
-    public Typeface Typeface { get; }
-
-    public GlyphTypeface? Glyphs { get; }
-
-    public override string Family => Typeface.FontFamily.Source;
-
-    public override int Weight => Typeface.Weight.ToOpenTypeWeight();
-
-    public override bool Italic => Typeface.Style != FontStyles.Normal;
-}
-
-/// <summary>A run of words WPF set, and a run of words a renderer-free layout holds — one object, not two.</summary>
-public sealed class WpfText(string text, CultureInfo culture, Typeface face, double size, Brush ink)
-    : FormattedText(text, culture, FlowDirection.LeftToRight, face, size, ink, WpfMedium.Density), IShapedText
-{
-    public double WidthWithSpace => WidthIncludingTrailingWhitespace;
-
-    public double Overhang => OverhangAfter;
-
-    public double Room => MaxTextWidth;
-
-    /// <inheritdoc/>
-    /// <remarks>WPF breaks lines only between words, and sets a word wider than the room it is given with an ellipsis.</remarks>
-    public bool CutShort => MaxTextWidth > 0 && MinWidth > MaxTextWidth + 0.01;
-
-    public LayoutAlign Align => TextAlignment switch
-    {
-        TextAlignment.Right => LayoutAlign.Right,
-        TextAlignment.Center => LayoutAlign.Centre,
-        TextAlignment.Justify => LayoutAlign.Justify,
-        _ => LayoutAlign.Left,
-    };
-
-    public void Bound(double room, LayoutAlign align)
-    {
-        if (double.IsFinite(room))
-        {
-            var most = Math.Max(1, room);
-            if (MaxTextWidth != most) MaxTextWidth = most;
-        }
-
-        var wpf = align switch
-        {
-            LayoutAlign.Right => TextAlignment.Right,
-            LayoutAlign.Centre => TextAlignment.Center,
-            LayoutAlign.Justify => TextAlignment.Justify,
-            _ => TextAlignment.Left,
-        };
-
-        if (TextAlignment != wpf) TextAlignment = wpf;
-    }
-
-    public LayoutRect Covers(LayoutPoint at, int from, int count) =>
-        BuildHighlightGeometry(at.ToWpf(), from, count) is { } shape ? shape.Bounds.ToLayout() : LayoutRect.Empty;
-}
-
-/// <summary>Glyphs a typesetter placed, as WPF holds them and as a renderer-free layout does — one object.</summary>
-public sealed class WpfGlyphs(GlyphTypeface face, double size, Point origin, IList<ushort> indices, IList<double> advances,
-                                IList<Point>? offsets)
-    : GlyphRun(face, 0, false, size, (float)WpfMedium.Density, indices, origin, advances, offsets, null, null, null, null, null),
-      IShapedGlyphs
-{
-    public LayoutRect Covers => Rect.Offset(ComputeInkBoundingBox(), BaselineOrigin.X, BaselineOrigin.Y).ToLayout();
-}
-
-/// <summary>An outline, as the frozen geometry WPF draws.</summary>
-public sealed class WpfShape : LayoutShape
-{
-    private WpfShape(Geometry geometry) => Geometry = geometry;
-
-    /// <summary>An outline the medium has just made, frozen where it stands — nobody else holds it, so there is nothing to copy.</summary>
-    public static WpfShape Of(Geometry geometry)
-    {
-        if (!geometry.IsFrozen) geometry.Freeze();
-        return new(geometry);
-    }
-
-    public Geometry Geometry { get; }
-
-    public override LayoutRect Bounds => Geometry.Bounds.ToLayout();
-
-    public override bool Contains(LayoutPoint point) => Geometry.FillContains(point.ToWpf());
-
-    public override bool Touches(LayoutRect area) =>
-        Geometry.FillContainsWithDetail(new RectangleGeometry(area.ToWpf())) != IntersectionDetail.Empty;
-}
-
-internal sealed class WpfShapeBuilder : ShapeBuilder
-{
-    private readonly StreamGeometry _geometry = new();
-    private readonly StreamGeometryContext _into;
-
-    public WpfShapeBuilder(bool evenOdd)
-    {
-        _geometry.FillRule = evenOdd ? FillRule.EvenOdd : FillRule.Nonzero;
-        _into = _geometry.Open();
-    }
-
-    /// <summary>Whether the figure being made has its edges drawn by a pen.</summary>
-    private bool _stroked = true;
-
-    public override void Begin(LayoutPoint at, bool filled = true, bool closed = true, bool stroked = true)
-    {
-        _stroked = stroked;
-        _into.BeginFigure(at.ToWpf(), filled, closed);
-    }
-
-    public override void LineTo(LayoutPoint to, bool? stroked = null, bool smooth = false) => _into.LineTo(to.ToWpf(), stroked ?? _stroked, smooth);
-
-    public override void PolyLineTo(IReadOnlyList<LayoutPoint> points, bool? stroked = null, bool smooth = false) =>
-        _into.PolyLineTo([.. points.Select(point => point.ToWpf())], stroked ?? _stroked, smooth);
-
-    public override void BezierTo(LayoutPoint first, LayoutPoint second, LayoutPoint to, bool? stroked = null, bool smooth = false) =>
-        _into.BezierTo(first.ToWpf(), second.ToWpf(), to.ToWpf(), stroked ?? _stroked, smooth);
-
-    public override void QuadraticTo(LayoutPoint control, LayoutPoint to, bool? stroked = null, bool smooth = false) =>
-        _into.QuadraticBezierTo(control.ToWpf(), to.ToWpf(), stroked ?? _stroked, smooth);
-
-    public override void ArcTo(LayoutPoint to, double radiusX, double radiusY, double rotation, bool large, bool clockwise,
-                               bool? stroked = null, bool smooth = false) =>
-        _into.ArcTo(to.ToWpf(), new Size(radiusX, radiusY), rotation, large,
-                    clockwise ? SweepDirection.Clockwise : SweepDirection.Counterclockwise, stroked ?? _stroked, smooth);
-
-    public override LayoutShape Close()
-    {
-        _into.Close();
-        _geometry.Freeze();
-        return WpfShape.Of(_geometry);
-    }
-}
-
-/// <summary>Words measured by the same cache every WPF builder measures words by.</summary>
-internal sealed class WpfMeasure(TextWidths.In widths) : TextMeasure
-{
-    public override (double Width, double Advance) Of(ReadOnlySpan<char> text) => widths.Of(text);
-}
-
-/// <summary>One line's characters, in one face at one size, as WPF's type engine reads them to set a line.</summary>
-internal sealed class OneRun(string text, TextRunProperties run) : TextSource
-{
-    public override TextRun GetTextRun(int textSourceCharacterIndex) =>
-        textSourceCharacterIndex < text.Length
-            ? new TextCharacters(text, textSourceCharacterIndex, text.Length - textSourceCharacterIndex, run)
-            : new TextEndOfParagraph(1);
-
-    public override TextSpan<CultureSpecificCharacterBufferRange> GetPrecedingText(int textSourceCharacterIndexLimit) =>
-        new(textSourceCharacterIndexLimit,
-            new CultureSpecificCharacterBufferRange(run.CultureInfo, new CharacterBufferRange(text, 0, textSourceCharacterIndexLimit)));
-
-    public override int GetTextEffectCharacterIndexFromTextSourceCharacterIndex(int textSourceCharacterIndex) => textSourceCharacterIndex;
-}
-
-/// <summary>How a line's characters are set: one face, one size, in no colour of their own — only where they stand is asked.</summary>
-internal sealed class RunSetting : TextRunProperties
-{
-    private readonly Typeface _face;
-    private readonly double _size;
-    private readonly CultureInfo _culture = CultureInfo.CurrentCulture;
-
-    public RunSetting(Typeface face, double size)
-    {
-        _face = face;
-        _size = size;
-        PixelsPerDip = WpfMedium.Density;
-    }
-
-    public override Typeface Typeface => _face;
-    public override double FontRenderingEmSize => _size;
-    public override double FontHintingEmSize => _size;
-    public override TextDecorationCollection? TextDecorations => null;
-    public override Brush ForegroundBrush => Brushes.Black;
-    public override Brush? BackgroundBrush => null;
-    public override CultureInfo CultureInfo => _culture;
-    public override TextEffectCollection? TextEffects => null;
-}
-
-/// <summary>A line on its own: left to right, unwrapped, the first of its paragraph.</summary>
-internal sealed class LineSetting(TextRunProperties run) : TextParagraphProperties
-{
-
-
-    public override FlowDirection FlowDirection => FlowDirection.LeftToRight;
-    public override TextAlignment TextAlignment => TextAlignment.Left;
-    public override double LineHeight => 0;
-    public override bool FirstLineInParagraph => true;
-    public override TextRunProperties DefaultTextRunProperties => run;
-    public override TextWrapping TextWrapping => TextWrapping.NoWrap;
-    public override TextMarkerProperties? TextMarkerProperties => null;
-    public override double Indent => 0;
-    public override double DefaultIncrementalTab => 4 * run.FontRenderingEmSize;
-}
-
-/// <summary>One line set by WPF's type engine, asked where its letters stand.</summary>
-internal sealed class WpfLine(System.Windows.Media.TextFormatting.TextLine line) : ShapedLine
-{
-    public override double Height => line.Height;
-
-    public override LayoutRect Letter(int index)
-    {
-        var bounds = Rect.Empty;
-        foreach (var piece in line.GetTextBounds(index, 1))
-        {
-            var box = piece.Rectangle;
-            if (box.IsEmpty || box.Width <= 0 || box.Height <= 0) continue;
-            bounds = bounds.IsEmpty ? box : Rect.Union(bounds, box);
-        }
-
-        return bounds.ToLayout();
-    }
-
-    public override void Dispose() => line.Dispose();
-}
-
-/// <summary>A picture a host handed over, as the image WPF draws.</summary>
-public sealed class WpfPicture(ImageSource picture) : LayoutPicture
-{
-    public ImageSource Source { get; } = picture;
-
-    public override double Width => Source.Width;
-
-    public override double Height => Source.Height;
-
-    public override LayoutPixels? Pixels(double widest)
-    {
-        if (Source is not BitmapSource picture) return null;
-
-        if (picture.PixelWidth > widest)
-            picture = new TransformedBitmap(picture, new ScaleTransform(widest / picture.PixelWidth, widest / picture.PixelWidth));
-
-        var square = new FormatConvertedBitmap(picture, PixelFormats.Bgra32, null, 0);
-        var stride = square.PixelWidth * 4;
-        var pixels = new byte[stride * square.PixelHeight];
-        square.CopyPixels(pixels, stride, 0);
-
-        return new LayoutPixels(pixels, square.PixelWidth, square.PixelHeight);
-    }
-
-    /// <summary>
-    /// <paramref name="picture"/> as the engine holds a picture — the one handle for it, whichever thread asks, so what was laid out with it
-    /// is known to be laid out with the same picture again.
-    /// </summary>
-    public static WpfPicture Of(ImageSource picture) => Held.GetValue(picture, static source => new WpfPicture(source));
-
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ImageSource, WpfPicture> Held = [];
-}
-
-/// <summary>
-/// A pen, built and frozen the first time it is painted — not when it is laid, since most of what is laid is never on screen —
-/// with its own ink where it has one, and otherwise for the last ink it was handed, which is the theme's and hardly ever changes.
-/// </summary>
-public sealed class WpfStroke : LayoutStroke
-{
-    private readonly WpfInk? _ink;
-    private readonly double _thickness;
-    private readonly DoubleCollection? _dashes;
-    private readonly StrokeEnds? _ends;
-    private (Brush Ink, Pen Pen)? _built;
-
-    public WpfStroke(WpfInk? ink, double thickness, DoubleCollection? dashes, StrokeEnds? ends)
-    {
-        _ink = ink;
-        _thickness = thickness;
-        _dashes = dashes;
-        _ends = ends;
-    }
-
-    public override LayoutInk? Ink => _ink;
-
-    public override double Thickness => _thickness;
-
-    /// <summary>The dashes it is broken into, or null for a solid line.</summary>
-    public DoubleCollection? Dashes => _dashes;
-
-    /// <summary>The pen it strokes with where it is handed <paramref name="fallback"/> for an ink it has none of.</summary>
-    public Pen PenFor(Brush fallback)
-    {
-        var ink = _ink?.Brush ?? fallback;
-        if (_built is { } built && ReferenceEquals(built.Ink, ink)) return built.Pen;
-
-        var pen = Built(ink);
-        _built = (ink, pen);
-        return pen;
-    }
-
-    private Pen Built(Brush ink)
-    {
-        var pen = new Pen(ink, _thickness);
-
-        if (_ends is { } ends)
-        {
-            pen.StartLineCap = (PenLineCap)ends.StartCap;
-            pen.EndLineCap = (PenLineCap)ends.EndCap;
-            pen.DashCap = (PenLineCap)ends.DashCap;
-            pen.LineJoin = (PenLineJoin)ends.Join;
-            pen.MiterLimit = ends.MiterLimit;
-        }
-
-        if (_dashes is { Count: > 0 }) pen.DashStyle = new DashStyle(_dashes, _ends?.DashOffset ?? 0);
-        pen.Freeze();
-
-        return pen;
-    }
-
-    /// <summary>How its ends, corners and dashes are drawn, or null for a pen's own defaults.</summary>
-    public StrokeEnds? Ends => _ends;
-}
-
-/// <summary>A turn, as the frozen transform WPF pushes.</summary>
-public sealed class WpfTurn : LayoutTurn
-{
-    public WpfTurn(LayoutMatrix matrix)
-    {
-        var transform = new MatrixTransform(matrix.ToWpf());
-        transform.Freeze();
-        Transform = transform;
-        Matrix = matrix;
-    }
-
-    public WpfTurn(Transform transform)
-    {
-        Transform = transform.IsFrozen ? transform : (Transform)transform.GetAsFrozen();
-        Matrix = Transform.Value.ToLayout();
-    }
-
-    public Transform Transform { get; }
-
-    public override LayoutMatrix Matrix { get; }
-}
-
-/// <summary>The pixel grid a piece's edges land on, as WPF's guideline set.</summary>
-public sealed class WpfGuides(GuidelineSet guides) : LayoutGuides
-{
-    public GuidelineSet Set { get; } = Frozen(guides);
-
-    private static GuidelineSet Frozen(GuidelineSet guides)
-    {
-        if (!guides.IsFrozen) guides.Freeze();
-        return guides;
-    }
 }

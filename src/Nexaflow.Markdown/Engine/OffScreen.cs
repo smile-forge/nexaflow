@@ -11,8 +11,9 @@ namespace Nexaflow.Markdown.Engine;
 
 /// <summary>
 /// Content read or laid where nothing shows it — a formula checked before it is solved, a reply's diagram tried, a picture made of one, a
-/// document set on sheets of paper or written out — once, by an engine made for the asking and let go. Never one a control keeps: content
-/// that is shown is the text control's, which makes and keeps its own.
+/// document set on sheets of paper or written out — once, by an engine made for the asking and let go; or, for a document on paper, by one
+/// kept as long as the printable that asked for it (<see cref="ForPaper"/>), so another sheet size lays it again without reading it again.
+/// Never one a control keeps: content that is shown is the text control's, which makes and keeps its own.
 /// </summary>
 public static class OffScreen
 {
@@ -43,6 +44,13 @@ public static class OffScreen
         var engine = Engine(medium, style, inputs: null);
         return (engine.Lay(null, EditState.For(source), style, room, readOnly: true), engine.NameOf);
     }
+
+    /// <summary>
+    /// The engine a printable lays its content on paper with, in <paramref name="medium"/>: made as every engine away from the screen is, nothing
+    /// slid, keeping the last <paramref name="pagesKept"/> pages asked of content whose reading is pages (<see cref="ContentEngine.PagesKept"/>).
+    /// </summary>
+    internal static ContentEngine ForPaper(ILayoutMedium medium, LayoutStyle style, ContentInputs? inputs, int pagesKept) =>
+        new(medium, style, inputs ?? ContentInputs.None) { Slides = false, PagesKept = pagesKept };
 
     private static ContentEngine Engine(ILayoutMedium medium, LayoutStyle style, ContentInputs? inputs) =>
         new(medium, style, inputs ?? ContentInputs.None) { Slides = false };

@@ -6,7 +6,6 @@ using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Layout;
-using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Painting;
 
 namespace Nexaflow.Visuals.Text.Surface;

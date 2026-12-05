@@ -2,7 +2,6 @@ using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Text.Surface;
 using System.IO;
 using Nexaflow.Markdown.Latex;
-using Nexaflow.Visuals.Text.Editing;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;

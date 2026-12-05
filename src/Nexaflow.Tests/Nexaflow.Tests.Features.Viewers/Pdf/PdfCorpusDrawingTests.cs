@@ -8,33 +8,27 @@ using System.Net;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using Nexaflow.Features.Pdf.Document;
-using Nexaflow.Features.Pdf.Reading;
+using Nexaflow.Features.Pdf.Editing;
 using Nexaflow.Features.Pdf.Rendering;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Editing;
 using Windows.Storage;
 using Windows.Storage.Streams;
 using WinPdf = Windows.Data.Pdf;
-using Nexaflow.Markdown.Layout;
-using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Text.Painting;
-using Nexaflow.Markdown.Engine.Editing;
 
 namespace Nexaflow.Tests.Features.Pdf;
 
 /// <summary>
-/// Pages from a corpus of real PDFs, laid and drawn the way the reader draws them, beside the same pages drawn by
-/// Windows' own PDF renderer — the only reference here that was never ours. Two rasterisers never agree on a pixel, so
-/// the comparison only ranks: it sorts the pages for somebody to look at, worst first, on a review page written beside
-/// the corpus.
+/// Pages from a corpus of real PDFs, drawn the way the reader draws them, beside the same pages drawn by Windows' own PDF
+/// renderer — the only reference here that was never ours. Two rasterisers never agree on a pixel, so the comparison only
+/// ranks: it sorts the pages for somebody to look at, worst first, on a review page written beside the corpus.
 /// <para>
 /// Opt-in and local, like <see cref="PdfCorpusSweepTests"/>: <c>NEXAFLOW_PDF_CORPUS</c> names the corpus, and
 /// <c>NEXAFLOW_PDF_DRAW_SAMPLE</c> how many of its files (spread evenly through it) have a page drawn — 200 when unset.
-/// Pages are laid on the thread pool, as the reader lays them. It fails only when laying or drawing a page throws.
+/// Pages are drawn off the thread they are asked on, as the reader's pictures of them are. It fails only when drawing a page
+/// throws.
 /// </para>
 /// </summary>
 [TestClass]
@@ -48,7 +42,7 @@ public class PdfCorpusDrawingTests
     private const int ReviewWidth = 900;
 
     [TestMethod]
-    public void SamplePages_DrawWithoutThrowing_AndAreRankedAgainstWindows()
+    public async Task SamplePages_DrawWithoutThrowing_AndAreRankedAgainstWindows()
     {
         if (Environment.GetEnvironmentVariable("NEXAFLOW_PDF_CORPUS") is not { Length: > 0 } corpus)
         {
@@ -65,11 +59,11 @@ public class PdfCorpusDrawingTests
         var rows = new ConcurrentBag<Row>();
         var failures = new ConcurrentBag<string>();
 
-        Parallel.ForEach(chosen, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, file =>
+        await Parallel.ForEachAsync(chosen, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, async (file, _) =>
         {
             try
             {
-                if (Draw(file, folder) is { } row) rows.Add(row);
+                if (await DrawAsync(file, folder) is { } row) rows.Add(row);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
@@ -81,48 +75,41 @@ public class PdfCorpusDrawingTests
         File.WriteAllText(Path.Combine(folder, "index.html"), Review(ranked, failures.ToList()));
 
         if (!failures.IsEmpty)
-            Assert.Fail($"{failures.Count} page(s) threw while laid or drawn. Review: {Path.Combine(folder, "index.html")}\n"
+            Assert.Fail($"{failures.Count} page(s) threw while drawn. Review: {Path.Combine(folder, "index.html")}\n"
                         + string.Join('\n', failures.Take(10)));
     }
 
-    private sealed record Row(string File, int Page, double Score, string Ours, string Theirs, int Unsupported);
+    private sealed record Row(string File, int Page, double Score, string Ours, string Theirs, int Omitted);
 
-    private static Row? Draw(string file, string folder)
+    private static async Task<Row?> DrawAsync(string file, string folder)
     {
         using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        using var scope = PdfDocumentScope.TryOpen(File.OpenRead(file), budget.Token);
-        if (scope is null) return null;
+        using var session = new PdfDocumentSession(file, VirtualFileSystem.Instance);
+        if (!await session.OpenAsync(budget.Token)) return null;
 
-        var document = scope.Pages.ReadDocument(budget.Token);
-        if (document.Pages.Count == 0) return null;
+        var pages = session.Pages;
+        if (pages.Count == 0) return null;
 
-        var number = 1;
-        var page = scope.Pages.ReadPage(number, budget.Token);
-        var paper = Brushes.White;
-        var tree = PdfPageLayout.Lay(page, paper);
+        const int index = 0;
+        var drawn = await PdfSessions.DrawnAsync(session, index, budget.Token);
+        if (await PdfPagePainter.PaintedAsync(session, pages, index, ReviewWidth, budget.Token) is not { } ours) return null;
 
-        var size = new Size(page.Size.Width * PdfPageLayout.DipsPerPoint, page.Size.Height * PdfPageLayout.DipsPerPoint);
-        if (size.Width <= 0 || size.Height <= 0) return null;
-
-        var ours = WpfPainter.Painted(tree.Root, new Rect(size), ReviewWidth / size.Width, Brushes.Black, Brushes.White);
-        if (ours is null) return null;
-
-        var theirs = Windows(file, number - 1, ReviewWidth);
+        var theirs = Windows(file, index, ReviewWidth);
 
         var stem = Path.GetFileNameWithoutExtension(file);
-        var oursName = $"{stem}-p{number}-ours.png";
+        var oursName = $"{stem}-p{index + 1}-ours.png";
         File.WriteAllBytes(Path.Combine(folder, oursName), WpfPainter.Png(ours));
 
         string theirsName = string.Empty;
         var score = double.NaN;
         if (theirs is not null)
         {
-            theirsName = $"{stem}-p{number}-windows.png";
+            theirsName = $"{stem}-p{index + 1}-windows.png";
             File.WriteAllBytes(Path.Combine(folder, theirsName), WpfPainter.Png(theirs));
             score = Likeness(ours, theirs);
         }
 
-        return new Row(file, number, score, oursName, theirsName, page.Unsupported.Count);
+        return new Row(file, index + 1, score, oursName, theirsName, drawn.Drawing.Omissions.Count);
     }
 
     /// <summary>Page <paramref name="index"/> drawn by Windows.Data.Pdf, <paramref name="width"/> pixels wide.</summary>
@@ -198,7 +185,7 @@ public class PdfCorpusDrawingTests
         foreach (var failure in failures) html.AppendLine($"<div>{WebUtility.HtmlEncode(failure)}</div>");
         html.AppendLine("<table><tr><th>score</th><th>ours</th><th>Windows</th></tr>");
         foreach (var row in rows)
-            html.AppendLine($"<tr><td>{row.Score:F3}<br>{WebUtility.HtmlEncode(Path.GetFileName(row.File))} p{row.Page}<br>{row.Unsupported} unsupported</td>"
+            html.AppendLine($"<tr><td>{row.Score:F3}<br>{WebUtility.HtmlEncode(Path.GetFileName(row.File))} p{row.Page}<br>{row.Omitted} left out</td>"
                             + $"<td><img src=\"{row.Ours}\"></td><td>{(row.Theirs.Length > 0 ? $"<img src=\"{row.Theirs}\">" : "—")}</td></tr>");
         html.AppendLine("</table>");
         return html.ToString();

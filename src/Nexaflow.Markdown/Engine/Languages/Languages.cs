@@ -120,6 +120,8 @@ using Nexaflow.Markdown.Engine.Mermaid.Git;
 using Nexaflow.Markdown.EventModeling;
 using Nexaflow.Markdown.EventModeling.Stages;
 using Nexaflow.Markdown.Engine.EventModeling;
+using Nexaflow.Markdown.Pdf;
+using Nexaflow.Markdown.Layout.Pdf;
 
 namespace Nexaflow.Markdown.Engine.Languages;
 
@@ -188,6 +190,31 @@ internal static class Shipped
 
             // Laid by the markdown builder, whose blocks say the room between them — at a seam between two units as anywhere.
             Seam = MarkdownGaps.Between,
+            Editing = new ReadAsDrawn(),
+        };
+
+    /// <summary>
+    /// A PDF, as its reader writes it out as text (<see cref="PdfParser"/>): what its pages share, then each page — read a page at a time,
+    /// every page worked out into what it draws (<see cref="PdfPainted"/>) from its text and what the reader answers of its fonts,
+    /// pictures, colours and shadings, and laid as pages one under another. Only read, as RTF is: a reader reads it as what it draws.
+    /// </summary>
+    public static readonly ContentLanguage Pdf = new(
+        Reads: static word => PdfParser.Language.Equals(word?.Trim(), StringComparison.OrdinalIgnoreCase),
+        Parser: PdfParser.Parsing,
+        Stages: static (_, show) =>
+        [
+            new PdfPainted(show.Inputs.PdfResources, show.Syntax?.Syntax as PdfObjects),
+        ],
+        Builder: ContentLayouts.Pdf)
+        {
+            Windowed = PdfParser.Windowed,
+            Syntax = PdfObjects.Of,
+            UnitHeight = PdfPageMeasure.UnitHeight,
+            PlaceOf = PdfPageLink.Place,
+            Paging = new ContentPaging(
+                static syntax => (syntax as PdfObjects)?.PageCount ?? 0,
+                static (syntax, page) => (syntax as PdfObjects ?? throw new ArgumentException("A PDF's reading keeps its objects.", nameof(syntax))).PageStretch(page)),
+            Unsettled = static tree => tree.Children.Any(static part => part is PdfDrawnPage { Drawing.Waiting: true }),
             Editing = new ReadAsDrawn(),
         };
 

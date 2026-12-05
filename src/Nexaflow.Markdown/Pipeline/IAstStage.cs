@@ -35,6 +35,13 @@ public interface IAstStage
 }
 
 /// <summary>
+/// A stage that promotes pieces of what it works over into the outline, hanging an outline part on each (<see cref="Kinds.Outline"/>,
+/// <see cref="OutlineMark"/>) — markdown's headings. Only what such a stage worked over can hold a piece promoted, so the outline of a unit
+/// none of whose stages is one is its blocks alone, counted without looking inside any of them.
+/// </summary>
+public interface IOutlineStage : IAstStage;
+
+/// <summary>
 /// A stage whose finding is slow to make — a spelling checked, a grammar consulted — so it is made in two halves. What it finds
 /// is made away from the thread that lays content out, from the characters alone (<see cref="Find"/>); what it found is hung on
 /// the tree at once, wherever it has landed (<see cref="Apply"/>).

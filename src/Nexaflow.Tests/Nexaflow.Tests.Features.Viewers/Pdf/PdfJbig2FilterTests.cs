@@ -1,5 +1,6 @@
 using System.IO;
 using Nexaflow.Features.Pdf.Reading;
+using Nexaflow.IO.Documents.Pdf;
 using Nexaflow.Media.Jbig2;
 using Nexaflow.Tests.Fixtures;
 using UglyToad.PdfPig.Filters;

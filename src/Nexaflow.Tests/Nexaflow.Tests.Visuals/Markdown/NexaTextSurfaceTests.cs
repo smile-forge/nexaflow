@@ -12,7 +12,6 @@ using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine.Prose;
 using Nexaflow.Markdown.Rtf;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown;

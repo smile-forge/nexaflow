@@ -1,7 +1,6 @@
 using System.Linq;
 using Nexaflow.Markdown.Matrix;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Editing;
 using Nexaflow.Visuals.Text.Surface;
 using Nexaflow.Markdown.Layout.Matrix;
 using Nexaflow.Markdown.Matrix.Pdf417;
@@ -30,7 +29,7 @@ public class Pdf417BuilderTests
     {
         Assert.IsTrue(ContentLanguages.Reads("pdf417"));
         Assert.IsTrue(ContentLanguages.Reads("PDF417"));
-        Assert.IsFalse(ContentLanguages.Reads("pdf"));
+        Assert.AreNotSame(ContentLanguages.For("pdf"), ContentLanguages.For("pdf417"), "a PDF is a language of its own, not the barcode's");
     }
 
     [TestMethod]

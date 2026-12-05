@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
+using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Editing;
@@ -62,6 +63,20 @@ public sealed partial class NexaTextSurface
     /// <summary>A point on this surface, as a point in the content — measured from the view where there is one.</summary>
     internal LayoutPoint InContent(Point at) => _shown.InContent(OnArea(at));
 
+    /// <summary>
+    /// The laid piece of <paramref name="kind"/> under <paramref name="onSurface"/>, a point on this surface: the part of the source it was laid
+    /// for, and where it stands in the content's own units — a PDF's page under the pointer — or null where no such piece is there.
+    /// </summary>
+    public (ISourcePart Part, LayoutRect Bounds)? PieceUnder(Point onSurface, string kind)
+    {
+        var at = InContent(onSurface);
+
+        foreach (var (piece, where) in Root.Placed())
+            if (piece.Kind == kind && piece.Part is { } part && where.Contains(at)) return (part, where);
+
+        return null;
+    }
+
     /// <summary>A point in the content, where it stands on this surface.</summary>
     internal Point FromContent(Point content) => OnSurface(_shown.FromContent(content));
 
@@ -73,7 +88,7 @@ public sealed partial class NexaTextSurface
         content.IsEmpty ? Rect.Empty : new Rect(FromContent(content.TopLeft), FromContent(content.BottomRight));
 
     /// <summary>A stretch of the content, where it stands on this surface.</summary>
-    internal Rect FromContent(LayoutRect content) => FromContent(content.ToWpf());
+    public Rect FromContent(LayoutRect content) => FromContent(content.ToWpf());
 
     private Point OnArea(Point onSurface) => TranslatePoint(onSurface, _shown);
 
