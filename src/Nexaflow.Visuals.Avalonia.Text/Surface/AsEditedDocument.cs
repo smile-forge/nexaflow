@@ -1,0 +1,22 @@
+using System.Globalization;
+using Avalonia.Data;
+using Avalonia.Data.Converters;
+using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Engine;
+
+namespace Nexaflow.Visuals.Avalonia.Text.Surface;
+
+/// <summary>
+/// Text a page only shows, as the document whatever shows it reads it from: a document of its own for each text it is handed, which is what
+/// showing a reply that grows, a help page or a message is — something loaded whole, never written back. A page that is written in holds its
+/// own <see cref="EditedDocument"/> instead.
+/// </summary>
+public sealed class AsEditedDocument : IValueConverter
+{
+    /// <summary>The one there need ever be: it holds nothing.</summary>
+    public static AsEditedDocument Instance { get; } = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => new EditedDocument(value as string);
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => BindingOperations.DoNothing;
+}

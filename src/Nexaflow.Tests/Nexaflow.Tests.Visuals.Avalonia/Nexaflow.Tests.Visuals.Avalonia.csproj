@@ -36,6 +36,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Text\Nexaflow.Visuals.Avalonia.Text.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Interaction\Nexaflow.Interaction.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Icons\Nexaflow.Icons.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />

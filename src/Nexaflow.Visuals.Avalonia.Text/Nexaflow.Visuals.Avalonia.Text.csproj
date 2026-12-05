@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Nexaflow.Visuals.Text for Avalonia: the text surface over the engine (Nexaflow.Markdown), its margins, minimap, diagram
+    ribbon and printing, and the Avalonia medium every builder lays content in. What a document is, how it is read, laid out,
+    edited and printed is the engine's, toolkit-free; only the shaping, the painting and the input are Avalonia's. Its words
+    are Visuals.Text's own table: the two are one area, and every table ships in the one language pack.
+  -->
+  <PropertyGroup>
+    <!-- Windows, as the WPF library is: a metafile in a document is played by GDI, and a sheet is printed by the Windows spooler. -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <!-- Skia directly where Avalonia keeps it sealed: an outline's own path (flattened, combined, widened, cut from a glyph), a
+         blend worked a pixel at a time, and a sheet painted into an XPS document for the printer. -->
+    <PackageReference Include="Avalonia.Skia" Version="12.2.1" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The engine: every language, the layout tree and the text engine a surface shows and edits. See docs/markdown-ast.md. -->
+    <ProjectReference Include="..\Nexaflow.Markdown\Nexaflow.Markdown.csproj" />
+    <ProjectReference Include="..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <ProjectReference Include="..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
+    <!-- The text pattern a screen reader walks a document by, which Avalonia has none of: the surface's peer gives it through the bridge's
+         contract, and a window the bridge is installed on reads it. -->
+    <ProjectReference Include="..\Nexaflow.Visuals.Avalonia.Automation\Nexaflow.Visuals.Avalonia.Automation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nexaflow.Tests.Visuals.Avalonia" />
+  </ItemGroup>
+
+</Project>

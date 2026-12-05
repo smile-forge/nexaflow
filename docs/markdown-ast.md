@@ -45,7 +45,9 @@ characters, words and lines (`ContentTextUnits`) in `Editing/`. What draws it is
 (`NexaTextSurface`), turning a toolkit's keys, pointer, properties, scrolling, commands and screen reader into the engine's
 calls; the element, which paints; the margins; the clipboard's formats; and the medium and painters (`Painting/`). So
 another toolkit's surface is a second painter over the same engine, and `EngineAssemblyRulesTests` holds the engine to
-reaching no toolkit.
+reaching no toolkit. `Nexaflow.Visuals.Avalonia.Text` is that second painter: the same surface on Avalonia, its medium setting
+words by the rules WPF sets them by — a face's lines stood as DirectWrite stands them, a character the face lacks set in the face
+the system falls back to, whatever was set before it — so the same source and room give the same tree in either.
 
 ## 1. The two trees
 

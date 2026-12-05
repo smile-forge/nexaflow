@@ -201,6 +201,9 @@ All under `src/Nexaflow.Tests/`:
 | `Nexaflow.Tests.Sandbox` | `net10.0-windows` exe | Not a test project: [runs the journeys in Windows Sandbox](#running-journeys-in-windows-sandbox) and drives the app there | FlaUI + `Nexaflow.Tests.Fixtures` **and nothing else** — like the journeys, it knows the app as a running process |
 | `Nexaflow.Tests.Core` | `net10.0-windows10.0.19041.0`, MSTest exe | The shell **only** — the WPF app (`Nexaflow.Core`) and the session, assistant and composition root it adapts: config/workspaces, the feature catalog and DI, shell services, the agent loop, the `?` search route, theming | `Nexaflow.Core` (and through it `Nexaflow.Host`, `.Session`, `.Assistant`), `Nexaflow.Tests.Fixtures` |
 | `Nexaflow.Tests.Visuals` | `net10.0-windows`, MSTest exe | `Nexaflow.Visuals.*` — markdown/LaTeX/music rendering, the inline editor, the shared controls and layout, the WebView surface, and the editor-side highlighting | `Visuals.Common/.Text/.Web/.Viewport`, `Syntax`, `Search`, `IO.Common`, `Features.Common`, `Nexaflow.Tests.Fixtures` — **never Core** |
+| `Nexaflow.Tests.Visuals.Avalonia` | `net10.0-windows`, MSTest exe | The `Nexaflow.Visuals.Avalonia.*` libraries on Avalonia's headless platform, drawing with Skia: Avalonia.Common's controls and behaviours, the faces Avalonia.Icons ships, and Avalonia.Text — how its medium sets words, its painter, a surface's editing and text pattern, and the XPS pages it prints. One session serves the assembly (`AvaloniaSession`) | `Visuals.Avalonia.Common/.Icons/.Text`, `Interaction`, `Icons`, `IO.Common`, `Localization`, `Nexaflow.Tests.Fixtures` |
+| `Nexaflow.Tests.Visuals.Avalonia.Automation` | `net10.0-windows`, MSTest exe | The UI Automation bridge for Avalonia windows, its providers asked through their COM vtables as UI Automation asks them | `Visuals.Avalonia.Automation`, `Nexaflow.Tests.Fixtures` |
+| `Nexaflow.Tests.TextParity` | `net10.0-windows` exe | Not a test project: [the two text libraries side by side](#comparing-the-two-text-libraries-opt-in-by-hand) — every sample the editor shows laid and painted by `Visuals.Text` and `Visuals.Avalonia.Text` in one process | both text libraries, `Markdown`, `IO.Documents`, `Nexaflow.Tests.Fixtures` |
 | `Nexaflow.Tests.Components` | `net10.0-windows`, MSTest exe | The shared component leaves that are neither IO nor UI: `Nexaflow.Syntax` (tree-sitter, structural edit), `Nexaflow.Search` (query syntax/terms), `Elevation.Contracts`, `Nexaflow.Interaction` (drag payloads, drop staging), `Nexaflow.Media` (codecs) | those + `IO.Common` + `Nexaflow.Tests.Fixtures` — **nothing else**, and no WPF |
 | `Nexaflow.Tests.Features` | `net10.0-windows10.0.19041.0`, MSTest exe | The shell-adjacent features: AI chat, console, network discovery, OneDrive, Product/Projects, scratchpad, This PC, web — plus the folder viewlets (Git, Dotnet) and the generic search plumbing | those feature projects + `.Common` + `Nexaflow.Tests.Fixtures` — **never Core** |
 | `Nexaflow.Tests.Features.Viewers` | same | Every viewer/editor/player — Audio…Video, plus the sample-file corpus. A feature registering no page is not a viewer: the Git and Dotnet viewlets live in `.Features` | the viewer feature projects + `.Common` + `Nexaflow.Tests.Fixtures` |
@@ -663,6 +666,27 @@ tools/bench/Run-MarkdownBench.ps1 -Part Writing -Only fence # only the documents
 
 Compare runs taken on one machine in one configuration; the absolute numbers mean little on their own. Release is the
 default because a Debug build checks every pipeline stage's output against its input, which a user never pays for.
+
+### Comparing the two text libraries (opt-in, by hand)
+
+`Nexaflow.Tests.TextParity` lays and paints every sample the editor shows — markdown in all its languages, `docs/MarkdownSupport.md`,
+rich text, code, plain text, JSON and the first pages of each PDF — through the WPF library (`Nexaflow.Visuals.Text`) and its Avalonia
+twin (`Nexaflow.Visuals.Avalonia.Text`) in one process, each toolkit on a thread of its own. WPF is the baseline the Avalonia side is held
+to so nothing regresses, not a picture to match: where the two differ, the question is which is right.
+
+- `report` writes a page saying, for each sample, whether the two laid trees hold the same pieces, how far apart their furthest edges
+  stand, and how many pixels of the two pictures differ, with both pictures and their difference.
+- `view --only <name>` shows one sample live in a window of each toolkit, side by side; the window being used leads, and the other
+  follows it through the document.
+- `trees` lists the edges standing furthest apart (`--in-order` in the order they are painted, so the first to move comes first), and
+  `probe` sets one run of words in both media and prints every measure of it (`--font <file>` sets characters in a face the app ships).
+- `bench` times both, a median of several timings after one to warm each side, per sample and in totals; the Markdown Layout Bench page
+  shows its runs.
+
+```powershell
+tools/bench/Run-TextParityBench.ps1 -Label "what changed"   # Release; runs kept in %LOCALAPPDATA%\Nexaflow\text-parity-bench
+& src/Nexaflow.Tests/Nexaflow.Tests.TextParity/bin/x64/Debug/net10.0-windows/Nexaflow.Tests.TextParity.exe report --only latex
+```
 
 ### Measuring JPEG 2000 decoding (opt-in, by hand)
 

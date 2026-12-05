@@ -140,9 +140,10 @@ public partial class LocalizationContentGuardTests
 
         var twice = StringTables().Where(t => t.Language == "en")
             .SelectMany(t => t.Keys.Select(k => (Key: k, t.Project)))
-            .GroupBy(x => x.Key).Where(g => g.Count() > 1)
+            .GroupBy(x => x.Key).Where(g => g.Count() > 1 && !Twinned([.. g.Select(x => x.Project)]))
             .Select(g => $"'{g.Key}' is defined by {string.Join(" and ", g.Select(x => x.Project))}");
         problems.AddRange(twice);
+        problems.AddRange(TwinsSayingOtherwise());
 
         Assert.AreEqual(0, problems.Count, string.Join("\n", problems));
     }
@@ -249,7 +250,7 @@ public partial class LocalizationContentGuardTests
 
     private sealed record HelpPage(string Project, string Language, string Topic, string Path, string ProjectDir);
 
-    private sealed record StringTable(string Project, string Language, string Path, HashSet<string> Keys);
+    private sealed record StringTable(string Project, string Language, string Path, HashSet<string> Keys, IReadOnlyDictionary<string, string> Texts);
 
     // Every project directory: src/<name>/ and src/<group>/<name>/, test projects excepted — the same two depths
     // LanguagePack.targets gathers from.
@@ -290,8 +291,8 @@ public partial class LocalizationContentGuardTests
                 if (!File.Exists(path)) continue;
                 using var doc = JsonDocument.Parse(File.ReadAllText(path),
                     new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
-                yield return new StringTable(Path.GetFileName(project), Path.GetFileName(language), path,
-                                             doc.RootElement.EnumerateObject().Select(p => p.Name).ToHashSet(StringComparer.Ordinal));
+                var texts = doc.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString() ?? string.Empty, StringComparer.Ordinal);
+                yield return new StringTable(Path.GetFileName(project), Path.GetFileName(language), path, [.. texts.Keys], texts);
             }
         }
     }
@@ -358,10 +359,32 @@ public partial class LocalizationContentGuardTests
     }
 
     // An Avalonia visuals library (Nexaflow.Visuals.Avalonia.Common) is the twin of the WPF one of the same name
-    // (Nexaflow.Visuals.Common): the same controls saying the same words, under the same area. It reads the WPF one's table rather
-    // than keeping a copy that could drift — one table, one translation — and both ship in the one language pack either way.
+    // (Nexaflow.Visuals.Common): the same controls saying the same words, under the same area. It reads the WPF one's table, and
+    // may keep a copy of its own — the WPF library goes once the app runs on Avalonia, and its words must not go with it. A copy
+    // says what its twin says (TwinsSayingOtherwise), so whichever of the two the language pack serves last, a reader sees one text.
     private static string? WpfTwinOf(string project)
         => project.StartsWith(AvaloniaVisualsPrefix, StringComparison.Ordinal) ? "Nexaflow.Visuals." + project[AvaloniaVisualsPrefix.Length..] : null;
+
+    // Whether the projects defining one key are an Avalonia visuals library and its WPF twin, which may both define it.
+    private static bool Twinned(IReadOnlyList<string> projects)
+        => projects.Count == 2 && (WpfTwinOf(projects[0]) == projects[1] || WpfTwinOf(projects[1]) == projects[0]);
+
+    // Every key an Avalonia visuals library and its WPF twin both define, in a language both carry, that they word differently: the
+    // pack merges every table into one, so a twin's copy that drifted would leave which one a reader sees to the order they load in.
+    private static IEnumerable<string> TwinsSayingOtherwise()
+    {
+        var tables = StringTables().ToList();
+
+        foreach (var avalonia in tables)
+        {
+            if (WpfTwinOf(avalonia.Project) is not { } twin) continue;
+            if (tables.FirstOrDefault(t => t.Project == twin && t.Language == avalonia.Language) is not { } wpf) continue;
+
+            foreach (var (key, text) in avalonia.Texts)
+                if (wpf.Texts.TryGetValue(key, out var said) && !string.Equals(said, text, StringComparison.Ordinal))
+                    yield return $"{avalonia.Path}: '{key}' says \"{text}\" where {twin} says \"{said}\" — a twin's copy says what its twin says";
+        }
+    }
 
     private const string AvaloniaVisualsPrefix = "Nexaflow.Visuals.Avalonia.";
 
