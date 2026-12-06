@@ -173,9 +173,7 @@ What it guarantees, and why it is the only way files here are changed:
 - **Several edits are one change** — `script` writes all the files or none.
 - **Whitespace, endings, encoding and escaping are the tool's problem.** Write flush-left with `\n`; it lands indented
   for its destination with the file's endings and BOM. A single line written *with* leading whitespace is placed as
-  written — that is how an aligned continuation is done. A find that begins after its line's indentation takes text
-  whose first line opens with that same indentation as written in the file's columns, so a line copied whole lands
-  where it was. Inside a string literal that spans lines nothing is placed:
+  written — that is how an aligned continuation is done. Inside a string literal that spans lines nothing is placed:
   the find must match its whitespace exactly and the text lands exactly as written; a refusal there shows the lines
   with every space marked. `EditIndentationRuleTests` is the rule, case by case.
 

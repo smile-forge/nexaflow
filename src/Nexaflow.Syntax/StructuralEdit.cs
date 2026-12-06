@@ -847,19 +847,12 @@ public static partial class StructuralEdit
     /// indented, as copied: the replacement is then read the same way. Written flush-left, both keep the rule
     /// they always had, where every line is relative to the first.
     /// </para>
-    /// <para>
-    /// A replacement whose first line opens with the indentation its line has in the file was written in the file's
-    /// own columns — the line copied whole, though the find began after its indentation — and lands as written
-    /// (see <see cref="WrittenInTheFilesColumns"/>).
-    /// </para>
     /// </summary>
     private static string Placed(string body, int start, int end, string find, string replacement)
     {
         var lineStart   = LineStart(body, start);
         var indentFirst = start == lineStart;
         var searched    = SourceText.BlockOf(find);
-        if (!indentFirst && WrittenInTheFilesColumns(replacement, SourceText.IndentOf(body[lineStart..]), "\n") is { } asWritten)
-            return asWritten;
 
         // The file's lines under the match, each beside the search line that matched it.
         var fileLines = new List<string>();
@@ -1081,31 +1074,7 @@ public static partial class StructuralEdit
     private static string Indented(string body, int at, string replacement, string newline)
     {
         var lineStart = LineStart(body, at);
-        var indent    = SourceText.IndentOf(body[lineStart..]);
-        if (at != lineStart && WrittenInTheFilesColumns(replacement, indent, newline) is { } asWritten) return asWritten;
-        return Block(replacement, indent, newline, indentFirst: at == lineStart);
-    }
-
-    /// <summary>
-    /// A replacement for a splice that begins part-way along a line, when it was written in the file's own columns:
-    /// its first line opens with exactly the indentation that line has in the file, which is what copying the line
-    /// whole gives, though the find began after that indentation (a XAML element's last attribute line, aligned under
-    /// its first). Every following line is then placed relative to that line's own indentation — where it was written
-    /// — and the first line drops the indentation already in the file in front of the splice.
-    /// <para>
-    /// Read the ordinary way, the first line's indentation counted as the text's own and the block was re-based onto
-    /// the line's: every line moved right by the smallest indentation in it, so the attribute and the child elements
-    /// after it landed nested under the attribute's alignment. A first line written flush-left keeps the rule it
-    /// always had, where every line is relative to the first.
-    /// </para>
-    /// Null when the replacement is one line, or its first line does not open with the line's own indentation.
-    /// </summary>
-    private static string? WrittenInTheFilesColumns(string replacement, string lineIndent, string newline)
-    {
-        if (lineIndent.Length == 0) return null;
-        var block = SourceText.BlockOf(replacement);
-        if (block.Count < 2 || block[0].Trim().Length == 0 || SourceText.IndentOf(block[0]) != lineIndent) return null;
-        return string.Join(newline, [block[0][lineIndent.Length..], .. block.Skip(1).Select(l => l.Trim().Length == 0 ? "" : l)]);
+        return Block(replacement, SourceText.IndentOf(body[lineStart..]), newline, indentFirst: at == lineStart);
     }
 
     /// <summary>Where each non-overlapping occurrence of <paramref name="needle"/> starts.</summary>
