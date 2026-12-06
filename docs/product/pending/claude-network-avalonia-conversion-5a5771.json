@@ -1,0 +1,87 @@
+{
+  "branch": "claude/network-avalonia-conversion-5a5771",
+  "nodes": {
+    "network-page-panel": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Network/Views/DevicePanel.axaml"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Network/ViewModels/PanelTab.cs",
+          "class": "PanelTab"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Network/ViewModels/FactRow.cs",
+          "class": "FactRow"
+        }
+      ]
+    },
+    "network-guard-options": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Network/NetworkConfig.cs",
+          "class": "NetworkConfig"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Network/ViewModels/NetworkOptionsModel.cs",
+          "class": "NetworkOptionsModel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Network/Views/NetworkOptionsView.axaml"
+        }
+      ]
+    },
+    "network-page-list": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Network/ViewModels/DeviceRow.cs",
+          "class": "DeviceRow",
+          "method": "Of"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Network/Model/DeviceDiscovery.cs",
+          "class": "DeviceDiscovery",
+          "method": "SweepAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Network/Views/NetworkView.axaml"
+        }
+      ]
+    },
+    "network-page": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Network/ViewModels/NetworkViewModel.cs",
+          "class": "NetworkViewModel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Network/Views/NetworkView.axaml"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Network/Model/DeviceDiscovery.cs",
+          "class": "DeviceDiscovery"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 4,
+  "touched_nodes": [
+    "network-guard-options",
+    "network-page",
+    "network-page-list",
+    "network-page-panel"
+  ]
+}

@@ -59,6 +59,11 @@
     <!-- The features whose views are Avalonia's: referenced only so each lands beside the exe, where the catalog finds it. -->
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.SystemInfo\Nexaflow.Features.SystemInfo.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.WindowsRegistry\Nexaflow.Features.WindowsRegistry.csproj" />
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Network\Nexaflow.Features.Network.csproj" />
+    <!-- The Network page's discovery layers and device actions: subfeatures with no view, shipped beside the page that runs them. -->
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Network.Arp\Nexaflow.Features.Network.Arp.csproj" />
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Network.Ssdp\Nexaflow.Features.Network.Ssdp.csproj" />
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Network.Actions\Nexaflow.Features.Network.Actions.csproj" />
   </ItemGroup>
 
   <ItemGroup>

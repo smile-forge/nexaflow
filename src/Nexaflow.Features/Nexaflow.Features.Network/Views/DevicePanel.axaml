@@ -1,0 +1,180 @@
+<!--
+    The side panel: the selected device's name, the actions that apply to it, and its facts — what discovery knows, and one
+    tab per action that has run. Its DataContext is the page's view-model, so it reads the selection rather than being handed
+    a copy of it.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Network.ViewModels"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             x:Class="Nexaflow.Features.Network.Views.DevicePanel"
+             x:DataType="vm:NetworkViewModel"
+             AutomationProperties.AutomationId="Net_DevicePanel">
+
+    <UserControl.Styles>
+        <!-- An action: square, icon over label, the size and shape a file action is. Same gesture, same look. -->
+        <Style Selector="Button.deviceAction">
+            <Setter Property="Width" Value="54"/>
+            <Setter Property="Height" Value="58"/>
+            <Setter Property="Margin" Value="1"/>
+            <Setter Property="Padding" Value="2"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+            <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                <Setter Property="Opacity" Value="0.45"/>
+            </Style>
+        </Style>
+
+        <!-- The panel's tabs: the shell's in-page section tabs, smaller, with the accent's underline under the one shown. -->
+        <Style Selector="TabControl#PanelTabs">
+            <Setter Property="Padding" Value="0"/>
+        </Style>
+        <Style Selector="TabControl#PanelTabs TabItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="Margin" Value="0,0,2,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Style Selector="^:pointerover /template/ Border#PART_LayoutRoot">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            </Style>
+            <Style Selector="^:pointerover">
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+            <Style Selector="^:selected">
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+            <Style Selector="^:selected /template/ Border#PART_SelectedPipe">
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+        </Style>
+
+        <!-- A tab is named by its title for UI Automation, not by the type of what it shows. -->
+        <Style Selector="TabControl#PanelTabs TabItem" x:DataType="vm:PanelTab">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+        </Style>
+
+        <!-- A tab's ✕: out of the way until pointed at. -->
+        <Style Selector="Button.closeTab">
+            <Setter Property="Padding" Value="3,0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+        </Style>
+    </UserControl.Styles>
+
+    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+            CornerRadius="4" Padding="10">
+        <Grid RowDefinitions="Auto,Auto,*">
+
+            <!-- Drawn from the selection itself, so while there is none the title is simply not there. -->
+            <ContentControl Grid.Row="0" Content="{Binding Selected}">
+                <ContentControl.ContentTemplate>
+                    <DataTemplate x:DataType="vm:DeviceRow">
+                        <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}"
+                                   FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    </DataTemplate>
+                </ContentControl.ContentTemplate>
+            </ContentControl>
+
+            <!-- Whatever applies to THIS device. The page holds no list of buttons: each action was asked whether it
+                 applies, and one that cannot work is never offered. -->
+            <ItemsControl Grid.Row="1" Margin="0,8" ItemsSource="{Binding Actions}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ActionRow">
+                        <Button Classes="deviceAction" Command="{Binding RunCommand}" ToolTip.Tip="{Binding Description}"
+                                AutomationProperties.Name="{Binding DisplayName}"
+                                AutomationProperties.AutomationId="{Binding DisplayName}">
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <icons:IconGlyph Icon="{Binding Icon}" FontSize="20" HorizontalAlignment="Center"/>
+                                <TextBlock Text="{Binding DisplayName}" FontSize="10" Margin="0,3,0,0" MaxWidth="50"
+                                           TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- What discovery knows, and one tab per action that has run. Every tab is a list of facts, because that is
+                 what an action produces too. -->
+            <TabControl Grid.Row="2" x:Name="PanelTabs" ItemsSource="{Binding Tabs}"
+                        SelectedItem="{Binding ActiveTab, Mode=TwoWay}"
+                        AutomationProperties.AutomationId="Net_PanelTabs">
+                <TabControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PanelTab">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding Title}" VerticalAlignment="Center"/>
+                            <Button Classes="closeTab" Content="✕" Margin="6,0,0,0" VerticalAlignment="Center"
+                                    Command="{Binding CloseCommand}" IsVisible="{Binding CanClose}"
+                                    AutomationProperties.AutomationId="Net_PanelTabClose"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </TabControl.ItemTemplate>
+
+                <TabControl.ContentTemplate>
+                    <DataTemplate x:DataType="vm:PanelTab">
+                        <Grid Margin="0,8,0,0" RowDefinitions="Auto,*">
+                            <TextBlock Grid.Row="0" Text="{Binding Note}" Margin="0,0,0,8" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource AccentBrush}" IsVisible="{Binding CanClose}"/>
+
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding Rows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <!-- One fact. Everything wraps: a SERVER banner is a paragraph and a provenance line
+                                             names a probe, a confidence and an age. -->
+                                        <DataTemplate x:DataType="vm:FactRow">
+                                            <Border Padding="0,5" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Label}" Foreground="{DynamicResource TextMutedBrush}"
+                                                               FontSize="11" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding Value}" Foreground="{DynamicResource TextBrush}"
+                                                               TextWrapping="Wrap" Margin="0,1,0,0"/>
+                                                    <TextBlock Text="{Binding Provenance}" Foreground="{DynamicResource TextMutedBrush}"
+                                                               FontSize="10" TextWrapping="Wrap" Margin="0,1,0,0"/>
+                                                    <!-- Two layers disagreed. The graph has always been able to say so. -->
+                                                    <TextBlock Text="{loc:Str Network.Panel.Contested}" FontSize="10"
+                                                               Foreground="{DynamicResource WarningBrush}"
+                                                               IsVisible="{Binding Contested}"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
+                    </DataTemplate>
+                </TabControl.ContentTemplate>
+            </TabControl>
+        </Grid>
+    </Border>
+</UserControl>
