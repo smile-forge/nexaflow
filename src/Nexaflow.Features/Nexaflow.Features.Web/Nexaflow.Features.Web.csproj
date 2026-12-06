@@ -1,25 +1,41 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    The Web tab: a web page or a local HTML file in the platform's own browser engine, with Back, Forward, Reload and the way
+    out to the default browser; the address typed alone in the AI bar, and "/web" on the workspace's home page, that open one;
+    and the assistant's tools that look at the page — a view-model over the page's model (Model/), drawn by Avalonia views
+    (Views/, [ViewFor]), so the feature ships with the Avalonia shell, which finds it in its catalog.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <!-- NativeWebView: the platform's browser engine in the page — Edge WebView2 on Windows. Versioned apart from Avalonia. -->
+    <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
+    <!-- What NativeWebView does not report of WebView2 — the document's title as it changes, its history changing, a picture of
+         the page — read through the ICoreWebView2 it hands over. Only the SDK's Core assembly is taken: the package's build
+         targets would also reference its WPF and WinForms hosts, which an Avalonia feature has no use for. -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" ExcludeAssets="all" GeneratePathProperty="true" />
+    <Reference Include="Microsoft.Web.WebView2.Core" HintPath="$(PkgMicrosoft_Web_WebView2)\lib_manual\netcoreapp3.0\Microsoft.Web.WebView2.Core.dll" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
-    <!-- The WebView2 package comes with this: the browser host itself lives in Visuals.Web, and this
-         feature keeps only the browser chrome around it. -->
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Web\Nexaflow.Visuals.Web.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- [ViewFor], {loc:Str} and the context preview's page snapshot. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nexaflow.Tests.Features" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
 
 </Project>

@@ -89,7 +89,7 @@
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.UsbProbe.RawTools\Nexaflow.Features.UsbProbe.RawTools.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Serial\Nexaflow.Features.Serial.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Video\Nexaflow.Features.Video.csproj" />
-    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Web\Nexaflow.Features.Web.csproj" />
+
     <ProjectReference Include="..\Nexaflow.Providers\Nexaflow.Providers.Common\Nexaflow.Providers.Common.csproj" />
     <ProjectReference Include="..\Nexaflow.Providers\Nexaflow.Providers.Local\Nexaflow.Providers.Local.csproj" />
     <ProjectReference Include="..\Nexaflow.Providers\Nexaflow.Providers.Aria\Nexaflow.Providers.Aria.csproj" />

@@ -177,8 +177,6 @@ Video_BigPlay
 # Scene-strip thumbnails are built from decoded keyframes, which the undecodable corpus clip never yields.
 Video_Keyframe
 
-# src/Nexaflow.Features/Nexaflow.Features.Web/Views/HtmlView.xaml
-Web_FallbackOpenExternal
 
 # src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/AppAdvancedOptionsPane.xaml
 WindowsApps_AdvancedStatus

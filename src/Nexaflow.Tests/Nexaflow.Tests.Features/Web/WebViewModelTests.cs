@@ -9,6 +9,9 @@ using System.Threading;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Web.ViewModels;
 using Nexaflow.Tests.Fixtures;
+using System.Collections.Generic;
+using Nexaflow.Features.Web.Model;
+using System.Threading.Tasks;
 
 namespace Nexaflow.Tests.Features.Web;
 
@@ -173,5 +176,58 @@ public class WebViewModelTests
 
         Assert.AreEqual(ToolSafety.SafeOperation, tool.Safety);   // scrolling never needs approval
         Assert.IsTrue(tool.ExemptFromRepeatGuard);           // repeated "scroll down" is real progress
+    }
+
+    // ── Navigation: what the toolbar and the crumbs do to the live page ────
+
+    /// <summary>A browser that notes what it was asked to do.</summary>
+    private sealed class NotingBrowser : ILiveWebPage
+    {
+        public readonly List<string> Asked = [];
+
+        public void Navigate(Uri address) => Asked.Add("go " + address.AbsoluteUri);
+        public void GoBack()    => Asked.Add("back");
+        public void GoForward() => Asked.Add("forward");
+        public void Reload()    => Asked.Add("reload");
+
+        public Task<byte[]?> CapturePngAsync(double maxEdge, CancellationToken ct) => Task.FromResult<byte[]?>(null);
+        public Task<WebScrollInfo?> ReadScrollAsync(CancellationToken ct) => Task.FromResult<WebScrollInfo?>(null);
+        public Task ScrollByViewportFractionAsync(double fraction, CancellationToken ct) => Task.CompletedTask;
+    }
+
+    [TestMethod]
+    [TestCategory("Unit")]
+    public async Task BackAndForward_AreOfferedOnlyWhereTheHistoryGoes_AndStepTheBrowser()
+    {
+        var vm = new HtmlViewModel(Write("h.html", "<html></html>"), VirtualFileSystem.Instance, Substitute.For<IShellServices>());
+        await vm.Loaded;
+        var browser = new NotingBrowser();
+        vm.Live = browser;
+
+        Assert.IsFalse(vm.GoBackCommand.CanExecute(null), "a button the user can press to no effect is a defect");
+        Assert.IsFalse(vm.GoForwardCommand.CanExecute(null));
+
+        vm.ReportHistory(canGoBack: true, canGoForward: false);
+        Assert.IsTrue(vm.GoBackCommand.CanExecute(null));
+        Assert.IsFalse(vm.GoForwardCommand.CanExecute(null));
+
+        vm.GoBackCommand.Execute(null);
+        vm.ReloadCommand.Execute(null);
+        CollectionAssert.AreEqual(new[] { "back", "reload" }, browser.Asked);
+    }
+
+    [TestMethod]
+    [TestCategory("Unit")]
+    public async Task ACrumb_TakesTheBrowserToItsAddress_AndNotAnAddressIsIgnored()
+    {
+        var vm = new HtmlViewModel(Write("c.html", "<html></html>"), VirtualFileSystem.Instance, Substitute.For<IShellServices>());
+        await vm.Loaded;
+        var browser = new NotingBrowser();
+        vm.Live = browser;
+
+        vm.NavigateTo("https://example.com/docs");
+        vm.NavigateTo("not an address");
+
+        CollectionAssert.AreEqual(new[] { "go https://example.com/docs" }, browser.Asked);
     }
 }
