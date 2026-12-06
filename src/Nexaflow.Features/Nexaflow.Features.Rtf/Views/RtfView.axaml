@@ -107,6 +107,7 @@
                 <!-- Print: the whole document on paper, laid out for the sheet the printer is given, as it is drawn here. -->
                 <Button DockPanel.Dock="Right" Classes="footer" Command="{Binding PrintCommand}"
                         ToolTip.Tip="{loc:Str Rtf.Footer.PrintTip}"
+                        AutomationProperties.Name="{loc:Str Rtf.Footer.Print}"
                         AutomationProperties.AutomationId="Rtf_Print">
                     <StackPanel Orientation="Horizontal" Spacing="4">
                         <TextBlock Text="⎙" FontSize="12" VerticalAlignment="Center"/>
