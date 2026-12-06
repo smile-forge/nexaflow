@@ -1,22 +1,32 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    The registry browser and editor: the hive tree, a key's values, the in-tab prompt, "?" search and the AI tools — a
+    view-model over the registry model (Model/) and the services that read and change it (Services/), drawn by an Avalonia
+    view (Views/, [ViewFor]), so the feature ships with the Avalonia shell, which finds it in its catalog. A change the user
+    can't make goes through the shell's elevation bridge.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Avalonia" Version="12.2.1" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- Elevation contracts (ElevatedOps/ElevatedRequest) come transitively via Features.Common. -->
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
+    <!-- [ViewFor], ModalCard, the search chip, {loc:Str} and the DataGrid with its theme. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <!-- IconGlyph: the tree's and the toolbar's icons, tinted in the text colour as the shell draws every icon. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
   </ItemGroup>
 
 </Project>

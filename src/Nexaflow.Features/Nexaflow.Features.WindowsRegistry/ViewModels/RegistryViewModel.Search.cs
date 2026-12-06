@@ -4,6 +4,7 @@ using Nexaflow.Features.Common.Search;
 using Nexaflow.Features.WindowsRegistry.Services;
 using Nexaflow.Search;
 using Nexaflow.Localization;
+using Nexaflow.Features.WindowsRegistry.Model;
 
 namespace Nexaflow.Features.WindowsRegistry.ViewModels;
 
@@ -33,13 +34,8 @@ public sealed partial class RegistryViewModel : ISearchable
     /// <summary>Hits kept. The agent gets a workable set without a tool result the size of a hive.</summary>
     private const int SearchHitCap = 200;
 
-    /// <summary>Full paths of the current hits, in walk order.</summary>
-    private string[] _searchHits = [];
-    private int _currentHit = -1;
-
-    /// <summary>Which value made each key a hit, so navigating there selects the row that matched rather
-    /// than dropping the user at the top of a key with forty values.</summary>
-    private readonly Dictionary<string, string?> _hitValue = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>The keys the search found, which the chip is on, and the value that matched in each.</summary>
+    private readonly RegistrySearchHits _searchHits = new();
 
     [ObservableProperty] private bool _isSearchActive;
     [ObservableProperty] private int _searchMatchCount;
@@ -59,8 +55,7 @@ public sealed partial class RegistryViewModel : ISearchable
     public string SearchTargetDescription =>
         $"the registry under {SearchBaseLabel} — key names, value names and value data";
 
-    private string SearchBaseLabel =>
-        _basePath.Length == 0 ? _baseRoot.DisplayName : $"{_baseRoot.Token}\\{_basePath}";
+    private string SearchBaseLabel => _base.IsHive ? _base.Root.DisplayName : _base.FullPath;
 
     public async Task<SearchOutcome> SearchAsync(SearchRequest request, bool display, CancellationToken ct)
     {
@@ -77,25 +72,21 @@ public sealed partial class RegistryViewModel : ISearchable
 
         // Snapshot the base on the calling thread: the hive dropdown can move it, and the walk must not
         // read a root that changed underneath it half way down.
-        var root     = _baseRoot;
-        var basePath = _basePath;
+        var from = _base;
 
         var scan = await Task.Run(
-            () => RegistrySearchScanner.Scan(root.Key, basePath, request, KeyVisitCap, SearchHitCap, ct), ct);
+            () => RegistrySearchScanner.Scan(from, request, KeyVisitCap, SearchHitCap, ct), ct);
 
         ct.ThrowIfCancellationRequested();
 
         var hits = scan.Matches
-            .Select(m => new SearchHit(
-                FullPath(root.Token, m.SubPath),
-                m.SubPath.Length == 0 ? root.Token : LeafOf(m.SubPath),
-                $"{FullPath(root.Token, m.SubPath)} — {m.Preview}"))
+            .Select(m => new SearchHit(m.Key.FullPath, m.Key.Label, $"{m.Key.FullPath} — {m.Preview}"))
             .ToList();
 
         if (display)
             await _shell.RunOnUiAsync(() =>
             {
-                Apply(scan.Matches, root.Token, SearchSyntax.Format(request), scan.Truncated);
+                Apply(scan.Matches, SearchSyntax.Format(request), scan.Truncated);
                 return Task.FromResult(true);
             });
 
@@ -115,55 +106,46 @@ public sealed partial class RegistryViewModel : ISearchable
     /// <summary>Narrows the step-through set to the keys the agent chose and navigates to the first.</summary>
     public Task<bool> ShowResultsAsync(IReadOnlyList<SearchHit> hits, CancellationToken ct)
     {
-        var paths = hits.Select(h => h.Id)
-                        .Where(p => p.Length > 0 && TrySplit(p, out _, out _))
-                        .Distinct(StringComparer.OrdinalIgnoreCase)
-                        .ToArray();
-        if (paths.Length == 0) return Task.FromResult(false);
+        RegistryKeyPath[] keys =
+        [
+            .. hits.Select(h => RegistryKeyPath.TryParse(h.Id, out var key) ? key : (RegistryKeyPath?)null)
+                   .OfType<RegistryKeyPath>()
+                   .Distinct(),
+        ];
+        if (keys.Length == 0) return Task.FromResult(false);
 
         return _shell.RunOnUiAsync(() =>
         {
-            _searchHits       = paths;
-            _currentHit       = 0;
-            SearchMatchCount  = paths.Length;
+            _searchHits.Narrow(keys);
+            SearchMatchCount  = keys.Length;
             IsSearchTruncated = false;
             IsSearchActive    = true;
-            if (CurrentSearchTerm.Length == 0) CurrentSearchTerm = Str.Format("WindowsRegistry.Search.SelectedFormat", paths.Length);
-            GoToHit(0);
+            if (CurrentSearchTerm.Length == 0) CurrentSearchTerm = Str.Format("WindowsRegistry.Search.SelectedFormat", keys.Length);
+            GoToHit(keys[0]);
             return Task.FromResult(true);
         });
     }
 
     // ── Applying + stepping ───────────────────────────────────────────────────
 
-    private void Apply(
-        IReadOnlyList<RegistrySearchScanner.KeyMatch> matches, string token, string term, bool truncated)
+    private void Apply(IReadOnlyList<RegistrySearchScanner.KeyMatch> matches, string term, bool truncated)
     {
-        _hitValue.Clear();
-        _searchHits = new string[matches.Count];
-        for (int i = 0; i < matches.Count; i++)
-        {
-            var path = FullPath(token, matches[i].SubPath);
-            _searchHits[i]   = path;
-            _hitValue[path]  = matches[i].ValueName;
-        }
+        _searchHits.Replace(matches.Select(m => (m.Key, m.ValueName)));
 
         CurrentSearchTerm = term;
         SearchMatchCount  = matches.Count;
         IsSearchTruncated = truncated;
         IsSearchActive    = true;   // true even at zero matches: "no matches for X" is a result to show
-        _currentHit       = matches.Count > 0 ? 0 : -1;
 
-        if (_currentHit >= 0) GoToHit(0);
+        if (_searchHits.Current is { } first) GoToHit(first);
     }
 
-    /// <summary>Navigates the tree to hit <paramref name="index"/> and selects the value that matched.</summary>
-    private void GoToHit(int index)
+    /// <summary>Navigates the tree to <paramref name="key"/> and selects the value that matched there.</summary>
+    private void GoToHit(RegistryKeyPath key)
     {
-        var path = _searchHits[index];
-        NavigateTo(path);
+        GoTo(key);
 
-        if (_hitValue.TryGetValue(path, out var valueName) && valueName is not null)
+        if (_searchHits.ValueFor(key) is { } valueName)
             SelectedValue = Values.FirstOrDefault(
                 v => string.Equals(v.RawName, valueName, StringComparison.Ordinal));
     }
@@ -176,23 +158,16 @@ public sealed partial class RegistryViewModel : ISearchable
 
     private void Step(int delta)
     {
-        if (_searchHits.Length == 0) return;
-        _currentHit = ((_currentHit + delta) % _searchHits.Length + _searchHits.Length) % _searchHits.Length;
-        GoToHit(_currentHit);
+        if (_searchHits.Step(delta) is { } key) GoToHit(key);
     }
 
     [RelayCommand]
     private void ClearSearch()
     {
-        _searchHits       = [];
-        _currentHit       = -1;
-        _hitValue.Clear();
+        _searchHits.Clear();
         IsSearchActive    = false;
         IsSearchTruncated = false;
         SearchMatchCount  = 0;
         CurrentSearchTerm = string.Empty;
     }
-
-    private static string FullPath(string token, string subPath) =>
-        subPath.Length == 0 ? token : $"{token}\\{subPath}";
 }

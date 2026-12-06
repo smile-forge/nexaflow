@@ -1,0 +1,270 @@
+<!--
+    The registry browser: a toolbar with the hive, Export / Import and the "?" search chip; the key tree beside the selected
+    key's values, sortable by any column; and the in-tab prompt every new name and edited value is typed into. Right-click a
+    key or a value for what can be done to it; double-click a value to modify it.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.WindowsRegistry.ViewModels"
+             xmlns:svc="using:Nexaflow.Features.WindowsRegistry.Services"
+             xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:interaction="using:Nexaflow.Interaction"
+             x:Class="Nexaflow.Features.WindowsRegistry.Views.RegistryView"
+             x:DataType="vm:RegistryViewModel"
+             AutomationProperties.AutomationId="RegistryView"
+             Background="{DynamicResource BgBrush}">
+
+    <!-- Enter in the open prompt is OK, for a one-line answer; in a multi-line one the command can't run, and Enter is the
+         text box's own new line. -->
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Enter" Command="{Binding ConfirmOneLinePromptCommand}"/>
+    </UserControl.KeyBindings>
+
+    <UserControl.Resources>
+        <!-- A key's expander: a thin chevron, muted while shut, in the text colour and turned down while open. -->
+        <ControlTheme x:Key="KeyChevron" TargetType="ToggleButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" Width="16" Height="16">
+                        <Path Name="Arrow" Data="M 6 4 L 10 8 L 6 12" Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.5"
+                              StrokeJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:checked /template/ Path#Arrow">
+                <Setter Property="Data" Value="M 4 6 L 8 10 L 12 6"/>
+                <Setter Property="Stroke" Value="{DynamicResource TextBrush}"/>
+            </Style>
+        </ControlTheme>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <!-- A key: its expand state is the node's, so a key opened by navigation shows open; named by its name for UI Automation. -->
+        <Style Selector="TreeView#KeyTree TreeViewItem" x:DataType="vm:RegistryTreeNode">
+            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+        </Style>
+
+        <!-- A header shown as written: "(REG_SZ)" keeps its underscore rather than having it taken for an access key. -->
+        <Style Selector="MenuItem.literal">
+            <Setter Property="HeaderTemplate">
+                <DataTemplate x:DataType="x:String">
+                    <TextBlock Text="{Binding}"/>
+                </DataTemplate>
+            </Setter>
+        </Style>
+
+        <Style Selector="TextBlock.cell">
+            <Setter Property="Margin" Value="8,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.cell.muted">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- ── Toolbar: the hive, Export / Import, and the search chip ── -->
+        <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,0,0,1" Padding="8,6">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="{loc:Str WindowsRegistry.Toolbar.Hive}" Foreground="{DynamicResource TextMutedBrush}"
+                           VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <ComboBox Width="200" ItemsSource="{Binding Hives}" SelectedItem="{Binding SelectedHive}"
+                          AutomationProperties.AutomationId="Registry_RootSelector">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="svc:RegistryRoot">
+                            <TextBlock Text="{Binding DisplayName}"/>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+
+                <Button Classes="row" Margin="16,0,0,0" Command="{Binding ExportCommand}"
+                        ToolTip.Tip="{loc:Str WindowsRegistry.Toolbar.ExportTip}"
+                        AutomationProperties.Name="{loc:Str WindowsRegistry.Toolbar.Export}"
+                        AutomationProperties.AutomationId="Registry_Export">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <icons:IconGlyph Icon="💾" VerticalAlignment="Center"/>
+                        <TextBlock Text="{loc:Str WindowsRegistry.Toolbar.Export}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Classes="row" Margin="4,0,0,0" Command="{Binding ImportCommand}"
+                        ToolTip.Tip="{loc:Str WindowsRegistry.Toolbar.ImportTip}"
+                        AutomationProperties.Name="{loc:Str WindowsRegistry.Toolbar.Import}"
+                        AutomationProperties.AutomationId="Registry_Import">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <icons:IconGlyph Icon="📂" VerticalAlignment="Center"/>
+                        <TextBlock Text="{loc:Str WindowsRegistry.Toolbar.Import}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+
+                <vcc:SearchStatusChip PagePrefix="Registry" Margin="16,0,0,0" SuffixText="{Binding SearchCountSuffix}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- ── The key tree beside the selected key's values ── -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,5,2*">
+
+            <Border Grid.Column="0" MinWidth="180" Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
+                <TreeView x:Name="KeyTree" ItemsSource="{Binding TreeRoots}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
+                          Background="Transparent" BorderThickness="0" Padding="4"
+                          SelectionChanged="OnKeySelected"
+                          AutomationProperties.AutomationId="Registry_KeyTree">
+                    <TreeView.Resources>
+                        <!-- A key's row, compact as a file tree's: a 16 px chevron column, children indented by as much, and the
+                             key the values are of marked whether or not the tree has focus. -->
+                        <ControlTheme x:Key="{x:Type TreeViewItem}" TargetType="TreeViewItem">
+                            <Setter Property="Background" Value="Transparent"/>
+                            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                            <Setter Property="FontSize" Value="13"/>
+                            <Setter Property="Padding" Value="4,0"/>
+                            <Setter Property="Template">
+                                <ControlTemplate>
+                                    <StackPanel>
+                                        <Border Name="PART_LayoutRoot" Focusable="True" Background="{TemplateBinding Background}"
+                                                BorderBrush="Transparent" BorderThickness="1" CornerRadius="3">
+                                            <Grid Name="PART_Header" ColumnDefinitions="16,*">
+                                                <ToggleButton Name="PART_ExpandCollapseChevron" Theme="{StaticResource KeyChevron}"
+                                                              Focusable="False" VerticalAlignment="Center"
+                                                              IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"/>
+                                                <ContentPresenter Name="PART_HeaderPresenter" Grid.Column="1" Focusable="False"
+                                                                  Padding="{TemplateBinding Padding}" VerticalAlignment="Center"
+                                                                  Content="{TemplateBinding Header}"
+                                                                  ContentTemplate="{TemplateBinding HeaderTemplate}"/>
+                                            </Grid>
+                                        </Border>
+                                        <ItemsPresenter Name="PART_ItemsPresenter" Margin="16,0,0,0"
+                                                        IsVisible="{TemplateBinding IsExpanded}"
+                                                        ItemsPanel="{TemplateBinding ItemsPanel}"/>
+                                    </StackPanel>
+                                </ControlTemplate>
+                            </Setter>
+                            <Style Selector="^:empty /template/ ToggleButton#PART_ExpandCollapseChevron">
+                                <Setter Property="IsVisible" Value="False"/>
+                            </Style>
+                            <Style Selector="^ /template/ Border#PART_LayoutRoot:pointerover">
+                                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                            </Style>
+                            <Style Selector="^:selected /template/ Border#PART_LayoutRoot">
+                                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                            </Style>
+                        </ControlTheme>
+                    </TreeView.Resources>
+                    <TreeView.ItemTemplate>
+                        <TreeDataTemplate x:DataType="vm:RegistryTreeNode" ItemsSource="{Binding Children}">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <icons:IconGlyph Icon="📁" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </TreeDataTemplate>
+                    </TreeView.ItemTemplate>
+                    <!-- A right-click selects the key under it, so what the menu does is done to that key. -->
+                    <TreeView.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="{loc:Str WindowsRegistry.KeyMenu.NewKey}" Command="{Binding NewKeyCommand}"
+                                      AutomationProperties.AutomationId="Registry_NewKey"/>
+                            <MenuItem Header="{loc:Str WindowsRegistry.KeyMenu.Rename}" Command="{Binding RenameKeyCommand}"
+                                      AutomationProperties.AutomationId="Registry_RenameKey"/>
+                            <MenuItem Header="{loc:Str WindowsRegistry.KeyMenu.Delete}" Command="{Binding DeleteKeyCommand}"
+                                      AutomationProperties.AutomationId="Registry_DeleteKey"/>
+                            <Separator/>
+                            <MenuItem Header="{loc:Str WindowsRegistry.KeyMenu.Export}" Command="{Binding ExportCommand}"
+                                      AutomationProperties.AutomationId="Registry_ExportKey"/>
+                        </ContextMenu>
+                    </TreeView.ContextMenu>
+                </TreeView>
+            </Border>
+
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}"/>
+
+            <!-- The values: sortable by any column. A right-click selects the row under it; a double-click modifies it. -->
+            <DataGrid Grid.Column="2" x:Name="ValueList" ItemsSource="{Binding Values}"
+                      SelectedItem="{Binding SelectedValue, Mode=TwoWay}" SelectionMode="Single"
+                      AutoGenerateColumns="False" IsReadOnly="True" CanUserReorderColumns="False" RowHeight="28" FontSize="13"
+                      Background="{DynamicResource BgBrush}" BorderThickness="0"
+                      ContextRequested="OnValueContextRequested" DoubleTapped="OnValueDoubleTapped"
+                      SelectionChanged="OnValueSelected"
+                      AutomationProperties.AutomationId="Registry_ValueList">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="{loc:Str WindowsRegistry.Values.Name}" Width="240" SortMemberPath="DisplayName">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="vm:RegistryValue">
+                                <TextBlock Classes="cell" Text="{Binding DisplayName}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="{loc:Str WindowsRegistry.Values.Type}" Width="120" SortMemberPath="TypeLabel">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="vm:RegistryValue">
+                                <TextBlock Classes="cell muted" Text="{Binding TypeLabel}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="{loc:Str WindowsRegistry.Values.Data}" Width="*" MinWidth="160" SortMemberPath="DisplayData">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="vm:RegistryValue">
+                                <TextBlock Classes="cell" Text="{Binding DisplayData}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+                <DataGrid.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="{loc:Str WindowsRegistry.ValueMenu.Modify}" Command="{Binding EditValueCommand}"
+                                  CommandParameter="{Binding SelectedValue}"
+                                  AutomationProperties.AutomationId="Registry_ModifyValue"/>
+                        <MenuItem Header="{loc:Str WindowsRegistry.ValueMenu.New}" AutomationProperties.AutomationId="Registry_NewValue">
+                            <MenuItem Header="{loc:Str WindowsRegistry.ValueMenu.NewString}" Classes="literal" Command="{Binding NewValueCommand}"
+                                      CommandParameter="String" AutomationProperties.AutomationId="Registry_NewValue_String"/>
+                            <MenuItem Header="{loc:Str WindowsRegistry.ValueMenu.NewExpandString}" Classes="literal" Command="{Binding NewValueCommand}"
+                                      CommandParameter="ExpandString" AutomationProperties.AutomationId="Registry_NewValue_ExpandString"/>
+                            <MenuItem Header="{loc:Str WindowsRegistry.ValueMenu.NewDWord}" Classes="literal" Command="{Binding NewValueCommand}"
+                                      CommandParameter="DWord" AutomationProperties.AutomationId="Registry_NewValue_DWord"/>
+                            <MenuItem Header="{loc:Str WindowsRegistry.ValueMenu.NewQWord}" Classes="literal" Command="{Binding NewValueCommand}"
+                                      CommandParameter="QWord" AutomationProperties.AutomationId="Registry_NewValue_QWord"/>
+                            <MenuItem Header="{loc:Str WindowsRegistry.ValueMenu.NewBinary}" Classes="literal" Command="{Binding NewValueCommand}"
+                                      CommandParameter="Binary" AutomationProperties.AutomationId="Registry_NewValue_Binary"/>
+                            <MenuItem Header="{loc:Str WindowsRegistry.ValueMenu.NewMultiString}" Classes="literal" Command="{Binding NewValueCommand}"
+                                      CommandParameter="MultiString" AutomationProperties.AutomationId="Registry_NewValue_MultiString"/>
+                        </MenuItem>
+                        <Separator/>
+                        <MenuItem Header="{loc:Str WindowsRegistry.ValueMenu.Delete}" Command="{Binding DeleteValueCommand}"
+                                  CommandParameter="{Binding SelectedValue}"
+                                  AutomationProperties.AutomationId="Registry_DeleteValue"/>
+                    </ContextMenu>
+                </DataGrid.ContextMenu>
+            </DataGrid>
+        </Grid>
+
+        <!-- ── The prompt — in-tab: REG_MULTI_SZ data needs line breaks the shell's prompt can't take. Enter is OK, except
+             in a multi-line value, where it starts a new line. ── -->
+        <vcc:ModalCard Grid.Row="0" Grid.RowSpan="2" ZIndex="20" Tone="Accent" CardWidth="380"
+                       DataContext="{Binding InputPrompt}" x:DataType="interaction:PromptRequest"
+                       IsOpen="{Binding IsOpen}" Header="{Binding Title}" CancelCommand="{Binding CancelCommand}">
+            <StackPanel>
+                <TextBlock Text="{Binding Label}" Foreground="{DynamicResource TextMutedBrush}"
+                           FontSize="11" Margin="0,0,0,6"/>
+                <TextBox Text="{Binding Value}" TextWrapping="Wrap" MaxLines="6" Padding="8,6"
+                         AcceptsReturn="{Binding $parent[UserControl].((vm:RegistryViewModel)DataContext).IsInputPromptMultiline}"
+                         AutomationProperties.AutomationId="Registry_PromptValue"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0">
+                    <Button Classes="dialog" Content="{loc:Str WindowsRegistry.Prompt.Cancel}"
+                            Command="{Binding CancelCommand}"
+                            AutomationProperties.AutomationId="Registry_PromptCancel"/>
+                    <Button Classes="dialog primary" Content="{loc:Str WindowsRegistry.Prompt.Ok}"
+                            Command="{Binding ConfirmCommand}"
+                            AutomationProperties.AutomationId="Registry_PromptConfirm"/>
+                </StackPanel>
+            </StackPanel>
+        </vcc:ModalCard>
+    </Grid>
+</UserControl>

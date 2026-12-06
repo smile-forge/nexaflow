@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Win32;
 using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Features.WindowsRegistry.Model;
 using Nexaflow.Features.WindowsRegistry.Services;
 using Nexaflow.Features.WindowsRegistry.ViewModels;
 
@@ -27,7 +28,7 @@ internal sealed class RegistryListSubkeysTool(RegistryViewModel vm) : IClientToo
             return Task.FromResult(ToolResult.Error(error));
 
         var names = vm.ReadSubKeys(subPath);
-        var label = subPath.Length == 0 ? vm.CurrentRoot.Token : $"{vm.CurrentRoot.Token}\\{subPath}";
+        var label = new RegistryKeyPath(vm.CurrentRoot, subPath).FullPath;
         if (names.Count == 0)
             return Task.FromResult(ToolResult.Ok($"{label}: no subkeys", $"'{label}' has no subkeys."));
 
@@ -55,7 +56,7 @@ internal sealed class RegistryGetValuesTool(RegistryViewModel vm) : IClientTool
         if (!vm.TryResolveDown(ToolArgs.Str(arguments, "path"), out var subPath, out var error))
             return ToolResult.Error(error);
 
-        var label = subPath.Length == 0 ? vm.CurrentRoot.Token : $"{vm.CurrentRoot.Token}\\{subPath}";
+        var label = new RegistryKeyPath(vm.CurrentRoot, subPath).FullPath;
         var values = vm.ReadValues(subPath);
 
         // Move the view to the inspected key so the user sees what the model is reading.

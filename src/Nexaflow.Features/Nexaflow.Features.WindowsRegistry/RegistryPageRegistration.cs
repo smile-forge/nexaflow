@@ -1,4 +1,5 @@
 using Nexaflow.Features.Common;
+using Nexaflow.Features.WindowsRegistry.Model;
 using Nexaflow.Features.WindowsRegistry.Services;
 using Nexaflow.Features.WindowsRegistry.ViewModels;
 using Nexaflow.Localization;
@@ -14,18 +15,12 @@ public sealed class RegistryPageRegistration(IShellServices shell) : IPageRegist
 
     public IReadOnlyList<PageParameter> Parameters =>
     [
-        new("hive", "The hive to browse: HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, HKEY_USERS or HKEY_CURRENT_CONFIG.", Required: false),
-        new("path", "A key under the hive to root the tree at, such as SOFTWARE\\Microsoft; with hive.", Required: false),
+        new("hive", "Hive to open: HKCU, HKLM or HKCR (or its full name, such as HKEY_CURRENT_USER).", Required: false),
+        new("path", "Key path under the hive to root the tree at (e.g. \"Software\\Microsoft\"); with hive.", Required: false),
     ];
 
     /// <summary>Standalone page — offer it to the AI "add context" menu.</summary>
     public bool CanBeContextItem => true;
-
-    IReadOnlyList<PageParameter> IPageRegistration.Parameters =>
-    [
-        new("hive", "Hive to open: HKCU, HKLM, or HKCR.", Required: false),
-        new("path", "Key path under the hive to open (e.g. \"Software\\Microsoft\").", Required: false),
-    ];
 
     public Page CreatePageDefinition(Dictionary<string, string>? pageParams = null)
     {
@@ -51,8 +46,6 @@ public sealed class RegistryPageRegistration(IShellServices shell) : IPageRegist
                 finally { applying = false; }
             };
 
-            // Free the VM's resources (export/import cancellation, etc.) on permanent tab close.
-
             // Honour an initial hive/path param. A path roots the tree at that key; a bare hive just browses it.
             // Rooting happens once, here: re-activating the tab (re-click / routing) keeps the user's position.
             var hive = pageParams?.GetValueOrDefault("hive");
@@ -67,6 +60,12 @@ public sealed class RegistryPageRegistration(IShellServices shell) : IPageRegist
         };
         return page;
     }
+
+    /// <summary>The parameters that reopen a tab at <paramref name="key"/>: its hive, and its path when it is below it.</summary>
+    internal static Dictionary<string, string> ParamsFor(RegistryKeyPath key) =>
+        key.IsHive
+            ? new() { ["hive"] = key.Root.Token }
+            : new() { ["hive"] = key.Root.Token, ["path"] = key.SubPath };
 
     private static void ApplyBreadcrumbs(
         Page page, RegistryViewModel vm, IReadOnlyList<(string Label, string Path)> segments)
@@ -84,19 +83,9 @@ public sealed class RegistryPageRegistration(IShellServices shell) : IPageRegist
 
         var leaf = segments[^1].Label;
         page.Title = Str.Format("WindowsRegistry.Page.KeyTitleFormat", leaf.Length > 14 ? leaf[..11] + "…" : leaf);
-
-        var (root, sub) = SplitForParams(segments[^1].Path);
-        page.PageParams = sub.Length == 0
-            ? new Dictionary<string, string> { ["hive"] = root }
-            : new Dictionary<string, string> { ["hive"] = root, ["path"] = sub };
+        page.PageParams = ParamsFor(vm.Current);
 
         page.Breadcrumbs.Clear();
         foreach (var c in crumbs) page.Breadcrumbs.Add(c);
-    }
-
-    private static (string Root, string Sub) SplitForParams(string fullPath)
-    {
-        var slash = fullPath.IndexOf('\\');
-        return slash < 0 ? (fullPath, "") : (fullPath[..slash], fullPath[(slash + 1)..]);
     }
 }
