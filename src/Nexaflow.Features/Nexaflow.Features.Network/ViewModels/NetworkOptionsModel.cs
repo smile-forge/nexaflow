@@ -163,4 +163,8 @@ public sealed partial class NetworkOptionsModel : ObservableObject
         OnPropertyChanged(nameof(ShowLimitsHint));
         Changed?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>The editor over every adapter the OS reports, down ones included — excluding one before it connects is the
+    /// point.</summary>
+    public static NetworkOptionsModel OnThisMachine(NetworkConfig config) => new(config, NetworkAdapters.Read());
 }
