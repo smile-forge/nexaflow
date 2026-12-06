@@ -34,6 +34,8 @@
   "Text.Viewer.Find.MatchCaseTip": "Match case",
   "Text.Viewer.Find.WildcardsTip": "Use wildcards (* matches a run, ? matches one character)",
   "Text.Viewer.Find.RegexTip": "Use regular expression",
+  "Text.Viewer.Find.Placeholder": "Find",
+  "Text.Viewer.Find.ReplacePlaceholder": "Replace with",
   "Text.Viewer.Find.MatchesFormat": "{0} matches",
   "Text.Viewer.Find.Searching": "Searching…",
   "Text.Viewer.Find.PreviousTip": "Find previous (Shift+F3)",
@@ -67,6 +69,7 @@
   "Text.Viewer.Split.EmptyFormat": "'{0}' produced no output (empty file).",
 
   "Text.Viewer.Status.LinesFormat": "{0} lines",
+  "Text.Viewer.Status.CaretFormat": "Ln {0}, Col {1}",
   "Text.Viewer.Status.Streaming": "Streaming",
   "Text.Viewer.Status.LoadFailedFormat": "Error loading file: {0}",
   "Text.Viewer.Status.ChangedOnDisk": "File changed on disk — reloading…",
@@ -79,7 +82,6 @@
 
   "Text.Viewer.GoToLine.Title": "Go to line",
   "Text.Viewer.GoToLine.PromptFormat": "Line number (1–{0})",
-  "Text.Viewer.GoToLine.Invalid": "Enter a valid line number.",
 
   "Text.Viewer.Search.LineFormat": "line {0}",
 

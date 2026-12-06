@@ -26,7 +26,7 @@ A feature is a class library (`Nexaflow.Features.MyFeature`) that references onl
 The wiring steps that used to fail silently are now **enforced**: `Nexaflow.Tests.Features/Architecture/FeatureTouchPointTests`
 goes red naming any feature directory missing its app's (`Nexaflow.Core.csproj` or `Nexaflow.Shell.csproj`, never both) or
 `Nexaflow.Tests.Features.csproj` ProjectReference, and any viewer sample extension missing from `default-filemap.json`; the layering rules
-(no Core reference, no dispatcher) are enforced by `ArchitectureRulesTests` in the same folder. Also update
+(no Core reference, no dispatcher outside a feature's views) are enforced by `ArchitectureRulesTests` in the same folder. Also update
 the **product tree** — add the feature's node(s) under `features` in `.product/tree.json` (see the
 product-folder skill); the docs deliberately don't keep a feature inventory anywhere else.
 
@@ -37,7 +37,7 @@ product-folder skill); the docs deliberately don't keep a feature inventory anyw
 A `net10.0-windows` WPF class library referencing **only** `Features.Common` (plus the `Nexaflow.Visuals.*` /
 `Nexaflow.IO.Common` shared libs when needed). Add a `<ProjectReference>` to it from `Nexaflow.Core.csproj` so
 the DLL ships and `FeatureManager` reflection-discovers it at startup. A feature whose views are Avalonia's
-(`Nexaflow.Features.SystemInfo`, `Nexaflow.Features.WindowsRegistry`, `Nexaflow.Features.Network`, `Nexaflow.Features.Web`, `Nexaflow.Features.WindowsFileSystem`, `Nexaflow.Features.Markdown`) is an Avalonia class library over `Nexaflow.Visuals.Avalonia.Common`, its views
+(`Nexaflow.Features.SystemInfo`, `Nexaflow.Features.WindowsRegistry`, `Nexaflow.Features.Network`, `Nexaflow.Features.Web`, `Nexaflow.Features.WindowsFileSystem`, `Nexaflow.Features.Text`, `Nexaflow.Features.Markdown`) is an Avalonia class library over `Nexaflow.Visuals.Avalonia.Common`, its views
 `.axaml` marked with that library's `[ViewFor]`, and ships from `Nexaflow.Shell.csproj` instead. A feature that draws nothing
 (`Nexaflow.Features.Conversion`, `Nexaflow.Features.Office`) uses no UI toolkit and ships from `Nexaflow.Shell.csproj` too. An Avalonia feature names no Avalonia package of
 its own: Avalonia, and its XAML compiler, come through `Nexaflow.Visuals.Avalonia.Common`, at the one `$(AvaloniaVersion)` that

@@ -13,7 +13,7 @@ using Nexaflow.Features.Logs;
 using Nexaflow.Features.Projects;
 using Nexaflow.Features.Scratchpad;
 using Nexaflow.Features.Json;
-using Nexaflow.Features.Text;
+
 
 using Nexaflow.Features.WindowsSearch;
 using Nexaflow.IO.Common;

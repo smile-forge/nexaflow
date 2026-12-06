@@ -79,7 +79,7 @@
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Projects\Nexaflow.Features.Projects.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Scratchpad\Nexaflow.Features.Scratchpad.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Solver\Nexaflow.Features.Solver.csproj" />
-    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Text\Nexaflow.Features.Text.csproj" />
+
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.UsbProbe\Nexaflow.Features.UsbProbe.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.UsbProbe.StorageTools\Nexaflow.Features.UsbProbe.StorageTools.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.UsbProbe.AudioTools\Nexaflow.Features.UsbProbe.AudioTools.csproj" />

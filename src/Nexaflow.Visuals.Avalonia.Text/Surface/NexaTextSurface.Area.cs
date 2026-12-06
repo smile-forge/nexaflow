@@ -93,7 +93,7 @@ public sealed partial class NexaTextSurface
             _errorPen = _warningPen = _caretPen = null;
 
             InvalidateMeasure();
-            InvalidateVisual();
+            Repaint();
         }
 
         /// <summary>
@@ -111,7 +111,7 @@ public sealed partial class NexaTextSurface
 
             // Never blinked out mid-keystroke.
             if (changes.Has(ContentChanged.Typed)) HoldCaretVisible();
-            if (changes.Has(ContentChanged.Drawn | ContentChanged.Marks)) InvalidateVisual();
+            if (changes.Has(ContentChanged.Drawn | ContentChanged.Marks)) Repaint();
         }
 
         /// <summary>The pointer came onto something else: the shape the engine says, and what it says beside it once it has rested there.</summary>
@@ -135,7 +135,7 @@ public sealed partial class NexaTextSurface
             if (_engine.HasCaret) StartBlinking();
             else StopBlinking();
 
-            InvalidateVisual();
+            Repaint();
         }
 
         /// <summary>
@@ -153,9 +153,7 @@ public sealed partial class NexaTextSurface
                 return;
             }
 
-            // Until it is painted again, what was painted is slid as far as it goes; the paint measures from the view as it then stands.
-            Slide(origin);
-            InvalidateVisual();
+            Repaint();
         }
 
         /// <summary>Slides what was painted from <see cref="_paintedFrom"/> to stand under the view at <paramref name="origin"/>.</summary>
@@ -167,6 +165,18 @@ public sealed partial class NexaTextSurface
 
             _slid.X = x;
             _slid.Y = y;
+        }
+
+        /// <summary>
+        /// Paints the content again, measured from where the view stands now: what is painted is anchored there and its slide taken back to
+        /// nought here, before the render pass, so the picture and the slide that moves it change together in one frame. The render pass only
+        /// paints — a visual that changed what is shown while it was being drawn is refused.
+        /// </summary>
+        public void Repaint()
+        {
+            _paintedFrom = _engine.View.Origin;
+            Slide(_paintedFrom);
+            InvalidateVisual();
         }
 
         /// <summary>
@@ -277,7 +287,7 @@ public sealed partial class NexaTextSurface
             }
 
             _caretVisible = !_caretVisible;
-            InvalidateVisual();
+            Repaint();
         }
 
         /// <summary>Shows the caret and restarts the cycle — it must never be mid-blink while you type.</summary>
@@ -512,6 +522,10 @@ public sealed partial class NexaTextSurface
         {
             if (_engine.View.Scrolls) _engine.View.Sized(finalSize.Width, finalSize.Height);
 
+            // Never painted yet, the view may already stand off nought - a padding moves it: the first paint is anchored where it stands, here in
+            // the layout pass rather than by the render pass, which only paints.
+            if (_engine.View.Scrolls && _painted is null) Repaint();
+
             return finalSize;
         }
 
@@ -522,9 +536,7 @@ public sealed partial class NexaTextSurface
             var (wide, tall) = (Bounds.Width, Bounds.Height);
             dc.FillRectangle(Brushes.Transparent, _engine.View.Scrolls ? new Rect(0, -tall, wide, tall * 3) : new Rect(0, 0, wide, tall));
 
-            // Measured from where the view stands as it is painted — whatever asked for the paint — and slid back under it: see ViewShift.
-            _paintedFrom = _engine.View.Origin;
-            Slide(_paintedFrom);
+            // Measured from where the paint was anchored when it was asked for (Repaint), and slid under the view from there: see ViewShift.
             var by = ViewShift;
 
             // Drawn as large as the view magnifies it, standing in as far as the view centres it: what is laid is never laid again for either.
@@ -604,7 +616,7 @@ public sealed partial class NexaTextSurface
                 if (_highlightsCaretLine == value) return;
 
                 _highlightsCaretLine = value;
-                InvalidateVisual();
+                Repaint();
             }
         }
 
@@ -736,7 +748,7 @@ public sealed partial class NexaTextSurface
 
                 // Painted again only once what is shown leaves what was painted round it last time.
                 if (value is not { } shown || _painted is not { } painted || !painted.Contains(new LayoutRect(shown.X, shown.Y, shown.Width, shown.Height)))
-                    InvalidateVisual();
+                    Repaint();
             }
         }
 
