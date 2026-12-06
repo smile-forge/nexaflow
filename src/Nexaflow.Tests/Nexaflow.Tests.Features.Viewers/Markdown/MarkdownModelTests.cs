@@ -113,7 +113,8 @@ public class MarkdownModelTests
         var file = new MarkdownFile(VirtualFileSystem.Instance, Path.Combine(source, "pets.md"));
         var lost = await file.WriteAsAsync(Markdown, Path.Combine(target, "pets.md"));
 
-        CollectionAssert.AreEqual(new[] { "pics/dog.png" }, lost.ToArray(), "the one not there is named, not lost without a word");
+        Assert.AreEqual(1, lost.Count, "only the one not there is missing");
+        Assert.AreEqual(Path.Combine("pics", "dog.png"), lost[0].Replace('/', Path.DirectorySeparatorChar), "the one not there is named, not lost without a word");
         Assert.IsTrue(File.Exists(Path.Combine(target, "pics", "cat.png")), "the picture it shows went beside the new file");
         Assert.AreEqual(Markdown, File.ReadAllText(Path.Combine(target, "pets.md")));
         Assert.AreEqual(Path.Combine(target, "pets.md"), file.Path, "the document is that file from now on");
