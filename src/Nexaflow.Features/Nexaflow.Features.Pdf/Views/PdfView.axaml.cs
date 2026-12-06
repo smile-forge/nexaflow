@@ -65,7 +65,7 @@ public partial class PdfView : UserControl
             Model?.OpenLink(e.Url);
             e.Handled = true;
         };
-        Pages.PlaceChanged += (_, _) => FollowPlaceOnceShown();
+        Pages.PlaceChanged += (_, _) => FollowPlaceNextFrame();
 
         // The reader moving the pages themselves — the wheel, the keys, the scroll bar — has the page box follow them again.
         Pages.AddHandler(PointerWheelChangedEvent, (_, _) => _wentTo = null, RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -153,22 +153,28 @@ public partial class PdfView : UserControl
         Pages.Focus();
     }
 
-    /// <summary>A reading of the page being read waits to be taken, once the pages have been drawn where they now stand.</summary>
+    /// <summary>A reading of the page being read waits for the window's next frame.</summary>
     private bool _followQueued;
 
     /// <summary>
-    /// Reads the page being read once the pages are drawn where they now stand: the surface says it moved before it slides what it shows
-    /// into place, and what stands where on the screen is only known after.
+    /// Reads the page being read at the window's next frame: the surface says it moved before it slides what it shows into place, and what
+    /// stands where on the screen is only known once it has.
     /// </summary>
-    private void FollowPlaceOnceShown()
+    private void FollowPlaceNextFrame()
     {
         if (_followQueued) return;
+        if (TopLevel.GetTopLevel(this) is not { } window)
+        {
+            FollowPlace();
+            return;
+        }
+
         _followQueued = true;
-        Dispatcher.UIThread.Post(() =>
+        window.RequestAnimationFrame(_ =>
         {
             _followQueued = false;
             FollowPlace();
-        }, DispatcherPriority.Background);
+        });
     }
 
     /// <summary>
