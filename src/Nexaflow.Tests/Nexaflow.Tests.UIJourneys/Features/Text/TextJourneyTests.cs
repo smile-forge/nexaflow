@@ -14,7 +14,8 @@ namespace Nexaflow.Tests.Features.Text.UI;
 /// ActionStrip button (not a default-mapping double-click), then exercises the toolbar — the
 /// line-number / word-wrap display toggles, the clipboard buttons, the monitoring toggle and the
 /// split-panel toggle — soft-asserting each so a single gap doesn't hide the rest. The editor is
-/// read-only, so the clipboard commands and toggles do not mutate the sample file.
+/// read-only, so the clipboard commands and toggles do not mutate the sample file. The page ships with
+/// the Avalonia app, so it runs with NEXAFLOW_TEST_JOURNEY_APP=Shell.
 ///
 /// Interactive desktop only — run with --filter "TestCategory=UI".
 /// </summary>
@@ -43,11 +44,22 @@ public class TextJourneyTests : UiJourneyTestBase
         CheckInvoke("Line-numbers toggle", "Text_LineNumbers");
         CheckInvoke("Word-wrap toggle",    "Text_WordWrap");
 
-        // Zoom % and Go-to-line live in the toolbar/footer regardless of edit state. The label is a TextBlock
-        // with a MouseLeftButtonUp handler rather than a Button, so it supports no Invoke pattern — the base
-        // class falls back to a real click, which is what opens the popup. The presets only exist in the UIA
-        // tree while that popup is open, so they are reachable from here and nowhere else in this journey.
-        CheckPresent("Go-to-line button", "Text_GoToLine");
+        // Zoom % and Go-to-line live in the toolbar/footer regardless of edit state. The zoom label is a button
+        // whose drop-down holds the presets; they only exist in the UIA tree while it is open, so they are
+        // reachable from here and nowhere else in this journey.
+        // Go to line drops a box from its button. A number in it and Go puts the caret on that line and closes the
+        // box; the box closing is what proves the line was gone to, because it stays open for text that names none.
+        CheckInvoke("Go-to-line button (opens its box)", "Text_GoToLine");
+        Check("Go-to-line box opens", () => WaitForId("Text_GoToLineBox", 3) is not null);
+        Check("A line number in the box can be gone to", () =>
+        {
+            var box = WaitForId("Text_GoToLineBox", 3);
+            if (box is null) return false;
+            box.AsTextBox().Text = "2";
+            Wait.UntilInputIsProcessed();
+            return WaitForId("Text_GoToLineGo", 3)?.IsEnabled == true;
+        });
+        CheckDoes("Go goes there and closes the box", "Text_GoToLineGo", () => WaitForId("Text_GoToLineBox", 2) is null);
         CheckInvoke("Zoom label (opens the preset popup)", "Text_ZoomLabel");
         Check("Zoom popup opens", () => WaitForId("Text_Zoom100", 3) is not null);
         CheckPresent("Zoom 80%",  "Text_Zoom80");
@@ -99,6 +111,18 @@ public class TextJourneyTests : UiJourneyTestBase
 
         CheckInvoke("Close find bar", "Text_CloseFind");
 
+        // The ▾ beside Find drops its menu; Replace opens the bar with the replace row under the find box. Replace and
+        // Replace All are present, not pressed: either turns editing on and writes the sample.
+        CheckInvoke("Find menu (drops Find / Replace)", "Text_FindMenu");
+        Check("Find menu opens", () => WaitForId("Text_FindMenu_Replace", 3) is not null);
+        CheckPresent("Find menu: Find", "Text_FindMenu_Find");
+        CheckInvoke("Find menu: Replace", "Text_FindMenu_Replace");
+        Check("Replace row opens", () => WaitForId("Text_ReplaceBox", 3) is not null);
+        CheckPresent("Wildcards toggle", "Text_UseWildcards");
+        CheckPresent("Replace",     "Text_Replace");
+        CheckPresent("Replace All", "Text_ReplaceAll");
+        CheckDoes("Close find bar (replace row too)", "Text_CloseFind", () => WaitForId("Text_ReplaceBox", 2) is null);
+
         // Read-only viewer: only Copy is shown (Cut/Paste are edit-only, hidden via IsEditing). Copy binds to
         // ApplicationCommands.Copy — disabled without a selection — so assert present, and that the edit-only
         // buttons are correctly hidden.
@@ -120,6 +144,8 @@ public class TextJourneyTests : UiJourneyTestBase
         // shared sample directory every run is a worse problem than the one it was checking for. Its command
         // is unit-tested where the output can be inspected and thrown away.
         CheckPresent("Split now", "Text_SplitNow");
+        CheckPresent("Split mode",  "Text_SplitMode");
+        CheckPresent("Split value", "Text_SplitValue");
 
         CheckDoes("Split panel closes", "Text_SplitClose",
                   () => WaitForId("Text_SplitNow", 2) is null);

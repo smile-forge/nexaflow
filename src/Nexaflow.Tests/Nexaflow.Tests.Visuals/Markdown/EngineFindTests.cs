@@ -56,6 +56,51 @@ public class EngineFindTests
     });
 
     [TestMethod]
+    public void AViewOfItsOwn_CentringALineNearTheEnd_StandsAsFarDownAsItGoes_WithTheLineOnIt() => UiThread.Run(() =>
+    {
+        var text = string.Join('\n', Enumerable.Range(1, 200).Select(line => $"line {line}"));
+        var engine = Laid(text, ContentLanguages.AsTyped);
+        engine.View.Scrolls = true;
+        engine.View.Sized(400, 120);
+
+        // Stood at the top, the second-last line cannot be: the end holds the view short of it. Centring works from where the line is, not from
+        // where standing it at the top left the view, which a half page up from there would carry the line off the foot.
+        Assert.IsNull(engine.ScrollToLine(198, ShownPlace.Centre, 120));
+        var line = engine.Laid.Root.CaretRect(engine.State.Document.OffsetOf(198));
+        var view = engine.View.OnScreen!.Value;
+        Assert.IsTrue(line.Y >= view.Y - 0.5 && line.Bottom <= view.Bottom + 0.5, $"the line ({line.Y}) is on the screen ({view.Y} to {view.Bottom})");
+    });
+
+    [TestMethod]
+    public void TextEndingInALineEnd_HasALineAfterIt_WhereItsEndStandsALineTall() => UiThread.Run(() =>
+    {
+        var engine = Laid("line 1\nline 2\nline 3\n", ContentLanguages.AsTyped);
+        var document = engine.State.Document;
+
+        var last = engine.Laid.Root.CaretRect(document.OffsetOf(2));
+        var end = engine.Laid.Root.CaretRect(document.Length);
+        Assert.AreEqual(last.Height, end.Height, 0.5, "the end stands on a line, not against the whole of the text");
+        Assert.AreEqual(last.Bottom, end.Y, 0.5, "the line after the last line end");
+        Assert.AreEqual(0, end.X, 0.5, "at its start");
+
+        var numbered = engine.LinesBetween(0, end.Bottom + 1);
+        Assert.AreEqual(4, numbered[^1].Number, "and numbered beside the page as a line");
+    });
+
+    [TestMethod]
+    public void TextNotEndingInALineEnd_EndsWhereItsLastLineDoes() => UiThread.Run(() =>
+    {
+        var engine = Laid("line 1\nline 2\nline 3", ContentLanguages.AsTyped);
+        var document = engine.State.Document;
+
+        var last = engine.Laid.Root.CaretRect(document.OffsetOf(2));
+        var end = engine.Laid.Root.CaretRect(document.Length);
+        Assert.AreEqual(last.Y, end.Y, 0.5, "the end is on the last line");
+        Assert.AreEqual(last.Height, end.Height, 0.5);
+        Assert.IsTrue(end.X > 0, "after what is written on it");
+    });
+
+    [TestMethod]
     public void ContentShownWhole_AsksItsHolderToBringAPlaceOntoItsScreen_CentredUnlessItIsThereAlready() => UiThread.Run(() =>
     {
         var text = string.Join('\n', Enumerable.Range(1, 60).Select(line => $"line {line}"));

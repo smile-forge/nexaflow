@@ -1,27 +1,38 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    The Text page: a file of any length read over its blocks on disk, found in, edited, saved and split. What it holds that no
+    view needs is its model (Model/: the file read, held, written and gone through a line at a time); the page's view-model
+    stands over it, drawn by an Avalonia view (Views/, [ViewFor]) over the shared text surface, so the feature ships with the
+    Avalonia shell, which finds it in its catalog.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Text\Nexaflow.Visuals.Text.csproj" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
     <!-- What this page's text is copied to the clipboard as, and pasted from it as (ContentClipboard). -->
     <ProjectReference Include="..\..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- [ViewFor], {loc:Str}, the zoom and its chip, and the window's clipboard. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <!-- The text surface the file is drawn and edited on, its line numbers and the minimap's ticks. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Text\Nexaflow.Visuals.Avalonia.Text.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
-
-
 
 </Project>

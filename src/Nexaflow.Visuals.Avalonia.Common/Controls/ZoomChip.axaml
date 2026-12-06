@@ -5,6 +5,32 @@
              x:Class="Nexaflow.Visuals.Avalonia.Common.Controls.ZoomChip">
 
     <UserControl.Resources>
+        <!-- The percentage, as a button: flat and muted like the text beside it in a status bar, the text colour under the pointer.
+             A button rather than a text that answers a tap, so the keyboard reaches it and UI Automation can press it. -->
+        <ControlTheme x:Key="ZoomLabelButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Padding" Value="6,3"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="bg" Background="{TemplateBinding Background}" CornerRadius="3" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                          Foreground="{TemplateBinding Foreground}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover">
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+            <Style Selector="^:focus-visible /template/ Border#bg">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            </Style>
+        </ControlTheme>
+
         <!-- The preset rows. Keyed rather than implicit so it cannot leak onto a host's buttons, and
              declared here rather than borrowed, for the same reason SearchStatusChip declares its own
              bindings: a shared control must not depend on what its host happened to name things. -->
@@ -34,33 +60,30 @@
         </ControlTheme>
     </UserControl.Resources>
 
-    <Grid>
-        <!-- The percentage doubles as the button that opens the presets: it is already the thing you
-             look at to read the zoom, so it is where you reach to change it. -->
-        <TextBlock Name="ZoomLabel"
-                   Text="{Binding $parent[local:ZoomChip].Zoom.Percent, StringFormat='{}{0}%'}"
-                   AutomationProperties.AutomationId="{Binding $parent[local:ZoomChip].AutomationIdLabel}"
-                   Foreground="{DynamicResource TextMutedBrush}"
-                   Background="Transparent"
-                   FontSize="11"
-                   VerticalAlignment="Center"
-                   Padding="6,3"
-                   Cursor="Hand"
-                   ToolTip.Tip="{loc:Str Common.Zoom.LabelTip}"
-                   Tapped="ZoomLabel_Tapped"/>
+    <UserControl.Styles>
+        <!-- The presets' card: the surface colour, framed, close round its rows. -->
+        <Style Selector="FlyoutPresenter.zoomPresets">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="4"/>
+            <Setter Property="MinWidth" Value="0"/>
+        </Style>
+    </UserControl.Styles>
 
-        <Popup Name="ZoomPopup"
-               PlacementTarget="{Binding #ZoomLabel}"
-               Placement="Top"
-               IsLightDismissEnabled="True"
-               HorizontalOffset="-4" VerticalOffset="-4">
-            <Border Background="{DynamicResource SurfaceBrush}"
-                    BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="1"
-                    CornerRadius="4"
-                    Padding="4">
+    <!-- The percentage doubles as the button that opens the presets: it is already the thing you look at to read the zoom, so it is
+         where you reach to change it. With no zoom to drive there is nothing to open. -->
+    <Button Name="ZoomLabel"
+            Theme="{StaticResource ZoomLabelButton}"
+            Content="{Binding $parent[local:ZoomChip].Zoom.Percent, StringFormat='{}{0}%'}"
+            IsEnabled="{Binding $parent[local:ZoomChip].Zoom, Converter={x:Static ObjectConverters.IsNotNull}}"
+            AutomationProperties.AutomationId="{Binding $parent[local:ZoomChip].AutomationIdLabel}"
+            ToolTip.Tip="{loc:Str Common.Zoom.LabelTip}">
+        <Button.Flyout>
+            <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="zoomPresets">
                 <StackPanel Name="PresetPanel"/>
-            </Border>
-        </Popup>
-    </Grid>
+            </Flyout>
+        </Button.Flyout>
+    </Button>
 </UserControl>

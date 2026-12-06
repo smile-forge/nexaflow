@@ -152,13 +152,7 @@ Projects_Refresh
 
 
 
-# src/Nexaflow.Features/Nexaflow.Features.Text/Views/TextView.xaml
-Text_FindMenu_Find
-Text_FindMenu_Replace
-Text_Replace
-Text_ReplaceAll
-Text_ReplaceBox
-Text_UseWildcards
+
 
 # src/Nexaflow.Features/Nexaflow.Features.Video/Views/VideoControls.xaml
 Video_Subtitles

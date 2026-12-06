@@ -601,7 +601,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
 
             Padded();
             _shown.InvalidateMeasure();
-            _shown.InvalidateVisual();
+            _shown.Repaint();
             Shows(_shown);
             Synced();
         }
@@ -624,7 +624,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     private void Magnified(double magnification)
     {
         _engine.View.MagnifyTo(magnification);
-        _shown.InvalidateVisual();
+        _shown.Repaint();
     }
 
     /// <summary>Whether content narrower than the page stands in its middle, as pages do, rather than at its leading edge (<see cref="ContentView.Centres"/>).</summary>
@@ -639,7 +639,7 @@ public sealed partial class NexaTextSurface : UserControl, IContentEvents
     private void Centred(bool centres)
     {
         _engine.View.Centres = centres;
-        _shown.InvalidateVisual();
+        _shown.Repaint();
         Synced();
     }
 

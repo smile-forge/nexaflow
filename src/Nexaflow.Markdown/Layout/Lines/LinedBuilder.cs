@@ -66,6 +66,10 @@ public abstract class LinedBuilder(ContentReading reading, EditState state, Layo
         // A stretch the next carries on from ends where the next begins, which stands for that place: a caret is not put after it too.
         var carriedOn = LinedSetting.CarriedOn(Reading.Root.Node);
 
+        // Text that ends with a line end has a line after it — where a caret goes after a closing line feed — and that line is where its end
+        // stands, not the stretch's trailing edge, which is as tall as every line in it.
+        var closing = carriedOn ? null : this.ClosingLineEnd();
+
         // Where the host asks for only what the reader reaches, only the lines there are laid, and room is left for every other.
         var asked = ReaderReach;
         var stretches = asked is null ? null : new List<(int Start, int End)>();
@@ -76,7 +80,7 @@ public abstract class LinedBuilder(ContentReading reading, EditState state, Layo
         var into = new LayoutBuilder(Medium, Reading.Root.Children.Count + 1);
         var (y, wide, last) = (0.0, 0.0, height);
 
-        into.Open(StretchKind, Reading.Root, stops: carriedOn ? LayoutStops.Before : LayoutStops.Both);
+        into.Open(StretchKind, Reading.Root, stops: carriedOn || closing is not null ? LayoutStops.Before : LayoutStops.Both);
 
         for (var at = 0; at < Reading.Root.Children.Count; at++)
         {
@@ -113,7 +117,18 @@ public abstract class LinedBuilder(ContentReading reading, EditState state, Layo
         }
 
         // The line after the last line end is a line of its own — where a caret goes after a closing line feed — unless the next
-        // stretch carries on from this one, whose first line it is.
+        // stretch carries on from this one, whose first line it is: laid as an empty line is, an empty run standing at the end of what is
+        // written, so a caret sent to the end stands on that row, and numbered beside the page as every line laid is.
+        if (closing is { Line: var closed, Ending: var ending, At: var closedAt }
+            && (asked is null || (y < asked.Bottom && y + last > asked.Top) || asked.Places.Contains(ending.End)))
+        {
+            into.Mount(this.ClosingLine(closed, ending, laid?.For(closedAt), last), new LayoutPoint(0, y));
+            lines.Add(new LaidLine(ending.End, y, last));
+
+            // Held where it is laid, as a line is: just after the last line, or on its own where that was not laid.
+            if (stretches is not null && (stretches.Count == 0 || stretches[^1].End != ending.End)) stretches.Add((ending.End, ending.End));
+        }
+
         var all = Math.Max(carriedOn ? y : y + last, height);
 
         into.Close();
@@ -134,6 +149,47 @@ public abstract class LinedBuilder(ContentReading reading, EditState state, Layo
             if (place >= line.Start && place <= line.End) return true;
 
         return false;
+    }
+
+    /// <summary>
+    /// The last line and the line end it closes with, and where that line comes among the reading's parts, where what is written ends with a
+    /// line end — the line after it is then a line of its own.
+    /// </summary>
+    private (ContentPart Line, ContentPart Ending, int At)? ClosingLineEnd()
+    {
+        for (var at = Reading.Root.Children.Count - 1; at >= 0; at--)
+        {
+            var line = Reading.Root.Children[at];
+            if (line.Kind != LineKind) continue;
+
+            return line.Children.Count > 0 && line.Children[^1] is { Kind: LineKinds.LineEnd } ending ? (line, ending, at) : null;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The line after the last line end, as a tree of its own as every line is, to be put down where it stands: an empty run standing just after
+    /// <paramref name="ending"/>, taking no room across and a row down, as an empty line's is — so the caret at the end of what is written, a
+    /// press beside it and a step onto it land on that row. Kept with <paramref name="line"/>, the line it follows, and set down again as it was
+    /// laid while that line reads as it did and rows are as tall.
+    /// </summary>
+    private LayoutMount ClosingLine(ContentPart line, ContentPart ending, LaidBlock? laid, double height)
+    {
+        if (laid?.Closing is { } kept && kept.Height == height) return new LayoutMount(kept.Tree, kept.Part, line);
+
+        _empty ??= Medium.Shape(string.Empty, Characters.Face, Characters.Size, Ink(LineKinds.LineEnd));
+
+        var apart = new LayoutBuilder(Medium);
+        apart.Open(LineKinds.LineEnd, new PartSlice(ending, ending.End - ending.Start, 0), default, LayoutStops.Before);
+        apart.Words(new LayoutWords(_empty, default, true, false));
+        apart.Covers(new LayoutRect(0, 0, 0, height));
+        apart.Close();
+
+        var made = apart.Seal();
+        if (laid is not null) laid.Closing = new KeptLaying(line, made, height, 0, [], Room, IsReadOnly);
+
+        return new LayoutMount(made);
     }
 
     /// <summary>
