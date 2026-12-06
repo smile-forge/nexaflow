@@ -58,8 +58,6 @@ public class PdfViewTests
     {
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
     }
 
