@@ -37,7 +37,7 @@ product-folder skill); the docs deliberately don't keep a feature inventory anyw
 A `net10.0-windows` WPF class library referencing **only** `Features.Common` (plus the `Nexaflow.Visuals.*` /
 `Nexaflow.IO.Common` shared libs when needed). Add a `<ProjectReference>` to it from `Nexaflow.Core.csproj` so
 the DLL ships and `FeatureManager` reflection-discovers it at startup. A feature whose views are Avalonia's
-(`Nexaflow.Features.SystemInfo`) is an Avalonia class library over `Nexaflow.Visuals.Avalonia.Common`, its views
+(`Nexaflow.Features.SystemInfo`, `Nexaflow.Features.WindowsRegistry`) is an Avalonia class library over `Nexaflow.Visuals.Avalonia.Common`, its views
 `.axaml` marked with that library's `[ViewFor]`, and ships from `Nexaflow.Shell.csproj` instead. Convention: `*TabRegistration.cs` (a few
 are `*PageRegistration.cs`) at the root, `ViewModels/`, `Views/`. Copy the csproj from a sibling feature (e.g.
 `Nexaflow.Features.Text`).

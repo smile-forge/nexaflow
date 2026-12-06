@@ -1,5 +1,6 @@
 using Microsoft.Win32;
 using Nexaflow.Localization;
+using Nexaflow.Features.WindowsRegistry.Model;
 
 namespace Nexaflow.Features.WindowsRegistry.Services;
 
@@ -45,9 +46,7 @@ public static class RegistryWriter
     {
         if (string.IsNullOrEmpty(subPath)) throw new InvalidOperationException("Cannot rename the hive root.");
 
-        var slash    = subPath.LastIndexOf('\\');
-        var parent   = slash >= 0 ? subPath[..slash] : "";
-        var destPath = parent.Length == 0 ? newName : $"{parent}\\{newName}";
+        var destPath = new RegistryKeyPath(root, subPath).Sibling(newName).SubPath;
 
         using (var existing = root.Key.OpenSubKey(destPath, writable: false))
             if (existing is not null) throw new InvalidOperationException(Str.Format("WindowsRegistry.Error.KeyExistsFormat", newName));

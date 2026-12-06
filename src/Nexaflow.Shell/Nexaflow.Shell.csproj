@@ -58,6 +58,7 @@
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
     <!-- The features whose views are Avalonia's: referenced only so each lands beside the exe, where the catalog finds it. -->
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.SystemInfo\Nexaflow.Features.SystemInfo.csproj" />
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.WindowsRegistry\Nexaflow.Features.WindowsRegistry.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,27 +1,25 @@
 using System.Collections.ObjectModel;
-using System.ComponentModel;
-using System.Runtime.CompilerServices;
-using Microsoft.Win32;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Nexaflow.Features.WindowsRegistry.Model;
 using Nexaflow.Features.WindowsRegistry.Services;
 
 namespace Nexaflow.Features.WindowsRegistry.ViewModels;
 
 /// <summary>
 /// A key node in the left tree. Children are discovered lazily on first expand (the regedit behaviour),
-/// using the same dummy-child trick as the file-system tree so the expand arrow shows before load.
+/// using the same dummy-child trick as the file-system tree so the expand arrow shows before load. What a
+/// key holds is read through <see cref="RegistryKeyReader"/>; the node keeps only what the tree shows.
 /// </summary>
-public sealed class RegistryTreeNode : INotifyPropertyChanged
+public sealed partial class RegistryTreeNode : ObservableObject
 {
-    private bool _isExpanded;
-    private bool _isSelected;
+    public RegistryKeyPath Key  { get; }
+    public string          Name { get; }
 
-    public RegistryRoot Root    { get; }
+    public RegistryRoot Root    => Key.Root;
     /// <summary>Path under the hive (e.g. <c>Software\Foo</c>); empty for the hive root node.</summary>
-    public string       SubPath { get; }
-    public string       Name    { get; }
-
+    public string       SubPath => Key.SubPath;
     /// <summary>Full path including the hive token, e.g. <c>HKCU\Software\Foo</c> (or just <c>HKCU</c>).</summary>
-    public string FullPath => SubPath.Length == 0 ? Root.Token : $"{Root.Token}\\{SubPath}";
+    public string       FullPath => Key.FullPath;
 
     public ObservableCollection<RegistryTreeNode> Children { get; } = [];
 
@@ -30,85 +28,51 @@ public sealed class RegistryTreeNode : INotifyPropertyChanged
 
     private RegistryTreeNode()   // dummy only
     {
-        Root = RegistryRoot.CurrentUser;
-        SubPath = ""; Name = "…";
+        Key  = RegistryKeyPath.HiveOf(RegistryRoot.CurrentUser);
+        Name = "…";
     }
 
     public RegistryTreeNode(RegistryRoot root, string subPath, string name)
+        : this(new RegistryKeyPath(root, subPath), name) { }
+
+    public RegistryTreeNode(RegistryKeyPath key, string name)
     {
-        Root = root; SubPath = subPath; Name = name;
+        Key  = key;
+        Name = name;
         // Only show an expand arrow when the key actually has subkeys (cheap SubKeyCount probe).
-        if (HasSubKeys(root, subPath))
+        if (RegistryKeyReader.HasSubKeys(key))
             Children.Add(Dummy);
     }
 
-    public bool IsExpanded
+    [ObservableProperty] private bool _isExpanded;
+    [ObservableProperty] private bool _isSelected;
+
+    partial void OnIsExpandedChanged(bool value)
     {
-        get => _isExpanded;
-        set
-        {
-            if (_isExpanded == value) return;
-            _isExpanded = value;
-            OnPropertyChanged();
-            if (value) LoadChildren();
-        }
+        if (value) LoadChildren();
     }
 
-    public bool IsSelected
-    {
-        get => _isSelected;
-        set { _isSelected = value; OnPropertyChanged(); }
-    }
+    /// <summary>The loaded child called <paramref name="name"/>, matched as the registry matches names.</summary>
+    public RegistryTreeNode? ChildNamed(string name) =>
+        Children.FirstOrDefault(c => !ReferenceEquals(c, Dummy) && string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Discards loaded children back to the unexpanded (dummy) state so a re-expand re-reads.</summary>
     public void ResetChildren()
     {
         Children.Clear();
-        if (HasSubKeys(Root, SubPath))
+        if (RegistryKeyReader.HasSubKeys(Key))
             Children.Add(Dummy);
+#pragma warning disable MVVMTK0034   // collapsed without loading: the next expand is what reads
         _isExpanded = false;
+#pragma warning restore MVVMTK0034
         OnPropertyChanged(nameof(IsExpanded));
     }
 
     private void LoadChildren()
     {
-        if (!(Children.Count == 1 && Children[0] == Dummy)) return;
+        if (!(Children.Count == 1 && ReferenceEquals(Children[0], Dummy))) return;
         Children.Clear();
-        try
-        {
-            var key = OpenKey();
-            if (key is null) return;
-            try
-            {
-                foreach (var name in key.GetSubKeyNames().OrderBy(n => n, StringComparer.OrdinalIgnoreCase))
-                {
-                    var childPath = SubPath.Length == 0 ? name : $"{SubPath}\\{name}";
-                    Children.Add(new RegistryTreeNode(Root, childPath, name));
-                }
-            }
-            finally { if (SubPath.Length > 0) key.Dispose(); }
-        }
-        catch { /* access denied / transient — leave with no children */ }
+        foreach (var name in RegistryKeyReader.SubKeyNames(Key))
+            Children.Add(new RegistryTreeNode(Key.Child(name), name));
     }
-
-    /// <summary>Opens this node's key for reading. Hive roots return the shared singleton (do not dispose).</summary>
-    private RegistryKey? OpenKey() =>
-        SubPath.Length == 0 ? Root.Key : Root.Key.OpenSubKey(SubPath, writable: false);
-
-    /// <summary>Cheap "does this key have subkeys?" probe (RegQueryInfoKey, no name enumeration).</summary>
-    private static bool HasSubKeys(RegistryRoot root, string subPath)
-    {
-        try
-        {
-            var key = subPath.Length == 0 ? root.Key : root.Key.OpenSubKey(subPath, writable: false);
-            if (key is null) return false;
-            try { return key.SubKeyCount > 0; }
-            finally { if (subPath.Length > 0) key.Dispose(); }
-        }
-        catch { return false; }
-    }
-
-    public event PropertyChangedEventHandler? PropertyChanged;
-    private void OnPropertyChanged([CallerMemberName] string? n = null)
-        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(n));
 }

@@ -18,17 +18,14 @@ public sealed class RegistryTabPinHandler : ITabPinHandler
         if (tab.ViewModel is RegistryViewModel vm)
         {
             vm.ResetRootToCurrentKey();               // re-root the tree at the current key before pinning
-            var (hive, sub) = Split(vm.CurrentKeyPath);
-            var leaf = sub.Length == 0 ? hive : sub[(sub.LastIndexOf('\\') + 1)..];
+            var key = vm.Current;
 
             return new RibbonPinResult
             {
-                PageKind   = RegistryPageRegistration.PageKind,
-                Label      = leaf,
-                Icon       = IconRef.Emoji("🗝"),
-                PageParams = sub.Length == 0
-                    ? new() { ["hive"] = hive }
-                    : new() { ["hive"] = hive, ["path"] = sub }
+            PageKind   = RegistryPageRegistration.PageKind,
+            Label      = key.Label,
+            Icon       = IconRef.Emoji("🗝"),
+            PageParams = RegistryPageRegistration.ParamsFor(key),
             };
         }
 
@@ -40,11 +37,5 @@ public sealed class RegistryTabPinHandler : ITabPinHandler
             Icon       = IconRef.Parse(tab.Icon),
             PageParams = tab.PageParams is not null ? new(tab.PageParams) : null
         };
-    }
-
-    private static (string Hive, string Sub) Split(string full)
-    {
-        var i = full.IndexOf('\\');
-        return i < 0 ? (full, "") : (full[..i], full[(i + 1)..]);
     }
 }
