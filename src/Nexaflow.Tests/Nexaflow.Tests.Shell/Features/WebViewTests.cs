@@ -1,0 +1,259 @@
+using System.Reflection;
+
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.LogicalTree;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+
+using Nexaflow.Features.Common;
+using Nexaflow.Features.Web.Model;
+using Nexaflow.Features.Web.ViewModels;
+using Nexaflow.Features.Web.Views;
+using Nexaflow.IO.Common;
+using Nexaflow.Session;
+using Nexaflow.Shell.Themes;
+using Nexaflow.Tests.Fixtures;
+using Nexaflow.Visuals.Avalonia.Common.Viewing;
+
+using NSubstitute;
+
+namespace Nexaflow.Tests.Shell.Features;
+
+/// <summary>
+/// The Web tab as the Avalonia shell draws it, on the shell's own application and themes: every control a journey names is
+/// there and carries its AutomationId, Back and Forward wait for history, a shell overlay hides the browser, and a browser that
+/// cannot run is replaced by the panel saying why — with the install link only when the runtime is what is missing. Its context
+/// preview reminds of the page by a picture of it and its address. The browser itself needs a real desktop, so the page here
+/// is driven through its view-model; the journey drives the real one.
+/// </summary>
+[TestClass]
+[DoNotParallelize]
+public class WebViewTests
+{
+    private string _tempDir = "";
+
+    [TestInitialize]
+    public void Setup() => _tempDir = Directory.CreateDirectory(Path.Combine(TestTemp.Root, "nexaflow-webview-" + Guid.NewGuid().ToString("N"))).FullName;
+
+    [TestCleanup]
+    public void Cleanup()
+    {
+        try { if (Directory.Exists(_tempDir)) Directory.Delete(_tempDir, recursive: true); } catch { }
+    }
+
+    private async Task<HtmlViewModel> PageAsync()
+    {
+        var path = Path.Combine(_tempDir, "page.html");
+        File.WriteAllText(path, "<html><body>hi</body></html>");
+        var vm = new HtmlViewModel(path, VirtualFileSystem.Instance, Substitute.For<IShellServices>());
+        await vm.Loaded;
+        return vm;
+    }
+
+    private static Window Show(Control view)
+    {
+        new ThemeManager(Application.Current!).Apply(ThemeOption.Dark);
+        var window = new Window { Width = 1000, Height = 700, Content = view };
+        window.Show();
+        Settle(window);
+        return window;
+    }
+
+    private static void Settle(Window window)
+    {
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+    }
+
+    private static T Find<T>(Control root, string automationId) where T : Control
+        => root.GetLogicalDescendants().OfType<T>().Single(c => AutomationProperties.GetAutomationId(c) == automationId);
+
+    /// <summary>A browser standing in for the real one: it answers each picture with the next of <paramref name="pictures"/>.</summary>
+    private sealed class PicturingBrowser(params byte[]?[] pictures) : ILiveWebPage
+    {
+        private int _next;
+        public readonly List<double> Asked = [];
+
+        public Task<byte[]?> CapturePngAsync(double maxEdge, CancellationToken ct)
+        {
+            Asked.Add(maxEdge);
+            return Task.FromResult(pictures[Math.Min(_next++, pictures.Length - 1)]);
+        }
+
+        public void Navigate(Uri address) { }
+        public void GoBack() { }
+        public void GoForward() { }
+        public void Reload() { }
+        public Task<WebScrollInfo?> ReadScrollAsync(CancellationToken ct) => Task.FromResult<WebScrollInfo?>(null);
+        public Task ScrollByViewportFractionAsync(double fraction, CancellationToken ct) => Task.CompletedTask;
+    }
+
+    private static byte[] Png(int width, int height)
+    {
+        using var bitmap = new RenderTargetBitmap(new PixelSize(width, height));
+        using (var context = bitmap.CreateDrawingContext())
+            context.FillRectangle(Brushes.SteelBlue, new Rect(0, 0, width, height));
+        using var stream = new MemoryStream();
+        bitmap.Save(stream, PngBitmapEncoderOptions.Default);
+        return stream.ToArray();
+    }
+
+    [TestMethod]
+    [CoversNode("web-toolbar")]
+    public void TheToolbar_CarriesEveryIdAJourneyNames_AndItsHistoryButtonsWaitForHistory() => HeadlessShell.RunAsync(async () =>
+    {
+        var vm = await PageAsync();
+        using var view = new HtmlView(vm);
+        var window = Show(view);
+        try
+        {
+            Assert.AreEqual("Web_View", AutomationProperties.GetAutomationId(view));
+            foreach (var id in new[] { "Web_Back", "Web_Forward", "Web_Reload", "Web_OpenExternal" })
+                Assert.IsTrue(Find<Button>(view, id).IsEffectivelyVisible, id);
+
+            Assert.AreEqual(vm.CurrentUrl, Find<TextBlock>(view, "Web_Address").Text, "the address shown is the page's");
+            Assert.IsFalse(Find<Button>(view, "Web_Back").IsEffectivelyEnabled, "nowhere to go back to yet");
+            Assert.IsFalse(Find<Button>(view, "Web_Forward").IsEffectivelyEnabled);
+
+            vm.ReportHistory(canGoBack: true, canGoForward: false);
+            Settle(window);
+            Assert.IsTrue(Find<Button>(view, "Web_Back").IsEffectivelyEnabled, "history to go back through");
+            Assert.IsFalse(Find<Button>(view, "Web_Forward").IsEffectivelyEnabled);
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
+    [CoversNode("web-airspace")]
+    public void AShellOverlay_HidesTheBrowser_AndItsGoingBringsItBack() => HeadlessShell.RunAsync(async () =>
+    {
+        // Not shown: shown here, the headless platform's browser would fail to start, and the panel would hide it anyway.
+        var vm = await PageAsync();
+        using var view = new HtmlView(vm);
+        var browser = view.GetLogicalDescendants().OfType<NativeWebView>().Single();
+        Assert.IsTrue(browser.IsVisible);
+
+        ((IAirspaceContent)view).SetCoveredByOverlay(true);
+        Assert.IsFalse(browser.IsVisible, "a native window draws over the overlay unless it steps aside");
+
+        ((IAirspaceContent)view).SetCoveredByOverlay(false);
+        Assert.IsTrue(browser.IsVisible);
+    });
+
+    [TestMethod]
+    [CoversNode("web-fallback")]
+    public void ABrowserThatCannotRun_IsReplacedByThePanelSayingWhy_WithTheInstallLinkOnlyForAMissingRuntime() => HeadlessShell.RunAsync(async () =>
+    {
+        var vm = await PageAsync();
+        using var view = new HtmlView(vm);
+        var panel = Find<Border>(view, "Web_FallbackPanel");
+        Assert.IsFalse(panel.IsVisible, "no panel while the browser runs");
+
+        vm.ReportBrowserUnavailable(runtimeMissing: false, "The embedded browser couldn't be started on this PC.");
+        Assert.IsTrue(panel.IsVisible);
+        Assert.IsFalse(view.GetLogicalDescendants().OfType<NativeWebView>().Single().IsVisible, "the browser steps aside for it");
+        Assert.IsTrue(Find<Button>(view, "Web_FallbackOpenExternal").IsVisible, "the way out is offered");
+        Assert.IsTrue(panel.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == vm.FailureMessage), "and why is said");
+        Assert.IsFalse(Find<Button>(view, "Web_FallbackInstallRuntime").IsVisible, "installing cannot fix a browser that is installed");
+
+        vm.RuntimeMissing = true;
+        Assert.IsTrue(Find<Button>(view, "Web_FallbackInstallRuntime").IsVisible, "the one failure the reader can fix");
+    });
+
+    [TestMethod]
+    [CoversNode("web-fallback")]
+    public void OnAPlatformWhereTheBrowserCannotStart_TheTabFallsBack_RatherThanStayingBlank() => HeadlessShell.RunAsync(async () =>
+    {
+        // The headless platform has no native windows to put a browser in: NativeWebView says so in its AdapterInfo, as it says
+        // any failure to start, and that is what the tab answers.
+        var vm = await PageAsync();
+        using var view = new HtmlView(vm);
+        var window = Show(view);
+        try
+        {
+            Assert.IsFalse(vm.WebViewAvailable);
+            Assert.IsFalse(vm.IsLoading, "not left saying it is loading");
+            Assert.IsTrue(Find<Border>(view, "Web_FallbackPanel").IsEffectivelyVisible);
+            Assert.IsTrue(vm.FailureMessage.Length > 0);
+        }
+        finally { window.Close(); }
+    });
+    [TestMethod]
+    [CoversNode("web-viewer-ai-preview")]
+    public void ALoadedPage_IsPictured_SmallerThanTheAiIsShown() => HeadlessShell.RunAsync(async () =>
+    {
+        var vm = await PageAsync();
+        var browser = new PicturingBrowser(Png(48, 30));
+        vm.Live = browser;
+
+        await vm.TakeSnapshotAsync(CancellationToken.None);
+        var tool = vm.GetClientTools().Single(t => t.Name == "capture_web_page");
+        await tool.InvokeAsync(new System.Text.Json.Nodes.JsonObject(), CancellationToken.None);
+
+        Assert.AreEqual(48, vm.Snapshot?.PixelSize.Width);
+        Assert.AreEqual(2, browser.Asked.Count);
+        Assert.IsTrue(browser.Asked[0] < browser.Asked[1], "the snapshot is only to recognise the page; the AI's capture is to read it");
+    });
+
+    [TestMethod]
+    [CoversNode("web-viewer-ai-preview")]
+    public void ACaptureThatComesBackEmpty_OrIsOvertaken_LeavesTheLastSnapshot() => HeadlessShell.RunAsync(async () =>
+    {
+        var vm = await PageAsync();
+        vm.Live = new PicturingBrowser(Png(16, 10), null, Png(32, 20));
+
+        await vm.TakeSnapshotAsync(CancellationToken.None);
+        var first = vm.Snapshot;
+        await vm.TakeSnapshotAsync(CancellationToken.None);
+        Assert.AreSame(first, vm.Snapshot, "nothing came back");
+
+        await vm.TakeSnapshotAsync(new CancellationToken(canceled: true));
+        Assert.AreSame(first, vm.Snapshot, "the next navigation cancelled it");
+    });
+
+    [TestMethod]
+    [CoversNode("web-viewer-ai-preview")]
+    public void WithoutABrowser_NothingIsCaptured() => HeadlessShell.RunAsync(async () =>
+    {
+        var vm = await PageAsync();
+        var browser = new PicturingBrowser(Png(16, 10));
+        vm.Live = browser;
+        vm.WebViewAvailable = false;
+
+        await vm.TakeSnapshotAsync(CancellationToken.None);
+
+        Assert.AreEqual(0, browser.Asked.Count);
+        Assert.IsNull(vm.Snapshot);
+    });
+
+    [TestMethod]
+    [CoversNode("web-viewer-ai-preview")]
+    public void ThePreview_RemindsOfThePage_ByItsAddress_AndIsFreshEachTime() => HeadlessShell.RunAsync(async () =>
+    {
+        var vm = await PageAsync();
+        vm.PageTitle = "Release notes";
+
+        Assert.AreEqual(typeof(PagePreview<HtmlViewModel>), typeof(WebContextPreview).GetCustomAttribute<ViewForAttribute>()?.ModelType,
+            "the shell finds the preview's view by the model the page hands it");
+
+        var first  = new WebContextPreview((PagePreview<HtmlViewModel>)vm.CreateContextPreview());
+        var second = new WebContextPreview((PagePreview<HtmlViewModel>)vm.CreateContextPreview());
+        Assert.AreNotSame(first, second, "a fresh control per selection; the last one was discarded");
+        Assert.AreSame(vm, first.DataContext, "the preview binds to the page's own snapshot");
+
+        var window = Show(first);
+        try
+        {
+            var shown = first.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+            CollectionAssert.Contains(shown, vm.CurrentUrl);
+            CollectionAssert.DoesNotContain(shown, "Release notes", "the panel's header gives the page's title");
+            CollectionAssert.DoesNotContain(shown, "page.html");
+        }
+        finally { window.Close(); }
+    });
+}

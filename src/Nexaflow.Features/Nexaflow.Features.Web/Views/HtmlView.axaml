@@ -1,0 +1,113 @@
+<!--
+    The Web tab: a toolbar with Back, Forward, the address, Reload and the way out to the default browser, over the page in the
+    browser. While the page loads a note says so; when the browser cannot run here a fallback panel says why and offers the
+    default browser instead, with the runtime's install link when that is what is missing.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Web.ViewModels"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Web.Views.HtmlView"
+             x:DataType="vm:HtmlViewModel"
+             AutomationProperties.AutomationId="Web_View"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <!-- The toolbar's glyphs, muted like its labels: drawn, so no font draws them as colour emoji. -->
+        <Style Selector="Button.row Path.glyph">
+            <Setter Property="Stroke" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="StrokeThickness" Value="1.5"/>
+            <Setter Property="StrokeLineCap" Value="Round"/>
+            <Setter Property="StrokeJoin" Value="Round"/>
+            <Setter Property="Width" Value="14"/>
+            <Setter Property="Height" Value="14"/>
+            <Setter Property="Stretch" Value="None"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.row:pointerover Path.glyph">
+            <Setter Property="Stroke" Value="{DynamicResource TextBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="42,*">
+
+        <!-- ── Toolbar ── -->
+        <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="Auto,*,Auto" Margin="8,0">
+
+                <!-- Back / Forward: greyed out until there is somewhere to go. -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="0,0,6,0">
+                    <Button Classes="row" Command="{Binding GoBackCommand}"
+                            ToolTip.Tip="{loc:Str Web.Toolbar.Back}" AutomationProperties.Name="{loc:Str Web.Toolbar.Back}"
+                            AutomationProperties.AutomationId="Web_Back">
+                        <Path Classes="glyph" Data="M 9 3 L 5 7 L 9 11"/>
+                    </Button>
+                    <Button Classes="row" Command="{Binding GoForwardCommand}"
+                            ToolTip.Tip="{loc:Str Web.Toolbar.Forward}" AutomationProperties.Name="{loc:Str Web.Toolbar.Forward}"
+                            AutomationProperties.AutomationId="Web_Forward">
+                        <Path Classes="glyph" Data="M 5 3 L 9 7 L 5 11"/>
+                    </Button>
+                </StackPanel>
+
+                <!-- The address: a label, not a field — nothing is typed here. -->
+                <Border Grid.Column="1" Background="{DynamicResource DeepBgBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="4" Padding="8,0" Margin="0,6">
+                    <TextBlock Text="{Binding CurrentUrl}" AutomationProperties.AutomationId="Web_Address"
+                               Foreground="{DynamicResource TextMutedBrush}" FontSize="12" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"/>
+                </Border>
+
+                <!-- Reload, and open in the default browser. -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="6,0,0,0">
+                    <Button Classes="row" Command="{Binding ReloadCommand}"
+                            ToolTip.Tip="{loc:Str Web.Toolbar.Reload}" AutomationProperties.Name="{loc:Str Web.Toolbar.Reload}"
+                            AutomationProperties.AutomationId="Web_Reload">
+                        <Path Classes="glyph" Data="M 11.5 4.5 A 5 5 0 1 0 12 8 M 11.5 1.5 L 11.5 4.5 L 8.5 4.5"/>
+                    </Button>
+                    <Button Classes="row" Command="{Binding OpenInDefaultBrowserCommand}"
+                            ToolTip.Tip="{loc:Str Web.Toolbar.OpenExternal}" AutomationProperties.Name="{loc:Str Web.Toolbar.OpenExternal}"
+                            AutomationProperties.AutomationId="Web_OpenExternal">
+                        <Path Classes="glyph" Data="M 4 10 L 10 4 M 5.5 4 L 10 4 L 10 8.5"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- While the page loads. -->
+        <Border Grid.Row="1" Background="{DynamicResource BgBrush}" IsVisible="{Binding IsLoading}" ZIndex="10">
+            <TextBlock Text="{loc:Str Web.Loading}" Foreground="{DynamicResource TextMutedBrush}" FontSize="14"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+
+        <!-- The browser. Hidden while a shell overlay covers the page: it is a native window, drawn over everything in the app's
+             window, so the overlay could not show otherwise. The side margins keep it off the window's resize border, which it
+             would otherwise take for itself. Its background is a web page's default canvas, white in every browser, rather than
+             a colour of the theme: a page that sets none is written against it, and NativeWebView would otherwise paint it in
+             the window's background, putting black text on a dark theme. A page's own background still wins. -->
+        <NativeWebView x:Name="Browser" Grid.Row="1" Margin="8,0" Background="White" IsVisible="{Binding WebViewVisible}"/>
+
+        <!-- When the browser cannot run here. -->
+        <Border Grid.Row="1" AutomationProperties.AutomationId="Web_FallbackPanel" Background="{DynamicResource BgBrush}"
+                ZIndex="20" IsVisible="{Binding !WebViewAvailable}">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420">
+                <TextBlock Text="🌐" FontSize="40" HorizontalAlignment="Center" Opacity="0.6" Margin="0,0,0,12"/>
+                <TextBlock Text="{loc:Str Web.Fallback.Title}" Foreground="{DynamicResource TextBrush}" FontSize="16"
+                           FontWeight="SemiBold" TextAlignment="Center" Margin="0,0,0,8"/>
+                <TextBlock Text="{Binding FailureMessage}" Foreground="{DynamicResource TextMutedBrush}" FontSize="13"
+                           TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,8"/>
+                <TextBlock Text="{Binding CurrentUrl}" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" Opacity="0.8"
+                           TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="40" TextAlignment="Center"
+                           Margin="0,0,0,18"/>
+                <Button Classes="primaryAction" HorizontalAlignment="Center" Command="{Binding OpenInDefaultBrowserCommand}"
+                        Content="{loc:Str Web.Fallback.OpenExternal}"
+                        AutomationProperties.AutomationId="Web_FallbackOpenExternal"/>
+                <!-- Only when what is missing is the runtime: the one failure the reader can fix. -->
+                <Button Classes="link" HorizontalAlignment="Center" Margin="0,16,0,0" IsVisible="{Binding RuntimeMissing}"
+                        Command="{Binding OpenRuntimeDownloadCommand}" Content="{loc:Str Web.Fallback.InstallRuntime}"
+                        AutomationProperties.AutomationId="Web_FallbackInstallRuntime"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

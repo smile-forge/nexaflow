@@ -471,9 +471,7 @@
   <Project Path="src/Nexaflow.Visuals.Viewport/Nexaflow.Visuals.Viewport.csproj">
     <Platform Project="x64" />
   </Project>
-  <Project Path="src/Nexaflow.Visuals.Web/Nexaflow.Visuals.Web.csproj">
-    <Platform Project="x64" />
-  </Project>
+
   <!--
     The submodule projects src/ references, listed for the IDE's sake.
 

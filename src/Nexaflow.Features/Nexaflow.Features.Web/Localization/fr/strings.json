@@ -2,6 +2,8 @@
   "Web.Action.Browse": "Naviguer",
   "Web.Action.BrowseDescription": "Ouvrir un onglet de navigateur pour afficher du contenu HTML",
 
+  "Web.Page.Title": "Web",
+
   "Web.Toolbar.Back": "Précédent",
   "Web.Toolbar.Forward": "Suivant",
   "Web.Toolbar.Reload": "Actualiser",
@@ -12,8 +14,15 @@
   "Web.Fallback.OpenExternal": "Ouvrir dans votre navigateur par défaut",
   "Web.Fallback.InstallRuntime": "Installer le runtime Microsoft Edge WebView2",
   "Web.Fallback.UnavailableTitle": "Navigateur indisponible",
-  "Web.Fallback.UnavailableFormat": "{0} Ouvrir plutôt cette page dans votre navigateur web par défaut ?",
+  "Web.Fallback.UnavailableFormat": "{0} Ouvrir plutôt cette page dans votre navigateur web par défaut ?",
 
-  "Web.Error.OpenDownloadPageFormat": "Impossible d'ouvrir la page de téléchargement : {0}",
-  "Web.Error.OpenBrowserFormat": "Impossible d'ouvrir votre navigateur par défaut : {0}"
+  "Web.Browser.RuntimeMissing": "Le runtime Microsoft Edge WebView2 n'est pas installé sur ce PC : la page ne peut pas s'afficher ici.",
+  "Web.Browser.CouldNotStart": "Le navigateur intégré n'a pas pu démarrer sur ce PC.",
+  "Web.Runtime.Description": "Affiche les pages web dans Nexaflow. Sans lui, l'onglet Web se replie sur un panneau récapitulatif et propose d'ouvrir la page dans votre application par défaut.",
+
+  "Web.Config.Web": "Web",
+  "Web.Config.Web.HomePage": "Page d'accueil",
+
+  "Web.Error.OpenDownloadPageFormat": "Impossible d'ouvrir la page de téléchargement : {0}",
+  "Web.Error.OpenBrowserFormat": "Impossible d'ouvrir votre navigateur par défaut : {0}"
 }
