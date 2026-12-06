@@ -5,7 +5,7 @@ using Nexaflow.Features.Pdf.ViewModels;
 using Nexaflow.Localization;
 using Nexaflow.Markdown.Pdf.Editing;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Common.Behaviors;
+using Nexaflow.Visuals.Avalonia.Common.Behaviors;
 using NSubstitute;
 
 namespace Nexaflow.Tests.Features.Pdf;
@@ -123,8 +123,8 @@ public class PdfPagesPanelTests
         Assert.AreNotEqual(string.Empty, panel.SplitWarning);
         Assert.AreEqual(Str.Format("Pdf.Pages.PageFormat", 1), panel.Pages[0].Name, "a row is heard as its page");
         Assert.AreEqual(Str.Format("Pdf.Pages.PageCrossedFormat", 2), panel.Pages[1].Name, "and a cut across its artwork is heard, not only seen");
-        Assert.IsNull(panel.Pages[0].CrossingCutLines);
-        Assert.IsNotNull(panel.Pages[1].CrossingCutLines);
+        Assert.AreEqual(0, panel.Pages[0].CrossingCuts.Count);
+        Assert.AreNotEqual(0, panel.Pages[1].CrossingCuts.Count);
         Assert.IsFalse(panel.IsCheckingCuts);
 
         panel.SplitCount = panel.SplitCounts[1];
@@ -201,7 +201,7 @@ public class PdfPagesPanelTests
 
         Assert.IsFalse(panel.IsFindingContent);
         Assert.IsNotNull(panel.Pages[0].MarginRoom, "the room the margins leave is drawn");
-        Assert.IsFalse(panel.Pages[0].Preview.Value.IsIdentity, "and the page drawn as they would leave it");
+        Assert.IsTrue(panel.Pages[0].Preview is { } placed && placed != Nexaflow.Markdown.Layout.LayoutMatrix.Identity, "and the page drawn as they would leave it");
         Assert.IsNull(panel.Pages[1].MarginRoom, "only on the pages they are for");
 
         panel.MarginTop = "not a margin";
@@ -217,7 +217,7 @@ public class PdfPagesPanelTests
         Assert.IsTrue(session.CanUndo);
         Assert.AreNotEqual(selected, PdfSessions.Written(session.Pages, 0), "the page's content was moved");
         Assert.AreEqual(unselected, PdfSessions.Written(session.Pages, 1), "a page not selected was not");
-        Assert.IsTrue(panel.Pages.All(page => page.MarginRoom is null && page.Preview.Value.IsIdentity));
+        Assert.IsTrue(panel.Pages.All(page => page.MarginRoom is null && page.Preview is null));
     }
 
     /// <summary>A copy of a sample opened, and its Pages tab following the document's text as the reader's does.</summary>

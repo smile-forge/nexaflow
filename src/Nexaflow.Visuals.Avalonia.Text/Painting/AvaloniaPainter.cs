@@ -180,8 +180,15 @@ public static class AvaloniaPainter
     /// <summary>The outlines a stroke no Avalonia pen draws inks, worked out once for each outline it traces.</summary>
     private static readonly ConditionalWeakTable<AvaloniaShape, ConditionalWeakTable<AvaloniaStroke, Geometry>> Outlined = new();
 
-    /// <summary>What a picture is drawn with: resampled smoothly, its edges left sharp.</summary>
+    /// <summary>What a picture drawn smaller than its pixels is drawn with: averaged, so a scan's dither shows as grey, its edges left sharp.</summary>
     private static readonly RenderOptions Pictured = new() { BitmapInterpolationMode = BitmapInterpolationMode.HighQuality, EdgeMode = EdgeMode.Aliased };
+
+    /// <summary>
+    /// What a picture drawn larger than its pixels is drawn with: blended linearly between its samples, each exactly its own colour at its
+    /// centre — where Skia's high quality, a bicubic filter, would mix every sample with its neighbours, a picture's colours with the samples
+    /// beside them and a mask's edge with what it hides.
+    /// </summary>
+    private static readonly RenderOptions PicturedLarger = new() { BitmapInterpolationMode = BitmapInterpolationMode.MediumQuality, EdgeMode = EdgeMode.Aliased };
 
     /// <summary>
     /// One painting of a tree: the drawing context and everything pushed onto it, the frame it stands in on the device, and — while
@@ -378,15 +385,33 @@ public static class AvaloniaPainter
                     break;
 
                 case PictureMark picture:
-                    using (dc.PushRenderOptions(Pictured))
-                        dc.DrawImage(((AvaloniaPicture)picture.Picture).Source, LayoutRect.Offset(picture.Bounds, offset).ToAvalonia());
+                {
+                    var source = ((AvaloniaPicture)picture.Picture).Source;
+                    var bounds = LayoutRect.Offset(picture.Bounds, offset).ToAvalonia();
+                    using (dc.PushRenderOptions(Enlarged(source, bounds) ? PicturedLarger : Pictured))
+                        dc.DrawImage(source, bounds);
                     break;
+                }
             }
         }
 
         /// <summary>Moves what is drawn next along by <paramref name="offset"/> where it is not drawn where it was made.</summary>
         private DrawingContext.PushedState? Shifted(LayoutVector offset) =>
             offset is { X: 0, Y: 0 } ? null : dc.PushTransform(Matrix.CreateTranslation(offset.X, offset.Y));
+
+        /// <summary>
+        /// Whether <paramref name="source"/>, drawn over <paramref name="bounds"/> in the frame painted in now, comes out at least as large as its
+        /// own pixels on the device, across and down — so it is enlarged, not averaged. A drawing has no pixels of its own, and is never enlarged.
+        /// </summary>
+        private bool Enlarged(IImage source, Rect bounds)
+        {
+            if (source is not Bitmap { PixelSize: { Width: > 0, Height: > 0 } pixels }) return false;
+
+            var frame = _frames[^1];
+            var across = bounds.Width * Math.Sqrt((frame.M11 * frame.M11) + (frame.M12 * frame.M12));
+            var down = bounds.Height * Math.Sqrt((frame.M21 * frame.M21) + (frame.M22 * frame.M22));
+            return across >= pixels.Width && down >= pixels.Height;
+        }
 
         /// <summary>
         /// Puts the drawing context into a piece's own frame where it is drawn in one — turned, scaled, snapped to a pixel grid, clipped or

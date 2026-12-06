@@ -1,5 +1,4 @@
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nexaflow.Features.Pdf.Rendering;
 using Nexaflow.Localization;
@@ -10,7 +9,8 @@ namespace Nexaflow.Features.Pdf.ViewModels;
 /// <summary>
 /// One page in the Pages tab: its picture once drawn, the sheet it is drawn on, its number, and whether it is selected or the page being
 /// read. It is the page its object is (<see cref="Id"/>) however it moves, so its picture and selection move with it; what it is drawn
-/// from (<see cref="Look"/>) says when its picture must be drawn again.
+/// from (<see cref="Look"/>) says when its picture must be drawn again. What is drawn over the sheet — cut lines, the margins' room, the
+/// page moved into it — is said here in the sheet's own units, and drawn by the view.
 /// </summary>
 public sealed partial class PdfPageThumbnail : ObservableObject
 {
@@ -38,7 +38,7 @@ public sealed partial class PdfPageThumbnail : ObservableObject
     private int _number;
 
     /// <summary>The page drawn, once it is.</summary>
-    [ObservableProperty] private BitmapSource? _picture;
+    [ObservableProperty] private Bitmap? _picture;
 
     [ObservableProperty] private double _sheetWidth = SheetBox;
 
@@ -54,7 +54,7 @@ public sealed partial class PdfPageThumbnail : ObservableObject
     /// artwork. None otherwise.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Name), nameof(ClearCutLines), nameof(CrossingCutLines))]
+    [NotifyPropertyChangedFor(nameof(Name), nameof(ClearCuts), nameof(CrossingCuts))]
     private IReadOnlyList<PdfThumbnailCut> _cuts = [];
 
     /// <summary>
@@ -65,23 +65,23 @@ public sealed partial class PdfPageThumbnail : ObservableObject
         ? Str.Format("Pdf.Pages.PageCrossedFormat", Number)
         : Str.Format("Pdf.Pages.PageFormat", Number);
 
-    /// <summary>The cut lines that cross nothing, as one figure; null when there are none.</summary>
-    public Geometry? ClearCutLines => CutLines(crossing: false);
+    /// <summary>The cut lines that cross nothing.</summary>
+    public IReadOnlyList<PdfThumbnailCut> ClearCuts => Cuts.Where(cut => !cut.CrossesInk).ToList();
 
-    /// <summary>The cut lines that cross the page's artwork, as one figure; null when there are none.</summary>
-    public Geometry? CrossingCutLines => CutLines(crossing: true);
+    /// <summary>The cut lines that cross the page's artwork.</summary>
+    public IReadOnlyList<PdfThumbnailCut> CrossingCuts => Cuts.Where(cut => cut.CrossesInk).ToList();
 
-    /// <summary>The room the margins would leave on the sheet while margins are set up, drawn as a frame; null otherwise.</summary>
-    [ObservableProperty] private Geometry? _marginRoom;
+    /// <summary>The room the margins would leave on the sheet while margins are set up, on the sheet; null otherwise.</summary>
+    [ObservableProperty] private LayoutRect? _marginRoom;
 
     /// <summary>
-    /// The page as the margins set up would leave it: its picture moved, and made smaller where it must be, into the room — what the
-    /// sheet draws while margins are set up; no change otherwise, and while its content is not yet found.
+    /// The page as the margins set up would leave it: how its picture is moved, and made smaller where it must be, into the room — what
+    /// the sheet draws while margins are set up; null, no change, otherwise and while its content is not yet found.
     /// </summary>
-    [ObservableProperty] private Transform _preview = Transform.Identity;
+    [ObservableProperty] private LayoutMatrix? _preview;
 
-    /// <summary>What of the page the preview shows: its content alone, as margins move it; null shows it all.</summary>
-    [ObservableProperty] private Geometry? _previewClip;
+    /// <summary>What of the page the preview shows, on the sheet: its content alone, as margins move it; null shows it all.</summary>
+    [ObservableProperty] private LayoutRect? _previewClip;
 
     /// <summary>Sizes the sheet to the proportions of a page <paramref name="page"/> large, as large as fits <see cref="SheetBox"/> by <see cref="SheetTallest"/>.</summary>
     internal void Fit(LayoutSize page)
@@ -106,44 +106,14 @@ public sealed partial class PdfPageThumbnail : ObservableObject
     internal void ShowMargins(LayoutSize page, LayoutRect? room, LayoutMatrix? placed, LayoutRect? content = null)
     {
         var scale = page.Width > 0 ? SheetWidth / page.Width : 0;
-        MarginRoom = Frame(room, scale);
-        PreviewClip = placed is null ? null : Frame(content, scale);
+        MarginRoom = OnSheet(room, scale);
+        PreviewClip = placed is null ? null : OnSheet(content, scale);
         Preview = placed is { } place && scale > 0
-            ? Frozen(new MatrixTransform(new Matrix(place.M11, place.M12, place.M21, place.M22, place.OffsetX * scale, place.OffsetY * scale)))
-            : Transform.Identity;
+            ? place with { OffsetX = place.OffsetX * scale, OffsetY = place.OffsetY * scale }
+            : null;
     }
 
-    private static Transform Frozen(Transform transform)
-    {
-        transform.Freeze();
-        return transform;
-    }
-
-    private static Geometry? Frame(LayoutRect? area, double scale)
-    {
-        if (area is not { } rect || scale <= 0) return null;
-
-        var frame = new RectangleGeometry(new System.Windows.Rect(rect.X * scale, rect.Y * scale, rect.Width * scale, rect.Height * scale));
-        frame.Freeze();
-        return frame;
-    }
-
-    private Geometry? CutLines(bool crossing)
-    {
-        var lines = Cuts.Where(cut => cut.CrossesInk == crossing).ToList();
-        if (lines.Count == 0) return null;
-
-        var figure = new StreamGeometry();
-        using (var context = figure.Open())
-        {
-            foreach (var line in lines)
-            {
-                context.BeginFigure(new System.Windows.Point(line.X1, line.Y1), isFilled: false, isClosed: false);
-                context.LineTo(new System.Windows.Point(line.X2, line.Y2), isStroked: true, isSmoothJoin: false);
-            }
-        }
-
-        figure.Freeze();
-        return figure;
-    }
+    /// <summary><paramref name="area"/>, in points on the page, as it falls on the sheet; null where there is none.</summary>
+    private static LayoutRect? OnSheet(LayoutRect? area, double scale) =>
+        area is { } rect && scale > 0 ? new LayoutRect(rect.X * scale, rect.Y * scale, rect.Width * scale, rect.Height * scale) : null;
 }

@@ -166,6 +166,7 @@
   "Pdf.Toolbar.SaveAsTip": "Save as another file (Ctrl+Shift+S)",
   "Pdf.Toolbar.ConvertTip": "Convert the document into another kind of document — Markdown, read by page reading: columns as one text, headings, formulas as LaTeX, tables and figures",
   "Pdf.Find.Tip": "Find in document — Enter for the next match, Shift+Enter for the previous, Esc to clear",
+  "Pdf.Find.Placeholder": "Find (Ctrl+F)",
   "Pdf.Find.PreviousTip": "Previous match",
   "Pdf.Find.NextTip": "Next match",
   "Pdf.Find.None": "No matches",

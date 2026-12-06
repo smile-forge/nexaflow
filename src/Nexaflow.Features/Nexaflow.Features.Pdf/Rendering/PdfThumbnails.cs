@@ -1,4 +1,4 @@
-using System.Windows.Media.Imaging;
+using Avalonia.Media.Imaging;
 using Nexaflow.Features.Pdf.Editing;
 using Nexaflow.Features.Pdf.ViewModels;
 using Nexaflow.Markdown.Pdf;
@@ -99,7 +99,7 @@ internal sealed class PdfThumbnails : IDisposable
                 var look = page.Look;
                 if (page.Id is not { } id || pages.IndexOfPage(id) is not { } index || pages.Look(index) != look) continue;
 
-                BitmapSource? picture;
+                Bitmap? picture;
                 try
                 {
                     picture = await PdfPagePainter.PaintedAsync(_session, pages, index, width, _lifetime.Token);
@@ -124,7 +124,7 @@ internal sealed class PdfThumbnails : IDisposable
         }
     }
 
-    private void Keep((int Look, int Width) key, BitmapSource picture)
+    private void Keep((int Look, int Width) key, Bitmap picture)
     {
         if (_kept.Remove(key, out var old))
         {
@@ -132,7 +132,7 @@ internal sealed class PdfThumbnails : IDisposable
             _bytes -= old.Value.Bytes;
         }
 
-        var kept = new Kept(key, picture, (long)picture.PixelWidth * picture.PixelHeight * 4);
+        var kept = new Kept(key, picture, (long)picture.PixelSize.Width * picture.PixelSize.Height * 4);
         _kept[key] = _recent.AddFirst(kept);
         _bytes += kept.Bytes;
 
@@ -144,5 +144,5 @@ internal sealed class PdfThumbnails : IDisposable
         }
     }
 
-    private sealed record Kept((int Look, int Width) Key, BitmapSource Picture, long Bytes);
+    private sealed record Kept((int Look, int Width) Key, Bitmap Picture, long Bytes);
 }
