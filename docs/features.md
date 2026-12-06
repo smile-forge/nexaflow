@@ -26,7 +26,7 @@ A feature is a class library (`Nexaflow.Features.MyFeature`) that references onl
 The wiring steps that used to fail silently are now **enforced**: `Nexaflow.Tests.Features/Architecture/FeatureTouchPointTests`
 goes red naming any feature directory missing its app's (`Nexaflow.Core.csproj` or `Nexaflow.Shell.csproj`, never both) or
 `Nexaflow.Tests.Features.csproj` ProjectReference, and any viewer sample extension missing from `default-filemap.json`; the layering rules
-(no Core reference, no dispatcher) are enforced by `ArchitectureRulesTests` in the same folder. Also update
+(no Core reference, no dispatcher outside a feature's views) are enforced by `ArchitectureRulesTests` in the same folder. Also update
 the **product tree** — add the feature's node(s) under `features` in `.product/tree.json` (see the
 product-folder skill); the docs deliberately don't keep a feature inventory anywhere else.
 

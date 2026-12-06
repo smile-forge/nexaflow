@@ -97,12 +97,19 @@ public class ArchitectureRulesTests
             $"Offenders: {string.Join(", ", offenders)}");
     }
 
+    /// <summary>
+    /// A feature's view-models, models, services and registrations marshal through <c>IShellServices</c> — <c>RunOnUiAsync</c>,
+    /// <c>CreateUiTimer</c> / <c>CreateUiDelay</c>, <c>WatchFile</c> — so they name no UI toolkit, are tested without a UI thread, and
+    /// leave timers and watches to the shell, which ends them with the workspace. A feature's Avalonia UI code — its views, controls
+    /// and behaviours, under <c>Views/</c>, <c>Controls/</c> or <c>Behaviors/</c> — is toolkit code already, and may post to Avalonia's
+    /// dispatcher with the priority it means ("after layout") rather than guess at timing by waiting for a frame. WPF's singletons stay
+    /// banned everywhere: a WPF view has its own inherited <c>this.Dispatcher</c>, which does not match these tokens.
+    /// </summary>
     [TestMethod]
-    public void Features_never_touch_the_UI_dispatcher_singletons()
+    public void Features_reach_the_UI_dispatcher_only_from_their_views()
     {
-        // The rule: marshal via IShellServices.RunOnUiAsync / WatchFile. WPF's singletons and Avalonia's are both banned; a WPF
-        // view's own inherited `this.Dispatcher` is allowed and does not match these tokens.
-        string[] banned = ["Application.Current.Dispatcher", "Dispatcher.CurrentDispatcher", "Dispatcher.UIThread"];
+        string[] bannedEverywhere = ["Application.Current.Dispatcher", "Dispatcher.CurrentDispatcher"];
+        const string avaloniaDispatcher = "Dispatcher.UIThread";
         var featuresRoot = Path.Combine(RepoRoot.Locate(), "src", "Nexaflow.Features");
         var sep = Path.DirectorySeparatorChar;
 
@@ -110,15 +117,45 @@ public class ArchitectureRulesTests
         foreach (var file in Directory.EnumerateFiles(featuresRoot, "*.cs", SearchOption.AllDirectories))
         {
             if (file.Contains($"{sep}obj{sep}") || file.Contains($"{sep}bin{sep}")) continue;
+            var relative = Path.GetRelativePath(featuresRoot, file);
             var text = File.ReadAllText(file);
-            foreach (var token in banned)
+
+            foreach (var token in bannedEverywhere)
                 if (text.Contains(token, StringComparison.Ordinal))
-                    offenders.Add($"{Path.GetRelativePath(featuresRoot, file)} ({token})");
+                    offenders.Add($"{relative} ({token})");
+
+            if (text.Contains(avaloniaDispatcher, StringComparison.Ordinal) && !IsFeatureUiCode(relative))
+                offenders.Add($"{relative} ({avaloniaDispatcher}, outside Views/, Controls/ or Behaviors/)");
         }
 
         Assert.AreEqual(0, offenders.Count,
-            "Features must not touch the UI dispatcher singletons — use IShellServices.RunOnUiAsync / " +
-            $"WatchFile. Offenders: {string.Join("; ", offenders)}");
+            "A feature reaches the UI thread through IShellServices.RunOnUiAsync / CreateUiTimer / CreateUiDelay / WatchFile; only its "
+            + $"Avalonia views, controls and behaviours may use Dispatcher.UIThread. Offenders: {string.Join("; ", offenders)}");
+    }
+
+    /// <summary>
+    /// Where the dispatcher rule draws its line: a file in a <c>Views</c>, <c>Controls</c> or <c>Behaviors</c> folder of its feature,
+    /// at any depth, is UI code; one in the feature's root or any other folder is not — a folder merely named like one deeper in a
+    /// path outside the feature does not count, since the path is the feature's own.
+    /// </summary>
+    [TestMethod]
+    [DataRow(@"Nexaflow.Features.Web\Views\HtmlView.axaml.cs", true)]
+    [DataRow(@"Nexaflow.Features.WindowsFileSystem\Controls\TokenAutocomplete.cs", true)]
+    [DataRow(@"Nexaflow.Features.WindowsFileSystem\Behaviors\MarqueeSelect.cs", true)]
+    [DataRow(@"Nexaflow.Features.Network\Views\Graph\DeviceCanvas.cs", true)]
+    [DataRow(@"Nexaflow.Features.Web\ViewModels\HtmlViewModel.cs", false)]
+    [DataRow(@"Nexaflow.Features.Web\Model\WebAddresses.cs", false)]
+    [DataRow(@"Nexaflow.Features.Web\HtmlTabRegistration.cs", false)]
+    [DataRow(@"Nexaflow.Features.Web\Services\Views.cs", false)]
+    public void The_dispatcher_rule_counts_only_a_features_UI_folders_as_its_views(string relative, bool isUi)
+        => Assert.AreEqual(isUi, IsFeatureUiCode(relative.Replace('\\', Path.DirectorySeparatorChar)));
+
+    /// <summary>True for a path, relative to <c>src/Nexaflow.Features</c>, inside its feature's Views, Controls or Behaviors folder.</summary>
+    private static bool IsFeatureUiCode(string relativeToFeatures)
+    {
+        var segments = relativeToFeatures.Split(Path.DirectorySeparatorChar);
+        // segments[0] is the feature's project folder, the last is the file: what lies between are the feature's own folders.
+        return segments[1..^1].Any(folder => folder is "Views" or "Controls" or "Behaviors");
     }
 
     /// <summary>
