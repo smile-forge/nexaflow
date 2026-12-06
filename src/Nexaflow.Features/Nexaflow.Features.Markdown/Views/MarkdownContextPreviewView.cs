@@ -1,12 +1,12 @@
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 
 using Nexaflow.Features.Markdown.ViewModels;
 using Nexaflow.IO.Documents;
 using Nexaflow.Markdown.Editing;
-using Nexaflow.Markdown.Engine;
-using Nexaflow.Visuals.Common.Dropping;
-using Nexaflow.Visuals.Common.Viewing;
-using Nexaflow.Visuals.Text.Surface;
-using System.Windows.Controls;
+using Nexaflow.Visuals.Avalonia.Common.Dropping;
+using Nexaflow.Visuals.Avalonia.Common.Viewing;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 namespace Nexaflow.Features.Markdown.Views;
 
