@@ -35,7 +35,9 @@ public sealed class RibbonLayoutService
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault,
         // A user's own file: keep emoji and accented labels readable rather than \u-escaped.
         Encoder                = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        Converters             = { new JsonStringEnumConverter() }
+        Converters             = { new JsonStringEnumConverter() },
+        // The file's shapes described at build time, so reading the bundled defaults as the first window opens builds no metadata by reflection.
+        TypeInfoResolver       = RibbonLayoutJson.Default,
     };
 
     public RibbonLayoutService(string workspaceDir)
@@ -125,3 +127,8 @@ internal sealed class RibbonLayoutDto
     public int                 Version { get; set; }
     public List<RibbonEntry>   Items   { get; set; } = [];
 }
+
+/// <summary>The ribbon file's types, generated at build time for <see cref="RibbonLayoutService"/>'s options.</summary>
+[JsonSerializable(typeof(RibbonLayoutDto))]
+[JsonSerializable(typeof(List<RibbonEntry>))]
+internal sealed partial class RibbonLayoutJson : JsonSerializerContext;
