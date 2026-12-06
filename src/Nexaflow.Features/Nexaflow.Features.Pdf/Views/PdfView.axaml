@@ -1,0 +1,668 @@
+<!--
+    The PDF reader tab: the document's pages, its text of the pdf language drawn by the text surface, with the reader's toolbar over
+    them and the document panel beside them — the pages as thumbnails to reorder, split, merge, resize and give margins; the document's
+    properties; its contents. Right-click a page for its edits, the gap between two for what can go there, and an image on a page to
+    edit it where the app has the image editor.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Pdf.ViewModels"
+             xmlns:models="using:Nexaflow.Features.Pdf.Models"
+             xmlns:views="using:Nexaflow.Features.Pdf.Views"
+             xmlns:conv="using:Nexaflow.Features.Common.Conversion"
+             xmlns:md="using:Nexaflow.Visuals.Avalonia.Text.Surface"
+             xmlns:bh="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             x:Class="Nexaflow.Features.Pdf.Views.PdfView"
+             x:DataType="vm:PdfViewModel"
+             AutomationProperties.AutomationId="PdfView"
+             Background="{DynamicResource BgBrush}">
+
+    <!-- Page edits are undone, redone and saved from anywhere in the tab; a text box's own undo comes first, since it handles the keys. -->
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Ctrl+Z" Command="{Binding UndoCommand}"/>
+        <KeyBinding Gesture="Ctrl+Y" Command="{Binding RedoCommand}"/>
+        <KeyBinding Gesture="Ctrl+Shift+Z" Command="{Binding RedoCommand}"/>
+        <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}"/>
+        <KeyBinding Gesture="Ctrl+Shift+S" Command="{Binding SaveAsCommand}"/>
+    </UserControl.KeyBindings>
+
+    <UserControl.Styles>
+        <!-- A toolbar button: an icon on the bar, framed, brightening under the pointer. -->
+        <Style Selector="Button.pdfTool">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="7,4"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="ToolTip.ShowOnDisabled" Value="True"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+            </Style>
+            <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="Opacity" Value="0.35"/>
+            </Style>
+        </Style>
+        <Style Selector="Button.pdfTool icons|IconGlyph">
+            <Setter Property="FontSize" Value="15"/>
+        </Style>
+
+        <!-- Everything the panel shows can be selected and copied: a text box that reads as text. Its text is its automation value. -->
+        <Style Selector="TextBox.selectable">
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Style Selector="^:pointerover /template/ Border#PART_BorderElement">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="BorderThickness" Value="0"/>
+            </Style>
+            <Style Selector="^:focus /template/ Border#PART_BorderElement">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="BorderThickness" Value="0"/>
+            </Style>
+        </Style>
+        <Style Selector="TextBox.selectable.muted">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+
+        <!-- The panel's tabs: compact, the selected one marked in the accent. -->
+        <Style Selector="TabControl#PanelTabs TabItem">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="Padding" Value="12,0"/>
+        </Style>
+
+        <!-- A sheet-edit field: one under another, in the panel's width. -->
+        <Style Selector="Border#SheetBar ComboBox">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="Margin" Value="0,6,0,0"/>
+        </Style>
+        <Style Selector="Border#SheetBar TextBlock.note">
+            <Setter Property="Margin" Value="0,8,0,0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="Border#SheetBar TextBlock.warning">
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+        </Style>
+        <Style Selector="Border#SheetBar TextBlock.label">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+
+        <!-- A page in the Pages tab: its selection is the page's own, so it survives scrolling it out of view and every edit that moves it;
+             what a screen reader (and a journey) hears of a row is the page it is. -->
+        <Style Selector="ListBox#Thumbnails ListBoxItem" x:DataType="vm:PdfPageThumbnail">
+            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="Margin" Value="6,2"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Border.sheet">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style Selector="Border.sheet.current">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderThickness" Value="2"/>
+        </Style>
+
+        <!-- A Contents row: a heading that goes nowhere offers no hand. -->
+        <Style Selector="ListBox#Contents ListBoxItem" x:DataType="models:PdfOutlineItem">
+            <Setter Property="Padding" Value="6,4"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+        </Style>
+        <!-- The row picked keeps the reader's place in a quiet wash, its page still readable beside it, and stays lit while the panel or
+             the window is not focused, which is when most of the reading happens. -->
+        <Style Selector="ListBox#Contents ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox#Thumbnails ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+        </Style>
+        <Style Selector="ListBox#Contents ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox#Thumbnails ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+        </Style>
+        <Style Selector="ListBox#Contents ListBoxItem.jumps">
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid x:Name="Layout">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="300" MinWidth="220"/>
+            <ColumnDefinition Width="4"/>
+            <ColumnDefinition Width="*" MinWidth="320"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ══ Document panel ══ -->
+        <Border Grid.Column="0"
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,0,1,0"
+                IsVisible="{Binding IsPanelOpen}">
+            <Grid RowDefinitions="Auto,*">
+
+                <!-- Loading, unreadable or too large: the only thing shown when there is nothing else to show. -->
+                <TextBox Grid.Row="0" Classes="selectable muted"
+                         AutomationProperties.AutomationId="Pdf_PanelStatus"
+                         Margin="12,12,12,0"
+                         Text="{Binding PanelStatus, Mode=OneWay}"
+                         IsVisible="{Binding PanelStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+
+                <TabControl Grid.Row="1" x:Name="PanelTabs" Padding="0" Margin="0,4,0,0">
+
+                    <!-- Pages: a thumbnail of every page in the order the document now has, the page being read outlined. Pages are dragged
+                         into a new order, deleted, split, merged, resized or given margins, or have a picture or another PDF inserted
+                         between them; every edit is staged until Save. The list virtualises: a row's picture is asked for as it comes into
+                         view and forgotten as it leaves. -->
+                    <TabItem x:Name="PagesTab" Header="{loc:Str Pdf.Tab.Pages}" AutomationProperties.AutomationId="Pdf_Tab_Pages">
+                        <Grid DataContext="{Binding PagesPanel}" x:DataType="vm:PdfPagesPanel" RowDefinitions="Auto,Auto,*">
+
+                            <TextBox Grid.Row="0" Classes="selectable muted"
+                                     Margin="12,10,12,0"
+                                     Text="{Binding NotEditableMessage, Mode=OneWay}"
+                                     IsVisible="{Binding NotEditableMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+
+                            <!-- Sheets: the pages split into the pages printed on them, merged several to a sheet, set on paper of another size,
+                                 or given margins — the pages selected, from the right-click menu, or every page, from the toolbar, which chooses
+                                 the edit here. While a split is set up the lines the pages would be cut along are drawn on their thumbnails, a
+                                 line crossing a page's artwork marked and the page named; while margins are, the room they leave. -->
+                            <Border Grid.Row="1" x:Name="SheetBar"
+                                    Margin="8,8,8,0" Padding="10,8" CornerRadius="6"
+                                    Background="{DynamicResource Surface2Brush}"
+                                    IsVisible="{Binding IsEditingSheets}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding SheetHeading}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                    <ComboBox ItemsSource="{Binding SheetEdits}" SelectedItem="{Binding SheetEdit, Mode=TwoWay}"
+                                              ToolTip.Tip="{loc:Str Pdf.Sheet.EditTip}"
+                                              AutomationProperties.Name="{loc:Str Pdf.Sheet.EditTip}"
+                                              IsVisible="{Binding AppliesToAll}"
+                                              AutomationProperties.AutomationId="Pdf_Sheet_Edit"/>
+
+                                    <StackPanel IsVisible="{Binding IsSplitShown}">
+                                        <ComboBox ItemsSource="{Binding SplitCounts}" SelectedItem="{Binding SplitCount, Mode=TwoWay}"
+                                                  ToolTip.Tip="{loc:Str Pdf.Split.PartsTip}" AutomationProperties.Name="{loc:Str Pdf.Split.PartsTip}"
+                                                  AutomationProperties.AutomationId="Pdf_Split_Parts"/>
+                                        <ComboBox ItemsSource="{Binding SplitDirections}" SelectedItem="{Binding SplitDirection, Mode=TwoWay}"
+                                                  ToolTip.Tip="{loc:Str Pdf.Split.DirectionTip}" AutomationProperties.Name="{loc:Str Pdf.Split.DirectionTip}"
+                                                  AutomationProperties.AutomationId="Pdf_Split_Direction"/>
+                                        <ComboBox ItemsSource="{Binding SplitOrders}" SelectedItem="{Binding SplitOrder, Mode=TwoWay}"
+                                                  ToolTip.Tip="{loc:Str Pdf.Split.OrderTip}" AutomationProperties.Name="{loc:Str Pdf.Split.OrderTip}"
+                                                  AutomationProperties.AutomationId="Pdf_Split_Order"/>
+                                        <TextBlock Classes="note" Text="{loc:Str Pdf.Split.Checking}" IsVisible="{Binding IsCheckingCuts}"/>
+                                        <TextBlock Classes="note warning" Text="{Binding SplitWarning}"
+                                                   IsVisible="{Binding SplitWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                    </StackPanel>
+
+                                    <StackPanel IsVisible="{Binding IsMergeShown}">
+                                        <ComboBox ItemsSource="{Binding MergeCounts}" SelectedItem="{Binding MergeCount, Mode=TwoWay}"
+                                                  ToolTip.Tip="{loc:Str Pdf.Merge.PartsTip}" AutomationProperties.Name="{loc:Str Pdf.Merge.PartsTip}"
+                                                  AutomationProperties.AutomationId="Pdf_Merge_Parts"/>
+                                        <ComboBox ItemsSource="{Binding MergeDirections}" SelectedItem="{Binding MergeDirection, Mode=TwoWay}"
+                                                  ToolTip.Tip="{loc:Str Pdf.Merge.DirectionTip}" AutomationProperties.Name="{loc:Str Pdf.Merge.DirectionTip}"
+                                                  AutomationProperties.AutomationId="Pdf_Merge_Direction"/>
+                                        <ComboBox ItemsSource="{Binding MergePapers}" SelectedItem="{Binding MergePaper, Mode=TwoWay}"
+                                                  ToolTip.Tip="{loc:Str Pdf.Merge.PaperTip}" AutomationProperties.Name="{loc:Str Pdf.Merge.PaperTip}"
+                                                  AutomationProperties.AutomationId="Pdf_Merge_Paper"/>
+                                        <CheckBox Margin="0,8,0,0" Content="{loc:Str Pdf.Merge.Booklet}" ToolTip.Tip="{loc:Str Pdf.Merge.BookletTip}"
+                                                  Foreground="{DynamicResource TextBrush}"
+                                                  IsChecked="{Binding MergeBooklet, Mode=TwoWay}" IsEnabled="{Binding CanFoldBooklet}"
+                                                  AutomationProperties.AutomationId="Pdf_Merge_Booklet"/>
+                                        <ComboBox ItemsSource="{Binding MergeBookletCuts}" SelectedItem="{Binding MergeBookletCut, Mode=TwoWay}"
+                                                  ToolTip.Tip="{loc:Str Pdf.Merge.CutTip}" AutomationProperties.Name="{loc:Str Pdf.Merge.CutTip}"
+                                                  IsVisible="{Binding MergeBooklet}"
+                                                  AutomationProperties.AutomationId="Pdf_Merge_BookletCut"/>
+                                        <TextBlock Classes="note" Text="{Binding MergeSummary}"/>
+                                    </StackPanel>
+
+                                    <StackPanel IsVisible="{Binding IsSizeShown}">
+                                        <ComboBox ItemsSource="{Binding SizePapers}" SelectedItem="{Binding SizePaper, Mode=TwoWay}"
+                                                  ToolTip.Tip="{loc:Str Pdf.Size.PaperTip}" AutomationProperties.Name="{loc:Str Pdf.Size.PaperTip}"
+                                                  AutomationProperties.AutomationId="Pdf_Size_Paper"/>
+                                        <Grid Margin="0,6,0,0" ColumnDefinitions="*,Auto,*,Auto" IsVisible="{Binding IsCustomSize}">
+                                            <TextBox Grid.Column="0" Text="{Binding CustomWidth}" Padding="6,3" MinHeight="0"
+                                                     ToolTip.Tip="{loc:Str Pdf.Size.WidthTip}" AutomationProperties.Name="{loc:Str Pdf.Size.WidthTip}"
+                                                     AutomationProperties.AutomationId="Pdf_Size_Width"/>
+                                            <TextBlock Grid.Column="1" Classes="label" Margin="6,0" Text="×"/>
+                                            <TextBox Grid.Column="2" Text="{Binding CustomHeight}" Padding="6,3" MinHeight="0"
+                                                     ToolTip.Tip="{loc:Str Pdf.Size.HeightTip}" AutomationProperties.Name="{loc:Str Pdf.Size.HeightTip}"
+                                                     AutomationProperties.AutomationId="Pdf_Size_Height"/>
+                                            <ComboBox Grid.Column="3" Margin="6,0,0,0" HorizontalAlignment="Left"
+                                                      ItemsSource="{Binding SizeUnits}" SelectedItem="{Binding SizeUnit, Mode=TwoWay}"
+                                                      ToolTip.Tip="{loc:Str Pdf.Size.UnitTip}" AutomationProperties.Name="{loc:Str Pdf.Size.UnitTip}"
+                                                      AutomationProperties.AutomationId="Pdf_Size_Unit"/>
+                                        </Grid>
+                                        <ComboBox ItemsSource="{Binding SizeOrientations}" SelectedItem="{Binding SizeOrientation, Mode=TwoWay}"
+                                                  ToolTip.Tip="{loc:Str Pdf.Size.OrientationTip}" AutomationProperties.Name="{loc:Str Pdf.Size.OrientationTip}"
+                                                  AutomationProperties.AutomationId="Pdf_Size_Orientation"/>
+                                        <ComboBox ItemsSource="{Binding SizeFits}" SelectedItem="{Binding SizeFit, Mode=TwoWay}"
+                                                  ToolTip.Tip="{loc:Str Pdf.Size.FitTip}" AutomationProperties.Name="{loc:Str Pdf.Size.FitTip}"
+                                                  AutomationProperties.AutomationId="Pdf_Size_Fit"/>
+                                    </StackPanel>
+
+                                    <!-- Margins: each page's content found from a picture of it, then moved as one block — and made smaller only where
+                                         it must be — into the room the margins leave. -->
+                                    <StackPanel IsVisible="{Binding IsMarginsShown}">
+                                        <DockPanel Margin="0,8,0,0">
+                                            <TextBlock DockPanel.Dock="Left" Classes="label" Margin="0,0,8,0" Text="{loc:Str Pdf.Margins.UnitLabel}"/>
+                                            <ComboBox Margin="0" ItemsSource="{Binding SizeUnits}" SelectedItem="{Binding MarginUnit, Mode=TwoWay}"
+                                                      ToolTip.Tip="{loc:Str Pdf.Margins.UnitTip}" AutomationProperties.Name="{loc:Str Pdf.Margins.UnitLabel}"
+                                                      AutomationProperties.AutomationId="Pdf_Margins_Unit"/>
+                                        </DockPanel>
+                                        <Grid Margin="0,6,0,0" ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto">
+                                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="label" Margin="0,0,6,0" Text="{loc:Str Pdf.Margins.Top}"/>
+                                            <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding MarginTop}" Padding="6,3" MinHeight="0"
+                                                     ToolTip.Tip="{loc:Str Pdf.Margins.TopTip}" AutomationProperties.Name="{loc:Str Pdf.Margins.Top}"
+                                                     AutomationProperties.AutomationId="Pdf_Margins_Top"/>
+                                            <TextBlock Grid.Row="0" Grid.Column="2" Classes="label" Margin="10,0,6,0" Text="{loc:Str Pdf.Margins.Bottom}"/>
+                                            <TextBox Grid.Row="0" Grid.Column="3" Text="{Binding MarginBottom}" Padding="6,3" MinHeight="0"
+                                                     ToolTip.Tip="{loc:Str Pdf.Margins.BottomTip}" AutomationProperties.Name="{loc:Str Pdf.Margins.Bottom}"
+                                                     AutomationProperties.AutomationId="Pdf_Margins_Bottom"/>
+                                            <TextBlock Grid.Row="1" Grid.Column="0" Classes="label" Margin="0,6,6,0" Text="{loc:Str Pdf.Margins.Left}"/>
+                                            <TextBox Grid.Row="1" Grid.Column="1" Margin="0,6,0,0" Text="{Binding MarginLeft}" Padding="6,3" MinHeight="0"
+                                                     ToolTip.Tip="{loc:Str Pdf.Margins.LeftTip}" AutomationProperties.Name="{loc:Str Pdf.Margins.Left}"
+                                                     AutomationProperties.AutomationId="Pdf_Margins_Left"/>
+                                            <TextBlock Grid.Row="1" Grid.Column="2" Classes="label" Margin="10,6,6,0" Text="{loc:Str Pdf.Margins.Right}"/>
+                                            <TextBox Grid.Row="1" Grid.Column="3" Margin="0,6,0,0" Text="{Binding MarginRight}" Padding="6,3" MinHeight="0"
+                                                     ToolTip.Tip="{loc:Str Pdf.Margins.RightTip}" AutomationProperties.Name="{loc:Str Pdf.Margins.Right}"
+                                                     AutomationProperties.AutomationId="Pdf_Margins_Right"/>
+                                        </Grid>
+                                        <ComboBox ItemsSource="{Binding MarginAcrossChoices}" SelectedItem="{Binding MarginAcross, Mode=TwoWay}"
+                                                  ToolTip.Tip="{loc:Str Pdf.Margins.AcrossTip}" AutomationProperties.Name="{loc:Str Pdf.Margins.AcrossTip}"
+                                                  AutomationProperties.AutomationId="Pdf_Margins_Across"/>
+                                        <ComboBox ItemsSource="{Binding MarginDownChoices}" SelectedItem="{Binding MarginDown, Mode=TwoWay}"
+                                                  ToolTip.Tip="{loc:Str Pdf.Margins.DownTip}" AutomationProperties.Name="{loc:Str Pdf.Margins.DownTip}"
+                                                  AutomationProperties.AutomationId="Pdf_Margins_Down"/>
+                                        <CheckBox Margin="0,8,0,0" Content="{loc:Str Pdf.Margins.SameScale}" ToolTip.Tip="{loc:Str Pdf.Margins.SameScaleTip}"
+                                                  Foreground="{DynamicResource TextBrush}"
+                                                  IsChecked="{Binding MarginsSameScale, Mode=TwoWay}"
+                                                  AutomationProperties.AutomationId="Pdf_Margins_SameScale"/>
+                                        <TextBlock Classes="note" Text="{loc:Str Pdf.Margins.Finding}" IsVisible="{Binding IsFindingContent}"/>
+                                        <TextBlock Classes="note warning" Text="{Binding MarginsNote}"
+                                                   IsVisible="{Binding MarginsNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                    </StackPanel>
+
+                                    <StackPanel Margin="0,10,0,0" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                                        <Button Classes="row" Content="{loc:Str Pdf.Sheet.Cancel}" Command="{Binding CancelSheetEditCommand}"
+                                                AutomationProperties.AutomationId="Pdf_Sheet_Cancel"/>
+                                        <Button Classes="primaryAction" Padding="14,5" FontSize="12"
+                                                Content="{Binding ApplyLabel}" Command="{Binding ApplySheetEditCommand}"
+                                                AutomationProperties.AutomationId="Pdf_Sheet_Apply"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <ListBox Grid.Row="2" x:Name="Thumbnails"
+                                     AutomationProperties.AutomationId="Pdf_Thumbnails"
+                                     ItemsSource="{Binding Pages}"
+                                     SelectionMode="Multiple"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     Margin="0,6"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                     bh:DragReorder.Command="{Binding ReorderCommand}"
+                                     bh:DragReorder.ShowsInsertion="True"
+                                     bh:DragReorder.AutoScrolls="True"
+                                     bh:DragReorder.MovesSelection="True"
+                                     ContainerPrepared="Thumbnail_Prepared"
+                                     ContainerClearing="Thumbnail_Clearing"
+                                     ContextRequested="Thumbnails_ContextRequested"
+                                     KeyDown="Thumbnails_KeyDown">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:PdfPageThumbnail">
+                                        <StackPanel Margin="0,4">
+                                            <Grid Width="{Binding SheetWidth}" Height="{Binding SheetHeight}" HorizontalAlignment="Center">
+                                                <!-- While margins are set up the page is drawn as they would leave it, clipped inside the sheet's edge. -->
+                                                <Border Classes="sheet" Classes.current="{Binding IsCurrent}" ClipToBounds="True">
+                                                    <Image Source="{Binding Picture}" Stretch="Uniform"
+                                                           RenderTransformOrigin="0,0"
+                                                           RenderTransform="{Binding Preview, Converter={x:Static views:PdfSheetShapes.Placement}}"
+                                                           Clip="{Binding PreviewClip, Converter={x:Static views:PdfSheetShapes.Frame}}"/>
+                                                </Border>
+                                                <!-- Shapes, which a screen reader passes over, so the row is heard as its page alone. -->
+                                                <Path Data="{Binding ClearCuts, Converter={x:Static views:PdfSheetShapes.Lines}}"
+                                                      Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.5" StrokeDashArray="3,2"
+                                                      IsHitTestVisible="False"/>
+                                                <Path Data="{Binding CrossingCuts, Converter={x:Static views:PdfSheetShapes.Lines}}"
+                                                      Stroke="{DynamicResource WarningBrush}" StrokeThickness="2"
+                                                      IsHitTestVisible="False"/>
+                                                <Path Data="{Binding MarginRoom, Converter={x:Static views:PdfSheetShapes.Frame}}"
+                                                      Stroke="{DynamicResource AccentBrush}" StrokeThickness="1" StrokeDashArray="3,2"
+                                                      IsHitTestVisible="False"/>
+                                            </Grid>
+                                            <TextBlock Text="{Binding Number}" HorizontalAlignment="Center" Margin="0,4,0,0"
+                                                       FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                    </TabItem>
+
+                    <TabItem Header="{loc:Str Pdf.Tab.Properties}" AutomationProperties.AutomationId="Pdf_Tab_Properties">
+                        <!-- The menu is the whole tab's, so a right-click anywhere on it but a value copies every row; a value's own menu copies it. -->
+                        <Border Background="Transparent" ContextRequested="Properties_ContextRequested">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsControl ItemsSource="{Binding Properties}" AutomationProperties.AutomationId="Pdf_Properties" Margin="12,10,12,12">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:PdfInfoRow">
+                                        <StackPanel Margin="0,0,0,10">
+                                            <TextBox Classes="selectable" Text="{Binding Label, Mode=OneWay}" FontSize="11"
+                                                     Foreground="{DynamicResource TextMutedBrush}"/>
+                                            <TextBox Classes="selectable" Text="{Binding Value, Mode=OneWay}" Margin="0,1,0,0"
+                                                     Foreground="{DynamicResource TextBrush}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        </Border>
+                    </TabItem>
+
+                    <TabItem Header="{loc:Str Pdf.Tab.Contents}" AutomationProperties.AutomationId="Pdf_Tab_Contents">
+                        <Grid>
+                            <TextBox Classes="selectable muted"
+                                     AutomationProperties.AutomationId="Pdf_ContentsEmpty"
+                                     Margin="12,12,12,0" VerticalAlignment="Top"
+                                     Text="{Binding ContentsEmptyMessage, Mode=OneWay}"
+                                     IsVisible="{Binding !HasContents}"/>
+
+                            <!-- A list, so the row the reader picked stays selected and they can see where they are. A click on a row goes to its
+                                 page — the same row again goes there again — and so does Enter. -->
+                            <ListBox x:Name="Contents"
+                                     ItemsSource="{Binding Contents}"
+                                     SelectedItem="{Binding SelectedOutlineItem, Mode=TwoWay}"
+                                     AutomationProperties.AutomationId="Pdf_Contents"
+                                     Background="Transparent" BorderThickness="0" Margin="6,8,6,12"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                     IsVisible="{Binding HasContents}"
+                                     ContainerPrepared="Contents_Prepared"
+                                     ContextRequested="Contents_ContextRequested"
+                                     KeyDown="Contents_KeyDown">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:PdfOutlineItem">
+                                        <!-- Indent, title, page: the title gives way when room runs short, never the page the row exists to tell. -->
+                                        <Grid ColumnDefinitions="Auto,*,Auto" Background="Transparent">
+                                            <Border Grid.Column="0" Width="{Binding IndentWidth}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="12"
+                                                       Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"
+                                                       ToolTip.Tip="{Binding Title}"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding PageLabel}" FontSize="11" Margin="8,0,0,0"
+                                                       VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                    </TabItem>
+                </TabControl>
+            </Grid>
+        </Border>
+
+        <GridSplitter Grid.Column="1"
+                      AutomationProperties.AutomationId="Pdf_Splitter"
+                      ResizeDirection="Columns"
+                      Background="{DynamicResource BorderBrush}"
+                      IsVisible="{Binding IsPanelOpen}"/>
+
+        <!-- ══ Reader ══ -->
+        <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*">
+
+            <!-- The reader's own controls: where you are, how large, what to find, the page edits, and out to Markdown, images, print or
+                 another application. The document's name is on its tab and in the breadcrumb, so it is not repeated here. -->
+            <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="0,0,0,1" Padding="8,5">
+                <!-- Wrapped, so a pane too narrow for the whole bar puts its last groups on a second row rather than cutting them off. -->
+                <WrapPanel Orientation="Horizontal" LineSpacing="4">
+
+                    <Button Grid.Column="0" Classes="pdfTool" Command="{Binding TogglePanelCommand}"
+                            ToolTip.Tip="{loc:Str Pdf.Toolbar.PanelTip}" AutomationProperties.Name="{loc:Str Pdf.Toolbar.PanelTip}"
+                            AutomationProperties.AutomationId="Pdf_TogglePanel">
+                        <icons:IconGlyph Icon="fluent:panel_left"/>
+                    </Button>
+
+                    <!-- Pages: back, the page being read (type a number and press Enter to go there), forward. -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="6,0" Spacing="4">
+                        <Button Classes="pdfTool" Click="PreviousPage_Click"
+                                ToolTip.Tip="{loc:Str Pdf.Toolbar.PreviousPageTip}" AutomationProperties.Name="{loc:Str Pdf.Toolbar.PreviousPageTip}"
+                                AutomationProperties.AutomationId="Pdf_PreviousPage">
+                            <icons:IconGlyph Icon="fluent:chevron_left"/>
+                        </Button>
+                        <TextBox x:Name="PageBox" Width="48" MinHeight="0" Padding="4,3" VerticalAlignment="Center"
+                                 HorizontalContentAlignment="Center" FontSize="12"
+                                 Text="{Binding CurrentPage, Mode=OneWay}"
+                                 ToolTip.Tip="{loc:Str Pdf.Toolbar.PageTip}" AutomationProperties.Name="{loc:Str Pdf.Toolbar.PageTip}"
+                                 AutomationProperties.AutomationId="Pdf_PageNumber"
+                                 KeyDown="PageBox_KeyDown"/>
+                        <TextBlock VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"
+                                   Text="{Binding PageCountText}" AutomationProperties.AutomationId="Pdf_PageCount"/>
+                        <Button Classes="pdfTool" Click="NextPage_Click"
+                                ToolTip.Tip="{loc:Str Pdf.Toolbar.NextPageTip}" AutomationProperties.Name="{loc:Str Pdf.Toolbar.NextPageTip}"
+                                AutomationProperties.AutomationId="Pdf_NextPage">
+                            <icons:IconGlyph Icon="fluent:chevron_right"/>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Size: smaller, how large, larger, then fitted to the width or to the whole page. -->
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="6,0" Spacing="4">
+                        <Button Classes="pdfTool" Click="ZoomOut_Click"
+                                ToolTip.Tip="{loc:Str Pdf.Toolbar.ZoomOutTip}" AutomationProperties.Name="{loc:Str Pdf.Toolbar.ZoomOutTip}"
+                                AutomationProperties.AutomationId="Pdf_ZoomOut">
+                            <icons:IconGlyph Icon="fluent:zoom_out"/>
+                        </Button>
+                        <TextBlock Width="44" TextAlignment="Center" VerticalAlignment="Center" FontSize="12"
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   Text="{Binding #Pages.Magnification, StringFormat='{}{0:P0}'}"
+                                   AutomationProperties.AutomationId="Pdf_Zoom"/>
+                        <Button Classes="pdfTool" Click="ZoomIn_Click"
+                                ToolTip.Tip="{loc:Str Pdf.Toolbar.ZoomInTip}" AutomationProperties.Name="{loc:Str Pdf.Toolbar.ZoomInTip}"
+                                AutomationProperties.AutomationId="Pdf_ZoomIn">
+                            <icons:IconGlyph Icon="fluent:zoom_in"/>
+                        </Button>
+                        <Button Classes="pdfTool" Click="FitWidth_Click"
+                                ToolTip.Tip="{loc:Str Pdf.Toolbar.FitWidthTip}" AutomationProperties.Name="{loc:Str Pdf.Toolbar.FitWidthTip}"
+                                AutomationProperties.AutomationId="Pdf_FitWidth">
+                            <icons:IconGlyph Icon="fluent:arrow_autofit_width"/>
+                        </Button>
+                        <Button Classes="pdfTool" Click="FitPage_Click"
+                                ToolTip.Tip="{loc:Str Pdf.Toolbar.FitPageTip}" AutomationProperties.Name="{loc:Str Pdf.Toolbar.FitPageTip}"
+                                AutomationProperties.AutomationId="Pdf_FitPage">
+                            <icons:IconGlyph Icon="fluent:page_fit"/>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Find: Enter for the next hit, Shift+Enter the previous, Escape to clear; Ctrl+F comes here from anywhere in the tab. -->
+                    <StackPanel Grid.Column="4" Orientation="Horizontal" Margin="6,0" Spacing="4">
+                        <TextBox x:Name="FindBox" Width="170" MinHeight="0" Padding="6,3" VerticalAlignment="Center" FontSize="12"
+                                 Text="{Binding FindText}"
+                                 PlaceholderText="{loc:Str Pdf.Find.Placeholder}"
+                                 ToolTip.Tip="{loc:Str Pdf.Find.Tip}" AutomationProperties.Name="{loc:Str Pdf.Find.Tip}"
+                                 AutomationProperties.AutomationId="Pdf_Find"
+                                 KeyDown="FindBox_KeyDown">
+                            <TextBox.InnerLeftContent>
+                                <icons:IconGlyph Icon="fluent:search" FontSize="13" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                 Foreground="{DynamicResource TextMutedBrush}"/>
+                            </TextBox.InnerLeftContent>
+                        </TextBox>
+                        <Button Classes="pdfTool" Command="{Binding FindPreviousCommand}"
+                                ToolTip.Tip="{loc:Str Pdf.Find.PreviousTip}" AutomationProperties.Name="{loc:Str Pdf.Find.PreviousTip}"
+                                AutomationProperties.AutomationId="Pdf_FindPrevious">
+                            <icons:IconGlyph Icon="fluent:chevron_up"/>
+                        </Button>
+                        <Button Classes="pdfTool" Command="{Binding FindNextCommand}"
+                                ToolTip.Tip="{loc:Str Pdf.Find.NextTip}" AutomationProperties.Name="{loc:Str Pdf.Find.NextTip}"
+                                AutomationProperties.AutomationId="Pdf_FindNext">
+                            <icons:IconGlyph Icon="fluent:chevron_down"/>
+                        </Button>
+                        <TextBlock Margin="2,0,0,0" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"
+                                   Text="{Binding FindStatus}" AutomationProperties.AutomationId="Pdf_FindStatus"/>
+                    </StackPanel>
+
+                    <!-- The page edits — undone, redone, set up for every page, saved over the file or as another — then out of the reader. -->
+                    <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="4">
+                        <Button Classes="pdfTool" Command="{Binding UndoCommand}"
+                                ToolTip.Tip="{loc:Str Pdf.Toolbar.UndoTip}" AutomationProperties.Name="{loc:Str Pdf.Toolbar.UndoTip}"
+                                AutomationProperties.AutomationId="Pdf_Undo">
+                            <icons:IconGlyph Icon="fluent:arrow_undo"/>
+                        </Button>
+                        <Button Classes="pdfTool" Command="{Binding RedoCommand}"
+                                ToolTip.Tip="{loc:Str Pdf.Toolbar.RedoTip}" AutomationProperties.Name="{loc:Str Pdf.Toolbar.RedoTip}"
+                                AutomationProperties.AutomationId="Pdf_Redo">
+                            <icons:IconGlyph Icon="fluent:arrow_redo"/>
+                        </Button>
+                        <Button Classes="pdfTool" Command="{Binding PagesPanel.BeginSheetEditCommand}" Click="SheetEdit_Click"
+                                ToolTip.Tip="{loc:Str Pdf.Toolbar.SheetsTip}" AutomationProperties.Name="{loc:Str Pdf.Toolbar.SheetsTip}"
+                                AutomationProperties.AutomationId="Pdf_SheetEdit">
+                            <icons:IconGlyph Icon="fluent:document_margins"/>
+                        </Button>
+                        <Button Classes="pdfTool" Command="{Binding SaveCommand}"
+                                ToolTip.Tip="{loc:Str Pdf.Toolbar.SaveTip}" AutomationProperties.Name="{loc:Str Pdf.Toolbar.SaveTip}"
+                                AutomationProperties.AutomationId="Pdf_Save">
+                            <icons:IconGlyph Icon="fluent:save"/>
+                        </Button>
+                        <Button Classes="pdfTool" Margin="0,0,4,0" Command="{Binding SaveAsCommand}"
+                                ToolTip.Tip="{loc:Str Pdf.Toolbar.SaveAsTip}" AutomationProperties.Name="{loc:Str Pdf.Toolbar.SaveAsTip}"
+                                AutomationProperties.AutomationId="Pdf_SaveAs">
+                            <icons:IconGlyph Icon="fluent:save_edit"/>
+                        </Button>
+                        <Button x:Name="ConvertButton" Classes="pdfTool" Command="{Binding OpenConvertCommand}"
+                                IsVisible="{Binding CanConvert}"
+                                ToolTip.Tip="{loc:Str Pdf.Toolbar.ConvertTip}" AutomationProperties.Name="{loc:Str Pdf.Toolbar.ConvertTip}"
+                                AutomationProperties.AutomationId="Pdf_ConvertDocument">
+                            <icons:IconGlyph Icon="fluent:document_markdown"/>
+                        </Button>
+                        <!-- What the document converts into: each conversion the features register for pages. -->
+                        <Popup IsOpen="{Binding IsConvertOpen, Mode=TwoWay}" IsLightDismissEnabled="True"
+                               PlacementTarget="{Binding #ConvertButton}" Placement="BottomEdgeAlignedLeft">
+                            <Border Classes="popup" Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="1" CornerRadius="6" Padding="4">
+                                <StackPanel>
+                                    <TextBlock Text="{loc:Str Pdf.Convert.To}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" Margin="8,4"/>
+                                    <ItemsControl ItemsSource="{Binding Conversions}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="conv:IContentConversion">
+                                                <Button Classes="bare" Content="{Binding Title}" Padding="10,5" HorizontalAlignment="Stretch"
+                                                        HorizontalContentAlignment="Left"
+                                                        Command="{Binding $parent[ItemsControl].((vm:PdfViewModel)DataContext).ConvertCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        AutomationProperties.Name="{Binding Title}"
+                                                        AutomationProperties.AutomationId="Pdf_ConvertTo"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                        <Button Classes="pdfTool" Command="{Binding ExtractImagesCommand}"
+                                ToolTip.Tip="{loc:Str Pdf.Toolbar.ExtractImagesTip}" AutomationProperties.Name="{loc:Str Pdf.Toolbar.ExtractImagesTip}"
+                                AutomationProperties.AutomationId="Pdf_ExtractImages">
+                            <icons:IconGlyph Icon="fluent:image_multiple"/>
+                        </Button>
+                        <Button Classes="pdfTool" Command="{Binding PrintCommand}"
+                                ToolTip.Tip="{loc:Str Pdf.Toolbar.PrintTip}" AutomationProperties.Name="{loc:Str Pdf.Toolbar.PrintTip}"
+                                AutomationProperties.AutomationId="Pdf_Print">
+                            <icons:IconGlyph Icon="fluent:print"/>
+                        </Button>
+                        <Button Classes="pdfTool" Click="OpenExternal_Click"
+                                ToolTip.Tip="{loc:Str Pdf.Toolbar.OpenExternalTip}" AutomationProperties.Name="{loc:Str Pdf.Toolbar.OpenExternalTip}"
+                                AutomationProperties.AutomationId="Pdf_OpenExternal">
+                            <icons:IconGlyph Icon="fluent:open"/>
+                        </Button>
+                    </StackPanel>
+                    </WrapPanel>
+            </Border>
+
+            <!-- Scanned pages: that their text can't be searched or copied, and converting the document; then, while a conversion asked
+                 for waits on its download, that download. The conversion itself is the workspace's, in the AI bar's pill. -->
+            <StackPanel Grid.Row="1">
+                <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
+                        Padding="12,6" IsVisible="{Binding ShowsScansNotice}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Classes="row" Margin="8,0,0,0" Command="{Binding DismissScansNoticeCommand}"
+                                ToolTip.Tip="{loc:Str Pdf.Scans.DismissTip}" AutomationProperties.Name="{loc:Str Pdf.Scans.DismissTip}"
+                                AutomationProperties.AutomationId="Pdf_ScansNoticeDismiss">
+                            <icons:IconGlyph Icon="fluent:dismiss" FontSize="11"/>
+                        </Button>
+                        <Button DockPanel.Dock="Right" Classes="row" Margin="12,0,0,0" Command="{Binding OpenConvertCommand}"
+                                Content="{loc:Str Pdf.Scans.Convert}" ToolTip.Tip="{loc:Str Pdf.Scans.ConvertTip}"
+                                AutomationProperties.AutomationId="Pdf_ConvertScans"/>
+                        <TextBlock Text="{Binding ScansSummary}" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </Border>
+                <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
+                        Padding="12,6" IsVisible="{Binding ShowsConversionOffer}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Classes="row" Margin="8,0,0,0" Command="{Binding DismissConversionOfferCommand}"
+                                ToolTip.Tip="{loc:Str Pdf.Convert.DismissTip}" AutomationProperties.Name="{loc:Str Pdf.Convert.DismissTip}"
+                                AutomationProperties.AutomationId="Pdf_ConversionOfferDismiss">
+                            <icons:IconGlyph Icon="fluent:dismiss" FontSize="11"/>
+                        </Button>
+                        <Button DockPanel.Dock="Right" Classes="row" Margin="12,0,0,0" Command="{Binding DownloadForConversionCommand}"
+                                Content="{loc:Str Pdf.Convert.Download}"
+                                IsVisible="{Binding CanDownloadForConversion}"
+                                AutomationProperties.AutomationId="Pdf_ConversionDownload"/>
+                        <TextBlock Text="{Binding ConversionNotice}" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                   AutomationProperties.Name="{Binding ConversionNotice}"
+                                   AutomationProperties.AutomationId="Pdf_ConversionNotice"/>
+                    </DockPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- The pages: the document's text of the pdf language, drawn by the text surface as any document is, each page laid as it
+                 comes into view. Read only: the pages are edited from the Pages tab and the assistant, each an edit of the same text.
+                 A right-click opens the surface's ribbon, where the page adds Edit image over an image it can open in the image editor. -->
+            <md:NexaTextSurface Grid.Row="2" x:Name="Pages"
+                                AutomationProperties.AutomationId="Pdf_Pages"
+                                WrittenIn="pdf"
+                                IsReadOnly="True"
+                                Document="{Binding Text}"
+                                PdfResources="{Binding PdfResources}"
+                                CentresContent="True"
+                                MagnifiesByWheel="True"
+                                VerticalScrollBarVisibility="Auto"
+                                Background="{DynamicResource BgBrush}"/>
+
+            <!-- The image a page's ribbon offers to edit, framed while the ribbon is open. -->
+            <views:PdfAreaMarker Grid.Row="2" x:Name="AreaMarker"/>
+
+            <Border Grid.Row="2" ZIndex="20"
+                    Background="{DynamicResource BgBrush}"
+                    IsVisible="{Binding IsUnreadable}">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420">
+                    <icons:IconGlyph Icon="📕" FontSize="40" HorizontalAlignment="Center" Opacity="0.6" Margin="0,0,0,12"/>
+                    <TextBox Classes="selectable" Text="{loc:Str Pdf.Fallback.Title}" Foreground="{DynamicResource TextBrush}"
+                             FontSize="16" FontWeight="SemiBold" TextAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBox Classes="selectable" Text="{Binding FailureMessage, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}"
+                             TextAlignment="Center" Margin="0,0,0,18"/>
+                    <Button Classes="primaryAction" HorizontalAlignment="Center" Click="OpenExternal_Click"
+                            Content="{loc:Str Pdf.Fallback.OpenExternal}"
+                            AutomationProperties.AutomationId="Pdf_FallbackOpenExternal"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

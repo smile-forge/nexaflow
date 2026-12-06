@@ -244,4 +244,65 @@ internal static class PdfImageReader
         => (b.Length >= 12 && b[0] == 0x00 && b[1] == 0x00 && b[2] == 0x00 && b[3] == 0x0C
             && b[4] == 0x6A && b[5] == 0x50 && b[6] == 0x20 && b[7] == 0x20)
            || (b.Length >= 4 && b[0] == 0xFF && b[1] == 0x4F && b[2] == 0xFF && b[3] == 0x51);
+
+    /// <summary>
+    /// Page <paramref name="pageNumber"/>'s images, each with how much of the page it covers, 0..1 (<see cref="PageCoverage"/>) — a page that is
+    /// one picture and no words counting as wholly covered, however its picture is placed.
+    /// </summary>
+    public static List<(PdfImageData Data, double Coverage)> ReadPageWithCoverage(PdfDocument document, int pageNumber, CancellationToken ct)
+    {
+        var images = ReadPage(document, pageNumber, ct);
+        if (images.Count == 0) return [];
+
+        double pageArea;
+        try
+        {
+            var page = document.GetPage(pageNumber);
+            pageArea = page.Width * page.Height;
+        }
+        catch { pageArea = 0; }
+
+        // Coverage needs the live IPdfImage geometry, which ReadPage doesn't carry. Re-walk the page's images
+        // in the same order to line them up — the page is already parsed and cached, so this is cheap.
+        var geometry = new List<double>();
+        try
+        {
+            foreach (var image in document.GetPage(pageNumber).GetImages())
+                geometry.Add(PageCoverage(image, pageArea));
+        }
+        catch { }
+
+        var result = new List<(PdfImageData, double)>();
+        foreach (var data in images)
+        {
+            var coverage = data.IndexOnPage - 1 < geometry.Count ? geometry[data.IndexOnPage - 1] : 0;
+
+            // A page that yields exactly one image and no words at all is a scan even when its geometry is
+            // unreadable — the fallback exists because a degenerate bounding box must not send a scanned
+            // document down the "photograph the renderer" path, which needs a live browser.
+            if (coverage == 0 && images.Count == 1 && PageHasNoWords(document, pageNumber))
+                coverage = 1.0;
+
+            result.Add((data, coverage));
+        }
+        return result;
+    }
+
+    private static bool PageHasNoWords(PdfDocument document, int pageNumber)
+    {
+        try
+        {
+            foreach (var _ in document.GetPage(pageNumber).GetWords()) return false;
+            return true;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>The media type of an image the document holds, by the extension it is written out with.</summary>
+    public static string MimeFor(string extension) => extension switch
+    {
+        ".jpg" => "image/jpeg",
+        ".jp2" => "image/jp2",
+        _      => "image/png",
+    };
 }
