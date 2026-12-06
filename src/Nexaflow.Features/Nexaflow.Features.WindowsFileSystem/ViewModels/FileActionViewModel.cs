@@ -6,7 +6,7 @@ using Nexaflow.IO.Common.Locations;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using System.Windows.Input;
+
 using Nexaflow.Icons;
 
 namespace Nexaflow.Features.WindowsFileSystem.ViewModels;
@@ -75,11 +75,8 @@ public partial class FileActionViewModel : ObservableObject
     {
         if (_paths.Count == 0) return;
 
-        bool force = ShiftHeld
-            || Keyboard.IsKeyDown(Key.LeftShift)
-            || Keyboard.IsKeyDown(Key.RightShift);
-
-        PerformAction(force);
+        // Shift forces the action (Delete past the recycle bin); the view keeps ShiftHeld true while it is down.
+        PerformAction(ShiftHeld);
     }
 
     private const int FlashDurationMs = 700;

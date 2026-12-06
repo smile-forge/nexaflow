@@ -20,7 +20,10 @@ public class FileBrowserDropJourneyTests : UiJourneyTestBase
     protected override IReadOnlyDictionary<string, string> LaunchTabParams
         => new Dictionary<string, string> { ["mode"] = "path", ["path"] = _into, ["label"] = "Drops" };
 
-    protected override void SeedConfig(string configDir) => _into = TestTemp.CreateSubdirectory("drops-into-").FullName;
+    protected override void SeedConfig(string configDir) {
+        _into = TestTemp.CreateSubdirectory("drops-into-").FullName;
+        Directory.CreateDirectory(Path.Combine(_into, "inner"));
+    }
 
     [TestMethod]
     [SecondLaunch(SecondLaunchReason.OverTwoMinutes, "The file-system journey takes about 110 s on its own, so the drops would carry it past two minutes; this one also starts in a folder of its own.")]
@@ -60,6 +63,22 @@ public class FileBrowserDropJourneyTests : UiJourneyTestBase
         Check($"the source not being told to delete it (said {answer})", () => !answer.HasFlag(DragDropEffects.Move));
         moveHere?.Click();
         Check("Move here moves it", () => WaitForFs(() => File.Exists(Path.Combine(_into, "chosen.txt")) && !File.Exists(chosen), 8));
+        Check("and the question is put away once answered", () => NoMenuOpen());
+
+        // The same question, asked of a row dragged with the right button onto a folder in the browser's own list.
+        var inner = Path.Combine(_into, "inner");
+        var row = WaitFor(() => list.FindFirstDescendant(cf => cf.ByName("chosen.txt")), 5);
+        var folder = WaitFor(() => list.FindFirstDescendant(cf => cf.ByName("inner")), 5);
+        Check("A file and a folder are rows to drag between", () => row is not null && folder is not null);
+        if (row is not null && folder is not null)
+        {
+            OutsideDrag.Press(CentreOf(row), CentreOf(folder), MouseButton.Right);
+            var moveInto = MenuItemNamed("Move here");
+            Check("A row right-dragged onto a folder asks too", () => moveInto is not null);
+            moveInto?.Click();
+            Check("Move here moves it into the folder", () => WaitForFs(() => File.Exists(Path.Combine(inner, "chosen.txt")), 8));
+            Check("and no menu is left behind", () => NoMenuOpen());
+        }
 
         AssertJourney();
     }

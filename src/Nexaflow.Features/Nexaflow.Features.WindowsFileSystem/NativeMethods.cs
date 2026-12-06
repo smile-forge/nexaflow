@@ -2,8 +2,7 @@
 using System.Collections.Specialized;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Windows;
-using System.Windows.Interop;
+
 
 namespace Nexaflow.Features.WindowsFileSystem
 {
@@ -94,6 +93,14 @@ namespace Nexaflow.Features.WindowsFileSystem
             catch { return string.Empty; }
             finally { if (ptr != IntPtr.Zero) Marshal.FreeCoTaskMem(ptr); }
         }
+
+        // ── System metrics ───────────────────────────────────────────────────
+
+        [DllImport("user32.dll")]
+        private static extern int GetSystemMetrics(int index);
+
+        /// <summary>One of Windows' system metrics (<c>SM_*</c>) — the drag box, say; 0 when it has none.</summary>
+        public static int GetSystemMetric(int index) => GetSystemMetrics(index);
 
         // ── Shell execute (properties dialog) ────────────────────────────────
 

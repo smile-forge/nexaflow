@@ -1,234 +1,164 @@
-using System;
-using System.Collections;
-using System.Collections.Generic;
-using System.Linq;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Input;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Nexaflow.Features.WindowsFileSystem.Model;
 
 namespace Nexaflow.Features.WindowsFileSystem.Controls;
 
 /// <summary>
-/// Attached behaviour for a <see cref="TextBox"/> that pops up a filter-as-you-type
-/// suggestion list when the user types <c>#</c> (file tokens) or <c>%</c>
-/// (environment variable names). Tab/Enter completes the selection, Esc cancels,
-/// Up/Down navigates.
+/// A launch field that offers to complete what is being typed: <c>#</c> opens the file tokens, <c>%</c> the environment
+/// variables, narrowing as more is typed. Up and Down move through them, Tab or Enter takes one, Escape puts them away.
+/// Switch it on with <c>controls:TokenAutocomplete.IsEnabled="True"</c>; what matches is <see cref="TokenCompletions"/>'.
 /// </summary>
 public static class TokenAutocomplete
 {
-    private static readonly IReadOnlyList<string> FileTokens =
-        ["file", "filenoext", "filepath", "pathonly"];
+    public static readonly AttachedProperty<bool> IsEnabledProperty =
+        AvaloniaProperty.RegisterAttached<TextBox, bool>("IsEnabled", typeof(TokenAutocomplete));
 
-    // Cached env-var list (process-scope is fine).
-    private static readonly Lazy<IReadOnlyList<string>> EnvVars = new(() =>
+    public static bool GetIsEnabled(TextBox box) => box.GetValue(IsEnabledProperty);
+    public static void SetIsEnabled(TextBox box, bool value) => box.SetValue(IsEnabledProperty, value);
+
+    private static readonly AttachedProperty<Completion?> CompletionProperty =
+        AvaloniaProperty.RegisterAttached<TextBox, Completion?>("Completion", typeof(TokenAutocomplete));
+
+    static TokenAutocomplete()
     {
-        var dict = Environment.GetEnvironmentVariables();
-        var names = new List<string>(dict.Count);
-        foreach (DictionaryEntry de in dict)
-            if (de.Key is string s) names.Add(s);
-        names.Sort(StringComparer.OrdinalIgnoreCase);
-        return names;
-    });
-
-    // ── Attached property ────────────────────────────────────────────────────
-
-    public static readonly DependencyProperty IsEnabledProperty =
-        DependencyProperty.RegisterAttached("IsEnabled", typeof(bool),
-            typeof(TokenAutocomplete),
-            new PropertyMetadata(false, OnIsEnabledChanged));
-
-    public static bool GetIsEnabled(DependencyObject d) => (bool)d.GetValue(IsEnabledProperty);
-    public static void SetIsEnabled(DependencyObject d, bool v) => d.SetValue(IsEnabledProperty, v);
-
-    private static void OnIsEnabledChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
-    {
-        if (d is not TextBox tb) return;
-        if ((bool)e.NewValue) Attach(tb);
-        else                  Detach(tb);
-    }
-
-    // ── State per textbox ────────────────────────────────────────────────────
-
-    private sealed class State
-    {
-        public Popup    Popup    = new();
-        public ListBox  List     = new();
-        public char     Trigger;     // '#' or '%'
-        public int      Anchor;      // caret position immediately after trigger
-        public bool     Open;
-    }
-
-    private static readonly Dictionary<TextBox, State> _states = new();
-
-    // ── Wiring ───────────────────────────────────────────────────────────────
-
-    private static void Attach(TextBox tb)
-    {
-        if (_states.ContainsKey(tb)) return;
-
-        var st = new State();
-        st.List.MinWidth = 180;
-        st.List.MaxHeight = 220;
-        st.List.Background = SystemColors.ControlBrush;
-        st.List.BorderThickness = new Thickness(1);
-        st.List.BorderBrush = SystemColors.ActiveBorderBrush;
-
-        st.Popup.PlacementTarget = tb;
-        st.Popup.Placement       = PlacementMode.Bottom;
-        st.Popup.StaysOpen       = false;
-        st.Popup.AllowsTransparency = true;
-        st.Popup.Child = st.List;
-
-        _states[tb] = st;
-
-        tb.TextChanged    += OnTextChanged;
-        tb.PreviewKeyDown += OnPreviewKeyDown;
-        tb.LostFocus      += (_, _) => Close(tb);
-        st.List.PreviewMouseLeftButtonUp += (_, _) => Commit(tb);
-    }
-
-    private static void Detach(TextBox tb)
-    {
-        if (!_states.TryGetValue(tb, out var st)) return;
-        tb.TextChanged    -= OnTextChanged;
-        tb.PreviewKeyDown -= OnPreviewKeyDown;
-        st.Popup.IsOpen = false;
-        _states.Remove(tb);
-    }
-
-    // ── Event handlers ───────────────────────────────────────────────────────
-
-    private static void OnTextChanged(object sender, TextChangedEventArgs e)
-    {
-        if (sender is not TextBox tb) return;
-        if (!_states.TryGetValue(tb, out var st)) return;
-
-        int caret = tb.CaretIndex;
-        string text = tb.Text;
-
-        // Detect a fresh trigger: the char immediately before the caret is # or %
-        // and we are not already tracking from a different anchor.
-        if (!st.Open && caret > 0)
+        IsEnabledProperty.Changed.AddClassHandler<TextBox>((box, e) =>
         {
-            char c = text[caret - 1];
-            if (c == '#' || c == '%')
+            box.GetValue(CompletionProperty)?.Detach();
+            box.SetValue(CompletionProperty, e.NewValue is true ? new Completion(box) : null);
+        });
+    }
+
+    /// <summary>One field's offer: what started it, where, and the list it shows.</summary>
+    private sealed class Completion
+    {
+        private readonly TextBox _box;
+        private readonly ListBox _list = new() { MinWidth = 180, MaxHeight = 220, Classes = { "plain" } };
+        private readonly Flyout _flyout;
+        private char _trigger;
+        private int _anchor;   // the caret just after the trigger
+        private bool _open;
+
+        public Completion(TextBox box)
+        {
+            _box = box;
+            _flyout = new Flyout
             {
-                Open(tb, st, c, caret);
-                return;
-            }
+                Content   = _list,
+                Placement = PlacementMode.BottomEdgeAlignedLeft,
+                ShowMode  = FlyoutShowMode.Transient,
+            };
+            _flyout.Closed += (_, _) => _open = false;
+            _list.Tapped += (_, _) => Commit();
+
+            _box.TextChanged += OnTextChanged;
+            _box.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+            _box.LostFocus += OnLostFocus;
         }
 
-        if (st.Open)
+        public void Detach()
         {
-            // If caret moved before the anchor (e.g. user pressed Home), close.
-            if (caret < st.Anchor) { Close(tb); return; }
+            Close();
+            _box.TextChanged -= OnTextChanged;
+            _box.RemoveHandler(InputElement.KeyDownEvent, OnKeyDown);
+            _box.LostFocus -= OnLostFocus;
+        }
 
-            // Re-filter based on the prefix from anchor → caret.
-            var prefix = text.Substring(st.Anchor, caret - st.Anchor);
+        private void OnLostFocus(object? sender, RoutedEventArgs e)
+        {
+            // The list taking the pointer is not the field being left.
+            if (!_list.IsPointerOver) Close();
+        }
 
-            // A non-alphanumeric/non-bracket character closes the popup.
-            if (prefix.Length > 0 && !IsTokenChar(prefix[^1], st.Trigger))
+        private void OnTextChanged(object? sender, TextChangedEventArgs e)
+        {
+            var text  = _box.Text ?? string.Empty;
+            var caret = Math.Min(_box.CaretIndex, text.Length);
+
+            // A fresh trigger: the character just before the caret starts a completion.
+            if (!_open && caret > 0 && TokenCompletions.IsTrigger(text[caret - 1]))
             {
-                Close(tb);
+                Open(text[caret - 1], caret);
                 return;
             }
 
-            UpdateFilter(st, prefix);
-            if (st.List.Items.Count == 0) Close(tb);
+            if (!_open) return;
+
+            // The caret went back past where the completion started (Home, say), or a character ended it.
+            if (caret < _anchor) { Close(); return; }
+            var prefix = text[_anchor..caret];
+            if (prefix.Length > 0 && !TokenCompletions.Continues(prefix[^1], _trigger)) { Close(); return; }
+
+            Offer(prefix);
         }
-    }
 
-    private static void OnPreviewKeyDown(object sender, KeyEventArgs e)
-    {
-        if (sender is not TextBox tb) return;
-        if (!_states.TryGetValue(tb, out var st) || !st.Open) return;
-
-        switch (e.Key)
+        private void OnKeyDown(object? sender, KeyEventArgs e)
         {
-            case Key.Down:
-                if (st.List.Items.Count > 0)
-                    st.List.SelectedIndex = Math.Min(st.List.SelectedIndex + 1, st.List.Items.Count - 1);
-                e.Handled = true;
-                break;
-            case Key.Up:
-                if (st.List.Items.Count > 0)
-                    st.List.SelectedIndex = Math.Max(st.List.SelectedIndex - 1, 0);
-                e.Handled = true;
-                break;
-            case Key.Tab:
-            case Key.Enter:
-                Commit(tb);
-                e.Handled = true;
-                break;
-            case Key.Escape:
-                Close(tb);
-                e.Handled = true;
-                break;
+            if (!_open) return;
+
+            switch (e.Key)
+            {
+                case Key.Down:
+                    if (_list.ItemCount > 0) _list.SelectedIndex = Math.Min(_list.SelectedIndex + 1, _list.ItemCount - 1);
+                    e.Handled = true;
+                    break;
+                case Key.Up:
+                    if (_list.ItemCount > 0) _list.SelectedIndex = Math.Max(_list.SelectedIndex - 1, 0);
+                    e.Handled = true;
+                    break;
+                case Key.Tab:
+                case Key.Enter:
+                    Commit();
+                    e.Handled = true;
+                    break;
+                case Key.Escape:
+                    Close();
+                    e.Handled = true;
+                    break;
+            }
         }
-    }
 
-    // ── Popup lifecycle ──────────────────────────────────────────────────────
+        private void Open(char trigger, int anchor)
+        {
+            _trigger = trigger;
+            _anchor  = anchor;
+            if (!Offer(string.Empty)) return;
+            _open = true;
+            _flyout.ShowAt(_box);
+        }
 
-    private static void Open(TextBox tb, State st, char trigger, int anchor)
-    {
-        st.Trigger = trigger;
-        st.Anchor  = anchor;
-        st.Open    = true;
-        UpdateFilter(st, string.Empty);
-        if (st.List.Items.Count == 0) { st.Open = false; return; }
+        /// <summary>Shows what <paramref name="prefix"/> may complete to; false, and put away, when nothing does.</summary>
+        private bool Offer(string prefix)
+        {
+            var matches = TokenCompletions.Matching(_trigger, prefix);
+            _list.ItemsSource = matches;
+            if (matches.Count == 0) { Close(); return false; }
+            _list.SelectedIndex = 0;
+            return true;
+        }
 
-        // Anchor the popup horizontally near the caret.
-        var rect = tb.GetRectFromCharacterIndex(anchor);
-        st.Popup.HorizontalOffset = rect.Left;
-        st.Popup.IsOpen = true;
-    }
+        private void Close()
+        {
+            if (_open) _flyout.Hide();
+            _open = false;
+        }
 
-    private static void Close(TextBox tb)
-    {
-        if (!_states.TryGetValue(tb, out var st)) return;
-        st.Open = false;
-        st.Popup.IsOpen = false;
-    }
+        /// <summary>Puts the chosen completion in place of what was typed after the trigger.</summary>
+        private void Commit()
+        {
+            if (!_open || _list.SelectedItem is not string chosen) { Close(); return; }
 
-    private static void UpdateFilter(State st, string prefix)
-    {
-        IEnumerable<string> source = st.Trigger == '#' ? FileTokens : EnvVars.Value;
-        var matched = string.IsNullOrEmpty(prefix)
-            ? source
-            : source.Where(s => s.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+            var text  = _box.Text ?? string.Empty;
+            var caret = Math.Min(_box.CaretIndex, text.Length);
+            if (caret < _anchor) { Close(); return; }
 
-        st.List.ItemsSource = matched.ToList();
-        if (st.List.Items.Count > 0) st.List.SelectedIndex = 0;
-    }
-
-    private static void Commit(TextBox tb)
-    {
-        if (!_states.TryGetValue(tb, out var st) || !st.Open) return;
-        if (st.List.SelectedItem is not string chosen) { Close(tb); return; }
-
-        // Replace [anchor … caret) with the chosen completion.
-        int caret  = tb.CaretIndex;
-        int from   = st.Anchor;
-        int length = caret - from;
-        if (length < 0) { Close(tb); return; }
-
-        // Decide what trailing chars to append: # tokens optionally take [N] — keep cursor between brackets.
-        string insertion = chosen;
-        int    caretOffset = insertion.Length;
-
-        tb.Text = tb.Text.Remove(from, length).Insert(from, insertion);
-        tb.CaretIndex = from + caretOffset;
-        Close(tb);
-        tb.Focus();
-    }
-
-    private static bool IsTokenChar(char c, char trigger)
-    {
-        if (char.IsLetterOrDigit(c)) return true;
-        if (trigger == '#' && (c == '[' || c == ']')) return true;
-        if (trigger == '%' && (c == '_' || c == '(' || c == ')')) return true;
-        return false;
+            Close();
+            _box.Text = text.Remove(_anchor, caret - _anchor).Insert(_anchor, chosen);
+            _box.CaretIndex = _anchor + chosen.Length;
+            _box.Focus();
+        }
     }
 }

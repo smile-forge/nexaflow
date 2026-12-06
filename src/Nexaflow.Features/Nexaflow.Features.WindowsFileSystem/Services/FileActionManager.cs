@@ -6,6 +6,7 @@ using Nexaflow.IO.Common;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 
 namespace Nexaflow.Features.WindowsFileSystem.Services;
 
@@ -18,6 +19,10 @@ namespace Nexaflow.Features.WindowsFileSystem.Services;
 public sealed class FileActionManager
 {
     private readonly FileSystemFeatureRegistry _registry;
+
+    /// <summary>Each folder action carried as a file action, made once: the strip knows an action it already shows by the
+    /// action itself, and a folder action offered again is the same adapter. Filled from whichever thread filters.</summary>
+    private readonly ConditionalWeakTable<IFolderAction, FolderActionAdapter> _adapters = new();
 
     public FileActionManager(FileSystemFeatureRegistry registry) => _registry = registry;
 
@@ -183,7 +188,7 @@ list.AddRange(TemplatedCreateRegistry.Instance.BuildCreateActions(_registry.Vfs)
                     continue;
             }
 
-            filtered.Add(new FolderActionAdapter(action));
+            filtered.Add(_adapters.GetValue(action, static inner => new FolderActionAdapter(inner)));
         }
         return filtered;
     }

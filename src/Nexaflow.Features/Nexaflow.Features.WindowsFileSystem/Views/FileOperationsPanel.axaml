@@ -1,0 +1,154 @@
+<!--
+    The operations panel that grows above the folder tree while a copy, move or delete runs: a summary with Stop all, then
+    a row per operation — its state glyph (pulsing while it works), progress, what it is on, and what went wrong.
+    Shown and hidden by the host; it slides in as it arrives, on properties that take no part in layout.
+    DataContext = a FileOperationsPanelViewModel.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.WindowsFileSystem.ViewModels"
+             xmlns:ops="using:Nexaflow.Features.WindowsFileSystem.Operations"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             x:Class="Nexaflow.Features.WindowsFileSystem.Views.FileOperationsPanel"
+             x:DataType="vm:FileOperationsPanelViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Button.opRow">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+        </Style>
+        <Style Selector="Button.opRow.retry">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <!-- The arrival, each time the panel is shown: fades in and drops into place. -->
+        <Style Selector="Border#Card.shown">
+            <Style.Animations>
+                <Animation Duration="0:0:0.18" Easing="CubicEaseOut" FillMode="Forward">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="Opacity" Value="0"/>
+                        <Setter Property="TranslateTransform.Y" Value="-10"/>
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="Opacity" Value="1"/>
+                        <Setter Property="TranslateTransform.Y" Value="0"/>
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+
+        <!-- An operation's state glyph: accent and pulsing while it works, then the colour of how it ended. -->
+        <Style Selector="TextBlock.state">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.state.active">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+            <Style.Animations>
+                <Animation Duration="0:0:1.2" IterationCount="Infinite" PlaybackDirection="Alternate">
+                    <KeyFrame Cue="0%"><Setter Property="Opacity" Value="1"/></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="Opacity" Value="0.45"/></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+        <Style Selector="TextBlock.state.completed">
+            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.state.failed">
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.state.paused">
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Border Name="Card" Background="{DynamicResource SurfaceBrush}" Classes.shown="{Binding IsVisible}">
+        <Border.RenderTransform>
+            <TranslateTransform/>
+        </Border.RenderTransform>
+        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+            <StackPanel>
+                <Grid ColumnDefinitions="Auto,*,Auto" Margin="8,6,6,4">
+                    <Button Classes="opRow" Padding="0,0,6,0" Command="{Binding ToggleCollapsedCommand}"
+                            AutomationProperties.AutomationId="FileOps_Toggle">
+                        <Panel>
+                            <TextBlock Text="▾" FontSize="10" IsVisible="{Binding !IsCollapsed}"/>
+                            <TextBlock Text="▸" FontSize="10" IsVisible="{Binding IsCollapsed}"/>
+                        </Panel>
+                    </Button>
+                    <TextBlock Grid.Column="1" Text="{Binding Summary}" VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextBrush}"/>
+                    <Button Grid.Column="2" Classes="opRow" Content="{loc:Str WindowsFileSystem.Operations.StopAll}"
+                            Command="{Binding CancelAllCommand}" AutomationProperties.AutomationId="FileOps_CancelAll"/>
+                </Grid>
+
+                <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto" IsVisible="{Binding !IsCollapsed}">
+                    <ItemsControl Name="Rows" ItemsSource="{Binding Operations}" Margin="8,0,8,6">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="ops:FileOperation">
+                                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,8">
+                                    <TextBlock Classes="state" Text="{Binding StatusGlyph}" Margin="0,0,6,0" FontSize="12" VerticalAlignment="Top"
+                                               Classes.active="{Binding IsActive}" Classes.completed="{Binding State, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Completed}"
+                                               Classes.failed="{Binding State, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Failed}"
+                                               Classes.paused="{Binding IsPaused}"/>
+
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="{Binding Title}" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource TextBrush}"/>
+                                        <ProgressBar Margin="0,4,0,3" Minimum="0" Maximum="100" MinHeight="4" Height="4"
+                                                     Value="{Binding Percent, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate}"
+                                                     AutomationProperties.AutomationId="FileOps_Progress"/>
+                                        <TextBlock Text="{Binding Detail}" FontSize="10" TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                        <TextBlock Text="{Binding CurrentItem}" FontSize="10" Opacity="0.75" TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding CurrentItem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+
+                                        <!-- Out of space: nothing has been deleted, and the run waits to be told whether to carry on. -->
+                                        <StackPanel IsVisible="{Binding IsPaused}" Margin="0,4,0,0">
+                                            <TextBlock Text="{Binding PauseDetail}" FontSize="10" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}"/>
+                                            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                                <Button Classes="opRow retry" Content="{loc:Str WindowsFileSystem.Operations.TryAgain}"
+                                                        Command="{Binding #Rows.((vm:FileOperationsPanelViewModel)DataContext).RetryCommand}"
+                                                        CommandParameter="{Binding}" AutomationProperties.AutomationId="FileOps_Retry"/>
+                                                <Button Classes="opRow" Content="{loc:Str WindowsFileSystem.Operations.Stop}"
+                                                        Command="{Binding #Rows.((vm:FileOperationsPanelViewModel)DataContext).CancelCommand}"
+                                                        CommandParameter="{Binding}" AutomationProperties.AutomationId="FileOps_StopPaused"/>
+                                            </StackPanel>
+                                        </StackPanel>
+
+                                        <ItemsControl ItemsSource="{Binding Problems}" Margin="0,4,0,0" IsVisible="{Binding HasProblems}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="x:String">
+                                                    <TextBlock Text="{Binding}" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,2"
+                                                               Foreground="{DynamicResource DangerBrush}"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+
+                                    <Button Grid.Column="2" Classes="opRow" Content="✕" VerticalAlignment="Top" IsVisible="{Binding CanCancel}"
+                                            Command="{Binding #Rows.((vm:FileOperationsPanelViewModel)DataContext).CancelCommand}"
+                                            CommandParameter="{Binding}" ToolTip.Tip="{loc:Str WindowsFileSystem.Operations.StopThis}"
+                                            AutomationProperties.AutomationId="FileOps_CancelRow"/>
+                                    <Button Grid.Column="2" Classes="opRow" Content="✕" VerticalAlignment="Top" IsVisible="{Binding HasProblems}"
+                                            Command="{Binding #Rows.((vm:FileOperationsPanelViewModel)DataContext).DismissCommand}"
+                                            CommandParameter="{Binding}" ToolTip.Tip="{loc:Str WindowsFileSystem.Operations.Dismiss}"
+                                            AutomationProperties.AutomationId="FileOps_DismissRow"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </StackPanel>
+        </Border>
+    </Border>
+</UserControl>

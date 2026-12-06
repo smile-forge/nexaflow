@@ -1,66 +1,46 @@
-using System.Windows;
-using System.Windows.Documents;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 
 namespace Nexaflow.Features.WindowsFileSystem.Behaviors;
 
 /// <summary>
-/// Washes the row a drag is currently over, so a drop says where it will land by pointing at it
-/// rather than by spelling the path out.
+/// Washes the row a drag is over, so a drop says where it will land by pointing at it rather than by spelling the path
+/// out.
 /// <para>
-/// One highlight exists at a time — moving it is what the caller does on every <c>DragOver</c>, and
-/// <see cref="Clear"/> takes it down when the drag leaves or lands. Drawn as an adorner so no host
-/// has to leave room for it and no shared row style has to learn about dragging.
+/// One wash exists at a time — moving it is what the caller does on every hover, and <see cref="Clear"/> takes it down
+/// when the drag leaves or lands. Drawn on the adorner layer, so no host has to leave room for it and no shared row style
+/// has to learn about dragging.
 /// </para>
 /// </summary>
 public sealed class DropTargetHighlight
 {
-    private Adorner?      _adorner;
-    private AdornerLayer? _layer;
+    private Control? _row;
+    private Border? _wash;
 
-    /// <summary>Moves the wash onto <paramref name="element"/>, or clears it when that is null.</summary>
-    public void Show(UIElement? element)
+    /// <summary>Moves the wash onto <paramref name="row"/>, or clears it when that is null.</summary>
+    public void Show(Control? row)
     {
-        if (element is null) { Clear(); return; }
-        if (_adorner?.AdornedElement == element) return;
+        if (row is null) { Clear(); return; }
+        if (ReferenceEquals(row, _row)) return;
 
         Clear();
+        if (AdornerLayer.GetAdornerLayer(row) is not { } layer) return;
 
-        _layer = AdornerLayer.GetAdornerLayer(element);
-        if (_layer is null) return;
-
-        _adorner = new WashAdorner(element);
-        _layer.Add(_adorner);
+        // The pair the app already uses to say "this is what is acted on": the text-selection wash, the selected row's edge.
+        _wash = new Border { CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), IsHitTestVisible = false };
+        _wash.Bind(Border.BackgroundProperty, row.GetResourceObservable("AccentSubtleBrush"));
+        _wash.Bind(Border.BorderBrushProperty, row.GetResourceObservable("AccentBrush"));
+        AdornerLayer.SetAdornedElement(_wash, row);
+        layer.Children.Add(_wash);
+        _row = row;
     }
 
     public void Clear()
     {
-        if (_adorner is not null) _layer?.Remove(_adorner);
-        _adorner = null;
-        _layer   = null;
-    }
-
-    private sealed class WashAdorner : Adorner
-    {
-        public WashAdorner(UIElement adorned) : base(adorned) => IsHitTestVisible = false;
-
-        protected override void OnRender(DrawingContext dc)
-        {
-            var app = Application.Current;
-
-            // The same pair the app already uses to say "this is the thing being acted on" — the
-            // subtle accent is the text-selection wash, and the accent edge is the selected row's.
-            var fill = app?.TryFindResource("AccentSubtleBrush") as Brush ?? SystemColors.HighlightBrush;
-            var edge = app?.TryFindResource("AccentBrush")       as Brush ?? SystemColors.HighlightBrush;
-
-            var pen = new Pen(edge, 1);
-            pen.Freeze();
-
-            var bounds = new Rect(AdornedElement.RenderSize);
-            var crisp  = Rect.Inflate(bounds, -0.5, -0.5);
-            if (crisp.IsEmpty || crisp.Width <= 0 || crisp.Height <= 0) return;
-
-            dc.DrawRoundedRectangle(fill, pen, crisp, 4, 4);
-        }
+        if (_wash is not null && _row is not null && AdornerLayer.GetAdornerLayer(_row) is { } layer)
+            layer.Children.Remove(_wash);
+        _wash = null;
+        _row  = null;
     }
 }

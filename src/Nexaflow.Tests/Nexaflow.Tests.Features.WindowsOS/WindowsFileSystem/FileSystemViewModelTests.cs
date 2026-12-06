@@ -184,7 +184,7 @@ public class FileSystemViewModelTests
     public async Task GetContext_WithViewletSurface_AppendsItsLine()
     {
         var vm = await AtPathAsync(_scratch);
-        vm.SetActiveViewletSurfaces([new StubViewletSurface("STUB-VIEWLET-LINE")]);
+        vm.Model.Assistance.SetActiveViewletSurfaces([new StubViewletSurface("STUB-VIEWLET-LINE")]);
 
         StringAssert.Contains(vm.GetContext(), "STUB-VIEWLET-LINE");
     }
@@ -195,7 +195,7 @@ public class FileSystemViewModelTests
         var vm   = await AtPathAsync(_scratch);
         var bare = vm.GetContext();
 
-        vm.SetActiveViewletSurfaces([new StubViewletSurface(null), new StubViewletSurface("   ")]);
+        vm.Model.Assistance.SetActiveViewletSurfaces([new StubViewletSurface(null), new StubViewletSurface("   ")]);
 
         Assert.AreEqual(bare, vm.GetContext());
     }
@@ -204,7 +204,7 @@ public class FileSystemViewModelTests
     public void GetContext_ThisPcMode_IgnoresSurfaces()
     {
         var vm = ThisPc();
-        vm.SetActiveViewletSurfaces([new StubViewletSurface("STUB-VIEWLET-LINE")]);
+        vm.Model.Assistance.SetActiveViewletSurfaces([new StubViewletSurface("STUB-VIEWLET-LINE")]);
 
         Assert.IsFalse(vm.GetContext().Contains("STUB-VIEWLET-LINE"));
     }
@@ -213,7 +213,7 @@ public class FileSystemViewModelTests
     public async Task GetClientTools_WithViewletSurface_IncludesSurfaceAndFileTools()
     {
         var vm = await AtPathAsync(_scratch);
-        vm.SetActiveViewletSurfaces([new StubViewletSurface(null, StubTool("stub_tool"))]);
+        vm.Model.Assistance.SetActiveViewletSurfaces([new StubViewletSurface(null, StubTool("stub_tool"))]);
 
         var names = vm.GetClientTools().Select(t => t.Name).ToList();
         CollectionAssert.Contains(names, "stub_tool");        // contributed by the viewlet

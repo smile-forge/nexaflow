@@ -267,6 +267,38 @@ public sealed class FolderNavigation
     }
 
     /// <summary>
+    /// A change to the open folder has finished — a worktree deleted, say: the folder is looked at again. Gone, the tab moves to
+    /// the nearest folder still there, or This PC when even the drive is gone, so the reader is not stranded; still there, it is
+    /// read again. A reader who browsed elsewhere meanwhile is left where they went.
+    /// </summary>
+    /// <returns>True when the folder is still there and was read again — the change may have changed what applies to it.</returns>
+    public async Task<bool> ReEvaluateAfterMutationAsync()
+    {
+        var path = _location.CurrentPath;
+
+        bool gone;
+        try
+        {
+            gone = !string.IsNullOrEmpty(path) && !await _vfs.IsDirectoryAsync(path);
+        }
+        catch (IOException)
+        {
+            gone = true;
+        }
+        if (!string.Equals(path, _location.CurrentPath, StringComparison.OrdinalIgnoreCase)) return false;
+
+        if (gone)
+        {
+            if (await NearestExistingAncestorAsync(path) is { } ancestor) await BrowseToAsync(ancestor);
+            else GoToThisPc(rebuildTree: true);
+            return false;
+        }
+
+        Refresh();
+        return true;
+    }
+
+    /// <summary>
     /// Builds the ordered breadcrumb segments for <paramref name="path"/> relative to the tree's root, then raises
     /// <see cref="NavigationChanged"/>.
     /// </summary>

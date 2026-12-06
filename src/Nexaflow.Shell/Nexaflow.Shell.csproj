@@ -60,6 +60,7 @@
          Avalonia's, and those that draw nothing. -->
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.SystemInfo\Nexaflow.Features.SystemInfo.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.WindowsRegistry\Nexaflow.Features.WindowsRegistry.csproj" />
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.WindowsFileSystem\Nexaflow.Features.WindowsFileSystem.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Conversion\Nexaflow.Features.Conversion.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Office\Nexaflow.Features.Office.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Network\Nexaflow.Features.Network.csproj" />

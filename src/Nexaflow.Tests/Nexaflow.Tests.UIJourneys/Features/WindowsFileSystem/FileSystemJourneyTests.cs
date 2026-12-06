@@ -82,7 +82,14 @@ public partial class FileSystemJourneyTests : UiJourneyTestBase
         if (WaitForId("CreateFileNameBox", 6) is null) return false;
 
         var typeBtn = WaitForId(typeName, 6);
-        if (typeBtn is null) return false;
+        if (typeBtn is null)
+        {
+            // A kind the app under test does not offer: the overlay is put away, so the flows after this one are not
+            // run behind it.
+            WaitForId("FileSystem_CreateCancel", 2)?.AsButton().Invoke();
+            WaitForGone("CreateFileNameBox", 4);
+            return false;
+        }
         typeBtn.AsButton().Invoke();
         Wait.UntilInputIsProcessed();
         return true;
@@ -175,7 +182,25 @@ public partial class FileSystemJourneyTests : UiJourneyTestBase
         Wait.UntilInputIsProcessed();
         System.Threading.Thread.Sleep(250);
 
-        return list.Patterns.Selection.Pattern.Selection.Value.Length;
+        return SelectedRows(list);
+    }
+
+    /// <summary>
+    /// How many of the list's rows are selected: the list's own Selection pattern where it has one, else each row's
+    /// SelectionItem — a grid answers for its rows one by one.
+    /// </summary>
+    private int SelectedRows(AutomationElement list)
+    {
+        if (list.Patterns.Selection.PatternOrDefault is { } selection) return selection.Selection.Value.Length;
+
+        var rows = list.FindAllChildren(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.DataItem));
+        if (rows.Any(row => row.Patterns.SelectionItem.IsSupported))
+            return rows.Count(row => row.Patterns.SelectionItem.PatternOrDefault?.IsSelected.Value == true);
+
+        // A grid whose rows say nothing of selection: the footer's "N selected", which is what the reader is told.
+        var summary = WaitForId("FileSystem_SelectionSummary", 2)?.Name ?? string.Empty;
+        var digits = new string(summary.TakeWhile(char.IsDigit).ToArray());
+        return digits.Length > 0 ? int.Parse(digits) : 0;
     }
 
     [TestMethod]
