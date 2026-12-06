@@ -35,11 +35,13 @@ public class TextFindReplaceTests
     /// <summary>A shell whose RunOnUiAsync does its work at once — a substitute alone would no-op the UI-marshalled replace path.</summary>
     private static IShellServices RunningShell() => UiRunningShell.Over(Substitute.For<IShellServices>());
 
+    /// <summary>A page over no file, its time held still unless the test moves it: no search starts by itself.</summary>
     private static TextViewModel Make(IShellServices? shell = null)
-        => new("nonexistent.txt", shell ?? Substitute.For<IShellServices>(), VirtualFileSystem.Instance) { IsMonitoring = false };
+        => new("nonexistent.txt", shell ?? Substitute.For<IShellServices>(), VirtualFileSystem.Instance, ContentFileWindow.DefaultSize, new SteppedClock()) { IsMonitoring = false };
 
-    private static TextViewModel Make(string path, IShellServices? shell = null)
-        => new(path, shell ?? Substitute.For<IShellServices>(), VirtualFileSystem.Instance) { IsMonitoring = false };
+    /// <summary>A page over <paramref name="path"/>, its time held still unless the test moves it with <paramref name="clock"/>.</summary>
+    private static TextViewModel Make(string path, IShellServices? shell = null, SteppedClock? clock = null)
+        => new(path, shell ?? Substitute.For<IShellServices>(), VirtualFileSystem.Instance, ContentFileWindow.DefaultSize, clock ?? new SteppedClock()) { IsMonitoring = false };
 
     // ── Find bar open / close ───────────────────────────────────────────────────
 
@@ -96,8 +98,6 @@ public class TextFindReplaceTests
             vm.MatchCase = true;
             await vm.SearchConventionalAsync("foo");
             Assert.AreEqual(1, vm.SearchMatchCount, "match-case narrows to the exact-case line");
-
-            await Task.Delay(300); // drain the live-search debounce the MatchCase change scheduled
         }
         finally { File.Delete(path); }
     });
@@ -109,12 +109,15 @@ public class TextFindReplaceTests
         var path = WriteTemp("the lazy dog 130000\nline 130000\na dog\nnothing here\n");
         try
         {
-            using var vm = Make(path);
+            var clock = new SteppedClock();
+            using var vm = Make(path, clock: clock);
             await vm.LoadAsync(CancellationToken.None);
 
-            // Typed, the search runs once typing pauses: waited for by what it says, however long a busy machine takes to start it.
+            // Typed, the search runs once typing pauses: the pause is the clock's, moved on here, and the search it starts awaited.
             vm.FindText = "dog 130000";
-            for (var wait = 0; wait < 500 && (vm.IsSearchRunning || vm.SearchMatchCount == 0); wait++) await Task.Delay(10);
+            Assert.AreEqual(0, vm.SearchMatchCount, "nothing is searched for while typing has not paused");
+            clock.Advance(TimeSpan.FromSeconds(1));
+            await vm.Settled;
 
             Assert.AreEqual(4, vm.SearchMatchCount, "every dog and every 130000 is found — two on the line holding both, one on each holding either — not only the line holding both");
         }
@@ -184,8 +187,6 @@ public class TextFindReplaceTests
 
             vm.Document.Undo(vm.Editor.State);
             Assert.AreEqual("foo\nbar\nfoo\nfoo", vm.Document.ToString(), "Replace All is one step to take back");
-
-            await Task.Delay(300); // drain the live-search debounce the FindText set scheduled
         }
         finally { File.Delete(path); }
     });

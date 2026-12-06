@@ -49,6 +49,9 @@ public sealed partial class TextViewModel
     [ObservableProperty] private bool   _useWildcards = true;
     [ObservableProperty] private bool   _useRegex;
 
+    /// <summary>How long typing in the find box pauses before what it holds is searched for.</summary>
+    private static readonly TimeSpan FindPause = TimeSpan.FromMilliseconds(250);
+
     private bool _suppressFindRun;   // guards the live re-run when the engine sets FindText/UseRegex back
     private CancellationTokenSource? _findDebounceCts;
 
@@ -246,11 +249,14 @@ public sealed partial class TextViewModel
         finally { _suppressFindRun = false; }
     }
 
-    private async void DebouncedRunFind()
+    /// <summary>Runs the find bar's search once typing pauses for <see cref="FindPause"/>: a change before then starts the pause again.</summary>
+    private void DebouncedRunFind() => _finding = FindOncePausedAsync();
+
+    private async Task FindOncePausedAsync()
     {
         _findDebounceCts?.Cancel();
         var cts = _findDebounceCts = new CancellationTokenSource();
-        try { await Task.Delay(250, cts.Token); }
+        try { await Task.Delay(FindPause, _time, cts.Token); }
         catch (OperationCanceledException) { return; }
         if (_disposed || cts.IsCancellationRequested) return;
         try { await RunFindAsync(); } catch { }

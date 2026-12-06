@@ -345,12 +345,14 @@ public class TextViewModelTests
             await vm.LoadAsync(CancellationToken.None);
             StringAssert.Contains(vm.Document.ToString(), "café", "bytes that are not UTF-8 are read as the single-byte text they are");
 
-            // Choosing an encoding reads the file again in it (fire-and-forget); poll until it lands.
+            // Choosing an encoding reads the file again in it, which is awaited.
             vm.SelectedEncoding = vm.AvailableEncodings.First(e => e.Name == "UTF-8");
-            await WaitUntilAsync(() => vm.Document.ToString().Contains('�'), "read as UTF-8, 0xE9 is no character");
+            await vm.Settled;
+            StringAssert.Contains(vm.Document.ToString(), "�", "read as UTF-8, 0xE9 is no character");
 
             vm.SelectedEncoding = vm.AvailableEncodings.First(e => e.Name == "Latin-1");
-            await WaitUntilAsync(() => vm.Document.ToString().Contains("café"), "read as Latin-1, it is é again");
+            await vm.Settled;
+            StringAssert.Contains(vm.Document.ToString(), "café", "read as Latin-1, it is é again");
         }
         finally { File.Delete(path); }
     });
@@ -368,7 +370,8 @@ public class TextViewModelTests
             Action? onChanged = null;
             shell.WatchFile(Arg.Any<string>(), Arg.Do<Action>(a => onChanged = a)).Returns(watch);
 
-            using var vm = new TextViewModel(path, shell, VirtualFileSystem.Instance) { IsMonitoring = true };
+            var clock = new SteppedClock();
+            using var vm = new TextViewModel(path, shell, VirtualFileSystem.Instance, ContentFileWindow.DefaultSize, clock) { IsMonitoring = true };
             await vm.LoadAsync(CancellationToken.None); // monitoring on → StartMonitoring registers the watch
 
             Assert.IsNotNull(onChanged, "monitoring registered a file watch");
@@ -379,8 +382,9 @@ public class TextViewModelTests
 
             Assert.IsTrue(vm.FileChangedBannerVisible, "a disk change raises the file-changed banner");
 
-            // Let the change → reload → auto-hide cycle finish before the pump completes, so no continuation is posted after it closes.
-            for (var i = 0; i < 500 && vm.FileChangedBannerVisible; i++) await Task.Delay(20);
+            // The banner shows for its time, moved on here, and until the reading again is done, which is awaited.
+            clock.Advance(TimeSpan.FromSeconds(3));
+            await vm.Settled;
             Assert.IsFalse(vm.FileChangedBannerVisible, "the banner auto-hides after the reload settles");
             Assert.AreEqual("updated\ncontent\nthird", vm.Document.ToString(), "the reload read what is on disk now");
         }
@@ -493,11 +497,5 @@ public class TextViewModelTests
             shell.Received().ShowNotification(Arg.Is<string>(m => m.Contains("Split")));
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch { } }
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> condition, string because)
-    {
-        for (var i = 0; i < 300 && !condition(); i++) await Task.Delay(10);
-        Assert.IsTrue(condition(), because);
     }
 }

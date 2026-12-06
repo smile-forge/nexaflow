@@ -48,6 +48,12 @@ internal sealed class LaidBlock
 {
     /// <summary>The layout this block was last given, or null where it has not been laid — or was laid as it was written.</summary>
     public KeptLaying? Last { get; set; }
+
+    /// <summary>
+    /// Where this block is a line whose line end closes what is written, the line after it as it was last laid — kept with the line it
+    /// follows, since it reads the same as long as that line does — or null.
+    /// </summary>
+    public KeptLaying? Closing { get; set; }
 }
 
 /// <summary>

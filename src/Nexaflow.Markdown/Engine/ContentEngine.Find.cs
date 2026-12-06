@@ -286,12 +286,13 @@ public sealed partial class ContentEngine
             case ShownPlace.Top:
                 return StandFrom(document.OffsetOf(at)) is { } top && !View.Scrolls ? top : null;
 
-            // At the top, and then up half a page: the line stands half way down.
+            // Half way down the page: the one top that stands the line there, worked out from where the line is — not from where standing it at
+            // the top left the view, which the end of the content holds short of the line — and held where the content ends.
             case ShownPlace.Centre:
                 if (StandFrom(document.OffsetOf(at)) is not { } centre) return null;
                 if (!View.Scrolls) return centre;
 
-                View.ScrollBy(-(pageHeight / 2));
+                View.TopAt(centre.Y + (centre.Height / 2) - (pageHeight / 2));
                 return null;
 
             default:

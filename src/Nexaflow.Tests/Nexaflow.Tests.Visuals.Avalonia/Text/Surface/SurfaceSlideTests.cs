@@ -78,4 +78,43 @@ public class SurfaceSlideTests
             Assert.IsTrue(first.Top >= 0 && first.Top < 40, $"the first line stands at the top, under its padding (it is at {first.Top})");
         }, height: 300);
     });
+
+    /// <summary>
+    /// Magnified on a surface that scrolls itself — as a PDF's zoom buttons do — and then moved far: each is painted again from where the view
+    /// then stands, the slide taken back before the paint, never during it.
+    /// </summary>
+    [TestMethod]
+    public void AMagnifiedSurface_IsPainted_WithoutTheSlideChangingWhileItIsDrawn() => AvaloniaSession.Run(() =>
+    {
+        var document = new EditedDocument(string.Join("\n", Enumerable.Range(1, 5_000).Select(line => $"Line {line} - lorem ipsum dolor sit amet")));
+        var editor = new ContentEditor(document);
+        var surface = new NexaTextSurface
+        {
+            Document = document,
+            Editor = editor,
+            WrittenIn = TextParser.Language,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        };
+
+        Themed.Showing(surface, window =>
+        {
+            Assert.IsNotNull(window.CaptureRenderedFrame());
+
+            editor.ScrollToLine(2_000, ShownPlace.Top);
+            Themed.Settle(window);
+            Assert.IsNotNull(window.CaptureRenderedFrame());
+
+            surface.Magnification *= 1.25;
+            Themed.Settle(window);
+            Assert.IsNotNull(window.CaptureRenderedFrame(), "magnified, it is painted again, changing nothing it is drawing");
+
+            surface.Magnification /= 1.25 * 1.25;
+            Themed.Settle(window);
+            Assert.IsNotNull(window.CaptureRenderedFrame(), "and made smaller");
+
+            editor.ScrollToLine(4_500, ShownPlace.Top);
+            Themed.Settle(window);
+            Assert.IsNotNull(window.CaptureRenderedFrame(), "and moved far, magnified");
+        }, height: 300);
+    });
 }

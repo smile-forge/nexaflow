@@ -21,6 +21,7 @@ using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 using NSubstitute;
 using Nexaflow.Session;
+using Nexaflow.Markdown.Editing;
 
 namespace Nexaflow.Tests.Shell.Features;
 
@@ -53,12 +54,13 @@ public class TextViewTests
         return path;
     }
 
-    private static TextViewModel Page(string path)
+    /// <summary>A page over <paramref name="path"/>, its time held still unless the test moves it with <paramref name="clock"/>.</summary>
+    private static TextViewModel Page(string path, SteppedClock? clock = null)
     {
         var shell = Substitute.For<IShellServices>();
         shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => { call.Arg<Action>()(); return Task.CompletedTask; });
         shell.ConfirmAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
-        return new TextViewModel(path, shell, VirtualFileSystem.Instance) { IsMonitoring = false };
+        return new TextViewModel(path, shell, VirtualFileSystem.Instance, ContentFileWindow.DefaultSize, clock ?? new SteppedClock()) { IsMonitoring = false };
     }
 
     private static Window Show(Control view)
@@ -77,12 +79,15 @@ public class TextViewTests
         window.UpdateLayout();
     }
 
-    /// <summary>Lets the dispatcher run, awaiting, until <paramref name="done"/> holds.</summary>
+    /// <summary>
+    /// Turns the dispatcher until <paramref name="done"/> holds — so many turns of it, not so much time, so a busy machine takes the same
+    /// steps as an idle one.
+    /// </summary>
     private static async Task Until(Window window, Func<bool> done, string because)
     {
-        for (var i = 0; i < 200 && !done(); i++)
+        for (var turn = 0; turn < 50 && !done(); turn++)
         {
-            await Task.Delay(15);
+            await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
             Settle(window);
         }
 
@@ -110,7 +115,8 @@ public class TextViewTests
         var page = Page(Sample());
         var view = new TextView(page);
         var window = Show(view);
-        await Until(window, () => page.LineCount == 5, "the file is read when the page is shown");
+        await page.EnsureLoadedAsync();
+        Settle(window);
 
         CollectionAssert.IsSubsetOf(new[]
         {
@@ -145,7 +151,8 @@ public class TextViewTests
         var page = Page(Sample());
         var view = new TextView(page);
         var window = Show(view);
-        await Until(window, () => page.LineCount == 5, "the file is read");
+        await page.EnsureLoadedAsync();
+        Settle(window);
         await page.ToggleEditingCommand.ExecuteAsync(null);
         Settle(window);
 
@@ -177,7 +184,8 @@ public class TextViewTests
         var page = Page(Sample());
         var view = new TextView(page);
         var window = Show(view);
-        await Until(window, () => page.LineCount == 5, "the file is read");
+        await page.EnsureLoadedAsync();
+        Settle(window);
 
         var numbers = Surface(view).LeadingMargins.OfType<LineNumberMargin>().Single();
         Assert.IsTrue(numbers.IsEffectivelyVisible && numbers.Bounds.Width > 0, "line numbers are on when a file opens");
@@ -194,18 +202,24 @@ public class TextViewTests
     [CoversNode("text-viewer-find-nav")]
     public void EnterInTheFindBox_StepsToTheNextMatch_AndEscGivesTheKeyboardBackToTheText() => HeadlessShell.RunAsync(async () =>
     {
-        var page = Page(Sample());
+        var clock = new SteppedClock();
+        var page = Page(Sample(), clock);
         var view = new TextView(page);
         var window = Show(view);
-        await Until(window, () => page.LineCount == 5, "the file is read");
+        await page.EnsureLoadedAsync();
+        Settle(window);
 
         page.OpenFindCommand.Execute(null);
         Settle(window);
         var box = Named<TextBox>(view, "Text_FindBox");
         await Until(window, () => box.IsFocused, "the find box takes the keyboard as the bar opens");
 
+        // The box searches once typing pauses: the pause is the clock's, moved on here, and the search it starts awaited.
         page.FindText = "quick";
-        await Until(window, () => page.SearchMatchCount == 2, "the box searches as it is typed in");
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await page.Settled;
+        Settle(window);
+        Assert.AreEqual(2, page.SearchMatchCount, "the box searches as it is typed in");
         var first = page.Editor.Caret;
 
         window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
@@ -232,7 +246,8 @@ public class TextViewTests
         var page = Page(Sample());
         var view = new TextView(page);
         var window = Show(view);
-        await Until(window, () => page.LineCount == 5, "the file is read");
+        await page.EnsureLoadedAsync();
+        Settle(window);
 
         Surface(view).Focus();
         window.KeyPress(Key.G, RawInputModifiers.Control, PhysicalKey.G, "g");
@@ -262,7 +277,8 @@ public class TextViewTests
         var page = Page(Sample());
         var view = new TextView(page);
         var window = Show(view);
-        await Until(window, () => page.LineCount == 5, "the file is read");
+        await page.EnsureLoadedAsync();
+        Settle(window);
 
         page.AskGoToLineCommand.Execute(null);
         var flyout = (Flyout)FlyoutBase.GetAttachedFlyout(Named<Button>(view, "Text_GoToLine"))!;
@@ -293,7 +309,8 @@ public class TextViewTests
         var page = Page(path);
         var view = new TextView(page);
         var first = Show(view);
-        await Until(first, () => page.LineCount == 5, "the file is read");
+        await page.EnsureLoadedAsync();
+        Settle(first);
 
         // Written meanwhile: a page that read the file again as it moved would show this.
         File.AppendAllText(path, "more\n");
@@ -301,7 +318,7 @@ public class TextViewTests
         first.Content = null;
         Settle(first);
         var second = Show(view);
-        await Task.Delay(100);
+        await page.Settled;
         Settle(second);
 
         Assert.AreEqual(5, page.LineCount, "showing the page again reads nothing");
@@ -318,7 +335,8 @@ public class TextViewTests
         var page = Page(path);
         var view = new TextView(page);
         var window = Show(view);
-        await Until(window, () => page.LineCount == 5, "the file is read");
+        await page.EnsureLoadedAsync();
+        Settle(window);
 
         await page.ToggleEditingCommand.ExecuteAsync(null);
         Assert.IsTrue(page.IsEditing);

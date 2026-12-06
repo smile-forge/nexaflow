@@ -164,6 +164,21 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
     /// <summary>The first read of the file, started when the page is first shown and not again.</summary>
     private Task? _loading;
 
+    /// <summary>What the page waits on time with: the find bar's pause and the file-changed banner's showing.</summary>
+    private readonly TimeProvider _time;
+
+    /// <summary>How long the file-changed banner shows, at the least.</summary>
+    private static readonly TimeSpan BannerShown = TimeSpan.FromSeconds(3);
+
+    /// <summary>The last read of the file started — the first, or one again after a change on disk or of encoding.</summary>
+    private Task _reading = Task.CompletedTask;
+
+    /// <summary>The last search typing in the find bar started, once typing paused.</summary>
+    private Task _finding = Task.CompletedTask;
+
+    /// <summary>Done once what the page started on its own is: the file read or read again, and the search typing started.</summary>
+    internal Task Settled => Task.WhenAll(_reading, _finding);
+
     private IFileWatch? _watch;
     private bool _disposed;
 
@@ -172,8 +187,10 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
     }
 
     /// <param name="windowSize">How many characters a window onto a file too long for one document holds — smaller, for a test.</param>
-    internal TextViewModel(string filePath, IShellServices shell, IVirtualFileSystem vfs, int windowSize)
+    /// <param name="time">What the page waits on time with — a clock a test moves, for one.</param>
+    internal TextViewModel(string filePath, IShellServices shell, IVirtualFileSystem vfs, int windowSize, TimeProvider? time = null)
     {
+        _time  = time ?? TimeProvider.System;
         _shell = shell;
         _vfs   = vfs;
         _text  = new TextFile(filePath, vfs, windowSize);
@@ -220,7 +237,11 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
     // ── Loading ───────────────────────────────────────────────────────────────
 
     /// <summary>Reads the file the first time the page is shown; showing it again — moved to another pane or window — reads nothing.</summary>
-    public Task EnsureLoadedAsync() => _loading ??= LoadAsync(CancellationToken.None);
+    public Task EnsureLoadedAsync()
+    {
+        if (_loading is null) _reading = _loading = LoadAsync(CancellationToken.None);
+        return _loading;
+    }
 
     public Task LoadAsync(CancellationToken ct) => LoadAsync(keep: null, ct);
 
@@ -353,7 +374,7 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
     {
         if (_applyingEncoding || IsEditing) return; // set to what the file was found in, or locked while editing
         _encodingChosen = true;
-        _ = ReloadAsync();
+        _reading = ReloadAsync();
     }
 
     // ── File monitoring ───────────────────────────────────────────────────────
@@ -366,13 +387,25 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
         if (IsEditing || IsBusy) _watch.Enabled = false;
     }
 
-    private async void OnFileChanged()
+    private void OnFileChanged()
     {
         if (IsEditing || IsBusy) return; // held against other writers while editing; and a save of ours is no change
+        _reading = ShowChangedOnDiskAsync();
+    }
+
+    /// <summary>
+    /// Says the file changed on disk and reads it again — the saying kept up for <see cref="BannerShown"/> from the change, and until the
+    /// reading is done where that takes longer.
+    /// </summary>
+    private async Task ShowChangedOnDiskAsync()
+    {
         FileChangedMessage       = Str.Get("Text.Viewer.Status.ChangedOnDisk");
         FileChangedBannerVisible = true;
+
+        var shown = Task.Delay(BannerShown, _time);
         await ReloadAsync();
-        await Task.Delay(3000);
+        await shown;
+
         FileChangedBannerVisible = false;
     }
 
