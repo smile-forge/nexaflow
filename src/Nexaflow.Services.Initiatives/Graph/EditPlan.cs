@@ -33,6 +33,10 @@ public static class EditPlan
     /// <summary>A declaration moved into a type (<c>code:</c>) or to a file (<c>file:</c>, created if absent).</summary>
     public sealed record Move(string Label, string NodeId, string Destination) : Step(Label);
 
+    /// <summary>A git conflict in a file resolved to one side, the other or both: <see cref="Conflict"/> (from 1), or every
+    /// one when <see cref="All"/>, or the file's only one when neither is given.</summary>
+    public sealed record Resolve(string Label, string RelativePath, StructuralEdit.ConflictSide Take, int? Conflict, bool All) : Step(Label);
+
     /// <summary>A file's text replaced whole by a caller that worked it out — see <see cref="GraphEdit.Rewrite"/>.</summary>
     public sealed record Rewrite(string Label, string RelativePath, string Before, string After, string Description) : Step(Label);
 
@@ -58,7 +62,8 @@ public static class EditPlan
         {
             var result = step switch
             {
-                Edit e   => GraphEdit.Plan(graph, e.NodeId, e.Op, e.Text, Read, e.Options, e.RenameTo),
+                Edit e    => GraphEdit.Plan(graph, e.NodeId, e.Op, e.Text, Read, e.Options, e.RenameTo),
+                Resolve v => GraphEdit.Resolve(v.RelativePath, v.Take, v.Conflict, v.All, Read),
                 Create c => GraphEdit.Create(c.RelativePath, c.Text, Read, newlineFor),
                 Remove r => GraphEdit.Remove(r.RelativePath, Read),
                 Move m   => GraphEdit.Move(graph, m.NodeId, m.Destination, Read, newlineFor),
@@ -67,6 +72,13 @@ public static class EditPlan
             };
 
             // Naming the step only matters when there is more than one to tell apart.
+            // An edit that matched and writes back what was there reported success and printed an empty change, which read as
+            // "done" while nothing was: a step that changes nothing is refused, like one that matches nothing.
+            if (result.Ok && step is Edit && result.Changes.Count > 0
+                && result.Changes.All(c => string.Equals(c.OriginalText, c.NewText, StringComparison.Ordinal)))
+                result = GraphEdit.Result.Fail("it matched, and what it writes is what is already there, so it changes nothing. "
+                                             + "Nothing was written.");
+
             if (!result.Ok)
                 return new Outcome(false, steps.Count == 1 ? result.Message : $"{step.Label}: {result.Message}",
                                    planned, []);

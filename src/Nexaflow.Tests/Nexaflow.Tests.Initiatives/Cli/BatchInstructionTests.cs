@@ -29,7 +29,7 @@ public class BatchInstructionTests
     };
 
     private static (bool Ok, string Message) Run(ProductState s, string line) =>
-        Program.ApplyOne(s, [.. Program.Tokenize(line)]);
+        Program.ApplyOne(s, [.. Program.Tokenize(line, out _)]);
 
     /// <summary>A move breaks several snaplinks at once; running them as separate remap calls means a
     /// half-applied tree if the third path is wrong. As a batch instruction they land together or not at all.</summary>
@@ -141,7 +141,7 @@ public class BatchInstructionTests
             var s = WithLinks();
 
             var (ok, msg) = Program.ApplyOne(s, [.. Program.Tokenize(
-                "add-snaplink n --concern tests --type code --doc src/Ghost.cs --class Ghost")], root);
+                "add-snaplink n --concern tests --type code --doc src/Ghost.cs --class Ghost", out _)], root);
 
             Assert.IsFalse(ok);
             StringAssert.Contains(msg, "file not found");
@@ -158,7 +158,7 @@ public class BatchInstructionTests
         try
         {
             var (ok, msg) = Program.ApplyOne(WithLinks(),
-                [.. Program.Tokenize("add-snaplink n --concern tests --type node --target nowhere")], root);
+                [.. Program.Tokenize("add-snaplink n --concern tests --type node --target nowhere", out _)], root);
 
             Assert.IsFalse(ok);
             StringAssert.Contains(msg, "not in the tree");
@@ -178,7 +178,7 @@ public class BatchInstructionTests
             var s = WithLinks();
 
             var (ok, msg) = Program.ApplyOne(s, [.. Program.Tokenize(
-                "add-snaplink n --concern tests --type code --doc src/Real.cs --class Real --method Go")], root);
+                "add-snaplink n --concern tests --type code --doc src/Real.cs --class Real --method Go", out _)], root);
 
             Assert.IsTrue(ok, msg);
             Assert.AreEqual(1, s.Nodes["n"].Concerns!.Single().Snaplinks!.Count);
@@ -196,7 +196,7 @@ public class BatchInstructionTests
         {
             var s = WithLinks(new Snaplink { Type = "code", Doc = "old/A.cs", Class = "A" });
 
-            var (ok, msg) = Program.ApplyOne(s, [.. Program.Tokenize("remap old/A.cs also/not/there/A.cs")], root);
+            var (ok, msg) = Program.ApplyOne(s, [.. Program.Tokenize("remap old/A.cs also/not/there/A.cs", out _)], root);
 
             Assert.IsTrue(ok, msg);
             Assert.AreEqual("also/not/there/A.cs", s.Nodes["n"].Concerns!.Single().Snaplinks!.Single().Doc);
@@ -240,7 +240,7 @@ public class BatchInstructionTests
     [TestMethod]
     public void ACrlfLine_LeavesNoCarriageReturnOnItsLastArgument()
     {
-        var tokens = Program.Tokenize("set-snaplink n --index 0 --expect \"Class.Method\"\r");
+        var tokens = Program.Tokenize("set-snaplink n --index 0 --expect \"Class.Method\"\r", out _);
 
         Assert.AreEqual("Class.Method", tokens[^1]);
         Assert.IsFalse(tokens.Any(t => t.Contains('\r')));

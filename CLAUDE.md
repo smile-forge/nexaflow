@@ -161,7 +161,8 @@ What it guarantees, and why it is the only way files here are changed:
 - **Addressed by what it is.** A declaration is found in the file as it is *now*; one that moved is re-found by name,
   and an edit is refused rather than guessed when the name is gone or several share it.
 - **Nothing broken is written.** The result is re-parsed; `signature` proves the body unchanged and `body` the
-  signature; a raw control character, a whole file handed to a declaration op, and a find that matches twice are refused.
+  signature; a raw control character, a whole file handed to a declaration op, a find that matches twice and an edit
+  that changes nothing are refused.
 - **Compiled before it is written.** A C# edit is compiled in memory against the project's own build, and the answer's
   `compile:` lines list the errors it **introduced and fixed** — in its project and every project compiling against
   it; errors already there cancel out. A XAML edit is put to the analyzers its project hands the view, before and after
@@ -173,7 +174,9 @@ What it guarantees, and why it is the only way files here are changed:
 - **Several edits are one change** — `script` writes all the files or none.
 - **Whitespace, endings, encoding and escaping are the tool's problem.** Write flush-left with `\n`; it lands indented
   for its destination with the file's endings and BOM. A single line written *with* leading whitespace is placed as
-  written — that is how an aligned continuation is done. Inside a string literal that spans lines nothing is placed:
+  written — that is how an aligned continuation is done. A line of the text that is a line of the find keeps the
+  indentation the file gives it, so what is carried over — a conflict hunk's kept side, a closing brace — lands where it
+  was, and a find that empties its line takes the line whole. Inside a string literal that spans lines nothing is placed:
   the find must match its whitespace exactly and the text lands exactly as written; a refusal there shows the lines
   with every space marked. `EditIndentationRuleTests` is the rule, case by case.
 
@@ -188,6 +191,7 @@ What it guarantees, and why it is the only way files here are changed:
 | a file gone | `delete file:<relpath>` — with it out of the graph, so nothing still answers from it |
 | a using | `import <file-or-id> --text 'using X;'` |
 | something in no declaration, a doc, a text file | `substitute file:<relpath> --find …` |
+| a git merge conflict | `resolve file:<relpath> --take ours\|theirs\|both` — the file's own lines, as they stand; `--hunk N` names one of several, `--all` takes every one |
 | a XAML element, a project file | a XAML id (`T:`/`N:`/`K:`/`A:`) takes every op; `file:<path> --at "<xpath>"` any element, or `--at <line>:<column>` straight from a build warning; `set-attribute` / `remove-attribute --name` |
 | several of the above | `script --stdin` |
 | take it back | `undo` — the last edit, file for file; refused when anything changed since |
