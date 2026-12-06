@@ -2,7 +2,7 @@
 
   <!--
     Nexaflow on Avalonia: the shell window, its ribbon, panes and AI bar, the Options and Configure overlays, the setup wizard and
-    the themes, drawn by Avalonia over the same session (Nexaflow.Host) the WPF app adapts. It references no feature: what it opens
+    the themes, drawn by Avalonia over the same session (Nexaflow.Host) the WPF app adapts. Its code names no feature: what it opens
     is what the catalog finds beside it. Windows-only pieces sit behind Platform\ seams, each with its Windows implementation.
   -->
   <PropertyGroup>
@@ -46,6 +46,11 @@
     <AvaloniaResource Include="Assets\WhatsNew.md" />
     <AvaloniaResource Include="Assets\ThirdPartyNotices.md" />
     <AvaloniaResource Include="Appicon.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The features whose views are Avalonia's: referenced only so each lands beside the exe, where the catalog finds it. -->
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.SystemInfo\Nexaflow.Features.SystemInfo.csproj" />
   </ItemGroup>
 
   <ItemGroup>

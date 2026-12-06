@@ -60,9 +60,9 @@ public class SystemInfoAiToolsTests
 
         // ── Context is ready + honest, and each page names a stable (non-null) security scope ──────────
         Assert.IsTrue(services.IsContextReady, "the inline gather should have released the Services context.");
-        Assert.IsTrue(services.Services.Count > 0, "live WMI returned no services — the gather failed.");
+        Assert.IsTrue(services.VisibleServices.Count > 0, "live WMI returned no services — the gather failed.");
         StringAssert.Contains(services.GetContext(), Environment.MachineName);
-        StringAssert.Contains(services.GetContext(), $"{services.Services.Count} services",
+        StringAssert.Contains(services.GetContext(), $"{services.VisibleServices.Count} services",
             "the Services context must report the real number of services it loaded.");
         Assert.AreEqual("system-services", services.GetSecurityContext());
 
@@ -91,7 +91,7 @@ public class SystemInfoAiToolsTests
         StringAssert.Contains(all.ModelText, "service");
 
         // a real service from live state resolves through both find_service and get_service
-        var known = services.Services.First().Name;
+        var known = services.VisibleServices.First().Name;
 
         var found = await svcTools.Single(t => t.Name == "find_service")
                                   .InvokeAsync(new JsonObject { ["query"] = known }, CancellationToken.None);

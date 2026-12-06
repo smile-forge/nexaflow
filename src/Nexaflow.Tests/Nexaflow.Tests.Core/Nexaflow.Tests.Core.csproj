@@ -30,6 +30,9 @@
     <ProjectReference Include="..\Nexaflow.Tests.Fixtures\Nexaflow.Tests.Fixtures.csproj" />
     <ProjectReference Include="..\Nexaflow.IO.Location.Memory\Nexaflow.IO.Location.Memory.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Core\Nexaflow.Core.csproj" />
+    <!-- The Avalonia app, for the features it ships: they land beside these tests as Core's do, so a guard over every
+         feature (the help pages' page kinds) sees them whichever app draws their views. -->
+    <ProjectReference Include="..\..\Nexaflow.Shell\Nexaflow.Shell.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Visuals.Text\Nexaflow.Visuals.Text.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Visuals.Web\Nexaflow.Visuals.Web.csproj" />
     <!-- Author-time coverage-declaration checks (NXCOV001/2). The tree feeds id-validity; absent on a

@@ -1,0 +1,166 @@
+<!--
+    The Environment Variables page: a header with the scope picker, the search chip, the filter box, Add and Refresh; then the
+    names of the scope's variables beside the one selected — its value in a roomy editor and, for a ';' list such as PATH, its
+    entries one per row to add to, reorder and remove — and Save and Delete beneath. Machine-scope writes go through UAC.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.SystemInfo.ViewModels"
+             xmlns:model="using:Nexaflow.Features.SystemInfo.Models"
+             xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.SystemInfo.Views.EnvironmentVariablesView"
+             x:DataType="vm:EnvironmentVariablesViewModel"
+             AutomationProperties.AutomationId="EnvVarsView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.SystemInfo/Views/PageStyles.axaml"/>
+
+        <Style Selector="Border.pane">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+        </Style>
+        <Style Selector="Border.well">
+            <Setter Property="Background" Value="{DynamicResource DeepBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+        <Style Selector="TextBlock.entry">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid Margin="16" RowDefinitions="Auto,*">
+
+        <!-- ── Header: title, the gather under way, the search chip, scope, filter, Add, Refresh ── -->
+        <Grid Grid.Row="0" Margin="0,0,0,12" ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto">
+            <TextBlock Grid.Column="0" Classes="pageTitle" Text="{loc:Str SystemInfo.EnvVars.Title}"/>
+
+            <TextBlock Grid.Column="1" Classes="muted" FontSize="13" Margin="14,0,0,0" VerticalAlignment="Center"
+                       Text="{loc:Str SystemInfo.Common.GatheringEllipsis}" IsVisible="{Binding IsLoading}"/>
+
+            <!-- Left of the box it drives, so the count and the query it came from read together. -->
+            <vcc:SearchStatusChip Grid.Column="2" PagePrefix="EnvVars" HorizontalAlignment="Left" Margin="14,0,0,0"/>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="14,0,8,0">
+                <TextBlock Classes="muted" VerticalAlignment="Center" Margin="0,0,6,0" Text="{loc:Str SystemInfo.EnvVars.Scope}"/>
+                <ComboBox Width="120" ItemsSource="{Binding Scopes}" SelectedItem="{Binding SelectedScopeOption}"
+                          AutomationProperties.AutomationId="EnvVars_Scope"/>
+            </StackPanel>
+
+            <TextBox Grid.Column="3" Width="200" Margin="0,0,8,0" VerticalContentAlignment="Center"
+                     Text="{Binding FilterText}"
+                     PlaceholderText="{loc:Str SystemInfo.EnvVars.FilterTip}"
+                     ToolTip.Tip="{loc:Str SystemInfo.EnvVars.FilterTip}"
+                     AutomationProperties.AutomationId="EnvVars_Filter"/>
+
+            <Button Grid.Column="4" Classes="row" Padding="12,5" Margin="0,0,8,0" Content="{loc:Str SystemInfo.EnvVars.Add}"
+                    Command="{Binding AddNewCommand}" AutomationProperties.AutomationId="EnvVars_Add"/>
+            <Button Grid.Column="5" Classes="row" Padding="12,5" Content="{loc:Str SystemInfo.Common.Refresh}"
+                    Command="{Binding RefreshCommand}" AutomationProperties.AutomationId="EnvVars_Refresh"/>
+        </Grid>
+
+        <!-- ── The names beside the one selected ── -->
+        <Grid Grid.Row="1" ColumnDefinitions="280,6,*">
+            <Border Grid.Column="0" Classes="pane" MinWidth="200" ClipToBounds="True">
+                <ListBox ItemsSource="{Binding VisibleVariables}" SelectedItem="{Binding SelectedVariable}"
+                         Background="Transparent" BorderThickness="0" Padding="2"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ItemContainerTheme="{DynamicResource PlainListBoxItem}"
+                         AutomationProperties.AutomationId="EnvVars_List">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="model:EnvVarRow">
+                            <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}" FontSize="12"
+                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="Transparent"/>
+
+            <Border Grid.Column="2" Classes="pane" Padding="16">
+                <Grid RowDefinitions="Auto,Auto,*,Auto,Auto">
+
+                    <!-- The variable selected, and its scope -->
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
+                        <TextBlock Text="{Binding SelectedName}" Foreground="{DynamicResource TextBrush}" FontSize="15" FontWeight="SemiBold"/>
+                        <Border Margin="10,0,0,0" Padding="6,1" CornerRadius="3" VerticalAlignment="Center"
+                                Background="{DynamicResource DeepBgBrush}" IsVisible="{Binding CanEditSelection}">
+                            <TextBlock Classes="muted" FontSize="10" Text="{Binding SelectedScopeLabel}"/>
+                        </Border>
+                    </StackPanel>
+
+                    <TextBlock Grid.Row="1" Classes="muted" FontSize="11" Margin="0,0,0,4" Text="{loc:Str SystemInfo.EnvVars.Value}"/>
+
+                    <!-- The value, in a roomy editor -->
+                    <TextBox Grid.Row="2" Text="{Binding EditValue}" IsReadOnly="{Binding IsEditorReadOnly}"
+                             AcceptsReturn="True" TextWrapping="Wrap" MinHeight="120" Padding="8"
+                             FontFamily="Consolas" FontSize="12" VerticalContentAlignment="Top"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             AutomationProperties.AutomationId="EnvVars_Value"/>
+
+                    <!-- A ';' list, entry by entry -->
+                    <Border Grid.Row="3" Classes="well" Margin="0,10,0,0" MaxHeight="260" IsVisible="{Binding IsEditingList}">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Classes="muted" FontSize="11" Margin="8,6,8,4"
+                                       Text="{loc:Str SystemInfo.EnvVars.Entries}"/>
+
+                            <Grid DockPanel.Dock="Bottom" Margin="8,4,8,8" ColumnDefinitions="*,Auto">
+                                <TextBox Grid.Column="0" Margin="0,0,6,0" Padding="6,3" FontSize="12"
+                                         Text="{Binding NewEntry}" IsEnabled="{Binding CanEditSelection}"
+                                         PlaceholderText="{loc:Str SystemInfo.EnvVars.NewEntryTip}"
+                                         ToolTip.Tip="{loc:Str SystemInfo.EnvVars.NewEntryTip}"
+                                         AutomationProperties.AutomationId="EnvVars_NewEntry"/>
+                                <Button Grid.Column="1" Classes="row mini" Content="{loc:Str SystemInfo.EnvVars.AddEntry}"
+                                        Command="{Binding AddEntryCommand}" IsEnabled="{Binding CanEditSelection}"
+                                        AutomationProperties.AutomationId="EnvVars_AddEntry"/>
+                            </Grid>
+
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding EditEntries}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <Grid Margin="8,2" ColumnDefinitions="*,Auto">
+                                                <TextBlock Grid.Column="0" Classes="entry" Text="{Binding}"/>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                                    <Button Classes="row mini" Content="▲" CommandParameter="{Binding}"
+                                                            Command="{Binding $parent[ItemsControl].((vm:EnvironmentVariablesViewModel)DataContext).MoveEntryUpCommand}"
+                                                            AutomationProperties.AutomationId="EnvVars_EntryUp"/>
+                                                    <Button Classes="row mini" Content="▼" CommandParameter="{Binding}"
+                                                            Command="{Binding $parent[ItemsControl].((vm:EnvironmentVariablesViewModel)DataContext).MoveEntryDownCommand}"
+                                                            AutomationProperties.AutomationId="EnvVars_EntryDown"/>
+                                                    <Button Classes="row mini" Content="✕" CommandParameter="{Binding}"
+                                                            Command="{Binding $parent[ItemsControl].((vm:EnvironmentVariablesViewModel)DataContext).RemoveEntryCommand}"
+                                                            AutomationProperties.AutomationId="EnvVars_EntryRemove"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Save / Delete -->
+                    <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,12,0,0">
+                        <Button Classes="row" Padding="12,5" Margin="0,0,8,0" Content="{loc:Str SystemInfo.EnvVars.Save}"
+                                Command="{Binding SaveCommand}" AutomationProperties.AutomationId="EnvVars_Save"/>
+                        <Button Classes="row" Padding="12,5" Margin="0,0,8,0" Content="{loc:Str SystemInfo.EnvVars.Delete}"
+                                Command="{Binding DeleteCommand}" AutomationProperties.AutomationId="EnvVars_Delete"/>
+                        <TextBlock Classes="muted" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0"
+                                   Text="{loc:Str SystemInfo.EnvVars.MachineNeedsAdmin}" IsVisible="{Binding CanEditSelection}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -1,0 +1,100 @@
+<!--
+    The Windows Services page: a header with the page's state, its search chip, the filter box and Refresh, and the grid of
+    services — sortable and resizable — each row with its state in its colour, its startup type as a pick, and the control
+    buttons its state allows. Every change goes through the elevation bridge, one UAC prompt each.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.SystemInfo.ViewModels"
+             xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.SystemInfo.Views.ServicesView"
+             x:DataType="vm:ServicesViewModel"
+             AutomationProperties.AutomationId="ServicesView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.SystemInfo/Views/PageStyles.axaml"/>
+    </UserControl.Styles>
+
+    <Grid Margin="16" RowDefinitions="Auto,*">
+
+        <!-- ── Header: title, the gather under way, the search chip beside the box it drives, Refresh ── -->
+        <Grid Grid.Row="0" Margin="0,0,0,12" ColumnDefinitions="Auto,Auto,*,Auto">
+            <TextBlock Grid.Column="0" Classes="pageTitle" Text="{loc:Str SystemInfo.Services.Title}"/>
+
+            <TextBlock Grid.Column="1" Classes="muted" FontSize="13" Margin="14,0,0,0" VerticalAlignment="Center"
+                       Text="{loc:Str SystemInfo.Common.GatheringEllipsis}" IsVisible="{Binding IsLoading}"/>
+
+            <!-- Left of the box it drives, so the count and the query it came from read together. -->
+            <vcc:SearchStatusChip Grid.Column="2" PagePrefix="Services" HorizontalAlignment="Left" Margin="14,0,0,0"/>
+
+            <TextBox Grid.Column="2" Width="260" Margin="14,0,8,0" HorizontalAlignment="Right" VerticalContentAlignment="Center"
+                     Text="{Binding FilterText}"
+                     PlaceholderText="{loc:Str SystemInfo.Services.FilterTip}"
+                     ToolTip.Tip="{loc:Str SystemInfo.Services.FilterTip}"/>
+
+            <Button Grid.Column="3" Classes="row" Padding="12,5" Content="{loc:Str SystemInfo.Common.Refresh}"
+                    Command="{Binding RefreshCommand}" AutomationProperties.AutomationId="Services_Refresh"/>
+        </Grid>
+
+        <!-- ── The services ── -->
+        <Border Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6"
+                Background="{DynamicResource SurfaceBrush}" ClipToBounds="True">
+            <DataGrid ItemsSource="{Binding VisibleServices}" AutoGenerateColumns="False" IsReadOnly="True"
+                      CanUserReorderColumns="False" RowHeight="34" FontSize="12">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="{loc:Str SystemInfo.Services.Column.Service}" Width="2*" SortMemberPath="DisplayName">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="vm:ServiceItemViewModel">
+                                <StackPanel Margin="8,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding DisplayName}" Foreground="{DynamicResource TextBrush}"
+                                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Description}"/>
+                                    <TextBlock Text="{Binding Name}" Classes="muted" FontSize="10" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="{loc:Str SystemInfo.Services.Column.Status}" Width="120" SortMemberPath="Status">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="vm:ServiceItemViewModel">
+                                <TextBlock Text="{Binding StatusLabel}" Margin="8,0" VerticalAlignment="Center" FontWeight="SemiBold"
+                                           Classes="verdict" Classes.good="{Binding IsRunning}"
+                                           Classes.warning="{Binding IsInTransition}" Classes.quiet="{Binding IsStopped}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="{loc:Str SystemInfo.Services.Column.StartupType}" Width="170" SortMemberPath="StartModeValue">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="vm:ServiceItemViewModel">
+                                <ComboBox Margin="6,4" FontSize="11" Padding="8,2" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                                          ItemsSource="{Binding StartModes}" SelectedItem="{Binding StartMode}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="{loc:Str SystemInfo.Services.Column.Actions}" Width="2*" MinWidth="280" CanUserSort="False">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="vm:ServiceItemViewModel">
+                                <StackPanel Orientation="Horizontal" Margin="8,0" VerticalAlignment="Center">
+                                    <Button Classes="row small" Content="{loc:Str SystemInfo.Services.Start}" Command="{Binding StartCommand}"
+                                            AutomationProperties.AutomationId="Services_Start"/>
+                                    <Button Classes="row small" Content="{loc:Str SystemInfo.Services.Stop}" Command="{Binding StopCommand}"
+                                            AutomationProperties.AutomationId="Services_Stop"/>
+                                    <Button Classes="row small" Content="{loc:Str SystemInfo.Services.Restart}" Command="{Binding RestartCommand}"
+                                            AutomationProperties.AutomationId="Services_Restart"/>
+                                    <Button Classes="row small" Content="{loc:Str SystemInfo.Services.Pause}" Command="{Binding PauseCommand}"
+                                            AutomationProperties.AutomationId="Services_Pause"/>
+                                    <Button Classes="row small" Content="{loc:Str SystemInfo.Services.Resume}" Command="{Binding ResumeCommand}"
+                                            AutomationProperties.AutomationId="Services_Resume"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+    </Grid>
+</UserControl>

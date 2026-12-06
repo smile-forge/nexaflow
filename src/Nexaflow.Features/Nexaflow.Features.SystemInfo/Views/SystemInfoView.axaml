@@ -1,0 +1,124 @@
+<!--
+    The device dashboard: a header with the page's state and its Refresh, and the cards a gather made, flowing into rows.
+    Each card is a titled list of facts, each fact's value in the colour of its verdict; a "?" search marks the facts it
+    found in place, since the cards are what the user is reading, not a list to narrow. A card that offers to do something
+    (the Local AI card's check) shows its button, and what its last run came to, beneath its facts.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.SystemInfo.ViewModels"
+             xmlns:model="using:Nexaflow.Features.SystemInfo.Models"
+             xmlns:views="using:Nexaflow.Features.SystemInfo.Views"
+             xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.SystemInfo.Views.SystemInfoView"
+             x:DataType="vm:SystemInfoViewModel"
+             AutomationProperties.AutomationId="SystemInfoView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.SystemInfo/Views/PageStyles.axaml"/>
+
+        <Style Selector="Border.card">
+            <Setter Property="Width" Value="380"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="16"/>
+            <Setter Property="Margin" Value="0,0,12,12"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+        </Style>
+        <Style Selector="Border.card.wide">
+            <Setter Property="Width" Value="580"/>
+        </Style>
+
+        <!-- A fact a "?" search found: the wash is the result. -->
+        <Style Selector="Grid.fact.hit">
+            <Setter Property="Background" Value="{DynamicResource Search.RowWash}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid Margin="16" RowDefinitions="Auto,*">
+
+        <!-- ── Header: title, the gather under way, the search chip, Refresh ── -->
+        <Grid Grid.Row="0" Margin="0,0,0,12" ColumnDefinitions="Auto,*,Auto">
+            <TextBlock Grid.Column="0" Classes="pageTitle" Text="{loc:Str SystemInfo.Dashboard.Title}"/>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="14,0,0,0" VerticalAlignment="Center"
+                        IsVisible="{Binding IsLoading}">
+                <TextBlock Classes="muted" FontSize="13" Text="{loc:Str SystemInfo.Common.Gathering}"/>
+                <TextBlock Classes="dot first" Text="."/>
+                <TextBlock Classes="dot second" Text="."/>
+                <TextBlock Classes="dot third" Text="."/>
+            </StackPanel>
+
+            <vcc:SearchStatusChip Grid.Column="1" PagePrefix="SysInfo" HorizontalAlignment="Right" Margin="0,0,12,0"/>
+
+            <Button Grid.Column="2" Classes="row" Content="{loc:Str SystemInfo.Common.Refresh}" Command="{Binding RefreshCommand}"
+                    AutomationProperties.AutomationId="SysInfo_Refresh" Padding="12,5"/>
+        </Grid>
+
+        <!-- ── The cards, flowing into rows ── -->
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding Sections}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="model:SystemInfoSection">
+                        <Border Classes="card" Classes.wide="{Binding IsWide}">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                    <TextBlock Text="{Binding Icon}" FontSize="16" Margin="0,0,8,0"/>
+                                    <TextBlock Text="{Binding Title}" Foreground="{DynamicResource TextBrush}"
+                                               FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,8"/>
+
+                                <ItemsControl ItemsSource="{Binding Items}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="model:SystemInfoItem">
+                                            <Grid Classes="fact" Classes.hit="{Binding IsSearchHit}" Margin="0,3" ColumnDefinitions="150,*">
+                                                <TextBlock Grid.Column="0" Classes="muted" Text="{Binding Label}" FontSize="12"
+                                                           TextWrapping="Wrap" VerticalAlignment="Top"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="12" TextWrapping="Wrap"
+                                                           VerticalAlignment="Top" Classes="verdict"
+                                                           Classes.good="{Binding Status, Converter={x:Static views:StatusTones.IsGood}}"
+                                                           Classes.warning="{Binding Status, Converter={x:Static views:StatusTones.IsWarning}}"
+                                                           Classes.bad="{Binding Status, Converter={x:Static views:StatusTones.IsBad}}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <!-- What the card offers to do, where it offers anything: the Local AI card's check. Drawn from its own template, so a
+                                     card that offers nothing has nothing bound to an action it does not have. -->
+                                <ContentControl Content="{Binding Action}" Margin="0,10,0,0"
+                                                IsVisible="{Binding Action, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <ContentControl.ContentTemplate>
+                                        <DataTemplate x:DataType="model:SystemInfoAction">
+                                            <StackPanel>
+                                                <Button Classes="row" HorizontalAlignment="Left" Padding="12,5"
+                                                        Content="{Binding Label}" Command="{Binding Command}"
+                                                        AutomationProperties.AutomationId="SysInfo_SectionAction"/>
+                                                <TextBlock Text="{Binding Outcome}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
+                                                           Classes="verdict"
+                                                           IsVisible="{Binding Outcome, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                           Classes.good="{Binding OutcomeStatus, Converter={x:Static views:StatusTones.IsGood}}"
+                                                           Classes.warning="{Binding OutcomeStatus, Converter={x:Static views:StatusTones.IsWarning}}"
+                                                           Classes.bad="{Binding OutcomeStatus, Converter={x:Static views:StatusTones.IsBad}}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ContentControl.ContentTemplate>
+                                </ContentControl>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

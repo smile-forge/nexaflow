@@ -49,9 +49,7 @@ public class ServicesSearchableTests : SearchableContentConformanceTests
         // The substitute never runs the queued gather, so this machine's real services never reach the
         // page and the three rows below are the whole list.
         var vm = new ServicesViewModel(RunningShell());
-        vm.Services.Add(Row(ByName,    "contoso sync"));
-        vm.Services.Add(Row(ByDisplay, "windows alpha42 update"));
-        vm.Services.Add(Row(Quiet,     "print spooler"));
+        vm.Load([Row(ByName, "contoso sync"), Row(ByDisplay, "windows alpha42 update"), Row(Quiet, "print spooler")]);
         return vm;
     }
 
@@ -68,7 +66,7 @@ public class ServicesSearchableTests : SearchableContentConformanceTests
     }
 
     private static string[] Visible(ServicesViewModel vm) =>
-        vm.ServicesView.Cast<ServiceRow>().Select(r => r.Name).ToArray();
+        vm.VisibleServices.Select(r => r.Name).ToArray();
 
     private static SearchRequest Query(string text) => SearchSyntax.ParseRequest(text);
 

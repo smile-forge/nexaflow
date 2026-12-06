@@ -10,6 +10,11 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:c="using:Nexaflow.Visuals.Avalonia.Common.Controls">
 
+    <!-- The DataGrid's parts, in the shell's tokens: merged here so an app that merges this draws every grid alike. -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://Nexaflow.Visuals.Avalonia.Common/Themes/DataGrid.axaml"/>
+    </ResourceDictionary.MergedDictionaries>
+
     <!-- ThemedRegion: scene (bottom) → backdrop veil (middle) → content (top).
          Stretch content by default so wrapping a region never alters its layout. -->
     <ControlTheme x:Key="{x:Type c:ThemedRegion}" TargetType="c:ThemedRegion">

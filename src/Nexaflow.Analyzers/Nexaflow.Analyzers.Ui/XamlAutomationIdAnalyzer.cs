@@ -20,14 +20,18 @@ namespace Nexaflow.Analyzers.Ui;
 /// </para>
 /// <para>
 /// XAML is not something Roslyn compiles, so this reads the views as <see cref="AdditionalText"/>: the wiring
-/// in <c>Directory.Build.targets</c> hands every <c>Page</c>/<c>ApplicationDefinition</c> item to the compiler
-/// for exactly this. It is a warning, deliberately — there is a real backlog of un-idded buttons and turning
-/// it into an error would stop the build rather than shrink the backlog.
+/// in <c>Directory.Build.targets</c> hands every WPF <c>Page</c>/<c>ApplicationDefinition</c> item and every
+/// Avalonia <c>AvaloniaXaml</c> item to the compiler for exactly this. The two toolkits write a button and its id
+/// the same way, and the journeys drive either app, so one rule reads both. An id given by a binding — the search
+/// chip composes its ids from the page's prefix — is an id: what it resolves to is the page's to answer.
+/// It is a warning, deliberately — there is a real backlog of un-idded buttons and turning it into an error
+/// would stop the build rather than shrink the backlog.
 /// </para>
 /// <para>
 /// Two exemptions, both because the id would be meaningless rather than merely inconvenient. A button inside
-/// a <c>ControlTemplate</c> is another control's chrome — the id belongs on the templated control, which UIA
-/// surfaces instead. And a property element (<c>&lt;Button.Content&gt;</c>) is not a button at all.
+/// a <c>ControlTemplate</c>, or anywhere in an Avalonia <c>ControlTheme</c>, is another control's chrome — the
+/// id belongs on the templated control, which UIA surfaces instead. And a property element
+/// (<c>&lt;Button.Content&gt;</c>) is not a button at all.
 /// </para>
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
@@ -90,12 +94,12 @@ public sealed class XamlAutomationIdAnalyzer : DiagnosticAnalyzer
     }
 
     /// <summary>
-    /// A hand-authored view. The obj/ filter matters: the WPF targets generate a copy of every page under
-    /// obj\ during compilation, and flagging both would double every diagnostic and point half of them at a
-    /// file nobody can edit.
+    /// A hand-authored view: a WPF <c>.xaml</c> or an Avalonia <c>.axaml</c>. The obj/ filter matters: the WPF targets
+    /// generate a copy of every page under obj\ during compilation, and flagging both would double every diagnostic and
+    /// point half of them at a file nobody can edit.
     /// </summary>
     private static bool IsView(string path) =>
-        path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase)
+        (path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".axaml", StringComparison.OrdinalIgnoreCase))
         && !path.Replace('\\', '/').Contains("/obj/")
         && !path.Replace('\\', '/').Contains("/bin/");
 
@@ -115,11 +119,12 @@ public sealed class XamlAutomationIdAnalyzer : DiagnosticAnalyzer
             && !string.IsNullOrWhiteSpace(a.Value));
 
     /// <summary>
-    /// Inside a <c>ControlTemplate</c> the button is part of some other control's visual tree. UIA reports the
-    /// templated control, so an id here would name a part the test never addresses.
+    /// Inside a <c>ControlTemplate</c>, or an Avalonia <c>ControlTheme</c> (which carries a control's template and the
+    /// styles of its parts), the button is part of some other control's visual tree. UIA reports the templated control,
+    /// so an id here would name a part the test never addresses.
     /// </summary>
     private static bool IsControlChrome(XElement element) =>
-        element.Ancestors().Any(a => a.Name.LocalName == "ControlTemplate");
+        element.Ancestors().Any(a => a.Name.LocalName is "ControlTemplate" or "ControlTheme");
 
     /// <summary>
     /// The element's opening tag name, as a location in a file the compilation only carries — an external

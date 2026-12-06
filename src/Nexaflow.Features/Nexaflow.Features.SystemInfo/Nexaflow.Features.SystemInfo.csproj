@@ -1,18 +1,24 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    System information, Windows services and environment variables: three pages, each a view-model over models gathered off
+    the UI thread, drawn by Avalonia views (Views/, [ViewFor]) — so the feature ships with the Avalonia shell, which finds it
+    in its catalog. WMI and the registry are read here; every change to the machine goes through the shell's elevation bridge.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
     <!-- WMI / CIM access for OS, hardware, Device Guard, TPM and disk info. -->
     <PackageReference Include="System.Management" Version="10.0.13" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Avalonia" Version="12.2.1" />
   </ItemGroup>
 
   <ItemGroup>
@@ -24,7 +30,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
+    <!-- [ViewFor], the search chip, {loc:Str} and the DataGrid with its theme. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
   </ItemGroup>
 
 </Project>

@@ -47,9 +47,12 @@ public class EnvVarsSearchableTests : SearchableContentConformanceTests
         // The substitute never runs the queued gather, so this machine's real environment never reaches
         // the page and the three rows below are the whole list.
         var vm = new EnvironmentVariablesViewModel(RunningShell());
-        vm.Variables.Add(new EnvVarRow(ByName,  @"C:\tools",              EnvScope.User));
-        vm.Variables.Add(new EnvVarRow(ByValue, @"C:\alpha42\bin;C:\bin", EnvScope.User));
-        vm.Variables.Add(new EnvVarRow(Quiet,   @"C:\temp",               EnvScope.User));
+        vm.Load(new EnvVarsBundle(
+        [
+            new EnvVarRow(ByName,  @"C:\tools",              EnvScope.User),
+            new EnvVarRow(ByValue, @"C:\alpha42\bin;C:\bin", EnvScope.User),
+            new EnvVarRow(Quiet,   @"C:\temp",               EnvScope.User),
+        ], []));
         return vm;
     }
 
@@ -63,7 +66,7 @@ public class EnvVarsSearchableTests : SearchableContentConformanceTests
     }
 
     private static string[] Visible(EnvironmentVariablesViewModel vm) =>
-        vm.VariablesView.Cast<EnvVarRow>().Select(v => v.Name).ToArray();
+        vm.VisibleVariables.Select(v => v.Name).ToArray();
 
     private static SearchRequest Query(string text) => SearchSyntax.ParseRequest(text);
 

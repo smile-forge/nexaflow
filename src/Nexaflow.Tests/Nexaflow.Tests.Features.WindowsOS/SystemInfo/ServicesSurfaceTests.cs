@@ -36,7 +36,7 @@ public class ServicesSurfaceTests
         var vm = new ServicesViewModel(localShell);
         Assert.IsNotNull(captured, "the page queues its gather on construction");
 
-        foreach (var row in rows) vm.Services.Add(row);
+        vm.Load(rows);
         shell = localShell;
         return vm;
     }
@@ -55,14 +55,14 @@ public class ServicesSurfaceTests
 
         vm.FilterText = "print";
         CollectionAssert.AreEqual(new[] { "Spooler" },
-                                  vm.ServicesView.Cast<ServiceRow>().Select(r => r.Name).ToArray());
+                                  vm.VisibleServices.Select(r => r.Name).ToArray());
 
         vm.FilterText = "wuau";                    // the short service name, not the display name
         CollectionAssert.AreEqual(new[] { "wuauserv" },
-                                  vm.ServicesView.Cast<ServiceRow>().Select(r => r.Name).ToArray());
+                                  vm.VisibleServices.Select(r => r.Name).ToArray());
 
         vm.FilterText = "   ";
-        Assert.AreEqual(2, vm.ServicesView.Cast<ServiceRow>().Count(), "a blank filter shows every service");
+        Assert.AreEqual(2, vm.VisibleServices.Count, "a blank filter shows every service");
     }
 
     [TestMethod]
@@ -102,13 +102,13 @@ public class ServicesSurfaceTests
     public async Task EachControlButton_AsksTheBridgeForItsOwnOperation_OnThatService()
     {
         var vm = Build(out var shell, rows: [Row("Spooler", "Print Spooler")]);
-        var row = vm.Services.Single();
+        var row = vm.VisibleServices.Single();
 
-        await vm.StartServiceCommand.ExecuteAsync(row);
-        await vm.StopServiceCommand.ExecuteAsync(row);
-        await vm.RestartServiceCommand.ExecuteAsync(row);
-        await vm.PauseServiceCommand.ExecuteAsync(row);
-        await vm.ResumeServiceCommand.ExecuteAsync(row);
+        await row.StartCommand.ExecuteAsync(null);
+        await row.StopCommand.ExecuteAsync(null);
+        await row.RestartCommand.ExecuteAsync(null);
+        await row.PauseCommand.ExecuteAsync(null);
+        await row.ResumeCommand.ExecuteAsync(null);
 
         foreach (var op in new[] { ElevatedOps.ServiceStart, ElevatedOps.ServiceStop, ElevatedOps.ServiceRestart,
                                    ElevatedOps.ServicePause, ElevatedOps.ServiceContinue })
@@ -125,13 +125,13 @@ public class ServicesSurfaceTests
     public async Task ADeclinedUacPrompt_IsSilent_ButARealFailureIsSurfaced()
     {
         var declined = Build(out var declinedShell, ElevatedResult.Declined(), Row("Spooler", "Print Spooler"));
-        await declined.StopServiceCommand.ExecuteAsync(declined.Services.Single());
+        await declined.VisibleServices.Single().StopCommand.ExecuteAsync(null);
         declinedShell.DidNotReceiveWithAnyArgs().ShowError(default!);
 
         var failed = Build(out var failedShell,
             ElevatedResult.Fail(ElevatedErrorKind.Unexpected, "The service did not respond."),
             Row("Spooler", "Print Spooler"));
-        await failed.StopServiceCommand.ExecuteAsync(failed.Services.Single());
+        await failed.VisibleServices.Single().StopCommand.ExecuteAsync(null);
         failedShell.Received().ShowError(Arg.Is<string>(m => m.Contains("did not respond")));
     }
 
@@ -143,17 +143,34 @@ public class ServicesSurfaceTests
     {
         var vm = Build(out var shell, rows: [Row("Spooler", "Print Spooler",
                                                  startMode: ServiceStartModes.Automatic)]);
-        var row = vm.Services.Single();
+        var row = vm.VisibleServices.Single();
 
-        vm.OnStartModeSelected(row, ServiceStartModes.Automatic);   // the ComboBox echoing what it already shows
+        row.StartMode = vm.StartModes.Single(o => o.Mode == ServiceStartModes.Automatic);   // the picker echoing what it already shows
         shell.DidNotReceiveWithAnyArgs().RunElevatedAsync(default!, default);
 
-        vm.OnStartModeSelected(row, ServiceStartModes.Disabled);
+        row.StartMode = vm.StartModes.Single(o => o.Mode == ServiceStartModes.Disabled);
         shell.Received(1).RunElevatedAsync(
             Arg.Is<ElevatedRequest>(r => r.Operations.Any(
                 o => o.Op == ElevatedOps.ServiceSetStartMode
                   && o.Args[ElevatedArgs.StartMode] == ServiceStartModes.Disabled)),
             Arg.Any<CancellationToken>());
+    }
+
+    [TestMethod]
+    [CoversNode("sysinfo-services-startmode")]
+    public void StartupPicker_ADeclinedChange_ShowsTheTypeTheServiceKept()
+    {
+        // A service no machine has: reading its state back finds nothing, so the row keeps the type it had.
+        var vm = Build(out _, ElevatedResult.Declined(), Row("NexaflowNoSuchService", "No such service",
+                                                             startMode: ServiceStartModes.Manual));
+        var row = vm.VisibleServices.Single();
+        var told = 0;
+        row.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(row.StartMode)) told++; };
+
+        row.StartMode = vm.StartModes.Single(o => o.Mode == ServiceStartModes.Disabled);
+
+        Assert.AreEqual(1, told, "the pick is told to show the service's type again");
+        Assert.AreEqual(ServiceStartModes.Manual, row.StartMode?.Mode, "which is the one it kept");
     }
 
     [TestMethod]
@@ -164,6 +181,6 @@ public class ServicesSurfaceTests
 
         CollectionAssert.IsSubsetOf(
             new[] { ServiceStartModes.Automatic, ServiceStartModes.Manual, ServiceStartModes.Disabled },
-            vm.StartModes.ToArray());
+            vm.StartModes.Select(o => o.Mode).ToArray());
     }
 }

@@ -32,6 +32,7 @@
     <!-- Referenced as libraries, not run as analyzers: their tests hand them compilations of their own. -->
     <ProjectReference Include="..\..\Nexaflow.Analyzers\Nexaflow.Analyzers.Content\Nexaflow.Analyzers.Content.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Analyzers\Nexaflow.Analyzers.Io\Nexaflow.Analyzers.Io.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.Analyzers\Nexaflow.Analyzers.Ui\Nexaflow.Analyzers.Ui.csproj" />
   </ItemGroup>
 
   <ItemGroup>

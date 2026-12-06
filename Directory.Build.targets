@@ -4,7 +4,7 @@
   <Import Project="tools\ensure-submodules.targets" />
 
   <!-- Nexaflow.Analyzers.Ui reads the views themselves (NXUI001: a button needs an AutomationId), and Roslyn
-       never sees a .xaml file — so hand every hand-authored view to the compiler as an AdditionalFile. Wired
+       never sees a .xaml file — so hand every hand-authored WPF view to the compiler as an AdditionalFile. Wired
        here rather than in each of the forty-odd WPF projects because the rule is about the surface as a whole:
        a new feature should inherit it by being a WPF project, not by remembering a csproj line. Imported at
        the end of the project, so the SDK's default Page/ApplicationDefinition globs are already populated.
@@ -23,6 +23,17 @@
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <AdditionalFiles Include="@(Page)" />
     <AdditionalFiles Include="@(ApplicationDefinition)" />
+  </ItemGroup>
+
+  <!-- The same rule for the Avalonia views. Avalonia's package lists a project's .axaml files as AvaloniaXaml items in its
+       props, so they are here by now, and a project that has any inherits the rule by having them, as a WPF project does
+       by being one. A WPF project already has the analyzer from the group above, so only its views are added there. -->
+  <ItemGroup Condition="'@(AvaloniaXaml)' != ''
+                        And '$(MSBuildProjectExtension)' == '.csproj'
+                        And !$([System.String]::new('$(MSBuildProjectDirectory)').StartsWith('$(MSBuildThisFileDirectory)external', System.StringComparison.OrdinalIgnoreCase))">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src\Nexaflow.Analyzers\Nexaflow.Analyzers.Ui\Nexaflow.Analyzers.Ui.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" Condition="'$(UseWPF)' != 'true'" />
+    <AdditionalFiles Include="@(AvaloniaXaml)" />
   </ItemGroup>
 
   <!-- Nexaflow.Analyzers.Content holds what a content builder is (NXCB001-004): every builder the one shape, and only the
