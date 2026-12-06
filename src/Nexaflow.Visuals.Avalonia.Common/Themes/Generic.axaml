@@ -8,7 +8,9 @@
 -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:c="using:Nexaflow.Visuals.Avalonia.Common.Controls">
+                    xmlns:c="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+                                        xmlns:v="using:Nexaflow.Visuals.Avalonia.Common.Viewport"
+                                        xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization">
 
     <!-- The DataGrid's parts, in the shell's tokens: merged here so an app that merges this draws every grid alike. -->
     <ResourceDictionary.MergedDictionaries>
@@ -200,6 +202,102 @@
         </Setter>
         <Style Selector="^:disabled">
             <Setter Property="Opacity" Value="0.4"/>
+        </Style>
+    </ControlTheme>
+
+    <!-- A PanZoomSurface's chips: small, flat, in the surface colour, the accent under the pointer. -->
+    <ControlTheme x:Key="PanZoomChip" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="3"/>
+        <Setter Property="Padding" Value="7,1,7,2"/>
+        <Setter Property="Margin" Value="4,0,0,0"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="MinWidth" Value="26"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                      Foreground="{TemplateBinding Foreground}"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover">
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+    </ControlTheme>
+
+    <!-- PanZoomSurface: the content on a clipping stage, laid out at its own size and moved by the transform the control sets
+         from its top-left corner; the overview in a corner, shown while something is off screen (:overview), the corner chosen
+         by :bottomleft / :topright / :topleft; and the readout with its chips top right. The whole surface is hit-testable, so
+         the wheel and a drag over empty space are the surface's rather than falling through to whatever is behind. -->
+    <ControlTheme x:Key="{x:Type v:PanZoomSurface}" TargetType="v:PanZoomSurface">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+        <Setter Property="Cursor" Value="SizeAll"/>
+        <Setter Property="MiniMapViewportStroke" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel Background="{TemplateBinding Background}">
+                    <Canvas ClipToBounds="True">
+                        <ContentPresenter Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          RenderTransformOrigin="0,0"/>
+                    </Canvas>
+
+                    <Panel Name="PART_OverviewPanel" IsVisible="False" Width="168" Height="112"
+                           HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,8"
+                           Cursor="Hand" ToolTip.Tip="{loc:Str Common.PanZoom.OverviewTip}">
+                        <Border Background="{DynamicResource SurfaceBrush}" Opacity="0.87" CornerRadius="4"/>
+                        <v:PanZoomOverview Name="PART_Overview" Width="168" Height="112"
+                                           ItemBrush="{DynamicResource AccentBrush}"
+                                           ViewportStroke="{TemplateBinding MiniMapViewportStroke}"
+                                           ViewportFill="{TemplateBinding MiniMapViewportFill}"/>
+                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4"
+                                IsHitTestVisible="False"/>
+                    </Panel>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,6,0"
+                                Cursor="Arrow" IsVisible="{TemplateBinding ShowZoomChrome}">
+                        <TextBlock VerticalAlignment="Center" Margin="2,0,6,0" FontSize="11" MinWidth="34" TextAlignment="Right"
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   Text="{Binding ZoomPercent, RelativeSource={RelativeSource TemplatedParent}, StringFormat='{}{0:0}%'}"/>
+                        <Button Name="PART_ZoomOut" Theme="{StaticResource PanZoomChip}" Content="−"
+                                ToolTip.Tip="{loc:Str Common.PanZoom.ZoomOutTip}"/>
+                        <Button Name="PART_ZoomIn" Theme="{StaticResource PanZoomChip}" Content="+"
+                                ToolTip.Tip="{loc:Str Common.PanZoom.ZoomInTip}"/>
+                        <Button Name="PART_Fit" Theme="{StaticResource PanZoomChip}" Content="{loc:Str Common.PanZoom.Fit}"
+                                ToolTip.Tip="{loc:Str Common.PanZoom.FitTip}"/>
+                        <Button Name="PART_ActualSize" Theme="{StaticResource PanZoomChip}" Content="1:1"
+                                ToolTip.Tip="{loc:Str Common.PanZoom.ActualSizeTip}"/>
+                    </StackPanel>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:overview /template/ Panel#PART_OverviewPanel">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="^:bottomleft /template/ Panel#PART_OverviewPanel">
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Margin" Value="8,0,0,8"/>
+        </Style>
+        <Style Selector="^:topright /template/ Panel#PART_OverviewPanel">
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="Margin" Value="0,8,8,0"/>
+        </Style>
+        <Style Selector="^:topleft /template/ Panel#PART_OverviewPanel">
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="Margin" Value="8,8,0,0"/>
         </Style>
     </ControlTheme>
 </ResourceDictionary>
