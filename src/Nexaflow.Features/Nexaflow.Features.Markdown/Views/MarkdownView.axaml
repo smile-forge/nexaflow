@@ -194,16 +194,15 @@
             <Setter Property="Height" Value="12"/>
             <Setter Property="Stretch" Value="None"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="RenderTransform" Value="rotate(0deg)"/>
         </Style>
         <Style Selector="Path.spinner[IsVisible=True]">
             <Style.Animations>
                 <Animation Duration="0:0:1" IterationCount="INFINITE">
                     <KeyFrame Cue="0%">
-                        <Setter Property="RenderTransform" Value="rotate(0deg)"/>
+                        <Setter Property="RotateTransform.Angle" Value="0"/>
                     </KeyFrame>
                     <KeyFrame Cue="100%">
-                        <Setter Property="RenderTransform" Value="rotate(360deg)"/>
+                        <Setter Property="RotateTransform.Angle" Value="360"/>
                     </KeyFrame>
                 </Animation>
             </Style.Animations>
@@ -277,7 +276,9 @@
                             Command="{Binding SummarizeCommand}">
                         <StackPanel Orientation="Horizontal" Spacing="5">
                             <!-- A summary of this document under way, from here or by the assistant; the tooltip says how far it has got. -->
-                            <Path Classes="spinner" Data="M 6 1 A 5 5 0 1 1 1 6" IsVisible="{Binding IsSummarizing}"/>
+                            <Path Classes="spinner" Data="M 6 1 A 5 5 0 1 1 1 6" IsVisible="{Binding IsSummarizing}">
+                                <Path.RenderTransform><RotateTransform/></Path.RenderTransform>
+                            </Path>
                             <TextBlock Text="{loc:Str Markdown.Toolbar.Summarize}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
@@ -289,7 +290,9 @@
                             Command="{Binding OpenTranslateCommand}">
                         <StackPanel Orientation="Horizontal" Spacing="5">
                             <!-- A translation of this document under way, into any language; the tooltip says which, and how far each has got. -->
-                            <Path Classes="spinner" Data="M 6 1 A 5 5 0 1 1 1 6" IsVisible="{Binding IsTranslating}"/>
+                            <Path Classes="spinner" Data="M 6 1 A 5 5 0 1 1 1 6" IsVisible="{Binding IsTranslating}">
+                                <Path.RenderTransform><RotateTransform/></Path.RenderTransform>
+                            </Path>
                             <TextBlock Text="{loc:Str Markdown.Toolbar.Translate}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
