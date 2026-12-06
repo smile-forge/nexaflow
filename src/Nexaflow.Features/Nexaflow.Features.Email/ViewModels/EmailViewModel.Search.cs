@@ -1,19 +1,13 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common.Search;
-using Nexaflow.Features.Email.Model;
-using Nexaflow.Markdown.Rtf;
 using Nexaflow.Search;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Text.Surface;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Features.Email.ViewModels;
 
@@ -21,7 +15,8 @@ namespace Nexaflow.Features.Email.ViewModels;
 /// The email viewer as a searchable page. It searches what the message is currently showing: the body pane
 /// on screen, the raw headers only while that list is open, and every attachment — by name, by the text
 /// inside it, and into any message it carries. Each hit says where it came from, and displaying one lights
-/// up that place: the matched body text, the matching header row, or the attachment tile.
+/// up that place: the matched body text, the matching header row, or the attachment tile. Switching the body
+/// to another view carries a displayed search over to it.
 /// </summary>
 internal sealed partial class EmailViewModel : ISearchable
 {
@@ -45,20 +40,23 @@ internal sealed partial class EmailViewModel : ISearchable
     partial void OnSearchMatchCountChanged(int value) => OnPropertyChanged(nameof(HasSearchMatches));
 
     // ── View collaboration ────────────────────────────────────────────────────
-    // The rendered body's surface highlights its own matches; a plain-text / HTML-source body
-    // is a text box whose match is shown by selecting it. Set by EmailView; absent in a headless test.
+    // Each body view is drawn on a text surface of its own, which marks what it finds in what it shows and steps through it. Set by
+    // EmailView; absent in a headless test, where the body's matches are still counted and listed.
 
-    /// <summary>Runs the matcher against the rendered body surface, highlighting it, and returns the matches.</summary>
-    internal System.Func<TextSearchMatcher, IReadOnlyList<RenderedMatch>>? FindInRenderedBody { get; set; }
-    internal System.Action<int>? StepRenderedBody { get; set; }
-    internal System.Action?      ClearRenderedBody { get; set; }
+    /// <summary>Runs the matcher against the surface drawing <see cref="EmailBodyView"/>, marking what it finds there, and returns it.</summary>
+    internal System.Func<EmailBodyView, TextSearchMatcher, IReadOnlyList<RenderedMatch>>? FindInBody { get; set; }
 
-    /// <summary>Asks the active body text box to select and reveal a span.</summary>
-    public event System.Action<int, int>? BodySelectionRequested;
+    /// <summary>Steps the given body view's surface through what it found, by so many places.</summary>
+    internal System.Action<EmailBodyView, int>? StepFoundInBody { get; set; }
 
-    private bool _renderedBodyActive;
-    private (int Offset, int Length)[] _bodyMatches = [];
-    private int _currentBody = -1;
+    /// <summary>Takes the given body view's marks away.</summary>
+    internal System.Action<EmailBodyView>? ClearFoundInBody { get; set; }
+
+    /// <summary>The body view a displayed search marked, while one does.</summary>
+    private EmailBodyView? _searchedBody;
+
+    /// <summary>The search on display, carried over to the body view the reader switches to.</summary>
+    private (TextSearchMatcher Matcher, SearchRequest Request)? _shown;
 
     // ── ISearchable ───────────────────────────────────────────────────────────
 
@@ -85,8 +83,7 @@ internal sealed partial class EmailViewModel : ISearchable
     {
         EmailBodyView.PlainText  => PlainText,
         EmailBodyView.HtmlSource => HtmlSource,
-        _ when IsRichText        => RtfParser.Text(RenderedMarkdown),
-        _                        => RenderedMarkdown,
+        _                        => _message?.RenderedWords ?? string.Empty,
     };
 
     public async Task<SearchOutcome> SearchAsync(SearchRequest request, bool display, CancellationToken ct)
@@ -133,7 +130,7 @@ internal sealed partial class EmailViewModel : ISearchable
         for (var i = 0; i < Attachments.Count; i++)
         {
             ct.ThrowIfCancellationRequested();
-            if (!AttachmentMatches(Attachments[i].Source, matcher, MaxNesting)) continue;
+            if (!Attachments[i].Source.Mentions(matcher, MaxNesting)) continue;
             total++;
             Add(hits, $"attachment:{i}", Str.Format("Email.Search.AttachmentFormat", Attachments[i].DisplayName),
                 $"{Attachments[i].ContentType}, {Attachments[i].SizeText}");
@@ -154,6 +151,7 @@ internal sealed partial class EmailViewModel : ISearchable
     private SearchOutcome Show(TextSearchMatcher matcher, SearchRequest request, CancellationToken ct)
     {
         ClearHighlights();
+        _shown            = (matcher, request);
         CurrentSearchTerm = SearchSyntax.Format(request);
         IsSearchActive    = true;   // true at zero too: "no matches for X" is a result worth showing
 
@@ -172,113 +170,78 @@ internal sealed partial class EmailViewModel : ISearchable
 
         for (var i = 0; i < Attachments.Count; i++)
         {
-            if (!AttachmentMatches(Attachments[i].Source, matcher, MaxNesting)) continue;
+            if (!Attachments[i].Source.Mentions(matcher, MaxNesting)) continue;
             Attachments[i].Highlighted = true;
             total++;
             Add(hits, $"attachment:{i}", Str.Format("Email.Search.AttachmentFormat", Attachments[i].DisplayName),
                 $"{Attachments[i].ContentType}, {Attachments[i].SizeText}");
         }
 
-        total += ShowBody(matcher, ct, hits);
+        total += ShowInBody(matcher, ct, hits);
 
         SearchMatchCount = total;
         return total == 0 ? SearchOutcome.None() : SearchOutcome.Found(hits, total);
     }
 
-    // Lights up the body matches in the pane on screen, returning how many there were.
-    private int ShowBody(TextSearchMatcher matcher, CancellationToken ct, List<SearchHit> hits)
+    /// <summary>
+    /// Marks the body matches in the pane on screen, returning how many there were. The rendered pane's are listed as the surface finds
+    /// them in what it draws; a text pane's by the lines they are on, as the agent reads them — the surface marks the same occurrences.
+    /// </summary>
+    private int ShowInBody(TextSearchMatcher matcher, CancellationToken ct, List<SearchHit> hits)
     {
-        // The rendered pane highlights its own visible text; a text pane is selected into.
+        _searchedBody = BodyView;
+        var marked = FindInBody?.Invoke(BodyView, matcher);
+
         if (BodyView == EmailBodyView.Rendered)
         {
-            _renderedBodyActive = true;
-            var matches = FindInRenderedBody?.Invoke(matcher) ?? [];
+            var matches = marked ?? [];
             foreach (var m in matches.Take(SearchHitCap))
                 Add(hits, $"body:{m.Ordinal}", Str.Format("Email.Search.BodyMatchFormat", m.Ordinal + 1), m.Preview);
             return matches.Count;
         }
 
-        var found = new List<(int Offset, int Length)>();
+        var found = 0;
         foreach (var line in matcher.ScanLines(ShownBody))
         {
             ct.ThrowIfCancellationRequested();
-            foreach (var (index, length) in matcher.Occurrences(line.Text))
+            foreach (var _ in matcher.Occurrences(line.Text))
             {
-                found.Add((line.Offset + index, length));
-                Add(hits, $"body:{found.Count}", Str.Format("Email.Search.LineFormat", line.Index + 1), line.Text);
+                found++;
+                Add(hits, $"body:{found}", Str.Format("Email.Search.LineFormat", line.Index + 1), line.Text);
             }
         }
-
-        _bodyMatches = [.. found];
-        _currentBody = found.Count > 0 ? 0 : -1;
-        if (found.Count > 0) BodySelectionRequested?.Invoke(found[0].Offset, found[0].Length);
-        return found.Count;
+        return found;
     }
 
-    // ── Attachment content search (name → text → nested message) ────────────────
-
-    private bool AttachmentMatches(EmailAttachment a, TextSearchMatcher matcher, int depth)
+    /// <summary>Shows <paramref name="view"/>, and a search on display there too, so what the chip counts is what the reader sees.</summary>
+    private void ShowBody(EmailBodyView view)
     {
-        if (matcher.Matches(a.DisplayName)) return true;
+        if (BodyView == view) return;
 
-        if (IsTextContentType(a.ContentType) && Decode(a.Content) is { } text && matcher.ScanLines(text).Any())
-            return true;
-
-        // A carried message (message/rfc822): search its headers, its body, and — recursively — anything it
-        // in turn carries, so "find invoice" reaches an invoice attached to a forwarded mail.
-        if (depth > 0 && IsMessageContentType(a.ContentType) && ParseNested(a) is { } nested)
-        {
-            if (nested.Headers.Any(h => matcher.Matches($"{h.Field}: {h.Value}"))) return true;
-
-            var body = !string.IsNullOrEmpty(nested.TextBody) ? nested.TextBody : nested.HtmlBody;
-            if (!string.IsNullOrEmpty(body) && matcher.ScanLines(body).Any()) return true;
-
-            if (nested.Attachments.Any(na => AttachmentMatches(na, matcher, depth - 1))) return true;
-        }
-        return false;
+        BodyView = view;
+        if (_shown is { } shown) Show(shown.Matcher, shown.Request, CancellationToken.None);
     }
-
-    private static string? Decode(byte[] bytes)
-    {
-        try   { return Encoding.UTF8.GetString(bytes); }
-        catch { return null; }
-    }
-
-    private static EmailDocument? ParseNested(EmailAttachment a)
-    {
-        try
-        {
-            using var ms = new MemoryStream(a.Content, writable: false);
-            return Reading.EmailDocumentReader.Instance.Read(ms, a.DisplayName);
-        }
-        catch { return null; }
-    }
-
-    private static bool IsMessageContentType(string? contentType) =>
-        contentType?.Split(';')[0].Trim().Equals("message/rfc822", System.StringComparison.OrdinalIgnoreCase) == true;
 
     // ── Navigation / dismissal (the toolbar chip) ─────────────────────────────
 
     [RelayCommand]
-    private void FindNextMatch() => StepBody(+1);
+    private void FindNextMatch() => StepThroughBody(+1);
 
     [RelayCommand]
-    private void FindPreviousMatch() => StepBody(-1);
+    private void FindPreviousMatch() => StepThroughBody(-1);
 
     // Stepping walks the body occurrences — the positional matches. Header and attachment hits are shown as
     // steady highlights on their row/tile, not points to scroll between.
-    private void StepBody(int delta)
+    private void StepThroughBody(int delta)
     {
-        if (_renderedBodyActive) { StepRenderedBody?.Invoke(delta); return; }
-        if (_bodyMatches.Length == 0) return;
-        _currentBody = (_currentBody + delta + _bodyMatches.Length) % _bodyMatches.Length;
-        BodySelectionRequested?.Invoke(_bodyMatches[_currentBody].Offset, _bodyMatches[_currentBody].Length);
+        if (_searchedBody is { } searched) StepFoundInBody?.Invoke(searched, delta);
     }
 
     [RelayCommand]
     private void ClearSearch()
     {
         ClearHighlights();
+        _shown            = null;
         SearchMatchCount  = 0;
         CurrentSearchTerm = string.Empty;
         IsSearchActive    = false;
@@ -286,10 +249,8 @@ internal sealed partial class EmailViewModel : ISearchable
 
     private void ClearHighlights()
     {
-        if (_renderedBodyActive) ClearRenderedBody?.Invoke();
-        _renderedBodyActive = false;
-        _bodyMatches = [];
-        _currentBody = -1;
+        if (_searchedBody is { } searched) ClearFoundInBody?.Invoke(searched);
+        _searchedBody = null;
         foreach (var h in AllHeaders)  h.Highlighted = false;
         foreach (var a in Attachments) a.Highlighted = false;
     }

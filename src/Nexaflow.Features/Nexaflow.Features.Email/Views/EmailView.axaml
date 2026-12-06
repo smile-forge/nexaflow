@@ -1,0 +1,310 @@
+<!--
+    The Email page: the envelope (subject, the fields the message has, and every raw header folded under them), the body-view
+    toolbar with the search and zoom chips, the body on its own card — rendered, as plain text or as its HTML source, each on a text
+    surface of its own that marks what a search found in it — and the attachment strip. A message that could not be read shows why
+    where the message would be.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Email.ViewModels"
+             xmlns:surface="using:Nexaflow.Visuals.Avalonia.Text.Surface"
+             xmlns:engine="using:Nexaflow.Markdown.Engine"
+             xmlns:controls="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Email.Views.EmailView"
+             x:ClassModifier="internal"
+             x:DataType="vm:EmailViewModel"
+             AutomationProperties.AutomationId="EmailView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <!-- The envelope: a muted caption beside each field, and the field itself, which can be selected and copied — an address, a date. -->
+        <Style Selector="TextBlock.label">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Margin" Value="0,0,10,2"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+        </Style>
+        <Style Selector="SelectableTextBlock.value">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Margin" Value="0,0,0,2"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+
+        <!-- A raw header row washes with the search colour while a "?" search matched it. -->
+        <Style Selector="Border.header">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Border.header.found">
+            <Setter Property="Background" Value="{DynamicResource Search.RowWash}"/>
+        </Style>
+
+        <!-- The toolbar's flat buttons: framed in the border colour, the surface colour under the pointer; the body view on screen
+             takes the accent, so which representation is shown is unmistakable. -->
+        <Style Selector="Button.tool">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="10,4"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.12"/>
+                </Transitions>
+            </Setter>
+
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+            </Style>
+        </Style>
+        <Style Selector="Button.tool.shown /template/ ContentPresenter#PART_ContentPresenter, Button.tool.shown:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+        </Style>
+
+        <!-- An attachment's tile: on the second surface tone, framed; the accent and a heavier frame while a search matched it. -->
+        <Style Selector="Button.attachment">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="Margin" Value="0,0,8,8"/>
+            <Setter Property="Cursor" Value="Hand"/>
+
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+        </Style>
+        <Style Selector="Button.attachment.found">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderThickness" Value="2"/>
+
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="BorderThickness" Value="2"/>
+            </Style>
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Ctrl+D0"       Command="{Binding Zoom.ResetZoomCommand}"/>
+        <KeyBinding Gesture="Ctrl+NumPad0"  Command="{Binding Zoom.ResetZoomCommand}"/>
+        <KeyBinding Gesture="Ctrl+OemPlus"  Command="{Binding Zoom.ZoomInCommand}"/>
+        <KeyBinding Gesture="Ctrl+Add"      Command="{Binding Zoom.ZoomInCommand}"/>
+        <KeyBinding Gesture="Ctrl+OemMinus" Command="{Binding Zoom.ZoomOutCommand}"/>
+        <KeyBinding Gesture="Ctrl+Subtract" Command="{Binding Zoom.ZoomOutCommand}"/>
+    </UserControl.KeyBindings>
+
+    <Panel>
+        <!-- The message could not be read: why, where it would be. -->
+        <TextBlock Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}"
+                   Foreground="{DynamicResource DangerBrush}"
+                   TextWrapping="Wrap" MaxWidth="480"
+                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+
+        <Grid RowDefinitions="Auto,Auto,*,Auto" IsVisible="{Binding !HasError}">
+
+            <!-- ══ Envelope ══ -->
+            <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="16,12">
+                <StackPanel>
+                    <SelectableTextBlock Text="{Binding Subject, TargetNullValue={loc:Str Email.Header.NoSubject}}"
+                                         FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"
+                                         TextWrapping="Wrap" Margin="0,0,0,8"/>
+
+                    <!-- Only the fields the message has: a row it lacks is dropped, not left blank. -->
+                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto">
+                        <TextBlock Grid.Row="0" Grid.Column="0" Classes="label" Text="{loc:Str Email.Header.From}"
+                                   IsVisible="{Binding From, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        <SelectableTextBlock Grid.Row="0" Grid.Column="1" Classes="value" Text="{Binding From}"
+                                             IsVisible="{Binding From, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" Classes="label" Text="{loc:Str Email.Header.To}"
+                                   IsVisible="{Binding To, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        <SelectableTextBlock Grid.Row="1" Grid.Column="1" Classes="value" Text="{Binding To}"
+                                             IsVisible="{Binding To, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+
+                        <TextBlock Grid.Row="2" Grid.Column="0" Classes="label" Text="{loc:Str Email.Header.Cc}"
+                                   IsVisible="{Binding HasCc}"/>
+                        <SelectableTextBlock Grid.Row="2" Grid.Column="1" Classes="value" Text="{Binding Cc}"
+                                             IsVisible="{Binding HasCc}"/>
+
+                        <TextBlock Grid.Row="3" Grid.Column="0" Classes="label" Text="{loc:Str Email.Header.Date}"
+                                   IsVisible="{Binding DateText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        <SelectableTextBlock Grid.Row="3" Grid.Column="1" Classes="value" Text="{Binding DateText}"
+                                             IsVisible="{Binding DateText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    </Grid>
+
+                    <!-- Every raw header, folded away to start with, and capped in height with its own scrollbar so a message with many
+                         long ones (Received chains, DKIM, ARC) cannot push the body off the screen. Drawn flat on the envelope: the
+                         theme's card around an expander would be a second frame inside this one. -->
+                    <Expander Header="{loc:Str Email.Header.AllHeaders}" IsExpanded="{Binding HeadersExpanded}"
+                              AutomationProperties.AutomationId="Email_AllHeaders"
+                              HorizontalAlignment="Stretch" Margin="0,8,0,0">
+                        <Expander.Resources>
+                            <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="Transparent"/>
+                            <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="Transparent"/>
+                            <SolidColorBrush x:Key="ExpanderHeaderBackgroundPressed" Color="Transparent"/>
+                            <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="Transparent"/>
+                            <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPointerOver" Color="Transparent"/>
+                            <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPressed" Color="Transparent"/>
+                            <SolidColorBrush x:Key="ExpanderContentBackground" Color="Transparent"/>
+                            <SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="Transparent"/>
+
+                            <Thickness x:Key="ExpanderHeaderBorderThickness">0</Thickness>
+                            <Thickness x:Key="ExpanderContentDownBorderThickness">0</Thickness>
+                            <Thickness x:Key="ExpanderHeaderPadding">0,2,4,2</Thickness>
+                            <Thickness x:Key="ExpanderContentPadding">0,6,0,0</Thickness>
+                            <x:Double x:Key="ExpanderMinHeight">26</x:Double>
+                        </Expander.Resources>
+
+                        <ScrollViewer MaxHeight="200" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding AllHeaders}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:EmailHeaderItem">
+                                        <!-- An item of the list to UI Automation, read as the header it holds: a border is otherwise
+                                             no element of its own, and its words would stand loose in the list. -->
+                                        <Border Classes="header" Classes.found="{Binding Highlighted}"
+                                                Margin="0,0,0,3" CornerRadius="2" Padding="2,1"
+                                                AutomationProperties.AutomationId="Email_HeaderRow"
+                                                AutomationProperties.AccessibilityView="Control"
+                                                AutomationProperties.ControlTypeOverride="ListItem"
+                                                AutomationProperties.Name="{Binding Field}">
+                                            <Grid ColumnDefinitions="160,*">
+                                                <SelectableTextBlock Grid.Column="0" Text="{Binding Field}"
+                                                                     Foreground="{DynamicResource TextMutedBrush}"
+                                                                     FontSize="11" TextWrapping="Wrap" Margin="0,0,10,0"/>
+                                                <SelectableTextBlock Grid.Column="1" Text="{Binding Value}"
+                                                                     Foreground="{DynamicResource TextBrush}"
+                                                                     FontSize="11" TextWrapping="Wrap"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Expander>
+                </StackPanel>
+            </Border>
+
+            <!-- ══ Body-view toolbar ══ -->
+            <DockPanel Grid.Row="1" Margin="16,8,16,0">
+                <!-- Zoom % (right): click for a preset, or Ctrl+scroll / Ctrl+± over the body. -->
+                <controls:ZoomChip DockPanel.Dock="Right" VerticalAlignment="Center" PagePrefix="Email" Zoom="{Binding Zoom}"/>
+
+                <StackPanel Orientation="Horizontal">
+                    <!-- Each form appears only when the message carries it, so the toolbar also says what the sender sent. -->
+                    <Button Classes="tool" Classes.shown="{Binding IsRenderedView}" Command="{Binding ShowRenderedCommand}"
+                            Content="{loc:Str Email.Toolbar.Rendered}"
+                            AutomationProperties.AutomationId="Email_Rendered"/>
+                    <Button Classes="tool" Classes.shown="{Binding IsPlainTextView}" Command="{Binding ShowPlainTextCommand}"
+                            Content="{loc:Str Email.Toolbar.PlainText}" IsVisible="{Binding HasPlainText}"
+                            AutomationProperties.AutomationId="Email_PlainText"/>
+                    <Button Classes="tool" Classes.shown="{Binding IsHtmlSourceView}" Command="{Binding ShowHtmlSourceCommand}"
+                            Content="{loc:Str Email.Toolbar.HtmlSource}" IsVisible="{Binding HasHtmlBody}"
+                            AutomationProperties.AutomationId="Email_HtmlSource"/>
+
+                    <Button Classes="tool" Margin="10,0,0,0" Command="{Binding OpenInBrowserCommand}"
+                            Content="{loc:Str Email.Toolbar.OpenInBrowser}" IsVisible="{Binding HasHtmlBody}"
+                            AutomationProperties.AutomationId="Email_OpenInBrowser"/>
+
+                    <!-- What an AI-bar "?" search found across the headers, the body and the attachments. -->
+                    <controls:SearchStatusChip PagePrefix="Email" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- ══ Body ══ -->
+            <!-- The message sits on its own card rather than floating over the window's background. Each form is drawn on a text surface of
+                 its own, kept while the page is open, so switching back and forth keeps where each was read to. A rich-text body is drawn in
+                 the theme's colours too, keeping only the colours its writer set. -->
+            <Border Grid.Row="2" Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                    CornerRadius="6" Margin="16,8,16,8" ClipToBounds="True">
+                <Panel>
+                    <surface:NexaTextSurface x:Name="RenderedBody"
+                                             AutomationProperties.AutomationId="Email_RenderedBody"
+                                             IsVisible="{Binding IsRenderedView}"
+                                             Pictures="{Binding MarkdownPictures}"
+                                             WrittenIn="{Binding RenderedLanguage}"
+                                             Document="{Binding RenderedMarkdown, Converter={x:Static surface:AsEditedDocument.Instance}}"
+                                             BaseFontSize="{Binding Zoom.FontSize}"
+                                             ContentPadding="14,10"
+                                             VerticalScrollBarVisibility="Auto"
+                                             Background="Transparent"/>
+
+                    <!-- The text part as written, set as typed and wrapped to the card. -->
+                    <surface:NexaTextSurface x:Name="PlainTextBody"
+                                             AutomationProperties.AutomationId="Email_PlainTextBody"
+                                             IsVisible="{Binding IsPlainTextView}"
+                                             WrittenIn="{x:Static engine:ContentLanguages.AsTyped}"
+                                             Document="{Binding PlainText, Converter={x:Static surface:AsEditedDocument.Instance}}"
+                                             WrapsLines="True"
+                                             BaseFontSize="{Binding Zoom.FontSize}"
+                                             ContentPadding="14,10"
+                                             VerticalScrollBarVisibility="Auto"
+                                             Background="Transparent"/>
+
+                    <!-- The raw markup, coloured as HTML is, which is where to check where a link really points. -->
+                    <surface:NexaTextSurface x:Name="HtmlSourceBody"
+                                             AutomationProperties.AutomationId="Email_HtmlSourceBody"
+                                             IsVisible="{Binding IsHtmlSourceView}"
+                                             WrittenIn="html"
+                                             Document="{Binding HtmlSource, Converter={x:Static surface:AsEditedDocument.Instance}}"
+                                             WrapsLines="True"
+                                             BaseFontSize="{Binding Zoom.FontSize}"
+                                             ContentPadding="14,10"
+                                             VerticalScrollBarVisibility="Auto"
+                                             Background="Transparent"/>
+                </Panel>
+            </Border>
+
+            <!-- ══ Attachments ══ -->
+            <Border Grid.Row="3" Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16,10"
+                    IsVisible="{Binding HasAttachments}">
+                <StackPanel>
+                    <TextBlock Text="{loc:Str Email.Attachments.Title}" Foreground="{DynamicResource TextMutedBrush}"
+                               FontSize="11" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <ItemsControl ItemsSource="{Binding Attachments}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:EmailAttachmentItem">
+                                <!-- Opens in the viewer that suits it; its type on hover. -->
+                                <Button Classes="attachment" Classes.found="{Binding Highlighted}"
+                                        Command="{Binding $parent[ItemsControl].((vm:EmailViewModel)DataContext).OpenAttachmentCommand}"
+                                        CommandParameter="{Binding}"
+                                        ToolTip.Tip="{Binding ContentType}"
+                                        AutomationProperties.AutomationId="Email_AttachmentTile"
+                                        AutomationProperties.Name="{Binding DisplayName}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="📎" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding DisplayName}" Foreground="{DynamicResource TextBrush}"
+                                                   VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding SizeText}" Foreground="{DynamicResource TextMutedBrush}"
+                                                   FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Panel>
+</UserControl>

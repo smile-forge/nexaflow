@@ -7,7 +7,7 @@ Opens a saved `.eml` or Outlook `.msg` file and shows the message, its headers a
 ## Opening messages
 
 - Double-click an `.eml` or `.msg` in the [File System](help:FileSystem) page, or choose **As Email** from its actions. A message inside a zip opens where it is, with nothing to extract first.
-- Subject, From, To, Cc and the date, in your local time, sit above the body. A field the message does not have is not shown.
+- Subject, From, To, Cc and the date, in your local time, sit above the body. A field the message does not have is not shown, and any field can be selected and copied — an address, the date.
 - A `.msg` takes its sender, its To and Cc lists and its sent date from Outlook's own storage, so the envelope is filled in for a message that never crossed the internet.
 - A truncated export, or a file that is not really a message, shows the reason where the message would be.
 
@@ -17,7 +17,9 @@ Opens a saved `.eml` or Outlook `.msg` file and shows the message, its headers a
 - Pictures carried inside the message are shown in place, and a message with only a plain-text part shows that text.
 - Select part of the rendered message and copy it, and the clipboard gets plain text, HTML and markdown at once.
 - The toolbar offers [Rendered, Plain text and HTML source](locate:Email_Rendered,Email_PlainText,Email_HtmlSource). Every message opens on Rendered; the other two appear only when the message carries that form, so the toolbar also tells you what the sender sent.
-- **Plain text** shows the text part as written, in a monospaced pane you can select and copy from. **HTML source** shows the raw markup, which is where to check where a link really points.
+- **Plain text** shows the text part as written, in a pane you can select and copy from. **HTML source** shows the raw markup, coloured as HTML, which is where to check where a link really points.
+- Each view keeps its own place, so switching back and forth leaves you where you were reading.
+- [Zoom](locate:Email_ZoomLabel) the body with Ctrl and the mouse wheel or Ctrl with + and −, or pick a size from the percentage beside the toolbar; Ctrl+0 puts it back.
 - [Open in browser](locate:Email_OpenInBrowser) writes the HTML and its embedded images to a scratch folder and opens them in a browser tab inside Nexaflow, so the message keeps the sender's layout. The copy is temporary and is removed when Nexaflow closes, and the button appears only for a message that has an HTML body.
 
 ## Headers
@@ -37,7 +39,7 @@ Opens a saved `.eml` or Outlook `.msg` file and shows the message, its headers a
 ## Searching
 
 - Type `?` and a word or two into [the AI bar](locate:AiInputBox) to search this message: the body, every attachment by name, the words inside a text attachment, and — while All headers is open — the headers.
-- Matches are highlighted in the rendered body and selected in the Plain text and HTML source views, and a matching header row or attachment tile is marked.
+- Matches are highlighted in whichever body view is showing, and switching to another view carries the search across to it. A matching header row or attachment tile is marked too.
 - In an `.eml`, the search also looks inside a message forwarded as an attachment — its headers, its body and its own attachments.
 - A chip beside the toolbar counts the matches, steps through the ones in the body, and clears the search in one click. No matches is reported too, so you know the search ran.
 

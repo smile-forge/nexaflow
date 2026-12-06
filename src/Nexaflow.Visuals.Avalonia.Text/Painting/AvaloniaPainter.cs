@@ -51,11 +51,8 @@ public static class AvaloniaPainter
     {
         if (!piece.Exists) return;
 
-        var walk = new Walk(dc, AvaloniaMedium.OnThisThread.Ink(ink), device ?? Matrix.Identity);
         var near = showing is { } shown ? LayoutRect.Offset(Around(shown), by) : (LayoutRect?)null;
-
-        walk.Descend(piece, washes: true, by, near);
-        walk.Descend(piece, washes: false, by, near);
+        new Walk(dc, AvaloniaMedium.OnThisThread.Ink(ink), device ?? Matrix.Identity).Layers(piece, by, near);
     }
 
     /// <summary>
@@ -157,7 +154,10 @@ public static class AvaloniaPainter
     internal static DrawingGroup Recording(LayoutPiece piece, IBrush ink)
     {
         var recorded = new DrawingGroup();
-        using (var dc = recorded.Open()) Paint(dc, piece, ink);
+        if (!piece.Exists) return recorded;
+
+        using (var dc = recorded.Open())
+            new Walk(dc, AvaloniaMedium.OnThisThread.Ink(ink), Matrix.Identity) { IntoDrawing = true }.Layers(piece, default, null);
 
         return recorded;
     }
@@ -176,6 +176,9 @@ public static class AvaloniaPainter
 
     /// <summary>Lines a mark draws, one pen for each ink: a line is a pixel wide whatever it is drawn in.</summary>
     private static readonly ConditionalWeakTable<IBrush, IPen> Lines = new();
+
+    /// <summary>What a bitmap recorded into a drawing is filled in with: the bitmap stretched over the rectangle, one brush for each bitmap.</summary>
+    private static readonly ConditionalWeakTable<Bitmap, IImmutableBrush> Fillings = new();
 
     /// <summary>The outlines a stroke no Avalonia pen draws inks, worked out once for each outline it traces.</summary>
     private static readonly ConditionalWeakTable<AvaloniaShape, ConditionalWeakTable<AvaloniaStroke, Geometry>> Outlined = new();
@@ -211,6 +214,12 @@ public static class AvaloniaPainter
         /// </summary>
         public LayoutPiece? Alone { get; init; }
 
+        /// <summary>
+        /// Whether this walk records into a drawing — a block's kept picture, an ink made of a drawing — rather than painting a page or a picture of
+        /// one. A drawing holds a bitmap only as a brush (<see cref="Picture"/>).
+        /// </summary>
+        public bool IntoDrawing { get; init; }
+
         /// <summary>How many pushes are standing — handed back to <see cref="Leave"/> to undo everything pushed since.</summary>
         public int Mark => _pushed.Count;
 
@@ -223,6 +232,13 @@ public static class AvaloniaPainter
                 _pushed.RemoveAt(at);
                 _frames.RemoveAt(_frames.Count - 1);
             }
+        }
+
+        /// <summary>Both layers of <paramref name="piece"/> — every wash, then everything over them — standing <paramref name="offset"/> along.</summary>
+        public void Layers(LayoutPiece piece, LayoutVector offset, LayoutRect? near)
+        {
+            Descend(piece, washes: true, offset, near);
+            Descend(piece, washes: false, offset, near);
         }
 
         /// <summary>One layer of one subtree — see <see cref="Paint"/>, which is both of them.</summary>
@@ -301,7 +317,7 @@ public static class AvaloniaPainter
             var recorded = new DrawingGroup();
             using (var into = recorded.Open())
             {
-                var inside = new Walk(into, foreground, Matrix.Identity);
+                var inside = new Walk(into, foreground, Matrix.Identity) { IntoDrawing = true };
                 inside.Inside(piece);
             }
 
@@ -389,7 +405,7 @@ public static class AvaloniaPainter
                     var source = ((AvaloniaPicture)picture.Picture).Source;
                     var bounds = LayoutRect.Offset(picture.Bounds, offset).ToAvalonia();
                     using (dc.PushRenderOptions(Enlarged(source, bounds) ? PicturedLarger : Pictured))
-                        dc.DrawImage(source, bounds);
+                        Picture(source, bounds);
                     break;
                 }
             }
@@ -398,6 +414,18 @@ public static class AvaloniaPainter
         /// <summary>Moves what is drawn next along by <paramref name="offset"/> where it is not drawn where it was made.</summary>
         private DrawingContext.PushedState? Shifted(LayoutVector offset) =>
             offset is { X: 0, Y: 0 } ? null : dc.PushTransform(Matrix.CreateTranslation(offset.X, offset.Y));
+
+        /// <summary>
+        /// <paramref name="source"/> drawn over <paramref name="bounds"/>. Recorded into a drawing, a bitmap is the rectangle filled with it: a drawing
+        /// holds a bitmap only as a brush, and Avalonia's recorder draws no bitmap of its own. A drawing as a picture records as it paints.
+        /// </summary>
+        private void Picture(IImage source, Rect bounds)
+        {
+            if (IntoDrawing && source is Bitmap bitmap)
+                dc.FillRectangle(Fillings.GetValue(bitmap, static held => new ImageBrush(held) { Stretch = Stretch.Fill }.ToImmutable()), bounds);
+            else
+                dc.DrawImage(source, bounds);
+        }
 
         /// <summary>
         /// Whether <paramref name="source"/>, drawn over <paramref name="bounds"/> in the frame painted in now, comes out at least as large as its
@@ -506,7 +534,7 @@ public static class AvaloniaPainter
         {
             if (Composed(piece) is not { } composite) return;
 
-            dc.DrawImage(composite.Picture, LayoutRect.Offset(composite.Region, offset).ToAvalonia());
+            Picture(composite.Picture, LayoutRect.Offset(composite.Region, offset).ToAvalonia());
         }
 
         /// <summary>The blend of <paramref name="piece"/>, worked out once for each ink it is painted with.</summary>
