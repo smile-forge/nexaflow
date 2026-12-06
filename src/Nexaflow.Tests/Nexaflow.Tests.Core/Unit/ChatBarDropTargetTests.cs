@@ -9,7 +9,7 @@ namespace Nexaflow.Tests.Core.Unit;
 
 /// <summary>The AI bar's drops, put to the features' handlers.</summary>
 [TestClass]
-[CoversNode("chrome-drop-routing")]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's ChatBarDropTargetTests backs its nodes")]
 public class ChatBarDropTargetTests
 {
     private static readonly DropRequest File = new(new DragPayload((DragKinds.Files, new[] { @"C:\a.txt" })), default);

@@ -17,8 +17,8 @@ namespace Nexaflow.Tests.Core.Unit;
 /// <para>Needs an STA thread to construct WPF elements; opens no window.</para>
 /// </summary>
 [TestClass]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's PageViewsTests backs its nodes")]
 [TestCategory("UI")]
-[CoversNode("chrome-page-views")]
 public class PageViewsTests
 {
     private sealed class Model : IPageViewModel

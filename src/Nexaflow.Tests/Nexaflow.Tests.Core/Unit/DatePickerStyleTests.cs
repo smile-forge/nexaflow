@@ -14,9 +14,9 @@ namespace Nexaflow.Tests.Core.Unit;
 /// loading shares WPF's process-wide schema cache.</para>
 /// </summary>
 [TestClass]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's DatePickerThemeTests backs its nodes")]
 [TestCategory("UI")]
 [DoNotParallelize]
-[CoversNode("theme-datepicker")]
 public class DatePickerStyleTests
 {
     private static readonly DateTime Chosen = new(2026, 10, 25);

@@ -8,7 +8,7 @@ namespace Nexaflow.Tests.Core.Unit;
 
 /// <summary>Where a Save As dialog opens, and what the name typed into it comes to.</summary>
 [TestClass]
-[CoversNode("win-cux-file-picker")]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's SavePickingTests backs its nodes")]
 public class SavePickingTests
 {
     private string _root = "";

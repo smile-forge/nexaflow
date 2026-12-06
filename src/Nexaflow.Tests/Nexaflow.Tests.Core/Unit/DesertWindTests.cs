@@ -13,7 +13,7 @@ namespace Nexaflow.Tests.Core.Unit;
 /// across many of them.
 /// </summary>
 [TestClass]
-[CoversNode("desert")]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's DesertWindTests backs its nodes")]
 public class DesertWindTests
 {
     private static readonly int[] Seeds = Enumerable.Range(1, 200).ToArray();

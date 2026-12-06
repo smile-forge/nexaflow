@@ -7,8 +7,8 @@ public readonly record struct LiveLock(int Repeats, TimeSpan Span);
 
 /// <summary>
 /// Whether a fault that reached the UI thread's last-resort handler is still worth handling. The handler marks such faults handled so
-/// the shell survives them — right for a one-off fault, catastrophic for one thrown from the WPF render pass, where handling leaves
-/// the layout dirty and WPF simply re-measures and throws again. A customer sent us a 170MB crash log that was one such live-lock: a
+/// the shell survives them — right for a one-off fault, catastrophic for one thrown from the render pass, where handling leaves
+/// the layout dirty and the next frame measures again and throws again. A customer sent us a 170MB crash log that was one such live-lock: a
 /// single exception, 17,724 times, in 85 seconds. So past <see cref="LiveLockCount"/> identical faults in one burst
 /// (<see cref="FaultBurst"/>) the handler gives up and lets the process die rather than spin — a restart the user can see beats a
 /// frozen shell they cannot. The logs only record; this alone decides.

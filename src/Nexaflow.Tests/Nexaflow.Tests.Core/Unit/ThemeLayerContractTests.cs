@@ -27,7 +27,7 @@ namespace Nexaflow.Tests.Core.Unit;
 /// </para>
 /// </summary>
 [TestClass]
-[CoversNode("themes")]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's ThemeLayerContractTests backs its nodes")]
 public class ThemeLayerContractTests
 {
     private static readonly XNamespace Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";

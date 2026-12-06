@@ -10,7 +10,7 @@ namespace Nexaflow.Tests.Core.Unit;
 /// with a moment's grace to cross between them; pinned by a click until closed; and unasked for a plan waiting on its answer.
 /// </summary>
 [TestClass]
-[CoversNode("aibar-response-overlay")]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's ReplyCardTests backs its nodes")]
 public class ReplyCardTests
 {
     private static readonly TimeSpan Grace = TimeSpan.FromMilliseconds(50);

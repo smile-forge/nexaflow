@@ -13,7 +13,7 @@ namespace Nexaflow.Tests.Core.Unit;
 /// them.
 /// </remarks>
 [TestClass]
-[CoversNode("opt-save-validate")]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's OptionsSaveRefreshTests backs its nodes")]
 public class OptionsSaveRefreshTests
 {
     public sealed class Touched : IFeatureConfig

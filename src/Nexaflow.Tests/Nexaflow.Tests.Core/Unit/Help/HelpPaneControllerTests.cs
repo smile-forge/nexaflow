@@ -14,7 +14,7 @@ namespace Nexaflow.Tests.Core.Unit;
 /// a stand-in holding panes.
 /// </summary>
 [TestClass]
-[CoversNode("help-pane-controller")]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's HelpPaneControllerTests backs its nodes")]
 public class HelpPaneControllerTests
 {
     /// <summary>Page views for panes whose pages are never drawn.</summary>

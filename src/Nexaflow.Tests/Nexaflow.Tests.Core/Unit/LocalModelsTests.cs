@@ -32,7 +32,7 @@ namespace Nexaflow.Tests.Core.Unit;
 /// downloaded-models page, which keeps what a workspace uses.
 /// </summary>
 [TestClass]
-[CoversNode("ai-local-models")]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's LocalModelsTests backs its nodes")]
 public class LocalModelsTests
 {
     private static ModelAsset Asset(string path, byte[] bytes)

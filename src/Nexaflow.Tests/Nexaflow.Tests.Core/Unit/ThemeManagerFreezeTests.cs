@@ -15,8 +15,8 @@ namespace Nexaflow.Tests.Core.Unit;
 /// pack URIs needed). UI category: WPF resources are built on an STA thread.
 /// </summary>
 [TestClass]
+[NoCoverage("WPF's freezing of theme resources, an implementation detail of the WPF app the product tree does not describe")]
 [TestCategory("UI")]
-[CoversNode("theme-freeze-on-merge")]
 public class ThemeManagerFreezeTests
 {
     // Palette (a merged child) defines the colour + a same-dict brush; the token-style brush at the

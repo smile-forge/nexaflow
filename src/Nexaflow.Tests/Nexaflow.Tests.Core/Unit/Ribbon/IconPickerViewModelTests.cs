@@ -8,7 +8,7 @@ namespace Nexaflow.Tests.Core.Unit.Ribbon;
 /// <summary>The picker's grid: a query and a set narrow it, it is cut into rows as wide as the picker, picking marks
 /// the one picked, and every cell has an id a journey can name without typing an emoji.</summary>
 [TestClass]
-[CoversNode("ribbon-icon-picker")]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's IconPickerViewModelTests backs its nodes")]
 public class IconPickerViewModelTests
 {
     [TestMethod]

@@ -15,7 +15,7 @@ A feature is a class library (`Nexaflow.Features.MyFeature`) that references onl
 | `IPageRegistration` | yes | Factory that produces a `Page` (expose `static string StaticPageKind`) |
 | `IPageViewModel` on your ViewModel | yes | What the page is: `GetContext`, `GetClientTools`, `GetContextObject`, `GetContextGrant`, `Reinitialize` |
 | `[ViewFor(typeof(YourViewModel))]` on your view | yes | The view that draws it, with one constructor taking the view-model |
-| Add project reference in the app that draws its views — `Nexaflow.Core.csproj` (WPF) or `Nexaflow.Shell.csproj` (Avalonia) | yes | So the feature DLL ships beside that app and `FeatureManager` reflection-discovers it at startup — the app never uses a feature's types (`Apps_never_use_a_feature`) |
+| Add project reference in the app that draws its views — `Nexaflow.Core.csproj` (WPF) or `Nexaflow.Shell.csproj` (Avalonia) — a feature with no views, from the Avalonia app | yes | So the feature DLL ships beside that app and `FeatureManager` reflection-discovers it at startup — the app never uses a feature's types (`Apps_never_use_a_feature`) |
 | Add a default-button entry in `src/Nexaflow.Session/Ribbon/default-ribbon.json` | optional | Puts a button on the default toolbar (loaded by `RibbonLayoutService.LoadDefaults`) |
 | `IFeatureConfig` | optional | Persisted settings, free Options panel UI |
 | Help page | recommended | `Localization/en/help/<StaticPageKind>.md` in your project — what the page can do, shown by the Help pane beside it; snaplink it as the feature's `docs` concern ([localization.md](localization.md#help-pages)) |
@@ -38,7 +38,8 @@ A `net10.0-windows` WPF class library referencing **only** `Features.Common` (pl
 `Nexaflow.IO.Common` shared libs when needed). Add a `<ProjectReference>` to it from `Nexaflow.Core.csproj` so
 the DLL ships and `FeatureManager` reflection-discovers it at startup. A feature whose views are Avalonia's
 (`Nexaflow.Features.SystemInfo`, `Nexaflow.Features.WindowsRegistry`) is an Avalonia class library over `Nexaflow.Visuals.Avalonia.Common`, its views
-`.axaml` marked with that library's `[ViewFor]`, and ships from `Nexaflow.Shell.csproj` instead. It names no Avalonia package of
+`.axaml` marked with that library's `[ViewFor]`, and ships from `Nexaflow.Shell.csproj` instead. A feature that draws nothing
+(`Nexaflow.Features.Conversion`, `Nexaflow.Features.Office`) uses no UI toolkit and ships from `Nexaflow.Shell.csproj` too. An Avalonia feature names no Avalonia package of
 its own: Avalonia, and its XAML compiler, come through `Nexaflow.Visuals.Avalonia.Common`, at the one `$(AvaloniaVersion)` that
 `Directory.Build.props` sets for every Avalonia project. An app references the features it ships only so each lands beside it
 and is published, precompiled, with it — the catalog is the only way it reaches one (`Apps_never_use_a_feature`). Convention:

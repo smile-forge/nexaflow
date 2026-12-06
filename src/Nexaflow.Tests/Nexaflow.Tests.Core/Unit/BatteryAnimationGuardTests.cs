@@ -15,8 +15,8 @@ namespace Nexaflow.Tests.Core.Unit;
 /// <c>ThemedRegionScenePolicyTests</c> in Tests.Visuals, which can flip the policy directly.</para>
 /// </summary>
 [TestClass]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's BatteryAnimationGuardTests backs its nodes")]
 [DoNotParallelize]   // the policy it drives is process-wide
-[CoversNode("theme-scene-battery-policy")]
 public class BatteryAnimationGuardTests
 {
     [TestCleanup]

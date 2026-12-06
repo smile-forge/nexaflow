@@ -12,7 +12,7 @@ namespace Nexaflow.Tests.Core.Unit;
 /// <para>Runs a real dispatcher on an STA thread; opens no window.</para>
 /// </summary>
 [TestClass]
-[CoversNode("shell-ui-timers")]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's AvaloniaUiTimerTests backs its nodes")]
 public class DispatcherUiTimerTests
 {
     private static readonly TimeSpan Short = TimeSpan.FromMilliseconds(20);

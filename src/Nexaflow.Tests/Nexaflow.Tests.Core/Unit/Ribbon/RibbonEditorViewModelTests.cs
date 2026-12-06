@@ -17,6 +17,7 @@ namespace Nexaflow.Tests.Core.Unit.Ribbon;
 /// and every arranging and styling command acts on the draft alone.
 /// </summary>
 [TestClass]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's RibbonEditorViewModelTests backs its nodes")]
 public class RibbonEditorViewModelTests
 {
     private List<RibbonItem> _live = null!;
@@ -51,7 +52,6 @@ public class RibbonEditorViewModelTests
     private static RibbonEditorCard Card(RibbonEditorViewModel vm, string label) => vm.Cards.Single(c => c.Item.Label == label);
 
     [TestMethod]
-    [CoversNode("ribbon-editor-draft")]
     public void Draft_IsACopy()
     {
         var vm = Editor();
@@ -64,8 +64,6 @@ public class RibbonEditorViewModelTests
     }
 
     [TestMethod]
-    [CoversNode("ribbon-editor-draft")]
-    [CoversNode("ribbon-editor-done")]
     public void Cancel_CommitsNothing()
     {
         var vm = Editor();
@@ -79,8 +77,6 @@ public class RibbonEditorViewModelTests
     }
 
     [TestMethod]
-    [CoversNode("ribbon-editor-draft")]
-    [CoversNode("ribbon-editor-done")]
     public void Done_CommitsTheDraftInOrder()
     {
         var vm = Editor();
@@ -93,7 +89,6 @@ public class RibbonEditorViewModelTests
     }
 
     [TestMethod]
-    [CoversNode("ribbon-editor-addpage")]
     public void AddPage_InsertsBeforeTheSelectionAndLeavesTheCatalog()
     {
         var page = new RibbonCatalogEntry("Notes", "📝", "Scratchpad");
@@ -109,7 +104,6 @@ public class RibbonEditorViewModelTests
     }
 
     [TestMethod]
-    [CoversNode("ribbon-editor-insertsep")]
     public void AddSeparator_WithNothingSelected_Appends()
     {
         var vm = Editor();
@@ -119,7 +113,6 @@ public class RibbonEditorViewModelTests
     }
 
     [TestMethod]
-    [CoversNode("ribbon-editor-delete")]
     public void Delete_SelectsTheNeighbour()
     {
         var vm = Editor();
@@ -131,7 +124,6 @@ public class RibbonEditorViewModelTests
     }
 
     [TestMethod]
-    [CoversNode("ribbon-editor-dragreorder")]
     public void Reorder_CountsTheListBeforeTheMove()
     {
         var vm = Editor();
@@ -143,8 +135,6 @@ public class RibbonEditorViewModelTests
     }
 
     [TestMethod]
-    [CoversNode("ribbon-editor-draft")]
-    [CoversNode("ribbon-editor-reset")]
     public void Reset_RebuildsTheDraftOnly()
     {
         var vm = Editor();
@@ -156,7 +146,6 @@ public class RibbonEditorViewModelTests
     }
 
     [TestMethod]
-    [CoversNode("ribbon-editor-size")]
     public void ToggleSize_OnlyForButtons()
     {
         var vm = Editor();
@@ -169,7 +158,6 @@ public class RibbonEditorViewModelTests
     }
 
     [TestMethod]
-    [CoversNode("ribbon-editor-colourpicker")]
     public void SelectedColour_FollowsTheSlot()
     {
         var vm = Editor();
@@ -184,7 +172,6 @@ public class RibbonEditorViewModelTests
     }
 
     [TestMethod]
-    [CoversNode("ribbon-editor-colourpicker")]
     public void BorderColour_BringsAnOutline()
     {
         var vm = Editor();
@@ -197,7 +184,6 @@ public class RibbonEditorViewModelTests
     }
 
     [TestMethod]
-    [CoversNode("ribbon-editor-shape")]
     public void Shape_GalleryShowsTheSelectedButton()
     {
         var vm = Editor();
@@ -210,7 +196,6 @@ public class RibbonEditorViewModelTests
     }
 
     [TestMethod]
-    [CoversNode("ribbon-editor-contrast")]
     public void Contrast_WarnsWhenTextMatchesItsBackground()
     {
         var vm = Editor();
@@ -225,7 +210,6 @@ public class RibbonEditorViewModelTests
     }
 
     [TestMethod]
-    [CoversNode("ribbon-editor-contrast")]
     public void ThemeText_OnAPaleBackground_TurnsDark()
     {
         var vm = Editor();
@@ -239,7 +223,6 @@ public class RibbonEditorViewModelTests
     }
 
     [TestMethod]
-    [CoversNode("ribbon-editor-resetlook")]
     public void ResetLook_KeepsNameIconAndSize()
     {
         var vm = Editor();
@@ -260,7 +243,6 @@ public class RibbonEditorViewModelTests
     }
 
     [TestMethod]
-    [CoversNode("ribbon-editor-iconpicker")]
     public void ChoosingAnIcon_ReplacesThePictureTheButtonWasPinnedWith()
     {
         var picture = new ShellIconRef(@"C:\Apps\app.exe", 0);

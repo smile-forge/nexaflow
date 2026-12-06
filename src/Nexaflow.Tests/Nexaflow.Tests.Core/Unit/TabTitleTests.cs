@@ -11,7 +11,7 @@ namespace Nexaflow.Tests.Core.Unit;
 /// The hover tooltip is what gives the full name back.
 /// </summary>
 [TestClass]
-[CoversNode("chrome-tab-title")]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's TabTitleTests backs its nodes")]
 public class TabTitleTests
 {
     // ── The limit ─────────────────────────────────────────────────────────────
