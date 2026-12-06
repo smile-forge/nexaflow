@@ -29,6 +29,9 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <!-- The WPF app this one replaces: the localization guard reads it as this project's twin, which keeps a copy of its words. -->
     <WpfTwin>Nexaflow.Core</WpfTwin>
+    <!-- Published precompiled. Avalonia ships as IL where WPF comes compiled with the desktop runtime, so a JIT-compiled Shell spends
+         about half a second compiling Avalonia's start-up on every launch before its first window draws. -->
+    <PublishReadyToRun>true</PublishReadyToRun>
   </PropertyGroup>
 
   <ItemGroup>
