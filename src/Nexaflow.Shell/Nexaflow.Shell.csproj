@@ -68,6 +68,7 @@
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Markdown\Nexaflow.Features.Markdown.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Pdf\Nexaflow.Features.Pdf.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Text\Nexaflow.Features.Text.csproj" />
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Help\Nexaflow.Features.Help.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Rtf\Nexaflow.Features.Rtf.csproj" />
     <!-- The Network page's discovery layers and device actions: subfeatures with no view, shipped beside the page that runs them. -->
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Network.Arp\Nexaflow.Features.Network.Arp.csproj" />

@@ -37,7 +37,9 @@ internal sealed class LassoAdorner : Canvas
 
     private readonly Path _loop;
     private readonly Border? _badge;
-    private readonly CancellationTokenSource _breathing = new();
+    /// <summary>The class the loop carries while it breathes: Avalonia runs a looping animation only as a style's, for as long as
+    /// its selector matches, never as a task.</summary>
+    private const string Breathing = "breathing";
     private CancellationTokenSource? _drawingOn;
     private Size? _drawnFor;
 
@@ -67,6 +69,7 @@ internal sealed class LassoAdorner : Canvas
                 Opacity    = 0.9,
             },
         };
+        _loop.Styles.Add(BreathingStyle());
         Children.Add(_loop);
 
         if (of > 1)
@@ -110,7 +113,7 @@ internal sealed class LassoAdorner : Canvas
     /// completion, which never comes where nothing is rendering.</summary>
     public void Dismiss(AdornerLayer layer)
     {
-        _breathing.Cancel();
+        _loop.Classes.Remove(Breathing);
         _drawingOn?.Cancel();
         _ = Fade(Opacity, 0, FadeOut).RunAsync(this);
         DispatcherTimer.RunOnce(() => layer.Children.Remove(this), FadeOut);
@@ -178,12 +181,21 @@ internal sealed class LassoAdorner : Canvas
             },
         }.RunAsync(this, _drawingOn.Token);
 
-        _ = new Animation
-        {
-            Delay = DrawOn, Duration = Breath, IterationCount = IterationCount.Infinite, PlaybackDirection = PlaybackDirection.Alternate,
-            Children = { Frame(0, OpacityProperty, 1d), Frame(1, OpacityProperty, 0.55) },
-        }.RunAsync(_loop, _breathing.Token);
+        _loop.Classes.Add(Breathing);
     }
+
+    /// <summary>The breath, from the moment the loop is drawn on until it is dismissed: a style's animation, on the loop's class.</summary>
+    private static Style BreathingStyle() => new(x => x.OfType<Path>().Class(Breathing))
+        {
+            Animations =
+            {
+                new Animation
+                {
+                    Delay = DrawOn, Duration = Breath, IterationCount = IterationCount.Infinite, PlaybackDirection = PlaybackDirection.Alternate,
+                    Children = { Frame(0, OpacityProperty, 1d), Frame(1, OpacityProperty, 0.55) },
+                },
+            },
+        };
 
     private static Animation Fade(double from, double to, TimeSpan over) => new()
     {

@@ -2,34 +2,39 @@
 
   <!--
     The Help page and the assistant's help tools. The pages themselves are the session's (IHelpPages): every project ships its own,
-    and the session reads them out of the language packs.
+    and the session reads them out of the language packs. What the page holds that no view needs is its model (Model/: where the pane
+    stands, and the other pages a search reaches); the page's view-model stands over it, drawn by an Avalonia view (Views/, [ViewFor]) over
+    the shared text surface, so the feature ships with the Avalonia shell, which finds it in its catalog.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-    <!-- What this page's text is copied to the clipboard as, and pasted from it as (ContentClipboard). -->
-    <ProjectReference Include="..\..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Text\Nexaflow.Visuals.Text.csproj" />
-  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The page, its pictures and the tools are driven over help pages of the test's own, and against the session's real library
-         over fake packs, which only the shell's suite can make. -->
+    <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
+    <!-- What this page's text is copied to the clipboard as (ContentClipboard). -->
+    <ProjectReference Include="..\..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
+    <!-- [ViewFor], {loc:Str}, the search chip, the zoom, the locate: links and their lasso, and the window's clipboard. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <!-- The text surface the help page is drawn on. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Text\Nexaflow.Visuals.Avalonia.Text.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The page, its pictures and the tools are driven over help pages of the test's own, against the session's real library over fake
+         packs, which only the core suite can make, and drawn headless by the shell's suite. -->
     <InternalsVisibleTo Include="Nexaflow.Tests.Features" />
     <InternalsVisibleTo Include="Nexaflow.Tests.Core" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
 
 </Project>
