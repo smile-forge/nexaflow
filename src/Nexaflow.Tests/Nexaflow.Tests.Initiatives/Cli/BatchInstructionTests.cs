@@ -219,4 +219,30 @@ public class BatchInstructionTests
         Assert.IsFalse(ok);
         StringAssert.Contains(msg, "remap", "the supported-instruction list must stay in step with the dispatch");
     }
+
+    /// <summary>A code link is listed — by describe, and by the refusal — as <c>Class.Method</c>, which no single field
+    /// holds. An expectation copied from that listing is the link the author read, and must be accepted as it.</summary>
+    [TestMethod]
+    public void SetSnaplink_ExpectMatchesTheLinkAsItIsListed()
+    {
+        var s = WithLinks(new Snaplink { Type = "code", Doc = "src/A.cs", Class = "StatusToBrushConverter", Method = "Convert" });
+
+        var (ok, msg) = Run(s, "set-snaplink n --concern tests --index 0 --doc src/B.cs --class StatusColours --expect StatusToBrushConverter.Convert");
+
+        Assert.IsTrue(ok, msg);
+        var link = s.Nodes["n"].Concerns!.Single().Snaplinks!.Single();
+        Assert.AreEqual("src/B.cs", link.Doc);
+        Assert.AreEqual("StatusColours", link.Class);
+    }
+
+    /// <summary>A batch file saved with CRLF endings: the line break is not part of the last argument, or an
+    /// --expect at the end of a line could never match.</summary>
+    [TestMethod]
+    public void ACrlfLine_LeavesNoCarriageReturnOnItsLastArgument()
+    {
+        var tokens = Program.Tokenize("set-snaplink n --index 0 --expect \"Class.Method\"\r");
+
+        Assert.AreEqual("Class.Method", tokens[^1]);
+        Assert.IsFalse(tokens.Any(t => t.Contains('\r')));
+    }
 }
