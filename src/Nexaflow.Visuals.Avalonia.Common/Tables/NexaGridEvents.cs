@@ -1,0 +1,91 @@
+using System.ComponentModel;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+
+namespace Nexaflow.Visuals.Avalonia.Common.Tables;
+
+/// <summary>What a click on a column's header does.</summary>
+public enum NexaGridHeaderClick
+{
+    /// <summary>Orders the rows by the column — the page's sort if it takes <see cref="NexaGrid.SortRequestedEvent"/>, else the grid's.</summary>
+    Sort,
+
+    /// <summary>Selects the column, Ctrl and Shift adding to it, where the grid picks out columns.</summary>
+    SelectColumn,
+
+    /// <summary>Nothing of the grid's own.</summary>
+    None,
+}
+
+/// <summary>How a row came to be opened.</summary>
+public enum NexaGridActivation
+{
+    Pointer,
+    Keyboard,
+    Automation,
+}
+
+/// <summary>A header asking for the rows to be ordered by its column. Handled, the page has sorted them; unhandled, the grid does.</summary>
+public sealed class NexaGridSortEventArgs(RoutedEvent routedEvent, NexaGridColumn column, ListSortDirection direction)
+    : RoutedEventArgs(routedEvent)
+{
+    public NexaGridColumn Column { get; } = column;
+
+    /// <summary>The way the rows would run: the other way from now, or up the first time.</summary>
+    public ListSortDirection Direction { get; } = direction;
+}
+
+/// <summary>A row opened — a double-click, Enter, or UI Automation's Invoke.</summary>
+public sealed class NexaGridRowEventArgs(RoutedEvent routedEvent, object? item, int index, NexaGridActivation how, KeyModifiers modifiers)
+    : RoutedEventArgs(routedEvent)
+{
+    public object? Item { get; } = item;
+
+    public int Index { get; } = index;
+
+    public NexaGridActivation How { get; } = how;
+
+    public KeyModifiers Modifiers { get; } = modifiers;
+}
+
+/// <summary>An edit about to open in a cell; <see cref="Cancel"/> keeps it shut.</summary>
+public sealed class NexaGridEditStartingEventArgs(RoutedEvent routedEvent, object? item, NexaGridColumn column)
+    : RoutedEventArgs(routedEvent)
+{
+    public object? Item { get; } = item;
+
+    public NexaGridColumn Column { get; } = column;
+
+    public bool Cancel { get; set; }
+}
+
+/// <summary>An edit open in a cell: its editor, for the page to prepare — a file name's base selected, say.</summary>
+public sealed class NexaGridEditStartedEventArgs(RoutedEvent routedEvent, object? item, NexaGridColumn column, Control editor)
+    : RoutedEventArgs(routedEvent)
+{
+    public object? Item { get; } = item;
+
+    public NexaGridColumn Column { get; } = column;
+
+    public Control Editor { get; } = editor;
+}
+
+/// <summary>
+/// An edit ending. Committed, <see cref="Text"/> is what it ends with: setting <see cref="Cancel"/> refuses it and keeps the cell
+/// open; marking it handled says the page has written it, else the grid writes it through the column's two-way binding.
+/// Cancelled (<see cref="IsCancel"/>), nothing is written.
+/// </summary>
+public sealed class NexaGridEditEndingEventArgs(RoutedEvent routedEvent, object? item, NexaGridColumn column, string? text, bool isCancel)
+    : RoutedEventArgs(routedEvent)
+{
+    public object? Item { get; } = item;
+
+    public NexaGridColumn Column { get; } = column;
+
+    public string? Text { get; } = text;
+
+    public bool IsCancel { get; } = isCancel;
+
+    public bool Cancel { get; set; }
+}
