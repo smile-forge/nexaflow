@@ -41,7 +41,7 @@ src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/PictureStage.cs
 src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/PictureTones.cs
 src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/SpecColours.cs
 src/Nexaflow.Features/Nexaflow.Features.Json/ViewModels/JsonViewModel.cs
-src/Nexaflow.Features/Nexaflow.Features.Markdown/ViewModels/MarkdownViewModel.cs
+
 src/Nexaflow.Features/Nexaflow.Features.Model3D/ViewModels/MaterialRowViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.Model3D/ViewModels/Model3DViewModel.cs
 

@@ -6,6 +6,9 @@
   "Rtf.Footer.Kind": "Texte enrichi",
   "Rtf.Footer.WordsFormat": "{0:N0} mots",
   "Rtf.Footer.ParagraphsFormat": "{0:N0} paragraphes",
+  "Rtf.Footer.Print": "Imprimer",
+  "Rtf.Footer.PrintTip": "Imprimer le document tel qu'il est affiché ici (Ctrl+P)",
+  "Rtf.Error.PrintFormat": "Impossible d'imprimer ce document : {0}",
   "Rtf.Error.NotRtf": "Ce fichier n'est pas un document en texte enrichi : un RTF commence par {\\rtf, et celui-ci non.",
   "Rtf.Error.UnreadableFormat": "Impossible de lire ce document : {0}"
 }
