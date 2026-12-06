@@ -44,10 +44,9 @@ public class TextJourneyTests : UiJourneyTestBase
         CheckInvoke("Line-numbers toggle", "Text_LineNumbers");
         CheckInvoke("Word-wrap toggle",    "Text_WordWrap");
 
-        // Zoom % and Go-to-line live in the toolbar/footer regardless of edit state. The label is a TextBlock
-        // with a MouseLeftButtonUp handler rather than a Button, so it supports no Invoke pattern — the base
-        // class falls back to a real click, which is what opens the popup. The presets only exist in the UIA
-        // tree while that popup is open, so they are reachable from here and nowhere else in this journey.
+        // Zoom % and Go-to-line live in the toolbar/footer regardless of edit state. The zoom label is a button
+        // whose drop-down holds the presets; they only exist in the UIA tree while it is open, so they are
+        // reachable from here and nowhere else in this journey.
         // Go to line drops a box from its button. A number in it and Go puts the caret on that line and closes the
         // box; the box closing is what proves the line was gone to, because it stays open for text that names none.
         CheckInvoke("Go-to-line button (opens its box)", "Text_GoToLine");

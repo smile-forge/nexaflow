@@ -9,8 +9,8 @@ using Nexaflow.Visuals.Avalonia.Common.Theming;
 namespace Nexaflow.Visuals.Avalonia.Common.Controls;
 
 /// <summary>
-/// The zoom control every text surface wears: the current percentage, and a click-through popup of
-/// presets. It drives a <see cref="TextZoom"/>; the keyboard and Ctrl+wheel routes belong to the host,
+/// The zoom control every text surface wears: the current percentage, a button that drops the presets
+/// below it. It drives a <see cref="TextZoom"/>; the keyboard and Ctrl+wheel routes belong to the host,
 /// because they are gestures over the <em>content</em> rather than over this chip.
 /// <para>
 /// Set <see cref="PagePrefix"/> to the page's automation prefix ("Text", "Markdown", "Hex") and the
@@ -99,13 +99,6 @@ public partial class ZoomChip : UserControl
     {
         if (sender is Button { Tag: int percent } && Zoom is { } zoom)
             zoom.Percent = percent;
-        ZoomPopup.IsOpen = false;
-    }
-
-    private void ZoomLabel_Tapped(object? sender, TappedEventArgs e)
-    {
-        if (Zoom is null) return;
-        ZoomPopup.IsOpen = true;
-        e.Handled = true;
+        ZoomLabel.Flyout?.Hide();
     }
 }

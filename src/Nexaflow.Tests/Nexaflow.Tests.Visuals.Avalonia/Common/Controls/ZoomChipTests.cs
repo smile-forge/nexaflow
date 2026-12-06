@@ -73,18 +73,45 @@ public class ZoomChipTests
         window.MouseDown(at, MouseButton.Left);
         window.MouseUp(at, MouseButton.Left);
 
-        Assert.IsTrue(chip.ZoomPopup.IsOpen);
-        chip.ZoomPopup.IsOpen = false;
+        Assert.IsTrue(chip.ZoomLabel.Flyout!.IsOpen);
+        chip.ZoomLabel.Flyout.Hide();
+    });
+
+    /// <summary>
+    /// The label is a button, so the keyboard reaches it and UI Automation presses it — a journey's press opens the presets every time,
+    /// where a text answering a tap gesture missed a quick first click — and choosing a preset closes them.
+    /// </summary>
+    [TestMethod]
+    public void PressingTheLabel_OpensThePresets_AndAPresetClosesThem() => WithChip("Text", (chip, zoom, window) =>
+    {
+        var label = (Button)Carrying(chip, "Text_ZoomLabel");
+        Assert.IsTrue(label.Focusable, "the keyboard reaches it");
+
+        ((global::Avalonia.Automation.Provider.IInvokeProvider)global::Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(label)).Invoke();
+        Themed.Settle(window);
+        Assert.IsTrue(label.Flyout!.IsOpen, "a press opens the presets");
+
+        PresetRows(chip).Single(b => AutomationProperties.GetAutomationId(b) == "Text_Zoom80").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Themed.Settle(window);
+        Assert.AreEqual(80, zoom.Percent);
+        Assert.IsFalse(label.Flyout.IsOpen, "and a preset closes them");
+    });
+
+    [TestMethod]
+    public void WithNoZoom_TheLabelOffersNothing() => AvaloniaSession.Run(() =>
+    {
+        var chip = new ZoomChip { PagePrefix = "Text" };
+        Themed.Showing(chip, _ => Assert.IsFalse(chip.ZoomLabel.IsEffectivelyEnabled, "there is no zoom to drive"));
     });
 
     [TestMethod]
     public void TheLabelShowsThePercentage_AndTracksIt() => WithChip("Text", (chip, zoom, _) =>
     {
-        var label = (TextBlock)Carrying(chip, "Text_ZoomLabel");
-        Assert.AreEqual("100%", label.Text);
+        var label = (Button)Carrying(chip, "Text_ZoomLabel");
+        Assert.AreEqual("100%", label.Content);
 
         zoom.Percent = 130;
         // The journey reads this text to confirm a zoom applied, so the format is a contract.
-        Assert.AreEqual("130%", label.Text);
+        Assert.AreEqual("130%", label.Content);
     });
 }
