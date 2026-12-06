@@ -10,7 +10,7 @@
     -->
     <SuppressSpecificWarnings>1101</SuppressSpecificWarnings>
     <!--
-      The payload is built by BuildAppPayload and HarvestToolsOutput below, not by anything Visual Studio can
+      The payload is built by PublishAppPayload and HarvestToolsOutput below, not by anything Visual Studio can
       see, so its fast up-to-date check would skip this project whenever only the app's sources changed. MSBuild's
       own incrementality is what decides here.
     -->
@@ -119,7 +119,7 @@
 
     Invoked through the MSBuild task, not Exec("dotnet publish"): a raw Exec would spawn a second build
     process of Syntax/IO.Common racing this one on the same obj/bin (the CS2012 hazard described at
-    BuildAppPayload). Removing BuildingInsideVisualStudio also keeps the CLI's NfiPublishViaScript hook, which
+    PublishAppPayload). Removing BuildingInsideVisualStudio also keeps the CLI's NfiPublishViaScript hook, which
     is for Visual Studio's Publish button, out of this publish.
   -->
   <Target Name="HarvestToolsOutput" DependsOnTargets="RestoreAppPayload" BeforeTargets="CoreCompile">
@@ -200,38 +200,40 @@
   </Target>
 
   <!--
-    Builds the app (Nexaflow.Shell) and, through its references, every feature, provider, language pack and library
-    it ships, all in $(Configuration)|$(Platform). Its Build target returns the path it built, and that path is what
-    HarvestAppOutput harvests: the exact output of this build, never a folder guessed from the configuration name
-    (which is how a stale folder once shipped without the Gemini provider).
+    Publishes the app (Nexaflow.Shell) and, through its references, every feature, provider, language pack, helper
+    and library it ships, all in $(Configuration)|$(Platform), into a staging folder of this project's own — published
+    rather than built because the app is precompiled on publish (ReadyToRun, in its project): Avalonia ships as IL, and a
+    JIT-compiled app spends half a second compiling it before its first window draws. That folder is what HarvestAppOutput
+    harvests: the exact output of this publish, emptied first so nothing an earlier one left can ship, never a folder
+    guessed from the configuration name (which is how a stale folder once shipped without the Gemini provider).
 
     Exactly one build of the app happens. A second MSBuild call with a different set of global properties is a
     separate instance that runs beside the first and races it on Nexaflow.dll — under parallel MSBuild that
     surfaces as file-lock CS2012, a half-done markup compile, or an incomplete harvest — which is why the property
     sets above are shared, and why nothing else here builds the app.
   -->
-  <Target Name="BuildAppPayload" DependsOnTargets="RestoreAppPayload">
-    <MSBuild Projects="$(_AppCsproj)" Targets="Build"
-             Properties="$(_PayloadBuildProperties)" RemoveProperties="$(_PayloadContextProperties)">
-      <Output TaskParameter="TargetOutputs" ItemName="_AppRef" />
-    </MSBuild>
+  <Target Name="PublishAppPayload" DependsOnTargets="RestoreAppPayload">
+    <PropertyGroup>
+      <_AppStage>$([System.IO.Path]::GetFullPath('$(IntermediateOutputPath)app-payload'))\</_AppStage>
+    </PropertyGroup>
+
+    <RemoveDir Directories="$(_AppStage)" />
+    <Message Importance="high" Text="Publishing Nexaflow.exe (win-x64, ReadyToRun) for the installer…" />
+    <MSBuild Projects="$(_AppCsproj)" Targets="Publish"
+             Properties="$(_PayloadBuildProperties);PublishDir=$(_AppStage)" RemoveProperties="$(_PayloadContextProperties)" />
   </Target>
 
   <!--
     Generate AppComponents.wxs at build time from all files in the app's output directory.
   -->
-  <Target Name="HarvestAppOutput" DependsOnTargets="BuildAppPayload" BeforeTargets="CoreCompile">
+  <Target Name="HarvestAppOutput" DependsOnTargets="PublishAppPayload" BeforeTargets="CoreCompile">
     <PropertyGroup>
-      <_AppProjDir>$([System.IO.Path]::GetDirectoryName('$(_AppCsproj)'))</_AppProjDir>
-      <_AppTargetPath>@(_AppRef)</_AppTargetPath>
-      <_AppOutDir>$([System.IO.Path]::GetDirectoryName($([System.IO.Path]::Combine('$(_AppProjDir)', '$(_AppTargetPath)'))))\</_AppOutDir>
+      <_AppOutDir>$(_AppStage)</_AppOutDir>
       <_HarvestWxs>$(IntermediateOutputPath)AppComponents.wxs</_HarvestWxs>
     </PropertyGroup>
 
-    <Error Condition="'$(_AppTargetPath)' == '' or !Exists('$(_AppOutDir)')"
-           Text="Could not resolve the app's build output. Its build returned '$(_AppTargetPath)', resolved dir '$(_AppOutDir)' does not exist. Cannot harvest the installer payload." />
     <Error Condition="!Exists('$(_AppOutDir)Nexaflow.exe')"
-           Text="The app's build output in $(_AppOutDir) has no Nexaflow.exe, which the shortcut, the Explorer verbs and the bundle all launch. Check Nexaflow.Shell's AssemblyName." />
+           Text="The app's publish in $(_AppOutDir) has no Nexaflow.exe, which the shortcut, the Explorer verbs and the bundle all launch. Check Nexaflow.Shell's AssemblyName and that its publish succeeded." />
 
     <MakeDir Directories="$(IntermediateOutputPath)" />
 
@@ -251,7 +253,7 @@
     </ItemGroup>
 
     <Error Condition="'@(_ProviderProj->Count())' != '@(_HarvestedProvider->Count())'"
-           Text="Installer payload is incomplete: harvested @(_HarvestedProvider->Count()) provider DLL(s) from $(_AppOutDir) but the solution has @(_ProviderProj->Count()) provider project(s). The app's output is stale — clean/rebuild Nexaflow.Shell for $(Configuration), then rebuild the installer. Harvested: @(_HarvestedProvider->'%(Filename)', ', ')." />
+           Text="Installer payload is incomplete: harvested @(_HarvestedProvider->Count()) provider DLL(s) from $(_AppOutDir) but the solution has @(_ProviderProj->Count()) provider project(s). One stopped reaching the app's publish. Harvested: @(_HarvestedProvider->'%(Filename)', ', ')." />
 
     <!--
       Same completeness check for the feature assemblies: every feature the app ships must have produced a DLL in the
@@ -277,9 +279,9 @@
     <Error Condition="'@(_ExpectedFeature)' == ''"
            Text="Read no feature references from $(_AppCsproj), so the payload's features cannot be checked." />
     <Error Condition="'@(_MissingFeature)' != ''"
-           Text="Installer payload is incomplete: Nexaflow.Shell references @(_ExpectedFeature->Count()) feature(s), but no DLL of @(_MissingFeature, ', ') is in $(_AppOutDir). The app's output is stale or a feature stopped propagating — clean/rebuild Nexaflow.Shell for $(Configuration), then rebuild the installer." />
+           Text="Installer payload is incomplete: Nexaflow.Shell references @(_ExpectedFeature->Count()) feature(s), but no DLL of @(_MissingFeature, ', ') is in $(_AppOutDir). A feature stopped reaching the app's publish through its reference." />
     <Error Condition="'@(_UnshippedFeature)' != ''"
-           Text="Installer payload holds feature DLL(s) Nexaflow.Shell does not reference: @(_UnshippedFeature, ', '), in $(_AppOutDir). The app's output is stale — clean/rebuild Nexaflow.Shell for $(Configuration), then rebuild the installer." />
+           Text="Installer payload holds feature DLL(s) Nexaflow.Shell does not reference: @(_UnshippedFeature, ', '), in $(_AppOutDir). Something other than Nexaflow.Shell's references carries it into the publish." />
 
     <!--
       Same completeness check for the language packs: every Nexaflow.Language.* project must have landed in the
@@ -293,7 +295,7 @@
     </ItemGroup>
 
     <Error Condition="'@(_LanguagePackProj->Count())' != '@(_HarvestedLanguagePack->Count())'"
-           Text="Installer payload is incomplete: harvested @(_HarvestedLanguagePack->Count()) language pack(s) from $(_AppOutDir) but the solution has @(_LanguagePackProj->Count()) language pack project(s). The app's output is stale — clean/rebuild Nexaflow.Shell for $(Configuration), then rebuild the installer. Harvested: @(_HarvestedLanguagePack->'%(Filename)', ', ')." />
+           Text="Installer payload is incomplete: harvested @(_HarvestedLanguagePack->Count()) language pack(s) from $(_AppOutDir) but the solution has @(_LanguagePackProj->Count()) language pack project(s). One stopped reaching the app's publish. Harvested: @(_HarvestedLanguagePack->'%(Filename)', ', ')." />
 
     <!--
       Completeness guard, held while the app ships the Video feature: the libVLC native runtime
@@ -320,7 +322,7 @@
     </ItemGroup>
 
     <Error Condition="'@(_HarvestedSkia->Count())' &lt; '2'"
-           Text="Installer payload is incomplete: libSkiaSharp.dll and libHarfBuzzSharp.dll (Skia's native engine, which draws every window) must both be in $(_AppOutDir); found: @(_HarvestedSkia->'%(Filename)', ', '). The SkiaSharp native asset packages flow from Avalonia.Skia — clean/rebuild Nexaflow.Shell, then rebuild the installer." />
+           Text="Installer payload is incomplete: libSkiaSharp.dll and libHarfBuzzSharp.dll (Skia's native engine, which draws every window) must both be in $(_AppOutDir); found: @(_HarvestedSkia->'%(Filename)', ', '). The SkiaSharp native asset packages flow from Avalonia.Skia, so the publish lost a runtime asset." />
 
     <!--
       Generate one <Component> per file.
