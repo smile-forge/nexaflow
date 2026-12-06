@@ -22,6 +22,7 @@ using Nexaflow.IO.Common;
 using Nexaflow.Session;
 using Nexaflow.Shell.Themes;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Visuals.Avalonia.Common.Tables;
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
 
 using NSubstitute;
@@ -155,15 +156,15 @@ public class FileSystemViewTests
         root.GetVisualDescendants().OfType<T>().Single(c => AutomationProperties.GetAutomationId(c) == automationId);
 
     /// <summary>The rows on screen, top to bottom.</summary>
-    private static List<DataGridRow> RowsOnScreen(DataGrid list)
+    private static List<NexaGridRow> RowsOnScreen(NexaGrid list)
     {
-        var rows = list.GetVisualDescendants().OfType<DataGridRowsPresenter>().Single();
-        return [.. rows.Children.OfType<DataGridRow>()
-            .Where(r => r.IsVisible && r.Bounds.Bottom > 0.5 && r.Bounds.Top < rows.Bounds.Height)
-            .OrderBy(r => r.Bounds.Top)];
+        var view = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+        return [.. list.RealizedRows
+            .Where(r => r.IsVisible && r.TranslatePoint(default, view) is { } top && top.Y + r.Bounds.Height > 0.5 && top.Y < view.Bounds.Height)
+            .OrderBy(r => r.Index)];
     }
 
-    private static object? Top(DataGrid list) => RowsOnScreen(list).FirstOrDefault()?.DataContext;
+    private static object? Top(NexaGrid list) => RowsOnScreen(list).FirstOrDefault()?.DataContext;
 
     private void MakePhotos(int count)
     {
@@ -226,8 +227,8 @@ public class FileSystemViewTests
         var vm = Browse(null);
         var window = Show(new FileSystemView(vm));
         var view = (Control)window.Content!;
-        var drives = Named<DataGrid>(view, "DriveListView");
-        var files  = Named<DataGrid>(view, "FileListView");
+        var drives = Named<NexaGrid>(view, "DriveListView");
+        var files  = Named<NexaGrid>(view, "FileListView");
 
         Assert.IsTrue(drives.IsVisible, "This PC shows its places");
         Assert.IsFalse(files.IsVisible);
@@ -251,7 +252,7 @@ public class FileSystemViewTests
         File.WriteAllText(Path.Combine(_scratch, "file.txt"), "x");
         var vm = Browse(_scratch);
         var window = Show(new FileSystemView(vm));
-        var files = Named<DataGrid>((Control)window.Content!, "FileListView");
+        var files = Named<NexaGrid>((Control)window.Content!, "FileListView");
         Until(window, () => !vm.IsLoadingEntries && RowsOnScreen(files).Count == 2, "the folder to list");
 
         vm.ToggleFolderFilterCommand.Execute(null);
@@ -271,7 +272,7 @@ public class FileSystemViewTests
     {
         var vm = Browse(_scratch);
         var window = Show(new FileSystemView(vm));
-        var files = Named<DataGrid>((Control)window.Content!, "FileListView");
+        var files = Named<NexaGrid>((Control)window.Content!, "FileListView");
 
         Assert.IsFalse(vm.ShowsCloudStatus);
         Assert.IsFalse(vm.ShowsPosixColumns);
@@ -286,7 +287,7 @@ public class FileSystemViewTests
     {
         var vm = Browse(_scratch);
         var window = Show(new FileSystemView(vm));
-        var files = Named<DataGrid>((Control)window.Content!, "FileListView");
+        var files = Named<NexaGrid>((Control)window.Content!, "FileListView");
         // Read through first: the read itself says which columns the folder carries.
         Until(window, () => !vm.IsLoadingEntries, "the folder to be read");
         var plain = files.Columns.ToList();
@@ -318,7 +319,7 @@ public class FileSystemViewTests
         var vm = Browse(_scratch);
         var view = new FileSystemView(vm);
         var window = Show(view);
-        var files = Named<DataGrid>(view, "FileListView");
+        var files = Named<NexaGrid>(view, "FileListView");
         Until(window, () => !vm.IsLoadingEntries && RowsOnScreen(files).Count == 2, "the folder to list");
 
         var row = RowsOnScreen(files)[1];
@@ -381,7 +382,7 @@ public class FileSystemViewTests
         var vm = Browse(_scratch);
         var view = new FileSystemView(vm);
         var window = Show(view);
-        var files = Named<DataGrid>(view, "FileListView");
+        var files = Named<NexaGrid>(view, "FileListView");
         bool OffersNew() => vm.FileActions.Any(t => t.Action is FolderActionAdapter { Inner: NewMenuAction });
         await Pumped(window, () => !vm.IsLoadingEntries && RowsOnScreen(files).Count == 2 && OffersNew(), "the folder and its New");
 
@@ -403,20 +404,20 @@ public class FileSystemViewTests
     // ── The reader's place ────────────────────────────────────────────────────
 
     /// <summary>A folder of <see cref="Photos"/> photos open in the browser, scrolled so <c>photo_0300</c> is on top.</summary>
-    private (FileSystemViewModel Vm, Window Window, DataGrid List, FileSystemEntry Looking) ScrolledDown()
+    private (FileSystemViewModel Vm, Window Window, NexaGrid List, FileSystemEntry Looking) ScrolledDown()
     {
         MakePhotos(Photos);
         var listed = Directory.EnumerateFileSystemEntries(_scratch).Count();
         var vm = Browse(_scratch);
         var window = Show(new FileSystemView(vm));
-        var list = Named<DataGrid>((Control)window.Content!, "FileListView");
+        var list = Named<NexaGrid>((Control)window.Content!, "FileListView");
         Until(window, () => !vm.IsLoadingEntries && vm.Entries.Count == listed, "the folder to load");
 
         // Scrolled to the bottom of the list first, then up to the row, so the row lands on top.
-        list.ScrollIntoView(vm.Entries[^1], null);
+        list.ScrollIntoView(vm.Entries[^1]);
         Settle(window);
         var looking = vm.Entries[300];
-        list.ScrollIntoView(looking, null);
+        list.ScrollIntoView(looking);
         Settle(window);
         Assert.AreSame(looking, Top(list), "scrolled before anything changed");
         return (vm, window, list, looking);

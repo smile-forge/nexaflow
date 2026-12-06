@@ -331,6 +331,12 @@ public partial class NexaGrid : TemplatedControl
         }
 
         Reshape(keepSelection: false);
+        ScrollToTop();
+    }
+
+    private void ScrollToTop()
+    {
+        if (_scroller is { Offset.Y: > 0 } scroller) scroller.Offset = scroller.Offset.WithY(0);
     }
 
     private void OnSourceChanged(object? sender, NotifyCollectionChangedEventArgs e) => OnRowsChanged(e);
@@ -427,6 +433,7 @@ public partial class NexaGrid : TemplatedControl
                 default:
                     CancelEdit();
                     ResetRows();
+                    ScrollToTop();   // a list replaced wholesale is a new list, read from its start
                     break;
             }
         }

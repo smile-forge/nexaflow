@@ -23,7 +23,7 @@
   <ItemGroup>
     <!-- Elevation contracts (ElevatedOps/ElevatedRequest) come transitively via Features.Common. -->
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-    <!-- [ViewFor], ModalCard, the search chip, {loc:Str} and the DataGrid with its theme. -->
+    <!-- [ViewFor], ModalCard, the search chip, {loc:Str} and the grid (NexaGrid) with its theme. -->
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
     <!-- IconGlyph: the tree's and the toolbar's icons, tinted in the text colour as the shell draws every icon. -->
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />

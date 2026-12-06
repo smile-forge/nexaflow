@@ -82,9 +82,9 @@ public partial class NetworkView : UserControl
     private void OnDevicePressed(object? sender, PointerPressedEventArgs e)
     {
         if (_model?.Selected is not { } selected || e.KeyModifiers != KeyModifiers.None) return;
-        if (!e.GetCurrentPoint(DeviceList).Properties.IsLeftButtonPressed || e.Source is not StyledElement hit) return;
+        if (!e.GetCurrentPoint(DeviceList).Properties.IsLeftButtonPressed) return;
 
-        if (PointerMenus.ItemUnder<DataGridRow>(hit, DeviceList) is { DataContext: DeviceRow row } && ReferenceEquals(row, selected))
+        if (DeviceList.RowUnder(e.Source)?.Item is DeviceRow row && ReferenceEquals(row, selected))
         {
             _model.Selected = null;
             e.Handled = true;

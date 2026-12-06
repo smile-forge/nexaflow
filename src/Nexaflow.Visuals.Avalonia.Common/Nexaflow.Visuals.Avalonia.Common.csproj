@@ -21,9 +21,6 @@
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <!-- The grid a page lists rows and columns in: its parts are drawn by Themes/DataGrid.axaml, in the shell's tokens, so
-         any app that merges Generic.axaml draws every page's grid alike. Versioned apart from Avalonia since 12. -->
-    <PackageReference Include="Avalonia.Controls.DataGrid" Version="12.1.2" />
   </ItemGroup>
 
   <ItemGroup>

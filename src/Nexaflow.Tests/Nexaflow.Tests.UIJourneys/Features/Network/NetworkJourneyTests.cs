@@ -125,6 +125,12 @@ public class NetworkJourneyTests : OptionsOverlayJourney
                 }
             }
         }
+
+        // The devices sort by each header, invoked as a screen reader invokes it — whatever was found, if anything.
+        CheckSortsBy("Devices sort by name", "Net_Devices", "Net_Column_Device", reorders: true);
+        CheckSortsBy("Devices sort by MAC", "Net_Devices", "Net_Column_Mac");
+        CheckSortsBy("Devices sort by what found them", "Net_Devices", "Net_Column_FoundBy");
+        CheckSortsBy("Devices sort by detail", "Net_Devices", "Net_Column_Detail");
     }
 
     private AutomationElement? Find(string automationId)

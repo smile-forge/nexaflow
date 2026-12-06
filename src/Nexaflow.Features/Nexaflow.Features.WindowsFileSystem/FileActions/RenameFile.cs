@@ -13,14 +13,13 @@ namespace Nexaflow.Features.WindowsFileSystem.FileActions
     {
         private readonly IShellServices _shell;
         private readonly IVirtualFileSystem _vfs;
-
-        private readonly Services.FileCompanions _companions;
+        private readonly Services.EntryRenaming _renaming;
 
         public RenameFile(IShellServices shell, IVirtualFileSystem vfs, Services.FileCompanions companions)
         {
-            _shell      = shell;
-            _vfs        = vfs;
-            _companions = companions;
+            _shell    = shell;
+            _vfs      = vfs;
+            _renaming = new Services.EntryRenaming(shell, vfs, companions);
         }
 
         // ── IFileAction ───────────────────────────────────────────────────────
@@ -50,45 +49,17 @@ namespace Nexaflow.Features.WindowsFileSystem.FileActions
 
         public async Task<bool> PerformActionAsync(string path, CancellationToken ct = default)
         {
-            path           = new Services.ShellPath(_vfs).RealForMutation(path);
-            bool isDir     = await _vfs.IsDirectoryAsync(path, ct);
-            string dir     = _vfs.GetParentPath(path) ?? Path.GetDirectoryName(path)!;
-            string oldName = _vfs.GetDisplayName(path);   // as the file system names it, not the segment standing for it
-            string title   = isDir ? Str.Get("WindowsFileSystem.Rename.FolderTitle") : Str.Get("WindowsFileSystem.Rename.FileTitle");
+            bool isDir   = await _vfs.IsDirectoryAsync(new Services.ShellPath(_vfs).RealForMutation(path), ct);
+            string title = isDir ? Str.Get("WindowsFileSystem.Rename.FolderTitle") : Str.Get("WindowsFileSystem.Rename.FileTitle");
 
             _shell.ShowPrompt(
                 title:        title,
                 label:        Str.Get("WindowsFileSystem.Rename.Label"),
-                initialValue: oldName,
-                onConfirm: newName => _ = RenameAsync(path, dir, oldName, newName.Trim(), isDir),
+                initialValue: _renaming.NameOf(path),
+                onConfirm: newName => _ = _renaming.RenameAsync(path, newName),
                 onCancel: () => { });
 
-            return false;   // the rename waits on the prompt — refresh handled by RenameAsync
-        }
-
-        /// <summary>The rename the prompt confirmed, its companions with it. A failure is shown rather than thrown, because
-        /// nothing awaits a prompt's callback.</summary>
-        private async Task RenameAsync(string path, string folder, string oldName, string newName, bool isDir)
-        {
-            if (string.IsNullOrEmpty(newName) || newName == oldName) return;
-            if (!_vfs.CanName(folder, newName))
-            {
-                _shell.ShowError(Str.Format("WindowsFileSystem.Rename.FailedFormat", oldName,
-                                            Str.Format("WindowsFileSystem.Rename.CannotNameFormat", newName)));
-                return;
-            }
-
-            var dest = _vfs.ChildPath(folder, newName);
-            try
-            {
-                await _vfs.MoveAsync(path, dest, replace: false);
-                if (!isDir) await _companions.FollowAsync(_vfs, path, dest, move: true);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                _shell.ShowError(Str.Format("WindowsFileSystem.Rename.FailedFormat", oldName, ex.Message));
-            }
-            _shell.RequestRefresh();
+            return false;   // the rename waits on the prompt — the refresh is the rename's own
         }
 
         public Task<bool> PerformActionAsync(IEnumerable<string> filePaths, CancellationToken ct = default)

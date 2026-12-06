@@ -14,7 +14,6 @@
 
     <!-- NexaGrid's parts, in the shell's tokens: merged here so an app that merges this draws every grid alike. -->
     <ResourceDictionary.MergedDictionaries>
-        <ResourceInclude Source="avares://Nexaflow.Visuals.Avalonia.Common/Themes/DataGrid.axaml"/>
         <ResourceInclude Source="avares://Nexaflow.Visuals.Avalonia.Common/Themes/NexaGrid.axaml"/>
     </ResourceDictionary.MergedDictionaries>
 

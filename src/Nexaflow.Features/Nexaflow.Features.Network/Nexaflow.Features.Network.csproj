@@ -27,7 +27,7 @@
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Network\Nexaflow.IO.Network.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Plugins.Contracts\Nexaflow.Plugins.Contracts.csproj" />
-    <!-- [ViewFor], {loc:Str}, the row-under-the-pointer lookup and the DataGrid with its theme. -->
+    <!-- [ViewFor], {loc:Str}, the row-under-the-pointer lookup and the grid (NexaGrid) with its theme. -->
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
     <!-- IconGlyph: a device action's icon, tinted in the text colour as the shell draws every icon. -->
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />

@@ -225,6 +225,14 @@ public partial class FileSystemJourneyTests : UiJourneyTestBase
             MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("DriveListView")) is not null);
         Check("The app survives loading a file browser tab", () => !App.HasExited);
 
+        // This PC's places sort by their headers too — when the tab opened on This PC, as a fresh one does.
+        if (MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("DriveListView")) is { IsOffscreen: false })
+        {
+            CheckSortsBy("This PC sorts by name", "DriveListView", "DriveList_Column_Name", reorders: true);
+            CheckSortsBy("This PC sorts by type", "DriveListView", "DriveList_Column_Type");
+            CheckSortsBy("This PC sorts by size", "DriveListView", "DriveList_Column_Size");
+        }
+
         // ── Creating a folder ────────────────────────────────────────────────────────────
         NavigateFileBrowserTo(_folder);
 
@@ -429,6 +437,27 @@ public partial class FileSystemJourneyTests : UiJourneyTestBase
 
         Check("no Status column outside a synced folder", () =>
             list.FindFirstDescendant(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.HeaderItem).And(cf.ByName("Status"))) is null);
+
+        // A name typed over in place — F2 on the selected row, as in Explorer — renames the file and keeps its extension.
+        Check("F2 types over the selected file's name, and Enter renames it", () =>
+        {
+            if (!SelectInFileList("hello.txt", Affordable(8))) return false;
+            Keyboard.Type(VirtualKeyShort.F2);
+            Wait.UntilInputIsProcessed();
+            Keyboard.Type("hello-renamed");
+            Keyboard.Type(VirtualKeyShort.RETURN);
+            var renamed = Path.Combine(_folder, "hello-renamed.txt");
+            if (!WaitForFs(() => File.Exists(renamed), Affordable(8))) return false;
+            File.Move(renamed, Path.Combine(_folder, "hello.txt"));   // back, for the passes after this one
+            return FindInFileList("hello.txt", Affordable(8)) is not null;
+        });
+
+        // Each header sorts the list, invoked as a screen reader invokes it; names tell the rows apart, so Name reorders them.
+        CheckSortsBy("Name sorts the list both ways", "FileListView", "FileList_Column_Name", reorders: true);
+        CheckSortsBy("Type sorts the list", "FileListView", "FileList_Column_Type");
+        CheckSortsBy("Size sorts the list", "FileListView", "FileList_Column_Size");
+        CheckSortsBy("Modified sorts the list", "FileListView", "FileList_Column_Modified");
+        CheckInvoke("Name sorts the list again, A to Z", "FileList_Column_Name");
 
         ShootWindowArea("fs-journey", "file-list");
 

@@ -30,7 +30,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
-    <!-- [ViewFor], the search chip, {loc:Str} and the DataGrid with its theme. -->
+    <!-- [ViewFor], the search chip, {loc:Str} and the grid (NexaGrid) with its theme. -->
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
   </ItemGroup>
 

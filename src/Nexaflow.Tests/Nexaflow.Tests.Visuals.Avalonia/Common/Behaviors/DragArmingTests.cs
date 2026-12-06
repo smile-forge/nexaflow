@@ -1,8 +1,8 @@
 using Avalonia;
-using Nexaflow.Features.WindowsFileSystem;
+using Nexaflow.Visuals.Avalonia.Common.Behaviors;
 using Nexaflow.Tests.Fixtures;
 
-namespace Nexaflow.Tests.Features.WindowsFileSystem;
+namespace Nexaflow.Tests.Visuals.Avalonia.Common.Behaviors;
 
 /// <summary>
 /// When a press stops being able to become a drag. This was a bare bool on the view, set on

@@ -22,6 +22,7 @@ using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
 
 using NSubstitute;
+using Nexaflow.Visuals.Avalonia.Common.Tables;
 
 namespace Nexaflow.Tests.Shell.Features;
 
@@ -157,7 +158,7 @@ public class RegistryViewTests
     public void TheNewValueMenu_ShowsEachTypeAsWritten() => HeadlessShell.Run(() =>
     {
         var window = Show(new RegistryView(AtTheKey()));
-        var grid = Named<DataGrid>((Control)window.Content!, "Registry_ValueList");
+        var grid = Named<NexaGrid>((Control)window.Content!, "Registry_ValueList");
         var menu = grid.ContextMenu!;
         menu.Open(grid);
         Settle(window);
@@ -180,7 +181,7 @@ public class RegistryViewTests
     {
         var vm = AtTheKey();
         var window = Show(new RegistryView(vm));
-        var grid = Named<DataGrid>((Control)window.Content!, "Registry_ValueList");
+        var grid = Named<NexaGrid>((Control)window.Content!, "Registry_ValueList");
 
         // As a search hit selects the value that matched: the row shows selected.
         vm.SelectedValue = vm.Values.Single(v => v.RawName == "Beta");
@@ -199,7 +200,7 @@ public class RegistryViewTests
     {
         var vm = AtTheKey();
         var window = Show(new RegistryView(vm));
-        var grid = Named<DataGrid>((Control)window.Content!, "Registry_ValueList");
+        var grid = Named<NexaGrid>((Control)window.Content!, "Registry_ValueList");
         var cell = grid.GetVisualDescendants().OfType<TextBlock>()
             .First(t => t.IsEffectivelyVisible && t.DataContext is RegistryValue { RawName: "Lines" });
 

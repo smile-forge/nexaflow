@@ -46,6 +46,9 @@ public abstract class NexaGridColumn : StyledElement
     public static readonly StyledProperty<bool> NamesRowProperty =
         AvaloniaProperty.Register<NexaGridColumn, bool>(nameof(NamesRow));
 
+    public static readonly StyledProperty<object?> TagProperty =
+        AvaloniaProperty.Register<NexaGridColumn, object?>(nameof(Tag));
+
     /// <summary>What the header shows: words, or a control of the page's own.</summary>
     public object? Header
     {
@@ -117,6 +120,13 @@ public abstract class NexaGridColumn : StyledElement
     {
         get => GetValue(NamesRowProperty);
         set => SetValue(NamesRowProperty, value);
+    }
+
+    /// <summary>Anything the page marks the column with — a group of columns it shows and takes out together, say.</summary>
+    public object? Tag
+    {
+        get => GetValue(TagProperty);
+        set => SetValue(TagProperty, value);
     }
 
     /// <summary>

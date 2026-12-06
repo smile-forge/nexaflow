@@ -78,6 +78,12 @@ public class SystemInfoJourneyTests : UiJourneyTestBase
         CheckPresent("Restart", "Services_Restart");
         CheckPresent("Pause",   "Services_Pause");
         CheckPresent("Resume",  "Services_Resume");
+
+        // The services sort by each header, invoked as a screen reader invokes it; names tell the services apart.
+        CheckPresent("Service list", "Services_List");
+        CheckSortsBy("Services sort by name", "Services_List", "Services_Column_Service", reorders: true);
+        CheckSortsBy("Services sort by status", "Services_List", "Services_Column_Status");
+        CheckSortsBy("Services sort by startup type", "Services_List", "Services_Column_StartupType");
     }
 
     /// <summary>An entry no real PATHEXT carries, so finding it in the value proves the journey put it there.</summary>

@@ -333,4 +333,37 @@ public class NexaGridTests
 
         CollectionAssert.AreEqual(new[] { 2, 3, 4 }, h.Selected);
     }, setUp: grid => grid.CanSelectByBand = true);
+
+    // ── The reader's place ───────────────────────────────────────────────────
+
+    [TestMethod]
+    public void RowsInsertedOrRemovedAboveTheView_LeaveTheReadersRowOnTop() => NexaGridHarness.Run(NexaGridHarness.Items(1_000), h =>
+    {
+        var items = (IList<GridItem>)h.Grid.ItemsSource!;
+        var looking = items[300];
+        h.Grid.Scroller!.Offset = new Vector(0, 20 * 300);
+        h.Settle();
+        Assert.AreSame(looking, h.RowsInView().First().DataContext);
+
+        items.Insert(0, new GridItem("arrived", -1));
+        items.RemoveAt(10);
+        items.Insert(5, new GridItem("arrived too", -2));
+        h.Settle();
+
+        Assert.AreSame(looking, h.RowsInView().First().DataContext, "the reader is still on the row they were on");
+    });
+
+    [TestMethod]
+    public void AListReplacedWholesale_IsReadFromItsStart() => NexaGridHarness.Run(NexaGridHarness.Items(1_000), h =>
+    {
+        h.Grid.Scroller!.Offset = new Vector(0, 20 * 500);
+        h.Settle();
+
+        ((Nexaflow.Interaction.RangeObservableCollection<GridItem>)h.Grid.ItemsSource!).ReplaceAll(
+            Enumerable.Range(0, 1_000).Select(i => new GridItem($"other{i:0000}", i)));
+        h.Settle();
+
+        Assert.AreEqual(0, h.Grid.Scroller.Offset.Y);
+        Assert.AreEqual("other0000", ((GridItem)h.RowsInView().First().DataContext!).Name);
+    });
 }

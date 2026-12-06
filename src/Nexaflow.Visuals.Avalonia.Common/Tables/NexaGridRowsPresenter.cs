@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.VisualTree;
 
 namespace Nexaflow.Visuals.Avalonia.Common.Tables;
 
@@ -19,6 +20,10 @@ public sealed class NexaGridRowsPresenter : Panel
     private readonly Stack<NexaGridRow> _spare = new();
     private Rect _viewport;
     private NexaGrid? _grid;
+
+    // The scroll viewer's anchoring: every row made is a candidate, so rows inserted or removed above the view leave the row
+    // the reader was on where it was, rather than sliding it away.
+    private IScrollAnchorProvider? _anchors;
 
     public NexaGridRowsPresenter()
     {
@@ -48,6 +53,26 @@ public sealed class NexaGridRowsPresenter : Panel
     {
         _grid = grid;
         InvalidateMeasure();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _anchors = null;
+        for (var at = this.GetVisualParent(); at is not null; at = at.GetVisualParent())
+            if (at is IScrollAnchorProvider anchors)
+            {
+                _anchors = anchors;
+                break;
+            }
+        foreach (var row in _realized.Values) _anchors?.RegisterAnchorCandidate(row);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        foreach (var row in _realized.Values) _anchors?.UnregisterAnchorCandidate(row);
+        _anchors = null;
     }
 
     internal NexaGridRow? RowAt(int index) => _realized.GetValueOrDefault(index);
@@ -173,6 +198,7 @@ public sealed class NexaGridRowsPresenter : Panel
         row.DataContext = _grid!.ItemAt(index);
         row.IsVisible = true;
         _realized[index] = row;
+        _anchors?.RegisterAnchorCandidate(row);
         _grid.OnRowRealized(row);
         return row;
     }
@@ -180,6 +206,7 @@ public sealed class NexaGridRowsPresenter : Panel
     private void Recycle(NexaGridRow row)
     {
         _grid?.OnRowRecycling(row);
+        _anchors?.UnregisterAnchorCandidate(row);
         row.IsVisible = false;
         row.Index = -1;
         _spare.Push(row);

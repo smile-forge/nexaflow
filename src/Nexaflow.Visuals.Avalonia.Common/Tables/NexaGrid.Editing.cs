@@ -80,6 +80,8 @@ public partial class NexaGrid
 
         if (cell.Editor is { } editor)
         {
+            // Everything is selected, so typing replaces it; the page may narrow that as it is told the edit opened.
+            if (editor is TextBox box) box.SelectAll();
             editor.LostFocus += OnEditorLostFocus;
             editor.AttachedToVisualTree += FocusEditor;
             if (TopLevel.GetTopLevel(editor) is not null) Dispatcher.UIThread.Post(() => FocusNow(editor), DispatcherPriority.Input);
@@ -97,11 +99,7 @@ public partial class NexaGrid
         Dispatcher.UIThread.Post(() => FocusNow(editor), DispatcherPriority.Input);
     }
 
-    private static void FocusNow(Control editor)
-    {
-        editor.Focus(NavigationMethod.Tab);
-        if (editor is TextBox box) box.SelectAll();
-    }
+    private static void FocusNow(Control editor) => editor.Focus(NavigationMethod.Tab);
 
     /// <summary>Ends the open edit with what the editor holds; false where the page refused it and the cell stays open.</summary>
     public bool CommitEdit() => EndEdit(cancel: false, text: null);
