@@ -14,6 +14,7 @@ using Nexaflow.Localization.Formatting;
 using Nexaflow.Visuals.Text.Surface;
 using NSubstitute;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Layout.Printing;
 
 namespace Nexaflow.Tests.Features.Rtf;
 
@@ -316,4 +317,40 @@ public class RtfViewModelTests
 
     private static Task<ToolResult> Invoke(RtfViewModel vm, JsonObject? args = null) =>
         vm.GetClientTools().Single(t => t.Name == "rtf_read_text").InvokeAsync(args ?? [], CancellationToken.None);
+
+    // ── Print ─────────────────────────────────────────────────────────────────
+
+    [TestMethod]
+    [CoversNode("rtf-print")]
+    public async Task Print_WaitsForTheDocument_HandsOverItsDrawing_AndSaysWhyAPrinterRefusedIt()
+    {
+        var shell = Shell();
+        var printing = Substitute.For<IPrinting>();
+        printing.PrintAsync(Arg.Any<IPrintable>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(PrintOutcome.Failed("out of paper")));
+        using var vm = new RtfViewModel(Written(Letter), shell, VirtualFileSystem.Instance, printing);
+        Assert.IsFalse(vm.PrintCommand.CanExecute(null), "nothing to print before the document is read");
+
+        await vm.LoadAsync();
+        Assert.IsTrue(vm.PrintCommand.CanExecute(null));
+
+        var drawn = Substitute.For<IPrintable>();
+        vm.Printable = () => drawn;
+        await vm.PrintCommand.ExecuteAsync(null);
+
+        await printing.Received(1).PrintAsync(drawn, Arg.Any<CancellationToken>());
+        shell.Received(1).ShowError(Arg.Is<string>(why => why.Contains("out of paper")));
+    }
+
+    [TestMethod]
+    [CoversNode("rtf-print")]
+    public async Task Print_IsNotOffered_ForAFileThatIsNotRtf_NorWithNoPrinting()
+    {
+        var printing = Substitute.For<IPrinting>();
+        using var broken = new RtfViewModel(Written("not rtf"), Shell(), VirtualFileSystem.Instance, printing);
+        await broken.LoadAsync();
+        Assert.IsFalse(broken.PrintCommand.CanExecute(null), "there is no document to print");
+
+        using var unprintable = await LoadedAsync(Letter);
+        Assert.IsFalse(unprintable.PrintCommand.CanExecute(null), "there is nowhere to print it");
+    }
 }

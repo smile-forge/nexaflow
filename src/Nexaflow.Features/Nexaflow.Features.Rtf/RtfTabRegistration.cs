@@ -2,6 +2,7 @@ using System.IO;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Rtf.ViewModels;
 using Nexaflow.IO.Common;
+using Nexaflow.Markdown.Layout.Printing;
 
 namespace Nexaflow.Features.Rtf;
 
@@ -10,7 +11,7 @@ namespace Nexaflow.Features.Rtf;
 /// "As rich text" action, or a double-click — and draws it with the shared renderer's RTF language. Discovered by
 /// reflection via <see cref="StaticPageKind"/>.
 /// </summary>
-public sealed class RtfTabRegistration(IShellServices shell, IVirtualFileSystem vfs) : IPageRegistration
+public sealed class RtfTabRegistration(IShellServices shell, IVirtualFileSystem vfs, IPrinting printing) : IPageRegistration
 {
     public static string StaticPageKind => "Rtf";
     public string PageKind => StaticPageKind;
@@ -31,7 +32,7 @@ public sealed class RtfTabRegistration(IShellServices shell, IVirtualFileSystem 
             Title = string.IsNullOrEmpty(title) ? "RTF" : title,
         };
 
-        page.ViewModelFactory = () => new RtfViewModel(path, shell, vfs);
+        page.ViewModelFactory = () => new RtfViewModel(path, shell, vfs, printing);
 
         if (!string.IsNullOrEmpty(path)) page.SetFileBreadcrumbs(path, title);
         return page;

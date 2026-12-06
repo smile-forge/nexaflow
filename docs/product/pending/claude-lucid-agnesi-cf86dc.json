@@ -1,0 +1,243 @@
+{
+  "branch": "claude/lucid-agnesi-cf86dc",
+  "nodes": {
+    "rtf-viewer-document": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Rtf/Views/RtfView.axaml.cs",
+          "class": "RtfView"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Rtf/Views/RtfView.axaml"
+        }
+      ]
+    },
+    "rtf-viewer-error": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Rtf/ViewModels/RtfViewModel.cs",
+          "class": "RtfViewModel",
+          "method": "Fail"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Rtf/Views/RtfView.axaml"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Rtf/RtfViewModelTests.cs",
+            "class": "RtfViewModelTests",
+            "method": "AFileThatIsNotRtfSaysSo_RatherThanDrawingItsTextAsADocument"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Rtf/RtfViewModelTests.cs",
+            "class": "RtfViewModelTests",
+            "method": "AFileThatCannotBeReadSaysWhy"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/RtfViewTests.cs",
+            "class": "RtfViewTests",
+            "method": "AFileThatIsNotRtf_SaysWhyInPlaceOfTheDocument"
+          }
+        ]
+      }
+    },
+    "rtf-viewer-footer": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Rtf/Views/RtfView.axaml"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Rtf/Model/RtfDocument.cs",
+          "class": "RtfDocument",
+          "method": "Counted"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Rtf/RtfViewModelTests.cs",
+            "class": "RtfViewModelTests",
+            "method": "TheFooterCountsWordsAndParagraphs_AndGivesTheFileSize"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Rtf/RtfDocumentTests.cs",
+            "class": "RtfDocumentTests",
+            "method": "ItCountsWordsAndParagraphs_AsTheFooterGivesThem"
+          }
+        ]
+      }
+    },
+    "rtf-file-reading": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Rtf/Reading/RtfDocumentFile.cs",
+          "class": "RtfDocumentFile"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Rtf/Model/RtfDocument.cs",
+          "class": "RtfDocument",
+          "method": "ReadAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Rtf/RtfViewModelTests.cs",
+            "class": "RtfViewModelTests",
+            "method": "AByteLeftPastSevenBits_ReachesTheReaderAsTheByteItIs"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Rtf/RtfDocumentTests.cs",
+            "class": "RtfDocumentTests",
+            "method": "ItIsReadThroughTheFileSystem_AByteToACharacter"
+          }
+        ]
+      }
+    },
+    "rtf-find": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Rtf/ViewModels/RtfViewModel.Search.cs",
+          "class": "RtfViewModel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Rtf/Model/RtfDocument.cs",
+          "class": "RtfDocument",
+          "method": "Search"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Search/RtfSearchableTests.cs",
+            "class": "RtfSearchableTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/RtfViewTests.cs",
+            "class": "RtfViewTests",
+            "method": "AShownSearch_LightsUpTheWordsTheSurfaceDraws_AndTheStripBesideThem"
+          }
+        ]
+      }
+    },
+    "rtf-reload": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Rtf/RtfViewModelTests.cs",
+            "class": "RtfViewModelTests",
+            "method": "TheFileIsWatched_HeldWhileTheTabIsOffScreen_AndLetGoOnClose"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Rtf/RtfViewModelTests.cs",
+            "class": "RtfViewModelTests",
+            "method": "AChangeOnDiskIsReadAgain"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/RtfViewTests.cs",
+            "class": "RtfViewTests",
+            "method": "TheFileIsReadOnce_AndWatchedOnlyWhileThePageIsOnScreen"
+          }
+        ]
+      }
+    },
+    "rtf-print": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Rtf/ViewModels/RtfViewModel.cs",
+          "class": "RtfViewModel",
+          "method": "PrintAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Rtf/Views/RtfView.axaml"
+        },
+        {
+          "type": "node",
+          "target": "vtext-printing"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Rtf/RtfViewModelTests.cs",
+            "class": "RtfViewModelTests",
+            "method": "Print_WaitsForTheDocument_HandsOverItsDrawing_AndSaysWhyAPrinterRefusedIt"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/RtfViewTests.cs",
+            "class": "RtfViewTests",
+            "method": "Print_HandsTheShellTheDocumentAsItIsDrawn"
+          }
+        ]
+      }
+    },
+    "rtf-viewer-zoom": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Rtf/Views/RtfView.axaml"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Rtf/ViewModels/RtfViewModel.cs",
+          "class": "RtfViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/RtfViewTests.cs",
+            "class": "RtfViewTests",
+            "method": "CtrlWheelOverTheDocument_ZoomsIt_AndAPlainWheelDoesNot"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Rtf/RtfJourneyTests.cs",
+            "class": "RtfJourneyTests"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 14,
+  "touched_nodes": [
+    "rtf-file-reading",
+    "rtf-find",
+    "rtf-print",
+    "rtf-reload",
+    "rtf-viewer-document",
+    "rtf-viewer-error",
+    "rtf-viewer-footer",
+    "rtf-viewer-zoom"
+  ]
+}
