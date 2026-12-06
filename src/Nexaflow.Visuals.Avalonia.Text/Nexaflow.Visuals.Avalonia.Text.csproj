@@ -20,10 +20,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
     <!-- Skia directly where Avalonia keeps it sealed: an outline's own path (flattened, combined, widened, cut from a glyph), a
          blend worked a pixel at a time, and a sheet painted into an XPS document for the printer. -->
-    <PackageReference Include="Avalonia.Skia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>
 

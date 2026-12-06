@@ -16,11 +16,11 @@
 
   <ItemGroup>
     <PackageReference Include="MSTest" Version="4.5.1" />
-    <PackageReference Include="Avalonia.Headless" Version="12.2.1" />
-    <PackageReference Include="Avalonia.Skia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Headless" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
     <!-- The templates a list, a tree or a text box needs to have rows and parts at all: put on the windows that show one
          (Themed), never on the application, so what other tests draw is still only the controls under test. -->
-    <PackageReference Include="Avalonia.Themes.Simple" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Simple" Version="$(AvaloniaVersion)" />
   </ItemGroup>
 
   <ItemGroup>

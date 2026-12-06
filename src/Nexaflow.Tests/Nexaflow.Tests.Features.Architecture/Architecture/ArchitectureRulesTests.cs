@@ -24,17 +24,43 @@ public class ArchitectureRulesTests
                     .Select(p => Assembly.Load(Path.GetFileNameWithoutExtension(p)))
                     .ToList();
 
+    /// <summary>
+    /// Both apps, by their own types: what each is called on disk (Nexaflow, NexaflowWpf) is a packaging choice that has changed
+    /// before, and a rule that names one by its file name stops checking anything the day it does.
+    /// </summary>
+    private static readonly Assembly[] Apps = [typeof(Nexaflow.Core.App).Assembly, typeof(Nexaflow.Shell.App).Assembly];
+
     [TestMethod]
-    public void Features_never_reference_Core()
+    public void Features_never_reference_an_app()
     {
+        var apps = Apps.Select(app => app.GetName().Name).ToHashSet(StringComparer.Ordinal);
         var offenders = FeatureAssemblies()
-            .Where(a => a.GetReferencedAssemblies().Any(r => r.Name == "Nexaflow.Core"))
-            .Select(a => a.GetName().Name)
+            .SelectMany(feature => feature.GetReferencedAssemblies()
+                .Where(reference => apps.Contains(reference.Name!))
+                .Select(reference => $"{feature.GetName().Name} -> {reference.Name}"))
             .ToList();
 
         Assert.AreEqual(0, offenders.Count,
-            "Features depend only on Features.Common + the shared Visuals.*/IO.* libs, never Core. " +
+            "Features depend only on Features.Common + the shared Visuals.*/IO.* libs, never an app. " +
             $"Offenders: {string.Join(", ", offenders)}");
+    }
+
+    [TestMethod]
+    public void Apps_never_use_a_feature()
+    {
+        // An app references the features it ships only so each lands beside it, where the catalog finds it. The compiler records
+        // a reference only to an assembly whose types the code names, so one here means the app reached past the catalog into a
+        // feature — which the publish, the installer's payload check and lazy loading all assume it never does.
+        var offenders = Apps
+            .SelectMany(app => app.GetReferencedAssemblies()
+                .Where(reference => reference.Name!.StartsWith("Nexaflow.Features.", StringComparison.Ordinal)
+                                    && reference.Name != "Nexaflow.Features.Common")
+                .Select(reference => $"{app.GetName().Name} -> {reference.Name}"))
+            .ToList();
+
+        Assert.AreEqual(0, offenders.Count,
+            "An app reaches a feature only through the catalog (FeatureManager, IPageRegistration, [ViewFor]); its reference to " +
+            $"one is for shipping it. Offenders: {string.Join(", ", offenders)}");
     }
 
     [TestMethod]
@@ -74,9 +100,9 @@ public class ArchitectureRulesTests
     [TestMethod]
     public void Features_never_touch_the_UI_dispatcher_singletons()
     {
-        // The rule: marshal via IShellServices.RunOnUiAsync / WatchFile. A view's own inherited
-        // `this.Dispatcher` is allowed and does not match these tokens.
-        string[] banned = ["Application.Current.Dispatcher", "Dispatcher.CurrentDispatcher"];
+        // The rule: marshal via IShellServices.RunOnUiAsync / WatchFile. WPF's singletons and Avalonia's are both banned; a WPF
+        // view's own inherited `this.Dispatcher` is allowed and does not match these tokens.
+        string[] banned = ["Application.Current.Dispatcher", "Dispatcher.CurrentDispatcher", "Dispatcher.UIThread"];
         var featuresRoot = Path.Combine(RepoRoot.Locate(), "src", "Nexaflow.Features");
         var sep = Path.DirectorySeparatorChar;
 

@@ -18,7 +18,7 @@
     <!-- WMI / CIM access for OS, hardware, Device Guard, TPM and disk info. -->
     <PackageReference Include="System.Management" Version="10.0.13" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="Avalonia" Version="12.2.1" />
+
   </ItemGroup>
 
   <ItemGroup>
