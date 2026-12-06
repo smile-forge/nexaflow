@@ -141,7 +141,7 @@
                                                  Text="{Binding GoToLineText}" PlaceholderText="{Binding GoToLinePrompt}"
                                                  KeyDown="GoToLineBox_KeyDown"
                                                  AutomationProperties.AutomationId="Text_GoToLineBox"/>
-                                        <Button Classes="tool" Command="{Binding GoToLineCommand}" Click="GoToLine_Click"
+                                        <Button Classes="tool" IsEnabled="{Binding CanGoToLine}" Click="GoToLine_Click"
                                                 Content="{loc:Str Text.Viewer.Toolbar.Go}"
                                                 AutomationProperties.AutomationId="Text_GoToLineGo"/>
                                     </StackPanel>

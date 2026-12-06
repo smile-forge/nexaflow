@@ -119,6 +119,7 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
     /// <summary>The line number written in the go-to-line box.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(GoToLineCommand))]
+    [NotifyPropertyChangedFor(nameof(CanGoToLine))]
     private string _goToLineText = string.Empty;
 
     /// <summary>What the go-to-line box asks for: a line from one to the last.</summary>
@@ -440,7 +441,8 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
             ? Math.Min(line, Math.Max(1, _text.LineCount))
             : null;
 
-    private bool CanGoToLine() => AskedLine is not null;
+    /// <summary>Whether the go-to-line box names a line there is to go to.</summary>
+    public bool CanGoToLine => AskedLine is not null;
 
     /// <summary>Goes to the line written in the go-to-line box, centred on the page, the caret at its start.</summary>
     [RelayCommand(CanExecute = nameof(CanGoToLine))]

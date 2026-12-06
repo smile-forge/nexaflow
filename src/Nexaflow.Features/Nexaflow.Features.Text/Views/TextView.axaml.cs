@@ -86,17 +86,26 @@ public partial class TextView : UserControl, IDisposable
     /// <summary>Enter in the go-to-line box goes there and closes it; a number that names no line leaves it open.</summary>
     private void GoToLineBox_KeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Enter || _model is null) return;
+        if (e.Key != Key.Enter) return;
 
         e.Handled = true;
-        if (!_model.GoToLineCommand.CanExecute(null)) return;
+        GoToAskedLine();
+    }
+
+    /// <summary>
+    /// Its Go button goes there and closes it. Gone to here rather than through the button's own command: closing the box takes the button
+    /// out of the page, and a command bound through it would be gone by the time the button came to run it.
+    /// </summary>
+    private void GoToLine_Click(object? sender, RoutedEventArgs e) => GoToAskedLine();
+
+    /// <summary>Goes to the line the box names, then closes the box and gives the keyboard back to the text; nothing, where it names none.</summary>
+    private void GoToAskedLine()
+    {
+        if (_model is null || !_model.GoToLineCommand.CanExecute(null)) return;
 
         _model.GoToLineCommand.Execute(null);
         CloseGoToLine();
     }
-
-    /// <summary>Its Go button goes there (its command) and closes it.</summary>
-    private void GoToLine_Click(object? sender, RoutedEventArgs e) => CloseGoToLine();
 
     private void CloseGoToLine()
     {

@@ -256,6 +256,36 @@ public class TextViewTests
     });
 
     [TestMethod]
+    [CoversNode("text-viewer-goto-line")]
+    public void TheGoButton_GoesToTheLine_BeforeItClosesTheBox() => HeadlessShell.RunAsync(async () =>
+    {
+        var page = Page(Sample());
+        var view = new TextView(page);
+        var window = Show(view);
+        await Until(window, () => page.LineCount == 5, "the file is read");
+
+        page.AskGoToLineCommand.Execute(null);
+        var flyout = (Flyout)FlyoutBase.GetAttachedFlyout(Named<Button>(view, "Text_GoToLine"))!;
+        await Until(window, () => flyout.IsOpen, "the box drops from its button");
+        var go = ((Control)flyout.Content!).GetLogicalDescendants().OfType<Button>().Single();
+        Assert.AreEqual("Text_GoToLineGo", AutomationProperties.GetAutomationId(go));
+        Assert.IsFalse(go.IsEffectivelyEnabled, "an empty box names no line to go to");
+
+        page.GoToLineText = "4";
+        Settle(window);
+        Assert.IsTrue(go.IsEffectivelyEnabled);
+
+        // Closing the box takes the button out of the page: a click that closed it first would close it and go nowhere.
+        go.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+        Assert.AreEqual(3, page.Document.Current.LineOf(page.Editor.Caret), "Go goes to the line");
+        await Until(window, () => !flyout.IsOpen, "and then closes the box");
+
+        view.Dispose();
+        window.Close();
+    });
+
+    [TestMethod]
     [CoversNode("text-viewer-editor")]
     public void APageMovedToAnotherWindow_KeepsItsFile_WithoutReadingItAgain() => HeadlessShell.RunAsync(async () =>
     {
