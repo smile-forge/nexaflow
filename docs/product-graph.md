@@ -253,7 +253,9 @@ class, method or `ast` path), `markdown` (a file and heading path), `node` (anot
   (`--doc`), a renamed class or method, a heading that shifted (`--title-path`), a field a target no longer
   has (`--clear class`). Remove-and-re-add loses the link's status and its position for the sake of the one
   thing about it that changed. Pin the edit with `--expect <text>` (required inside a batch) so an index that
-  now means a different link is refused rather than silently rewritten.
+  now means a different link is refused rather than silently rewritten. The text is looked for in each of the link's
+  fields and in the line `describe` lists it as — `Class.Method` for a code link — so whatever was copied from that
+  listing pins it.
 
 ### The tree is forward-looking
 

@@ -321,7 +321,8 @@ internal static class Program
                        It is transactional — if any line is invalid, NOTHING is written (the error names the line).
                        --dry-run parses + applies in memory and reports, writing nothing. set-snaplink must carry
                        --expect <text> here: it addresses by --index, and an add/remove-snaplink on the same list
-                       renumbers every later index, so each line pins itself to what you read.
+                       renumbers every later index, so each line pins itself to what you read. The text is matched
+                       against each field of the link and against the line describe lists it as (Class.Method).
             lint       Checks a feature subtree against the modelling rules in docs/product-graph.md and
                        docs/testing.md: the UI/Functionality/AI backbone, 'AI Ready' only on a feature root, panels and
                        state nodes journey-covered (no 'tests' concern), every leaf unit-tested, and a done
@@ -781,7 +782,9 @@ internal static class Program
                   replacement opens with one of its own. Line endings, indentation and BOMs are the tool's problem:
                   write the replacement flush-left with \n and it lands indented, with the file's own endings.
                   Inside a string literal that spans lines nothing is placed: the find must match its
-                  whitespace exactly, and the text lands exactly as written.
+                  whitespace exactly, and the text lands exactly as written. A find that begins after its line's
+                  indentation, with text whose first line opens with that same indentation, takes the text as written
+                  in the file's columns, and every line lands where it was written.
                   --dry-run prints the hunk and writes nothing. --expect S refuses unless the block still
                   contains S, for a caller pinning an edit to what it read.
 
@@ -3988,11 +3991,11 @@ internal static class Program
                     + "(class|method|ast|doc|target|title-path|status)");
     }
 
-    /// <summary>Whether <paramref name="expect"/> still appears in any field a caller could have read the link
-    /// by — so the text quoted back from a listing (a doc path, a class, the ast that no longer resolves) is
-    /// enough to pin an index-addressed edit.</summary>
+    /// <summary>Whether a link still holds what <c>--expect</c> pins it to: any one of its fields, or the line
+    /// <c>describe</c> lists it as — for a code link <c>Class.Method</c>, which no single field holds. The listing is
+    /// what an author copies an expectation from, and it is what the refusal prints back.</summary>
     private static bool SnaplinkHolds(Snaplink link, string expect) =>
-        new[] { link.Doc, link.Class, link.Method, link.Ast, link.Target, link.Type }
+        new[] { link.Display, link.Doc, link.Class, link.Method, link.Ast, link.Target, link.Type }
             .Any(f => f is not null && f.Contains(expect, StringComparison.Ordinal));
 
     private static int RemoveSnaplink(string[] args) => RunOne(Specs.RemoveSnaplink, args, ApplyRemoveSnaplink, touchesSnaplinks: true);

@@ -265,4 +265,77 @@ public class EditIndentationRuleTests
             }
             """"), Lf(result.NewText!));
     }
+
+    private const string Dictionary = """
+        <ResourceDictionary xmlns="https://github.com/avaloniaui"
+                            xmlns:c="using:C">
+
+            <Style Selector="x"/>
+        </ResourceDictionary>
+
+        """;
+
+    /// <summary>The find begins after its line's indentation — a root element's last attribute, aligned under the
+    /// first — and the text was written in the file's columns, its first line carrying that indentation. Every line
+    /// lands where it was written: the attribute stays aligned and the children sit one level inside the root, not
+    /// nested under the attribute's alignment.</summary>
+    [TestMethod]
+    public void AFindAfterALinesIndentation_WithTextWrittenInTheFilesColumns_LandsAsWritten()
+    {
+        const string text = """
+                                xmlns:c="using:C">
+
+                <ResourceDictionary.MergedDictionaries>
+                    <ResourceInclude Source="a"/>
+                </ResourceDictionary.MergedDictionaries>
+            """;
+
+        var result = StructuralEdit.SubstituteInFile("xml", Dictionary, text, new StructuralEdit.Options(Find: "xmlns:c=\"using:C\">"));
+
+        Assert.IsTrue(result.Ok, result.Message);
+        Assert.AreEqual(Lf("""
+            <ResourceDictionary xmlns="https://github.com/avaloniaui"
+                                xmlns:c="using:C">
+
+                <ResourceDictionary.MergedDictionaries>
+                    <ResourceInclude Source="a"/>
+                </ResourceDictionary.MergedDictionaries>
+
+                <Style Selector="x"/>
+            </ResourceDictionary>
+
+            """), Lf(result.NewText!));
+    }
+
+    /// <summary>The same text against a find whose continuation lines were copied too: the first line's indentation
+    /// is the line's, not an extra level to add on top of what is already in front of the splice.</summary>
+    [TestMethod]
+    public void AFindAfterALinesIndentation_SpanningLines_WithTextWrittenInTheFilesColumns_LandsAsWritten()
+    {
+        const string text = """
+                                xmlns:c="using:C">
+
+                <ResourceInclude Source="a"/>
+
+                <Style Selector="x"/>
+            """;
+
+        var result = StructuralEdit.SubstituteInFile("xml", Dictionary, text,
+            new StructuralEdit.Options(Find: "xmlns:c=\"using:C\">\n\n    <Style Selector=\"x\"/>"));
+
+        Assert.IsTrue(result.Ok, result.Message);
+        StringAssert.Contains(Lf(result.NewText!), "\n                    xmlns:c=\"using:C\">\n\n    <ResourceInclude Source=\"a\"/>\n\n    <Style Selector=\"x\"/>\n");
+    }
+
+    /// <summary>Written flush-left, the text keeps the rule it always had: every line relative to the first, which
+    /// stands at the indentation of the line the find begins on.</summary>
+    [TestMethod]
+    public void AFindAfterALinesIndentation_WithTextWrittenFlushLeft_IsRelativeToThatLine()
+    {
+        var result = StructuralEdit.SubstituteInFile("xml", Dictionary, "xmlns:c=\"using:C\"\nxmlns:d=\"using:D\">",
+            new StructuralEdit.Options(Find: "xmlns:c=\"using:C\">"));
+
+        Assert.IsTrue(result.Ok, result.Message);
+        StringAssert.Contains(Lf(result.NewText!), "\n                    xmlns:c=\"using:C\"\n                    xmlns:d=\"using:D\">\n");
+    }
 }
