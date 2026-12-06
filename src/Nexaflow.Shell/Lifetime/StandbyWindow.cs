@@ -57,13 +57,11 @@ internal sealed class StandbyWindow
     /// the launch's own would have. <paramref name="drawn"/> says whether it had drawn before it was shown — a launch that comes while it
     /// is still being built shows it all the same.
     /// </summary>
-    public NexaWindow? Claim(Workspace workspace, out bool drawn)
+    public NexaWindow? Claim(Workspace workspace)
     {
-        drawn = false;
         if (_window is not { } window || _runtime is not { } runtime || !ReferenceEquals(runtime.Workspace, workspace)) return null;
 
         _delay.Stop();
-        drawn    = _rendered;
         _window  = null;
         _runtime = null;
 

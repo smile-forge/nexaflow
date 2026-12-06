@@ -163,6 +163,9 @@ internal sealed class ShellLaunch(ShellLifetime lifetime)
             return;
         }
 
+        // A resident start shows no window, so nothing waits behind the jump list.
+        if (prestart) PublishJumpList();
+
         // A resident app keeps a window ready while it has none open: the first once the warm-up below has finished, so it is built
         // with every feature's theme and configs in place, then one each time the last window closes.
         if (prestart)
@@ -243,10 +246,9 @@ internal sealed class ShellLaunch(ShellLifetime lifetime)
         // The session says when its last window has closed; the lifetime decides whether that ends the app.
         host.Workspaces.LastWindowClosed += (_, _) => lifetime.OnSessionIdle();
 
-        // The taskbar's jump list: one entry per workspace, kept with the saved list.
-        Platform.JumpList.Publish(host.SavedWorkspaces.Workspaces);
+        // The taskbar's jump list: one entry per workspace, kept with the saved list. First published by PublishJumpList, once nothing
+        // is waiting on the UI thread.
         host.SavedWorkspaces.WorkspacesRefreshed += (_, _) => ui.Post(() => Platform.JumpList.Publish(host.SavedWorkspaces.Workspaces));
-        _log.StartupMilestone("Init.JumpList");
     }
 
     // ── Launches ──────────────────────────────────────────────────────────
@@ -287,10 +289,10 @@ internal sealed class ShellLaunch(ShellLifetime lifetime)
     private NexaWindow EnsureConfiguredThenCreateWindow(Workspace workspace, bool activate, string? openPath = null)
     {
         // A standby window stands for a plain launch of its workspace: showing it is all this launch has left to do.
-        if (openPath is null && _standby is { } standby && standby.Claim(workspace, out var drawn) is { } ready)
+        if (openPath is null && _standby is { } standby && standby.Claim(workspace) is { } ready)
         {
             _log.StartupMilestone("StandbyShown");
-            FollowFirstFrame(ready, drawnBefore: drawn);
+            FollowFirstFrame(ready);
             return ready;
         }
         // Any other window opening ends the standby, which stands only while none is open.
@@ -325,7 +327,7 @@ internal sealed class ShellLaunch(ShellLifetime lifetime)
         else CenterOn(built, wizardScreen);
         built.Show();
         _log.StartupMilestone("WindowShown");
-        FollowFirstFrame(built, drawnBefore: false);
+        FollowFirstFrame(built);
         if (activate) built.Activate();
         return built;
     }
@@ -339,19 +341,36 @@ internal sealed class ShellLaunch(ShellLifetime lifetime)
     /// <c>--timing</c> run reports and ends. A window that drew before it was shown — a standby — is followed once the frame that shows
     /// it has drawn.
     /// </summary>
-    private void FollowFirstFrame(NexaWindow window, bool drawnBefore)
+    private void FollowFirstFrame(NexaWindow window)
     {
         void Drawn()
         {
             _host?.FirstWindowDrawn();
-            if (_logging.Timings is not { } timings) return;
-            timings.Report();
-            lifetime.Shutdown();
+            if (_logging.Timings is { } timings)
+            {
+                timings.Report();
+                lifetime.Shutdown();
+                return;
+            }
+            PublishJumpList();
         }
 
-        // Below render priority: the frame that lays out and draws the window comes first.
-        if (drawnBefore) Dispatcher.UIThread.Post(Drawn, DispatcherPriority.Background);
-        else window.Opened += (_, _) => Dispatcher.UIThread.Post(Drawn, DispatcherPriority.Background);
+        // The window's next frame: a new window's first, a standby's the one that shows it. Not Opened, which Show raises before this is
+        // reached. Posted below render priority, so the frame has drawn when Drawn runs.
+        window.RequestAnimationFrame(_ => Dispatcher.UIThread.Post(Drawn, DispatcherPriority.Background));
+    }
+
+    private bool _jumpListPublished;
+
+    /// <summary>
+    /// Publishes the taskbar's jump list, once a launch: after its first window has drawn, or at once for a resident start that shows
+    /// none. Building it costs tens of milliseconds of COM on the UI thread, which no first window should wait for.
+    /// </summary>
+    private void PublishJumpList()
+    {
+        if (_jumpListPublished || _host is not { } host) return;
+        _jumpListPublished = true;
+        Platform.JumpList.Publish(host.SavedWorkspaces.Workspaces);
     }
 
     /// <summary>Opens <paramref name="window"/> centred on <paramref name="screen"/>'s working area; with no screen, where the
