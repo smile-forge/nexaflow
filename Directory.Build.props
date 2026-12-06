@@ -20,4 +20,12 @@
     <NoWarn>$(NoWarn);MVVMTK0045</NoWarn>
   </PropertyGroup>
 
+  <!-- The one Avalonia every Avalonia project builds against: the app, the Visuals libraries and the test suites name it by
+       this, so a bump is one line and no two of them can disagree. A feature names none of its own: it takes Avalonia, and its
+       XAML compiler, from Nexaflow.Visuals.Avalonia.Common, and the app it ships in carries the same. DataGrid is versioned
+       apart from Avalonia, so Nexaflow.Visuals.Avalonia.Common pins it itself. -->
+  <PropertyGroup>
+    <AvaloniaVersion>12.2.1</AvaloniaVersion>
+  </PropertyGroup>
+
 </Project>
