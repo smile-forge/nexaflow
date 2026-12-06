@@ -931,7 +931,7 @@ public class PdfPageReadingTests
             var laid = print.LaidPage(0, area.Width, WpfMedium.OnThisThread, CancellationToken.None);
             var standing = laid.Root.Placed().Single(static placed => placed.Piece.PageOn is not null).Where.Location;
 
-            return new ReadPage(drawn, sheet, laid, standing, picture, PdfSessions.Written(pages, 0), start);
+            return new ReadPage(drawn, sheet, laid, standing, AvaloniaPlatform.ToWpf(picture!), PdfSessions.Written(pages, 0), start);
         }
         finally
         {

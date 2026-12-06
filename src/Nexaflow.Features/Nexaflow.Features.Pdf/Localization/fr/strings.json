@@ -166,6 +166,7 @@
   "Pdf.Toolbar.SaveAsTip": "Enregistrer sous un autre fichier (Ctrl+Maj+S)",
   "Pdf.Toolbar.ConvertTip": "Convertir le document en un autre type de document — Markdown, lu par la lecture de pages : les colonnes en un seul texte, les titres, les formules en LaTeX, les tableaux et les figures",
   "Pdf.Find.Tip": "Rechercher dans le document — Entrée pour l'occurrence suivante, Maj+Entrée pour la précédente, Échap pour effacer",
+  "Pdf.Find.Placeholder": "Rechercher (Ctrl+F)",
   "Pdf.Find.PreviousTip": "Occurrence précédente",
   "Pdf.Find.NextTip": "Occurrence suivante",
   "Pdf.Find.None": "Aucune occurrence",

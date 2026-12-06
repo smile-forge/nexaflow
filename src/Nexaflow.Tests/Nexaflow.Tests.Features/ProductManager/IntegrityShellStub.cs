@@ -71,6 +71,8 @@ internal sealed class IntegrityShellStub : IShellServices
 
     public IShellClipboard Clipboard => throw new NotSupportedException();
     public Page? FindTab(string pageKind, Dictionary<string, string>? pageParams = null) => throw new NotSupportedException();
+
+    public bool CanOpenTab(string pageKind) => throw new NotSupportedException();
     public void InsertChatInput(string text) => throw new NotSupportedException();
     public void SubmitAiQuery(string query) => throw new NotSupportedException();
     public void ShowPrompt(string title, string label, string initialValue, Action<string> onConfirm, Action onCancel) => throw new NotSupportedException();

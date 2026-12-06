@@ -1,39 +1,70 @@
-using System.Windows;
-using System.Windows.Documents;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Media.Immutable;
 
 namespace Nexaflow.Features.Pdf.Views;
 
 /// <summary>
-/// A frame drawn over part of the pages while a menu about it is open — the image Edit image is for — so the reader sees
-/// what the menu acts on before choosing. Drawn in the theme's accent, over whatever the page shows there; never hit.
+/// A frame drawn over part of the pages while something offered about it is open — the image Edit image is for — so the reader sees what
+/// it acts on before choosing. Drawn in the theme's accent over whatever the page shows there, in the pages' own coordinates; never hit.
+/// It goes with the next press or key anywhere in the window, which is what puts the ribbon offering it away.
 /// </summary>
-internal sealed class PdfAreaMarker : Adorner
+public sealed class PdfAreaMarker : Control
 {
-    private readonly Pen _pen;
-    private readonly Brush _fill;
     private Rect? _area;
+    private TopLevel? _watched;
 
-    public PdfAreaMarker(UIElement pages) : base(pages)
-    {
-        IsHitTestVisible = false;
-        var accent = (pages as FrameworkElement)?.TryFindResource("AccentBrush") as Brush ?? SystemColors.HighlightBrush;
-        _pen = new Pen(accent, 2);
-        _pen.Freeze();
-        _fill = accent.CloneCurrentValue();
-        _fill.Opacity = 0.15;
-        _fill.Freeze();
-    }
+    public PdfAreaMarker() => IsHitTestVisible = false;
 
-    /// <summary>Marks <paramref name="area"/>, in the pages' own coordinates; null marks nothing.</summary>
-    public void Show(Rect? area)
+    /// <summary>Frames <paramref name="area"/>, in the pages' coordinates, until the next press or key.</summary>
+    public void Show(Rect area)
     {
         _area = area;
         InvalidateVisual();
+        Watch();
     }
 
-    protected override void OnRender(DrawingContext drawing)
+    /// <summary>Frames nothing.</summary>
+    public void Hide()
     {
-        if (_area is { } area) drawing.DrawRectangle(_fill, _pen, area);
+        if (_area is null) return;
+        _area = null;
+        InvalidateVisual();
+        Unwatch();
     }
+
+    public override void Render(DrawingContext context)
+    {
+        if (_area is not { } area || !this.TryFindResource("AccentBrush", ActualThemeVariant, out var found) || found is not ISolidColorBrush accent)
+            return;
+
+        context.DrawRectangle(new ImmutableSolidColorBrush(accent.Color, 0.15), new ImmutablePen(new ImmutableSolidColorBrush(accent.Color), 2), area);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        Hide();
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void Watch()
+    {
+        if (_watched is not null || TopLevel.GetTopLevel(this) is not { } window) return;
+        _watched = window;
+        window.AddHandler(PointerPressedEvent, Dismissed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        window.AddHandler(KeyDownEvent, Dismissed, RoutingStrategies.Tunnel, handledEventsToo: true);
+    }
+
+    private void Unwatch()
+    {
+        if (_watched is not { } window) return;
+        window.RemoveHandler(PointerPressedEvent, Dismissed);
+        window.RemoveHandler(KeyDownEvent, Dismissed);
+        _watched = null;
+    }
+
+    private void Dismissed(object? sender, RoutedEventArgs e) => Hide();
 }

@@ -49,7 +49,7 @@ public class PdfViewModelAiTests
     [CoversNode("pdf-ai-act")]
     public void EveryToolIsOffered_AndNoneOfThemWrites()
     {
-        var vm = LoadedVm();
+        var vm = EditableVm("outline.pdf", EditingShell());
         try
         {
             var names = vm.GetClientTools().Select(t => t.Name).ToArray();
@@ -65,6 +65,21 @@ public class PdfViewModelAiTests
             // Reading a document the user already opened changes nothing, and an edit is staged — undone as the user's are, written
             // only when they save — so nothing here stops to ask permission: a prompt per page would make reading a report unusable.
             Assert.IsTrue(vm.GetClientTools().All(t => t.Safety == ToolSafety.SafeOperation));
+        }
+        finally { vm.Dispose(); }
+    }
+
+    [TestMethod]
+    [CoversNode("pdf-image-edit")]
+    public void EditImage_IsNotOffered_WhereTheAppHasNoImageEditor()
+    {
+        // An app shipped without the image editor has nowhere to open a page's image: the tool is not offered, nor spoken of.
+        var vm = EditableVm("outline.pdf", RunningShell());
+        try
+        {
+            Assert.IsFalse(vm.GetClientTools().Any(tool => tool.Name == "pdf_edit_image"));
+            Assert.IsFalse(vm.GetAiSystemPromptGuidance()!.Contains("pdf_edit_image", StringComparison.Ordinal));
+            Assert.IsTrue(vm.GetClientTools().Any(tool => tool.Name == "pdf_set_margins"), "the other edits are offered all the same");
         }
         finally { vm.Dispose(); }
     }
@@ -118,6 +133,9 @@ public class PdfViewModelAiTests
     private static IShellServices EditingShell()
     {
         var shell = RunningShell();
+
+        // The app has the image editor, whose page the document's images are opened in.
+        shell.CanOpenTab("Artist").Returns(true);
         shell.RunOnUiAsync(Arg.Any<Func<Task<bool>>>()).Returns(call => call.Arg<Func<Task<bool>>>()());
         return shell;
     }

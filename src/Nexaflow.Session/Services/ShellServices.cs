@@ -640,6 +640,8 @@ public sealed class ShellServices : IShellServices, IDisposable
     public Page? FindTab(string pageKind, Dictionary<string, string>? pageParams = null)
         => FindTabCore(pageKind, pageParams);
 
+    public bool CanOpenTab(string pageKind) => _features.IsRegistered(pageKind);
+
     // Post to the global MessageCenter — the focused window toasts it (errors) or it lands in the
     // shared inbox (notifications). See MessageCenter / ShellViewModel.
     public void ShowError(string message) =>

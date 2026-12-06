@@ -90,7 +90,7 @@ public class PdfInkTests
     private static Int32Rect Block(int left, int right, int top, int bottom) => new(left, top, right - left, bottom - top);
 
     /// <summary>A picture of a page <paramref name="paper"/> coloured, with each of <paramref name="blocks"/> filled <paramref name="ink"/>.</summary>
-    private static BitmapSource Page(int width, int height, Color paper, Color ink, params Int32Rect[] blocks)
+    private static Avalonia.Media.Imaging.Bitmap Page(int width, int height, Color paper, Color ink, params Int32Rect[] blocks)
     {
         var pixels = new byte[width * height * 4];
         for (var y = 0; y < height; y++)
@@ -102,8 +102,6 @@ public class PdfInkTests
             (pixels[at], pixels[at + 1], pixels[at + 2], pixels[at + 3]) = (colour.B, colour.G, colour.R, 255);
         }
 
-        var picture = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
-        picture.Freeze();
-        return picture;
+        return AvaloniaPlatform.FromBgra(pixels, width, height);
     }
 }

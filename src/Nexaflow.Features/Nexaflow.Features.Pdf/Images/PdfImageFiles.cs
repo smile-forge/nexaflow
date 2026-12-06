@@ -7,7 +7,7 @@ using Nexaflow.IO.Documents.Pdf;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Pdf;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Features.Pdf.Images;
 
@@ -223,7 +223,7 @@ internal sealed partial class PdfImageFiles : IDisposable
     private static bool IsJpeg(byte[]? bytes) => bytes is { Length: >= 3 } && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF;
 
     /// <summary><paramref name="picture"/> written as a PNG, its transparency kept.</summary>
-    private static byte[] Png(PdfRaster picture) => WpfPainter.Png(picture.Pixels);
+    private static byte[] Png(PdfRaster picture) => AvaloniaPainter.Png(picture.Pixels);
 
     private PdfImageFile? Kept(long image, string written)
     {

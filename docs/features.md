@@ -37,7 +37,7 @@ product-folder skill); the docs deliberately don't keep a feature inventory anyw
 A `net10.0-windows` WPF class library referencing **only** `Features.Common` (plus the `Nexaflow.Visuals.*` /
 `Nexaflow.IO.Common` shared libs when needed). Add a `<ProjectReference>` to it from `Nexaflow.Core.csproj` so
 the DLL ships and `FeatureManager` reflection-discovers it at startup. A feature whose views are Avalonia's
-(`Nexaflow.Features.SystemInfo`, `Nexaflow.Features.WindowsRegistry`, `Nexaflow.Features.Network`, `Nexaflow.Features.Web`, `Nexaflow.Features.WindowsFileSystem`, `Nexaflow.Features.Text`, `Nexaflow.Features.Help`) is an Avalonia class library over `Nexaflow.Visuals.Avalonia.Common`, its views
+(`Nexaflow.Features.SystemInfo`, `Nexaflow.Features.WindowsRegistry`, `Nexaflow.Features.Network`, `Nexaflow.Features.Web`, `Nexaflow.Features.WindowsFileSystem`, `Nexaflow.Features.Text`, `Nexaflow.Features.Pdf`, `Nexaflow.Features.Help`) is an Avalonia class library over `Nexaflow.Visuals.Avalonia.Common`, its views
 `.axaml` marked with that library's `[ViewFor]`, and ships from `Nexaflow.Shell.csproj` instead. A feature that draws nothing
 (`Nexaflow.Features.Conversion`, `Nexaflow.Features.Office`) uses no UI toolkit and ships from `Nexaflow.Shell.csproj` too. An Avalonia feature names no Avalonia package of
 its own: Avalonia, and its XAML compiler, come through `Nexaflow.Visuals.Avalonia.Common`, at the one `$(AvaloniaVersion)` that
