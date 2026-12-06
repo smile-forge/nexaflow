@@ -1,0 +1,112 @@
+{
+  "branch": "claude/fervent-euler-92e8a4",
+  "nodes": {
+    "help-pane": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Help/Views/HelpView.axaml",
+          "class": "HelpView"
+        }
+      ]
+    },
+    "help-search-box": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Help/Views/HelpView.axaml",
+          "class": "Help_SearchBox"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/HelpViewTests.cs",
+            "class": "HelpViewTests",
+            "method": "EnterInTheBox_SearchesThenSteps_AndEscClears"
+          }
+        ]
+      }
+    },
+    "help-other-results": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Help/Views/HelpView.axaml",
+          "class": "Help_OtherResults"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/HelpViewTests.cs",
+            "class": "HelpViewTests",
+            "method": "TheArrowKeysWalkTheOtherPages_AndEnterOpensOne_WithTheSearchCarriedOver"
+          }
+        ]
+      }
+    },
+    "help-index-button": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Help/Views/HelpView.axaml",
+          "class": "Help_IndexButton"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/HelpViewTests.cs",
+            "class": "HelpViewTests",
+            "method": "TheIndexButton_ShowsEveryHelpPage_AndKeepsThePaneThere"
+          }
+        ]
+      }
+    },
+    "help-document": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Help/Views/HelpView.axaml",
+          "class": "Help_Document"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/HelpViewTests.cs",
+            "class": "HelpViewTests",
+            "method": "CtrlWheel_ZoomsThePagesText_AndAPlainWheelLeavesItBe"
+          }
+        ]
+      }
+    },
+    "help-search-chip": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/HelpViewTests.cs",
+            "class": "HelpViewTests",
+            "method": "TheView_CarriesTheIdsItsJourneyAndHelpPageName"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 10,
+  "touched_nodes": [
+    "help-document",
+    "help-index-button",
+    "help-other-results",
+    "help-pane",
+    "help-search-box",
+    "help-search-chip"
+  ]
+}

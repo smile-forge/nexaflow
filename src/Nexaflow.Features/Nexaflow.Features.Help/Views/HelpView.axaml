@@ -1,0 +1,181 @@
+<!--
+    The Help page: a search box over the help page shown — this page's matches counted beside it, every other help page it matches listed
+    beneath — and the page itself, read-only on the shared text surface. A solid page of its own (Help.Bg), not the transparent ground other
+    markdown sits on: the pane is read beside a page, and a scene showing through body text is only a readability cost. Every colour is a
+    theme token, reached dynamically.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:help="using:Nexaflow.Features.Help"
+             xmlns:surface="using:Nexaflow.Visuals.Avalonia.Text.Surface"
+             xmlns:vc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Help.Views.HelpView"
+             x:DataType="help:HelpViewModel"
+             Background="{DynamicResource Help.Bg}">
+
+    <!-- Anywhere in the pane: the page's text zooms as the other readers' does. -->
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Ctrl+D0"       Command="{Binding Zoom.ResetZoomCommand}"/>
+        <KeyBinding Gesture="Ctrl+NumPad0"  Command="{Binding Zoom.ResetZoomCommand}"/>
+        <KeyBinding Gesture="Ctrl+OemPlus"  Command="{Binding Zoom.ZoomInCommand}"/>
+        <KeyBinding Gesture="Ctrl+Add"      Command="{Binding Zoom.ZoomInCommand}"/>
+        <KeyBinding Gesture="Ctrl+OemMinus" Command="{Binding Zoom.ZoomOutCommand}"/>
+        <KeyBinding Gesture="Ctrl+Subtract" Command="{Binding Zoom.ZoomOutCommand}"/>
+    </UserControl.KeyBindings>
+
+    <UserControl.Styles>
+        <!-- The search box: the frame a filter box wears across the app, the magnifier inside it, the frame lit while the caret is in it. -->
+        <Style Selector="TextBox.helpSearch">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="7"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="PlaceholderForeground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Padding" Value="2,6,8,6"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBox.helpSearch:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        </Style>
+        <Style Selector="TextBox.helpSearch:focus /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+
+        <!-- The pane's one tool, the list of every help page: flat until pointed at, as the other pages' toolbar buttons are. -->
+        <Style Selector="Button.tool">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.tool:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+        </Style>
+        <Style Selector="Button.tool:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+        </Style>
+        <Style Selector="Button.tool Path.glyph">
+            <Setter Property="Width" Value="14"/>
+            <Setter Property="Height" Value="14"/>
+            <Setter Property="Stroke" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="StrokeThickness" Value="1.5"/>
+            <Setter Property="StrokeLineCap" Value="Round"/>
+        </Style>
+        <Style Selector="Button.tool:pointerover Path.glyph">
+            <Setter Property="Stroke" Value="{DynamicResource TextBrush}"/>
+        </Style>
+
+        <!-- A result row: a quiet wash under the pointer and the keyboard, no selection left behind — opening it is the action. -->
+        <Style Selector="ListBox#OtherResults ListBoxItem">
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="ListBox#OtherResults ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+        </Style>
+
+        <!-- "Not on screen": faded in where the reader is looking, and out again when it has had its time. -->
+        <Style Selector="Border#LocateHint">
+            <Setter Property="Opacity" Value="0"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.2"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border#LocateHint.shown">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,Auto,*">
+
+        <!-- ── Search: this page first (marked in place), then every other help page (listed below) ── -->
+        <Border Grid.Row="0" Padding="12,8" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="*,Auto,Auto">
+                <TextBox Name="SearchBox" Grid.Column="0" Classes="helpSearch"
+                         AutomationProperties.AutomationId="Help_SearchBox"
+                         AutomationProperties.Name="{loc:Str Help.Search.Placeholder}"
+                         PlaceholderText="{loc:Str Help.Search.Placeholder}"
+                         Text="{Binding SearchText}">
+                    <TextBox.InnerLeftContent>
+                        <!-- Drawn rather than typed: an emoji is drawn in its own colours, and this one is the muted text's. -->
+                        <Path Width="13" Height="13" Margin="10,0,6,0" VerticalAlignment="Center"
+                              Data="M5.5,1 A4.5,4.5 0 1 1 5.5,10 A4.5,4.5 0 1 1 5.5,1 M8.8,8.8 L12,12"
+                              Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.5" StrokeLineCap="Round"/>
+                    </TextBox.InnerLeftContent>
+                </TextBox>
+
+                <vc:SearchStatusChip Grid.Column="1" PagePrefix="Help" Margin="10,0,0,0" VerticalAlignment="Center"/>
+
+                <Button Grid.Column="2" Classes="tool" Margin="8,0,0,0"
+                        AutomationProperties.AutomationId="Help_IndexButton"
+                        AutomationProperties.Name="{loc:Str Help.Index.Button}"
+                        ToolTip.Tip="{loc:Str Help.Index.Button}"
+                        Command="{Binding ShowIndexCommand}">
+                    <Path Classes="glyph" Data="M 2 3.5 L 12 3.5 M 2 7 L 12 7 M 2 10.5 L 12 10.5"/>
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- ── What the search found on every other help page (and why a search could not run) ── -->
+        <StackPanel Grid.Row="1" Margin="12,6,12,0">
+            <TextBlock Text="{Binding SearchError}" TextWrapping="Wrap" FontSize="11"
+                       Foreground="{DynamicResource WarningBrush}"
+                       IsVisible="{Binding SearchError, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+            <StackPanel IsVisible="{Binding HasOtherResults}">
+                <TextBlock Text="{loc:Str Help.OtherPages.Header}" FontSize="11" Margin="0,0,0,4"
+                           Foreground="{DynamicResource TextMutedBrush}"/>
+                <!-- Choosing a result opens it — a click, or Enter on the one the arrow keys reached from the box. -->
+                <ListBox Name="OtherResults"
+                         AutomationProperties.AutomationId="Help_OtherResults"
+                         ItemsSource="{Binding OtherResults}"
+                         MaxHeight="150" Background="Transparent" BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="help:OtherHelpPage">
+                            <StackPanel>
+                                <TextBlock FontSize="12">
+                                    <Run Text="{Binding Topic.Title}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                    <Run Text="  "/>
+                                    <Run Text="{Binding CountLabel}" Foreground="{DynamicResource AccentBrush}"/>
+                                </TextBlock>
+                                <TextBlock Text="{Binding Preview}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </StackPanel>
+        </StackPanel>
+
+        <!-- ── The help page: read-only, and it scrolls itself (the search moves its view, so it is never nested in a ScrollViewer) ── -->
+        <surface:NexaTextSurface Grid.Row="2" Name="Doc"
+                                 AutomationProperties.AutomationId="Help_Document"
+                                 Margin="16,8,8,8"
+                                 VerticalScrollBarVisibility="Auto"
+                                 BaseFontSize="{Binding Zoom.FontSize}"
+                                 Pictures="{Binding ShownPictures}"
+                                 Document="{Binding Markdown, Converter={x:Static surface:AsEditedDocument.Instance}}"/>
+
+        <!-- A "show me" link whose control is nowhere on screen says so where the reader is already looking, rather than appearing to
+             do nothing. Over the page, out of the way of the pointer. -->
+        <Border Grid.Row="2" Name="LocateHint" IsHitTestVisible="False"
+                HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="16,0,16,16" Padding="12,7"
+                MaxWidth="420" Background="{DynamicResource Surface2Brush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+            <TextBlock Text="{loc:Str Help.Locate.NotFound}" FontSize="12" TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextBrush}"/>
+        </Border>
+    </Grid>
+</UserControl>

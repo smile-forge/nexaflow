@@ -259,7 +259,8 @@ public class ShellChromeJourneyTests : UiJourneyTestBase
             var first = WaitForId("Help_OtherResults", Affordable(5))
                 ?.FindFirstDescendant(cf => cf.ByControlType(ControlType.ListItem));
             if (first is null) return false;
-            first.AsListBoxItem().Select();
+            // Clicked, as a reader opens it: reaching a result (selecting it, the arrow keys) opens nothing.
+            first.Click();
             Wait.UntilInputIsProcessed();
             Thread.Sleep(500);
             return WaitForId("Help_Document", Affordable(3)) is not null
