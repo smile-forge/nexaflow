@@ -34,6 +34,8 @@
   "Text.Viewer.Find.MatchCaseTip": "Respecter la casse",
   "Text.Viewer.Find.WildcardsTip": "Utiliser des caractères génériques (* remplace une suite de caractères, ? un seul caractère)",
   "Text.Viewer.Find.RegexTip": "Utiliser une expression régulière",
+  "Text.Viewer.Find.Placeholder": "Rechercher",
+  "Text.Viewer.Find.ReplacePlaceholder": "Remplacer par",
   "Text.Viewer.Find.MatchesFormat": "{0} occurrences",
   "Text.Viewer.Find.Searching": "Recherche…",
   "Text.Viewer.Find.PreviousTip": "Occurrence précédente (Maj+F3)",
@@ -67,6 +69,7 @@
   "Text.Viewer.Split.EmptyFormat": "« {0} » n'a produit aucun fichier (fichier vide).",
 
   "Text.Viewer.Status.LinesFormat": "{0} lignes",
+  "Text.Viewer.Status.CaretFormat": "Ligne {0}, col. {1}",
   "Text.Viewer.Status.Streaming": "Chargement progressif",
   "Text.Viewer.Status.LoadFailedFormat": "Erreur lors du chargement du fichier : {0}",
   "Text.Viewer.Status.ChangedOnDisk": "Fichier modifié sur le disque — rechargement…",
@@ -79,7 +82,6 @@
 
   "Text.Viewer.GoToLine.Title": "Atteindre la ligne",
   "Text.Viewer.GoToLine.PromptFormat": "Numéro de ligne (1–{0})",
-  "Text.Viewer.GoToLine.Invalid": "Saisissez un numéro de ligne valide.",
 
   "Text.Viewer.Search.LineFormat": "ligne {0}",
 

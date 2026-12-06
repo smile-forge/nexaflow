@@ -249,6 +249,11 @@ standing for nothing written and taking no room, so a caret, a selection, a copy
 Both are the style's, so a line kept under other settings is laid again (`KeptLaying`), and only content laid line by line has
 either: prose, formulas and diagrams set their own space.
 
+**Text ending in a line end has a line after it.** The line a closing line feed opens is laid as an empty line is — a tree of its
+own holding an empty run where what is written ends (`LinedBuilder.ClosingLine`) — so a caret at the very end stands on that row, a
+line tall, and the line is numbered beside the page; it is kept with the line it follows, and set down again while that line reads as it did. The stretch then offers no place after its own end: that place would be as tall
+as every line in it, and a page brought to it would stand at its top.
+
 **Code folds whole lines, the same way a document folds its sections.** What can be folded is the code reading's own syntax: the
 background pass that parses a version reads its folds from the tree it just made (`CodeHighlighter.FoldsIn`), and a later version
 carries them through the edits since (`CodeSyntax.Folds`), so nothing is parsed on the thread that lays content out. What is folded
