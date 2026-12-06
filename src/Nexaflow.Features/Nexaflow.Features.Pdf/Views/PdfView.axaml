@@ -363,14 +363,9 @@
                     </TabItem>
 
                     <TabItem Header="{loc:Str Pdf.Tab.Properties}" AutomationProperties.AutomationId="Pdf_Tab_Properties">
-                        <!-- The menu is the tab's, so a right-click on its blank space under the rows copies them all; a value's own menu copies it. -->
-                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="Transparent">
-                        <ScrollViewer.ContextMenu>
-                                    <ContextMenu>
-                                        <MenuItem Header="{loc:Str Pdf.Menu.CopyAllProperties}" Command="{Binding CopyAllPropertiesCommand}"
-                                                  AutomationProperties.AutomationId="Pdf_CopyAllProperties"/>
-                                    </ContextMenu>
-                                    </ScrollViewer.ContextMenu>
+                        <!-- The menu is the whole tab's, so a right-click anywhere on it but a value copies every row; a value's own menu copies it. -->
+                        <Border Background="Transparent" ContextRequested="Properties_ContextRequested">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                     <ItemsControl ItemsSource="{Binding Properties}" AutomationProperties.AutomationId="Pdf_Properties" Margin="12,10,12,12">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="models:PdfInfoRow">
@@ -384,6 +379,7 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </ScrollViewer>
+                        </Border>
                     </TabItem>
 
                     <TabItem Header="{loc:Str Pdf.Tab.Contents}" AutomationProperties.AutomationId="Pdf_Tab_Contents">
@@ -627,7 +623,7 @@
                         </Button>
                         <Button DockPanel.Dock="Right" Classes="row" Margin="12,0,0,0" Command="{Binding DownloadForConversionCommand}"
                                 Content="{loc:Str Pdf.Convert.Download}"
-                                IsVisible="{Binding ConversionOffer.CanDownload, FallbackValue=False}"
+                                IsVisible="{Binding CanDownloadForConversion}"
                                 AutomationProperties.AutomationId="Pdf_ConversionDownload"/>
                         <TextBlock Text="{Binding ConversionNotice}" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" VerticalAlignment="Center"
                                    AutomationProperties.Name="{Binding ConversionNotice}"

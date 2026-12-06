@@ -157,7 +157,7 @@ public class PdfJourneyTests : UiJourneyTestBase
         if (CheckPresent("Properties", "Pdf_Properties") is { } properties)
         {
             var under = properties.BoundingRectangle;
-            RightClickAt(new System.Drawing.Point(under.X + under.Width / 2, under.Bottom + 12));
+            RightClickAt(new System.Drawing.Point(under.X + under.Width / 2, under.Bottom - 20));   // the list fills the tab: its blank foot, under the rows
             Wait.UntilInputIsProcessed();
             CheckPresent("Copy every property", "Pdf_CopyAllProperties", 3);
             Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.ESCAPE);

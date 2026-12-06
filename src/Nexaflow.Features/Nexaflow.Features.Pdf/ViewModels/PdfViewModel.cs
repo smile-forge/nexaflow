@@ -210,7 +210,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     /// or put away; null while nothing waits.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsScansNotice), nameof(ShowsConversionOffer), nameof(ConversionNotice))]
+    [NotifyPropertyChangedFor(nameof(ShowsScansNotice), nameof(ShowsConversionOffer), nameof(ConversionNotice), nameof(CanDownloadForConversion))]
     private IModelsOffer? _conversionOffer;
 
     /// <summary>The conversion waiting on <see cref="ConversionOffer"/>.</summary>
@@ -218,6 +218,9 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
 
     /// <summary>A conversion asked for waits on its download, offered above the document.</summary>
     public bool ShowsConversionOffer => ConversionOffer is not null;
+
+    /// <summary>Whether what the conversion waits on can be downloaded now — offered beside the notice only then.</summary>
+    public bool CanDownloadForConversion => ConversionOffer?.CanDownload == true;
 
     /// <summary>What the offer says: what the download costs, how far it has come, or why it stopped.</summary>
     public string? ConversionNotice => ConversionOffer is not { } offer || _waiting is null ? null
@@ -774,7 +777,11 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     [RelayCommand]
     private void DismissConversionOffer() => DropConversionOffer();
 
-    private void OnConversionOfferChanged(object? sender, PropertyChangedEventArgs e) => OnPropertyChanged(nameof(ConversionNotice));
+    private void OnConversionOfferChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(ConversionNotice));
+        OnPropertyChanged(nameof(CanDownloadForConversion));
+    }
 
     private void OnConversionReady(object? sender, EventArgs e)
     {

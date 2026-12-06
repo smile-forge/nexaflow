@@ -462,6 +462,17 @@ public partial class PdfView : UserControl
         PointerMenus.OpenAt(menu, Contents, item);
     }
 
+    /// <summary>The Properties tab's menu, anywhere on it but a value, whose own menu copies it: every row copied at once.</summary>
+    private void Properties_ContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        e.Handled = true;
+        if (Model is not { } model || sender is not Control tab) return;
+
+        var menu = new ContextMenu();
+        menu.Items.Add(Item(Str.Get("Pdf.Menu.CopyAllProperties"), "Pdf_CopyAllProperties", model.CopyAllPropertiesCommand, null));
+        PointerMenus.OpenAt(menu, tab, null);
+    }
+
     private static MenuItem Item(string header, string automationId, System.Windows.Input.ICommand command, object? parameter)
     {
         var item = new MenuItem { Header = header, Command = command, CommandParameter = parameter };
