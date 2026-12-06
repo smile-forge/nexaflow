@@ -1,37 +1,35 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Nexaflow.Markdown.Editing;
-using Nexaflow.Markdown.PlainText;
-using Nexaflow.Features.Common;
-using Nexaflow.Features.Common.ClientTools;
-using Nexaflow.Features.Common.Search;
-using Nexaflow.Search;
-using Nexaflow.Features.Text.ClientTools;
-using Nexaflow.Features.Text.Services;
-using Nexaflow.IO.Common;
-using Nexaflow.Localization.Formatting;
-using Nexaflow.Visuals.Common.Controls;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using System.Text.RegularExpressions;
 
-using Nexaflow.Visuals.Common.Theming;
-using Nexaflow.Localization;
-using Nexaflow.IO.Common.Locations;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Features.Common.Search;
+using Nexaflow.Features.Text.ClientTools;
+using Nexaflow.Features.Text.Model;
+using Nexaflow.Features.Text.Services;
 using Nexaflow.Interaction;
+using Nexaflow.IO.Common;
+using Nexaflow.IO.Common.Locations;
+using Nexaflow.Localization;
+using Nexaflow.Localization.Formatting;
+using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.PlainText;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
 
 namespace Nexaflow.Features.Text.ViewModels;
 
 /// <summary>
-/// The Text viewer: a file of any length shown as a document read over its blocks on disk (<see cref="ContentFile"/>) — held through a
-/// window onto it that moves as the reader does, where it is too long for one document (<see cref="ContentFileWindow"/>) — and shown
-/// through one view (<see cref="Editor"/>). Opening it costs a screen, a search reads it a line at a time, and what is written is held
-/// over the file's own characters until it is saved, every step of it to take back.
+/// The Text page: a file of any length (<see cref="TextFile"/>) shown through one view of it (<see cref="Editor"/>), with the toolbar's
+/// toggles, the find bar, the split panel, the status bar and the page's place in the shell. Opening it costs a screen, a search reads it a
+/// line at a time, and what is written is held over the file's own characters until it is saved, every step of it to take back.
 /// <para>
-/// <strong>Read, then edited.</strong> It is read while other programs may write it, and read again when they do; switched to editing it
-/// is held against other writers (<see cref="ContentFile.HoldForEdit"/>) — read again first, where it changed meanwhile — and let go of
-/// once editing ends. A file in an archive or on a location is read from a copy of it on this disk, and saved back through the file system.
+/// <strong>Read, then edited.</strong> It is read while other programs may write it, and read again when they do; switched to editing it is
+/// held against other writers — read again first, where it changed meanwhile — and let go of once editing ends.
 /// </para>
 /// </summary>
 public sealed partial class TextViewModel : ObservableObject, IDisposable, IPageViewModel, IContextPreview, ISearchable
@@ -41,7 +39,13 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
     [ObservableProperty] private string _filePath    = string.Empty;
     [ObservableProperty] private string _fileName    = string.Empty;
     [ObservableProperty] private string _fileSizeText = string.Empty;
-    [ObservableProperty] private int    _lineCount;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LinesText), nameof(GoToLinePrompt))]
+    private int _lineCount;
+
+    /// <summary>How many lines the file comes to, as the status bar says it.</summary>
+    public string LinesText => Str.Format("Text.Viewer.Status.LinesFormat", LineCount);
 
     /// <summary>Whether the file is too long for one document, and is shown through a window onto it that moves as the reader does.</summary>
     [ObservableProperty] private bool _isLargeFile;
@@ -49,16 +53,19 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
     /// <summary>What the first line of the document is numbered — one, or the line of the file a window onto it starts at.</summary>
     [ObservableProperty] private long _firstLineNumber = 1;
 
+    /// <summary>Where the caret stands, as the status bar says it: its line of the whole file and its column, both from one.</summary>
+    [ObservableProperty] private string _caretText = string.Empty;
+
     // ── The document and its view ────────────────────────────────────────────
 
+    /// <summary>The file, read, held, written and gone through a line at a time.</summary>
+    private readonly TextFile _text;
+
     /// <summary>The file as it is written in — over its blocks on disk, or the window onto it.</summary>
-    public EditedDocument Document { get; } = new();
+    public EditedDocument Document => _text.Document;
 
     /// <summary>This page's view of <see cref="Document"/>: the caret, what is picked out, what a search marks and which lines are on screen.</summary>
-    public ContentEditor Editor { get; }
-
-    /// <summary>The whole file the document shows, in its own lines, with the window onto a long one kept round the reader.</summary>
-    private readonly ShownFile _shown;
+    public ContentEditor Editor => _text.Editor;
 
     /// <summary>What the surface reads the file as: plain text, its lines as written.</summary>
     public string WrittenIn => TextParser.Language;
@@ -107,6 +114,19 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
     /// <summary>This tab's zoom over the shell's text size, which the surface is set at.</summary>
     public TextZoom Zoom { get; } = new();
 
+    // ── Going to a line ───────────────────────────────────────────────────────
+
+    /// <summary>The line number written in the go-to-line box.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(GoToLineCommand))]
+    private string _goToLineText = string.Empty;
+
+    /// <summary>What the go-to-line box asks for: a line from one to the last.</summary>
+    public string GoToLinePrompt => Str.Format("Text.Viewer.GoToLine.PromptFormat", Math.Max(1, LineCount));
+
+    /// <summary>Raised when the go-to-line box is asked for, so the view can open it with the caret in it.</summary>
+    public event Action? GoToLineRequested;
+
     // ── Monitoring ────────────────────────────────────────────────────────────
 
     [ObservableProperty] private bool _isMonitoring = true;
@@ -117,8 +137,8 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
 
     [ObservableProperty] private bool             _isSplitPanelOpen;
     [ObservableProperty] private SplitModeOption  _selectedSplitMode;
-    [ObservableProperty] private string           _splitValue     = "1000";
-    [ObservableProperty] private string           _splitValueHint = Str.Get("Text.Viewer.Split.LinesPerFile");
+    [ObservableProperty] private string           _splitValue;
+    [ObservableProperty] private string           _splitValueHint;
 
     public IReadOnlyList<SplitModeOption> SplitModes { get; } =
     [
@@ -131,26 +151,17 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
 
     private readonly IShellServices _shell;
 
-    /// <summary>The runtime's file system the file is read, saved and split through — on disk, in an archive or on a location.</summary>
+    /// <summary>The runtime's file system, which names the file and splits it.</summary>
     private readonly IVirtualFileSystem _vfs;
-
-    /// <summary>How many characters a window onto a file too long for one document holds.</summary>
-    private readonly int _windowSize;
-
-    /// <summary>The file the document is read over — the one last saved to, once it has been — or null for a file read whole.</summary>
-    private ContentFile? _file;
-
-    /// <summary>The window onto a file too long for one document, or null where the file is one.</summary>
-    private ContentFileWindow? _window;
-
-    /// <summary>Whether the file starts with its encoding's mark, which a save keeps as it was found.</summary>
-    private bool _marked;
 
     /// <summary>Whether the reader chose the encoding, so the file is read in it rather than in what its first bytes suggest.</summary>
     private bool _encodingChosen;
 
     /// <summary>True while the encoding selector is being set to what the file was found in, which is no choice of the reader's.</summary>
     private bool _applyingEncoding;
+
+    /// <summary>The first read of the file, started when the page is first shown and not again.</summary>
+    private Task? _loading;
 
     private IFileWatch? _watch;
     private bool _disposed;
@@ -164,38 +175,51 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
     {
         _shell = shell;
         _vfs   = vfs;
-        _windowSize = windowSize;
+        _text  = new TextFile(filePath, vfs, windowSize);
         _selectedEncoding  = AvailableEncodings[0];
         _selectedSplitMode = SplitModes[0];
+        (_splitValueHint, _splitValue) = Starting(_selectedSplitMode.Mode);
         FilePath = filePath;
         FileName = vfs.GetDisplayName(filePath);
 
-        Editor = new ContentEditor(Document);
-
         Document.Changed += OnDocumentChanged;
         Document.PropertyChanged += OnDocumentPropertyChanged;
-        _shown = new ShownFile(Editor);
-        _find = new FileFind(_shown, Editor.Found);
+        Editor.CaretMoved += OnCaretMoved;
+        _find = new FileFind(_text.Shown, Editor.Found);
         _find.Changed += OnFindChanged;
+        Recounted();
     }
 
     partial void OnIsDirtyChanged(bool value) => DirtyChanged?.Invoke(value);
 
     private void OnDocumentChanged(object? sender, ContentSourceChange change) => Recounted();
 
-    private void OnDocumentPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    private void OnDocumentPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is null or nameof(EditedDocument.IsDirty)) IsDirty = Document.IsDirty;
     }
 
+    private void OnCaretMoved(object? sender, EventArgs e) => Placed();
+
     /// <summary>How many lines the file comes to, and what the first one shown is numbered, said again after any change.</summary>
     private void Recounted()
     {
-        LineCount = (int)Math.Min(int.MaxValue, _shown.LineCount);
-        FirstLineNumber = _shown.LinesBefore + 1;
+        LineCount = (int)Math.Min(int.MaxValue, _text.LineCount);
+        FirstLineNumber = _text.FirstLineNumber;
+        Placed();
+    }
+
+    /// <summary>Where the caret stands, said again.</summary>
+    private void Placed()
+    {
+        var (line, column) = _text.CaretPlace();
+        CaretText = Str.Format("Text.Viewer.Status.CaretFormat", line.ToString("N0", CultureInfo.CurrentCulture), column.ToString("N0", CultureInfo.CurrentCulture));
     }
 
     // ── Loading ───────────────────────────────────────────────────────────────
+
+    /// <summary>Reads the file the first time the page is shown; showing it again — moved to another pane or window — reads nothing.</summary>
+    public Task EnsureLoadedAsync() => _loading ??= LoadAsync(CancellationToken.None);
 
     public Task LoadAsync(CancellationToken ct) => LoadAsync(keep: null, ct);
 
@@ -209,96 +233,28 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
 
         try
         {
-            var entry = await _vfs.GetEntryAsync(FilePath, ct) ?? throw new FileNotFoundException($"Could not find file '{FilePath}'.", FilePath);
-            FileSizeText = SizeFormatter.FormatBytes(entry.Size);
-
-            var onDisk = await _vfs.MaterializeFileAsync(FilePath, ct);
             var chosen = _encodingChosen ? SelectedEncoding.Encoding : null;
-            var (file, whole, encoding, marked) = await Task.Run(() => Opened(onDisk, chosen, ct), ct);
+            var (size, encoding) = await _text.ReadAsync(chosen, keep, ct);
+            FileSizeText = SizeFormatter.FormatBytes(size);
 
             if (!_encodingChosen) SyncEncodingSelection(encoding);
-            _marked = marked;
-
-            Show(file, keep, whole);
+            Shown();
             if (IsMonitoring) StartMonitoring();
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            Show(null, null);
-            Document.Load(Str.Format("Text.Viewer.Status.LoadFailedFormat", ex.Message));
+            _text.ShowUnread(Str.Format("Text.Viewer.Status.LoadFailedFormat", ex.Message));
+            Shown();
         }
     }
 
-    /// <summary>
-    /// The file on this disk at <paramref name="onDisk"/>, opened and scanned in <paramref name="chosen"/>, or in what its first bytes say where
-    /// nothing was chosen — and whether it starts with that encoding's mark. In an encoding whose characters cannot be told apart a block at a
-    /// time (<see cref="ContentFile.Reads"/>), it is read whole instead.
-    /// </summary>
-    [LocalDiskOnly("the file as it is on this disk - MaterializeFileAsync copies an archive's entry or a location's file here first, and a file on this disk is itself")]
-    private static (ContentFile? File, string? Whole, Encoding Encoding, bool Marked) Opened(string onDisk, Encoding? chosen, CancellationToken ct)
+    /// <summary>What the page says of the file shown, said again once another is.</summary>
+    private void Shown()
     {
-        Encoding encoding;
-        byte[] head;
-
-        using (var stream = new FileStream(onDisk, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-        {
-            encoding = chosen ?? EncodingDetector.Detect(stream).Encoding;
-            stream.Position = 0;
-            head = new byte[4];
-            head = head[..stream.Read(head)];
-        }
-
-        var mark = encoding.GetPreamble();
-        var marked = mark.Length > 0 && head.AsSpan().StartsWith(mark);
-
-        if (!ContentFile.Reads(encoding)) return (null, File.ReadAllText(onDisk, encoding), encoding, marked);
-
-        var file = ContentFile.Open(onDisk, encoding, marked ? mark.Length : 0, ContentFileAccess.Editable);
-        try
-        {
-            file.Scan(cancel: ct);
-        }
-        catch
-        {
-            file.Dispose();
-            throw;
-        }
-
-        return (file, null, encoding, marked);
-    }
-
-    /// <summary>
-    /// Shows <paramref name="file"/> in place of whatever was — one document over its blocks, or a window onto it where it is too long for one;
-    /// <paramref name="whole"/>, where the file was read whole — and lets go of the file shown before; the caret and the top of the page stood
-    /// where <paramref name="keep"/> says.
-    /// </summary>
-    private void Show(ContentFile? file, (long Caret, long Top)? keep, string? whole = null)
-    {
-        var before = _file;
-        (_file, _window) = (file, null);
-
-        if (file is null) Document.Load(whole ?? string.Empty);
-        else if (file.Characters > _windowSize) _window = ContentFileWindow.Open(file, Document, at: 0, size: _windowSize);
-        else Document.Load(ContentDocument.Of(file));
-
-        if (!ReferenceEquals(before, file)) before?.Dispose();
-
-        IsLargeFile = _window is not null;
+        IsLargeFile = _text.IsWindowed;
         IsDirty = Document.IsDirty;
         Recounted();
-
-        if (keep is not { } place) return;
-
-        _shown.GoToLine(place.Top, ShownPlace.Top);
-        if (_shown.OffsetOfLine(Math.Min(place.Caret, _shown.LineCount - 1)) is { } caret) Editor.MoveCaretTo(_shown.DocumentOffset(caret));
-    }
-
-    /// <summary>Where the caret and the top of the page stand, as lines of the file — what reading it again keeps.</summary>
-    private (long Caret, long Top) Place()
-    {
-        var document = Document.Current;
-        return (_shown.LineOf(Editor.Caret), _shown.LinesBefore + Math.Min(Editor.ShownLines.First, Math.Max(0, document.LineCount - 1)));
     }
 
     /// <summary>Reflects the encoding the file was found in in the selector, without reading it again.</summary>
@@ -339,21 +295,17 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
     {
         if (IsEditing) return true;
 
-        if (_file is not null && _vfs.ResolveOnDisk(FilePath) is not null)
+        var held = _text.HoldForEdit();
+        if (held == ContentFileHold.Changed)
         {
-            var held = _file.HoldForEdit();
+            await ReloadAsync();
+            held = _text.HoldForEdit();
+        }
 
-            if (held == ContentFileHold.Changed)
-            {
-                await ReloadAsync();
-                held = _file?.HoldForEdit() ?? ContentFileHold.Held;
-            }
-
-            if (held == ContentFileHold.WrittenElsewhere)
-            {
-                _shell.ShowError(Str.Format("Text.Viewer.Edit.WrittenElsewhere", FileName));
-                return false;
-            }
+        if (held == ContentFileHold.WrittenElsewhere)
+        {
+            _shell.ShowError(Str.Format("Text.Viewer.Edit.WrittenElsewhere", FileName));
+            return false;
         }
 
         if (_watch is not null) _watch.Enabled = false; // nothing else writes it now, and what it would read again is being written here
@@ -373,52 +325,7 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
             IsBusy = true;
             if (_watch is not null) _watch.Enabled = false;
 
-            var (encoding, marked, hold) = (SelectedEncoding.Encoding, _marked, IsEditing);
-
-            if (_vfs.ResolveOnDisk(FilePath) is { } path && _file is not null)
-            {
-                // Written beside the file, away from the page, and put in its place — so a save that fails leaves the file as it was — and
-                // then the document is held over the file it was written to, every step that can be taken back kept. The file it stood over
-                // before is let go of once nothing reads it: a step taken back may still.
-                if (_window is { } window)
-                {
-                    // The whole of what is written taken here, as it stands, and written away from the page.
-                    var (writing, access) = (window.Writing(), window.File.Access);
-                    var saved = await Task.Run(() => ContentFile.WriteOut(writing, path, encoding, marked, access, hold));
-                    window.StandOver(saved);
-                    _file = saved;
-                }
-                else
-                {
-                    var version = Document.Current;
-                    var saved = await Task.Run(() => ContentFile.WriteOut(version, path, encoding, marked, ContentFileAccess.Editable, hold));
-                    Document.Rebase(ContentDocument.Of(saved));
-                    Document.MarkSaved();
-                    _file = saved;
-                }
-            }
-            else
-            {
-                // A file in an archive or on a location, written back through the file system as a stream of what is written.
-                var writing = _window?.Writing() ?? Document.Current.WriteTo;
-
-                await using (var write = await _vfs.BeginWriteAsync(FilePath, WriteMode.Replace))
-                {
-                    await Task.Run(() =>
-                    {
-                        if (marked) write.Content.Write(encoding.GetPreamble());
-
-                        using var writer = new StreamWriter(write.Content, ContentFile.Unmarked(encoding), 1 << 16, leaveOpen: true);
-                        writing(writer);
-                    });
-
-                    await write.CommitAsync(CancellationToken.None);
-                }
-
-                Document.MarkSaved();
-            }
-
-            if (await _vfs.GetEntryAsync(FilePath) is { } entry) FileSizeText = SizeFormatter.FormatBytes(entry.Size);
+            if (await _text.SaveAsync(SelectedEncoding.Encoding, hold: IsEditing) is { } size) FileSizeText = SizeFormatter.FormatBytes(size);
             _shell.ShowNotification(Str.Format("Text.Viewer.Save.SavedFormat", FileName));
         }
         catch (Exception ex)
@@ -437,7 +344,7 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
     /// <summary>Reads the file again, the caret and the page kept on the lines they stood on, and the search run again where one is showing.</summary>
     private async Task ReloadAsync()
     {
-        await LoadAsync(Place(), CancellationToken.None);
+        await LoadAsync(_text.Place(), CancellationToken.None);
         if (IsSearchActive) await ReRunSearchAsync();
     }
 
@@ -483,13 +390,14 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
 
     // ── File splitting ──────────────────────────────────────────────────────────
 
-    partial void OnSelectedSplitModeChanged(SplitModeOption value)
-        => (SplitValueHint, SplitValue) = value.Mode switch
-        {
-            SplitMode.BySize  => (Str.Get("Text.Viewer.Split.MegabytesPerFile"), "10"),
-            SplitMode.ByRegex => (Str.Get("Text.Viewer.Split.RegexHint"),        "^"),
-            _                 => (Str.Get("Text.Viewer.Split.LinesPerFile"),     "1000"),
-        };
+    /// <summary>What the split value means for <paramref name="mode"/>, and the value it starts with.</summary>
+    private static (string Hint, string Value) Starting(SplitMode mode)
+    {
+        var (hintKey, value) = SplitPlan.Starting(mode);
+        return (Str.Get(hintKey), value);
+    }
+
+    partial void OnSelectedSplitModeChanged(SplitModeOption value) => (SplitValueHint, SplitValue) = Starting(value.Mode);
 
     [RelayCommand]
     private void ToggleSplitPanel() => IsSplitPanelOpen = !IsSplitPanelOpen;
@@ -499,27 +407,10 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
     {
         if (string.IsNullOrEmpty(FilePath) || !await _vfs.ExistsAsync(FilePath)) return;
 
-        SplitOptions options;
-        var mode = SelectedSplitMode.Mode;
-        switch (mode)
+        if (!SplitPlan.TryRead(SelectedSplitMode.Mode, SplitValue, out var options, out var problemKey))
         {
-            case SplitMode.BySize:
-                if (!double.TryParse(SplitValue, out var mb) || mb <= 0)
-                { _shell.ShowError(Str.Get("Text.Viewer.Split.PositiveSize")); return; }
-                options = new SplitOptions { Mode = mode, MaxBytesPerPart = (long)(mb * 1024 * 1024) };
-                break;
-            case SplitMode.ByLineCount:
-                if (!int.TryParse(SplitValue, out var lines) || lines <= 0)
-                { _shell.ShowError(Str.Get("Text.Viewer.Split.PositiveLineCount")); return; }
-                options = new SplitOptions { Mode = mode, LinesPerPart = lines };
-                break;
-            default:
-                if (string.IsNullOrWhiteSpace(SplitValue))
-                { _shell.ShowError(Str.Get("Text.Viewer.Split.PatternRequired")); return; }
-                try { _ = new Regex(SplitValue); }
-                catch { _shell.ShowError(Str.Get("Text.Viewer.Split.PatternInvalid")); return; }
-                options = new SplitOptions { Mode = mode, BoundaryPattern = SplitValue };
-                break;
+            _shell.ShowError(Str.Get(problemKey));
+            return;
         }
 
         IsSplitPanelOpen = false;
@@ -533,17 +424,31 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
         });
     }
 
+    // ── Going to a line ───────────────────────────────────────────────────────
+
+    /// <summary>Asks for the line to go to: the box emptied, and the view told to open it.</summary>
     [RelayCommand]
+    private void AskGoToLine()
+    {
+        GoToLineText = string.Empty;
+        GoToLineRequested?.Invoke();
+    }
+
+    /// <summary>The line written in the go-to-line box, from one — a line past the last is the last — or null where it names none.</summary>
+    private long? AskedLine =>
+        long.TryParse(GoToLineText.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out var line) && line >= 1
+            ? Math.Min(line, Math.Max(1, _text.LineCount))
+            : null;
+
+    private bool CanGoToLine() => AskedLine is not null;
+
+    /// <summary>Goes to the line written in the go-to-line box, centred on the page, the caret at its start.</summary>
+    [RelayCommand(CanExecute = nameof(CanGoToLine))]
     private void GoToLine()
     {
-        var max = Math.Max(1, LineCount);
-        _shell.ShowPrompt(Str.Get("Text.Viewer.GoToLine.Title"), Str.Format("Text.Viewer.GoToLine.PromptFormat", max), string.Empty,
-            onConfirm: text =>
-            {
-                if (int.TryParse(text?.Trim(), out var line) && line >= 1) _shown.GoToLine(Math.Min(line, max) - 1, ShownPlace.Centre);
-                else _shell.ShowError(Str.Get("Text.Viewer.GoToLine.Invalid"));
-            },
-            onCancel: () => { });
+        if (AskedLine is not { } line) return;
+        _text.Shown.GoToLine(line - 1, ShownPlace.Centre);
+        GoToLineText = string.Empty;
     }
 
     // ── IPageViewModel ────────────────────────────────────────────────────────
@@ -552,7 +457,7 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
     {
         var fileName = _vfs.GetDisplayName(FilePath);
         var dirty    = IsDirty ? " (unsaved edits)" : IsEditing ? " (editing)" : string.Empty;
-        var (first, lines) = _shown.ShownLines();
+        var (first, lines) = _text.Shown.ShownLines();
 
         var numbered = new StringBuilder();
         for (var at = 0; at < lines.Count; at++)
@@ -613,18 +518,19 @@ public sealed partial class TextViewModel : ObservableObject, IDisposable, IPage
 
     public void Dispose()
     {
+        if (_disposed) return;
         _disposed = true;
         _findDebounceCts?.Cancel();
         _watch?.Dispose();
         _find.Changed -= OnFindChanged;
         _find.Dispose();
+        Editor.CaretMoved -= OnCaretMoved;
         Document.Changed -= OnDocumentChanged;
         Document.PropertyChanged -= OnDocumentPropertyChanged;
-        _shown.Dispose();
-        Editor.Dispose();
-        _file?.Dispose();
+        _text.Dispose();
     }
 
     /// <summary>Puts the text the page shows on the clipboard; false while another application holds it open.</summary>
-    public Task<bool> CopyVisibleTextAsync() => _shell.Clipboard.WriteAsync(ComposedPayload.OfText(string.Join("\n", _shown.ShownLines().Lines)));
+    public Task<bool> CopyVisibleTextAsync() =>
+        _shell.Clipboard.WriteAsync(ComposedPayload.OfText(string.Join("\n", _text.Shown.ShownLines().Lines)));
 }

@@ -13,17 +13,17 @@ Opens a text file of any size, and can search it, edit it and split it into smal
 
 ## Moving around
 
-- Go to a line by pressing Ctrl+G and typing the number. [Show me](locate:Text_GoToLine)
+- Go to a line with Ctrl+G or the Go button: type its number in the box that drops down and press Enter. [Show me](locate:Text_GoToLine)
 - Line numbers and word wrap are toggles. [Show me](locate:Text_LineNumbers,Text_WordWrap)
 - Zoom the text pane with Ctrl and the mouse wheel, or Ctrl+plus and Ctrl+minus; Ctrl+0 resets it. Zoom multiplies the text size set in Options.
-- The status bar shows the file's size and its line count.
+- The status bar shows the file's size, its line count, and the line and column the caret is on.
 
 ## Finding and replacing
 
 - Ctrl+F opens the find bar and Ctrl+H opens it with the replace row. A single-line selection in the text pane starts in the find box. [Show me](locate:Text_Find,Text_FindBox)
 - The search covers the whole file, not only the part on screen. The match count is in the bar and in the status bar, and every match is marked down the strip at the right edge.
 - F3 or Enter goes to the next match, Shift+F3 or Shift+Enter to the previous. Esc from the find box closes the bar.
-- With `*?` on, which is how it starts, `*` stands for a run of characters, `?` for one, and a plain word matches as a word rather than inside a longer one. `.*` runs the query as a regular expression instead, and `Aa` makes it case-sensitive. [Show me](locate:Text_MatchCase,Text_UseWildcards,Text_UseRegex)
+- The options sit inside the find box. With `*?` on, which is how it starts, `*` stands for a run of characters, `?` for one, and a plain word matches as a word rather than inside a longer one. `.*` runs the query as a regular expression instead, and `Aa` makes it case-sensitive. [Show me](locate:Text_MatchCase,Text_UseWildcards,Text_UseRegex)
 - Replace and Replace All turn editing on themselves. Replace All works through the whole file, not just the part on screen.
 
 ## Editing and saving

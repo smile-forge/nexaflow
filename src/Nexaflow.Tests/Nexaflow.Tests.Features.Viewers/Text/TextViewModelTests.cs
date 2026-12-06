@@ -47,15 +47,11 @@ public class TextViewModelTests
     /// <summary>Which line of the whole file the caret is on, counting from nought.</summary>
     private static long CaretLine(TextViewModel vm) => vm.FirstLineNumber - 1 + vm.Document.Current.LineOf(vm.Editor.Caret);
 
-    /// <summary>A shell whose go-to-line prompt answers with what the test gives the function it hands back.</summary>
-    private static (IShellServices Shell, Action<string> GoTo) PromptingShell()
+    /// <summary>Goes to <paramref name="line"/> as the reader does: written in the go-to-line box, and gone to.</summary>
+    private static void GoTo(TextViewModel vm, string line)
     {
-        var shell = Substitute.For<IShellServices>();
-        Action<string>? confirm = null;
-        shell.When(s => s.ShowPrompt(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Action<string>>(), Arg.Any<Action>()))
-             .Do(ci => confirm = ci.Arg<Action<string>>());
-
-        return (shell, line => confirm!(line));
+        vm.GoToLineText = line;
+        vm.GoToLineCommand.Execute(null);
     }
 
     [TestMethod]
@@ -179,13 +175,12 @@ public class TextViewModelTests
         var path = WriteManyLines(out _);
         try
         {
-            var (shell, goTo) = PromptingShell();
+            var shell = Substitute.For<IShellServices>();
             using var vm = new TextViewModel(path, shell, VirtualFileSystem.Instance, SmallWindow) { IsMonitoring = false };
             await vm.LoadAsync(CancellationToken.None);
             Assert.IsFalse(vm.Document.ToString().Contains("Line 08000"));
 
-            vm.GoToLineCommand.Execute(null);
-            goTo("8001");
+            GoTo(vm, "8001");
 
             Assert.AreEqual(8000, CaretLine(vm), "the caret stands on line 8001 of the file");
             Assert.IsTrue(vm.FirstLineNumber > 1, "the window moved, and the line numbers moved with it");
@@ -226,7 +221,7 @@ public class TextViewModelTests
         var path = WriteManyLines(out _);
         try
         {
-            var (shell, goTo) = PromptingShell();
+            var shell = Substitute.For<IShellServices>();
             using (var vm = new TextViewModel(path, shell, VirtualFileSystem.Instance, SmallWindow) { IsMonitoring = false })
             {
                 await vm.LoadAsync(CancellationToken.None);
@@ -236,8 +231,7 @@ public class TextViewModelTests
                 Assert.IsTrue(vm.IsDirty);
 
                 // Far enough that the window leaves the first edit behind.
-                vm.GoToLineCommand.Execute(null);
-                goTo("8001");
+                GoTo(vm, "8001");
                 Assert.IsFalse(vm.Document.ToString().Contains("ZZZ"), "the first edit is outside the window now");
                 vm.Document.Write(ContentChange.Write(vm.Editor.Caret, 0, "YYY"));
 

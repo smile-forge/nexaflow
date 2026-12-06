@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using Nexaflow.Features.Common.Search;
+using Nexaflow.Features.Text.Model;
 using Nexaflow.Localization;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Search;
@@ -26,7 +27,12 @@ public sealed partial class TextViewModel
 
     [ObservableProperty] private bool   _isSearchActive;
     [ObservableProperty] private bool   _isSearchRunning;
-    [ObservableProperty] private int    _searchMatchCount;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MatchesText))]
+    private int _searchMatchCount;
+
+    /// <summary>How many matches the search found, as the find bar and the status bar say it.</summary>
+    public string MatchesText => Str.Format("Text.Viewer.Find.MatchesFormat", SearchMatchCount);
     [ObservableProperty] private string _currentSearchTerm = string.Empty;
 
     // ── Find & Replace bar ──────────────────────────────────────────────────────
@@ -77,7 +83,7 @@ public sealed partial class TextViewModel
     public Task SearchConventionalAsync(string query, CancellationToken externalCt = default)
     {
         if (string.IsNullOrWhiteSpace(query)) return Task.CompletedTask;
-        var request = SimpleLiteralRequest(query);
+        var request = FindRequests.Literal(query, MatchCase);
         SurfaceSearchInBar(query, wildcards: false, regex: false);
         return RunSearchAsync(request, externalCt);
     }
@@ -88,28 +94,6 @@ public sealed partial class TextViewModel
         var request = new SearchRequest(pattern, IsRegex: true, MatchCase: MatchCase);
         SurfaceSearchInBar(pattern, wildcards: false, regex: true);
         return RunSearchAsync(request, externalCt);
-    }
-
-    /// <summary>The whole find-box text as one literal term: whole-word (a phrase stays a phrase), Match-case
-    /// applied, and <c>*</c>/<c>?</c> taken literally. <see cref="SearchTerm.Exact"/> is what suppresses the
-    /// wildcards; the Display keeps the term rendering as the user typed it.</summary>
-    private SearchRequest SimpleLiteralRequest(string text) =>
-        new(text, MatchCase: MatchCase)
-        {
-            Terms = [new SearchTerm(SearchTermKind.Text, [text], MatchCase, Exact: true, Display: text)],
-        };
-
-    /// <summary>Builds the request the find box represents right now, honouring its three toggles: regex,
-    /// wildcards (the shared syntax, so <c>needle*</c> and <c>"a phrase"</c> work), or a plain literal.</summary>
-    private SearchRequest BuildFindRequest(string text)
-    {
-        if (UseRegex) return new SearchRequest(text, IsRegex: true, MatchCase: MatchCase);
-        if (!UseWildcards) return SimpleLiteralRequest(text);
-
-        var parsed = SearchSyntax.ParseRequest(text);
-        return MatchCase
-            ? parsed with { MatchCase = true, Terms = parsed.Terms.Select(t => t with { MatchCase = true }).ToList() }
-            : parsed;
     }
 
     /// <summary>
@@ -128,17 +112,10 @@ public sealed partial class TextViewModel
         CurrentSearchTerm = SearchSyntax.Format(request);
 
         IsSearchRunning = true;
-        try { await _find.FindAsync(QueryOf(request), 0, externalCt); }
+        try { await _find.FindAsync(FindRequests.Query(request), 0, externalCt); }
         catch (OperationCanceledException) { }
         finally { IsSearchRunning = false; }
     }
-
-    /// <summary>
-    /// What the page finds for a request: each of its words on its own — a line is found wherever any of them is written, and every one of them
-    /// is marked wherever it stands. <c>dog 120000</c> finds every "dog" and every "120000", not the lines holding both with only those marked;
-    /// a phrase the user means as one is typed with the words option off, or quoted.
-    /// </summary>
-    private static LineQuery QueryOf(SearchRequest request) => new(request.Occurrences);
 
     /// <summary>What the search found, or which of it is looked at, changed: the count, whether it shows, and the minimap's ticks said again.</summary>
     private void OnFindChanged(object? sender, EventArgs args)
@@ -181,7 +158,7 @@ public sealed partial class TextViewModel
         if (!display)
         {
             // Agent-side read: scan without touching the marks, the minimap or the find bar.
-            var found = await _find.ReadAsync(QueryOf(request), SearchHitCap, ct);
+            var found = await _find.ReadAsync(FindRequests.Query(request), SearchHitCap, ct);
             return found.Count == 0 ? SearchOutcome.None() : SearchOutcome.Found(Hits(found.First), found.Count);
         }
 
@@ -285,7 +262,7 @@ public sealed partial class TextViewModel
     {
         var q = FindText;
         if (string.IsNullOrWhiteSpace(q)) { CancelSearch(); return Task.CompletedTask; }
-        return RunSearchAsync(BuildFindRequest(q));
+        return RunSearchAsync(FindRequests.Of(q, MatchCase, UseWildcards, UseRegex));
     }
 
     // Reflects a driver-run search back into the bar so it lights up the same UI, and sets the toggle that
@@ -342,10 +319,10 @@ public sealed partial class TextViewModel
         if (string.IsNullOrEmpty(FindText)) return;
         if (!await EnsureEditingAsync()) return;
 
-        var request = _activeRequest ?? BuildFindRequest(FindText);
+        var request = _activeRequest ?? FindRequests.Of(FindText, MatchCase, UseWildcards, UseRegex);
         var (regex, replacement) = (_activeRegex, ReplaceText);
 
-        var n = ReplaceAcross(0, Math.Max(0, _shown.LineCount - 1), text =>
+        var n = _text.ReplaceAcross(0, Math.Max(0, _text.LineCount - 1), text =>
             request.Occurrences(text).Select(match => (match.Index, match.Length,
                 regex is null ? replacement : regex.Match(text, match.Index, match.Length).Result(replacement))));
 
@@ -377,52 +354,5 @@ public sealed partial class TextViewModel
 
         await ReRunSearchAsync();
         FindNext();
-    }
-
-    /// <summary>
-    /// Writes what <paramref name="replacements"/> says for each line from <paramref name="fromLine"/> to <paramref name="toLine"/> of the whole
-    /// file, counting from nought — one step that can be taken back for the file, or for each window onto a file too long for one — and says
-    /// how many it replaced.
-    /// </summary>
-    private int ReplaceAcross(long fromLine, long toLine, Func<string, IEnumerable<(int Index, int Length, string With)>> replacements)
-    {
-        if (fromLine > toLine || _shown.OffsetOfLine(fromLine) is not { } at) return 0;
-
-        var stop = _shown.OffsetOfLine(toLine + 1) ?? _shown.Length;
-        var count = 0;
-
-        while (at < stop)
-        {
-            // Over a file too long for one document, a window at a time from where the last left off; the window stands on whole lines.
-            if (_window is { } window) window.MoveTo(at + (window.Size / 2));
-
-            var (start, document) = (_window?.Start ?? 0, Document.Current);
-            var (from, to) = ((int)(at - start), (int)Math.Min(stop - start, document.Length));
-            var writes = new List<ContentWrite>();
-            var grown = 0L;
-
-            document.LinesFrom(document.LineOf(from), (_, lineStart, text) =>
-            {
-                if (lineStart >= to) return false;
-                if (lineStart < from) return true;
-
-                foreach (var (index, length, with) in replacements(text))
-                {
-                    writes.Add(new ContentWrite(lineStart + index, length, with));
-                    grown += with.Length - length;
-                    count++;
-                }
-
-                return true;
-            });
-
-            if (writes.Count > 0) Document.Write(new ContentChange(writes, writes[0].Start));
-
-            at = start + to + grown;
-            stop += grown;
-            if (_window is null) break;
-        }
-
-        return count;
     }
 }

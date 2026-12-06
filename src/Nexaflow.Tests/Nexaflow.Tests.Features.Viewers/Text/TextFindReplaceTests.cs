@@ -11,6 +11,7 @@ using Nexaflow.Markdown.Editing;
 using Nexaflow.Tests.Features.Infrastructure;
 using Nexaflow.Tests.Fixtures;
 using NSubstitute;
+using Nexaflow.Localization;
 
 namespace Nexaflow.Tests.Features.Text;
 
@@ -217,29 +218,59 @@ public class TextFindReplaceTests
 
     [TestMethod]
     [CoversNode("text-viewer-goto-line")]
-    public void GoToLine_ScrollsToRequestedLine_AndRejectsBadInput() => AsyncPump.Run(async () =>
+    public void GoToLine_GoesToTheLineWritten_AndOffersNothingForTextThatNamesNone() => AsyncPump.Run(async () =>
     {
         var path = WriteTemp("one\ntwo\nthree\nfour\nfive");
         try
         {
-            var shell = Substitute.For<IShellServices>();
-            Action<string>? confirm = null;
-            shell.When(s => s.ShowPrompt(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
-                                         Arg.Any<Action<string>>(), Arg.Any<Action>()))
-                 .Do(ci => confirm = ci.Arg<Action<string>>());
-
-            using var vm = new TextViewModel(path, shell, VirtualFileSystem.Instance) { IsMonitoring = false };
+            using var vm = new TextViewModel(path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance) { IsMonitoring = false };
             await vm.LoadAsync(CancellationToken.None);
 
-            vm.GoToLineCommand.Execute(null);
-            Assert.IsNotNull(confirm, "Go to line opens a shell text prompt");
+            var asked = 0;
+            vm.GoToLineRequested += () => asked++;
+            vm.GoToLineText = "stale";
+            vm.AskGoToLineCommand.Execute(null);
+            Assert.AreEqual(1, asked, "Go to line asks the view to open its box");
+            Assert.AreEqual(string.Empty, vm.GoToLineText, "the box opens empty");
+            StringAssert.Contains(vm.GoToLinePrompt, "5", "the box names the last line");
 
-            confirm!("3");
+            foreach (var none in new[] { "", "   ", "not-a-number", "0", "-3" })
+            {
+                vm.GoToLineText = none;
+                Assert.IsFalse(vm.GoToLineCommand.CanExecute(null), $"'{none}' names no line, so there is nothing to go to");
+            }
+
+            vm.GoToLineText = "3";
+            Assert.IsTrue(vm.GoToLineCommand.CanExecute(null));
+            vm.GoToLineCommand.Execute(null);
             Assert.AreEqual(2, vm.Document.Current.LineOf(vm.Editor.Caret), "the caret goes to the requested line");
             Assert.AreEqual(vm.Document.Current.OffsetOf(2), vm.Editor.Caret, "at its start");
+            Assert.AreEqual(string.Empty, vm.GoToLineText, "and the box is emptied once it is gone to");
 
-            confirm!("not-a-number");
-            shell.Received().ShowError(Arg.Any<string>());
+            vm.GoToLineText = "99";
+            vm.GoToLineCommand.Execute(null);
+            Assert.AreEqual(4, vm.Document.Current.LineOf(vm.Editor.Caret), "a line past the last is the last");
+        }
+        finally { File.Delete(path); }
+    });
+
+    [TestMethod]
+    [CoversNode("text-viewer-status-caret")]
+    public void CaretText_SaysTheCaretsLineAndColumn_AsItMoves() => AsyncPump.Run(async () =>
+    {
+        var path = WriteTemp("one\ntwo\nthree\nfour\nfive");
+        try
+        {
+            using var vm = new TextViewModel(path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance) { IsMonitoring = false };
+            await vm.LoadAsync(CancellationToken.None);
+            Assert.AreEqual(Str.Format("Text.Viewer.Status.CaretFormat", "1", "1"), vm.CaretText, "a file opens with the caret at its start");
+
+            var said = new List<string>();
+            vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(TextViewModel.CaretText)) said.Add(vm.CaretText); };
+
+            vm.Editor.MoveCaretTo(vm.Document.Current.OffsetOf(2) + 3);
+            Assert.AreEqual(Str.Format("Text.Viewer.Status.CaretFormat", "3", "4"), vm.CaretText, "line three, after its fourth character's start");
+            CollectionAssert.Contains(said, vm.CaretText, "and the status bar is told");
         }
         finally { File.Delete(path); }
     });

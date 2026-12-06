@@ -1,0 +1,390 @@
+<!--
+    The Text page: the toolbar, the find bar under it when open (its own row, so it pushes the text down rather than covering it), the
+    file on the shared text surface with the minimap's ticks beside it, and the status bar. The surface draws the view-model's document
+    through the view-model's editor, so the caret, what is picked out, where the page stands and what a search found are the page's.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Text.ViewModels"
+             xmlns:surface="using:Nexaflow.Visuals.Avalonia.Text.Surface"
+             xmlns:editor="using:Nexaflow.Visuals.Avalonia.Text.Editor"
+             xmlns:controls="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Text.Views.TextView"
+             x:DataType="vm:TextViewModel"
+             AutomationProperties.AutomationId="TextView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.Text/Views/TextToolbar.axaml"/>
+
+        <!-- The edit toggle says what a press does: start editing, or stop. -->
+        <Style Selector="Button#EditToggle">
+            <Setter Property="ToolTip.Tip" Value="{loc:Str Text.Viewer.Toolbar.EnableEditingTip}"/>
+        </Style>
+        <Style Selector="Button#EditToggle.editing">
+            <Setter Property="ToolTip.Tip" Value="{loc:Str Text.Viewer.Toolbar.StopEditingTip}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+
+        <!-- The file-changed banner fades in over the text and out again, rather than blinking. -->
+        <Style Selector="Border.banner">
+            <Setter Property="Opacity" Value="0"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.25"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.banner.shown">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Ctrl+F"        Command="{Binding OpenFindCommand}"/>
+        <KeyBinding Gesture="Ctrl+H"        Command="{Binding OpenReplaceCommand}"/>
+        <KeyBinding Gesture="Ctrl+G"        Command="{Binding AskGoToLineCommand}"/>
+        <KeyBinding Gesture="Ctrl+S"        Command="{Binding SaveCommand}"/>
+        <KeyBinding Gesture="F3"            Command="{Binding FindNextCommand}"/>
+        <KeyBinding Gesture="Shift+F3"      Command="{Binding FindPreviousCommand}"/>
+        <KeyBinding Gesture="Ctrl+D0"       Command="{Binding Zoom.ResetZoomCommand}"/>
+        <KeyBinding Gesture="Ctrl+NumPad0"  Command="{Binding Zoom.ResetZoomCommand}"/>
+        <KeyBinding Gesture="Ctrl+OemPlus"  Command="{Binding Zoom.ZoomInCommand}"/>
+        <KeyBinding Gesture="Ctrl+Add"      Command="{Binding Zoom.ZoomInCommand}"/>
+        <KeyBinding Gesture="Ctrl+OemMinus" Command="{Binding Zoom.ZoomOutCommand}"/>
+        <KeyBinding Gesture="Ctrl+Subtract" Command="{Binding Zoom.ZoomOutCommand}"/>
+    </UserControl.KeyBindings>
+
+    <Grid RowDefinitions="42,Auto,*,28">
+
+        <!-- ══ Toolbar ══ -->
+        <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+            <Grid Margin="10,0" ColumnDefinitions="*,Auto">
+
+                <!-- Left: what the file is read in. Locked while editing, when reading it again would lose what was written. -->
+                <ComboBox Grid.Column="0" Classes="tool" Width="130" HorizontalAlignment="Left"
+                          AutomationProperties.AutomationId="Text_Encoding"
+                          ItemsSource="{Binding AvailableEncodings}"
+                          SelectedItem="{Binding SelectedEncoding}"
+                          IsEnabled="{Binding CanChangeEncoding}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:EncodingOption">
+                            <TextBlock Text="{Binding Label}"/>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+
+                    <Button x:Name="EditToggle" Classes="tool" Classes.editing="{Binding IsEditing}"
+                            Command="{Binding ToggleEditingCommand}"
+                            AutomationProperties.AutomationId="Text_EditToggle">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Classes="glyph" Text="✎" IsVisible="{Binding !IsEditing}"/>
+                            <TextBlock Classes="glyph" Text="🔓" IsVisible="{Binding IsEditing}"/>
+                            <TextBlock Text="{loc:Str Text.Viewer.Toolbar.Edit}" IsVisible="{Binding !IsEditing}"/>
+                            <TextBlock Text="{loc:Str Text.Viewer.Toolbar.Editing}" IsVisible="{Binding IsEditing}"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Button Classes="tool" Command="{Binding SaveCommand}" IsVisible="{Binding IsEditing}"
+                            ToolTip.Tip="{loc:Str Text.Viewer.Toolbar.SaveTip}"
+                            AutomationProperties.AutomationId="Text_Save">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Classes="glyph" Text="💾"/>
+                            <TextBlock Text="{loc:Str Text.Viewer.Toolbar.Save}"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Border Classes="rule"/>
+
+                    <!-- Find, with a drop-down beside it to open the bar with its replace row. -->
+                    <Button Classes="tool" Margin="2,0,0,0" Command="{Binding ToggleFindCommand}"
+                            ToolTip.Tip="{loc:Str Text.Viewer.Toolbar.FindTip}"
+                            AutomationProperties.AutomationId="Text_Find">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Classes="glyph" Text="&#xE721;" FontFamily="Segoe MDL2 Assets"/>
+                            <TextBlock Text="{loc:Str Text.Viewer.Toolbar.Find}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="tool" Padding="4,4" Margin="0,0,2,0"
+                            ToolTip.Tip="{loc:Str Text.Viewer.Toolbar.FindOptionsTip}"
+                            AutomationProperties.AutomationId="Text_FindMenu">
+                        <TextBlock Text="▾" FontSize="9"/>
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                <MenuItem Header="{loc:Str Text.Viewer.FindMenu.Find}" Command="{Binding OpenFindCommand}"
+                                          AutomationProperties.AutomationId="Text_FindMenu_Find"/>
+                                <MenuItem Header="{loc:Str Text.Viewer.FindMenu.Replace}" Command="{Binding OpenReplaceCommand}"
+                                          AutomationProperties.AutomationId="Text_FindMenu_Replace"/>
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+
+                    <!-- Go to a line: a box that drops from the button, rather than a dialog over the page. -->
+                    <Button x:Name="GoToLineButton" Classes="tool" Command="{Binding AskGoToLineCommand}"
+                            ToolTip.Tip="{loc:Str Text.Viewer.Toolbar.GoToLineTip}"
+                            AutomationProperties.AutomationId="Text_GoToLine">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Classes="glyph" Text="⤓"/>
+                            <TextBlock Text="{loc:Str Text.Viewer.Toolbar.Go}"/>
+                        </StackPanel>
+                        <FlyoutBase.AttachedFlyout>
+                            <Flyout Placement="BottomEdgeAlignedLeft" Opened="GoToLineFlyout_Opened">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="{loc:Str Text.Viewer.GoToLine.Title}" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextBrush}"/>
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <TextBox x:Name="GoToLineBox" Classes="tool" Width="170"
+                                                 Text="{Binding GoToLineText}" PlaceholderText="{Binding GoToLinePrompt}"
+                                                 KeyDown="GoToLineBox_KeyDown"
+                                                 AutomationProperties.AutomationId="Text_GoToLineBox"/>
+                                        <Button Classes="tool" Command="{Binding GoToLineCommand}" Click="GoToLine_Click"
+                                                Content="{loc:Str Text.Viewer.Toolbar.Go}"
+                                                AutomationProperties.AutomationId="Text_GoToLineGo"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Flyout>
+                        </FlyoutBase.AttachedFlyout>
+                    </Button>
+
+                    <Border Classes="rule"/>
+
+                    <ToggleButton Classes="tool" IsChecked="{Binding ShowLineNumbers}"
+                                  ToolTip.Tip="{loc:Str Text.Viewer.Toolbar.LineNumbersTip}"
+                                  AutomationProperties.AutomationId="Text_LineNumbers">
+                        <TextBlock Text="≡#" FontSize="12"/>
+                    </ToggleButton>
+                    <ToggleButton Classes="tool" IsChecked="{Binding WordWrap}"
+                                  ToolTip.Tip="{loc:Str Text.Viewer.Toolbar.WordWrapTip}"
+                                  AutomationProperties.AutomationId="Text_WordWrap">
+                        <TextBlock Text="⇔" FontSize="12"/>
+                    </ToggleButton>
+
+                    <Border Classes="rule"/>
+
+                    <!-- Undo/Redo and the clipboard are the surface's own, so it says when each can be done: Cut and Copy with something picked
+                         out, Paste and Undo/Redo while editing. Copy works in the read-only viewer too; the rest are editing's. -->
+                    <Button Classes="tool" Click="Undo_Click" IsEnabled="{Binding #Surface.CanUndo}" IsVisible="{Binding IsEditing}"
+                            ToolTip.Tip="{loc:Str Text.Viewer.Toolbar.UndoTip}"
+                            AutomationProperties.AutomationId="Text_Undo">
+                        <TextBlock Text="↶" FontSize="13"/>
+                    </Button>
+                    <Button Classes="tool" Click="Redo_Click" IsEnabled="{Binding #Surface.CanRedo}" IsVisible="{Binding IsEditing}"
+                            ToolTip.Tip="{loc:Str Text.Viewer.Toolbar.RedoTip}"
+                            AutomationProperties.AutomationId="Text_Redo">
+                        <TextBlock Text="↷" FontSize="13"/>
+                    </Button>
+                    <Button Classes="tool" Click="Cut_Click" IsEnabled="{Binding #Surface.CanCut}" IsVisible="{Binding IsEditing}"
+                            ToolTip.Tip="{loc:Str Text.Viewer.Toolbar.CutTip}"
+                            AutomationProperties.AutomationId="Text_Cut">
+                        <TextBlock Text="✂" FontSize="12"/>
+                    </Button>
+                    <Button Classes="tool" Click="Copy_Click" IsEnabled="{Binding #Surface.CanCopy}"
+                            ToolTip.Tip="{loc:Str Text.Viewer.Toolbar.CopyTip}"
+                            AutomationProperties.AutomationId="Text_Copy">
+                        <TextBlock Text="⎘" FontSize="12"/>
+                    </Button>
+                    <Button Classes="tool" Click="Paste_Click" IsEnabled="{Binding #Surface.CanPaste}" IsVisible="{Binding IsEditing}"
+                            ToolTip.Tip="{loc:Str Text.Viewer.Toolbar.PasteTip}"
+                            AutomationProperties.AutomationId="Text_Paste">
+                        <TextBlock Text="📋" FontSize="11"/>
+                    </Button>
+
+                    <Border Classes="rule"/>
+
+                    <Button Classes="tool" Command="{Binding ToggleMonitoringCommand}"
+                            ToolTip.Tip="{loc:Str Text.Viewer.Toolbar.MonitorTip}"
+                            AutomationProperties.AutomationId="Text_Monitor">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Classes="glyph" Text="👁" IsVisible="{Binding IsMonitoring}"/>
+                            <TextBlock Classes="glyph" Text="🚫" IsVisible="{Binding !IsMonitoring}"/>
+                            <TextBlock Text="{loc:Str Text.Viewer.Toolbar.Monitor}"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Border Classes="rule"/>
+
+                    <Button Classes="tool" Command="{Binding ToggleSplitPanelCommand}"
+                            ToolTip.Tip="{loc:Str Text.Viewer.Toolbar.SplitTip}"
+                            AutomationProperties.AutomationId="Text_SplitToggle">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Classes="glyph" Text="⧉"/>
+                            <TextBlock Text="{loc:Str Text.Viewer.Toolbar.Split}"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ══ Find & replace bar ══ -->
+        <Border x:Name="FindBar" Grid.Row="1" Padding="10,6" IsVisible="{Binding IsFindBarOpen}"
+                Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+            <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,Auto,*,Auto">
+
+                <TextBlock Grid.Row="0" Grid.Column="0" Width="18" VerticalAlignment="Center"
+                           Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                           Foreground="{DynamicResource TextMutedBrush}"/>
+
+                <!-- The box searches as it is typed in; Enter and Shift+Enter step through what it found, as F3 and Shift+F3 do from
+                     anywhere on the page. Its three options sit inside it, beside what they change. -->
+                <TextBox x:Name="FindBox" Grid.Row="0" Grid.Column="1" Classes="tool" Width="320"
+                         Text="{Binding FindText}" PlaceholderText="{loc:Str Text.Viewer.Find.Placeholder}"
+                         AutomationProperties.AutomationId="Text_FindBox">
+                    <TextBox.KeyBindings>
+                        <KeyBinding Gesture="Enter"       Command="{Binding FindNextCommand}"/>
+                        <KeyBinding Gesture="Shift+Enter" Command="{Binding FindPreviousCommand}"/>
+                        <KeyBinding Gesture="Escape"      Command="{Binding CloseFindBarCommand}"/>
+                    </TextBox.KeyBindings>
+                    <TextBox.InnerRightContent>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,3,0">
+                            <ToggleButton Classes="tool option" IsChecked="{Binding MatchCase}"
+                                          ToolTip.Tip="{loc:Str Text.Viewer.Find.MatchCaseTip}"
+                                          AutomationProperties.AutomationId="Text_MatchCase">
+                                <TextBlock Text="Aa"/>
+                            </ToggleButton>
+                            <ToggleButton Classes="tool option" IsChecked="{Binding UseWildcards}"
+                                          ToolTip.Tip="{loc:Str Text.Viewer.Find.WildcardsTip}"
+                                          AutomationProperties.AutomationId="Text_UseWildcards">
+                                <TextBlock Text="*?"/>
+                            </ToggleButton>
+                            <ToggleButton Classes="tool option" IsChecked="{Binding UseRegex}"
+                                          ToolTip.Tip="{loc:Str Text.Viewer.Find.RegexTip}"
+                                          AutomationProperties.AutomationId="Text_UseRegex">
+                                <TextBlock Text=".*"/>
+                            </ToggleButton>
+                        </StackPanel>
+                    </TextBox.InnerRightContent>
+                </TextBox>
+
+                <StackPanel Grid.Row="0" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                    <TextBlock Classes="status" Margin="10,0,6,0" FontStyle="Italic" Text="{loc:Str Text.Viewer.Find.Searching}"
+                               IsVisible="{Binding IsSearchRunning}"/>
+                    <TextBlock Classes="status" Margin="10,0,6,0" Text="{Binding MatchesText}"
+                               IsVisible="{Binding IsSearchActive}"/>
+                    <Button Classes="tool small" Command="{Binding FindPreviousCommand}" IsEnabled="{Binding IsSearchActive}"
+                            ToolTip.Tip="{loc:Str Text.Viewer.Find.PreviousTip}"
+                            AutomationProperties.AutomationId="Text_FindPrevious">
+                        <TextBlock Text="▲"/>
+                    </Button>
+                    <Button Classes="tool small" Command="{Binding FindNextCommand}" IsEnabled="{Binding IsSearchActive}"
+                            ToolTip.Tip="{loc:Str Text.Viewer.Find.NextTip}"
+                            AutomationProperties.AutomationId="Text_FindNext">
+                        <TextBlock Text="▼"/>
+                    </Button>
+                </StackPanel>
+
+                <Button Grid.Row="0" Grid.Column="3" Classes="tool small" HorizontalAlignment="Right"
+                        Command="{Binding CloseFindBarCommand}"
+                        ToolTip.Tip="{loc:Str Text.Viewer.Find.CloseTip}"
+                        AutomationProperties.AutomationId="Text_CloseFind">
+                    <TextBlock Text="✕"/>
+                </Button>
+
+                <!-- The replace row: its box under the find box, so the two line up. Shown by Ctrl+H or the Find drop-down. -->
+                <TextBox Grid.Row="1" Grid.Column="1" Classes="tool" Width="320" Margin="0,5,0,0"
+                         Text="{Binding ReplaceText}" PlaceholderText="{loc:Str Text.Viewer.Find.ReplacePlaceholder}"
+                         IsVisible="{Binding IsReplaceVisible}"
+                         AutomationProperties.AutomationId="Text_ReplaceBox">
+                    <TextBox.KeyBindings>
+                        <KeyBinding Gesture="Enter"  Command="{Binding ReplaceCurrentCommand}"/>
+                        <KeyBinding Gesture="Escape" Command="{Binding CloseFindBarCommand}"/>
+                    </TextBox.KeyBindings>
+                </TextBox>
+                <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,5,0,0"
+                            IsVisible="{Binding IsReplaceVisible}">
+                    <Button Classes="tool" Command="{Binding ReplaceCurrentCommand}"
+                            Content="{loc:Str Text.Viewer.Find.Replace}"
+                            ToolTip.Tip="{loc:Str Text.Viewer.Find.ReplaceTip}"
+                            AutomationProperties.AutomationId="Text_Replace"/>
+                    <Button Classes="tool" Margin="4,0,0,0" Command="{Binding ReplaceAllCommand}"
+                            Content="{loc:Str Text.Viewer.Find.ReplaceAll}"
+                            ToolTip.Tip="{loc:Str Text.Viewer.Find.ReplaceAllTip}"
+                            AutomationProperties.AutomationId="Text_ReplaceAll"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ══ The file, and the minimap's ticks beside it ══ -->
+        <Grid Grid.Row="2" ColumnDefinitions="*,14">
+
+            <!-- Read over its blocks on disk, at the shell's text size zoomed for this tab. Lines are numbered as lines of the whole file, so
+                 a window onto a long one numbers its lines where they stand in it. -->
+            <surface:NexaTextSurface x:Name="Surface" Grid.Column="0" Margin="3,3,0,0"
+                                     Document="{Binding Document}"
+                                     Editor="{Binding Editor}"
+                                     WrittenIn="{Binding WrittenIn}"
+                                     IsReadOnly="{Binding IsReadOnly}"
+                                     WrapsLines="{Binding WordWrap}"
+                                     BaseFontSize="{Binding Zoom.FontSize}"
+                                     VerticalScrollBarVisibility="Auto"
+                                     HorizontalScrollBarVisibility="Auto"
+                                     Background="{DynamicResource BgBrush}">
+                <surface:NexaTextSurface.LeadingMargins>
+                    <surface:LineNumberMargin FirstNumber="{Binding FirstLineNumber}" IsVisible="{Binding ShowLineNumbers}"/>
+                </surface:NexaTextSurface.LeadingMargins>
+            </surface:NexaTextSurface>
+
+            <editor:MiniMapStrip Grid.Column="1" Marks="{Binding MiniMapMarks}" Background="{DynamicResource DeepBgBrush}"/>
+
+            <!-- The file changed on disk and is being read again. -->
+            <Border Grid.Column="0" Classes="banner" Classes.shown="{Binding FileChangedBannerVisible}"
+                    VerticalAlignment="Top" HorizontalAlignment="Stretch" Margin="4,4,4,0" Padding="10,5" CornerRadius="4"
+                    Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1">
+                <TextBlock Text="{Binding FileChangedMessage}" Foreground="{DynamicResource WarningBrush}" FontSize="12"/>
+            </Border>
+
+            <!-- Splitting a file too large to work with into smaller ones beside it. -->
+            <Border Grid.Column="0" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,4,8,0" Padding="8,6" CornerRadius="4"
+                    Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                    BoxShadow="0 4 12 0 #40000000"
+                    IsVisible="{Binding IsSplitPanelOpen}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{loc:Str Text.Viewer.Split.Label}" VerticalAlignment="Center" FontSize="11" Margin="0,0,8,0"
+                               Foreground="{DynamicResource TextBrush}"/>
+                    <ComboBox Classes="tool" Width="170" Margin="0,0,8,0"
+                              ItemsSource="{Binding SplitModes}" SelectedItem="{Binding SelectedSplitMode}"
+                              AutomationProperties.AutomationId="Text_SplitMode">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SplitModeOption">
+                                <TextBlock Text="{Binding Label}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBox Classes="tool" Width="120" Margin="0,0,6,0"
+                             Text="{Binding SplitValue}" ToolTip.Tip="{Binding SplitValueHint}"
+                             AutomationProperties.AutomationId="Text_SplitValue"/>
+                    <TextBlock Text="{Binding SplitValueHint}" VerticalAlignment="Center" FontSize="10" MaxWidth="170" Margin="0,0,8,0"
+                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextMutedBrush}"/>
+                    <Button Classes="tool" Margin="0,0,4,0" Command="{Binding SplitCommand}"
+                            Content="{loc:Str Text.Viewer.Split.Now}"
+                            ToolTip.Tip="{loc:Str Text.Viewer.Split.NowTip}"
+                            AutomationProperties.AutomationId="Text_SplitNow"/>
+                    <Button Classes="tool small" Command="{Binding ToggleSplitPanelCommand}"
+                            ToolTip.Tip="{loc:Str Text.Viewer.Split.CloseTip}"
+                            AutomationProperties.AutomationId="Text_SplitClose">
+                        <TextBlock Text="✕"/>
+                    </Button>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- ══ Status bar ══ -->
+        <Border Grid.Row="3" Background="{DynamicResource DeepBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+            <DockPanel Margin="14,0" LastChildFill="False" VerticalAlignment="Center">
+                <TextBlock DockPanel.Dock="Left" Classes="status" Text="{Binding FileSizeText}"/>
+                <TextBlock DockPanel.Dock="Left" Classes="status" Text="{Binding LinesText}"/>
+                <TextBlock DockPanel.Dock="Left" Classes="status" Text="{Binding CaretText}"/>
+                <TextBlock DockPanel.Dock="Left" Classes="status" Text="{Binding MatchesText}" Foreground="{DynamicResource AccentBrush}"
+                           IsVisible="{Binding IsSearchActive}"/>
+                <TextBlock DockPanel.Dock="Left" Classes="status" Text="{loc:Str Text.Viewer.Status.Streaming}"
+                           Foreground="{DynamicResource WarningBrush}" IsVisible="{Binding IsLargeFile}"/>
+
+                <!-- Zoom % (right): click for a preset, or Ctrl+scroll / Ctrl+± over the text. -->
+                <controls:ZoomChip DockPanel.Dock="Right" VerticalAlignment="Center" PagePrefix="Text" Zoom="{Binding Zoom}"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>
