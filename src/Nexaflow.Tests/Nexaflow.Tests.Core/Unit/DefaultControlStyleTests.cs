@@ -7,7 +7,7 @@ namespace Nexaflow.Tests.Core.Unit;
 /// based on its themed one, so a view that forgets <c>Style="…"</c> gets the theme rather than the system look.
 /// </summary>
 [TestClass]
-[CoversNode("theme-control-styles")]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's ShellControlThemeTests backs its nodes")]
 public class DefaultControlStyleTests
 {
     [TestMethod]

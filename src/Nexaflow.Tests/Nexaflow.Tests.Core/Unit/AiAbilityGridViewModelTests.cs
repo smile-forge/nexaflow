@@ -11,7 +11,7 @@ namespace Nexaflow.Tests.Core.Unit;
 /// The ability grid: each row's chain of models, built by clicking cells, and what it saves.
 /// </summary>
 [TestClass]
-[CoversNode("opt-ai-ability-grid")]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's AiAbilityGridViewModelTests backs its nodes")]
 public class AiAbilityGridViewModelTests
 {
     private static ProviderModelPair Column(string id, string provider = "Prov")

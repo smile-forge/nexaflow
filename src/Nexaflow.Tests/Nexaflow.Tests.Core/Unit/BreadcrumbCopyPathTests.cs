@@ -27,9 +27,9 @@ namespace Nexaflow.Tests.Core.Unit;
 /// </para>
 /// </summary>
 [TestClass]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's BreadcrumbCopyPathTests backs its nodes")]
 [TestCategory("UI")]
 [DoNotParallelize]   // BAML loading shares WPF's process-wide schema cache, which isn't safe to fill concurrently
-[CoversNode("chrome-breadcrumb-copy-path")]
 public class BreadcrumbCopyPathTests
 {
     /// <summary>

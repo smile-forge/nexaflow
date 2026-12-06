@@ -10,7 +10,7 @@ namespace Nexaflow.Tests.Core.Unit;
 /// the process is let die rather than spin.
 /// </summary>
 [TestClass]
-[CoversNode("crash-log")]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's DispatcherFaultPolicyTests backs its nodes")]
 public class DispatcherFaultPolicyTests
 {
     private DateTimeOffset _now = new(2026, 8, 27, 11, 16, 9, TimeSpan.Zero);

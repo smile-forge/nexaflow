@@ -13,10 +13,9 @@ namespace Nexaflow.Tests.Core.Unit;
 /// loading shares WPF's process-wide schema cache.</para>
 /// </summary>
 [TestClass]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's ComboBoxThemeTests backs its nodes")]
 [TestCategory("UI")]
 [DoNotParallelize]
-[CoversNode("opt-editor-listsource")]
-[CoversNode("theme-combobox")]
 public class DarkComboBoxTests
 {
     public sealed record Choice(string Value, string Label);

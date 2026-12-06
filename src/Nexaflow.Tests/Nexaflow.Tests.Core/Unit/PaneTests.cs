@@ -7,7 +7,7 @@ using Nexaflow.Visuals.Common.Viewing;
 namespace Nexaflow.Tests.Core.Unit;
 
 [TestClass]
-[CoversNode("chrome-content-area")]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's PaneTests backs its nodes")]
 public class PaneTests
 {
     /// <summary>Page views for panes whose pages are never drawn.</summary>

@@ -12,6 +12,7 @@ namespace Nexaflow.Tests.Core.Unit;
 /// clear before it runs, and a question that supersedes another never leaves the first caller waiting.
 /// </summary>
 [TestClass]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's OverlayCoordinatorTests backs its nodes")]
 public class OverlayCoordinatorTests
 {
     private static OverlayCoordinator Make() => new(() => false, () => false, () => { }, () => { });
@@ -30,7 +31,6 @@ public class OverlayCoordinatorTests
     // ── Closing a settings panel that holds edits ─────────────────────────────
 
     [TestMethod]
-    [CoversNode("configure-workspace")]
     public void APanelWithNothingUnapplied_ClosesWithoutAsking()
     {
         var o = Make();
@@ -43,7 +43,6 @@ public class OverlayCoordinatorTests
     }
 
     [TestMethod]
-    [CoversNode("configure-workspace")]
     public void APanelWithEdits_AsksFirst_NamingThePagesThatHoldThem()
     {
         var o = Make();
@@ -57,7 +56,6 @@ public class OverlayCoordinatorTests
     }
 
     [TestMethod]
-    [CoversNode("configure-workspace")]
     public void Apply_AppliesThenCloses_ButAFailedApplyKeepsThePanelOpen()
     {
         var o = Make();
@@ -73,7 +71,6 @@ public class OverlayCoordinatorTests
     }
 
     [TestMethod]
-    [CoversNode("configure-workspace")]
     public void Discard_Closes_AndKeepEditing_LeavesThePanelOpen()
     {
         var o = Make();
@@ -91,7 +88,6 @@ public class OverlayCoordinatorTests
     }
 
     [TestMethod]
-    [CoversNode("chrome-prompt-confirm")]
     public void Confirming_RunsTheCallbackOnce_WithTheHostAlreadyClear()
     {
         var o = Make();
@@ -112,7 +108,6 @@ public class OverlayCoordinatorTests
     }
 
     [TestMethod]
-    [CoversNode("chrome-prompt-confirm")]
     public void Cancelling_RunsTheCancelPath_AndNeverTheConfirmOne()
     {
         var o = Make();
@@ -127,7 +122,6 @@ public class OverlayCoordinatorTests
     }
 
     [TestMethod]
-    [CoversNode("chrome-prompt-confirm")]
     public void BlankButtonLabels_FallBackToTheGenericPair()
     {
         var o = Make();
@@ -142,7 +136,6 @@ public class OverlayCoordinatorTests
     }
 
     [TestMethod]
-    [CoversNode("chrome-prompt-confirm")]
     public void ASecondQuestion_ReplacesTheFirst_WhichIsAnsweredCancel()
     {
         var o = Make();
@@ -158,7 +151,6 @@ public class OverlayCoordinatorTests
     }
 
     [TestMethod]
-    [CoversNode("chrome-prompt-confirm")]
     public void ACallbackThatAsksAgain_OpensAFreshQuestion()
     {
         var o = Make();
@@ -171,7 +163,6 @@ public class OverlayCoordinatorTests
     }
 
     [TestMethod]
-    [CoversNode("chrome-prompt-confirm")]
     public void CloseOverlay_AnswersAnOpenConfirmationCancel()
     {
         var o = Make();
@@ -185,7 +176,6 @@ public class OverlayCoordinatorTests
     }
 
     [TestMethod]
-    [CoversNode("chrome-prompt-confirm")]
     public void OpeningAndAnswering_EachRaiseConfirmationVisible()
     {
         var o = Make();
@@ -201,7 +191,6 @@ public class OverlayCoordinatorTests
     }
 
     [TestMethod]
-    [CoversNode("chrome-prompt-input")]
     public void Prompt_HandsBackTheEditedValue_Once()
     {
         var o = Make();
@@ -222,7 +211,6 @@ public class OverlayCoordinatorTests
     }
 
     [TestMethod]
-    [CoversNode("chrome-prompt-input")]
     public void Prompt_Cancel_RunsTheCancelPath_AndNeverTheConfirmOne()
     {
         var o = Make();
@@ -236,8 +224,6 @@ public class OverlayCoordinatorTests
     }
 
     [TestMethod]
-    [CoversNode("chrome-prompt-confirm")]
-    [CoversNode("chrome-prompt-input")]
     public void AConfirmationRaisedOverAPrompt_HandsTheHostBackToThePrompt()
     {
         var o = Make();
@@ -252,7 +238,6 @@ public class OverlayCoordinatorTests
     }
 
     [TestMethod]
-    [CoversNode("chrome-prompt-confirm")]
     public void AQuestionRaisedFromAPanel_LayersAboveIt_LeavingThePanelOpenBehind()
     {
         var panel = new object();
@@ -272,7 +257,6 @@ public class OverlayCoordinatorTests
     }
 
     [TestMethod]
-    [CoversNode("chrome-prompt-confirm")]
     public void CloseOverlay_WithAPanelOpen_AnswersTheQuestionAndKeepsThePanel()
     {
         var panel = new object();

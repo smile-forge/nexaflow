@@ -39,6 +39,14 @@ public static class HeadlessShell
     /// <summary>Runs <paramref name="test"/> on the session's UI thread and waits for it.</summary>
     public static void Run(Action test) => Session.Dispatch(test, CancellationToken.None).GetAwaiter().GetResult();
 
+    /// <summary>Runs <paramref name="test"/> on the session's UI thread and waits for it; the dispatcher keeps running while it awaits,
+    /// so timers and posted work come due.</summary>
+    public static void RunAsync(Func<Task> test) => Session.Dispatch(async () =>
+    {
+        await test();
+        return true;
+    }, CancellationToken.None).GetAwaiter().GetResult();
+
     /// <summary>Waits until the UI thread has run everything queued on it, down to its idlest work.</summary>
     public static void Settle() => Session.Dispatch(async () =>
     {

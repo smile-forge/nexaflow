@@ -10,7 +10,7 @@ namespace Nexaflow.Tests.Core.Unit;
 /// shortened — middle parts first for a crumb of many parts, letters for a middle crumb of one.
 /// </summary>
 [TestClass]
-[CoversNode("chrome-breadcrumb-display")]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's BreadcrumbDrawingTests backs its nodes")]
 public sealed class BreadcrumbDrawingTests
 {
     /// <summary>Restates a place crumb as its path's parts, as a feature's filter would.</summary>

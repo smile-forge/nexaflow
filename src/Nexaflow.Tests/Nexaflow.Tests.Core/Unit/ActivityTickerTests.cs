@@ -14,9 +14,9 @@ namespace Nexaflow.Tests.Core.Unit;
 /// table behind <see cref="Str"/>.</para>
 /// </summary>
 [TestClass]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's ActivityTickerTests backs its nodes")]
 [TestCategory("UI")]
 [DoNotParallelize]
-[CoversNode("chrome-activity-ticker")]
 public class ActivityTickerTests
 {
     [TestMethod]

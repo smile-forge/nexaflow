@@ -56,9 +56,12 @@
     <!-- The contracts every feature and the shell itself speak (GlobalUsings): named here because the shell compiles
          against them, and the installer checks the payload's feature DLLs against what this project references. -->
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-    <!-- The features whose views are Avalonia's: referenced only so each lands beside the exe, where the catalog finds it. -->
+    <!-- The features this app ships, referenced only so each lands beside the exe, where the catalog finds it: those whose views are
+         Avalonia's, and those that draw nothing. -->
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.SystemInfo\Nexaflow.Features.SystemInfo.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.WindowsRegistry\Nexaflow.Features.WindowsRegistry.csproj" />
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Conversion\Nexaflow.Features.Conversion.csproj" />
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Office\Nexaflow.Features.Office.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Network\Nexaflow.Features.Network.csproj" />
     <!-- The Network page's discovery layers and device actions: subfeatures with no view, shipped beside the page that runs them. -->
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Network.Arp\Nexaflow.Features.Network.Arp.csproj" />

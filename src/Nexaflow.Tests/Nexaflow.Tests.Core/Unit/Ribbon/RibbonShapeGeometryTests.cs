@@ -11,7 +11,7 @@ namespace Nexaflow.Tests.Core.Unit.Ribbon;
 /// wears it — must be built once and shared, since the ribbon draws it in every window.
 /// </summary>
 [TestClass]
-[CoversNode("ribbon-button-shape")]
+[NoCoverage("the WPF app's copy, which the product tree no longer describes: Tests.Shell's RibbonShapeGeometryTests backs its nodes")]
 public class RibbonShapeGeometryTests
 {
     [TestMethod]
