@@ -97,17 +97,28 @@ public partial class MarkdownView : UserControl, IDisposable
         // A press on a row of the outline, or Enter on the one the arrow keys picked, goes to its heading.
         OutlineList.Tapped += (_, e) =>
         {
-            if (e.Source is StyledElement { DataContext: MarkdownOutlineItem item }) Editor.Show(item.Heading);
+            if (e.Source is StyledElement { DataContext: MarkdownOutlineItem item }) GoTo(item);
         };
         OutlineList.KeyDown += (_, e) =>
         {
             if (e.Key != Key.Enter || OutlineList.SelectedItem is not MarkdownOutlineItem item) return;
-            Editor.Show(item.Heading);
+            GoTo(item);
             e.Handled = true;
         };
 
         // Asked for the language to translate into: the box takes the keyboard, so typing one works at once.
         TranslatePopup.Opened += (_, _) => NextLayout.Then(TranslateTo, () => TranslateTo.Focus());
+
+        // Enter translates and Escape leaves it untranslated, wherever the keyboard is in the popup: answered before the language box,
+        // which would keep both for itself — Enter only while its list is closed, when it is not picking from it.
+        TranslatePanel.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key == Key.Escape) viewModel.CancelTranslateCommand.Execute(null);
+            else if (e.Key == Key.Enter && !TranslateTo.IsDropDownOpen) viewModel.TranslateCommand.Execute(null);
+            else return;
+
+            e.Handled = true;
+        }, RoutingStrategies.Tunnel);
 
         // Asked to land somewhere in the document: opened at a saved reference — a summary's heading leading back here — or at a heading
         // named by its titles; and asked again while the tab shows it.
@@ -251,10 +262,27 @@ public partial class MarkdownView : UserControl, IDisposable
         FollowReader();
     }
 
+    /// <summary>Whether the rendered half is going to a heading the outline was pressed on, so the move it makes is not read as the reader's.</summary>
+    private bool _goingTo;
+
+    /// <summary>
+    /// Goes to the heading of <paramref name="item"/>, and marks it: the heading is brought into view, often below a section that still stands
+    /// at the top of the page, and the reader means the one they pressed. The outline follows the reader again from their next move.
+    /// </summary>
+    private void GoTo(MarkdownOutlineItem item)
+    {
+        if (_model is null) return;
+
+        _goingTo = true;
+        Editor.Show(item.Heading);
+        _model.OutlineAt = item;
+        NextLayout.Then(this, () => _goingTo = false);
+    }
+
     /// <summary>The outline marks the section the rendered half now stands in, while it shows.</summary>
     private void FollowReader()
     {
-        if (_model is not { ShowOutline: true }) return;
+        if (_goingTo || _model is not { ShowOutline: true }) return;
 
         _model.Reading(Editor.ShownFrom, Editor.StartOf);
         if (OutlineList.SelectedItem is { } marked) OutlineList.ScrollIntoView(marked);

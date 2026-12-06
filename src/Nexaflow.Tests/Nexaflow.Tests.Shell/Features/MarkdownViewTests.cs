@@ -236,4 +236,39 @@ public class MarkdownViewTests
         }
         finally { window.Close(); }
     });
+
+    [TestMethod]
+    [CoversNode("markdown-toolbar")]
+    public void InANarrowPane_TheToolbarsControlsStandApart_TheFileNameTrimmedAndTheButtonsDownToTheirIcons() => HeadlessShell.RunAsync(async () =>
+    {
+        var vm = await PageAsync();
+        using var view = new MarkdownView(vm);
+        var window = Show(view);
+        try
+        {
+            foreach (var width in new[] { 1200.0, 640.0 })
+            {
+                window.Width = width;
+                Settle(window);
+
+                // Everything the toolbar holds, left to right, where it stands in the window.
+                var name = view.FindControl<TextBlock>("FileNameLabel")!;
+                var controls = new Control[]
+                {
+                    Find<Button>(view, "Markdown_ToggleOutline"), name, Find<Slider>(view, "Markdown_ViewMode"),
+                    Find<Button>(view, "Markdown_Summarize"), Find<Button>(view, "Markdown_Translate"), Find<Button>(view, "Markdown_Save"),
+                    Find<Button>(view, "Markdown_SaveAs"), Find<Button>(view, "Markdown_Print"),
+                };
+                var bounds = controls.Select(control => control.TranslatePoint(default, window) is { } at ? new Rect(at, control.Bounds.Size) : default).ToArray();
+
+                for (var left = 0; left < bounds.Length - 1; left++)
+                    Assert.IsTrue(bounds[left].Right <= bounds[left + 1].Left + 0.5,
+                                  $"at {width}: {AutomationProperties.GetAutomationId(controls[left])} {bounds[left]} runs into the next control, {bounds[left + 1]}");
+
+                var label = Find<Button>(view, "Markdown_Save").GetLogicalDescendants().OfType<TextBlock>().Single();
+                Assert.AreEqual(width > 760, label.IsEffectivelyVisible, $"at {width} Save's word shows only while there is room for it");
+            }
+        }
+        finally { window.Close(); }
+    });
 }

@@ -229,32 +229,48 @@
     <Grid RowDefinitions="42,*,28">
 
         <!-- ══ TOOLBAR ══ -->
-        <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
-            <Grid Margin="10,0" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto">
+        <!-- The toolbar is a container its own width is asked of: narrow — the page shown beside another in a pane of its own — its buttons
+             keep their icons and drop their words, and the slider its stop names, so nothing is pushed over anything else; their
+             tooltips still say what each does. Whatever still does not fit is cut off at its edge rather than drawn over the next pane. -->
+        <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
+                ClipToBounds="True" Container.Name="MarkdownToolbar" Container.Sizing="Width">
+            <Border.Styles>
+                <ContainerQuery Name="MarkdownToolbar" Query="max-width:760">
+                    <Style Selector="Button.tool TextBlock.label">
+                        <Setter Property="IsVisible" Value="False"/>
+                    </Style>
+                    <Style Selector="Grid.modeNames">
+                        <Setter Property="IsVisible" Value="False"/>
+                    </Style>
+                    <Style Selector="StackPanel.modeSlider">
+                        <Setter Property="Width" Value="110"/>
+                    </Style>
+                </ContainerQuery>
+            </Border.Styles>
+            <Grid Margin="10,0" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto,Auto">
 
-                <!-- The outline toggle, the file name, and the search chip an AI-bar "?" search leaves behind. -->
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Classes="tool" Classes.on="{Binding ShowOutline}" Margin="0,0,10,0"
-                            ToolTip.Tip="{loc:Str Markdown.Toolbar.OutlineTip}"
-                            AutomationProperties.Name="{loc:Str Markdown.Outline.Title}"
-                            AutomationProperties.AutomationId="Markdown_ToggleOutline"
-                            Command="{Binding ToggleOutlineCommand}">
-                        <Path Classes="glyph" Data="M 2 3.5 L 12 3.5 M 4.5 7 L 12 7 M 7 10.5 L 12 10.5"/>
-                    </Button>
-                    <TextBlock Text="{Binding FileName}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
-                               TextTrimming="CharacterEllipsis"/>
-                    <vc:SearchStatusChip PagePrefix="Markdown" VerticalAlignment="Center" Margin="16,0,0,0"/>
-                </StackPanel>
+                <!-- The outline toggle, the file name — given what the rest leaves, and trimmed to it — and the search chip an AI-bar "?"
+                     search leaves behind. -->
+                <Button Grid.Column="0" Classes="tool" Classes.on="{Binding ShowOutline}" Margin="0,0,10,0"
+                        ToolTip.Tip="{loc:Str Markdown.Toolbar.OutlineTip}"
+                        AutomationProperties.Name="{loc:Str Markdown.Outline.Title}"
+                        AutomationProperties.AutomationId="Markdown_ToggleOutline"
+                        Command="{Binding ToggleOutlineCommand}">
+                    <Path Classes="glyph" Data="M 2 3.5 L 12 3.5 M 4.5 7 L 12 7 M 7 10.5 L 12 10.5"/>
+                </Button>
+                <TextBlock Name="FileNameLabel" Grid.Column="1" Text="{Binding FileName}" FontSize="13" FontWeight="SemiBold"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FilePath}"/>
+                <vc:SearchStatusChip Grid.Column="2" PagePrefix="Markdown" VerticalAlignment="Center" Margin="16,0,14,0"/>
 
                 <!-- View mode: the three-stop slider, with the stop names under its rail. Fixed width so the toolbar's Auto column does not
                      resize as the labels change weight. -->
-                <StackPanel Grid.Column="1" Width="176" Margin="0,0,14,0" VerticalAlignment="Center">
+                <StackPanel Grid.Column="3" Classes="modeSlider" Width="176" Margin="0,0,14,0" VerticalAlignment="Center">
                     <Slider Theme="{StaticResource ModeSlider}"
                             AutomationProperties.AutomationId="Markdown_ViewMode"
                             AutomationProperties.Name="View mode"
                             ToolTip.Tip="{loc:Str Markdown.Toolbar.ViewModeTip}"
                             Value="{Binding ViewModeIndex, Mode=TwoWay}"/>
-                    <Grid Margin="0,1,0,0" ColumnDefinitions="*,*,*">
+                    <Grid Classes="modeNames" Margin="0,1,0,0" ColumnDefinitions="*,*,*">
                         <TextBlock Grid.Column="0" Classes="mode"
                                    Classes.on="{Binding ViewMode, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter=Rendered}"
                                    Text="{loc:Str Markdown.Toolbar.ModeRendered}" HorizontalAlignment="Left"/>
@@ -268,7 +284,7 @@
 
                 <!-- The whole document with the workspace's Documents model: summarised, or translated into the language chosen in the
                      popup under the button. Each runs as a background job; what it makes opens beside it. -->
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0" Spacing="6">
+                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0" Spacing="6">
                     <Button Classes="tool"
                             ToolTip.Tip="{loc:Str Markdown.Toolbar.Summarize.Tip}"
                             AutomationProperties.AutomationId="Markdown_Summarize"
@@ -303,7 +319,8 @@
                            Placement="BottomEdgeAlignedLeft"
                            VerticalOffset="4"
                            IsLightDismissEnabled="True">
-                        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                        <Border Name="TranslatePanel"
+                                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                                 CornerRadius="4" Padding="10" BoxShadow="0 4 16 0 #40000000">
                             <StackPanel Width="240">
                                 <TextBlock Text="{loc:Str Markdown.Translate.Into}" FontSize="12" Margin="0,0,0,6"/>
@@ -319,12 +336,10 @@
                                     <Button Classes="tool"
                                             AutomationProperties.AutomationId="Markdown_TranslateCancel"
                                             Command="{Binding CancelTranslateCommand}"
-                                            IsCancel="True"
                                             Content="{loc:Str Markdown.Translate.Cancel}"/>
                                     <Button Classes="tool"
                                             AutomationProperties.AutomationId="Markdown_TranslateGo"
                                             Command="{Binding TranslateCommand}"
-                                            IsDefault="True"
                                             Content="{loc:Str Markdown.Translate.Go}"/>
                                 </StackPanel>
                             </StackPanel>
@@ -334,29 +349,29 @@
 
                 <!-- Save (greyed out when clean), Save as — the document written to a file the reader picks, its pictures with it, the tab
                      following it — and Print: the whole document on paper, laid out for the sheet the printer is given, as it is drawn. -->
-                <Button Grid.Column="3" Classes="tool"
+                <Button Grid.Column="5" Classes="tool"
                         ToolTip.Tip="{loc:Str Markdown.Toolbar.SaveTip}"
                         AutomationProperties.AutomationId="Markdown_Save"
                         Command="{Binding SaveCommand}">
                     <StackPanel Orientation="Horizontal" Spacing="5">
                         <Path Classes="glyph" Data="M 2.5 2.5 L 9.5 2.5 L 11.5 4.5 L 11.5 11.5 L 2.5 11.5 Z M 4.5 2.5 L 4.5 5.5 L 8.5 5.5 L 8.5 2.5 M 4.5 11.5 L 4.5 8.5 L 9.5 8.5 L 9.5 11.5"/>
-                        <TextBlock Text="{loc:Str Markdown.Toolbar.Save}" VerticalAlignment="Center"/>
+                        <TextBlock Classes="label" Text="{loc:Str Markdown.Toolbar.Save}" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
 
-                <Button Grid.Column="4" Classes="tool" Margin="6,0,0,0"
+                <Button Grid.Column="6" Classes="tool" Margin="6,0,0,0"
                         ToolTip.Tip="{loc:Str Markdown.Toolbar.SaveAsTip}"
                         AutomationProperties.AutomationId="Markdown_SaveAs"
                         Command="{Binding SaveAsCommand}"
                         Content="{loc:Str Markdown.Toolbar.SaveAs}"/>
 
-                <Button Grid.Column="5" Classes="tool" Margin="6,0,0,0"
+                <Button Grid.Column="7" Classes="tool" Margin="6,0,0,0"
                         ToolTip.Tip="{loc:Str Markdown.Toolbar.PrintTip}"
                         AutomationProperties.AutomationId="Markdown_Print"
                         Command="{Binding PrintCommand}">
                     <StackPanel Orientation="Horizontal" Spacing="5">
                         <Path Classes="glyph" Data="M 4 5.5 L 4 2 L 10 2 L 10 5.5 M 4 9.5 L 2 9.5 L 2 5.5 L 12 5.5 L 12 9.5 L 10 9.5 M 4 8 L 10 8 L 10 12 L 4 12 Z"/>
-                        <TextBlock Text="{loc:Str Markdown.Toolbar.Print}" VerticalAlignment="Center"/>
+                        <TextBlock Classes="label" Text="{loc:Str Markdown.Toolbar.Print}" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
             </Grid>

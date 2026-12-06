@@ -2,13 +2,14 @@ using System.IO;
 using System.Linq;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 using Nexaflow.Tests.Fixtures;
+using System.Collections.Generic;
 
 namespace Nexaflow.Tests.Features.Markdown.UI;
 
 /// <summary>
 /// The one UI journey for the Markdown editor — the integration test registered at the feature's UI node.
-/// It opens a sample .md via the explicit <b>"Markdown"</b> ActionStrip button (not a default-mapping
-/// double-click) and drives the interactive chrome in a single pass: the toolbar's Source toggle swapping
+/// It starts in a Markdown tab on a sample .md (the ActionStrip's <b>"Markdown"</b> action is proven by its conformance
+/// test) and drives the interactive chrome in a single pass: the toolbar's view-mode slider swapping
 /// between the two document surfaces, and the Save button's presence. Each check is soft, so one gap
 /// doesn't hide the rest.
 ///
@@ -21,13 +22,17 @@ namespace Nexaflow.Tests.Features.Markdown.UI;
 [CoversNode("markdown")]
 public class MarkdownJourneyTests : UiJourneyTestBase
 {
+    /// <summary>The journey starts in a Markdown tab on the first markdown sample: the action that opens one is its conformance test's.</summary>
+    protected override string? LaunchTabKind => "Markdown";
+
+    protected override IReadOnlyDictionary<string, string> LaunchTabParams
+        => new Dictionary<string, string> { ["path"] = TestSampleData.Files("markdown").First() };
     [TestMethod]
     [CoversNode("markdown-ui")]
     public void Markdown_Controls_RespondInOnePass()
     {
-        var file = Path.GetFileName(TestSampleData.Files("markdown").First());
-        var view = OpenFileVia(TestSampleData.Path("markdown"), file, "ShowMarkdownAction", "MarkdownView");
-        Assert.IsNotNull(view, "MarkdownView did not open via the 'Markdown' action.");
+        var view = WaitForId("MarkdownView", 15);
+        Assert.IsNotNull(view, "The Markdown tab did not open on the sample it was launched with.");
 
         // Default surface: the rendered inline editor is visible, the raw-source box is not.
         CheckPresent("Inline editor", "Markdown_Editor");
