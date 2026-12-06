@@ -4,22 +4,22 @@ using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Rtf.ClientTools;
-using Nexaflow.Features.Rtf.Reading;
+using Nexaflow.Features.Rtf.Model;
 using Nexaflow.IO.Common;
-using Nexaflow.Markdown.Rtf;
-using Nexaflow.Localization.Formatting;
-using Nexaflow.Localization;
-using Nexaflow.Visuals.Common.Theming;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Markdown.Engine;
 using Nexaflow.IO.Documents;
+using Nexaflow.Localization;
+using Nexaflow.Localization.Formatting;
+using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Layout.Printing;
+using Nexaflow.Markdown.Rtf;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
 
 namespace Nexaflow.Features.Rtf.ViewModels;
 
 /// <summary>
-/// The rich-text page's view-model. Reads the document off the UI thread as the RTF it is, which the surface draws with the
-/// shared renderer's RTF language, and beside it the words that RTF draws — what the page is searched in and what the
-/// assistant reads. A change to the file on disk is read again, so the page shows the document as it now stands.
+/// The rich-text page's view-model. Stands over the <see cref="RtfDocument"/> the file was last read as — read off the UI thread — and says
+/// what the page shows of it: the RTF the surface draws, the counts in the footer, or why there is nothing to draw. A change to the file on
+/// disk is read again, so the page shows the document as it now stands.
 /// </summary>
 public sealed partial class RtfViewModel : ObservableObject, IPageViewModel, IDisposable
 {
@@ -28,14 +28,18 @@ public sealed partial class RtfViewModel : ObservableObject, IPageViewModel, IDi
     /// <summary>The runtime's file system the document is read through — on disk, in an archive or on a location.</summary>
     private readonly IVirtualFileSystem _vfs;
 
+    /// <summary>Where the document is printed; none where the app has no printing to offer.</summary>
+    private readonly IPrinting? _printing;
+
     private IFileWatch? _watch;
     private bool _disposed;
 
-    public RtfViewModel(string filePath, IShellServices shell, IVirtualFileSystem vfs)
+    public RtfViewModel(string filePath, IShellServices shell, IVirtualFileSystem vfs, IPrinting? printing = null)
     {
         FilePath = filePath;
         _shell = shell;
         _vfs   = vfs;
+        _printing = printing;
         Pictures = new DocumentPictures(vfs, BaseDirectory);
     }
 
@@ -54,32 +58,46 @@ public sealed partial class RtfViewModel : ObservableObject, IPageViewModel, IDi
     /// <summary>This tab's zoom over the shell's text size; the document's own sizes are in proportion to it.</summary>
     public TextZoom Zoom { get; } = new();
 
-    /// <summary>The document as RTF, exactly as the file holds it — what the surface draws.</summary>
-    [ObservableProperty] private string _document = string.Empty;
+    /// <summary>The document as it was last read — nothing, until it has been.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Document), nameof(Words), nameof(WordCount), nameof(ParagraphCount))]
+    private RtfDocument _content = RtfDocument.Empty;
+
+    /// <summary>The document as RTF, exactly as the file holds it — what the surface draws. Empty while there is none to draw.</summary>
+    public string Document => HasError ? string.Empty : Content.Source;
 
     /// <summary>The words the document draws, a paragraph to a line and a table's cells a tab apart.</summary>
-    [ObservableProperty] private string _words = string.Empty;
+    public string Words => Content.Words;
+
+    public int WordCount => Content.WordCount;
+    public int ParagraphCount => Content.ParagraphCount;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsContextReady))]
+    [NotifyCanExecuteChangedFor(nameof(PrintCommand))]
     private bool _isLoaded;
 
-    [ObservableProperty] private bool _hasError;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Document))]
+    [NotifyCanExecuteChangedFor(nameof(PrintCommand))]
+    private bool _hasError;
+
     [ObservableProperty] private string _errorMessage = string.Empty;
-    [ObservableProperty] private int _wordCount;
-    [ObservableProperty] private int _paragraphCount;
     [ObservableProperty] private string _fileSizeText = string.Empty;
 
     // ── Loading ───────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Reads the document, then watches its file. Safe to call from the view's Loaded handler — the continuation runs on
-    /// the UI thread — and a second call does nothing.
+    /// Reads the document, then watches its file — once: every call is answered by the one load, so the view's Loaded handler can ask for
+    /// it each time the page is shown, and a caller can await the read the page started. The continuation runs on the caller's thread.
     /// </summary>
-    public async Task LoadAsync()
-    {
-        if (IsLoaded) return;
+    public Task LoadAsync() => _loading ??= LoadOnceAsync();
 
+    /// <summary>The one load <see cref="LoadAsync"/> answers with, once asked for.</summary>
+    private Task? _loading;
+
+    private async Task LoadOnceAsync()
+    {
         try
         {
             await ReadAsync().ConfigureAwait(true);
@@ -103,22 +121,20 @@ public sealed partial class RtfViewModel : ObservableObject, IPageViewModel, IDi
     {
         try
         {
-            var read = await Task.Run(() => ReadDocumentAsync(FilePath)).ConfigureAwait(true);
+            var read = await Task.Run(() => RtfDocument.ReadAsync(_vfs, FilePath)).ConfigureAwait(true);
 
             FileSizeText = SizeFormatter.FormatBytes(read.Bytes);
 
-            if (read.Words is null)
+            if (!read.IsRtf)
             {
+                Content = RtfDocument.Empty;
                 Fail(Str.Get("Rtf.Error.NotRtf"));
                 return;
             }
 
-            HasError = false;
             ErrorMessage = string.Empty;
-            Document = read.Source;
-            Words = read.Words;
-            WordCount = Counted(read.Words);
-            ParagraphCount = read.Words.Length == 0 ? 0 : read.Words.Count(c => c == '\n') + 1;
+            HasError = false;
+            Content = read;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -126,38 +142,10 @@ public sealed partial class RtfViewModel : ObservableObject, IPageViewModel, IDi
         }
     }
 
-    /// <summary>What the file holds, and the words it draws — none when it is not RTF at all.</summary>
-    private readonly record struct Reading(string Source, string? Words, long Bytes);
-
-    private async Task<Reading> ReadDocumentAsync(string path)
-    {
-        var source = await RtfDocumentFile.ReadAsync(_vfs, path);
-        return new Reading(source, RtfDocumentFile.IsRtf(source) ? RtfParser.Text(source) : null, source.Length);
-    }
-
     private void Fail(string message)
     {
-        HasError = true;
         ErrorMessage = message;
-    }
-
-    /// <summary>Words, as the footer counts them: runs of anything that is not white space.</summary>
-    private static int Counted(string text)
-    {
-        var words = 0;
-        var inWord = false;
-
-        foreach (var c in text)
-        {
-            if (char.IsWhiteSpace(c)) inWord = false;
-            else if (!inWord)
-            {
-                inWord = true;
-                words++;
-            }
-        }
-
-        return words;
+        HasError = true;
     }
 
     // ── The file on disk ──────────────────────────────────────────────────────
@@ -187,10 +175,26 @@ public sealed partial class RtfViewModel : ObservableObject, IPageViewModel, IDi
     // ── Commands ──────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Follows a link out of the document: the shell routes it to whichever feature claims it — a web page to the browser,
-    /// a path to the viewer for that kind of file — and nothing claiming it leaves it to open the way any other link does.
+    /// Follows a link out of the document: the shell routes it to whichever feature claims it — a web page to the browser, a path to the
+    /// viewer for that kind of file — and nothing claiming it leaves it to open the way any other link does.
     /// </summary>
     public bool FollowLink(string url) => !string.IsNullOrWhiteSpace(url) && _shell.HandleObject(url);
+
+    /// <summary>The document as the surface draws it, laid out for paper; the view hands it over, since only the surface can lay it.</summary>
+    internal Func<IPrintable>? Printable { get; set; }
+
+    /// <summary>Whether there is a document to print, and somewhere to print it.</summary>
+    public bool CanPrint => _printing is not null && IsLoaded && !HasError;
+
+    /// <summary>Prints the whole document, as it is drawn here, on the sheet the printer is given; says why when it could not.</summary>
+    [RelayCommand(CanExecute = nameof(CanPrint))]
+    private async Task PrintAsync()
+    {
+        if (_printing is null || Printable is not { } printable) return;
+
+        var outcome = await _printing.PrintAsync(printable(), CancellationToken.None);
+        if (outcome is { End: PrintEnd.Failed, Why: { } why }) _shell.ShowError(Str.Format("Rtf.Error.PrintFormat", why));
+    }
 
     // ── IPageViewModel ────────────────────────────────────────────────────────
 
@@ -236,5 +240,10 @@ public sealed partial class RtfViewModel : ObservableObject, IPageViewModel, IDi
         _disposed = true;
         _watch?.Dispose();
         _watch = null;
+        Printable = null;
+        FindInDocument = null;
+        StepDocument = null;
+        ClearDocument = null;
+        DocumentMarkPositions = null;
     }
 }

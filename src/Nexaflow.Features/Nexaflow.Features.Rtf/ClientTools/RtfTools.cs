@@ -38,14 +38,14 @@ internal static class RtfTools
         if (!vm.IsLoaded) return ToolResult.Error("The document hasn't finished loading.");
         if (vm.HasError) return ToolResult.Error($"The document couldn't be read: {vm.ErrorMessage}");
 
-        var paragraphs = vm.Words.Length == 0 ? [] : vm.Words.Split('\n');
-        if (paragraphs.Length == 0) return ToolResult.Ok("document is empty", "(the document draws no words)");
+        var paragraphs = vm.Content.Paragraphs;
+        if (paragraphs.Count == 0) return ToolResult.Ok("document is empty", "(the document draws no words)");
 
         // Reading paragraph 1 when the model asked for paragraph 500 would have it reason about the wrong part of the document.
-        if (from < 1 || from > paragraphs.Length)
-            return ToolResult.Error($"There is no paragraph {from}: the document has {paragraphs.Length:N0}.");
+        if (from < 1 || from > paragraphs.Count)
+            return ToolResult.Error($"There is no paragraph {from}: the document has {paragraphs.Count:N0}.");
 
-        var last = count is { } wanted ? Math.Min(paragraphs.Length, from - 1 + Math.Max(1, wanted)) : paragraphs.Length;
+        var last = count is { } wanted ? Math.Min(paragraphs.Count, from - 1 + Math.Max(1, wanted)) : paragraphs.Count;
 
         var text = new StringBuilder();
         var at = from;
@@ -59,8 +59,8 @@ internal static class RtfTools
 
         var read = at - from;
         if (at <= last)
-            text.Append($"[Stopped at paragraph {at - 1} of {paragraphs.Length:N0} to keep this answer short — call again with from={at} for the rest.]");
+            text.Append($"[Stopped at paragraph {at - 1} of {paragraphs.Count:N0} to keep this answer short — call again with from={at} for the rest.]");
 
-        return ToolResult.Ok($"read {read} paragraph(s) of {paragraphs.Length:N0}", text.ToString().TrimEnd('\n'));
+        return ToolResult.Ok($"read {read} paragraph(s) of {paragraphs.Count:N0}", text.ToString().TrimEnd('\n'));
     }
 }
