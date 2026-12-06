@@ -11,7 +11,7 @@ using Nexaflow.Tests.Fixtures;
 namespace Nexaflow.Tests.UIJourneys.Infrastructure;
 
 /// <summary>
-/// Launches Nexaflow.exe before each test and kills it after.
+/// Launches the app (<see cref="Nexaflow.Tests.Fixtures.BuiltOutput.App"/>) before each test and kills it after.
 /// UI tests require an interactive desktop session — skip in headless/CI with
 /// --filter "TestCategory!=UI". The first launch in a process asks the machine's owner for the mouse and
 /// keyboard first (<see cref="UiTakeoverPrompt"/>); CI and <c>NEXAFLOW_UITESTS_NOPROMPT=1</c> skip it.

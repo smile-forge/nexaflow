@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Every test that launches Nexaflow.exe and drives the real mouse and keyboard, in one assembly.
+  <!-- Every test that launches the app and drives the real mouse and keyboard, in one assembly.
        They used to be spread across four suites, which meant a whole-suite run started four test hosts:
        each asked the machine's owner for the mouse separately, and each launched its own app, so the
        instances stole one another's clicks. One assembly is one launcher, one prompt, one app at a time.
@@ -48,7 +48,7 @@
         <ProjectReference Include="..\..\Nexaflow.IO.Usb\Nexaflow.IO.Usb.csproj" />
   </ItemGroup>
 
-  <!-- No product reference, by design. A journey drives the built Nexaflow.exe and knows it only as a
+  <!-- No product reference, by design. A journey drives the built app and knows it only as a
        running application; anything it needs on disk is built into the sample corpus by the suite that owns
        that format, and looked up through RequiredFixture — which reports inconclusive when the corpus has
        not been built. So run the other suites first and this one opens what they left behind. The moment

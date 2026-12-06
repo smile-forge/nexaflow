@@ -12,7 +12,7 @@ namespace Nexaflow.Tests.UIJourneys.Infrastructure;
 /// Appends one row per timed unit of work to <c>artifacts/journey-timings.csv</c>, so a run can be
 /// compared with earlier ones rather than only with an impression of how long it felt.
 /// <para>
-/// Every row carries the version of the <c>Nexaflow.exe</c> that was driven, which is the identity that
+/// Every row carries the version of the app that was driven, which is the identity that
 /// makes the file useful across releases: sorting by <c>unit</c> then <c>appVersion</c> shows whether a
 /// given piece of work got slower, and <c>msPerItem</c> keeps that honest when the item count changes
 /// underneath it (a sample family gains fixtures over time, so its total is not comparable on its own).

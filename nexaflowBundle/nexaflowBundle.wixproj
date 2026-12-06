@@ -2,8 +2,9 @@
   <PropertyGroup>
     <AcceptEula>wix7</AcceptEula>
     <OutputType>Bundle</OutputType>
-    <_CoreCsproj>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\src\Nexaflow.Core\Nexaflow.Core.csproj'))</_CoreCsproj>
-    <NexaflowVersion>$([System.Text.RegularExpressions.Regex]::Match($(_CoreCsproj), '&lt;Version&gt;([^&lt;]+)&lt;/Version&gt;').Groups[1].Value)</NexaflowVersion>
+    <!-- The release's version: the app's, Nexaflow.Shell's <Version>, as the MSI it chains reads it. -->
+    <_AppCsprojText>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\src\Nexaflow.Shell\Nexaflow.Shell.csproj'))</_AppCsprojText>
+    <NexaflowVersion>$([System.Text.RegularExpressions.Regex]::Match($(_AppCsprojText), '&lt;Version&gt;([^&lt;]+)&lt;/Version&gt;').Groups[1].Value)</NexaflowVersion>
     <!-- This name is stamped into the exe's version resource (OriginalFilename), which is what the UAC
          prompt and Burn's elevated cached copy display — renaming the file on disk does not change it.
          Keep it a clean, user-facing name. The release/updater asset name is applied by renaming later. -->

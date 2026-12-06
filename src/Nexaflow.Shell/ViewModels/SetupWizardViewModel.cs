@@ -536,7 +536,7 @@ public partial class SetupWizardViewModel : ObservableObject
         markdown = string.Empty;
         try
         {
-            var asset = new Uri("avares://Nexaflow.Shell/Assets/WhatsNew.md");
+            var asset = new Uri($"avares://{typeof(SetupWizardViewModel).Assembly.GetName().Name}/Assets/WhatsNew.md");
             if (!AssetLoader.Exists(asset)) return false;
             using var reader = new StreamReader(AssetLoader.Open(asset));
             markdown = reader.ReadToEnd();

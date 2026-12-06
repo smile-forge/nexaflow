@@ -304,8 +304,8 @@ machine you are not using:
 src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/bin/x64/Debug/net10.0-windows10.0.19041.0/Nexaflow.Tests.UIJourneys.exe
 ```
 
-The journeys drive the WPF app unless `NEXAFLOW_TEST_JOURNEY_APP` is `Shell`: then they start the Avalonia app
-(`Nexaflow.Shell.exe`), which keeps their contract — the same switches, AutomationIds, crash and binding logs, and the
+The journeys drive the WPF app (`NexaflowWpf.exe`) unless `NEXAFLOW_TEST_JOURNEY_APP` is `Shell`: then they start the
+Avalonia app (`Nexaflow.exe`, the one the installer ships), which keeps their contract — the same switches, AutomationIds, crash and binding logs, and the
 `MainWindow` window. Being a `NEXAFLOW_TEST_` variable, Windows Sandbox carries it in, and `start` copies the Avalonia
 app's build in place of the WPF one's; set it before `start`. A journey that opens a feature's page passes there once
 that feature has its Avalonia view — and a feature that ships only with the Avalonia app (SystemInfo) is driven only
@@ -551,7 +551,7 @@ folder is held only by a live host. `TempHygieneRulesTests` (Architecture) fails
 - **`TestCategory("UI")`** — means two different things by suite, so CI excludes `Nexaflow.Tests.UIJourneys` as a
   whole assembly rather than filtering on the category. In `Tests.Visuals` and `Tests.Core` it means only *renders
   WPF off-screen* — an STA thread, no window, safe to parallelise and safe on a runner, so those run in CI. In
-  **`Nexaflow.Tests.UIJourneys`** it means driving the real `Nexaflow.exe` via FlaUI: each test launches a fresh app
+  **`Nexaflow.Tests.UIJourneys`** it means driving the real app (`BuiltOutput.App`) via FlaUI: each test launches a fresh app
   against an **isolated config root** (`NEXAFLOW_CONFIG_DIR` → a throwaway temp dir), so it neither depends on nor
   pollutes the developer's real `%APPDATA%` config. See `UITestBase`.
 
@@ -1197,7 +1197,7 @@ Each family's elapsed time is written to `TestContext` and appended to the gitig
 timestampUtc,appVersion,scope,unit,items,elapsedMs,msPerItem,failures
 ```
 
-`appVersion` is the `FileVersion` of the `Nexaflow.exe` that was driven, so rows are comparable across
+`appVersion` is the `FileVersion` of the app that was driven, so rows are comparable across
 releases — sort by `unit` then `appVersion` to see whether a viewer got slower. Compare on `msPerItem`,
 not `elapsedMs`: a family gains fixtures over time, so its total is not comparable with its own past.
 

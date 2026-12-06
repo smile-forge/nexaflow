@@ -2,7 +2,7 @@
   <!--
     "Open in Nexaflow" on Explorer's right-click menu: one static verb on every file (*), folder (Directory), the empty
     space inside a folder (Directory\Background) and drive (Drive), each running Nexaflow.exe with an open request
-    naming the item (LaunchRequest in Nexaflow.Core). A running Nexaflow takes that request over its single-instance
+    naming the item (LaunchRequest in Nexaflow.Session). A running Nexaflow takes that request over its single-instance
     pipe and opens the item in the workspace that is open; otherwise it opens in a new window on the first workspace.
 
     Static verbs under HKMU - HKLM\Software\Classes in this per-machine package - so every user gets them and Windows

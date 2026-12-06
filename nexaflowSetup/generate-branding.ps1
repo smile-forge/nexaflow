@@ -1,19 +1,19 @@
 # Regenerates the installer branding assets: banner.bmp (493x58), dialog.bmp (493x312)
 # and License.rtf (from the repo LICENSE.txt). Run with Windows PowerShell (needs GDI+):
 #   powershell.exe -NoProfile -ExecutionPolicy Bypass -File generate-branding.ps1
-# The painted version follows Nexaflow.Core's <Version> automatically (same source the
+# The painted version follows the app's <Version> (Nexaflow.Shell's) automatically (same source the
 # .wixproj reads for AppVersion) — re-run this script after a version bump to refresh the art.
 
 Add-Type -AssemblyName System.Drawing
 $ErrorActionPreference = 'Stop'
 $dir      = $PSScriptRoot
 $repoRoot = Split-Path $PSScriptRoot -Parent
-$ico      = Join-Path $repoRoot 'src\Nexaflow.Core\Appicon.ico'
+$ico      = Join-Path $repoRoot 'src\Nexaflow.Shell\Appicon.ico'
 
-# Single source of truth: the <Version> in Nexaflow.Core.csproj (e.g. 1.3.0), prefixed with 'v'.
-$coreCsproj = Get-Content (Join-Path $repoRoot 'src\Nexaflow.Core\Nexaflow.Core.csproj') -Raw
-$verMatch   = [regex]::Match($coreCsproj, '<Version>([^<]+)</Version>')
-if (-not $verMatch.Success) { throw 'generate-branding: could not read <Version> from Nexaflow.Core.csproj' }
+# Single source of truth: the <Version> in Nexaflow.Shell.csproj, the app the installer ships (e.g. 1.3.0), prefixed with 'v'.
+$appCsproj = Get-Content (Join-Path $repoRoot 'src\Nexaflow.Shell\Nexaflow.Shell.csproj') -Raw
+$verMatch  = [regex]::Match($appCsproj, '<Version>([^<]+)</Version>')
+if (-not $verMatch.Success) { throw 'generate-branding: could not read <Version> from Nexaflow.Shell.csproj' }
 $version    = 'v' + $verMatch.Groups[1].Value.Trim()
 
 $indigoTop = [System.Drawing.Color]::FromArgb(34,28,68)

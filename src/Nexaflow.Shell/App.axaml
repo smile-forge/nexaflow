@@ -19,14 +19,14 @@
                 <ColorPaletteResources x:Key="Dark"/>
             </FluentTheme.Palettes>
         </FluentTheme>
-        <StyleInclude Source="avares://Nexaflow.Shell/Themes/Styles.axaml"/>
+        <StyleInclude Source="/Themes/Styles.axaml"/>
     </Application.Styles>
 
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://Nexaflow.Visuals.Avalonia.Common/Themes/Generic.axaml"/>
-                <MergeResourceInclude Source="avares://Nexaflow.Shell/Themes/ControlThemes.axaml"/>
+                <MergeResourceInclude Source="/Themes/ControlThemes.axaml"/>
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

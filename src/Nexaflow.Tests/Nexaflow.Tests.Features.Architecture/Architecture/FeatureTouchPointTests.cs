@@ -54,7 +54,10 @@ public class FeatureTouchPointTests
         var shell = ReferencedFeatures(Path.Combine(Root, "src", "Nexaflow.Shell", "Nexaflow.Shell.csproj"));
 
         var missing = FeatureProjectDirs().Where(d => !core.Contains(d) && !shell.Contains(d)).ToList();
-        var both    = core.Intersect(shell, StringComparer.OrdinalIgnoreCase).ToList();
+        // The contracts are not a feature: every app compiles against them, so both name them.
+        var both    = core.Intersect(shell, StringComparer.OrdinalIgnoreCase)
+                          .Where(d => !string.Equals(d, "Nexaflow.Features.Common", StringComparison.OrdinalIgnoreCase))
+                          .ToList();
 
         Assert.AreEqual(0, missing.Count,
             "Feature DLLs ship (and are discovered) only through a ProjectReference from Nexaflow.Core.csproj (WPF views) or " +

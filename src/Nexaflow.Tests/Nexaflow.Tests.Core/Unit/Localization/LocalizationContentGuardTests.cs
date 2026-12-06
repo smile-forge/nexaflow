@@ -412,11 +412,11 @@ public partial class LocalizationContentGuardTests
     {
         var kinds = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         var files = Directory.GetFiles(AppContext.BaseDirectory, "Nexaflow.Features.*.dll")
-                             .Append(Path.Combine(AppContext.BaseDirectory, "Nexaflow.dll"));
+                             .Append(Path.Combine(AppContext.BaseDirectory, "NexaflowWpf.dll"));
         foreach (var file in files)
         {
             var assembly = Assembly.LoadFrom(file);
-            var project  = assembly.GetName().Name == "Nexaflow" ? CoreProject : assembly.GetName().Name!;
+            var project  = assembly.GetName().Name == "NexaflowWpf" ? CoreProject : assembly.GetName().Name!;
             Type?[] types;
             try { types = assembly.GetTypes(); }
             catch (ReflectionTypeLoadException ex) { types = ex.Types; }

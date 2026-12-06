@@ -17,7 +17,9 @@
     <Version>1.9.1</Version>
     <NeutralLanguage>en</NeutralLanguage>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <AssemblyName>Nexaflow</AssemblyName>
+    <!-- NexaflowWpf.exe: the WPF app, run from the build while its surfaces move to the Avalonia shell, which is the
+         Nexaflow.exe the installer ships. -->
+    <AssemblyName>NexaflowWpf</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>

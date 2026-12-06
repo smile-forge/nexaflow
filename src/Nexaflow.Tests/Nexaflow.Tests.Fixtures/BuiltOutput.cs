@@ -30,13 +30,13 @@ public static class BuiltOutput
     public const string JourneyAppVariable = "NEXAFLOW_TEST_JOURNEY_APP";
 
     /// <summary>
-    /// The app a journey drives, as <see cref="JourneyAppVariable"/> names it: <c>Nexaflow.exe</c> under
-    /// <c>src/Nexaflow.Core/bin</c>, or <c>Nexaflow.Shell.exe</c> under <c>src/Nexaflow.Shell/bin</c>.
+    /// The app a journey drives, as <see cref="JourneyAppVariable"/> names it: <c>NexaflowWpf.exe</c> under
+    /// <c>src/Nexaflow.Core/bin</c>, or <c>Nexaflow.exe</c> — the app the installer ships — under <c>src/Nexaflow.Shell/bin</c>.
     /// </summary>
     public static string App => Environment.GetEnvironmentVariable(JourneyAppVariable) switch
     {
-        null or "" or "Core" => Find("Nexaflow.Core", "Nexaflow.exe"),
-        "Shell"              => Find("Nexaflow.Shell", "Nexaflow.Shell.exe"),
+        null or "" or "Core" => Find("Nexaflow.Core", "NexaflowWpf.exe"),
+        "Shell"              => Find("Nexaflow.Shell", "Nexaflow.exe"),
         var other            => throw new InvalidOperationException($"{JourneyAppVariable} is '{other}', which names no app: Core or Shell."),
     };
 

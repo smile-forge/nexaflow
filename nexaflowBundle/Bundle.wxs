@@ -6,7 +6,7 @@
   <Bundle Name="Nexaflow"
           Version="$(var.AppVersion)"
           Manufacturer="Smile-forge"
-          IconSourceFile="..\src\Nexaflow.Core\Appicon.ico"
+          IconSourceFile="..\src\Nexaflow.Shell\Appicon.ico"
           UpgradeCode="{58063FC5-A853-43D8-8A7B-5B4C3C81D569}">
 
     <BootstrapperApplication>
