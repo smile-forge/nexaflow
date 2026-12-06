@@ -50,7 +50,15 @@ internal static class EditScript
             }
 
             var number = i + 1;
-            var args   = Program.Tokenize(line);
+            var args   = Program.Tokenize(line, out var unclosed);
+            if (unclosed > 0)
+            {
+                error = $"line {number}: the quote at column {unclosed + lines[i].Length - lines[i].TrimStart().Length} is never "
+                      + "closed, so the rest of the line would be one value. A quote inside a value is written \\\"; a value that ends "
+                      + "in a backslash, or a pattern awkward to quote, goes in a '<<< find' or '<<< text' block, where nothing is "
+                      + "interpreted.";
+                return false;
+            }
 
             while (i + 1 < lines.Length && lines[i + 1].TrimStart().StartsWith("<<<", StringComparison.Ordinal))
             {

@@ -165,6 +165,24 @@ public static class GraphEdit
     }
 
     /// <summary>
+    /// A git conflict in <paramref name="rel"/> resolved to the side taken — see <see cref="StructuralEdit.ResolveConflict"/>.
+    /// Any file holds conflicts alike, grammar or none, so none is asked for: the lines kept are the file's own, and what
+    /// they make of it is the compile check's to say, as for any edit.
+    /// </summary>
+    public static Result Resolve(string rel, StructuralEdit.ConflictSide take, int? conflict, bool all, ReadText read)
+    {
+        if (read(rel) is not { } original) return Result.Fail($"Could not read {rel}.");
+        if (!IsText(original)) return Result.Fail($"{rel} is not text, so it holds no conflict markers to resolve.");
+
+        var result = StructuralEdit.ResolveConflict(original, take, conflict, all);
+        if (!result.Ok || result.NewText is null || result.Hunk is null)
+            return Result.Fail($"{result.Message} ({rel})");
+
+        return new Result(true, $"{result.Message} in {rel}",
+                          [new FileChange(rel, original, result.NewText, result.Hunk)], result.Notes);
+    }
+
+    /// <summary>
     /// An edit to the element an XPath names (<see cref="StructuralEdit.Options.At"/>) in an XML-family file —
     /// a view, a project, a props file. The file's own id is the address; the path picks the element in it.
     /// </summary>

@@ -282,4 +282,33 @@ public class EditPlanTests
         Assert.IsFalse(outcome.Ok);
         StringAssert.Contains(outcome.Message, "unparseable");
     }
+
+    [TestMethod]
+    [CoversNode("graph-edit-plan")]
+    public void AnEditThatChangesNothing_IsRefused_RatherThanReportedDone()
+    {
+        var outcome = Run(Files(),
+            new EditPlan.Edit("line 1 (substitute)", "code:src/Calculator.cs#T:Calculator/M:Add", StructuralEdit.Op.Substitute,
+                              "a + b", new StructuralEdit.Options(Find: "a + b")));
+
+        Assert.IsFalse(outcome.Ok, "it matched, and wrote back what was there");
+        StringAssert.Contains(outcome.Message, "changes nothing");
+        Assert.AreEqual(0, outcome.Files.Count);
+    }
+
+    [TestMethod]
+    [CoversNode("graph-edit-plan")]
+    public void AConflict_IsResolvedAsAStep_AndALaterStepSeesTheResult()
+    {
+        var files = Files();
+        files["notes.md"] = "# Notes\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> feature\n";
+
+        var outcome = Run(files,
+            new EditPlan.Resolve("resolve", "notes.md", StructuralEdit.ConflictSide.Theirs, null, false),
+            new EditPlan.Edit("substitute", "file:notes.md", StructuralEdit.Op.Substitute, "theirs, kept",
+                              new StructuralEdit.Options(Find: "theirs")));
+
+        Assert.IsTrue(outcome.Ok, outcome.Message);
+        Assert.AreEqual("# Notes\ntheirs, kept\n", After(outcome, "notes.md"));
+    }
 }

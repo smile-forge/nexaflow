@@ -84,6 +84,30 @@ public class EditScriptTests
     [TestMethod]
     public void AnEmptyScript_IsRefused() => StringAssert.Contains(Refusal("# nothing\n\n"), "no commands");
 
+    /// <summary>A quote left open took the rest of the line into one value — a --text after it vanished into the find, and
+    /// the refusal that followed blamed the missing text.</summary>
+    [TestMethod]
+    public void AQuoteNeverClosed_IsRefused_NamingItsColumn()
+    {
+        var refusal = Refusal("rename code:a#T:A --to B\n  substitute file:a.cs --find \"abc --text x\n");
+
+        StringAssert.Contains(refusal, "line 2");
+        StringAssert.Contains(refusal, "column 31");
+        StringAssert.Contains(refusal, "never closed");
+    }
+
+    /// <summary>A regular expression holding brackets, escapes and lookarounds, with a backreference for its text, reads as
+    /// written: nothing in a quoted value but <c>\"</c> is interpreted.</summary>
+    [TestMethod]
+    public void ARegexAndABackreference_ReadAsWritten()
+    {
+        var command = Parse("substitute file:a.cs --regex --all --find \"(?m)(^    \\[[^\\r\\n]*\\]\\r?\\n)(?: {4}){1,2}(?=    \\S)\" --text \"$1\"\n").Single();
+
+        CollectionAssert.AreEqual(
+            new[] { "substitute", "file:a.cs", "--regex", "--all", "--find", @"(?m)(^    \[[^\r\n]*\]\r?\n)(?: {4}){1,2}(?=    \S)", "--text", "$1" },
+            command.Args);
+    }
+
     /// <summary>End to end through the verb: every command is checked before any file is written.</summary>
     [TestMethod]
     public void AScriptThatFailsPartWay_WritesNothing()
@@ -118,6 +142,24 @@ public class EditScriptTests
             using var scope = RequestScope.Begin(new StringWriter(), new StringWriter(), new RequestContext(root));
             Assert.AreNotEqual(0, Program.Execute(["graph", "edit", "script", "--file", script, root]));
             Assert.IsFalse(File.Exists(Path.Combine(root, "a.md")));
+        }
+        finally { try { Directory.Delete(root, recursive: true); } catch { } }
+    }
+
+    /// <summary>End to end through the verb: a resolve names a file, so it needs no graph.</summary>
+    [TestMethod]
+    public void AResolve_KeepsTheSideNamed_WithNoGraphBuilt()
+    {
+        var root = TestTemp.CreateSubdirectory("nexa-script-").FullName;
+        try
+        {
+            new ProductStore(root).Initialize("P");
+            var notes = Path.Combine(root, "notes.md");
+            File.WriteAllText(notes, "# Notes\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> feature\n");
+
+            using var scope = RequestScope.Begin(new StringWriter(), new StringWriter(), new RequestContext(root));
+            Assert.AreEqual(0, Program.Execute(["graph", "edit", "resolve", "file:notes.md", "--take", "both", root]));
+            Assert.AreEqual("# Notes\nours\ntheirs\n", File.ReadAllText(notes));
         }
         finally { try { Directory.Delete(root, recursive: true); } catch { } }
     }

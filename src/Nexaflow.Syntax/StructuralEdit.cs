@@ -728,24 +728,29 @@ public static partial class StructuralEdit
                                                              string? replacement, Options o, string newline,
                                                              string astPath, List<string> notes)
     {
-        if (o.Find is not { Length: > 0 } rawFind) return (null, "Text to find is required for a substitution.");
-        if (replacement is null) return (null, "Replacement text is required (use an empty string to delete).");
+    if (o.Find is not { Length: > 0 } rawFind) return (null, "Text to find is required for a substitution.");
+    if (replacement is null) return (null, "Replacement text is required (use an empty string to delete).");
 
-        var attempt = SubstituteFrom(grammarId, src, a, a.Start, rawFind, replacement, o, newline, notes);
+    var attempt = SubstituteFrom(grammarId, src, a, a.Start, rawFind, replacement, o, newline, notes);
 
-        // The doc comment and attributes above a declaration are part of it — a parameter renamed in the signature is
-        // renamed in its <param> as well — and they were out of reach. Searched only when the declaration itself does not
-        // have the text, so nothing that matched exactly once before can now match twice.
-        if (attempt.Missing && a.TriviaStart < a.Start
-            && SubstituteFrom(grammarId, src, a, a.TriviaStart, rawFind, replacement, o, newline, notes) is { Missing: false } wider)
-        {
-            notes.Add("found in the doc comment or attributes above the declaration");
-            return (wider.Text, wider.Error);
-        }
+    // The doc comment and attributes above a declaration are part of it — a parameter renamed in the signature is
+    // renamed in its <param> as well — and they were out of reach. Searched only when the declaration itself does not
+    // have the text, so nothing that matched exactly once before can now match twice.
+    if (attempt.Missing && a.TriviaStart < a.Start
+        && SubstituteFrom(grammarId, src, a, a.TriviaStart, rawFind, replacement, o, newline, notes) is { Missing: false } wider)
+    {
+        notes.Add("found in the doc comment or attributes above the declaration");
+        attempt = wider;
+    }
 
-        return attempt.Missing
-            ? (null, NotFound(grammarId, src, a, o.FindIsRegex ? rawFind : rawFind.Replace("\r\n", "\n"), astPath))
-            : (attempt.Text, attempt.Error);
+    if (attempt.Missing)
+        return (null, o.FindIsRegex
+            ? RegexMatchesNothing(rawFind, astPath)
+            : NotFound(grammarId, src, a, rawFind.Replace("\r\n", "\n"), astPath));
+    if (attempt.Error is { } error) return (null, error);
+
+    notes.AddRange(Reindented(src, attempt.Text!));
+    return (attempt.Text, null);
     }
 
     /// <summary>The substitution over the declaration from <paramref name="from"/> to its end — its start, or the start of
@@ -786,8 +791,9 @@ public static partial class StructuralEdit
             if (matches.Count > 1) notes.Add($"replaced {matches.Count} occurrences");
 
             foreach (Match m in matches)
-                edits.Add((m.Index, m.Index + m.Length,
-                           AsItStands(m.Index, m.Index + m.Length) ? m.Result(verbatim) : Expanded(body, m, replacement)));
+                edits.Add(AsItStands(m.Index, m.Index + m.Length)
+                    ? (m.Index, m.Index + m.Length, m.Result(verbatim))
+                    : WholeLineWhenEmptied(body, m.Index, m.Index + m.Length, Expanded(body, m, replacement), Floor(edits)));
             if (matches.Any(m => AsItStands(m.Index, m.Index + m.Length))) notes.Add(WrittenAsItStands);
             return (src[..from] + view.Splice(edits, newline) + src[a.End..], null, false);
         }
@@ -802,8 +808,9 @@ public static partial class StructuralEdit
         {
             if (exact.Count > 1) notes.Add($"replaced {exact.Count} occurrences");
             foreach (var at in exact)
-                edits.Add((at, at + find.Length,
-                           AsItStands(at, at + find.Length) ? verbatim : Placed(body, at, at + find.Length, find, replacement)));
+                edits.Add(AsItStands(at, at + find.Length)
+                    ? (at, at + find.Length, verbatim)
+                    : WholeLineWhenEmptied(body, at, at + find.Length, Placed(body, at, at + find.Length, find, replacement), Floor(edits)));
             if (exact.Any(at => AsItStands(at, at + find.Length))) notes.Add(WrittenAsItStands);
             return (src[..from] + view.Splice(edits, newline) + src[a.End..], null, false);
         }
@@ -826,20 +833,84 @@ public static partial class StructuralEdit
             : $"replaced {loose.Count} occurrences, matched ignoring indentation");
 
         foreach (var (start, end) in loose)
-            edits.Add((start, end, Placed(body, start, end, find, replacement)));
+            edits.Add(WholeLineWhenEmptied(body, start, end, Placed(body, start, end, find, replacement), Floor(edits)));
         return (src[..from] + view.Splice(edits, newline) + src[a.End..], null, false);
     }
+
+    /// <summary>
+    /// An edit that empties the line it begins on, taken from the start of that line, so the line goes whole.
+    /// <para>
+    /// A find begins where its text does, after the line's indentation. When it runs to the end of the line and what replaces
+    /// it puts nothing there, that indentation was left behind with nothing to indent: in front of the next line when the find
+    /// took the line break, which then sat a level deeper for each line removed above it (an attribute deleted from over a
+    /// method left the method at 8 spaces, two stacked at 12), or as trailing whitespace when it did not. Only whitespace
+    /// stands before the find, so taking it too removes nothing the caller can see.
+    /// </para>
+    /// </summary>
+    /// <param name="floor">Where the edit before this one ended: two edits on one line never overlap.</param>
+    private static (int Start, int End, string Text) WholeLineWhenEmptied(string body, int start, int end, string text, int floor)
+    {
+        var lineStart = Math.Max(LineStart(body, start), floor);
+        if (end <= start || lineStart >= start || !body.AsSpan(lineStart, start - lineStart).IsWhiteSpace()) return (start, end, text);
+
+        var runsToLineEnd = end >= body.Length || body[end] == '\n' || body[end - 1] == '\n';
+        var leavesNothing = text.Length == 0 || text[0] == '\n';
+        return runsToLineEnd && leavesNothing ? (lineStart, end, text) : (start, end, text);
+    }
+
+    /// <summary>Where the last edit planned so far ends, or the start of the text when there is none.</summary>
+    private static int Floor(List<(int Start, int End, string Text)> edits) => edits.Count > 0 ? edits[^1].End : 0;
+
+    /// <summary>
+    /// A note for every line an edit left with its text as it was and its indentation changed — what a placement gone wrong
+    /// leaves, and what nothing else catches, because it compiles. A re-indent can be meant, as when lines are wrapped in a
+    /// new block, so this says what moved rather than refusing it.
+    /// </summary>
+    private static IEnumerable<string> Reindented(string before, string after)
+    {
+        var hunk     = HunkOf(before, after);
+        var unmoved  = hunk.Removed.Where(l => l.Trim().Length > 0).GroupBy(l => l, StringComparer.Ordinal)
+                           .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+        var indentOf = hunk.Removed.Where(l => l.Trim().Length > 0).GroupBy(l => l.Trim(), StringComparer.Ordinal)
+                           .ToDictionary(g => g.Key, g => SourceText.IndentOf(g.First()).Length, StringComparer.Ordinal);
+
+        var moved = new List<string>();
+        for (var i = 0; i < hunk.Added.Count; i++)
+        {
+            var line = hunk.Added[i];
+            if (line.Trim().Length == 0) continue;
+            if (unmoved.TryGetValue(line, out var left) && left > 0) { unmoved[line] = left - 1; continue; }
+            if (indentOf.TryGetValue(line.Trim(), out var was))
+                moved.Add($"line {hunk.Line + i} {Quote(line.Trim())} from {was} to {SourceText.IndentOf(line).Length}");
+        }
+
+        if (moved.Count > 0)
+            yield return $"{moved.Count} line(s) kept their text and changed their indentation - check it is meant: "
+                       + string.Join("; ", moved.Take(3)) + (moved.Count > 3 ? "; ..." : "");
+    }
+
+    /// <summary>Why a regular expression found nothing. Not the literal find's message: a regular expression is matched as
+    /// written, so the indentation that message says is set aside is not.</summary>
+    private static string RegexMatchesNothing(string pattern, string astPath) =>
+        $"the regular expression {Quote(pattern)} matches nothing in {(astPath.Length == 0 ? "this file" : "this declaration")}, "
+      + "so nothing was changed. It is matched as written - indentation is not set aside as it is for a literal find - against "
+      + "the text with every line break read as \\n.";
 
     /// <summary>
     /// A literal replacement for the text between <paramref name="start"/> and <paramref name="end"/>, indented
     /// to line up with the lines it replaces.
     /// <para>
-    /// The indentation a replacement gets is the file's for the search's own margin — the depth that the
-    /// shallowest line of the search sits at in the file. That used to be simply the depth of the line the
-    /// match began on, which is the same thing for a block of code starting at its own statement, and wrong for
-    /// a fragment that begins part-way along a line: there the first line's depth says nothing about the lines
-    /// after it. A XAML attribute aligned under the first one (32 spaces, on a 24-space element) came back at
-    /// 24, and so did every continuation aligned under an <c>=</c>.
+    /// The indentation a replacement gets is the file's for the search's own margin, read off the first line of the search
+    /// that can say: its first line with content, unless that line begins part-way along its line in the file, where its own
+    /// indentation is hidden. A git conflict marker sits at column 0 whatever the code around it, so it says nothing and is
+    /// passed over: a find over a whole conflict hunk takes its margin from the code inside it.
+    /// </para>
+    /// <para>
+    /// A line of the replacement at the replacement's own margin that is a line of the search, apart from whitespace, is that
+    /// line kept, and keeps the indentation the file gives it — so the lines kept out of a conflict hunk, or a closing brace
+    /// carried over from the search, land where they were whichever depth the rest of the search sat at. The lines after a kept
+    /// one are placed from its depth until the next, so a new line written beside a kept one lands beside it. The two are
+    /// matched in order, the way a diff matches lines.
     /// </para>
     /// <para>
     /// Part-way along a line, the first line's own indentation is hidden, so it takes no part in deciding the
@@ -864,27 +935,100 @@ public static partial class StructuralEdit
             at = next + 1;
         }
 
-        var considered = Enumerable.Range(0, Math.Min(fileLines.Count, searched.Count))
+        // The lines the file shows whole, with content in both: every one but a first that begins part-way along its line.
+        var shown = Enumerable.Range(0, Math.Min(fileLines.Count, searched.Count))
             .Where(k => (indentFirst || k > 0) && fileLines[k].Trim().Length > 0 && searched[k].Trim().Length > 0)
             .ToList();
+        var considered = shown.Where(k => !IsConflictMarker(fileLines[k])).ToList();
         if (considered.Count == 0) return Indented(body, start, replacement, "\n");
 
         var searchMargin = SourceText.CommonIndent([.. considered.Select(k => searched[k])]).Length;
 
-        // The file's indentation at the search's margin, taken from whichever line puts that margin shallowest.
+        // The file's indentation at the search's margin, read off the first line that has it.
         string? margin = null;
         foreach (var k in considered)
         {
             var fileIndent = SourceText.IndentOf(fileLines[k]);
             var deeper     = SourceText.IndentOf(searched[k]).Length - searchMargin;
             if (deeper > fileIndent.Length) continue;
-            var here = fileIndent[..(fileIndent.Length - deeper)];
-            if (margin is null || here.Length < margin.Length) margin = here;
+            margin = fileIndent[..(fileIndent.Length - deeper)];
+            break;
         }
         if (margin is null) return Indented(body, start, replacement, "\n");
 
         var copied = !indentFirst && searchMargin > 0;
-        return Block(replacement, margin, "\n", indentFirst, commonFromSecond: copied);
+        var block  = SourceText.BlockOf(replacement);
+
+        // A single line written with its indentation is placed as written (see Block).
+        if (block is [var only] && only.Length > 0 && only[0] is ' ' or '\t')
+            return Block(replacement, margin, "\n", indentFirst, commonFromSecond: copied);
+
+        var common = SourceText.CommonIndent(copied ? [.. block.Skip(1)] : block);
+        string Own(string line) =>
+            line.StartsWith(common, StringComparison.Ordinal) ? line[common.Length..] : line.TrimStart();
+
+        var kept = KeptLines(block, Own, indentFirst ? 0 : 1, shown, searched, fileLines);
+
+        var lines  = new List<string>(block.Count);
+        var anchor = margin;
+        for (var i = 0; i < block.Count; i++)
+        {
+            var line = block[i];
+            if (line.Trim().Length == 0) { lines.Add(""); continue; }
+
+            // The first line lands after the indentation already in front of the match.
+            if (i == 0 && !indentFirst) { lines.Add(copied ? line : Own(line)); continue; }
+
+            var own = Own(line);
+            if (kept.TryGetValue(i, out var keptIndent)) anchor = keptIndent;
+            lines.Add(anchor + own);
+        }
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>
+    /// The replacement's lines that are lines of the search kept, each with the file's indentation for the line it keeps.
+    /// <para>
+    /// Only a line at the replacement's own margin is a candidate: one the caller indented within the replacement says where it
+    /// goes relative to the lines around it, and that is kept. Matched as a diff matches lines — the longest run the two have
+    /// in common, in order, ties going to the earlier line, since a replacement most often keeps the lines it found and adds
+    /// after them — so a line written twice is kept once, where it sits in the search.
+    /// </para>
+    /// </summary>
+    /// <param name="first">The first replacement line that can be placed: 1 when the replacement begins part-way along a line.</param>
+    /// <param name="shown">The search lines whose file line is shown whole.</param>
+    private static Dictionary<int, string> KeptLines(IReadOnlyList<string> block, Func<string, string> own, int first,
+                                                     List<int> shown, IReadOnlyList<string> searched, List<string> fileLines)
+    {
+        var candidates = Enumerable.Range(first, Math.Max(0, block.Count - first))
+            .Where(i => own(block[i]) is { Length: > 0 } o && o[0] is not (' ' or '\t'))
+            .ToList();
+
+        var kept = new Dictionary<int, string>();
+        if (candidates.Count == 0 || shown.Count == 0) return kept;
+
+        var texts = candidates.Select(i => block[i].Trim()).ToArray();
+        var finds = shown.Select(k => searched[k].Trim()).ToArray();
+
+        // The longest common run of what follows each pair, so the walk forward can take the first match that keeps it longest.
+        var common = new int[texts.Length + 1, finds.Length + 1];
+        for (var i = texts.Length - 1; i >= 0; i--)
+            for (var j = finds.Length - 1; j >= 0; j--)
+                common[i, j] = texts[i] == finds[j]
+                    ? common[i + 1, j + 1] + 1
+                    : Math.Max(common[i + 1, j], common[i, j + 1]);
+
+        for (int i = 0, j = 0; i < texts.Length && j < finds.Length;)
+        {
+            if (texts[i] == finds[j] && common[i, j] == common[i + 1, j + 1] + 1)
+            {
+                kept[candidates[i]] = SourceText.IndentOf(fileLines[shown[j]]);
+                i++; j++;
+            }
+            else if (common[i + 1, j] >= common[i, j + 1]) i++;
+            else j++;
+        }
+        return kept;
     }
 
     /// <summary>

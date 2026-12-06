@@ -764,6 +764,8 @@ internal static class Program
                       namespace too, and a C# file left empty is removed)
                       | substitute --find S (a find/replace that CANNOT leave the declaration — literal unless --regex,
                       refuses unless it matches exactly once unless --all; the safe form of `sed -i` on one member)
+                      | resolve file:<path> --take ours|theirs|both [--hunk N | --all] (a git conflict, kept as the
+                      file's own lines; refused when the file holds several and none is named)
             script:   a command per line, written as it would follow `graph edit`, with its text in a block beneath:
                       `<<< find` or `<<< text`, closed by `>>>` (or `<<< text END` … `END`). Each command sees what the
                       ones before it did, and nothing is written unless every one of them plans cleanly.
@@ -780,7 +782,9 @@ internal static class Program
                   refused. `signature` keeps the body byte-for-byte and `body` keeps the signature; both are
                   checked afterwards, not assumed. `signature` keeps the attributes too, unless the
                   replacement opens with one of its own. Line endings, indentation and BOMs are the tool's problem:
-                  write the replacement flush-left with \n and it lands indented, with the file's own endings.
+                  write the replacement flush-left with \n and it lands indented, with the file's own endings;
+                  a line of it that is a line of the find keeps that line's indentation, and a find that empties
+                  its line takes the line whole. An edit that changes nothing is refused, like one that matches nothing.
                   Inside a string literal that spans lines nothing is placed: the find must match its
                   whitespace exactly, and the text lands exactly as written.
                   --dry-run prints the hunk and writes nothing. --expect S refuses unless the block still
@@ -1631,6 +1635,46 @@ internal static class Program
                 return true;
             }
 
+            // A conflict belongs to the file, and what it keeps is the file's own lines, so it takes a file: id and no text.
+            case "resolve":
+            {
+                if (!a[1].StartsWith("file:", StringComparison.Ordinal))
+                {
+                    error = "resolve takes a file: id - a conflict belongs to the file, not to a declaration in it";
+                    return false;
+                }
+                if (text is not null || find is not null)
+                {
+                    error = "resolve keeps the file's own lines - drop --text / --find, and edit the result if a side needs changing";
+                    return false;
+                }
+                StructuralEdit.ConflictSide? take = a.Value("--take") switch
+                {
+                    "ours"   => StructuralEdit.ConflictSide.Ours,
+                    "theirs" => StructuralEdit.ConflictSide.Theirs,
+                    "both"   => StructuralEdit.ConflictSide.Both,
+                    _        => null,
+                };
+                if (take is null)
+                {
+                    error = "resolve needs the side to keep: --take ours | theirs | both (both is ours, then theirs)";
+                    return false;
+                }
+                int? conflict = null;
+                if (a.Value("--hunk") is { } hunk)
+                {
+                    if (!int.TryParse(hunk, out var n) || n < 1)
+                    {
+                        error = $"--hunk is the conflict's number in the file, counted from 1 - not '{hunk}'";
+                        return false;
+                    }
+                    conflict = n;
+                }
+
+                step = new EditPlan.Resolve(label, a[1]["file:".Length..].Replace('\\', '/'), take.Value, conflict, a.Has("--all"));
+                return true;
+            }
+
             case "move":
             {
                 if (a.Value("--to") is not { } to
@@ -1688,7 +1732,7 @@ internal static class Program
         if (op is null)
         {
             error = $"unknown edit op '{a[0]}' — expected replace | delete | signature | body | rename | insert-before | "
-                  + "insert-after | append | doc | substitute | import | set-attribute | remove-attribute | move | create "
+                  + "insert-after | append | doc | substitute | import | set-attribute | remove-attribute | move | create | resolve "
                   + "(delete file:<path> deletes the file itself)";
             return false;
         }
@@ -1736,10 +1780,10 @@ internal static class Program
     /// </summary>
     private static int RunEditPlan(IReadOnlyList<EditPlan.Step> steps, string root, EditRun run)
     {
-        // Neither a create nor a delete looks a node up — each names a path — so a plan of nothing but those needs no
+        // No create, delete or resolve looks a node up — each names a path — so a plan of nothing but those needs no
         // graph at all, which is what lets one be made before any graph has been built. A delete still has something
         // to tell the graph afterwards, so it takes one when there is one and goes ahead without when there is not.
-        var byPath = steps.All(s => s is EditPlan.Create or EditPlan.Remove);
+        var byPath = steps.All(s => s is EditPlan.Create or EditPlan.Remove or EditPlan.Resolve);
 
         var workspace = Workspace(root, run.Main);
         var reading   = workspace.Read(cancellation: RequestScope.Cancellation);
@@ -1949,6 +1993,7 @@ internal static class Program
     {
         EditPlan.Edit e => FileOfNodeId(e.NodeId) is { } file ? [file] : [],
         EditPlan.Move m => new[] { FileOfNodeId(m.NodeId), FileOfNodeId(m.Destination) }.OfType<string>(),
+        EditPlan.Resolve v => [v.RelativePath],
         RenameEverywhere r => FileOfNodeId(r.NodeId) is { } renamed ? [renamed] : [],
         _               => [],
     };
@@ -3391,12 +3436,12 @@ internal static class Program
             "keep [<label>] --stdin", TakesRoot: false, MinPositionals: 0, Access: Reads);
         public static readonly VerbSpec GraphEdit = new("graph edit", 2,
             ["--text", "--text-escaped", "--file", "--to", "--expect", "--find", "--find-escaped", "--find-file",
-             "--at", "--name"],
+             "--at", "--name", "--take", "--hunk"],
             ["--stdin", "--find-stdin", "--with-trivia", "--regex", "--all", "--dry-run", "--main", "--no-refresh",
              "--show", "--quiet", "--no-check", "--must-compile", "--references"],
             "graph edit <op> <node-id> [<root>] [--text T | --text-escaped T | --file F | --stdin] "
           + "[--to NAME] [--find S | --find-escaped S | --find-file F | --find-stdin] [--regex] [--all] "
-          + "[--at XPATH] [--name ATTR] [--expect S] [--with-trivia] "
+          + "[--at XPATH] [--name ATTR] [--take ours|theirs|both] [--hunk N] [--expect S] [--with-trivia] "
           + "[--dry-run] [--main] [--show] [--quiet] [--no-check] [--must-compile] [--references]");
 
         public static readonly VerbSpec GraphEditScript = new("graph edit script", 0, ["--file"],
@@ -4200,7 +4245,15 @@ internal static class Program
         {
             var line = lines[i].Trim();
             if (line.Length == 0 || line.StartsWith('#')) continue;   // blank lines + # comments
-            var tokens = Tokenize(line).ToArray();
+            var tokens = Tokenize(line, out var unclosed).ToArray();
+            if (unclosed > 0)
+            {
+                Console.Error.WriteLine($"error: line {i + 1}: the quote at column {unclosed} is never closed, so the rest of the line "
+                                      + "would be one value. A quote inside a value is written \\\".");
+                Console.Error.WriteLine($"  >> {line}");
+                Console.Error.WriteLine($"Aborted — {applied.Count} earlier instruction(s) parsed but NOTHING was written (batch is all-or-nothing).");
+                return Error;
+            }
             // A remap names no node - it rewrites wherever the path is - so what it touches is asked of the tree
             // before the line runs, or a branch rewrites the tree every other worktree reads.
             if (tokens is ["remap", var moved, ..]) touchedLinks.AddRange(SnaplinkRemapper.Touching(state, moved));
@@ -4291,20 +4344,21 @@ internal static class Program
     }
 
     /// <summary>
-    /// Shell-lite tokenizer: splits on whitespace, with double-quotes grouping a value that contains spaces
-    /// (e.g. <c>--desc "two words"</c>). No escape handling — tree text rarely needs it.
+    /// A script line split into its arguments: on whitespace, with a quoted value kept whole and <c>\"</c> a quote inside one.
     /// <para>
-    /// An explicitly quoted <c>""</c> yields an <b>empty</b> token rather than none, so a batch line can
-    /// clear a field the way the standalone verb documents (<c>set-node &lt;id&gt; --note ""</c>). Without
-    /// that the quotes collapsed to nothing and the option looked like it was missing its value.
+    /// <paramref name="unclosedQuote"/> is the column, counted from 1, of a quote that never closes — or 0. Such a quote takes
+    /// the rest of the line into one value, flags and all, which is never what was meant: a <c>--text</c> after it vanished
+    /// into the find, and the refusal that followed was about the missing text rather than the quote. So a caller refuses the
+    /// line, naming the column.
     /// </para>
     /// </summary>
-    internal static List<string> Tokenize(string line)
+    internal static List<string> Tokenize(string line, out int unclosedQuote)
     {
         var tokens = new List<string>();
         var sb = new System.Text.StringBuilder();
         var inQuote = false;
         var quoted = false;   // this token carried quotes — emit it even if it ends up empty
+        var openedAt = 0;
         for (var i = 0; i < line.Length; i++)
         {
             var ch = line[i];
@@ -4312,7 +4366,13 @@ internal static class Program
             // `\"` is a quote that belongs to the value rather than ending it. The only escape: a Windows path's backslashes are
             // left as they are, since none of them comes before a quote.
             if (ch == '\\' && i + 1 < line.Length && line[i + 1] == '"') { sb.Append('"'); i++; continue; }
-            if (ch == '"') { inQuote = !inQuote; quoted = true; continue; }
+            if (ch == '"')
+            {
+                inQuote = !inQuote;
+                quoted  = true;
+                if (inQuote) openedAt = i + 1;
+                continue;
+            }
             if (char.IsWhiteSpace(ch) && !inQuote)
             {
                 if (sb.Length > 0 || quoted) { tokens.Add(sb.ToString()); sb.Clear(); quoted = false; }
@@ -4320,6 +4380,7 @@ internal static class Program
             else sb.Append(ch);
         }
         if (sb.Length > 0 || quoted) tokens.Add(sb.ToString());
+        unclosedQuote = inQuote ? openedAt : 0;
         return tokens;
     }
 

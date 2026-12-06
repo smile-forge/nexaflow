@@ -149,7 +149,7 @@ public class VerbArgsTests
     public void Tokenize_GroupsAQuotedValue_AndSplitsOnWhitespace()
         => CollectionAssert.AreEqual(
             new[] { "set-node", "my-id", "--desc", "two words here" },
-            Program.Tokenize("""set-node my-id --desc "two words here" """).ToArray());
+            Program.Tokenize("""set-node my-id --desc "two words here" """, out _).ToArray());
 
     [TestMethod]
     public void Tokenize_KeepsAnExplicitlyEmptyQuotedValue()
@@ -158,18 +158,28 @@ public class VerbArgsTests
         // so the option looked like it was missing its value and the whole batch aborted.
         CollectionAssert.AreEqual(
             new[] { "set-node", "my-id", "--note", "" },
-            Program.Tokenize("""set-node my-id --note "" """).ToArray());
+            Program.Tokenize("""set-node my-id --note "" """, out _).ToArray());
     }
 
     [TestMethod]
     public void Tokenize_CollapsesRunsOfWhitespace_WithoutEmittingEmptyTokens()
         => CollectionAssert.AreEqual(
             new[] { "move", "a", "b" },
-            Program.Tokenize("  move   a \t b  ").ToArray());
+            Program.Tokenize("  move   a \t b  ", out _).ToArray());
 
     [TestMethod]
     public void Tokenize_AQuoteInsideAQuotedValue_IsWrittenWithABackslash_AndAPathKeepsItsOwn()
         => CollectionAssert.AreEqual(
             new[] { "set-attribute", "--text", "It's a \"copy\" button", "--file", @"C:\dir\x.cs" },
-            Program.Tokenize("""set-attribute --text "It's a \"copy\" button" --file C:\dir\x.cs""").ToArray());
+            Program.Tokenize("""set-attribute --text "It's a \"copy\" button" --file C:\dir\x.cs""", out _).ToArray());
+
+    [TestMethod]
+    public void Tokenize_ReportsTheColumnOfAQuoteNeverClosed()
+    {
+        Program.Tokenize("a \"b\" c", out var closed);
+        Program.Tokenize("a \"b c", out var open);
+
+        Assert.AreEqual(0, closed);
+        Assert.AreEqual(3, open);
+    }
 }
