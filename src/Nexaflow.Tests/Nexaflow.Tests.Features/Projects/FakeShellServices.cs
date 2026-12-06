@@ -49,6 +49,8 @@ internal sealed class FakeShellServices : IShellServices
 
     public IShellClipboard Clipboard => throw new NotSupportedException();
     public Page? FindTab(string pageKind, Dictionary<string, string>? pageParams = null) => throw new NotSupportedException();
+
+    public bool CanOpenTab(string pageKind) => throw new NotSupportedException();
     public void ShowNotification(string message) => throw new NotSupportedException();
     public void ShowNotification(string message, Page tab) => throw new NotSupportedException();
     public void InsertChatInput(string text) => throw new NotSupportedException();

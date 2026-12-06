@@ -92,7 +92,8 @@ public class PdfCorpusDrawingTests
 
         const int index = 0;
         var drawn = await PdfSessions.DrawnAsync(session, index, budget.Token);
-        if (await PdfPagePainter.PaintedAsync(session, pages, index, ReviewWidth, budget.Token) is not { } ours) return null;
+        if (await PdfPagePainter.PaintedAsync(session, pages, index, ReviewWidth, budget.Token) is not { } painted) return null;
+        var ours = AvaloniaPlatform.ToWpf(painted);
 
         var theirs = Windows(file, index, ReviewWidth);
 

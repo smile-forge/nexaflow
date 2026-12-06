@@ -15,8 +15,13 @@ public static class ViewersConfigIsolation
     {
         TestConfigRoot.Redirect();
         Localization.EnglishStrings.Use();
+        AvaloniaPlatform.Start();
     }
 
     [AssemblyCleanup]
-    public static void Cleanup() => TestConfigRoot.Restore();
+    public static void Cleanup()
+    {
+
+        TestConfigRoot.Restore();
+    }
 }

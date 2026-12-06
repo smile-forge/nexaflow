@@ -9,7 +9,7 @@ using Nexaflow.Features.AIChat;
 using Nexaflow.Features.Console;
 using Nexaflow.Features.Images;
 using Nexaflow.Features.Logs;
-using Nexaflow.Features.Markdown;
+
 using Nexaflow.Features.Projects;
 using Nexaflow.Features.Scratchpad;
 using Nexaflow.Features.Json;

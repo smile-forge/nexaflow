@@ -26,7 +26,10 @@ internal static class PdfPageContent
         var size = pages.Size(index);
         var width = System.Math.Max(1, (int)System.Math.Round(Longest * size.Width / System.Math.Max(size.Width, size.Height)));
         var extent = await PdfPagePainter.PaintedAsync(session, pages, index, width, ct).ConfigureAwait(false) is { } picture
-            ? await Task.Run(() => PdfInk.Of(picture).Extent(), ct).ConfigureAwait(false)
+            ? await Task.Run(() =>
+            {
+                using (picture) return PdfInk.Of(picture).Extent();
+            }, ct).ConfigureAwait(false)
             : null;
         if (extent is not { } part) return null;
 
