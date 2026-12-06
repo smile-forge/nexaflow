@@ -3,13 +3,12 @@ using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Common.Search;
-using Nexaflow.Features.Common.Viewlets;
-using Nexaflow.Features.WindowsFileSystem.Controls;
 using Nexaflow.Features.WindowsFileSystem.FileActions;
 using Nexaflow.Features.WindowsFileSystem.Model;
 using Nexaflow.Features.WindowsFileSystem.Operations;
 using Nexaflow.Features.WindowsFileSystem.RibbonHandlers;
 using Nexaflow.Features.WindowsFileSystem.Services;
+using Nexaflow.Icons;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
 using Nexaflow.Localization;
@@ -21,16 +20,16 @@ using System.ComponentModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Data;
 
 namespace Nexaflow.Features.WindowsFileSystem.ViewModels;
 
 /// <summary>
-/// The WPF file view's view-model over one <see cref="FileSystemModel"/>: what only this view needs — the footer's words,
-/// the action strip and its timing, the create picker and the define-new wizard, the operations panel — while where the tab
-/// is, what it lists and what the assistant is given are the model's.
+/// The file view's view-model over one <see cref="FileSystemModel"/>: what only the view needs — the footer's words, the
+/// list's filter, the action strip and its timing, the menus, what a drag carries out and what a drop asks, the folder's
+/// viewlets, the create picker and the define-new wizard, the operations panel — while where the tab is, what it lists
+/// and what the assistant is given are the model's.
 /// </summary>
-public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISearchable, IPasteTarget
+public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISearchable, IPasteTarget, ISelectionProvider
 {
     /// <summary>The tab, named in no UI toolkit.</summary>
     public FileSystemModel Model { get; }
@@ -63,21 +62,31 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
     {
         _shell = shell;
         Model  = new FileSystemModel(shell, configs, vfs, registry, operations, companions);
-        // The action strip is rebuilt once the selection settles.
-        _actionDebounceTimer = shell.CreateUiDelay(TimeSpan.FromMilliseconds(150), OnActionDebounceTimer);
+        // The action strip answers a selection at once, and a run of changes once it settles.
+        _selectionSettle = shell.CreateUiDelay(TimeSpan.FromMilliseconds(150), OnSelectionSettled);
         FileOperations = new FileOperationsPanelViewModel(Operations, shell);
+        DropTarget     = new FileSystemDropTarget(Model);
+        Viewlets       = new FolderViewletsViewModel(registry, vfs, Model.Assistance.SetActiveViewletSurfaces, CancelEntryLoad);
 
         Model.Location.PropertyChanged += OnLocationChanged;
         Model.Listing.PropertyChanged  += OnListingChanged;
         Model.Creation.PropertyChanged += OnCreationChanged;
         Model.Listing.Counted          += () => UpdateEntryCountLabel(Model.Listing.FolderCount, Model.Listing.FileCount, 0);
+        Model.Listing.FolderBusyCleared += OnFolderBusyCleared;
         Model.Navigation.Arrived       += () => OnSelectionChanged([]);
+
+        // Subscribed before the constructor that opens the first folder runs, so the folder a tab opens at shows its
+        // viewlets too — that first navigation is announced before any view exists.
+        Model.Navigation.NavigationChanged += _ => Viewlets.ShowFor(CurrentPath, IsThisPcMode);
     }
 
     /// <summary>The model's changes, under the names this view binds.</summary>
     private void OnLocationChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(FolderLocation.CurrentPath)) OnPropertyChanged(nameof(CurrentPath));
+        // Whether the tab shows This PC changes only together with the folder it has open.
+        if (e.PropertyName != nameof(FolderLocation.CurrentPath)) return;
+        OnPropertyChanged(nameof(CurrentPath));
+        OnPropertyChanged(nameof(IsThisPcMode));
     }
 
     private void OnListingChanged(object? sender, PropertyChangedEventArgs e)
@@ -91,9 +100,12 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
                 break;
             case nameof(FolderListing.ActiveFilter):
                 OnPropertyChanged(nameof(ActiveFilter));
-                ApplyEntryFilter();
+                OnPropertyChanged(nameof(RowFilter));
+                OnPropertyChanged(nameof(ShowsFoldersOnly));
+                OnPropertyChanged(nameof(ShowsFilesOnly));
                 break;
             case nameof(FolderListing.IsLoadingEntries):
+            case nameof(FolderListing.HoldsPreviousFolder):
             case nameof(FolderListing.ShowsCloudStatus):
             case nameof(FolderListing.ShowsPosixColumns):
             case nameof(FolderListing.IsFolderBusy):
@@ -152,6 +164,9 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
     /// <summary>The panel above the tree that shows those operations while they run.</summary>
     public FileOperationsPanelViewModel FileOperations { get; }
 
+    /// <summary>The folder's viewlets, above the list or in its place.</summary>
+    public FolderViewletsViewModel Viewlets { get; }
+
     /// <summary>Surfaces a file-operation error (e.g. a failed drag-drop move) as a toast.</summary>
     internal void ReportError(string message) => Model.ReportError(message);
 
@@ -174,9 +189,40 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
     /// action strip is worked out again.</summary>
     public void Refresh() => Model.Navigation.Refresh();
 
-    /// <summary>Cancels any in-flight directory enumeration so no folder handle is held open — called by the
-    /// host before a viewlet mutates/deletes the current folder (see the folder-quiesce fan-out).</summary>
+    /// <summary>Cancels any in-flight directory enumeration so no folder handle is held open — called before a viewlet
+    /// mutates or deletes the current folder (see the folder-quiesce fan-out).</summary>
     public void CancelEntryLoad() => Model.Listing.CancelRead();
+
+    /// <summary>
+    /// A change to the open folder finished. The folder is looked at again: gone, the tab moves to what is left of it;
+    /// still there, it is read again and its viewlets rebuilt, since the change may have changed which apply. Handles an
+    /// event nothing awaits, so it is <c>async void</c> and the navigation it awaits handles its own failures.
+    /// </summary>
+    private async void OnFolderBusyCleared()
+    {
+        if (await Model.Navigation.ReEvaluateAfterMutationAsync())
+            Viewlets.ShowFor(CurrentPath, IsThisPcMode);
+    }
+
+    /// <summary>The trail of tree nodes from a root down to <paramref name="node"/> through expanded folders, for the
+    /// view to bring a node it has not made a row for yet into view; empty when the node is not in the tree.</summary>
+    public IReadOnlyList<object> TrailTo(FileSystemTreeNode node)
+    {
+        var trail = new List<object>();
+        return Find(TreeRoots) ? trail : [];
+
+        bool Find(IEnumerable<FileSystemTreeNode> level)
+        {
+            foreach (var candidate in level)
+            {
+                trail.Add(candidate);
+                if (ReferenceEquals(candidate, node)) return true;
+                if (candidate.IsExpanded && Find(candidate.Children)) return true;
+                trail.RemoveAt(trail.Count - 1);
+            }
+            return false;
+        }
+    }
 
     [RelayCommand]
     private Task OpenEntry(FileSystemEntry entry) => Model.Navigation.OpenAsync(entry);
@@ -189,6 +235,8 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
     // ── What the list shows ───────────────────────────────────────────────────
 
     public bool    IsLoadingEntries  => Model.Listing.IsLoadingEntries;
+    /// <summary>The rows shown are the folder just left, standing until the new one's replace them; nothing is done to them.</summary>
+    public bool    HoldsPreviousFolder => Model.Listing.HoldsPreviousFolder;
     public bool    ShowsCloudStatus  => Model.Listing.ShowsCloudStatus;
     public bool    ShowsPosixColumns => Model.Listing.ShowsPosixColumns;
     public string? ListingFailure    => Model.Listing.ListingFailure;
@@ -215,13 +263,14 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
         set => Model.Listing.ActiveFilter = value;
     }
 
-    private void ApplyEntryFilter()
-    {
-        var view = CollectionViewSource.GetDefaultView(Entries);
-        if (view is null) return;
-        var shows = FolderListing.FilterFor(ActiveFilter);
-        view.Filter = shows is null ? null : o => o is FileSystemEntry entry && shows(entry);
-    }
+    /// <summary>Which rows the list shows under the active filter; null shows them all.</summary>
+    public Predicate<FileSystemEntry>? RowFilter => FolderListing.FilterFor(ActiveFilter);
+
+    /// <summary>True while the footer's folder count filters the list to folders, which it shows in the accent colour.</summary>
+    public bool ShowsFoldersOnly => ActiveFilter == EntryFilter.FoldersOnly;
+
+    /// <summary>True while the footer's file count filters the list to files.</summary>
+    public bool ShowsFilesOnly => ActiveFilter == EntryFilter.FilesOnly;
 
     [RelayCommand]
     private void ToggleFolderFilter() => Model.Listing.ToggleFilter(EntryFilter.FoldersOnly);
@@ -266,52 +315,34 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
     public bool   IsFolderBusy      => Model.Listing.IsFolderBusy;
     public string FolderBusyMessage => Model.Listing.FolderBusyMessage;
 
-    /// <summary>Raised when a mutation on the current folder finishes (its busy mark cleared), so the view can
-    /// refresh or re-home. Runs on the UI thread.</summary>
-    public event Action? FolderBusyCleared
-    {
-        add    => Model.Listing.FolderBusyCleared += value;
-        remove => Model.Listing.FolderBusyCleared -= value;
-    }
-
-    /// <summary>Begins observing the shell's folder-busy signal and syncs the current state. Called by the view on load.</summary>
-    public void AttachBusyTracking()
+    /// <summary>
+    /// Starts following what the shell owns and outlives the tab — the folder-busy signal, the operations queue, the This
+    /// PC contributors and the mount table, the open folder's watch and the clipboard — while the view is shown, so the
+    /// list keeps up with the folder and the strip's Paste with what is copied, here or anywhere else. Called by the view
+    /// when it is shown; changes made meanwhile are caught up on.
+    /// </summary>
+    public void AttachToShell()
     {
         Model.Listing.AttachBusyTracking();
 
-        // The operations panel starts collapsed, so it cannot rely on its own Loaded to start watching
-        // the queue — a collapsed control that only wakes when it loads can never become visible.
+        // The operations panel starts collapsed, so it cannot rely on its own showing to start watching the queue — a
+        // hidden control that only wakes when it is shown can never become visible.
         FileOperations.Attach();
-    }
 
-    /// <summary>Stops observing the shell's folder-busy signal. Called by the view on unload so the long-lived
-    /// shell doesn't retain this VM.</summary>
-    public void DetachBusyTracking()
-    {
-        Model.Listing.DetachBusyTracking();
-        FileOperations.Detach();
-    }
+        Model.Navigation.AttachThisPcProviderTracking();
 
-    /// <summary>Begins observing the This PC contributors, so editing them in Options updates an open tab. Called by the
-    /// view on load.</summary>
-    public void AttachThisPcProviderTracking() => Model.Navigation.AttachThisPcProviderTracking();
-
-    /// <summary>Stops observing the This PC contributors. Called by the view on unload.</summary>
-    public void DetachThisPcProviderTracking() => Model.Navigation.DetachThisPcProviderTracking();
-
-    /// <summary>
-    /// Watches the open folder while the view is loaded, so the list keeps up with what changes there. The clipboard is
-    /// listened to as long, so the strip's Paste keeps up with what is copied, here or anywhere else.
-    /// </summary>
-    public void AttachFolderWatching()
-    {
         _shell.Clipboard.KindsChanged -= OnClipboardChanged;
         _shell.Clipboard.KindsChanged += OnClipboardChanged;
         Model.Listing.AttachFolderWatching();
     }
 
-    public void DetachFolderWatching()
+    /// <summary>Stops following the shell, so the long-lived shell does not keep this tab alive. Called by the view when
+    /// it is put away.</summary>
+    public void DetachFromShell()
     {
+        Model.Listing.DetachBusyTracking();
+        FileOperations.Detach();
+        Model.Navigation.DetachThisPcProviderTracking();
         _shell.Clipboard.KindsChanged -= OnClipboardChanged;
         Model.Listing.DetachFolderWatching();
     }
@@ -329,13 +360,25 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
         private set => Model.Selection = value;
     }
 
-    // Debounce timer — action strip is only rebuilt after input has been idle
-    // for a short interval, so rapid selection changes (including double-clicks)
-    // never stall the UI thread.
-    private readonly IUiTimer _actionDebounceTimer;
+    /// <summary>The selected files' paths, which a ribbon action pinned from here is run on.</summary>
+    IReadOnlyList<string> ISelectionProvider.SelectedFilePaths => [.. CurrentSelection.Select(e => e.FullPath)];
+
+    /// <summary>
+    /// The window a run of selection changes settles in. The strip answers a change at once and opens the window; a change
+    /// inside it — a marquee drag, a held arrow key, the second click of a double-click — is owed an answer and pushes the
+    /// window on, and the strip is worked out once more when it closes. Working the strip out costs well under a millisecond;
+    /// what the window saves is making and drawing tiles many times a second.
+    /// </summary>
+    private readonly IUiTimer _selectionSettle;
+
+    /// <summary>A change came inside the settle window, so the strip is worked out again when it closes.</summary>
+    private bool _stripOwed;
+
+    /// <summary>The "New" tile, made once, so the strip keeps it from one empty selection to the next.</summary>
+    private IFileAction? _newTile;
     private IReadOnlyList<FileSystemEntry> _pendingSelection = [];
 
-    // ── Shift state (forwarded from view key events) ──────────────────────────
+    // ── Shift state (forwarded from view key and pointer events) ──────────────
     [ObservableProperty] private bool _shiftHeld;
 
     partial void OnShiftHeldChanged(bool value)
@@ -345,11 +388,8 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
     }
 
     /// <summary>
-    /// Called from the view whenever the list-view selection changes.
-    /// Does the absolute minimum work on the UI thread — just stores the new
-    /// selection and resets the debounce timer.  The strip is rebuilt by
-    /// <see cref="OnActionDebounceTimer"/> after input has been idle for 150 ms,
-    /// which means any double-click sequence completes before any work is done.
+    /// Called from the view whenever the list selection changes. The footer is told at once; so is the strip, unless the change
+    /// is one of a run (see <see cref="_selectionSettle"/>), when it is worked out once the run settles.
     /// </summary>
     public void OnSelectionChanged(IReadOnlyList<FileSystemEntry> selected)
     {
@@ -361,22 +401,44 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
         SelectedEntry = selected.Count == 1 ? selected[0] : null;
         UpdateSelectionCount(selected.Count);
 
-        // Restart the debounce window; the strip rebuild is deferred.
-        _actionDebounceTimer.Stop();
-
         // On This PC, a selected drive still gets folder actions. Only an empty selection there yields an empty strip —
         // which is correct.
         if (IsThisPcMode && !selected.Any(e => e.IsThisPcItem))
         {
+            _selectionSettle.Stop();
+            _stripOwed = false;
             FileActions.Clear();
             return;
         }
 
-        _actionDebounceTimer.Start();
+        WorkOutStrip();
     }
 
-    /// <summary>Fires on the UI thread after input has been idle for 150 ms, and rebuilds the action strip.</summary>
-    private async void OnActionDebounceTimer()
+    /// <summary>Works the strip out at once, or — inside a run of changes — once the run settles.</summary>
+    private void WorkOutStrip()
+        {
+            if (_selectionSettle.IsRunning)
+            {
+                _stripOwed = true;
+                _selectionSettle.Restart();
+                return;
+            }
+
+            _selectionSettle.Start();
+            ShowActionsForSelection();
+        }
+
+    /// <summary>The run of selection changes settled: the strip is worked out for where it ended, if a change inside it is owed one.</summary>
+    private void OnSelectionSettled()
+    {
+        if (!_stripOwed) return;
+        _stripOwed = false;
+        ShowActionsForSelection();
+    }
+
+    /// <summary>Works the strip out for the selection as it stands, off the UI thread, and shows it unless the selection moved
+    /// on meanwhile.</summary>
+    private async void ShowActionsForSelection()
     {
         var selected = _pendingSelection;
         var offered  = await Model.Actions.ForStripAsync(selected);
@@ -384,14 +446,37 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
         // Check the selection hasn't changed while the actions were worked out.
         if (!ReferenceEquals(selected, _pendingSelection)) return;
 
-        FileActions.Clear();
-        foreach (var action in offered.Actions)
-            FileActions.Add(BuildActionVm(action, offered.Targets));
+        // "New" — the first tile when an empty folder area is in focus (no file selected). It is a folder action (operates on
+        // the current folder) whose PerformAction opens the create overlay.
+        IReadOnlyList<IFileAction> tiles = offered.OffersNew
+            ? [_newTile ??= new FolderActionAdapter(new NewMenuAction(OpenCreateOverlay)), .. offered.Actions]
+            : offered.Actions;
+        ShowTiles(tiles, offered.Targets);
+    }
 
-        // "New" — the first item when an empty folder area is in focus (no file selected). It is a
-        // folder action (operates on the current folder) whose PerformAction opens the create overlay.
-        if (offered.OffersNew)
-            FileActions.Insert(0, BuildActionVm(new FolderActionAdapter(new NewMenuAction(OpenCreateOverlay)), offered.Targets));
+    /// <summary>
+    /// Brings the strip to <paramref name="actions"/> in their order. A tile already showing the same action is kept, moved to
+    /// its place and pointed at the new selection, so moving between files offered the same actions leaves the strip standing;
+    /// a tile is made only for an action not shown before, and the strip never empties on the way.
+    /// </summary>
+    private void ShowTiles(IReadOnlyList<IFileAction> actions, IReadOnlyList<string> targets)
+    {
+        for (var i = 0; i < actions.Count; i++)
+        {
+            var shown = -1;
+            for (var j = i; j < FileActions.Count && shown < 0; j++)
+                if (ReferenceEquals(FileActions[j].Action, actions[i])) shown = j;
+
+            if (shown >= 0)
+            {
+                if (shown != i) FileActions.Move(shown, i);
+                FileActions[i].UpdatePaths(targets);
+            }
+            else if (i < FileActions.Count) FileActions[i] = BuildActionVm(actions[i], targets);
+            else FileActions.Add(BuildActionVm(actions[i], targets));
+        }
+
+        while (FileActions.Count > actions.Count) FileActions.RemoveAt(FileActions.Count - 1);
     }
 
     private FileActionViewModel BuildActionVm(IFileAction action, IReadOnlyList<string> paths)
@@ -433,6 +518,53 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
         return result;
     }
 
+    /// <summary>The list's right-click menu for <paramref name="entries"/> — the open folder's when none are given.</summary>
+    public IReadOnlyList<MenuEntry> BuildEntryMenu(IReadOnlyList<FileSystemEntry> entries)
+        => [.. BuildContextActions(entries).Select(MenuEntry.For)];
+
+    /// <summary>
+    /// The tree's right-click menu for <paramref name="node"/>: the actions for it as a folder (a drive's as a drive),
+    /// then, past a rule, opening it in the right pane — a shell action, not a file action. Empty for This PC, which is a
+    /// place, not a folder.
+    /// </summary>
+    public IReadOnlyList<MenuEntry> BuildFolderMenu(FileSystemTreeNode node)
+    {
+        if (string.IsNullOrEmpty(node.FullPath)) return [];
+
+        var folder = new FileSystemEntry
+        {
+            Name         = node.Name,
+            FullPath     = node.FullPath,
+            IsDirectory  = true,
+            IsThisPcItem = node.Kind == TreeNodeKind.Drive,
+        };
+
+        var menu = new List<MenuEntry>(BuildEntryMenu([folder]));
+        if (menu.Count > 0) menu.Add(MenuEntry.Separator);
+        menu.Add(new MenuEntry(IconRef.Emoji("◨"), null, Str.Get("WindowsFileSystem.Menu.OpenInRightPane"),
+                               OpenInRightPaneCommand, node.FullPath));
+        return menu;
+    }
+
+    /// <summary>
+    /// An action button's own right-click menu: Modify, for an action Options edits (an external app, a viewer), and Add
+    /// to Ribbon.
+    /// </summary>
+    public IReadOnlyList<MenuEntry> BuildActionMenu(FileActionViewModel action)
+    {
+        var menu = new List<MenuEntry>();
+        if (action.CanModify)
+            menu.Add(new MenuEntry(default, null, Str.Get("WindowsFileSystem.ActionStrip.Modify"), ModifyActionCommand, action));
+        menu.Add(new MenuEntry(default, null, Str.Get("WindowsFileSystem.ActionStrip.AddToRibbon"), PinFileActionToRibbonCommand, action));
+        return menu;
+    }
+
+    /// <summary>The strip's own right-click menu, over its empty space: Define New, while one file is selected.</summary>
+    public IReadOnlyList<MenuEntry> BuildStripMenu()
+        => OpenDefineNewWizardCommand.CanExecute(null)
+            ? [new MenuEntry(default, null, Str.Get("WindowsFileSystem.ActionStrip.DefineNew"), OpenDefineNewWizardCommand)]
+            : [];
+
     /// <summary>
     /// Finds the action of type <typeparamref name="T"/> in the current action strip and
     /// executes it exactly as if the user clicked the button, including flash animation and
@@ -449,20 +581,43 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
     private FileActionViewModel? ActionOf<T>() where T : class
         => FileActions.FirstOrDefault(a => a.Action is T || (a.Action is FolderActionAdapter adapter && adapter.Inner is T));
 
+    // ── Drag and drop ─────────────────────────────────────────────────────────
+
+    /// <summary>Where a drop of files onto the browser goes, once the view has said which folder it is over.</summary>
+    internal FileSystemDropTarget DropTarget { get; }
+
+    /// <summary>
+    /// The paths dragged out for <paramref name="entries"/>: what receives the drop understands only real paths, so a
+    /// mount or a location's Windows folder is resolved and an in-archive entry written out; and it knows nothing of
+    /// companions, so they go with their files. This PC's rows are places, not paths, and are left out.
+    /// </summary>
+    public async ValueTask<IReadOnlyList<string>> PathsToDragAsync(IReadOnlyList<FileSystemEntry> entries)
+    {
+        var realized = await new ShellPath(Vfs).RealizeAsync(
+            [.. entries.Where(entry => !entry.IsThisPcItem).Select(entry => entry.FullPath)]);
+        return realized.Length == 0 ? [] : [.. Companions.WithCompanions(realized)];
+    }
+
+    /// <summary>The right-drag question about a drop captured as <paramref name="plan"/>.</summary>
+    public DropChoiceViewModel AskAbout(DropPlan plan) => new(DropTarget, plan);
+
     // ── Ribbon pinning ────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// What pinning <paramref name="action"/> to the ribbon — by its menu or by dragging its button there — carries: a
+    /// folder action runs on the folder it was pinned from, any other on the files selected now.
+    /// </summary>
+    internal FileActionPinPayload PinPayloadFor(FileActionViewModel action)
+    {
+        IReadOnlyList<string> paths = action.Action is FolderActionAdapter
+            ? (string.IsNullOrEmpty(CurrentPath) ? [] : [CurrentPath])
+            : [.. CurrentSelection.Select(e => e.FullPath)];
+        return new FileActionPinPayload(action.Action, paths);
+    }
 
     [RelayCommand(CanExecute = nameof(CanPinFileActionToRibbon))]
     private void PinFileActionToRibbon(FileActionViewModel vm)
-    {
-        // Folder actions (wrapped in FolderActionAdapter) operate on the current directory,
-        // not the selected files. Capture the folder path so the pinned button re-opens
-        // the action at the same location.
-        IReadOnlyList<string> paths = vm.Action is FolderActionAdapter
-            ? (string.IsNullOrEmpty(CurrentPath) ? [] : [CurrentPath])
-            : CurrentSelection.Select(e => e.FullPath).ToList();
-        var payload = new FileActionPinPayload(vm.Action, paths);
-        _shell.PinToRibbon(FileSystemPageRegistration.FileActionKind, payload);
-    }
+        => _shell.PinToRibbon(FileSystemPageRegistration.FileActionKind, PinPayloadFor(vm));
 
     private bool CanPinFileActionToRibbon(FileActionViewModel? vm)
         => vm is not null && !vm.IsDestructive && vm.IsRibbonPinnable;
@@ -584,22 +739,17 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
         switch (vm?.Action)
         {
             case CustomAction ca:
-                ExternalAppsEditorControl.PendingSelect = ca.Definition;
+                ExternalAppsEditorViewModel.PendingSelect = ca.Definition;
                 _shell.OpenOptions(Model.ExternalApps.ConfigName);   // "externalapps"
                 break;
             case { OpensViewer: true } viewer:
-                FileMapEditorControl.PendingExperienceId = viewer.ExperienceId;
+                FileMapEditorViewModel.PendingExperienceId = viewer.ExperienceId;
                 _shell.OpenOptions("filemap");                        // FileMapConfig.ConfigName
                 break;
         }
     }
 
     // ── IPageViewModel ────────────────────────────────────────────────────────
-
-    /// <summary>Called by the view when the active viewlet set changes so their context + tools
-    /// merge into <see cref="GetContext"/> / <see cref="GetClientTools"/>.</summary>
-    public void SetActiveViewletSurfaces(IReadOnlyList<IViewletAiSurface> surfaces)
-        => Model.Assistance.SetActiveViewletSurfaces(surfaces);
 
     public string GetContext() => Model.Assistance.GetContext();
     public IReadOnlyList<IClientTool> GetClientTools() => Model.Assistance.GetClientTools();
@@ -628,10 +778,6 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
         return Task.CompletedTask;
     }
 
-    /// <summary>What the clipboard holds changed: the strip is read again, so Paste comes and goes with files there.</summary>
-    private void OnClipboardChanged(object? sender, EventArgs e)
-    {
-        _actionDebounceTimer.Stop();
-        _actionDebounceTimer.Start();
-    }
+    /// <summary>What can be pasted changed, so the strip may offer Paste or no longer: it is worked out again as for a selection change.</summary>
+    private void OnClipboardChanged(object? sender, EventArgs e) => WorkOutStrip();
 }

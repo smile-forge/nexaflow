@@ -1,0 +1,168 @@
+<!--
+    Options → External Apps: whether Windows' registered handlers are offered too; the apps on the left; the selected app's
+    launch settings and file-matching rules on the right. DataContext = an ExternalAppsEditorViewModel.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.WindowsFileSystem.ViewModels"
+             xmlns:local="using:Nexaflow.Features.WindowsFileSystem.Controls"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.WindowsFileSystem.Controls.ExternalAppsEditorControl"
+             x:DataType="vm:ExternalAppsEditorViewModel">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.WindowsFileSystem/Controls/EditorStyles.axaml"/>
+        <!-- While the registry's handlers are read in, the editor says it is busy. -->
+        <Style Selector="local|ExternalAppsEditorControl.importing">
+            <Setter Property="Cursor" Value="Wait"/>
+        </Style>
+    </UserControl.Styles>
+
+    <DockPanel Margin="12">
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+            <ToggleSwitch IsChecked="{Binding UseRegistryMapping}" OnContent="{x:Null}" OffContent="{x:Null}"
+                          Content="{loc:Str WindowsFileSystem.ExternalApps.UseRegistry}"
+                          ToolTip.Tip="{loc:Str WindowsFileSystem.ExternalApps.UseRegistry.Tooltip}"
+                          FontSize="12" VerticalAlignment="Center"
+                          AutomationProperties.AutomationId="ExternalApps_UseRegistry"/>
+
+            <!-- The tokens a launch field takes, on hover. -->
+            <Border Grid.Column="1" Width="20" Height="20" CornerRadius="10" BorderThickness="1" Background="Transparent"
+                    BorderBrush="{DynamicResource BorderBrush}" VerticalAlignment="Center" Cursor="Help">
+                <ToolTip.Tip>
+                    <StackPanel MaxWidth="360">
+                        <TextBlock FontWeight="SemiBold" Text="{loc:Str WindowsFileSystem.ExternalApps.TokensTitle}"/>
+                        <TextBlock Margin="0,4,0,0" TextWrapping="Wrap">
+                            <Run Text="#file"/><Run Text="{loc:Str WindowsFileSystem.ExternalApps.Token.File}"/>
+                            <LineBreak/>
+                            <Run Text="#file[N]"/><Run Text="{loc:Str WindowsFileSystem.ExternalApps.Token.FileN}"/>
+                            <LineBreak/>
+                            <Run Text="#filenoext"/><Run Text="{loc:Str WindowsFileSystem.ExternalApps.Token.FileNoExt}"/>
+                            <LineBreak/>
+                            <Run Text="#filepath"/><Run Text="{loc:Str WindowsFileSystem.ExternalApps.Token.FilePath}"/>
+                            <LineBreak/>
+                            <Run Text="#pathonly"/><Run Text="{loc:Str WindowsFileSystem.ExternalApps.Token.PathOnly}"/>
+                            <LineBreak/>
+                            <Run Text="%ENVVAR%"/><Run Text="{loc:Str WindowsFileSystem.ExternalApps.Token.EnvVar}"/>
+                        </TextBlock>
+                        <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Text="{loc:Str WindowsFileSystem.ExternalApps.TokensTip}"/>
+                    </StackPanel>
+                </ToolTip.Tip>
+                <TextBlock Text="?" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+        </Grid>
+
+        <Grid ColumnDefinitions="150,4,*">
+            <DockPanel MinWidth="120">
+                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="4" Margin="0,6,0,0">
+                    <Button Classes="row" MinWidth="56" Content="{loc:Str WindowsFileSystem.Common.Add}" Command="{Binding AddAppCommand}"
+                            AutomationProperties.AutomationId="ExternalApps_Add"/>
+                    <Button Classes="row" MinWidth="72" Content="{loc:Str WindowsFileSystem.Common.Remove}" Command="{Binding RemoveAppCommand}"
+                            AutomationProperties.AutomationId="ExternalApps_Remove"/>
+                </StackPanel>
+                <Border Classes="frame">
+                    <ListBox Classes="plain" ItemsSource="{Binding Apps}" SelectedItem="{Binding SelectedApp, Mode=TwoWay}"
+                             AutomationProperties.AutomationId="ExternalApps_List">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ExternalAppRow">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding DisplayName}" FontSize="12" Foreground="{DynamicResource TextBrush}"/>
+                                    <TextBlock Text="{Binding ListLabel}" FontSize="10" TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource TextMutedBrush}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Border>
+            </DockPanel>
+
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}"/>
+
+            <Panel Grid.Column="2" Margin="10,0,0,0">
+                <TextBlock Text="{loc:Str WindowsFileSystem.ExternalApps.Empty}" FontSize="12" TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           IsVisible="{Binding !HasSelectedApp}"/>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasSelectedApp}">
+                    <StackPanel Margin="0,0,4,0" DataContext="{Binding SelectedApp}" x:DataType="vm:ExternalAppRow">
+                        <!-- Essentials. -->
+                        <TextBlock Classes="fieldLabel" Margin="0,0,0,3" Text="{loc:Str WindowsFileSystem.AppFields.DisplayName}"/>
+                        <TextBox Text="{Binding DisplayName}"/>
+
+                        <TextBlock Classes="fieldLabel" Text="{loc:Str WindowsFileSystem.AppFields.AppPath}"/>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Classes="icon" Content="…" Margin="4,0,0,0" Command="{Binding $parent[UserControl].((vm:ExternalAppsEditorViewModel)DataContext).BrowseAppPathCommand}"
+                                    AutomationProperties.AutomationId="ExternalApps_BrowseApp"/>
+                            <TextBox Text="{Binding ApplicationPath}" local:TokenAutocomplete.IsEnabled="True"/>
+                        </DockPanel>
+
+                        <!-- Advanced: folded away to begin with. -->
+                        <ToggleButton Classes="section" Content="{loc:Str WindowsFileSystem.AppFields.Advanced}" IsChecked="{Binding $parent[UserControl].((vm:ExternalAppsEditorViewModel)DataContext).AdvancedExpanded}"
+                                      AutomationProperties.AutomationId="ExternalApps_AdvancedToggle"/>
+                        <StackPanel IsVisible="{Binding $parent[UserControl].((vm:ExternalAppsEditorViewModel)DataContext).AdvancedExpanded}">
+                            <TextBlock Classes="fieldLabel" Text="{loc:Str WindowsFileSystem.AppFields.Arguments}"/>
+                            <TextBox Text="{Binding Arguments}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="46"
+                                     local:TokenAutocomplete.IsEnabled="True"/>
+
+                            <TextBlock Classes="fieldLabel" Text="{loc:Str WindowsFileSystem.AppFields.WorkingDir}"/>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Classes="icon" Content="…" Margin="4,0,0,0" Command="{Binding $parent[UserControl].((vm:ExternalAppsEditorViewModel)DataContext).BrowseWorkingDirectoryCommand}"
+                                        AutomationProperties.AutomationId="ExternalApps_BrowseWorkingDir"/>
+                                <TextBox Text="{Binding WorkingDirectory}" local:TokenAutocomplete.IsEnabled="True"/>
+                            </DockPanel>
+
+                            <TextBlock Classes="fieldLabel" Text="{loc:Str WindowsFileSystem.AppFields.IconPath}"/>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Classes="icon" Content="…" Margin="4,0,0,0" Command="{Binding $parent[UserControl].((vm:ExternalAppsEditorViewModel)DataContext).BrowseIconPathCommand}"
+                                        AutomationProperties.AutomationId="ExternalApps_BrowseIcon"/>
+                                <TextBox Text="{Binding IconPath}"/>
+                            </DockPanel>
+
+                            <TextBlock Classes="fieldLabel" Text="{loc:Str WindowsFileSystem.AppFields.MultiFile}"/>
+                            <ComboBox ItemsSource="{x:Static vm:ExternalAppRow.MultiFileOptions}" SelectedValue="{Binding MultiFileName}"
+                                      SelectedValueBinding="{Binding Value, DataType=vm:ChoiceOption}" ItemTemplate="{StaticResource ChoiceLabel}" HorizontalAlignment="Stretch"/>
+                        </StackPanel>
+
+                        <!-- The rules: shown to begin with. -->
+                        <ToggleButton Classes="section" Content="{loc:Str WindowsFileSystem.ExternalApps.Rules}" IsChecked="{Binding $parent[UserControl].((vm:ExternalAppsEditorViewModel)DataContext).RulesExpanded}"
+                                      AutomationProperties.AutomationId="ExternalApps_RulesToggle"/>
+                        <StackPanel IsVisible="{Binding $parent[UserControl].((vm:ExternalAppsEditorViewModel)DataContext).RulesExpanded}">
+                            <TextBlock Text="{loc:Str WindowsFileSystem.ExternalApps.RulesHelp}" FontSize="10" TextWrapping="Wrap" Margin="0,2,0,4"
+                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                            <Border Classes="frame" Padding="4" MinHeight="120">
+                                <DockPanel>
+                                    <Grid DockPanel.Dock="Top" ColumnDefinitions="120,*,36" Margin="0,0,0,4">
+                                        <TextBlock Classes="columnHeading" Text="{loc:Str WindowsFileSystem.ExternalApps.MatchBy}"/>
+                                        <TextBlock Grid.Column="1" Classes="columnHeading" Text="{loc:Str WindowsFileSystem.ExternalApps.Pattern}"/>
+                                    </Grid>
+                                    <ItemsControl Name="Rules" ItemsSource="{Binding CriteriaRows}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:CriterionRow">
+                                                <Grid ColumnDefinitions="120,*,36" Margin="0,1">
+                                                    <ComboBox ItemsSource="{Binding TypeOptions}" SelectedValue="{Binding TypeName}"
+                                                              SelectedValueBinding="{Binding Value, DataType=vm:ChoiceOption}" ItemTemplate="{StaticResource ChoiceLabel}"
+                                                              HorizontalAlignment="Stretch" Margin="0,0,4,0"/>
+                                                    <Border Grid.Column="1" Classes="ruleValue" Classes.invalid="{Binding !IsValid}">
+                                                        <TextBox Text="{Binding Value}"/>
+                                                    </Border>
+                                                    <Button Grid.Column="2" Classes="icon remove" Content="✕" FontSize="10"
+                                                            ToolTip.Tip="{loc:Str WindowsFileSystem.ExternalApps.RemoveRule}"
+                                                            Command="{Binding $parent[UserControl].((vm:ExternalAppsEditorViewModel)DataContext).RemoveRuleCommand}"
+                                                            CommandParameter="{Binding}" AutomationProperties.AutomationId="ExternalApps_RemoveRule"/>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </DockPanel>
+                            </Border>
+                            <Button Classes="row" HorizontalAlignment="Left" MinWidth="100" Margin="0,6,0,0"
+                                    Content="{loc:Str WindowsFileSystem.ExternalApps.AddRule}" Command="{Binding $parent[UserControl].((vm:ExternalAppsEditorViewModel)DataContext).AddRuleCommand}"
+                                    AutomationProperties.AutomationId="ExternalApps_AddRule"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Panel>
+        </Grid>
+    </DockPanel>
+</UserControl>

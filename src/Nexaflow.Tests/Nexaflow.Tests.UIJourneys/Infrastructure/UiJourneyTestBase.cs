@@ -485,7 +485,20 @@ public abstract partial class UiJourneyTestBase : FileSystemUiTestBase
         return null;
     }
 
-    /// <summary>The popups the app has open: a popup window of its own, or one owned by one of its windows.</summary>
+    /// <summary>True once no menu or popup of the app's is open, waiting up to <paramref name="seconds"/> for the last to go.</summary>
+    protected bool NoMenuOpen(int seconds = 3)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(seconds);
+        while (OpenPopups().Any())
+        {
+            if (DateTime.UtcNow >= deadline) return false;
+            Thread.Sleep(100);
+        }
+        return true;
+    }
+
+    /// <summary>The menus and popups the app has open: a WPF popup is a top-level window of class Popup, or one parented
+    /// to the shell window; an Avalonia menu is a Menu among the shell window's children.</summary>
     private IEnumerable<AutomationElement> OpenPopups()
     {
         Window[] windows;
@@ -493,7 +506,7 @@ public abstract partial class UiJourneyTestBase : FileSystemUiTestBase
         catch (System.Runtime.InteropServices.COMException) { return []; }
         return windows.SelectMany(w => w.ClassName == "Popup"
             ? [w]
-            : w.FindAllChildren(cf => cf.ByClassName("Popup")));
+            : w.FindAllChildren(cf => cf.ByClassName("Popup").Or(cf.ByControlType(FlaUI.Core.Definitions.ControlType.Menu))));
     }
 
     /// <summary>

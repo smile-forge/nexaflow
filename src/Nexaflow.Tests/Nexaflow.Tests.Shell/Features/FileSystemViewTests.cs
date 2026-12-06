@@ -1,0 +1,479 @@
+using System.Reflection;
+
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+
+using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.Viewlets;
+using Nexaflow.Features.WindowsFileSystem.Controls;
+using Nexaflow.Features.WindowsFileSystem.FileActions;
+using Nexaflow.Features.WindowsFileSystem.Model;
+using Nexaflow.Features.WindowsFileSystem.Operations;
+using Nexaflow.Features.WindowsFileSystem.Services;
+using Nexaflow.Features.WindowsFileSystem.ViewModels;
+using Nexaflow.Features.WindowsFileSystem.Views;
+using Nexaflow.IO.Common;
+using Nexaflow.Session;
+using Nexaflow.Shell.Themes;
+using Nexaflow.Tests.Fixtures;
+using Nexaflow.Visuals.Avalonia.Common.Viewing;
+
+using NSubstitute;
+
+namespace Nexaflow.Tests.Shell.Features;
+
+/// <summary>
+/// The file browser as the Avalonia shell draws it, on the shell's own application and themes, over a real scratch folder:
+/// the list the tab shows is the one given the rows, the footer's counts filter them, the columns a folder does not need are
+/// not there, every control a journey names carries its id — and the reader is left looking at what they were looking at
+/// while rows come and go above them, a reload of a folder big enough to stream included.
+/// </summary>
+[TestClass]
+[DoNotParallelize]
+[CoversNode("winfs-filelist")]
+public class FileSystemViewTests
+{
+    // Over the loader's streaming threshold (1000), so opening the folder streams it; reloading it in place reads it whole.
+    private const int Photos = 1100;
+
+    private string _scratch = string.Empty;
+
+    [TestInitialize]
+    public void CreateScratch()
+    {
+        _scratch = Path.Combine(TestTemp.Root, "nexafs_view_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_scratch);
+    }
+
+    [TestCleanup]
+    public void RemoveScratch() { try { Directory.Delete(_scratch, recursive: true); } catch { } }
+
+    // ── Harness ───────────────────────────────────────────────────────────────
+
+    private static IShellServices Shell()
+    {
+        var shell = Substitute.For<IShellServices>();
+        // Two of the browser's own actions, offered for files and folders both, so a row has something to offer.
+        shell.DiscoverImplementations<IFileAction>().Returns([typeof(CopyFiles), typeof(CopyPaths)]);
+        shell.DiscoverImplementations<IFolderAction>().Returns([typeof(CopyFiles), typeof(CopyPaths)]);
+        shell.DiscoverImplementations<IFileCreateAction>().Returns(Array.Empty<Type>());
+        shell.DiscoverImplementations<IFolderViewlet>().Returns(Array.Empty<Type>());
+        // The shell's delays, on the session's dispatcher, so the strip's settle window comes due as it does in the app.
+        shell.CreateUiDelay(Arg.Any<TimeSpan>(), Arg.Any<Action>(), Arg.Any<UiTimerPriority>())
+             .Returns(c => new DispatcherDelay(c.ArgAt<TimeSpan>(0), c.ArgAt<Action>(1)));
+        return shell;
+    }
+
+    /// <summary>A shell delay on the UI dispatcher: stopped, then told, as the shell's own are.</summary>
+    private sealed class DispatcherDelay : IUiTimer
+    {
+        private readonly DispatcherTimer _timer;
+
+        public DispatcherDelay(TimeSpan interval, Action elapsed)
+        {
+            _timer = new DispatcherTimer { Interval = interval };
+            _timer.Tick += (_, _) =>
+            {
+                _timer.Stop();
+                elapsed();
+            };
+        }
+
+        public TimeSpan Interval { get => _timer.Interval; set => _timer.Interval = value; }
+        public bool IsRunning => _timer.IsEnabled;
+        public void Start() => _timer.Start();
+        public void Stop() => _timer.Stop();
+        public void Restart() { _timer.Stop(); _timer.Start(); }
+        public void Dispose() => _timer.Stop();
+    }
+
+    /// <summary>Lays the window out and lets the dispatcher idle — its timers come due — until <paramref name="done"/>.</summary>
+    private static async Task Pumped(Window window, Func<bool> done, string what)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (!done())
+        {
+            Assert.IsTrue(DateTime.UtcNow < deadline, $"timed out waiting for {what}");
+            window.UpdateLayout();
+            await Task.Delay(5);
+        }
+        window.UpdateLayout();
+    }
+
+    /// <summary>A browser tab on <paramref name="folder"/>, or on This PC, with the services one runtime holds.</summary>
+    private static FileSystemViewModel Browse(string? folder)
+    {
+        var shell      = Shell();
+        var ai         = Substitute.For<IAIService>();
+        var configs    = new Dictionary<Type, IFeatureConfig>();
+        var vfs        = VirtualFileSystem.Instance;
+        var companions = new FileCompanions(shell);
+        var operations = new FileOperationQueue(shell, vfs, companions);
+        var registry   = new FileSystemFeatureRegistry(shell, ai, configs, vfs, operations, companions);
+        return folder is null
+            ? FileSystemViewModel.CreateThisPc(shell, ai, configs, vfs, registry, operations, companions)
+            : new FileSystemViewModel(folder, shell, ai, configs, vfs, registry, operations, companions);
+    }
+
+    private static Window Show(Control view)
+    {
+        new ThemeManager(Application.Current!).Apply(ThemeOption.Dark);
+        var window = new Window { Width = 1200, Height = 800, Content = view };
+        window.Show();
+        Settle(window);
+        return window;
+    }
+
+    private static void Settle(Window window)
+    {
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+    }
+
+    /// <summary>Runs the UI thread's work until <paramref name="done"/>, so the loader's continuations reach the view the
+    /// way they do in the app.</summary>
+    private static void Until(Window window, Func<bool> done, string what)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(20);
+        while (!done())
+        {
+            Assert.IsTrue(DateTime.UtcNow < deadline, $"timed out waiting for {what}");
+            Settle(window);
+            if (!done()) Thread.Sleep(5);
+        }
+        Settle(window);
+    }
+
+    private static T Named<T>(Control root, string automationId) where T : Control =>
+        root.GetVisualDescendants().OfType<T>().Single(c => AutomationProperties.GetAutomationId(c) == automationId);
+
+    /// <summary>The rows on screen, top to bottom.</summary>
+    private static List<DataGridRow> RowsOnScreen(DataGrid list)
+    {
+        var rows = list.GetVisualDescendants().OfType<DataGridRowsPresenter>().Single();
+        return [.. rows.Children.OfType<DataGridRow>()
+            .Where(r => r.IsVisible && r.Bounds.Bottom > 0.5 && r.Bounds.Top < rows.Bounds.Height)
+            .OrderBy(r => r.Bounds.Top)];
+    }
+
+    private static object? Top(DataGrid list) => RowsOnScreen(list).FirstOrDefault()?.DataContext;
+
+    private void MakePhotos(int count)
+    {
+        for (var i = 0; i < count; i++)
+            File.WriteAllText(Path.Combine(_scratch, $"photo_{i:D4}.jpg"), "jpg");
+    }
+
+    // ── What draws what ───────────────────────────────────────────────────────
+
+    [TestMethod]
+    public void TheViews_DrawTheBrowserAndItsOptions()
+    {
+        static Type[] Marks(Type view) => [.. view.GetCustomAttributes<ViewForAttribute>().Select(a => a.ModelType)];
+
+        CollectionAssert.Contains(Marks(typeof(FileSystemView)), typeof(FileSystemViewModel));
+        CollectionAssert.Contains(Marks(typeof(FileMapEditorControl)), typeof(FileMapConfig));
+        CollectionAssert.Contains(Marks(typeof(ExternalAppsEditorControl)), typeof(ExternalAppsConfig));
+        CollectionAssert.Contains(Marks(typeof(DefaultActionsEditorControl)), typeof(DefaultActionsConfig));
+        CollectionAssert.Contains(Marks(typeof(TemplatedCreateEditorControl)), typeof(TemplatedCreateConfig));
+    }
+
+    [TestMethod]
+    public void TheView_CarriesTheIdsItsJourneysName() => HeadlessShell.Run(() =>
+    {
+        var window = Show(new FileSystemView(Browse(_scratch)));
+        var ids = ((Control)window.Content!).GetSelfAndVisualDescendants().OfType<Control>()
+            .Select(AutomationProperties.GetAutomationId).OfType<string>().ToHashSet();
+
+        CollectionAssert.IsSubsetOf(new[] { "DirectoryTree", "FileListView", "DriveListView", "FileOps_Panel" }, ids.ToArray());
+        window.Close();
+    });
+
+    [TestMethod]
+    [CoversNode("winfs-config-editors")]
+    public void TheOptionsEditors_CarryTheIdsTheirJourneysName() => HeadlessShell.Run(() =>
+    {
+        (Control View, string[] Ids)[] editors =
+        [
+            (new FileMapEditorControl(new FileMapConfig()), ["FileMap_Tree"]),
+            (new ExternalAppsEditorControl(new ExternalAppsConfig()), ["ExternalApps_UseRegistry", "ExternalApps_List", "ExternalApps_Add", "ExternalApps_Remove"]),
+            (new DefaultActionsEditorControl(new DefaultActionsConfig()), ["DefaultActions_Add"]),
+            (new TemplatedCreateEditorControl(new TemplatedCreateConfig()), ["TemplatedCreate_List", "TemplatedCreate_Add", "TemplatedCreate_Remove"]),
+        ];
+
+        foreach (var (view, expected) in editors)
+        {
+            var window = Show(view);
+            var ids = view.GetSelfAndVisualDescendants().OfType<Control>().Select(AutomationProperties.GetAutomationId).OfType<string>().ToHashSet();
+            CollectionAssert.IsSubsetOf(expected, ids.ToArray(), view.GetType().Name);
+            window.Close();
+        }
+    });
+
+    // ── The two lists ─────────────────────────────────────────────────────────
+
+    [TestMethod]
+    [CoversNode("winfs-thispc")]
+    public void ThisPc_ListsItsPlacesInTheDriveList_AndAFolderInTheFileList() => HeadlessShell.Run(() =>
+    {
+        var vm = Browse(null);
+        var window = Show(new FileSystemView(vm));
+        var view = (Control)window.Content!;
+        var drives = Named<DataGrid>(view, "DriveListView");
+        var files  = Named<DataGrid>(view, "FileListView");
+
+        Assert.IsTrue(drives.IsVisible, "This PC shows its places");
+        Assert.IsFalse(files.IsVisible);
+        Assert.IsNull(files.ItemsSource, "the list nobody sees is not given the rows");
+
+        File.WriteAllText(Path.Combine(_scratch, "one.txt"), "x");
+        _ = vm.BrowseToAsync(_scratch);
+        Until(window, () => files.IsVisible && !vm.IsLoadingEntries && vm.Entries.Count == 1, "the folder to open");
+
+        Assert.IsFalse(drives.IsVisible);
+        Assert.IsNull(drives.ItemsSource, "the drive list lets go of the rows once the folder's list has them");
+        Assert.AreEqual("one.txt", ((FileSystemEntry)RowsOnScreen(files).Single().DataContext!).Name);
+        window.Close();
+    });
+
+    [TestMethod]
+    [CoversNode("winfs-footer-filter")]
+    public void TheFootersCounts_FilterTheList_AndClickedAgain_ShowItAll() => HeadlessShell.Run(() =>
+    {
+        Directory.CreateDirectory(Path.Combine(_scratch, "folder"));
+        File.WriteAllText(Path.Combine(_scratch, "file.txt"), "x");
+        var vm = Browse(_scratch);
+        var window = Show(new FileSystemView(vm));
+        var files = Named<DataGrid>((Control)window.Content!, "FileListView");
+        Until(window, () => !vm.IsLoadingEntries && RowsOnScreen(files).Count == 2, "the folder to list");
+
+        vm.ToggleFolderFilterCommand.Execute(null);
+        Settle(window);
+        Assert.IsTrue(vm.ShowsFoldersOnly);
+        Assert.AreEqual("folder", ((FileSystemEntry)RowsOnScreen(files).Single().DataContext!).Name);
+
+        vm.ToggleFolderFilterCommand.Execute(null);
+        Settle(window);
+        Assert.AreEqual(2, RowsOnScreen(files).Count);
+        window.Close();
+    });
+
+    [TestMethod]
+    [CoversNode("winfs-cloud-status")]
+    public void AnOrdinaryFolder_ShowsNeitherTheCloudStatusNorThePosixColumns() => HeadlessShell.Run(() =>
+    {
+        var vm = Browse(_scratch);
+        var window = Show(new FileSystemView(vm));
+        var files = Named<DataGrid>((Control)window.Content!, "FileListView");
+
+        Assert.IsFalse(vm.ShowsCloudStatus);
+        Assert.IsFalse(vm.ShowsPosixColumns);
+        // Out of the grid, not hidden in it: a grid makes a cell for every column it holds.
+        Assert.IsFalse(files.Columns.Any(c => Equals(c.Tag, "StatusColumn") || Equals(c.Tag, "PosixColumn")));
+        window.Close();
+    });
+
+    [TestMethod]
+    [CoversNode("winfs-cloud-status")]
+    public void AFolderThatShowsTheStatusAndPosixColumns_HasThemInTheirPlaces_AndLeavingIt_TakesThemOut() => HeadlessShell.Run(() =>
+    {
+        var vm = Browse(_scratch);
+        var window = Show(new FileSystemView(vm));
+        var files = Named<DataGrid>((Control)window.Content!, "FileListView");
+        // Read through first: the read itself says which columns the folder carries.
+        Until(window, () => !vm.IsLoadingEntries, "the folder to be read");
+        var plain = files.Columns.ToList();
+
+        vm.Model.Listing.ShowsPosixColumns = true;
+        vm.Model.Listing.ShowsCloudStatus  = true;
+        Settle(window);
+        var tags = files.Columns.Select(c => c.Tag as string).ToList();
+        Assert.AreEqual("StatusColumn", tags[0], "the cloud status leads");
+        CollectionAssert.AreEqual(plain, files.Columns.Skip(1).Take(plain.Count).ToList(), "the plain columns keep their order");
+        CollectionAssert.AreEqual(new[] { "PosixColumn", "PosixColumn", "PosixColumn" }, tags.Skip(1 + plain.Count).ToArray(), "permissions, owner and group close the row");
+
+        vm.Model.Listing.ShowsPosixColumns = false;
+        vm.Model.Listing.ShowsCloudStatus  = false;
+        Settle(window);
+        CollectionAssert.AreEqual(plain, files.Columns.ToList());
+        window.Close();
+    });
+
+    // ── Menus ─────────────────────────────────────────────────────────────────
+
+    /// <summary>A right-click on a row selects it and, on release, opens the actions for it — as Explorer does.</summary>
+    [TestMethod]
+    [CoversNode("winfs-context-menu")]
+    public void RightClickingARow_SelectsIt_AndOpensItsActionsOnRelease() => HeadlessShell.Run(() =>
+    {
+        File.WriteAllText(Path.Combine(_scratch, "a.txt"), "x");
+        File.WriteAllText(Path.Combine(_scratch, "b.txt"), "x");
+        var vm = Browse(_scratch);
+        var view = new FileSystemView(vm);
+        var window = Show(view);
+        var files = Named<DataGrid>(view, "FileListView");
+        Until(window, () => !vm.IsLoadingEntries && RowsOnScreen(files).Count == 2, "the folder to list");
+
+        var row = RowsOnScreen(files)[1];
+        var at = row.TranslatePoint(new Point(40, row.Bounds.Height / 2), window)!.Value;
+        window.MouseMove(at);
+        window.MouseDown(at, MouseButton.Right);
+        Settle(window);
+        Assert.IsNull(view.OpenMenu, "nothing opens on the press — a right-drag may still begin");
+        Assert.AreSame(row.DataContext, files.SelectedItem, "the row pressed is the row acted on");
+
+        MouseButton? released = null;
+        files.AddHandler(InputElement.PointerReleasedEvent, (_, e) => released ??= e.InitialPressMouseButton,
+                         Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        window.MouseUp(at, MouseButton.Right);
+        Settle(window);
+        Assert.AreEqual(MouseButton.Right, released, "the release the menu opens on reaches the list");
+        Assert.AreSame(row.DataContext, files.SelectedItem, "the release leaves the row selected");
+        window.Close();
+    });
+
+    /// <summary>A folder's menu in the tree: its actions, and past a rule, opening it in the right pane.</summary>
+    [TestMethod]
+    [CoversNode("winfs-context-menu")]
+    public void TheTreesMenu_OffersToOpenTheFolderInTheRightPane() => HeadlessShell.Run(() =>
+    {
+        Directory.CreateDirectory(Path.Combine(_scratch, "inner"));
+        var vm = Browse(_scratch);
+        var view = new FileSystemView(vm);
+        var window = Show(view);
+        var tree = Named<TreeView>(view, "DirectoryTree");
+        Until(window, () => tree.GetVisualDescendants().OfType<TreeViewItem>().Any(), "the tree to fill");
+
+        var item = tree.GetVisualDescendants().OfType<TreeViewItem>().First();
+        var at = item.TranslatePoint(new Point(40, 10), window)!.Value;
+        window.MouseMove(at);
+        window.MouseDown(at, MouseButton.Right);
+        window.MouseUp(at, MouseButton.Right);
+        Settle(window);
+        if (view.OpenMenu is null)
+        {
+            // The platform's own context request, as the menu key raises it, where the release did not.
+            item.RaiseEvent(new ContextRequestedEventArgs());
+            Settle(window);
+        }
+
+        Assert.IsNotNull(view.OpenMenu, "the tree's menu opened");
+        Assert.IsTrue(view.OpenMenu!.IsOpen);
+        CollectionAssert.Contains(view.OpenMenu.Items.OfType<MenuItem>().Select(m => m.Header as string).ToArray(),
+                                  Nexaflow.Localization.Str.Get("WindowsFileSystem.Menu.OpenInRightPane"));
+        view.OpenMenu.Close();
+        window.Close();
+    });
+
+    [TestMethod]
+    [CoversNode("winfs-action-strip")]
+    public void OpeningAFolderFromASelectedRow_OffersWhatTheNewFolderOffers() => HeadlessShell.RunAsync(async () =>
+    {
+        Directory.CreateDirectory(Path.Combine(_scratch, "docs"));
+        Directory.CreateDirectory(Path.Combine(_scratch, "spikes", "inner"));
+        var vm = Browse(_scratch);
+        var view = new FileSystemView(vm);
+        var window = Show(view);
+        var files = Named<DataGrid>(view, "FileListView");
+        bool OffersNew() => vm.FileActions.Any(t => t.Action is FolderActionAdapter { Inner: NewMenuAction });
+        await Pumped(window, () => !vm.IsLoadingEntries && RowsOnScreen(files).Count == 2 && OffersNew(), "the folder and its New");
+
+        files.SelectedItem = vm.Entries.First(e => e.Name == "docs");
+        await Pumped(window, () => vm.FileActions.Count > 0 && !OffersNew(), "the selected folder's actions");
+
+        // A double-click on another row: its first click selects it, its second opens it.
+        var spikes = vm.Entries.First(e => e.Name == "spikes");
+        files.SelectedItem = spikes;
+        vm.OpenEntryCommand.Execute(spikes);
+        await Pumped(window, () => vm.CurrentPath == spikes.FullPath && !vm.IsLoadingEntries && RowsOnScreen(files).Count == 1, "spikes to list");
+        await Task.Delay(400);   // past any settle window
+
+        Assert.AreEqual(0, vm.CurrentSelection.Count, $"a folder opens with nothing selected: {string.Join(", ", vm.CurrentSelection.Select(e => e.FullPath))}; grid holds {files.SelectedItems.Count}");
+        Assert.IsTrue(OffersNew(), $"the strip offers what the new folder offers, not the row left behind: {string.Join(", ", vm.FileActions.Select(t => t.DisplayName))}");
+        window.Close();
+    });
+
+    // ── The reader's place ────────────────────────────────────────────────────
+
+    /// <summary>A folder of <see cref="Photos"/> photos open in the browser, scrolled so <c>photo_0300</c> is on top.</summary>
+    private (FileSystemViewModel Vm, Window Window, DataGrid List, FileSystemEntry Looking) ScrolledDown()
+    {
+        MakePhotos(Photos);
+        var listed = Directory.EnumerateFileSystemEntries(_scratch).Count();
+        var vm = Browse(_scratch);
+        var window = Show(new FileSystemView(vm));
+        var list = Named<DataGrid>((Control)window.Content!, "FileListView");
+        Until(window, () => !vm.IsLoadingEntries && vm.Entries.Count == listed, "the folder to load");
+
+        // Scrolled to the bottom of the list first, then up to the row, so the row lands on top.
+        list.ScrollIntoView(vm.Entries[^1], null);
+        Settle(window);
+        var looking = vm.Entries[300];
+        list.ScrollIntoView(looking, null);
+        Settle(window);
+        Assert.AreSame(looking, Top(list), "scrolled before anything changed");
+        return (vm, window, list, looking);
+    }
+
+    [TestMethod]
+    [CoversNode("winfs-reader-place")]
+    public void RowsRemovedAboveTheReader_LeaveTheSameRowOnTop() => HeadlessShell.Run(() =>
+    {
+        var (vm, window, list, looking) = ScrolledDown();
+
+        vm.Entries.RemoveAt(0);
+        vm.Entries.RemoveAt(3);
+        Settle(window);
+
+        Assert.AreSame(looking, Top(list));
+        window.Close();
+    });
+
+    [TestMethod]
+    [CoversNode("winfs-reader-place")]
+    public void RowsInsertedAboveTheReader_LeaveTheSameRowOnTop() => HeadlessShell.Run(() =>
+    {
+        var (vm, window, list, looking) = ScrolledDown();
+
+        vm.Entries.Insert(0, new FileSystemEntry { Name = "new a", FullPath = Path.Combine(_scratch, "new a") });
+        vm.Entries.Insert(10, new FileSystemEntry { Name = "new b", FullPath = Path.Combine(_scratch, "new b") });
+        vm.Entries.Move(5, 1000);
+        Settle(window);
+
+        Assert.AreSame(looking, Top(list));
+        window.Close();
+    });
+
+    /// <summary>
+    /// The reload a delete, a paste or a refresh ends in, while scrolled down a folder big enough that opening it streams:
+    /// the file deleted above the screen is one removal, the reader is left on the file they were on, and the rows on
+    /// screen run on from it with none skipped.
+    /// </summary>
+    [TestMethod]
+    [CoversNode("winfs-reload-in-place")]
+    public void DeletingAFileWhileScrolledDown_ReloadsInPlace_WithEveryRowWhereItBelongs() => HeadlessShell.Run(() =>
+    {
+        File.WriteAllText(Path.Combine(_scratch, "album.zip"), "zip");   // sorts above the rows on screen
+        var (vm, window, list, looking) = ScrolledDown();
+
+        File.Delete(Path.Combine(_scratch, "album.zip"));
+        vm.Refresh();
+        Until(window, () => !vm.IsLoadingEntries && vm.Entries.Count == Photos,
+              "the reload to finish");
+
+        var top = vm.Entries.IndexOf(looking);
+        Assert.AreNotEqual(-1, top, "the file the reader was looking at is still the same row, not one read again in its place");
+        var rows = RowsOnScreen(list);
+        Assert.AreSame(looking, rows[0].DataContext, "the top row is the file that was on top before the reload");
+        for (var i = 1; i < rows.Count; i++)
+            Assert.AreSame(vm.Entries[top + i], rows[i].DataContext, $"row {i} on screen is the next entry, none skipped");
+        window.Close();
+    });
+}

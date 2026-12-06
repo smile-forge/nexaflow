@@ -1,4 +1,4 @@
-using Nexaflow.Features.WindowsFileSystem.Controls;
+using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.Features.WindowsFileSystem.FileActions;
 using Nexaflow.Tests.Fixtures;
 
@@ -19,7 +19,7 @@ public class ExternalAppsEditorRowTests
             Criteria = [new() { Type = CriteriaType.PathPattern, Value = @"C:\proj\**\*.slnx" }],
         };
 
-        var back = ExternalAppsEditorControl.AppRow.FromDefinition(def).ToDefinition();
+        var back = ExternalAppRow.FromDefinition(def).ToDefinition();
 
         Assert.AreEqual(1, back.Criteria.Count);
         Assert.AreEqual(CriteriaType.PathPattern, back.Criteria[0].Type);
@@ -33,7 +33,7 @@ public class ExternalAppsEditorRowTests
     {
         var def = new ExternalAppDefinition { DisplayName = "X", ApplicationPath = "x.exe", Extension = ".slnx" };
 
-        var back = ExternalAppsEditorControl.AppRow.FromDefinition(def).ToDefinition();
+        var back = ExternalAppRow.FromDefinition(def).ToDefinition();
 
         Assert.AreEqual(string.Empty, back.Extension);
         Assert.AreEqual(1, back.Criteria.Count);

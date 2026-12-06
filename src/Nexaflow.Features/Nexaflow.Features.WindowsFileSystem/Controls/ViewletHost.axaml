@@ -1,0 +1,66 @@
+<!--
+    One folder viewlet: the viewlet's own view, under a bar naming it in Large and Full. In Full the bar also switches
+    between the viewlet's page and the files', and cycles to the next full viewlet when there are several.
+    DataContext = a ViewletHostViewModel.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.WindowsFileSystem.ViewModels"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:viewing="using:Nexaflow.Visuals.Avalonia.Common.Viewing"
+             x:Class="Nexaflow.Features.WindowsFileSystem.Controls.ViewletHost"
+             x:DataType="vm:ViewletHostViewModel"
+             Height="{Binding Height}">
+
+    <UserControl.Styles>
+        <Style Selector="Button.pageToggle">
+            <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+        </Style>
+        <!-- The viewlet's page button is the accent one; the page not in front is dimmed. -->
+        <Style Selector="Button.pageToggle.viewlet">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                <Setter Property="Opacity" Value="0.85"/>
+            </Style>
+        </Style>
+        <Style Selector="Button.pageToggle.behind">
+            <Setter Property="Opacity" Value="0.5"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*" ClipToBounds="True">
+        <Border Grid.Row="0" IsVisible="{Binding ShowsBanner}" Padding="10,5"
+                Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding DisplayName}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextBrush}"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" IsVisible="{Binding IsFull}">
+                    <Button Classes="pageToggle viewlet" Classes.behind="{Binding !IsViewletViewActive}"
+                            Content="{loc:Str WindowsFileSystem.Viewlet.ViewletView}" Command="{Binding ShowViewletViewCommand}"
+                            AutomationProperties.AutomationId="Viewlet_ViewletView"/>
+                    <Button Classes="pageToggle" Classes.behind="{Binding IsViewletViewActive}"
+                            Content="{loc:Str WindowsFileSystem.Viewlet.FileView}" Command="{Binding ShowFileViewCommand}"
+                            AutomationProperties.AutomationId="Viewlet_FileView"/>
+                    <Button Classes="pageToggle" Content="{Binding NextFullViewletLabel}" IsVisible="{Binding HasNextFullViewlet}"
+                            Command="{Binding ShowNextFullViewletCommand}"
+                            AutomationProperties.AutomationId="Viewlet_SwitchViewlet"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <viewing:ModelHost Grid.Row="1" Model="{Binding Model}"
+                           HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+    </Grid>
+</UserControl>

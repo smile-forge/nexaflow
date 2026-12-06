@@ -1,0 +1,30 @@
+<!--
+    This PC's row colours, contributed as an IThemeContribution so they merge BELOW the active theme: every theme gets these
+    defaults, and any theme may retune a key by name without the shell or the feature referencing each other.
+
+    They tint each This PC row by its DriveIconType. They live here rather than in the categorical Swatch.* bank because the
+    relationship BETWEEN them carries meaning an arbitrary hue would lose: SSD is deliberately a deeper shade of HDD's blue
+    ("both are internal disks, one is faster"), and a theme retuning one should be able to keep that reading. Drawn by
+    Controls/DriveGlyph, in the drive list and the folder tree alike.
+
+    The disk kinds share one 🖴 glyph and are told apart by a coloured dot; Cloud and Linux have silhouettes of their own, so
+    they take the tint on their stroke and carry no dot (as USB carries none).
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Internal disks: the same blue, SSD darker. -->
+    <SolidColorBrush x:Key="Drive.Hdd"     Color="#0047AB"/>
+    <SolidColorBrush x:Key="Drive.Ssd"     Color="#002D8A"/>
+
+    <!-- Elsewhere: something the machine reaches rather than holds. -->
+    <SolidColorBrush x:Key="Drive.Network" Color="#00AA44"/>
+    <SolidColorBrush x:Key="Drive.Cloud"   Color="#0A84C1"/>
+
+    <!-- A Linux installed beside Windows — a WSL distro. Its penguin silhouette is its own, so the tint is on its stroke. -->
+    <SolidColorBrush x:Key="Drive.Linux"   Color="#D9A520"/>
+
+    <!-- Removable, optical, and anything an IThisPcItemProvider hasn't classified. -->
+    <SolidColorBrush x:Key="Drive.Unknown" Color="#888888"/>
+
+</ResourceDictionary>
