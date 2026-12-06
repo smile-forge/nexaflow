@@ -26,7 +26,8 @@ Shows a rich-text document, an `.rtf` file, laid out as its writer made it.
 ## Reading
 - The page only shows the document; it is changed in a word processor.
 - Select and copy the words as they read — never the RTF they are written in.
-- Ctrl+scroll, or Ctrl and plus or minus, makes the text larger or smaller; Ctrl+0 sets it back.
+- Ctrl+scroll, or Ctrl and plus or minus, makes the text larger or smaller; Ctrl+0 sets it back. The percentage at the right of the footer says how large it is, and picks a size from a list.
+- **Print** in the footer, or Ctrl+P, prints the whole document as it is drawn here, laid out for the paper the printer is given.
 - The footer counts the document's words and paragraphs, and gives the size of the file.
 
 ## Searching
