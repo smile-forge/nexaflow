@@ -55,7 +55,7 @@ public class MarkdownJourneyTests : UiJourneyTestBase
         CheckDoes("Outline closes again", "Markdown_ToggleOutline",
                   () => WaitForId("Markdown_Outline", 1) is null && WaitForId("Markdown_OutlineEmpty", 1) is null);
 
-        // Zoom, in the footer. The label is a TextBlock with a MouseLeftButtonUp handler rather than a Button,
+        // Zoom, in the footer. The label is a TextBlock that opens the presets when tapped rather than a Button,
         // so it supports no Invoke pattern — the base class falls back to a real click, which is what opens the
         // popup. The presets only exist in the UIA tree while it is open.
         CheckInvoke("Zoom label (opens the preset popup)", "Markdown_ZoomLabel");

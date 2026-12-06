@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common.Search;
 using Nexaflow.Search;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Text.Surface;
+
 using System;
 using System.Collections.Generic;
 using System.Globalization;

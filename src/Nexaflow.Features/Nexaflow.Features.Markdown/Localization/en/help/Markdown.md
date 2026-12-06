@@ -39,6 +39,9 @@ Markdown opens in its own tab — there's nothing to configure.
   sections and all, is put away, and a small **+n** under the heading says how many blocks wait there — press it to open
   the section again. Folding is how you are reading, not what is written: the document is unchanged, and a search or a
   link that lands inside a folded section opens it.
+- **Outline** — the toolbar's outline button opens the document's headings in a panel at the left. The heading of the
+  section you are reading is marked, and follows you as you scroll; press a heading, or pick one with the arrow keys and
+  press `Enter`, to go there. [Show me](locate:Markdown_ToggleOutline)
 
 Everything below works in both the rendered view and the preview — it's the same renderer.
 
