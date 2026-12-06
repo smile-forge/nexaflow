@@ -29,6 +29,7 @@ namespace Nexaflow.Tests.Features.Pdf.UI;
 /// so every reader control is asserted on what it did: a Contents row and the page buttons move the page number,
 /// the zoom buttons change the zoom, and a search for a word the page carries reports its hit.
 /// </para>
+/// The reader's views are Avalonia's, so it ships with the Avalonia app and is driven with <c>NEXAFLOW_TEST_JOURNEY_APP=Shell</c>.
 /// Interactive desktop only — run with <c>--filter "TestCategory=UI"</c>.
 /// </summary>
 [TestClass]
@@ -45,6 +46,16 @@ public class PdfJourneyTests : UiJourneyTestBase
     /// <i>passed</i> on hide, for the same reason — always null.)
     /// </summary>
     private const string PanelProxy = "Pdf_Tab_Properties";
+
+    /// <summary>
+    /// Edit image, on the ribbon a right-click on the pages opens: the surface names a ribbon's buttons by their verb, and the reader's verb
+    /// is <c>PdfEditImage</c>.
+    /// </summary>
+    private const string EditImage = "Diagram_Ribbon_PdfEditImage";
+
+    /// <summary>Whether the app driven ships the image editor, which Edit image opens — offered only where it does.</summary>
+    private static bool ShipsImageEditor =>
+        System.IO.File.Exists(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(BuiltOutput.App)!, "Nexaflow.Features.Images.dll"));
 
     private readonly EmptyModelStore _store = new();
 
@@ -142,6 +153,24 @@ public class PdfJourneyTests : UiJourneyTestBase
         // proves PdfPig parsed the document rather than the view merely rendering.
         Check("Properties shows the document title", () => WaitForPanelText(PdfSamples.MetadataTitle, 10));
 
+        // Every property is copied at once from the menu under the rows; the document goes out to another application from the toolbar.
+        if (CheckPresent("Properties", "Pdf_Properties") is { } properties)
+        {
+            var under = properties.BoundingRectangle;
+            RightClickAt(new System.Drawing.Point(under.X + under.Width / 2, under.Bottom + 12));
+            Wait.UntilInputIsProcessed();
+            CheckPresent("Copy every property", "Pdf_CopyAllProperties", 3);
+            Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.ESCAPE);
+            Wait.UntilInputIsProcessed();
+        }
+
+        CheckPresent("Open in another application", "Pdf_OpenExternal");
+
+        // A document with no outline says so on its Contents tab.
+        WaitForId("Pdf_Tab_Contents", 2)?.Click();
+        Wait.UntilInputIsProcessed();
+        Check("Contents says the document has none", () => WaitForId("Pdf_ContentsEmpty", 4) is { } empty && ValueOf(empty).Length > 0);
+
         // Hiding the panel has to actually hide it — a toggle that leaves the panel there is a defect.
         CheckDoes("Panel toggle", "Pdf_TogglePanel", () => WaitForId(PanelProxy, 2) is null);
         CheckDoes("Panel toggle (restore)", "Pdf_TogglePanel", () => WaitForId(PanelProxy, 4) is not null);
@@ -191,9 +220,19 @@ public class PdfJourneyTests : UiJourneyTestBase
         Check("Contents lists the second chapter", () => row is not null);
         if (row is not null)
         {
+            CheckPresent("Contents list", "Pdf_Contents");
             row.Click();
             Wait.UntilInputIsProcessed();
             Check("Clicking a contents row goes to its page", () => PageNumberIs("3", 6));
+
+            // A row's menu copies its title, with its page or not, or the whole outline.
+            row.RightClick();
+            Wait.UntilInputIsProcessed();
+            CheckPresent("Copy the entry's title", "Pdf_Contents_CopyTitle", 3);
+            CheckPresent("Copy it with its page", "Pdf_Contents_CopyTitleAndPage", 2);
+            CheckPresent("Copy the whole outline", "Pdf_Contents_CopyOutline", 2);
+            Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.ESCAPE);
+            Wait.UntilInputIsProcessed();
         }
 
         CheckDoes("Previous page", "Pdf_PreviousPage", () => PageNumberIs("2", 4));
@@ -236,13 +275,23 @@ if (WaitForId("Pdf_ConvertScans", 10) is not null)
             var middle = drawn.BoundingRectangle;
             RightClickAt(new System.Drawing.Point(middle.X + middle.Width / 2, middle.Y + middle.Height / 2));
             Wait.UntilInputIsProcessed();
-            CheckDoes("Edit the image", "Pdf_Page_EditImage", () => WaitForId("Image_EditSaveOptions", 10) is not null, seconds: 4);
+            if (ShipsImageEditor)
+            {
+                CheckDoes("Edit the image", EditImage, () => WaitForId("Image_EditSaveOptions", 10) is not null, seconds: 4);
 
-            // The document closed, the image the editor holds is gone with it: the editor says so, and offers only a copy.
-            CloseReaderTab();
-            CheckPresent("The editor says the image's document is gone, and offers a copy", "Image_SourceGoneSaveCopy", 10);
-            WaitForId("CloseTab_Artist", 6)?.Click();
-            Wait.UntilInputIsProcessed();
+                // The document closed, the image the editor holds is gone with it: the editor says so, and offers only a copy.
+                CloseReaderTab();
+                CheckPresent("The editor says the image's document is gone, and offers a copy", "Image_SourceGoneSaveCopy", 10);
+                WaitForId("CloseTab_Artist", 6)?.Click();
+                Wait.UntilInputIsProcessed();
+            }
+            else
+            {
+                // An app without the image editor has nowhere to open the image: the page's ribbon offers no Edit image.
+                Check("Edit image is not offered where the app has no image editor", () => WaitForId(EditImage, 2) is null);
+                Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.ESCAPE);
+                Wait.UntilInputIsProcessed();
+            }
         }
 
         // ── Editing the pages: a copy of the outlined document, so the sample stays as it is ──
@@ -414,6 +463,7 @@ if (WaitForId("Pdf_ConvertScans", 10) is not null)
 
         Check("Panel says it couldn't read the document",
               () => WaitForId("Pdf_PanelStatus", 10) is { } status && ValueOf(status).Length > 0);
+              CheckPresent("A document it can't read is offered to another application", "Pdf_FallbackOpenExternal", 4);
 
         AssertJourney();
     }

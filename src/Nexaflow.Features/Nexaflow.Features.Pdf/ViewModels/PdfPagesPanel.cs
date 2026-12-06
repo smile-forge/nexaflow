@@ -1,16 +1,16 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
-using System.Windows;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 
 using Nexaflow.Features.Pdf.Editing;
 using Nexaflow.Features.Pdf.Rendering;
-using Nexaflow.Visuals.Common.Behaviors;
+using Nexaflow.Visuals.Avalonia.Common.Behaviors;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Common.Previews;
+
 using Nexaflow.Media;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Pdf;
@@ -799,9 +799,10 @@ public sealed partial class PdfPagesPanel : ObservableObject, IDisposable
         }
     }
 
-    private static IReadOnlyDictionary<PdfPageCut, bool> Crossed(System.Windows.Media.Imaging.BitmapSource picture)
+    private static IReadOnlyDictionary<PdfPageCut, bool> Crossed(Bitmap picture)
     {
-        var ink = PdfInk.Of(picture);
+        PdfInk ink;
+        using (picture) ink = PdfInk.Of(picture);
         return EveryCut.ToDictionary(cut => cut, ink.Crosses);
     }
 

@@ -21,6 +21,9 @@
   <ItemGroup>
     <PackageReference Include="MSTest" Version="4.5.1" />
     <PackageReference Include="NSubstitute" Version="6.2.0" />
+    <!-- The PDF reader paints its pages with Avalonia: a headless session drawing with Skia, started once for the suite (AvaloniaPlatform). -->
+    <PackageReference Include="Avalonia.Headless" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
     <!-- PDFium, Chrome's PDF renderer, as the fidelity sweep's second reference beside Windows' own. -->
     <PackageReference Include="PDFiumCore" Version="157.0.8100" />
     <PackageReference Include="FlaUI.Core" Version="5.0.0" />

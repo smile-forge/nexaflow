@@ -37,6 +37,7 @@ using Nexaflow.Markdown.Layout.Printing;
 using Nexaflow.Markdown.Pdf;
 using Nexaflow.Markdown.Pdf.Editing;
 using Nexaflow.Markdown.Ast;
+using static Nexaflow.Features.Pdf.Services.PdfToolArguments;
 
 namespace Nexaflow.Features.Pdf.ViewModels;
 
@@ -83,6 +84,12 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
 
     /// <summary>The image editor's page kind — the Images feature's Artist, named by its kind as one feature opens another's page.</summary>
     private const string ImageEditorPageKind = "Artist";
+
+    /// <summary>
+    /// Whether the document's images open in the image editor here: they are published, and the app this tab runs in has the image
+    /// editor's page — the right-click Edit image and the assistant's pdf_edit_image are offered only then.
+    /// </summary>
+    private bool EditsImages => _publisher is not null && _shell.CanOpenTab(ImageEditorPageKind);
 
     /// <summary>Where the document's images are published; null where they are not.</summary>
     private readonly ILocationPublisher? _publisher;
@@ -419,7 +426,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
             return;
         }
 
-        foreach (var row in BuildPropertyRows(info)) Properties.Add(row);
+        foreach (var row in PdfInfoRows.For(info, FileName, TryFileSize())) Properties.Add(row);
         foreach (var entry in info.Outline)
             Contents.Add(new PdfOutlineItem(entry.Title, entry.Level, entry.PageNumber, entry.OffsetFromTop)
             {
@@ -652,7 +659,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
         _imagesLocation = null;
         _images = null;
         _imagesRoot = null;
-        if (_disposed || _publisher is null || !_opened) return;
+        if (_disposed || !_opened || !EditsImages || _publisher is null) return;
 
         var files = new PdfImageFiles(_session, work => _shell.RunOnUiAsync(async () =>
         {
@@ -857,39 +864,6 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
             ? PagesToRead([.. Enumerable.Range(1, pages.Count)], "pages", new PdfPagePictures(_session, pages, _session.Document, _scans))
             : null;
 
-    /// <summary>
-    /// One row per fact the document actually states. Empty fields are omitted rather than rendered as a
-    /// column of dashes — a panel of blanks reads as broken, and the absence is not information.
-    /// </summary>
-    private IEnumerable<PdfInfoRow> BuildPropertyRows(PdfDocumentInfo info)
-    {
-        yield return new PdfInfoRow(Str.Get("Pdf.Property.File"), FileName);
-
-        var size = TryFileSize();
-        if (size is long bytes) yield return new PdfInfoRow(Str.Get("Pdf.Property.Size"), SizeFormatter.FormatBytes(bytes));
-
-        yield return new PdfInfoRow(Str.Get("Pdf.Property.Pages"), info.PageCount.ToString());
-        yield return new PdfInfoRow(Str.Get("Pdf.Property.PdfVersion"), info.PdfVersion);
-
-        if (info.IsEncrypted)
-            // Worth saying plainly: the document IS encrypted, and it opened anyway because it only carries
-            // an owner password (a "no copying" flag any reader ignores). Claiming it isn't protected would
-            // be wrong; claiming we broke a password would be worse.
-            yield return new PdfInfoRow(Str.Get("Pdf.Property.Protection"), Str.Get("Pdf.Property.Protected"));
-
-        if (info.HasForm)
-            yield return new PdfInfoRow(Str.Get("Pdf.Property.Form"), info.FormFieldCount == 1 ? Str.Format("Pdf.Property.FieldsOneFormat", info.FormFieldCount) : Str.Format("Pdf.Property.FieldsManyFormat", info.FormFieldCount));
-
-        if (info.Title      is { } t) yield return new PdfInfoRow(Str.Get("Pdf.Property.Title"), t);
-        if (info.Author     is { } a) yield return new PdfInfoRow(Str.Get("Pdf.Property.Author"), a);
-        if (info.Subject    is { } s) yield return new PdfInfoRow(Str.Get("Pdf.Property.Subject"), s);
-        if (info.Keywords   is { } k) yield return new PdfInfoRow(Str.Get("Pdf.Property.Keywords"), k);
-        if (info.Creator    is { } c) yield return new PdfInfoRow(Str.Get("Pdf.Property.Creator"), c);
-        if (info.Producer   is { } p) yield return new PdfInfoRow(Str.Get("Pdf.Property.Producer"), p);
-        if (info.CreationDate is { } cd) yield return new PdfInfoRow(Str.Get("Pdf.Property.Created"), cd);
-        if (info.ModifiedDate is { } md) yield return new PdfInfoRow(Str.Get("Pdf.Property.Modified"), md);
-    }
-
     private long? TryFileSize() => _entry is { IsDirectory: false } file ? file.Size : null;
 
     /// <summary>
@@ -1071,8 +1045,9 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
          + "but an unusual layout can still defeat that, so if a page reads like nonsense, look at its image. "
          + "You can edit the document as the user can: pdf_split_pages cuts sheets printed several to a page into their pages "
          + "and puts them in reading order, pdf_merge_pages puts pages several to a sheet or folds them into a booklet, "
-         + "pdf_set_margins gives pages even margins and centres their content, and pdf_edit_image opens a page's image in the "
-         + "image editor. Each is an edit the user can undo, kept when they save the PDF.";
+         + "pdf_set_margins gives pages even margins and centres their content"
+         + (EditsImages ? ", and pdf_edit_image opens a page's image in the image editor" : string.Empty)
+         + ". Each is an edit the user can undo, kept when they save the PDF.";
 
     public IReadOnlyList<IClientTool> GetClientTools() =>
     [
@@ -1229,6 +1204,8 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
             SetMarginsToolAsync,
             parallelizable: false),
 
+        .. (EditsImages ? new IClientTool[]
+        {
         new DelegateClientTool(
             "pdf_edit_image",
             "Open one of a page's images in the image editor, as the user's right-click Edit image does, so it can be edited there "
@@ -1243,6 +1220,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
             ToolSafety.SafeOperation,
             EditImageToolAsync,
             parallelizable: false),
+            } : []),
 
         new DelegateClientTool(
             "pdf_view_page",
@@ -1378,7 +1356,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
 
         var maxHits = Math.Max(1, ReadInt(args, "max_hits") ?? 20);
 
-        var hits = await WithDocumentAsync(doc => FindHits(doc, query, maxHits, ct), ct);
+        var hits = await WithDocumentAsync(doc => PdfTextReader.FindHits(doc, query, maxHits, ct), ct);
         if (hits is null) return Unreadable();
         hits = [.. hits, .. ScanHits(query, maxHits - hits.Count)];
 
@@ -1455,37 +1433,6 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
         return ToolResult.Ok($"Read {_scans.Count} scanned page(s) of {FileName}.", sb.ToString());
     }
 
-    /// <summary>Page-by-page scan with a small window of context around each hit.</summary>
-    private static List<(int Page, string Snippet)> FindHits(
-        PdfDocument document, string query, int maxHits, CancellationToken ct)
-    {
-        const int Context = 80;
-        var hits = new List<(int, string)>();
-
-        // Content-stream order on purpose. This walks every page of the document to locate a phrase, and
-        // layout analysis would put a clustering pass on all of them; finding WHICH pages mention something
-        // does not need them read in order. The model then calls pdf_read_text on those pages, which does.
-        foreach (var page in PdfTextReader.ReadPages(
-            document, 1, document.NumberOfPages, long.MaxValue, PdfReadingOrder.ContentStream, ct))
-        {
-            var text  = page.Text;
-            var start = 0;
-            while (hits.Count < maxHits)
-            {
-                var at = text.IndexOf(query, start, StringComparison.OrdinalIgnoreCase);
-                if (at < 0) break;
-
-                var s = Math.Max(0, at - Context);
-                var e = Math.Min(text.Length, at + query.Length + Context);
-                hits.Add((page.PageNumber, text[s..e].Replace('\n', ' ').Trim()));
-                start = at + query.Length;
-            }
-            if (hits.Count >= maxHits) break;
-        }
-
-        return hits;
-    }
-
     private async Task<ToolResult> ListImagesToolAsync(JsonObject args, CancellationToken ct)
     {
         var page = ReadInt(args, "page");
@@ -1530,7 +1477,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
             $"Fetched image {index} from page {page}.",
             $"Image {index} of {images.Count} on page {page} of {FileName} is attached "
             + $"({SizeFormatter.FormatBytes(image.Bytes.Length)}, {image.Extension.TrimStart('.')}).")
-            with { Images = [new ContextImage(image.Bytes.ToArray(), MimeFor(image.Extension), label)] };
+            with { Images = [new ContextImage(image.Bytes.ToArray(), PdfImageReader.MimeFor(image.Extension), label)] };
     }
 
     /// <summary>
@@ -1547,7 +1494,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
         if (ReadInt(args, "page") is not int page)
             return ToolResult.Error("No page number was given.");
 
-        var embedded = await WithDocumentAsync(doc => ReadPageWithCoverage(doc, page, ct), ct);
+        var embedded = await WithDocumentAsync(doc => PdfImageReader.ReadPageWithCoverage(doc, page, ct), ct);
 
         if (embedded is { Count: 1 } && embedded[0].Coverage >= ScannedPageCoverage)
         {
@@ -1556,7 +1503,7 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
                 $"Read page {page} as a scanned image.",
                 $"Page {page} of {FileName} is a single full-page image — a scan, with no text to extract. "
                 + "It is attached for you to read.")
-                with { Images = [new ContextImage(only.Data.Bytes.ToArray(), MimeFor(only.Data.Extension),
+                with { Images = [new ContextImage(only.Data.Bytes.ToArray(), PdfImageReader.MimeFor(only.Data.Extension),
                                                   $"{FileName} page {page}")] };
         }
 
@@ -1580,63 +1527,13 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
                 with
             {
                 Images = [.. take.Select((e, i) => new ContextImage(
-                    e.Data.Bytes.ToArray(), MimeFor(e.Data.Extension), $"{FileName} page {page}, image {i + 1}"))],
+                    e.Data.Bytes.ToArray(), PdfImageReader.MimeFor(e.Data.Extension), $"{FileName} page {page}, image {i + 1}"))],
             };
         }
 
         return ToolResult.Error(
             $"Page {page} has no embedded image and couldn't be drawn. "
             + "Try pdf_read_text for this page instead.");
-    }
-
-    private static List<(PdfImageData Data, double Coverage)> ReadPageWithCoverage(
-        PdfDocument document, int pageNumber, CancellationToken ct)
-    {
-        var images = PdfImageReader.ReadPage(document, pageNumber, ct);
-        if (images.Count == 0) return [];
-
-        double pageArea;
-        try
-        {
-            var page = document.GetPage(pageNumber);
-            pageArea = page.Width * page.Height;
-        }
-        catch { pageArea = 0; }
-
-        // Coverage needs the live IPdfImage geometry, which ReadPage doesn't carry. Re-walk the page's images
-        // in the same order to line them up — the page is already parsed and cached, so this is cheap.
-        var geometry = new List<double>();
-        try
-        {
-            foreach (var image in document.GetPage(pageNumber).GetImages())
-                geometry.Add(PdfImageReader.PageCoverage(image, pageArea));
-        }
-        catch { }
-
-        var result = new List<(PdfImageData, double)>();
-        foreach (var data in images)
-        {
-            var coverage = data.IndexOnPage - 1 < geometry.Count ? geometry[data.IndexOnPage - 1] : 0;
-
-            // A page that yields exactly one image and no words at all is a scan even when its geometry is
-            // unreadable — the fallback exists because a degenerate bounding box must not send a scanned
-            // document down the "photograph the renderer" path, which needs a live browser.
-            if (coverage == 0 && images.Count == 1 && PageHasNoWords(document, pageNumber))
-                coverage = 1.0;
-
-            result.Add((data, coverage));
-        }
-        return result;
-    }
-
-    private static bool PageHasNoWords(PdfDocument document, int pageNumber)
-    {
-        try
-        {
-            foreach (var _ in document.GetPage(pageNumber).GetWords()) return false;
-            return true;
-        }
-        catch { return false; }
     }
 
     private Task<ToolResult> ViewPageToolAsync(JsonObject args, CancellationToken ct)
@@ -1909,59 +1806,9 @@ public sealed partial class PdfViewModel : ObservableObject, IPageViewModel, IDi
     private static string Described(IReadOnlyList<PdfPlacedPicture> drawn) =>
         string.Join("\n", drawn.Select((image, at) => $"{at + 1}: {Placement(image)}"));
 
-    private static double? ReadNumber(JsonObject args, string name)
-    {
-        if (!args.TryGetPropertyValue(name, out var node) || node is null) return null;
-        try { return node.GetValue<double>(); }
-        catch
-        {
-            return double.TryParse(node.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
-        }
-    }
-
-    private static string? ReadText(JsonObject args, string name) =>
-        args.TryGetPropertyValue(name, out var node) && node is not null ? node.ToString().Trim().ToLowerInvariant() : null;
-
-    private static bool? ReadFlag(JsonObject args, string name)
-    {
-        if (!args.TryGetPropertyValue(name, out var node) || node is null) return null;
-        try { return node.GetValue<bool>(); }
-        catch
-        {
-            return bool.TryParse(node.ToString(), out var parsed) ? parsed : null;
-        }
-    }
-
-    private static IReadOnlyList<int>? ReadNumbers(JsonObject args, string name)
-    {
-        if (!args.TryGetPropertyValue(name, out var node) || node is not JsonArray items) return null;
-        var numbers = new List<int>();
-        foreach (var item in items)
-            if (item is not null && double.TryParse(item.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
-                numbers.Add((int)number);
-        return numbers;
-    }
-
     private ToolResult Unreadable()
         => ToolResult.Error($"Nexaflow couldn't read {FileName} — it may be damaged, or protected with a "
                           + "password. The on-screen view may still render it.");
-
-    private static int? ReadInt(JsonObject args, string name)
-    {
-        if (!args.TryGetPropertyValue(name, out var node) || node is null) return null;
-        try { return (int)node.GetValue<double>(); }
-        catch
-        {
-            return int.TryParse(node.ToString(), out var parsed) ? parsed : null;
-        }
-    }
-
-    private static string MimeFor(string extension) => extension switch
-    {
-        ".jpg" => "image/jpeg",
-        ".jp2" => "image/jp2",
-        _      => "image/png",
-    };
 
     // ── Teardown ──────────────────────────────────────────────────────────
 

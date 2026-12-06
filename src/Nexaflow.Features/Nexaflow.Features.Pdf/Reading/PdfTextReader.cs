@@ -287,4 +287,36 @@ internal static class PdfTextReader
         if (sb.Length > 0 && !char.IsWhiteSpace(sb[^1])) sb.Append(' ');
         sb.Append(value);
     }
+
+    /// <summary>
+    /// Where <paramref name="query"/> is written in <paramref name="document"/>, case aside: each page it is on, with the words either side
+    /// of it — at most <paramref name="maxHits"/>, in the order the pages come.
+    /// </summary>
+    public static List<(int Page, string Snippet)> FindHits(PdfDocument document, string query, int maxHits, CancellationToken ct)
+    {
+        const int Context = 80;
+        var hits = new List<(int, string)>();
+
+        // Content-stream order on purpose. This walks every page of the document to locate a phrase, and
+        // layout analysis would put a clustering pass on all of them; finding WHICH pages mention something
+        // does not need them read in order. The model then calls pdf_read_text on those pages, which does.
+        foreach (var page in ReadPages(document, 1, document.NumberOfPages, long.MaxValue, PdfReadingOrder.ContentStream, ct))
+        {
+            var text  = page.Text;
+            var start = 0;
+            while (hits.Count < maxHits)
+            {
+                var at = text.IndexOf(query, start, StringComparison.OrdinalIgnoreCase);
+                if (at < 0) break;
+
+                var s = Math.Max(0, at - Context);
+                var e = Math.Min(text.Length, at + query.Length + Context);
+                hits.Add((page.PageNumber, text[s..e].Replace('\n', ' ').Trim()));
+                start = at + query.Length;
+            }
+            if (hits.Count >= maxHits) break;
+        }
+
+        return hits;
+    }
 }

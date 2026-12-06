@@ -146,6 +146,12 @@ public interface IShellServices
     /// </summary>
     Page? FindTab(string pageKind, Dictionary<string, string>? pageParams = null);
 
+    /// <summary>
+    /// Whether this app has a page of <paramref name="pageKind"/> to open — the kind another feature's page is, which a feature offers
+    /// to open only where the app it runs in ships that feature.
+    /// </summary>
+    bool CanOpenTab(string pageKind);
+
     /// <summary>Shows a transient error toast in the focused window.</summary>
     void ShowError(string message);
 
