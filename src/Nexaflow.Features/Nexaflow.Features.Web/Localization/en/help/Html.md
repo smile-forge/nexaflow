@@ -9,6 +9,8 @@ Opens web pages and local HTML files in a tab.
 - Open an HTML file: choose **Browse** on any `.html` or `.htm` file in the File System page.
 - Open the address a shortcut points to: open the `.url` file.
 - An address handed over by another page, such as a device's published address on the Network page, opens here.
+- Type a web address on its own in [the AI bar](locate:AiInputBox), starting with `https://` or `http://`, and it opens here instead of going to the assistant. An address inside a sentence is still a question for the assistant.
+- Type `/web` in the AI bar to open the workspace's home page. It is Google until you set another as **Home page** under **Web** in the workspace's Configure page.
 - A page inside an archive or a disk image is unpacked to a temporary copy first, then shown.
 
 ## Moving around

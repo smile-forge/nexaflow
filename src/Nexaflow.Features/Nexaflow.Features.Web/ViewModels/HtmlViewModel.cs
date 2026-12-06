@@ -1,158 +1,122 @@
+using System.Diagnostics;
+using System.Text.Json.Nodes;
+
+using Avalonia.Media.Imaging;
+
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
-using Nexaflow.Features.Web.Views;
+using Nexaflow.Features.Web.Dependencies;
+using Nexaflow.Features.Web.Model;
 using Nexaflow.IO.Common;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Common.Previews;
-using Nexaflow.Visuals.Web;
-using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.IO;
-using System.Text.Json.Nodes;
-using System.Threading;
-using System.Threading.Tasks;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Nexaflow.Visuals.Avalonia.Common.Previews;
 
 namespace Nexaflow.Features.Web.ViewModels;
 
 /// <summary>
-/// Backing view-model for the <see cref="Views.HtmlView"/> tab.
-/// Resolves a local .html or .url file path to a navigable URI and exposes
-/// metadata for the tab title / toolbar.
+/// The Web tab as its view draws it: the address it was opened on worked out (<see cref="WebAddresses"/>), where the browser is
+/// and what the page is called, whether it can step back or forward, the fallback when there is no browser, and the assistant's
+/// view of the page — its context, and the tools that picture and scroll it through the <see cref="Live"/> page the view hands over.
 /// </summary>
 public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextPreview
 {
     /// <summary>The longest edge of the screenshot the AI is handed: enough to read the page's text.</summary>
     private const double ToolCaptureEdge = 1200;
 
-
-    /// <summary>The URI that WebView2 should navigate to — <c>about:blank</c> until <see cref="Loaded"/> has worked it out.</summary>
-    public Uri NavigationUri { get; private set; } = new("about:blank");
-
-    /// <summary>The page's address worked out: a shortcut's target read, a file inside an archive extracted to a copy on
-    /// this disk. Started by the constructor, because the file may be on a location, where reading it is a round trip;
-    /// the view navigates once it completes.</summary>
-    public Task Loaded { get; }
-
-    /// <summary>The runtime's file system the page's file is read through.</summary>
-    private readonly IVirtualFileSystem _vfs;
-
-    /// <summary>The shell the fallback offers and reports through.</summary>
     private readonly IShellServices _shell;
 
-    /// <summary>Display name shown in the toolbar (file name without path).</summary>
+    /// <summary>The address the browser goes to first — <c>about:blank</c> until <see cref="Loaded"/> has worked it out.</summary>
+    public Uri NavigationUri { get; private set; } = WebAddresses.Blank;
+
+    /// <summary>The page's address worked out: a shortcut's target read, a file inside an archive extracted to a copy on this disk.
+    /// Started by the constructor, because the file may be on a location, where reading it is a round trip; the view navigates once
+    /// it completes.</summary>
+    public Task Loaded { get; }
+
+    /// <summary>Display name of what the tab was opened on.</summary>
     public string FileName { get; }
+
+    /// <summary>The browser showing the page, once the view has one; null before then, and where the browser cannot run.</summary>
+    public ILiveWebPage? Live { get; set; }
 
     [ObservableProperty] private string _currentUrl = string.Empty;
     [ObservableProperty] private bool   _isLoading  = true;
 
-    /// <summary>The loaded document's title (from WebView2), or empty before it's known.
-    /// Drives the tab title when present; otherwise the URL-derived form is used.</summary>
+    /// <summary>The loaded document's title, or empty before it's known. Drives the tab title when present; otherwise the
+    /// URL-derived form is used.</summary>
     [ObservableProperty] private string _pageTitle = string.Empty;
 
-    /// <summary>A small picture of the page as it was last loaded, for the context preview; null until one is taken.
-    /// Frozen, so the preview can bind it from wherever it is built.</summary>
-    [ObservableProperty] private ImageSource? _snapshot;
+    /// <summary>A small picture of the page as it was last loaded, for the context preview; null until one is taken.</summary>
+    [ObservableProperty] private Bitmap? _snapshot;
 
-    /// <summary>False when the embedded WebView2 control couldn't be started on this machine
-    /// (e.g. the Edge WebView2 runtime is missing). The view swaps to a fallback panel that offers
-    /// to open the page in the user's default browser instead.</summary>
+    /// <summary>False when the browser couldn't be started on this machine (e.g. the Edge WebView2 runtime is missing). The view
+    /// swaps to a fallback panel that offers to open the page in the user's default browser instead.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WebViewVisible))]
     private bool _webViewAvailable = true;
 
-    /// <summary>True while a shell-level modal overlay (AI response, Options, confirmation…) covers the
-    /// page. The WebView's native HWND renders above all WPF content, so it must hide to let the overlay
-    /// show. Driven by the view via <see cref="IAirspaceContent"/>.</summary>
+    /// <summary>True while a shell-level modal overlay (AI response, Options, confirmation…) covers the page. The browser is a
+    /// native window that draws over everything in the app's window, so it must hide to let the overlay show. Driven by the view
+    /// through <see cref="IAirspaceContent"/>.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WebViewVisible))]
     private bool _isCovered;
 
-    /// <summary>The WebView is shown only when it's available AND not hidden behind a shell overlay.</summary>
+    /// <summary>The browser is shown only when it's available AND not hidden behind a shell overlay.</summary>
     public bool WebViewVisible => WebViewAvailable && !IsCovered;
+
+    /// <summary>Whether there is a page to go back to; Back is greyed out until there is.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(GoBackCommand))]
+    private bool _canGoBack;
+
+    /// <summary>Whether there is a page to go forward to; Forward is greyed out until there is.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(GoForwardCommand))]
+    private bool _canGoForward;
+
+    /// <summary>Human-readable reason the browser is unavailable; shown on the fallback panel.</summary>
+    [ObservableProperty] private string _failureMessage = string.Empty;
+
+    /// <summary>True when the failure is specifically a missing Edge WebView2 runtime — drives the "install the runtime" link on
+    /// the fallback panel.</summary>
+    [ObservableProperty] private bool _runtimeMissing;
 
     /// <summary>Raised when the URL or page title changes, so the tab title + breadcrumb can refresh.</summary>
     public event Action? PageChanged;
 
-    /// <summary>Raised to take the embedded browser to an address; the view does the navigating.</summary>
-    public event Action<string>? NavigationRequested;
-
-    /// <summary>Set by the view: captures the live page as a PNG no longer than the given edge (null if unavailable).
-    /// Feeds the AI a screenshot of what the user is looking at, and takes <see cref="Snapshot"/>.</summary>
-    public Func<double, CancellationToken, Task<byte[]?>>? CaptureScreenshotAsync { get; set; }
-
-    /// <summary>Set by the view: reads the current scroll position and content/viewport heights, so the AI
-    /// can tell how much of the page is visible and whether there's more above/below. Null if unavailable.</summary>
-    public Func<CancellationToken, Task<WebScrollInfo?>>? GetScrollInfoAsync { get; set; }
-
-    /// <summary>Set by the view: scrolls by a signed fraction of the viewport height (e.g. +0.75 down,
-    /// -0.75 up), then settles, so the AI can walk through a page taller than the viewport.</summary>
-    public Func<double, CancellationToken, Task>? ScrollByViewportFractionAsync { get; set; }
-
-    /// <summary>Human-readable reason the embedded browser is unavailable; shown on the fallback panel.</summary>
-    [ObservableProperty] private string _failureMessage = string.Empty;
-
-    /// <summary>True when the failure is specifically a missing Edge WebView2 runtime — drives the
-    /// "install the runtime" link on the fallback panel.</summary>
-    [ObservableProperty] private bool _runtimeMissing;
-
-    public HtmlViewModel(string filePath, IVirtualFileSystem vfs, IShellServices shell)
+    public HtmlViewModel(string filePath, IVirtualFileSystem files, IShellServices shell)
     {
-        FileName = vfs.GetDisplayName(filePath);
-        _vfs     = vfs;
+        FileName = files.GetDisplayName(filePath);
         _shell   = shell;
-        Loaded   = ResolveAsync(filePath);
+        Loaded   = ResolveAsync(filePath, files);
     }
 
-    private async Task ResolveAsync(string filePath)
+    private async Task ResolveAsync(string filePath, IVirtualFileSystem files)
     {
-        NavigationUri = Path.GetExtension(filePath).Equals(".url", StringComparison.OrdinalIgnoreCase)
-            ? await ResolveUrlShortcutAsync(filePath)
-            : new Uri(await RealizeLocalFileAsync(filePath));
-
-        CurrentUrl = NavigationUri.ToString();
+        NavigationUri = await WebAddresses.ResolveAsync(filePath, files);
+        CurrentUrl    = NavigationUri.ToString();
     }
 
-    /// <summary>A real, WebView2-navigable path. A file inside a disk image / archive is virtual — WebView2
-    /// can't load it, so materialise it to a temp copy first; a real on-disk file passes straight through.</summary>
-    private async Task<string> RealizeLocalFileAsync(string filePath)
+    // ── The browser ──────────────────────────────────────────────────────
+
+    /// <summary>Takes the browser to <paramref name="url"/> (used by breadcrumb crumbs).</summary>
+    public void NavigateTo(string url)
     {
-        try { return await _vfs.MaterializeFileAsync(filePath); }
-        catch { return filePath; }
+        if (Uri.TryCreate(url, UriKind.Absolute, out var address)) Live?.Navigate(address);
     }
 
-    /// <summary>
-    /// Parses an Internet Shortcut (.url) file and extracts the URL= value.
-    /// Falls back to about:blank on any error.
-    /// </summary>
-    private async Task<Uri> ResolveUrlShortcutAsync(string filePath)
-    {
-        try
-        {
-            using var reader = new StringReader(await _vfs.ReadAllTextAsync(filePath));
-            string? line;
-            while ((line = reader.ReadLine()) is not null)
-            {
-                if (line.StartsWith("URL=", StringComparison.OrdinalIgnoreCase))
-                {
-                    var raw = line[4..].Trim();
-                    if (Uri.TryCreate(raw, UriKind.Absolute, out var uri))
-                        return uri;
-                }
-            }
-        }
-        catch { /* fall through */ }
+    [RelayCommand(CanExecute = nameof(CanGoBack))]
+    private void GoBack() => Live?.GoBack();
 
-        return new Uri("about:blank");
-    }
+    [RelayCommand(CanExecute = nameof(CanGoForward))]
+    private void GoForward() => Live?.GoForward();
 
-    // ── The embedded browser ──────────────────────────────────────────────
-
-    /// <summary>Takes the embedded browser to <paramref name="url"/> (used by breadcrumb crumbs).</summary>
-    public void NavigateTo(string url) => NavigationRequested?.Invoke(url);
+    [RelayCommand]
+    private void Reload() => Live?.Reload();
 
     /// <summary>The browser has set off for <paramref name="url"/>. The old title no longer applies; the URL form shows until
     /// the new title arrives.</summary>
@@ -180,9 +144,16 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
         PageChanged?.Invoke();
     }
 
+    /// <summary>The browser's history has changed: where it can now step to.</summary>
+    public void ReportHistory(bool canGoBack, bool canGoForward)
+    {
+        CanGoBack    = canGoBack;
+        CanGoForward = canGoForward;
+    }
+
     /// <summary>
-    /// The embedded browser cannot run on this machine: the page swaps to its fallback panel and offers to open the page in
-    /// the user's default browser instead.
+    /// The browser cannot run on this machine: the page swaps to its fallback panel and offers to open the page in the user's
+    /// default browser instead.
     /// </summary>
     public void ReportBrowserUnavailable(bool runtimeMissing, string message)
     {
@@ -193,7 +164,7 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
         PageChanged?.Invoke();
 
         // Proactively offer to open it externally; the in-tab panel stays as a fallback if they decline.
-        if (CanOpenExternally())
+        if (WebAddresses.CanHandOver(NavigationUri))
             _shell.ShowConfirmation(
                 Str.Get("Web.Fallback.UnavailableTitle"),
                 Str.Format("Web.Fallback.UnavailableFormat", FailureMessage),
@@ -202,9 +173,10 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
     }
 
     /// <summary>Opens the page in the user's default browser, when its address is one the OS shell may be handed.</summary>
-    public void OpenInDefaultBrowser()
+    [RelayCommand]
+    private void OpenInDefaultBrowser()
     {
-        if (!CanOpenExternally())
+        if (!WebAddresses.CanHandOver(NavigationUri))
         {
             _shell.ShowError("This page can't be opened in an external browser.");
             return;
@@ -221,19 +193,11 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
     }
 
     /// <summary>Opens the WebView2 runtime's download page in the user's default browser.</summary>
-    public void OpenRuntimeDownload(Uri downloadPage)
+    [RelayCommand]
+    private void OpenRuntimeDownload()
     {
-        try { Process.Start(new ProcessStartInfo(downloadPage.AbsoluteUri) { UseShellExecute = true }); }
+        try { Process.Start(new ProcessStartInfo(WebView2Dependency.DownloadPage) { UseShellExecute = true }); }
         catch (Exception ex) { _shell.ShowError(Str.Format("Web.Error.OpenDownloadPageFormat", ex.Message)); }
-    }
-
-    /// <summary>Only hand http(s)/file URLs to the OS shell — never arbitrary schemes from a .url file.</summary>
-    private bool CanOpenExternally()
-    {
-        var scheme = NavigationUri.Scheme;
-        return scheme == Uri.UriSchemeHttp
-            || scheme == Uri.UriSchemeHttps
-            || scheme == Uri.UriSchemeFile;
     }
 
     // ── IContextPreview ───────────────────────────────────────────────────
@@ -241,7 +205,7 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
     /// <summary>
     /// A reminder of the page for the conversation context panel: its <see cref="Snapshot"/> and address — what the
     /// conversation is about, not a second browser (the live one cannot be shown twice). The panel's header gives its
-    /// title. A fresh control each time the chip is selected, per the contract; it binds to the snapshot but owns none
+    /// title. A fresh model each time the chip is selected, per the contract; its view binds to the snapshot but owns none
     /// of it.
     /// </summary>
     public object CreateContextPreview() => new PagePreview<HtmlViewModel>(this);
@@ -252,9 +216,9 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
     /// </summary>
     public async Task TakeSnapshotAsync(CancellationToken ct)
     {
-        if (!WebViewAvailable || CaptureScreenshotAsync is null) return;
+        if (!WebViewAvailable || Live is not { } live) return;
 
-        var png = await CaptureScreenshotAsync(PageSnapshot.MaxEdge, ct);
+        var png = await live.CapturePngAsync(PageSnapshot.MaxEdge, ct);
         if (ct.IsCancellationRequested || png is not { Length: > 0 }) return;
 
         Snapshot = PageSnapshot.Decode(png);
@@ -317,52 +281,29 @@ public partial class HtmlViewModel : ObservableObject, IPageViewModel, IContextP
 
     private async Task<ToolResult> ScrollWebPageToolAsync(JsonObject args, CancellationToken ct)
     {
-        if (!WebViewAvailable || ScrollByViewportFractionAsync is null)
+        if (!WebViewAvailable || Live is not { } live)
             return ToolResult.Error("The web page can't be scrolled right now.");
 
         var up = string.Equals(args["direction"]?.GetValue<string>()?.Trim(), "up", StringComparison.OrdinalIgnoreCase);
-        await ScrollByViewportFractionAsync(up ? -0.75 : 0.75, ct);
+        await live.ScrollByViewportFractionAsync(up ? -0.75 : 0.75, ct);
         return await BuildCaptureResultAsync(ct);
     }
 
     /// <summary>Captures the current view and reports how much of the page it covers, as one tool result.</summary>
     private async Task<ToolResult> BuildCaptureResultAsync(CancellationToken ct)
     {
-        if (!WebViewAvailable || CaptureScreenshotAsync is null)
+        if (!WebViewAvailable || Live is not { } live)
             return ToolResult.Error("The web page can't be captured right now.");
 
-        var png = await CaptureScreenshotAsync(ToolCaptureEdge, ct);
+        var png = await live.CapturePngAsync(ToolCaptureEdge, ct);
         if (png is not { Length: > 0 })
             return ToolResult.Error("Couldn't capture the page image.");
 
-        var info    = GetScrollInfoAsync is not null ? await GetScrollInfoAsync(ct) : null;
-        var metrics = DescribeScroll(info);
+        var metrics = (await live.ReadScrollAsync(ct))?.Describe() ?? string.Empty;
         var text    = "A screenshot of the current web view is attached for you to look at."
                     + (metrics.Length > 0 ? " " + metrics : string.Empty);
 
         return ToolResult.Ok($"Captured the page ({CurrentUrl}).", text)
             with { Images = [new ContextImage(png, "image/png", CurrentUrl)] };
-    }
-
-    /// <summary>Describes, for the model, how much of the page the current view covers and where to scroll.</summary>
-    private static string DescribeScroll(WebScrollInfo? info)
-    {
-        if (info is null || info.ViewportHeight <= 0) return string.Empty;
-
-        double total = info.ContentHeight, view = info.ViewportHeight, y = info.ScrollY;
-        if (total <= view + 1) return "The whole page fits in this view.";
-
-        var startPct  = y / total * 100;
-        var endPct    = Math.Min(100, (y + view) / total * 100);
-        var viewports = total / view;
-        var atTop     = y <= 1;
-        var atBottom  = y + view >= total - 1;
-
-        var hints = new List<string>();
-        if (!atBottom) hints.Add("scroll down to see more below");
-        if (!atTop)    hints.Add("scroll up to see content above");
-
-        return $"This view covers about {startPct:0}–{endPct:0}% of the full page "
-             + $"(the page is ~{viewports:0.0}× the viewport height). You can {string.Join(", or ", hints)}.";
     }
 }

@@ -66,7 +66,7 @@ src/Nexaflow.Features/Nexaflow.Features.UsbProbe/ViewModels/UsbToolTile.cs
 src/Nexaflow.Features/Nexaflow.Features.Video/ViewModels/KeyframeViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.Video/ViewModels/VideoViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.VirtualDisk/ViewModels/DiskNode.cs
-src/Nexaflow.Features/Nexaflow.Features.Web/ViewModels/HtmlViewModel.cs
+
 src/Nexaflow.Features/Nexaflow.Features.WindowsApps/ViewModels/WindowsAppsViewModel.cs
 
 src/Nexaflow.Visuals.Terminal/ViewModels/TerminalViewModel.cs
