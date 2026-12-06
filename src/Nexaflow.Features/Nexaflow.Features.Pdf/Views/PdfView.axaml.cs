@@ -5,6 +5,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Nexaflow.Features.Pdf.Models;
 using Nexaflow.Features.Pdf.ViewModels;
 using Nexaflow.IO.Documents;
@@ -44,6 +45,13 @@ public partial class PdfView : UserControl
     private bool _loaded;
     private PdfViewModel? _model;
 
+    /// <summary>
+    /// The page the reader last went to — by a contents row, the page buttons or box, the assistant — which the page box says until the
+    /// reader moves the pages themselves: at the end of a document several pages stand on screen at once, and the one asked for is the
+    /// one being read.
+    /// </summary>
+    private int? _wentTo;
+
     public PdfView()
     {
         InitializeComponent();
@@ -57,7 +65,12 @@ public partial class PdfView : UserControl
             Model?.OpenLink(e.Url);
             e.Handled = true;
         };
-        Pages.PlaceChanged += (_, _) => FollowPlace();
+        Pages.PlaceChanged += (_, _) => FollowPlaceOnceShown();
+
+        // The reader moving the pages themselves — the wheel, the keys, the scroll bar — has the page box follow them again.
+        Pages.AddHandler(PointerWheelChangedEvent, (_, _) => _wentTo = null, RoutingStrategies.Tunnel, handledEventsToo: true);
+        Pages.AddHandler(PointerPressedEvent, (_, _) => _wentTo = null, RoutingStrategies.Tunnel, handledEventsToo: true);
+        Pages.AddHandler(KeyDownEvent, (_, _) => _wentTo = null, RoutingStrategies.Tunnel, handledEventsToo: true);
         Pages.SizeChanged += (_, _) => Model?.OpenPendingPage();
         Pages.GotFocus += (_, _) => AreaMarker.Hide();
 
@@ -91,10 +104,17 @@ public partial class PdfView : UserControl
         if (_model is not { } model) return;
 
         model.NavigateToPage = (page, offsetFromTop) =>
-            model.PageStart(page - 1) is { } start && Pages.ShowOn(start, (offsetFromTop ?? 0) * PdfPageMeasure.DipsPerPoint);
+        {
+            if (model.PageStart(page - 1) is not { } start || !Pages.ShowOn(start, (offsetFromTop ?? 0) * PdfPageMeasure.DipsPerPoint)) return false;
+
+            _wentTo = page;
+            model.CurrentPage = page;
+            return true;
+        };
         model.FindInPages = FindInPages;
         model.StepFound = by =>
         {
+            _wentTo = null;
             Pages.Step(by);
             return Pages.At;
         };
@@ -133,11 +153,67 @@ public partial class PdfView : UserControl
         Pages.Focus();
     }
 
-    /// <summary>The page being read: the one the surface shows from, as it scrolls.</summary>
+    /// <summary>A reading of the page being read waits to be taken, once the pages have been drawn where they now stand.</summary>
+    private bool _followQueued;
+
+    /// <summary>
+    /// Reads the page being read once the pages are drawn where they now stand: the surface says it moved before it slides what it shows
+    /// into place, and what stands where on the screen is only known after.
+    /// </summary>
+    private void FollowPlaceOnceShown()
+    {
+        if (_followQueued) return;
+        _followQueued = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _followQueued = false;
+            FollowPlace();
+        }, DispatcherPriority.Background);
+    }
+
+    /// <summary>
+    /// The page being read, as the pages move: the one gone to, until the reader moves them themselves; else the one the surface shows
+    /// from — and the last, once the view stands at the end of a document it scrolls through, where the last page can never reach the top.
+    /// </summary>
     private void FollowPlace()
     {
-        if (Model is { } model && Pages.ShownFrom is var shown and >= 0 && model.PageIndexAt(shown) is { } index)
-            model.CurrentPage = index + 1;
+        if (Model is not { } model) return;
+        if (_wentTo is { } page)
+        {
+            model.CurrentPage = page;
+            return;
+        }
+
+        if (model.PageCount > 1 && AtEnd(model) && !AtStart(model)) model.CurrentPage = model.PageCount;
+        else if (Pages.ShownFrom is var shown and >= 0 && model.PageIndexAt(shown) is { } index) model.CurrentPage = index + 1;
+    }
+
+    /// <summary>Whether the bottom of the last page stands on screen: nothing of the document is left below it to scroll to.</summary>
+    private bool AtEnd(PdfViewModel model) =>
+        PageOnScreen(model, fromBottom: true) is var (index, shown) && index == model.PageCount - 1 && shown.Bottom <= Pages.Bounds.Height + 0.5;
+
+    /// <summary>Whether the top of the first page stands on screen: nothing of the document is scrolled past.</summary>
+    private bool AtStart(PdfViewModel model) =>
+        PageOnScreen(model, fromBottom: false) is var (index, shown) && index == 0 && shown.Top >= -0.5;
+
+    /// <summary>
+    /// The page nearest the bottom, or the top, of the view down its middle — what stands there, past the room between pages — and where it
+    /// stands on the surface; null where no page is near.
+    /// </summary>
+    private (int Index, Rect Shown)? PageOnScreen(PdfViewModel model, bool fromBottom)
+    {
+        var height = Pages.Bounds.Height;
+        var across = Pages.Bounds.Width / 2;
+        const double Step = 4;
+        const double Reach = 160;
+        for (var gone = 1.0; gone < Math.Min(Reach, height); gone += Step)
+        {
+            var at = new Point(across, fromBottom ? height - gone : gone);
+            if (Pages.PieceUnder(at, PdfPieceKinds.Page) is var (part, bounds) && model.PageIndexAt(part.Start) is { } index)
+                return (index, Pages.FromContent(bounds));
+        }
+
+        return null;
     }
 
     // ── The panel ─────────────────────────────────────────────────────────

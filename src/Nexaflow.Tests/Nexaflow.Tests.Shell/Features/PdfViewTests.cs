@@ -4,6 +4,7 @@ using System.Reflection;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -131,6 +132,42 @@ public class PdfViewTests
 
             Assert.AreEqual(before * 1.25, pages.Magnification, 1e-9);
             StringAssert.Contains(Named<TextBlock>(view, "Pdf_Zoom").Text, "%");
+        }
+        finally
+        {
+            window.Close();
+            vm.Dispose();
+        }
+    });
+
+    [TestMethod]
+    public void ThePageBox_SaysThePageGoneTo_AndTheLastPage_OnceTheReaderScrollsToTheEnd() => HeadlessShell.Run(() =>
+    {
+        var vm = Opened();
+        var view = new PdfView(vm);
+        var window = Show(view);
+        window.Height = 600;
+        try
+        {
+            Until(window, () => vm.PageCount == 3, "the document read");
+            Until(window, () => vm.GoToPage(3), "the pages laid, to go to");
+            Settle(window);
+            Assert.AreEqual(3, vm.CurrentPage, "the page gone to, though the last page cannot reach the top");
+
+            Assert.IsTrue(vm.GoToPage(vm.CurrentPage - 1));
+            Settle(window);
+            Assert.AreEqual(2, vm.CurrentPage, "and back a page from there");
+
+            // The reader scrolls to the top, then to the end, themselves: the box follows the pages, and says the last at the end.
+            var pages = Named<NexaTextSurface>(view, "Pdf_Pages");
+            var middle = pages.TranslatePoint(new Point(pages.Bounds.Width / 2, pages.Bounds.Height / 2), window)!.Value;
+            for (var notch = 0; notch < 30; notch++) window.MouseWheel(middle, new Vector(0, 1));
+            Settle(window);
+            Assert.AreEqual(1, vm.CurrentPage, "at the top, the first page");
+
+            for (var notch = 0; notch < 30; notch++) window.MouseWheel(middle, new Vector(0, -1));
+            Settle(window);
+            Assert.AreEqual(3, vm.CurrentPage, "at the end, the last page");
         }
         finally
         {
