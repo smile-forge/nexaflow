@@ -4,19 +4,21 @@
     <!-- ICE61 is the expected, benign companion of MajorUpgrade/@AllowSameVersionUpgrades. -->
     <SuppressIces>ICE61</SuppressIces>
     <!--
-      WIX1101 says a versioned file was given its language by the project rather than by the file. That is the
-      point for the fonts, which are the only files given one (see HarvestCoreOutput): a font has no language to
+      WIX1101 says a versioned file was given its language by the project rather than by the file.     That is the
+      point for the fonts, which are the only files given one (see HarvestAppOutput): a font has no language to
       state, and 0, neutral, is the honest answer — the warning has nothing left to tell.
     -->
     <SuppressSpecificWarnings>1101</SuppressSpecificWarnings>
     <!--
-      The payload is built by BuildAppPayload and HarvestToolsOutput below, not by anything Visual Studio can
-      see, so its fast up-to-date check would skip this project whenever only Core's sources changed. MSBuild's
+      The payload is built by PublishAppPayload and HarvestToolsOutput below, not by anything Visual Studio can
+      see, so its fast up-to-date check would skip this project whenever only the app's sources changed. MSBuild's
       own incrementality is what decides here.
     -->
     <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
-    <_CoreCsproj>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\src\Nexaflow.Core\Nexaflow.Core.csproj'))</_CoreCsproj>
-    <NexaflowVersion>$([System.Text.RegularExpressions.Regex]::Match($(_CoreCsproj), '&lt;Version&gt;([^&lt;]+)&lt;/Version&gt;').Groups[1].Value)</NexaflowVersion>
+    <!-- The app the MSI carries: the Avalonia shell, built as Nexaflow.exe. Its <Version> is the release's. -->
+    <_AppCsproj>$(MSBuildThisFileDirectory)..\src\Nexaflow.Shell\Nexaflow.Shell.csproj</_AppCsproj>
+    <_AppCsprojText>$([System.IO.File]::ReadAllText('$(_AppCsproj)'))</_AppCsprojText>
+    <NexaflowVersion>$([System.Text.RegularExpressions.Regex]::Match($(_AppCsprojText), '&lt;Version&gt;([^&lt;]+)&lt;/Version&gt;').Groups[1].Value)</NexaflowVersion>
     <DefineConstants>AppVersion=$(NexaflowVersion)</DefineConstants>
   </PropertyGroup>
 
@@ -26,10 +28,10 @@
 
       • A solution build hands every project beneath it the solution's configuration map, and NexaflowSetup.slnx
         names only the two wixprojs. A project missing from that map has its references' Configuration unset, so
-        Core came out Release and every feature, provider and library under it came out Debug — and the MSI
+        the app came out Release and every feature, provider and library under it came out Debug — and the MSI
         shipped those Debug assemblies beside a Release Nexaflow.exe.
       • Visual Studio builds only the projects in the solution and passes BuildProjectReferences=false to each, so
-        Core and the CLI were not built at all. The harvest read whatever an earlier Nexaflow.slnx build had left
+        the app and the CLI were not built at all. The harvest read whatever an earlier Nexaflow.slnx build had left
         behind, and a checkout without one stopped at the snaplink check, looking for an nfi.dll nothing built.
 
     So the payload is restored and built the way the command line builds one project on its own: Configuration
@@ -54,18 +56,18 @@
   </ItemGroup>
 
   <!--
-    Regenerate the installer branding art so the painted version tracks Nexaflow.Core's <Version>
-    (the same source AppVersion reads). Incremental: runs only when Core.csproj or the script changes
-    — i.e. on a version bump — so a normal installer rebuild produces no image churn, and a plain
-    Core build never triggers it at all. Windows-only (GDI+ via powershell.exe); WiX is Windows-only
+    Regenerate the installer branding art so the painted version tracks the app's <Version> (the same
+    source AppVersion reads). Incremental: runs only when the app's project or the script changes — i.e.
+    on a version bump — so a normal installer rebuild produces no image churn, and a plain app build never
+    triggers it at all. Windows-only (GDI+ via powershell.exe); WiX is Windows-only
     too, so this never blocks a cross-platform build. Regenerates the bundle's banner as well, and the
     bundle's ProjectReference to this project guarantees it runs before the bootstrapper links.
   -->
   <Target Name="RegenerateBranding"
           BeforeTargets="CoreCompile"
-          Inputs="$(MSBuildThisFileDirectory)generate-branding.ps1;$(MSBuildThisFileDirectory)..\src\Nexaflow.Core\Nexaflow.Core.csproj"
+          Inputs="$(MSBuildThisFileDirectory)generate-branding.ps1;$(_AppCsproj)"
           Outputs="$(MSBuildThisFileDirectory)banner.bmp;$(MSBuildThisFileDirectory)dialog.bmp;$(MSBuildThisFileDirectory)License.rtf;$(MSBuildThisFileDirectory)..\nexaflowBundle\bundlebanner.png">
-    <Message Importance="high" Text="Regenerating installer branding from Nexaflow.Core &lt;Version&gt;…" />
+    <Message Importance="high" Text="Regenerating installer branding from the app's &lt;Version&gt;…" />
     <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)generate-branding.ps1&quot;"
           WorkingDirectory="$(MSBuildThisFileDirectory)" />
   </Target>
@@ -117,7 +119,7 @@
 
     Invoked through the MSBuild task, not Exec("dotnet publish"): a raw Exec would spawn a second build
     process of Syntax/IO.Common racing this one on the same obj/bin (the CS2012 hazard described at
-    BuildAppPayload). Removing BuildingInsideVisualStudio also keeps the CLI's NfiPublishViaScript hook, which
+    PublishAppPayload). Removing BuildingInsideVisualStudio also keeps the CLI's NfiPublishViaScript hook, which
     is for Visual Studio's Publish button, out of this publish.
   -->
   <Target Name="HarvestToolsOutput" DependsOnTargets="RestoreAppPayload" BeforeTargets="CoreCompile">
@@ -191,49 +193,53 @@
     restore wrote rather than a pre-restore copy.
   -->
   <Target Name="RestoreAppPayload">
-    <MSBuild Projects="$(MSBuildThisFileDirectory)..\src\Nexaflow.Core\Nexaflow.Core.csproj;$(MSBuildThisFileDirectory)..\src\Nexaflow.Services.Initiatives.Cli\Nexaflow.Services.Initiatives.Cli.csproj"
+    <MSBuild Projects="$(_AppCsproj);$(MSBuildThisFileDirectory)..\src\Nexaflow.Services.Initiatives.Cli\Nexaflow.Services.Initiatives.Cli.csproj"
              Targets="Restore"
              Properties="$(_PayloadBuildProperties);MSBuildRestoreSessionId=$([System.Guid]::NewGuid());MSBuildIsRestoring=true"
              RemoveProperties="$(_PayloadContextProperties)" />
   </Target>
 
   <!--
-    Builds Nexaflow.Core and, through its references, every feature, provider, language pack and library the app
-    ships, all in $(Configuration)|$(Platform). Core's Build target returns the path it built, and that path is
-    what HarvestCoreOutput harvests: the exact output of this build, never a folder guessed from the
-    configuration name (which is how a stale folder once shipped without the Gemini provider).
+    Publishes the app (Nexaflow.Shell) and, through its references, every feature, provider, language pack, helper
+    and library it ships, all in $(Configuration)|$(Platform), into a staging folder of this project's own — published
+    rather than built because the app is precompiled on publish (ReadyToRun, in its project): Avalonia ships as IL, and a
+    JIT-compiled app spends half a second compiling it before its first window draws. That folder is what HarvestAppOutput
+    harvests: the exact output of this publish, emptied first so nothing an earlier one left can ship, never a folder
+    guessed from the configuration name (which is how a stale folder once shipped without the Gemini provider).
 
-    Exactly one build of Core happens. A second MSBuild call with a different set of global properties is a
+    Exactly one build of the app happens. A second MSBuild call with a different set of global properties is a
     separate instance that runs beside the first and races it on Nexaflow.dll — under parallel MSBuild that
-    surfaces as file-lock CS2012, a half-done WPF markup compile, or an incomplete harvest — which is why the
-    property sets above are shared, and why nothing else here builds Core.
+    surfaces as file-lock CS2012, a half-done markup compile, or an incomplete harvest — which is why the property
+    sets above are shared, and why nothing else here builds the app.
   -->
-  <Target Name="BuildAppPayload" DependsOnTargets="RestoreAppPayload">
-    <MSBuild Projects="$(MSBuildThisFileDirectory)..\src\Nexaflow.Core\Nexaflow.Core.csproj" Targets="Build"
-             Properties="$(_PayloadBuildProperties)" RemoveProperties="$(_PayloadContextProperties)">
-      <Output TaskParameter="TargetOutputs" ItemName="_CoreRef" />
-    </MSBuild>
+  <Target Name="PublishAppPayload" DependsOnTargets="RestoreAppPayload">
+    <PropertyGroup>
+      <_AppStage>$([System.IO.Path]::GetFullPath('$(IntermediateOutputPath)app-payload'))\</_AppStage>
+    </PropertyGroup>
+
+    <RemoveDir Directories="$(_AppStage)" />
+    <Message Importance="high" Text="Publishing Nexaflow.exe (win-x64, ReadyToRun) for the installer…" />
+    <MSBuild Projects="$(_AppCsproj)" Targets="Publish"
+             Properties="$(_PayloadBuildProperties);PublishDir=$(_AppStage)" RemoveProperties="$(_PayloadContextProperties)" />
   </Target>
 
   <!--
-    Generate AppComponents.wxs at build time from all files in the Core output directory.
+    Generate AppComponents.wxs at build time from all files in the app's output directory.
   -->
-  <Target Name="HarvestCoreOutput" DependsOnTargets="BuildAppPayload" BeforeTargets="CoreCompile">
+  <Target Name="HarvestAppOutput" DependsOnTargets="PublishAppPayload" BeforeTargets="CoreCompile">
     <PropertyGroup>
-      <_CoreProjDir>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\src\Nexaflow.Core'))</_CoreProjDir>
-      <_CoreTargetPath>@(_CoreRef)</_CoreTargetPath>
-      <_CoreOutDir>$([System.IO.Path]::GetDirectoryName($([System.IO.Path]::Combine('$(_CoreProjDir)', '$(_CoreTargetPath)'))))\</_CoreOutDir>
+      <_AppOutDir>$(_AppStage)</_AppOutDir>
       <_HarvestWxs>$(IntermediateOutputPath)AppComponents.wxs</_HarvestWxs>
     </PropertyGroup>
 
-    <Error Condition="'$(_CoreTargetPath)' == '' or !Exists('$(_CoreOutDir)')"
-           Text="Could not resolve Nexaflow.Core's build output. Its build returned '$(_CoreTargetPath)', resolved dir '$(_CoreOutDir)' does not exist. Cannot harvest the installer payload." />
+    <Error Condition="!Exists('$(_AppOutDir)Nexaflow.exe')"
+           Text="The app's publish in $(_AppOutDir) has no Nexaflow.exe, which the shortcut, the Explorer verbs and the bundle all launch. Check Nexaflow.Shell's AssemblyName and that its publish succeeded." />
 
     <MakeDir Directories="$(IntermediateOutputPath)" />
 
-    <!-- Collect all files from Core output, excluding debug symbols -->
+    <!-- Collect all files from the app's output, excluding debug symbols -->
     <ItemGroup>
-      <_CoreFile Include="$(_CoreOutDir)**\*" Exclude="$(_CoreOutDir)**\*.pdb" />
+      <_AppFile Include="$(_AppOutDir)**\*" Exclude="$(_AppOutDir)**\*.pdb" />
     </ItemGroup>
 
     <!--
@@ -242,29 +248,40 @@
     -->
     <ItemGroup>
       <_ProviderProj Include="$(MSBuildThisFileDirectory)..\src\Nexaflow.Providers\**\*.csproj" />
-      <_HarvestedProvider Include="@(_CoreFile)"
+      <_HarvestedProvider Include="@(_AppFile)"
           Condition="'%(Extension)' == '.dll' and $([System.String]::Copy('%(Filename)').StartsWith('Nexaflow.Providers.'))" />
     </ItemGroup>
 
     <Error Condition="'@(_ProviderProj->Count())' != '@(_HarvestedProvider->Count())'"
-           Text="Installer payload is incomplete: harvested @(_HarvestedProvider->Count()) provider DLL(s) from $(_CoreOutDir) but the solution has @(_ProviderProj->Count()) provider project(s). Core's output is stale — clean/rebuild Nexaflow.Core for $(Configuration), then rebuild the installer. Harvested: @(_HarvestedProvider->'%(Filename)', ', ')." />
+           Text="Installer payload is incomplete: harvested @(_HarvestedProvider->Count()) provider DLL(s) from $(_AppOutDir) but the solution has @(_ProviderProj->Count()) provider project(s). One stopped reaching the app's publish. Harvested: @(_HarvestedProvider->'%(Filename)', ', ')." />
 
     <!--
-      Same completeness check for the feature assemblies: every Nexaflow.Features.* project must have produced
-      a DLL in the payload. Catches a feature (or one of the Compressed backends) silently dropping out of the
-      harvest — the same class of bug as the missing Gemini provider, now covered for the whole feature set.
+      Same completeness check for the feature assemblies: every feature the app ships must have produced a DLL in the
+      payload, and no other may be there. The features it ships are the ones Nexaflow.Shell references — the ones whose
+      views are Avalonia's — so the expected set is read from its project file. Catches a feature (or one of the
+      Compressed backends) silently dropping out of the harvest — the same class of bug as the missing Gemini provider —
+      and a stale DLL of one the app no longer ships.
     -->
+    <XmlPeek XmlInputPath="$(_AppCsproj)" Query="/Project/ItemGroup/ProjectReference/@Include">
+      <Output TaskParameter="Result" ItemName="_AppReference" />
+    </XmlPeek>
     <ItemGroup>
-      <!-- Match the real feature projects only; exclude the transient *_wpftmp.csproj files WPF spawns
-           during a markup-compile pass (which would otherwise inflate the count and false-trip the guard). -->
-      <_FeatureProj Include="$(MSBuildThisFileDirectory)..\src\Nexaflow.Features\**\Nexaflow.Features.*.csproj"
-                    Exclude="$(MSBuildThisFileDirectory)..\src\Nexaflow.Features\**\*_wpftmp.csproj" />
-      <_HarvestedFeature Include="@(_CoreFile)"
+      <_ShippedFeatureRef Include="@(_AppReference)"
+          Condition="$([System.String]::Copy('%(Filename)').StartsWith('Nexaflow.Features.'))" />
+      <_ExpectedFeature Include="@(_ShippedFeatureRef->'%(Filename)')" />
+      <_HarvestedFeatureDll Include="@(_AppFile)"
           Condition="'%(Extension)' == '.dll' and $([System.String]::Copy('%(Filename)').StartsWith('Nexaflow.Features.'))" />
+      <_HarvestedFeature Include="@(_HarvestedFeatureDll->'%(Filename)')" />
+      <_MissingFeature Include="@(_ExpectedFeature)" Exclude="@(_HarvestedFeature)" />
+      <_UnshippedFeature Include="@(_HarvestedFeature)" Exclude="@(_ExpectedFeature)" />
     </ItemGroup>
 
-    <Error Condition="'@(_FeatureProj->Count())' != '@(_HarvestedFeature->Count())'"
-           Text="Installer payload is incomplete: harvested @(_HarvestedFeature->Count()) feature DLL(s) from $(_CoreOutDir) but the solution has @(_FeatureProj->Count()) feature project(s). Core's output is stale or a feature stopped propagating — clean/rebuild Nexaflow.Core for $(Configuration), then rebuild the installer. Harvested: @(_HarvestedFeature->'%(Filename)', ', ')." />
+    <Error Condition="'@(_ExpectedFeature)' == ''"
+           Text="Read no feature references from $(_AppCsproj), so the payload's features cannot be checked." />
+    <Error Condition="'@(_MissingFeature)' != ''"
+           Text="Installer payload is incomplete: Nexaflow.Shell references @(_ExpectedFeature->Count()) feature(s), but no DLL of @(_MissingFeature, ', ') is in $(_AppOutDir). A feature stopped reaching the app's publish through its reference." />
+    <Error Condition="'@(_UnshippedFeature)' != ''"
+           Text="Installer payload holds feature DLL(s) Nexaflow.Shell does not reference: @(_UnshippedFeature, ', '), in $(_AppOutDir). Something other than Nexaflow.Shell's references carries it into the publish." />
 
     <!--
       Same completeness check for the language packs: every Nexaflow.Language.* project must have landed in the
@@ -273,38 +290,39 @@
     -->
     <ItemGroup>
       <_LanguagePackProj Include="$(MSBuildThisFileDirectory)..\src\Nexaflow.Languages\**\Nexaflow.Language.*.csproj" />
-      <_HarvestedLanguagePack Include="@(_CoreFile)"
+      <_HarvestedLanguagePack Include="@(_AppFile)"
           Condition="'%(Extension)' == '.dll' and $([System.String]::Copy('%(Filename)').StartsWith('Nexaflow.Language.'))" />
     </ItemGroup>
 
     <Error Condition="'@(_LanguagePackProj->Count())' != '@(_HarvestedLanguagePack->Count())'"
-           Text="Installer payload is incomplete: harvested @(_HarvestedLanguagePack->Count()) language pack(s) from $(_CoreOutDir) but the solution has @(_LanguagePackProj->Count()) language pack project(s). Core's output is stale — clean/rebuild Nexaflow.Core for $(Configuration), then rebuild the installer. Harvested: @(_HarvestedLanguagePack->'%(Filename)', ', ')." />
+           Text="Installer payload is incomplete: harvested @(_HarvestedLanguagePack->Count()) language pack(s) from $(_AppOutDir) but the solution has @(_LanguagePackProj->Count()) language pack project(s). One stopped reaching the app's publish. Harvested: @(_HarvestedLanguagePack->'%(Filename)', ', ')." />
 
     <!--
-      Completeness guard: the libVLC native runtime (VideoLAN.LibVLC.Windows, via Nexaflow.Features.Video)
-      ships under libvlc\win-x64\. The package drops it into the Video project's output but it does NOT flow
-      through ProjectReference into Core's output, so Core's CopyLibVlc target copies it in explicitly. If it
-      ever goes missing the Video tab ships with no engine and playback fails — make that a hard error, like
-      the provider guard.
+      Completeness guard, held while the app ships the Video feature: the libVLC native runtime
+      (VideoLAN.LibVLC.Windows, via Nexaflow.Features.Video) ships under libvlc\win-x64\. The package drops it into the
+      Video project's output but it does NOT flow through ProjectReference into the app's output, so the app that ships
+      Video copies it in explicitly (a CopyLibVlc target). If it ever goes missing the Video tab ships with no engine and
+      playback fails — make that a hard error, like the provider guard.
     -->
     <ItemGroup>
-      <_HarvestedLibVlc Include="@(_CoreFile)" Condition="'%(Filename)%(Extension)' == 'libvlc.dll'" />
+      <_ShipsVideo Include="@(_ExpectedFeature)" Condition="'%(Identity)' == 'Nexaflow.Features.Video'" />
+      <_HarvestedLibVlc Include="@(_AppFile)" Condition="'%(Filename)%(Extension)' == 'libvlc.dll'" />
     </ItemGroup>
 
-    <Error Condition="'@(_HarvestedLibVlc->Count())' == '0'"
-           Text="Installer payload is incomplete: the libVLC native runtime (libvlc.dll under libvlc\win-x64\) is missing from $(_CoreOutDir), so video playback would not work. Core's CopyLibVlc target should copy it from the Video project's output into Core's output — clean/rebuild Nexaflow.Core, then rebuild the installer." />
+    <Error Condition="'@(_ShipsVideo)' != '' and '@(_HarvestedLibVlc->Count())' == '0'"
+           Text="Installer payload is incomplete: the libVLC native runtime (libvlc.dll under libvlc\win-x64\) is missing from $(_AppOutDir), so video playback would not work. The app's CopyLibVlc target should copy it from the Video project's output into the app's output — clean/rebuild Nexaflow.Shell, then rebuild the installer." />
 
     <!--
-      Completeness guard: the image editor's engine (SkiaSharp, via Nexaflow.Features.Images) needs its native
-      libraries — libSkiaSharp for decoding, rendering and encoding, libHarfBuzzSharp for shaping markup text. They
-      arrive through the package's runtimes\win-x64\native assets; if either is missing every image fails to open.
+      Completeness guard: Skia's native libraries — libSkiaSharp, which Avalonia draws every window with (and the image
+      editor decodes, renders and encodes with), and libHarfBuzzSharp, which shapes text. They arrive through the
+      packages' runtimes\win-x64\native assets; if either is missing the app cannot draw at all.
     -->
     <ItemGroup>
-      <_HarvestedSkia Include="@(_CoreFile)" Condition="'%(Filename)%(Extension)' == 'libSkiaSharp.dll' or '%(Filename)%(Extension)' == 'libHarfBuzzSharp.dll'" />
+      <_HarvestedSkia Include="@(_AppFile)" Condition="'%(Filename)%(Extension)' == 'libSkiaSharp.dll' or '%(Filename)%(Extension)' == 'libHarfBuzzSharp.dll'" />
     </ItemGroup>
 
     <Error Condition="'@(_HarvestedSkia->Count())' &lt; '2'"
-           Text="Installer payload is incomplete: libSkiaSharp.dll and libHarfBuzzSharp.dll (the image viewer's native engine) must both be in $(_CoreOutDir); found: @(_HarvestedSkia->'%(Filename)', ', '). The SkiaSharp native asset packages flow from Nexaflow.Features.Images — clean/rebuild Nexaflow.Core, then rebuild the installer." />
+           Text="Installer payload is incomplete: libSkiaSharp.dll and libHarfBuzzSharp.dll (Skia's native engine, which draws every window) must both be in $(_AppOutDir); found: @(_HarvestedSkia->'%(Filename)', ', '). The SkiaSharp native asset packages flow from Avalonia.Skia, so the publish lost a runtime asset." />
 
     <!--
       Generate one <Component> per file.
@@ -317,16 +335,16 @@
       which is the true one. Only fonts: WiX reports DefaultLanguage on an unversioned file as a warning of its own.
     -->
     <ItemGroup>
-      <_CoreFile Condition="'%(Extension)' == '.ttf' or '%(Extension)' == '.otf' or '%(Extension)' == '.ttc'">
+      <_AppFile Condition="'%(Extension)' == '.ttf' or '%(Extension)' == '.otf' or '%(Extension)' == '.ttc'">
         <FileAttributes>DefaultLanguage=&quot;0&quot; </FileAttributes>
-      </_CoreFile>
+      </_AppFile>
     </ItemGroup>
     <ItemGroup>
-      <_WxsComp Include="@(_CoreFile)" Condition="'%(_CoreFile.RecursiveDir)' == ''">
-        <Line>      &lt;Component&gt;&lt;File %(_CoreFile.FileAttributes)Source=&quot;%(_CoreFile.Identity)&quot; /&gt;&lt;/Component&gt;</Line>
+      <_WxsComp Include="@(_AppFile)" Condition="'%(_AppFile.RecursiveDir)' == ''">
+        <Line>      &lt;Component&gt;&lt;File %(_AppFile.FileAttributes)Source=&quot;%(_AppFile.Identity)&quot; /&gt;&lt;/Component&gt;</Line>
       </_WxsComp>
-      <_WxsComp Include="@(_CoreFile)" Condition="'%(_CoreFile.RecursiveDir)' != ''">
-        <Line>      &lt;Component Subdirectory=&quot;$([System.Text.RegularExpressions.Regex]::Replace('%(_CoreFile.RecursiveDir)', '\\$', ''))&quot;&gt;&lt;File %(_CoreFile.FileAttributes)Source=&quot;%(_CoreFile.Identity)&quot; /&gt;&lt;/Component&gt;</Line>
+      <_WxsComp Include="@(_AppFile)" Condition="'%(_AppFile.RecursiveDir)' != ''">
+        <Line>      &lt;Component Subdirectory=&quot;$([System.Text.RegularExpressions.Regex]::Replace('%(_AppFile.RecursiveDir)', '\\$', ''))&quot;&gt;&lt;File %(_AppFile.FileAttributes)Source=&quot;%(_AppFile.Identity)&quot; /&gt;&lt;/Component&gt;</Line>
       </_WxsComp>
     </ItemGroup>
 

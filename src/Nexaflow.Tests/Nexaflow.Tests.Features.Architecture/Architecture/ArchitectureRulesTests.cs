@@ -149,7 +149,8 @@ public class ArchitectureRulesTests
                                           && !name.StartsWith("Nexaflow.Tests.", StringComparison.Ordinal))
                               .ToList();
 
-        CollectionAssert.Contains(looked, "Nexaflow", "the app's own assembly (Nexaflow.Core, built as Nexaflow) is beside the suite, so the rule reads the shell too");
+        CollectionAssert.Contains(looked, "Nexaflow", "the Avalonia app's assembly (Nexaflow.Shell, built as Nexaflow) is beside the suite, so the rule reads that shell too");
+        CollectionAssert.Contains(looked, "NexaflowWpf", "the WPF app's assembly (Nexaflow.Core, built as NexaflowWpf) is beside the suite, so the rule reads that shell too");
 
         var offenders = looked
             .SelectMany(name => LoadableTypes(Assembly.Load(name))

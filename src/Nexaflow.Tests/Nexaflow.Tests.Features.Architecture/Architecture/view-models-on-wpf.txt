@@ -61,8 +61,7 @@ src/Nexaflow.Features/Nexaflow.Features.Projects/ViewModels/ProjectDetailViewMod
 src/Nexaflow.Features/Nexaflow.Features.Projects/ViewModels/ProjectsViewModel.Search.cs
 src/Nexaflow.Features/Nexaflow.Features.Scratchpad/ViewModels/ScratchpadViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.Svg/ViewModels/SvgViewModel.cs
-src/Nexaflow.Features/Nexaflow.Features.SystemInfo/ViewModels/EnvironmentVariablesViewModel.cs
-src/Nexaflow.Features/Nexaflow.Features.SystemInfo/ViewModels/ServicesViewModel.cs
+
 src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/TabularViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.UsbProbe/ViewModels/UsbToolTile.cs
 src/Nexaflow.Features/Nexaflow.Features.Video/ViewModels/KeyframeViewModel.cs

@@ -5,8 +5,8 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:t="using:Nexaflow.Shell.Themes.Scenes">
     <ResourceDictionary.MergedDictionaries>
-        <ResourceInclude Source="avares://Nexaflow.Shell/Themes/Colors.Sandstone.axaml"/>
-        <ResourceInclude Source="avares://Nexaflow.Shell/Themes/Tokens.axaml"/>
+        <ResourceInclude Source="/Themes/Colors.Sandstone.axaml"/>
+        <ResourceInclude Source="/Themes/Tokens.axaml"/>
     </ResourceDictionary.MergedDictionaries>
 
 

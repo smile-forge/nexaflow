@@ -93,13 +93,30 @@ public class AutomationIdJourneyCoverageTests
                               .Concat(gone.Select(id => $"  {id}    (no view declares it any more)"))));
     }
 
-    /// <summary>Every literal AutomationId in a hand-authored view, mapped to the view that declares it.</summary>
+    /// <summary>
+    /// The scan reads both toolkits' views. Ids an Avalonia view declares are as much a journey's contract as a WPF view's, and a
+    /// scan that silently stopped reading <c>.axaml</c> would pass both tests above while checking only half the app.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Unit")]
+    public void The_scan_reads_WPF_and_Avalonia_views()
+    {
+        var declaredIn = DeclaredIds().Values.Select(Path.GetExtension).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        CollectionAssert.IsSubsetOf(new[] { ".xaml", ".axaml" }, declaredIn.ToArray(),
+            $"ids were found only in: {string.Join(", ", declaredIn)}");
+    }
+
+    /// <summary>
+    /// Every literal AutomationId in a hand-authored view — a WPF <c>.xaml</c> or an Avalonia <c>.axaml</c> — mapped to the
+    /// view that declares it. The two write an id the same way, and the journeys drive either app, so one id is one id
+    /// whichever toolkit draws it.
+    /// </summary>
     private static Dictionary<string, string> DeclaredIds()
     {
         var ids = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.xaml", SearchOption.AllDirectories))
+        foreach (var file in ViewFiles())
         {
-            if (IsBuildOutput(file)) continue;
             var relative = Path.GetRelativePath(Root, file).Replace('\\', '/');
             foreach (Match m in IdRe.Matches(File.ReadAllText(file)))
             {
@@ -111,6 +128,13 @@ public class AutomationIdJourneyCoverageTests
         }
         return ids;
     }
+
+    /// <summary>The hand-authored views under <c>src/</c>, of both toolkits, in a stable order.</summary>
+    private static IEnumerable<string> ViewFiles() =>
+        new[] { "*.xaml", "*.axaml" }
+            .SelectMany(pattern => Directory.EnumerateFiles(Path.Combine(Root, "src"), pattern, SearchOption.AllDirectories))
+            .Where(file => !IsBuildOutput(file))
+            .OrderBy(file => file, StringComparer.Ordinal);
 
     /// <summary>Every journey source file, concatenated. One read, then N substring checks.</summary>
     private static string JourneySource()

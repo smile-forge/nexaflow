@@ -11,8 +11,8 @@
     <!-- The payload is built by BuildHostPayload below, which Visual Studio's fast up-to-date check cannot see. -->
     <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
     <!-- Released with Nexaflow, so versioned as it is: an upgrade of the bundle upgrades the service too. -->
-    <_CoreCsproj>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\src\Nexaflow.Core\Nexaflow.Core.csproj'))</_CoreCsproj>
-    <NexaflowVersion>$([System.Text.RegularExpressions.Regex]::Match($(_CoreCsproj), '&lt;Version&gt;([^&lt;]+)&lt;/Version&gt;').Groups[1].Value)</NexaflowVersion>
+    <_AppCsprojText>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\src\Nexaflow.Shell\Nexaflow.Shell.csproj'))</_AppCsprojText>
+    <NexaflowVersion>$([System.Text.RegularExpressions.Regex]::Match($(_AppCsprojText), '&lt;Version&gt;([^&lt;]+)&lt;/Version&gt;').Groups[1].Value)</NexaflowVersion>
     <DefineConstants>AppVersion=$(NexaflowVersion)</DefineConstants>
   </PropertyGroup>
 

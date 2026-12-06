@@ -56,9 +56,9 @@ usually a few lines and leaves the control thinner:
   is `ContentOutline.Titled`, asked through the engine that laid the document (`ContentEngine.Titled`).
 - **Code's colours** — the capture→role map is `SyntaxTokenMap`, not the colourizer that paints with it, so every
   capture a query names is asked of it without a window.
-- **SysInfo's health colouring** — `StatusToBrushConverter.Convert` exposes the status→`TextSwatch.*` mapping as
-  `ResourceKey`, so "every status resolves to a semantic token, and an unknown one paints as plain text rather
-  than implying a verdict" is assertable without an `Application`.
+- **SysInfo's list filters** — the Services and Environment Variables pages narrow their rows by one rule,
+  `NamedRowFilter<T>` (an agent's pins, then a `?` query, then the typed text), so what each keeps is asserted
+  without a page, and the box and `?` can never disagree.
 - **Block-level undo** — no seam to extract, but `Undo()` is `public` (as `TextBox.Undo()` is), so the step
   *granularity* — one step per block session, not per keystroke — is assertable.
 - **3D camera moves** — orbit / turn / roll / zoom / pan and the authored-view framing are `CameraMath`, pure
@@ -304,11 +304,12 @@ machine you are not using:
 src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/bin/x64/Debug/net10.0-windows10.0.19041.0/Nexaflow.Tests.UIJourneys.exe
 ```
 
-The journeys drive the WPF app unless `NEXAFLOW_TEST_JOURNEY_APP` is `Shell`: then they start the Avalonia app
-(`Nexaflow.Shell.exe`), which keeps their contract — the same switches, AutomationIds, crash and binding logs, and the
+The journeys drive the WPF app (`NexaflowWpf.exe`) unless `NEXAFLOW_TEST_JOURNEY_APP` is `Shell`: then they start the
+Avalonia app (`Nexaflow.exe`, the one the installer ships), which keeps their contract — the same switches, AutomationIds, crash and binding logs, and the
 `MainWindow` window. Being a `NEXAFLOW_TEST_` variable, Windows Sandbox carries it in, and `start` copies the Avalonia
 app's build in place of the WPF one's; set it before `start`. A journey that opens a feature's page passes there once
-that feature has its Avalonia view.
+that feature has its Avalonia view — and a feature that ships only with the Avalonia app (SystemInfo) is driven only
+with the variable set.
 
 ```powershell
 $env:NEXAFLOW_TEST_JOURNEY_APP = 'Shell'
@@ -550,7 +551,7 @@ folder is held only by a live host. `TempHygieneRulesTests` (Architecture) fails
 - **`TestCategory("UI")`** — means two different things by suite, so CI excludes `Nexaflow.Tests.UIJourneys` as a
   whole assembly rather than filtering on the category. In `Tests.Visuals` and `Tests.Core` it means only *renders
   WPF off-screen* — an STA thread, no window, safe to parallelise and safe on a runner, so those run in CI. In
-  **`Nexaflow.Tests.UIJourneys`** it means driving the real `Nexaflow.exe` via FlaUI: each test launches a fresh app
+  **`Nexaflow.Tests.UIJourneys`** it means driving the real app (`BuiltOutput.App`) via FlaUI: each test launches a fresh app
   against an **isolated config root** (`NEXAFLOW_CONFIG_DIR` → a throwaway temp dir), so it neither depends on nor
   pollutes the developer's real `%APPDATA%` config. See `UITestBase`.
 
@@ -890,13 +891,15 @@ Two gates, at opposite ends of the same rule:
 
 - **`NXUI001`**, from `Nexaflow.Analyzers.Ui`, warns on a `<Button>` (or `ToggleButton`, `RadioButton`, any
   control named `…Button`) with no id. Its subject is XAML, which Roslyn never compiles, so
-  `Directory.Build.targets` hands every `Page`/`ApplicationDefinition` item to the compiler as an
-  `AdditionalFile` for it — automatic for any WPF C# project, so a new feature inherits the rule by existing.
-  A button inside a `ControlTemplate` is exempt: it is another control's chrome, and UIA reports the templated
-  control instead. It is a **warning** on purpose — there is a real backlog, and an error would stop the build
+  `Directory.Build.targets` hands every `Page`/`ApplicationDefinition` item, and every Avalonia `AvaloniaXaml` item
+  (`.axaml`), to the compiler as an `AdditionalFile` for it — automatic for any WPF C# project and any project
+  with Avalonia views, so a new feature inherits the rule by existing. An id given by a binding counts as one.
+  A button inside a `ControlTemplate`, or anywhere in an Avalonia `ControlTheme`, is exempt: it is another
+  control's chrome, and UIA reports the templated control instead. It is a **warning** on purpose — there is a real backlog, and an error would stop the build
   rather than shrink it.
 - **`AutomationIdJourneyCoverageTests`** (in `Tests.Features.Architecture`) requires every id declared in a
-  view to be named somewhere in `Nexaflow.Tests.UIJourneys`. Matching is loose — the id appearing anywhere in
+  view — a WPF `.xaml` or an Avalonia `.axaml`, since the journeys drive either app — to be named somewhere in
+  `Nexaflow.Tests.UIJourneys`. Matching is loose — the id appearing anywhere in
   the journey sources counts — because a journey may hold it in a constant or pass it to a helper, and the
   failure worth catching is an id no journey mentions at all. It is a **ratchet**: the ids no journey names
   yet are listed in `Architecture/automation-ids-without-a-journey.txt`, and the two tests pull opposite ways — a
@@ -1194,7 +1197,7 @@ Each family's elapsed time is written to `TestContext` and appended to the gitig
 timestampUtc,appVersion,scope,unit,items,elapsedMs,msPerItem,failures
 ```
 
-`appVersion` is the `FileVersion` of the `Nexaflow.exe` that was driven, so rows are comparable across
+`appVersion` is the `FileVersion` of the app that was driven, so rows are comparable across
 releases — sort by `unit` then `appVersion` to see whether a viewer got slower. Compare on `msPerItem`,
 not `elapsedMs`: a family gains fixtures over time, so its total is not comparable with its own past.
 

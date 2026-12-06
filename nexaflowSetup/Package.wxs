@@ -13,7 +13,7 @@
                   DowngradeErrorMessage="!(loc.DowngradeError)" />
 
     <!-- Show the app icon in Add/Remove Programs -->
-    <Icon Id="NexaflowIcon" SourceFile="..\src\Nexaflow.Core\Appicon.ico" />
+    <Icon Id="NexaflowIcon" SourceFile="..\src\Nexaflow.Shell\Appicon.ico" />
     <Property Id="ARPPRODUCTICON" Value="NexaflowIcon" />
 
     <!--

@@ -19,12 +19,6 @@ namespace Nexaflow.Features.SystemInfo.ViewModels;
 /// </summary>
 public sealed partial class ServicesViewModel : ISearchable
 {
-    /// <summary>The compiled query behind the filter box, or null when the box holds plain typed text.</summary>
-    private SearchRequest? _filterRequest;
-
-    /// <summary>Service names the agent pinned via <see cref="ShowResultsAsync"/>, or null.</summary>
-    private HashSet<string>? _pinnedNames;
-
     /// <summary>True while the code is writing the box, so <see cref="OnFilterTextChanged"/> doesn't read
     /// its own write as the user typing and drop the query behind it.</summary>
     private bool _suppressFilterReset;
@@ -55,16 +49,16 @@ public sealed partial class ServicesViewModel : ISearchable
         if (request.Terms.Count == 0)
             return Task.FromResult(SearchOutcome.Unsupported(Str.Get("SystemInfo.Search.NothingToSearch")));
 
-        // Marshalled even when not displaying: Services is the bound row list, and the agent reads it from
+        // Marshalled even when not displaying: the list is the bound rows' source, and the agent reads it from
         // its own thread.
         return _shell.RunOnUiAsync(() => Task.FromResult(RunSearch(request, display)));
     }
 
     private SearchOutcome RunSearch(SearchRequest request, bool display)
     {
-        var matches = Services.Where(r => request.Matches(r.Name) || request.Matches(r.DisplayName)).ToList();
+        var matches = _list.Matching(request);
 
-        if (display) ApplyFilter(request, null, SearchSyntax.Format(request), matches.Count);
+        if (display) ApplySearch(SearchSyntax.Format(request), matches.Count, filter => filter.Query(request));
 
         return matches.Count == 0 ? SearchOutcome.None() : SearchOutcome.Found(HitsFor(matches));
     }
@@ -80,28 +74,29 @@ public sealed partial class ServicesViewModel : ISearchable
             // Decline rather than pin to nothing. The agent composes these ids freely, so ones this list
             // does not hold DO arrive; filtering first and reporting success afterwards leaves the user
             // looking at an empty list that the assistant has just told them is their search result.
-            var kept = Services.Count(r => names.Contains(r.Name));
+            var kept = _list.CountNamed(names);
             if (kept == 0) return Task.FromResult(false);
 
-            ApplyFilter(null, names, $"{kept} selected", kept);
+            ApplySearch($"{kept} selected", kept, filter => filter.Pin(names));
             return Task.FromResult(true);
         });
     }
 
     // ── The filter the box and "?" share ──────────────────────────────────────
 
-    private void ApplyFilter(SearchRequest? request, HashSet<string>? pinned, string boxText, int count)
+    /// <summary>Puts <paramref name="boxText"/> in the box as what was searched for, narrows the list by
+    /// <paramref name="narrow"/>, and shows the chip with <paramref name="count"/>.</summary>
+    private void ApplySearch(string boxText, int count, Action<NamedRowFilter<ServiceRow>> narrow)
     {
         _suppressFilterReset = true;
-        FilterText     = boxText;
-        _filterRequest = request;
-        _pinnedNames   = pinned;
+        FilterText = boxText;
         _suppressFilterReset = false;
+        narrow(_list.Filter);
 
         CurrentSearchTerm = boxText;
         SearchMatchCount  = count;
         IsSearchActive    = true;      // a zero-match search is still a result the user should see
-        ServicesView.Refresh();
+        ShowVisible();
     }
 
     [RelayCommand]
@@ -112,15 +107,14 @@ public sealed partial class ServicesViewModel : ISearchable
         _suppressFilterReset = false;
 
         ClearSearchState();
-        ServicesView.Refresh();
+        ShowVisible();
     }
 
     /// <summary>Drops the query behind the box and the chip, without touching the box's text — so the
     /// user typing over an AI-run search keeps what they typed.</summary>
     private void ClearSearchState()
     {
-        _filterRequest    = null;
-        _pinnedNames      = null;
+        _list.Filter.DropSearch();
         IsSearchActive    = false;
         SearchMatchCount  = 0;
         CurrentSearchTerm = string.Empty;

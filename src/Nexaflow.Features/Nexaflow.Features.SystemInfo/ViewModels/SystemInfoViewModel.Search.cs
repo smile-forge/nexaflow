@@ -63,7 +63,7 @@ public sealed partial class SystemInfoViewModel : ISearchable
         return hits.Count == 0
             ? SearchOutcome.None()
             : SearchOutcome.Found(hits.Select(f => new SearchHit(Id(f), f.Item.Label,
-                                                                $"{f.Section}: {f.Item.Value}")).ToList());
+                                                                $"{f.Section.Title}: {f.Item.Value}")).ToList());
     }
 
     /// <summary>Marks exactly the facts the agent chose — the same view change the user's own search
@@ -111,9 +111,8 @@ public sealed partial class SystemInfoViewModel : ISearchable
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
-    private IEnumerable<(string Section, SystemInfoItem Item)> Facts() =>
-        Sections.SelectMany(s => s.Items.Select(i => (s.Title, i)));
+    private IEnumerable<(SystemInfoSection Section, SystemInfoItem Item)> Facts() =>
+        Sections.SelectMany(s => s.Items.Select(i => (s, i)));
 
-    private static string Id((string Section, SystemInfoItem Item) fact) =>
-        $"{fact.Section}/{fact.Item.Label}";
+    private static string Id((SystemInfoSection Section, SystemInfoItem Item) fact) => fact.Section.FactId(fact.Item);
 }

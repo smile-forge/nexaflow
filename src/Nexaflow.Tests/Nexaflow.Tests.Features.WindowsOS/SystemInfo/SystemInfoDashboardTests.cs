@@ -1,6 +1,6 @@
 using System.Linq;
 using Nexaflow.Features.Common;
-using Nexaflow.Features.SystemInfo.Converters;
+
 using Nexaflow.Features.SystemInfo.Models;
 using Nexaflow.Features.SystemInfo.Services;
 using Nexaflow.IO.Common.Hardware;
@@ -124,29 +124,6 @@ public class SystemInfoDashboardTests
         StringAssert.Contains(Snapshot.ToPlainText(), "Operating System",
                               "the plain-text rendering feeds the AI context and copy-to-clipboard");
     }
-
-    // ── Health colour coding ──────────────────────────────────────────────────
-
-    [TestMethod]
-    [CoversNode("sysinfo-statuscolour")]
-    public void EveryStatus_ResolvesToASemanticThemeToken()
-    {
-        Assert.AreEqual("SuccessBrush", StatusToBrushConverter.ResourceKey(SystemInfoStatus.Good));
-        Assert.AreEqual("WarningBrush", StatusToBrushConverter.ResourceKey(SystemInfoStatus.Warning));
-        Assert.AreEqual("DangerBrush", StatusToBrushConverter.ResourceKey(SystemInfoStatus.Bad));
-        Assert.AreEqual("TextBrush", StatusToBrushConverter.ResourceKey(SystemInfoStatus.Neutral));
-    }
-
-    [TestMethod]
-    [CoversNode("sysinfo-statuscolour")]
-    public void AnUnrecognisedStatus_PaintsAsPlainText_NotAVerdict()
-        => Assert.AreEqual("TextBrush", StatusToBrushConverter.ResourceKey(null));
-
-    [TestMethod]
-    [CoversNode("sysinfo-statuscolour")]
-    public void Convert_AlwaysReturnsABrush_EvenWithNoApplicationResources()
-        => Assert.IsNotNull(StatusToBrushConverter.Instance.Convert(
-               SystemInfoStatus.Good, typeof(object), null!, System.Globalization.CultureInfo.InvariantCulture));
 
     // ── WMI probe layer ───────────────────────────────────────────────────────
 

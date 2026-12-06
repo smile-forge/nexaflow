@@ -4,7 +4,8 @@
      art-directs them. -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
-                    xmlns:ctrl="using:Nexaflow.Shell.Controls">
+                    xmlns:ctrl="using:Nexaflow.Shell.Controls"
+                    xmlns:behaviors="using:Nexaflow.Visuals.Avalonia.Common.Behaviors">
 
     <ControlTheme x:Key="{x:Type ctrl:AiStatusDot}" TargetType="ctrl:AiStatusDot">
         <Setter Property="Width" Value="28"/>
@@ -153,6 +154,8 @@
     </ControlTheme>
 
     <ControlTheme x:Key="{x:Type ComboBox}" TargetType="ComboBox">
+        <!-- A pick closes the list however it was made, so the next click reaches what it was aimed at. -->
+        <Setter Property="behaviors:DropDownPick.ClosesOnPick" Value="True"/>
         <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>

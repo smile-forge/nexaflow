@@ -1,6 +1,7 @@
 <Project>
   <!--
-    Deploys every language pack into $(OutDir)Languages\, where LanguageManager discovers them by file name.
+    Deploys every language pack into Languages\ beside the app — $(OutDir) after a build, the publish folder after a
+    publish — where LanguageManager discovers them by file name.
     Imported by Nexaflow.Host.Deploy.targets, which an app over the session imports (the app ships them - the
     installer's **\* harvest picks the folder up), and by Nexaflow.Tests.Core (so its tests read the same packs the
     app does). A pack is a drop-in, never a reference:
@@ -14,10 +15,20 @@
 
   <!-- Same shape as CopyHelperExes: the ProjectReference above already built each pack with this
        Configuration+Platform, so only ask where it put it - a nested Build would spawn a stray AnyCPU instance. -->
-  <Target Name="CopyLanguagePacks" AfterTargets="Build">
+  <Target Name="ResolveLanguagePacks">
     <MSBuild Projects="@(_NfLanguagePackProject)" Targets="GetTargetPath" Properties="Configuration=$(Configuration);Platform=$(Platform)">
       <Output TaskParameter="TargetOutputs" ItemName="_NfLanguagePack" />
     </MSBuild>
+  </Target>
+
+  <Target Name="CopyLanguagePacks" AfterTargets="Build" DependsOnTargets="ResolveLanguagePacks">
     <Copy SourceFiles="@(_NfLanguagePack)" DestinationFolder="$(OutDir)Languages\" SkipUnchangedFiles="true" />
+  </Target>
+
+  <!-- A publish carries them as a build copies them, so a published app has its languages beside it too. -->
+  <Target Name="PublishLanguagePacks" AfterTargets="ComputeResolvedFilesToPublishList" DependsOnTargets="ResolveLanguagePacks">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="@(_NfLanguagePack)" RelativePath="Languages\%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
   </Target>
 </Project>

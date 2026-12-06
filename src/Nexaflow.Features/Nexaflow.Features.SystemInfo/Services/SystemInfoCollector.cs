@@ -205,7 +205,7 @@ public sealed class SystemInfoCollector : ISystemInfoCollector
     // ── Storage ───────────────────────────────────────────────────────────────
     private static SystemInfoSection CollectStorage()
     {
-        var s = new SystemInfoSection(Str.Get("SystemInfo.Storage.Title"), "💾", width: 580);
+        var s = new SystemInfoSection(Str.Get("SystemInfo.Storage.Title"), "💾", wide: true);
 
         // Physical disks first (model + media type), then the logical volumes users recognise.
         foreach (var disk in Wmi.Query("Win32_DiskDrive"))

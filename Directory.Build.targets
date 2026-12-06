@@ -4,7 +4,7 @@
   <Import Project="tools\ensure-submodules.targets" />
 
   <!-- Nexaflow.Analyzers.Ui reads the views themselves (NXUI001: a button needs an AutomationId), and Roslyn
-       never sees a .xaml file — so hand every hand-authored view to the compiler as an AdditionalFile. Wired
+       never sees a .xaml file — so hand every hand-authored WPF view to the compiler as an AdditionalFile. Wired
        here rather than in each of the forty-odd WPF projects because the rule is about the surface as a whole:
        a new feature should inherit it by being a WPF project, not by remembering a csproj line. Imported at
        the end of the project, so the SDK's default Page/ApplicationDefinition globs are already populated.
@@ -23,6 +23,17 @@
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <AdditionalFiles Include="@(Page)" />
     <AdditionalFiles Include="@(ApplicationDefinition)" />
+  </ItemGroup>
+
+  <!-- The same rule for the Avalonia views. Avalonia's package lists a project's .axaml files as AvaloniaXaml items in its
+       props, so they are here by now, and a project that has any inherits the rule by having them, as a WPF project does
+       by being one. A WPF project already has the analyzer from the group above, so only its views are added there. -->
+  <ItemGroup Condition="'@(AvaloniaXaml)' != ''
+                        And '$(MSBuildProjectExtension)' == '.csproj'
+                        And !$([System.String]::new('$(MSBuildProjectDirectory)').StartsWith('$(MSBuildThisFileDirectory)external', System.StringComparison.OrdinalIgnoreCase))">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src\Nexaflow.Analyzers\Nexaflow.Analyzers.Ui\Nexaflow.Analyzers.Ui.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" Condition="'$(UseWPF)' != 'true'" />
+    <AdditionalFiles Include="@(AvaloniaXaml)" />
   </ItemGroup>
 
   <!-- Nexaflow.Analyzers.Content holds what a content builder is (NXCB001-004): every builder the one shape, and only the
@@ -126,15 +137,17 @@
          <ProjectReference Include="…\Nexaflow.AiHost.csproj" ReferenceOutputAssembly="false" Private="false"
                            HelperFolder="AiHost" />
 
-       and its whole output (less symbols) lands in $(OutDir)<HelperFolder>\, where the installer's harvest of Core's
-       output picks it up. The reference has already built the helper with this Configuration+Platform, so only its
-       path is asked for: a nested Build without Platform would be a separate AnyCPU instance building a stray tree. -->
+       and its whole output (less symbols) lands in <HelperFolder>\ beside the app: in $(OutDir) after a build, and in
+       the publish folder after a publish, which is what the installer harvests. The reference has already built the
+       helper with this Configuration+Platform, so only its path is asked for: a nested Build without Platform would be
+       a separate AnyCPU instance building a stray tree. -->
   <!-- Nothing compiles against a helper, so its framework need not be one the referencing project could consume. -->
   <ItemGroup>
     <ProjectReference Update="@(ProjectReference->HasMetadata('HelperFolder'))" SkipGetTargetFrameworkProperties="true" />
   </ItemGroup>
 
-  <Target Name="CopyHelperExes" AfterTargets="Build" Condition="'@(ProjectReference->HasMetadata('HelperFolder'))' != ''">
+  <!-- The helpers' files, each with the path it has beside the app: the one list the build copies and a publish carries. -->
+  <Target Name="ResolveHelperExeFiles" Condition="'@(ProjectReference->HasMetadata('HelperFolder'))' != ''">
     <ItemGroup>
       <_HelperProject Include="@(ProjectReference->HasMetadata('HelperFolder'))" />
     </ItemGroup>
@@ -147,11 +160,21 @@
       <_HelperFile Include="%(_HelperTarget.RootDir)%(_HelperTarget.Directory)**\*"
                    Exclude="%(_HelperTarget.RootDir)%(_HelperTarget.Directory)**\*.pdb"
                    HelperFolder="%(_HelperTarget.HelperFolder)" />
+      <_HelperFile Update="@(_HelperFile)" BesideApp="%(HelperFolder)\%(RecursiveDir)%(Filename)%(Extension)" />
     </ItemGroup>
+  </Target>
 
-    <Copy SourceFiles="@(_HelperFile)"
-          DestinationFiles="@(_HelperFile->'$(OutDir)%(HelperFolder)\%(RecursiveDir)%(Filename)%(Extension)')"
-          SkipUnchangedFiles="true" />
+  <Target Name="CopyHelperExes" AfterTargets="Build" DependsOnTargets="ResolveHelperExeFiles"
+          Condition="'@(ProjectReference->HasMetadata('HelperFolder'))' != ''">
+    <Copy SourceFiles="@(_HelperFile)" DestinationFiles="@(_HelperFile->'$(OutDir)%(BesideApp)')" SkipUnchangedFiles="true" />
+  </Target>
+
+  <!-- A publish carries them as a build copies them, so a published app has its helpers beside it too. -->
+  <Target Name="PublishHelperExes" AfterTargets="ComputeResolvedFilesToPublishList" DependsOnTargets="ResolveHelperExeFiles"
+          Condition="'@(ProjectReference->HasMetadata('HelperFolder'))' != ''">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="@(_HelperFile)" RelativePath="%(_HelperFile.BesideApp)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
   </Target>
 
 </Project>

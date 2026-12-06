@@ -46,7 +46,7 @@ public class EnvVarsSurfaceTests
     {
         var vm = Build(out _);
 
-        CollectionAssert.AreEqual(new[] { EnvScope.User, EnvScope.Machine }, vm.Scopes.ToArray());
+        CollectionAssert.AreEqual(new[] { EnvScope.User, EnvScope.Machine }, vm.Scopes.Select(o => o.Scope).ToArray());
         Assert.AreEqual(EnvScope.User, vm.SelectedScope, "the no-UAC scope is the safe default");
     }
 
@@ -55,15 +55,13 @@ public class EnvVarsSurfaceTests
     public void Filter_NarrowsTheNameListCaseInsensitively_AndClearingItRestoresEverything()
     {
         var vm = Build(out _);
-        foreach (var v in new[] { Var("PATH", "a;b"), Var("TEMP", "t"), Var("PATHEXT", ".EXE") })
-            vm.Variables.Add(v);
+        vm.Load(new EnvVarsBundle([Var("PATH", "a;b"), Var("TEMP", "t"), Var("PATHEXT", ".EXE")], []));
 
         vm.FilterText = "path";
-        CollectionAssert.AreEquivalent(new[] { "PATH", "PATHEXT" },
-                                       vm.VariablesView.Cast<EnvVarRow>().Select(v => v.Name).ToArray());
+        CollectionAssert.AreEquivalent(new[] { "PATH", "PATHEXT" }, vm.VisibleVariables.Select(v => v.Name).ToArray());
 
         vm.FilterText = "  ";
-        Assert.AreEqual(3, vm.VariablesView.Cast<EnvVarRow>().Count());
+        Assert.AreEqual(3, vm.VisibleVariables.Count);
     }
 
     // ── Value editor ──────────────────────────────────────────────────────────

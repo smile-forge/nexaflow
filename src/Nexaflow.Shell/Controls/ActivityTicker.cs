@@ -151,20 +151,34 @@ public sealed class ActivityTicker : Control
 
         var scroll = TimeSpan.FromSeconds(Math.Max(overflow / ScrollSpeed, 2));
         var whole  = Dwell + scroll + Dwell;
-        var marquee = new Animation
+        // Each frame placed by its share of the pass: a cue is what an animation run from code is timed by.
+        var pass = new Animation
         {
-            Duration       = whole,
-            IterationCount = IterationCount.Infinite,
+            Duration = whole,
             Children =
             {
-                new KeyFrame { KeyTime = TimeSpan.Zero,   Setters = { new Setter(TranslateTransform.XProperty, 0d) } },
-                new KeyFrame { KeyTime = Dwell,           Setters = { new Setter(TranslateTransform.XProperty, 0d) } },
-                new KeyFrame { KeyTime = Dwell + scroll,  Setters = { new Setter(TranslateTransform.XProperty, -overflow) } },
-                new KeyFrame { KeyTime = whole,           Setters = { new Setter(TranslateTransform.XProperty, -overflow) } },
+                new KeyFrame { Cue = new Cue(0),                    Setters = { new Setter(TranslateTransform.XProperty, 0d) } },
+                new KeyFrame { Cue = new Cue(Dwell / whole),        Setters = { new Setter(TranslateTransform.XProperty, 0d) } },
+                new KeyFrame { Cue = new Cue((Dwell + scroll) / whole), Setters = { new Setter(TranslateTransform.XProperty, -overflow) } },
+                new KeyFrame { Cue = new Cue(1),                    Setters = { new Setter(TranslateTransform.XProperty, -overflow) } },
             },
         };
         _scrolling = new CancellationTokenSource();
-        _ = marquee.RunAsync(_scroll, _scrolling.Token);
+        _ = Marquee(pass, _scrolling.Token);
+    }
+
+    /// <summary>
+    /// Plays <paramref name="pass"/> — rest, scroll, rest — again and again until <paramref name="stop"/>: a looping animation cannot
+    /// be run from code, one pass can. It runs on the line, not on its transform, since a transform's property is animated through
+    /// the visual that wears it.
+    /// </summary>
+    private async Task Marquee(Animation pass, CancellationToken stop)
+    {
+        try
+        {
+            while (!stop.IsCancellationRequested) await pass.RunAsync(_label, stop);
+        }
+        catch (OperationCanceledException) { }
     }
 
     private void StopScrolling()

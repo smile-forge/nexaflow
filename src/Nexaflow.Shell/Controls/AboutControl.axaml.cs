@@ -19,7 +19,7 @@ namespace Nexaflow.Shell.Controls;
 [ViewFor(typeof(AboutViewModel))]
 public partial class AboutControl : UserControl
 {
-    private static readonly Uri NoticesAsset = new("avares://Nexaflow.Shell/Assets/ThirdPartyNotices.md");
+    private static readonly Uri NoticesAsset = new($"avares://{typeof(AboutControl).Assembly.GetName().Name}/Assets/ThirdPartyNotices.md");
 
     /// <summary>What the page shows while it is on screen: its view-model, taken as it loads.</summary>
     private AboutViewModel? _model;

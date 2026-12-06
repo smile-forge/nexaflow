@@ -1,0 +1,196 @@
+{
+  "branch": "claude/nexaflow-systeminfo-avalonia-349aed",
+  "nodes": {
+    "sysinfo-statuscolour": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/Views/StatusTones.cs",
+          "class": "StatusTones"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/Models/SystemInfoModels.cs",
+          "class": "SystemInfoStatus"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/Views/PageStyles.axaml"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/SystemInfoViewsTests.cs",
+            "class": "SystemInfoViewsTests",
+            "method": "AFactsValue_PaintsInItsVerdictsThemeColour_AndAPlainFactInTheTextColour"
+          }
+        ]
+      }
+    },
+    "sysinfoview": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/SystemInfoTabRegistration.cs",
+          "class": "SystemInfoTabRegistration",
+          "method": "CreatePageDefinition"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/Views/SystemInfoView.axaml",
+          "class": "SystemInfoView"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/ViewModels/SystemInfoViewModel.cs",
+          "class": "SystemInfoViewModel"
+        }
+      ]
+    },
+    "sysinfo-services": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/ServicesPageRegistration.cs",
+          "class": "ServicesPageRegistration",
+          "method": "CreatePageDefinition"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/Views/ServicesView.axaml",
+          "class": "ServicesView"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/ViewModels/ServicesViewModel.cs",
+          "class": "ServicesViewModel"
+        }
+      ]
+    },
+    "sysinfo-envvars": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/EnvironmentVariablesPageRegistration.cs",
+          "class": "EnvironmentVariablesPageRegistration",
+          "method": "CreatePageDefinition"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/Views/EnvironmentVariablesView.axaml",
+          "class": "EnvironmentVariablesView"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/ViewModels/EnvironmentVariablesViewModel.cs",
+          "class": "EnvironmentVariablesViewModel"
+        }
+      ]
+    },
+    "sysinfo-services-grid": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/Models/NamedRowFilter.cs",
+          "class": "NamedRowFilter",
+          "method": "Keeps"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/Services/ServicesCollector.cs",
+          "class": "ServicesCollector",
+          "method": "Collect"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/ViewModels/ServiceItemViewModel.cs",
+          "class": "ServiceItemViewModel"
+        }
+      ]
+    },
+    "sysinfo-services-startmode": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/ViewModels/ServicesViewModel.cs",
+          "class": "ServicesViewModel",
+          "method": "SetStartModeAsync"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/ViewModels/ServiceItemViewModel.cs",
+          "class": "ServiceItemViewModel",
+          "method": "ChangeStartModeAsync"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/Views/ServicesView.axaml",
+          "class": "ServicesView"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/SystemInfo/ServicesSurfaceTests.cs",
+            "class": "ServicesSurfaceTests",
+            "method": "StartupPicker_AppliesAChosenMode_ButIgnoresAReSelectionOfTheCurrentOne"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/SystemInfo/ServicesSurfaceTests.cs",
+            "class": "ServicesSurfaceTests",
+            "method": "StartupPicker_ADeclinedChange_ShowsTheTypeTheServiceKept"
+          }
+        ]
+      }
+    },
+    "sysinfo-envvars-pathlist": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/ViewModels/EnvironmentVariablesViewModel.cs",
+          "class": "EnvironmentVariablesViewModel",
+          "method": "AddEntry"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.SystemInfo/Models/EnvValueEntries.cs",
+          "class": "EnvValueEntries"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 9,
+  "touched_nodes": [
+    "sysinfo-envvars",
+    "sysinfo-envvars-pathlist",
+    "sysinfo-services",
+    "sysinfo-services-grid",
+    "sysinfo-services-startmode",
+    "sysinfo-statuscolour",
+    "sysinfoview"
+  ]
+}

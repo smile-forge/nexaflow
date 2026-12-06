@@ -32,18 +32,21 @@ public sealed partial class SystemInfoItem(
 }
 
 /// <summary>A titled group of related facts (e.g. "Operating System"), shown as one dashboard card.</summary>
-public sealed class SystemInfoSection(string title, string icon, double width = 380)
+public sealed class SystemInfoSection(string title, string icon, bool wide = false)
 {
     public string Title { get; } = title;
     public string Icon  { get; } = icon;
 
-    /// <summary>Preferred card width in the dashboard. Wider for content-heavy sections (e.g. Storage).</summary>
-    public double Width { get; } = width;
+    /// <summary>Whether the section carries more than a card of the usual width holds well (Storage's disks and volumes).</summary>
+    public bool IsWide { get; } = wide;
 
     public List<SystemInfoItem> Items { get; } = [];
 
     /// <summary>What the card offers to do, if anything.</summary>
     public SystemInfoAction? Action { get; set; }
+
+    /// <summary>How a person names <paramref name="item"/> on this card — <c>"Section/Label"</c>; a search hit's id.</summary>
+    public string FactId(SystemInfoItem item) => $"{Title}/{item.Label}";
 
     public SystemInfoSection Add(string label, string? value, SystemInfoStatus status = SystemInfoStatus.Neutral)
     {

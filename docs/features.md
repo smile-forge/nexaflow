@@ -15,7 +15,7 @@ A feature is a class library (`Nexaflow.Features.MyFeature`) that references onl
 | `IPageRegistration` | yes | Factory that produces a `Page` (expose `static string StaticPageKind`) |
 | `IPageViewModel` on your ViewModel | yes | What the page is: `GetContext`, `GetClientTools`, `GetContextObject`, `GetContextGrant`, `Reinitialize` |
 | `[ViewFor(typeof(YourViewModel))]` on your view | yes | The view that draws it, with one constructor taking the view-model |
-| Add project reference in `Nexaflow.Core.csproj` | yes | So the feature DLL ships and `FeatureManager` reflection-discovers it at startup |
+| Add project reference in the app that draws its views — `Nexaflow.Core.csproj` (WPF) or `Nexaflow.Shell.csproj` (Avalonia) | yes | So the feature DLL ships beside that app and `FeatureManager` reflection-discovers it at startup |
 | Add a default-button entry in `src/Nexaflow.Session/Ribbon/default-ribbon.json` | optional | Puts a button on the default toolbar (loaded by `RibbonLayoutService.LoadDefaults`) |
 | `IFeatureConfig` | optional | Persisted settings, free Options panel UI |
 | Help page | recommended | `Localization/en/help/<StaticPageKind>.md` in your project — what the page can do, shown by the Help pane beside it; snaplink it as the feature's `docs` concern ([localization.md](localization.md#help-pages)) |
@@ -24,8 +24,8 @@ A feature is a class library (`Nexaflow.Features.MyFeature`) that references onl
 | `IKeyboardHandler` / `IDropTarget` / `IPasteTarget` | optional | Global keyboard shortcuts / what can be dropped, or pasted, on the page |
 
 The wiring steps that used to fail silently are now **enforced**: `Nexaflow.Tests.Features/Architecture/FeatureTouchPointTests`
-goes red naming any feature directory missing its `Nexaflow.Core.csproj` or `Nexaflow.Tests.Features.csproj`
-ProjectReference, and any viewer sample extension missing from `default-filemap.json`; the layering rules
+goes red naming any feature directory missing its app's (`Nexaflow.Core.csproj` or `Nexaflow.Shell.csproj`, never both) or
+`Nexaflow.Tests.Features.csproj` ProjectReference, and any viewer sample extension missing from `default-filemap.json`; the layering rules
 (no Core reference, no dispatcher) are enforced by `ArchitectureRulesTests` in the same folder. Also update
 the **product tree** — add the feature's node(s) under `features` in `.product/tree.json` (see the
 product-folder skill); the docs deliberately don't keep a feature inventory anywhere else.
@@ -36,7 +36,9 @@ product-folder skill); the docs deliberately don't keep a feature inventory anyw
 
 A `net10.0-windows` WPF class library referencing **only** `Features.Common` (plus the `Nexaflow.Visuals.*` /
 `Nexaflow.IO.Common` shared libs when needed). Add a `<ProjectReference>` to it from `Nexaflow.Core.csproj` so
-the DLL ships and `FeatureManager` reflection-discovers it at startup. Convention: `*TabRegistration.cs` (a few
+the DLL ships and `FeatureManager` reflection-discovers it at startup. A feature whose views are Avalonia's
+(`Nexaflow.Features.SystemInfo`) is an Avalonia class library over `Nexaflow.Visuals.Avalonia.Common`, its views
+`.axaml` marked with that library's `[ViewFor]`, and ships from `Nexaflow.Shell.csproj` instead. Convention: `*TabRegistration.cs` (a few
 are `*PageRegistration.cs`) at the root, `ViewModels/`, `Views/`. Copy the csproj from a sibling feature (e.g.
 `Nexaflow.Features.Text`).
 

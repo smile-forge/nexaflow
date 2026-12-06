@@ -17,7 +17,9 @@
     <Version>1.9.1</Version>
     <NeutralLanguage>en</NeutralLanguage>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <AssemblyName>Nexaflow</AssemblyName>
+    <!-- NexaflowWpf.exe: the WPF app, run from the build while its surfaces move to the Avalonia shell, which is the
+         Nexaflow.exe the installer ships. -->
+    <AssemblyName>NexaflowWpf</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
@@ -68,7 +70,6 @@
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Logs\Nexaflow.Features.Logs.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Processes\Nexaflow.Features.Processes.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.ProductManager\Nexaflow.Features.ProductManager.csproj" />
-    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.SystemInfo\Nexaflow.Features.SystemInfo.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.VirtualDisk\Nexaflow.Features.VirtualDisk.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Tabular\Nexaflow.Features.Tabular.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.WindowsApps\Nexaflow.Features.WindowsApps.csproj" />
