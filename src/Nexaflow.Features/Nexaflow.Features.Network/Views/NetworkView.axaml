@@ -1,0 +1,178 @@
+<!--
+    The Network page: Discover beside a switch per discovery layer, the line that says where discovery stands, the devices
+    found beside the panel of whichever is selected, and the log under them. 'Found by' is the column this page exists to
+    show: two independent layers agreeing on one device is the graph working, and a device only SSDP saw came from a
+    protocol description rather than from compiled code.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Network.ViewModels"
+             xmlns:v="using:Nexaflow.Features.Network.Views"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Network.Views.NetworkView"
+             x:DataType="vm:NetworkViewModel"
+             AutomationProperties.AutomationId="NetworkView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Resources>
+        <v:DeviceIconConverter x:Key="DeviceIcon"/>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.cell">
+            <Setter Property="Margin" Value="8,4"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.cell.muted">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <!-- An address, or the hardware one: fixed-width, so the octets of one row line up under the next's. -->
+        <Style Selector="TextBlock.address">
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="TextWrapping" Value="NoWrap"/>
+            <Setter Property="LineHeight" Value="17"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid Margin="12" RowDefinitions="Auto,Auto,*,Auto">
+
+        <!-- ── What to run, and the one button ── -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
+            <Button Classes="row" Padding="16,6" Content="{loc:Str Network.Toolbar.Discover}"
+                    Command="{Binding DiscoverCommand}"
+                    AutomationProperties.AutomationId="Net_Discover"/>
+
+            <ItemsControl Margin="16,0,0,0" VerticalAlignment="Center" ItemsSource="{Binding Layers}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" Spacing="18"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:LayerRow">
+                        <ToggleSwitch IsChecked="{Binding IsEnabled}" Content="{Binding Name}" OnContent="{x:Null}" OffContent="{x:Null}"
+                                      ToolTip.Tip="{Binding Description}"
+                                      AutomationProperties.AutomationId="{Binding Id, StringFormat='Net_Layer_{0}'}"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+
+        <TextBlock Grid.Row="1" Margin="2,0,0,10" TextWrapping="Wrap"
+                   Foreground="{DynamicResource TextMutedBrush}" Text="{Binding Status}"/>
+
+        <!-- ── What was found, and beside it whatever the selection is. The panel's column is dragged, not fixed: a SERVER
+             banner is a paragraph and a name can be long, so how much room the panel deserves is the reader's call. It is
+             closed to nothing while no device is selected, so at rest there is no band of nothing beside the list. ── -->
+        <Grid Grid.Row="2" x:Name="Panes">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="260"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="0" MaxWidth="720"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Clicking the row already selected lets it go, and the panel with it: see the code-behind. -->
+            <DataGrid Grid.Column="0" x:Name="DeviceList" ItemsSource="{Binding Devices}"
+                      SelectedItem="{Binding Selected, Mode=TwoWay}"
+                      AutoGenerateColumns="False" IsReadOnly="True" CanUserReorderColumns="False" FontSize="13"
+                      Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                      AutomationProperties.AutomationId="Net_Devices">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="{loc:Str Network.Column.Device}" Width="210" SortMemberPath="Name">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="vm:DeviceRow">
+                                <StackPanel Orientation="Horizontal" Margin="8,4">
+                                    <!-- Already fetched, through the guard, during discovery. Binding a device-supplied URL
+                                         here would have the image fetch it directly, which is the one thing this feature
+                                         promises does not happen. -->
+                                    <Image Source="{Binding Icon, Converter={StaticResource DeviceIcon}}"
+                                           Width="20" Height="20" Margin="0,0,8,0" VerticalAlignment="Center"
+                                           RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                    <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}"
+                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- One cell may hold several addresses, one per line. A device with three IPv6 addresses is ordinary,
+                         and comma-joining them makes a column nothing can be read out of. -->
+                    <DataGridTemplateColumn Header="IPv4" Width="130" CanUserSort="False">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="vm:DeviceRow">
+                                <ItemsControl ItemsSource="{Binding IPv4}" Margin="8,4" VerticalAlignment="Center">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock Classes="address" Text="{Binding}" Foreground="{DynamicResource TextBrush}"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="IPv6" Width="250" CanUserSort="False">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="vm:DeviceRow">
+                                <ItemsControl ItemsSource="{Binding IPv6}" Margin="8,4" VerticalAlignment="Center">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock Classes="address" Text="{Binding}" Foreground="{DynamicResource TextBrush}"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="MAC" Width="150" SortMemberPath="Mac">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="vm:DeviceRow">
+                                <TextBlock Classes="cell muted address" Text="{Binding Mac}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="{loc:Str Network.Column.FoundBy}" Width="160" SortMemberPath="FoundBy">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="vm:DeviceRow">
+                                <TextBlock Classes="cell muted" Text="{Binding FoundBy}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="{loc:Str Network.Column.Detail}" Width="300" SortMemberPath="Detail">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="vm:DeviceRow">
+                                <!-- A SERVER banner names an OS, a UPnP version and a product; trimming it to one line hides
+                                     the half that says what the device is. -->
+                                <TextBlock Classes="cell muted" Text="{Binding Detail}" TextWrapping="Wrap"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <GridSplitter Grid.Column="1" Width="6" ResizeDirection="Columns" Background="Transparent"
+                          IsVisible="{Binding IsPanelOpen}"/>
+
+            <!-- No id here: one set at the placement overrides the panel's own Net_DevicePanel, which is the id the journey
+                 waits for — and it then waited for nothing and passed. -->
+            <v:DevicePanel Grid.Column="2" IsVisible="{Binding IsPanelOpen}"/>
+        </Grid>
+
+        <!-- ── A layer that found nothing has to be able to say why: a refused multicast join on a VPN adapter is normal
+             and invisible otherwise. ── -->
+        <ScrollViewer Grid.Row="3" Margin="2,10,0,0" MaxHeight="110" VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding Log}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" FontFamily="Consolas" FontSize="11"
+                                   Foreground="{DynamicResource TextMutedBrush}"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

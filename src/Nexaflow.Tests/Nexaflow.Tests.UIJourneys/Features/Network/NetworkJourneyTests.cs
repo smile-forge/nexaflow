@@ -15,10 +15,10 @@ namespace Nexaflow.Tests.Features.Network.UI;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The panel is the reason this exists. It is shown by a converter on the selection, and a converter
-/// picked by its name rather than its behaviour inverts the whole thing — blank at rest, gone the moment
-/// something is selected. Nothing headless can see that, because it is a binding and a resource lookup
-/// rather than a decision in a view-model.
+/// The panel is the reason this exists. It follows the selection, and a binding that inverted it would show
+/// it blank at rest and hide it the moment something is selected — in the running app, with its own layout
+/// and its real network, which is what a headless test of the view cannot stand in for. The page ships with
+/// the Avalonia app, so it runs with NEXAFLOW_TEST_JOURNEY_APP=Shell.
 /// </para>
 /// <para>
 /// It sweeps a real network, so what is found is whatever is plugged in. Nothing here asserts on devices;
@@ -100,9 +100,8 @@ public class NetworkJourneyTests : OptionsOverlayJourney
         Assert.IsNull(Find("Net_DevicePanel"),
             "the device panel is showing with nothing selected");
 
-        // Clicked by position, because the rows have no UI Automation peer: the shared FileListRowStyle
-        // templates a ListViewItem down to a Border and no ListItem survives it. A point just under the
-        // header is the first row wherever the window happens to be.
+        // Clicked by position, because what is found is whatever is plugged in, so no row can be named in
+        // advance. A point just under the header is the first row wherever the window happens to be.
         if (list is { } grid)
         {
             var box = grid.BoundingRectangle;

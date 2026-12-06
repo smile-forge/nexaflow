@@ -1,0 +1,80 @@
+<!--
+    Options → Network: the guard's kill switch, which adapters are used and which networks an address sweep may run on, and
+    one run's ceilings. Bound to the edit model rather than to the config: the config is the live one, and a change the user
+    then cancelled would already have happened.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Network.ViewModels"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Network.Views.NetworkOptionsView"
+             x:DataType="vm:NetworkOptionsModel">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.section">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+        </Style>
+        <Style Selector="TextBlock.note">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel>
+        <TextBlock Classes="section" Text="{loc:Str Network.Options.Sending}"/>
+        <TextBlock Classes="note" Text="{loc:Str Network.Options.SendingNote}"/>
+        <ToggleSwitch Margin="0,0,0,16" IsChecked="{Binding Enabled}" Content="{loc:Str Network.Options.Enabled}"
+                      OnContent="{x:Null}" OffContent="{x:Null}"
+                      AutomationProperties.AutomationId="NetOpt_Enabled"/>
+
+        <TextBlock Classes="section" Text="{loc:Str Network.Options.Adapters}"/>
+        <TextBlock Classes="note" Text="{loc:Str Network.Options.AdaptersNote}"/>
+
+        <ItemsControl ItemsSource="{Binding Adapters}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AdapterOption">
+                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                            CornerRadius="4" Padding="10,8" Margin="0,0,0,6">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}"/>
+                                <TextBlock Text="{Binding Description}" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding Description}" Foreground="{DynamicResource TextMutedBrush}"/>
+                                <TextBlock Text="{Binding Segment}" FontSize="11" FontFamily="Consolas" Margin="0,2,0,0"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <CheckBox Content="{loc:Str Network.Options.UseForDiscovery}" IsChecked="{Binding Use}"
+                                          AutomationProperties.AutomationId="{Binding Id, StringFormat='NetOpt_Use_{0}'}"/>
+                                <CheckBox Content="{loc:Str Network.Options.AllowSweep}" Margin="0,6,0,0"
+                                          IsEnabled="{Binding SweepAvailable}" IsChecked="{Binding AllowSweep}"
+                                          AutomationProperties.AutomationId="{Binding Id, StringFormat='NetOpt_Sweep_{0}'}"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock Classes="section" Margin="0,12,0,4" Text="{loc:Str Network.Options.Limits}"/>
+        <Grid Margin="0,0,0,4" ColumnDefinitions="*,110" RowDefinitions="Auto,Auto">
+            <TextBlock Grid.Row="0" Grid.Column="0" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"
+                       Text="{loc:Str Network.Options.MaxPackets}"/>
+            <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding MaxPacketsPerRun}"
+                     AutomationProperties.AutomationId="NetOpt_MaxPackets"/>
+
+            <TextBlock Grid.Row="1" Grid.Column="0" Margin="0,6,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"
+                       Text="{loc:Str Network.Options.MaxSeconds}"/>
+            <TextBox Grid.Row="1" Grid.Column="1" Margin="0,6,0,0" Text="{Binding MaxRunSeconds}"
+                     AutomationProperties.AutomationId="NetOpt_MaxSeconds"/>
+        </Grid>
+
+        <!-- Shown while a limit is out of range, so a Save that will not happen says why. -->
+        <TextBlock Text="{Binding LimitsHint}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource WarningBrush}"
+                   IsVisible="{Binding ShowLimitsHint}"/>
+    </StackPanel>
+</UserControl>

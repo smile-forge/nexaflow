@@ -7,6 +7,7 @@ using Nexaflow.Providers.Common;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Localization;
 using Nexaflow.Visuals.Common.Viewing;
+using AvaloniaViewForAttribute = Nexaflow.Visuals.Avalonia.Common.Viewing.ViewForAttribute;
 
 namespace Nexaflow.Tests.Core.Unit;
 
@@ -98,11 +99,14 @@ public partial class ConfigLabelGuardTests
     /// </summary>
     internal static Type? PageOf(Type config) => PagesByModel.Value.GetValueOrDefault(ConfigPageModels.ModelTypeOf(config));
 
-    /// <summary>Each model a shipped view is marked as drawing, with that view.</summary>
+    /// <summary>Each model a shipped view is marked as drawing, with that view — a WPF view's or an Avalonia view's, since a
+    /// feature's Options page is drawn by whichever app ships it.</summary>
     private static readonly Lazy<Dictionary<Type, Type>> PagesByModel = new(() =>
         ShippedAssemblies()
             .SelectMany(LoadableTypes)
-            .SelectMany(view => view.GetCustomAttributes<ViewForAttribute>().Select(marker => (marker.ModelType, View: view)))
+            .SelectMany(view => view.GetCustomAttributes<ViewForAttribute>().Select(marker => marker.ModelType)
+                .Concat(view.GetCustomAttributes<AvaloniaViewForAttribute>().Select(marker => marker.ModelType))
+                .Select(model => (ModelType: model, View: view)))
             .GroupBy(drawn => drawn.ModelType)
             .ToDictionary(drawn => drawn.Key, drawn => drawn.First().View));
 

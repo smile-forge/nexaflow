@@ -1,8 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The page that owns discovery: it enumerates adapters, holds the guard and the device graph, and runs
-    whichever probe subfeatures are installed.
+    The page that owns discovery: it enumerates adapters, holds the guard and the device graph (Model/), and runs whichever
+    probe subfeatures are installed — a view-model over that model, drawn by Avalonia views (Views/, [ViewFor]), so the
+    feature ships with the Avalonia shell, which finds it in its catalog.
 
     It references NO probe. Layers arrive as IReadOnlyList<ISubfeatureHandle<INetworkProbe>>, resolved by
     FeatureManager from the [Subfeature("network", ...)] attributes — which is why a new discovery layer is
@@ -13,16 +14,23 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <UseWPF>true</UseWPF>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Network\Nexaflow.IO.Network.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Plugins.Contracts\Nexaflow.Plugins.Contracts.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
+    <!-- [ViewFor], {loc:Str}, the row-under-the-pointer lookup and the DataGrid with its theme. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <!-- IconGlyph: a device action's icon, tinted in the text colour as the shell draws every icon. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
   </ItemGroup>
 
   <ItemGroup>
