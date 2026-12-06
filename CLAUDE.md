@@ -289,8 +289,10 @@ how many steps it takes far more than by how fast nfi is. Fewer, larger steps �
 - Core never instantiates feature views or view-models — all tab and viewlet creation goes through `FeatureManager`. A
   feature advertises a page with an `IPageRegistration` (`PageKind` + `CreatePage`, plus `static string
   StaticPageKind`), discovered by reflection.
-- Features reach the shell only through `IShellServices`: **never touch the dispatcher** (`RunOnUiAsync`, and
-  `WatchFile` for file watching) and **never elevate** (`RunElevatedAsync`, never `Process.Start` with `runas`).
+- Features reach the shell only through `IShellServices`: a feature's view-models, models and services **never touch the
+  dispatcher** (`RunOnUiAsync`, `CreateUiTimer` / `CreateUiDelay`, and `WatchFile` for file watching), and **never elevate**
+  (`RunElevatedAsync`, never `Process.Start` with `runas`). Its Avalonia views, controls and behaviours (`Views/`,
+  `Controls/`, `Behaviors/`) may post to `Dispatcher.UIThread` with the priority they mean — never wait for a frame instead.
 - **Features never hard-code colours** — palette/semantic tokens (`TextBrush`, `AccentBrush`, `SuccessBrush`, …), the
   `Swatch.*` bank, or a feature-owned token shipped via `IThemeContribution`. → [theming.md](docs/theming.md)
 - **Every button carries an `AutomationProperties.AutomationId`** (`NXUI001`), **and every id is named by a journey**
