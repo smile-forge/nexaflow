@@ -1,0 +1,90 @@
+<!--
+    Options → Default Actions: the per-extension double-click overrides, and the add / edit panel that searches what an
+    extension can be opened with. DataContext = a DefaultActionsEditorViewModel.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.WindowsFileSystem.ViewModels"
+             xmlns:fa="using:Nexaflow.Features.WindowsFileSystem.FileActions"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.WindowsFileSystem.Controls.DefaultActionsEditorControl"
+             x:DataType="vm:DefaultActionsEditorViewModel">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.WindowsFileSystem/Controls/EditorStyles.axaml"/>
+    </UserControl.Styles>
+
+    <Panel Margin="12">
+        <!-- The overrides. -->
+        <DockPanel IsVisible="{Binding !IsAdding}">
+            <TextBlock DockPanel.Dock="Top" Text="{loc:Str WindowsFileSystem.DefaultActions.Title}" FontWeight="SemiBold" FontSize="13"
+                       Foreground="{DynamicResource TextBrush}"/>
+            <TextBlock DockPanel.Dock="Top" Text="{loc:Str WindowsFileSystem.DefaultActions.Intro}" TextWrapping="Wrap" Margin="0,4,0,10"
+                       FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+            <Button DockPanel.Dock="Top" Classes="row" HorizontalAlignment="Left" MinWidth="110" Margin="0,0,0,8"
+                    Content="{loc:Str WindowsFileSystem.DefaultActions.Add}" Command="{Binding AddCommand}"
+                    AutomationProperties.AutomationId="DefaultActions_Add"/>
+            <TextBlock DockPanel.Dock="Top" Text="{loc:Str WindowsFileSystem.DefaultActions.Empty}" FontSize="11"
+                       Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding HasNoOverrides}"/>
+
+            <Border Classes="frame" IsVisible="{Binding !HasNoOverrides}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl Name="Summary" ItemsSource="{Binding Overrides}" Margin="2">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="fa:DefaultActionOverride">
+                                <Grid ColumnDefinitions="90,*,Auto,Auto" Margin="2,3">
+                                    <TextBlock Text="{Binding Extension}" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextBrush}"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Label}" VerticalAlignment="Center" FontSize="12" TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource TextMutedBrush}"/>
+                                    <Button Grid.Column="2" Classes="row" Margin="4,0,0,0" Content="{loc:Str WindowsFileSystem.DefaultActions.Edit}"
+                                            Command="{Binding #Summary.((vm:DefaultActionsEditorViewModel)DataContext).EditCommand}" CommandParameter="{Binding}"
+                                            AutomationProperties.AutomationId="DefaultActions_Edit"/>
+                                    <Button Grid.Column="3" Classes="icon remove" Margin="4,0,0,0" Content="✕" FontSize="10"
+                                            ToolTip.Tip="{loc:Str WindowsFileSystem.DefaultActions.Remove}"
+                                            Command="{Binding #Summary.((vm:DefaultActionsEditorViewModel)DataContext).RemoveCommand}" CommandParameter="{Binding}"
+                                            AutomationProperties.AutomationId="DefaultActions_Remove"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Border>
+        </DockPanel>
+
+        <!-- Add / edit. -->
+        <DockPanel IsVisible="{Binding IsAdding}">
+            <TextBlock DockPanel.Dock="Top" Text="{Binding AddTitle}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
+
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,8">
+                <TextBlock Text="{loc:Str WindowsFileSystem.DefaultActions.Extension}" VerticalAlignment="Center" FontSize="12" Margin="0,0,8,0"
+                           Foreground="{DynamicResource TextMutedBrush}"/>
+                <TextBox Name="ExtensionBox" Width="160" FontSize="12" Text="{Binding ExtensionText}"
+                         ToolTip.Tip="{loc:Str WindowsFileSystem.DefaultActions.Extension.Tooltip}"
+                         AutomationProperties.AutomationId="DefaultActions_Extension"/>
+            </StackPanel>
+
+            <TextBlock DockPanel.Dock="Top" Text="{Binding CurrentExtensionLabel}" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextBrush}"/>
+
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,8,0,0">
+                <Button Classes="row" MinWidth="80" Content="{loc:Str WindowsFileSystem.Common.Cancel}" Command="{Binding CancelCommand}"
+                        AutomationProperties.AutomationId="DefaultActions_Cancel"/>
+                <Button Classes="row" MinWidth="90" Content="{loc:Str WindowsFileSystem.DefaultActions.Confirm}" Command="{Binding ConfirmCommand}"
+                        AutomationProperties.AutomationId="DefaultActions_Confirm"/>
+            </StackPanel>
+
+            <Border Classes="frame">
+                <ListBox Classes="plain" ItemsSource="{Binding Candidates}" SelectedItem="{Binding SelectedCandidate, Mode=TwoWay}"
+                         AutomationProperties.AutomationId="DefaultActions_Candidates">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DefaultActionCandidate">
+                            <StackPanel Margin="2">
+                                <TextBlock Text="{Binding Label}" FontSize="12" Foreground="{DynamicResource TextBrush}"/>
+                                <TextBlock Text="{Binding Group}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding HasGroup}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+        </DockPanel>
+    </Panel>
+</UserControl>

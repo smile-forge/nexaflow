@@ -39,6 +39,7 @@ public sealed partial class FolderListing : ObservableObject
         _vfs        = vfs;
         _shell      = shell;
         _companions = companions;
+        _previousFolderTimeout = shell.CreateUiDelay(PreviousFolderGrace, TakeDownPreviousFolder);
         _location.PropertyChanged += OnLocationChanged;
     }
 
@@ -75,10 +76,20 @@ public sealed partial class FolderListing : ObservableObject
     }
 
     /// <summary>Shows <paramref name="rows"/> in place of whatever is listed, with one notification.</summary>
-    public void ShowRows(IReadOnlyList<FileSystemEntry> rows) => Entries.ReplaceAll(rows);
+    public void ShowRows(IReadOnlyList<FileSystemEntry> rows)
+    {
+        StopHoldingPreviousFolder();
+        _listsAFolder = false;
+        Entries.ReplaceAll(rows);
+    }
 
     /// <summary>Lists nothing.</summary>
-    public void Clear() => Entries.Clear();
+    public void Clear()
+    {
+        StopHoldingPreviousFolder();
+        _listsAFolder = false;
+        Entries.Clear();
+    }
 
     // ── Sort and filter ───────────────────────────────────────────────────────
 
@@ -166,6 +177,42 @@ public sealed partial class FolderListing : ObservableObject
 
     [ObservableProperty] private bool _isLoadingEntries;
 
+    /// <summary>
+    /// The rows listed are still the folder just left. A navigation leaves them standing until the new folder's first rows
+    /// replace them, so the list re-binds the rows it has rather than making new ones — a grid builds a row from nothing many
+    /// times slower than it re-binds one, and the list never goes blank between two folders. Nothing may be done to them
+    /// meanwhile, and a folder slow to answer has them taken down once <see cref="PreviousFolderGrace"/> is up, so they never
+    /// stand in for the new folder's rows while it is read.
+    /// </summary>
+    [ObservableProperty] private bool _holdsPreviousFolder;
+
+    /// <summary>How long the folder left behind may stand while the new one is read: a few frames, longer than a folder on this
+    /// machine takes to answer and shorter than a reader notices.</summary>
+    private static readonly TimeSpan PreviousFolderGrace = TimeSpan.FromMilliseconds(50);
+
+    private readonly IUiTimer _previousFolderTimeout;
+
+    /// <summary><see cref="Entries"/> holds a folder's rows — not This PC's places, not nothing — so a navigation away can leave
+    /// them standing in the file list that shows them.</summary>
+    private bool _listsAFolder;
+
+    /// <summary>The new folder has not answered within the grace: the folder left behind comes down, and the list shows it is
+    /// reading.</summary>
+    private void TakeDownPreviousFolder()
+    {
+        if (!HoldsPreviousFolder) return;
+        StopHoldingPreviousFolder();
+        _listsAFolder = false;
+        Entries.Clear();
+        SetCounts(0, 0);
+    }
+
+    private void StopHoldingPreviousFolder()
+    {
+        _previousFolderTimeout.Stop();
+        HoldsPreviousFolder = false;
+    }
+
     /// <summary>The open folder lies in a folder a cloud sync provider keeps (OneDrive, say), so the list carries a Status
     /// column: where each file stands with the cloud, as Explorer shows it.</summary>
     [ObservableProperty] private bool _showsCloudStatus;
@@ -198,6 +245,8 @@ public sealed partial class FolderListing : ObservableObject
     public void LeaveFolder()
     {
         _loadCts?.Cancel();
+        StopHoldingPreviousFolder();
+        _listsAFolder = false;
         IsLoadingEntries  = false;
         ShowsCloudStatus  = false;
         ShowsPosixColumns = false;
@@ -231,8 +280,9 @@ public sealed partial class FolderListing : ObservableObject
     /// <para>
     /// <paramref name="inPlace"/> is a reload of the folder already listed — after a delete, a paste, a
     /// refresh. Its rows stay until the first batch replaces them, so the list keeps the reader's place
-    /// rather than emptying and starting again from the top. A navigation empties the list at once: the
-    /// old folder's rows must not stand in for the new one's while it is read.
+    /// rather than emptying and starting again from the top. A navigation leaves the old folder's rows standing,
+    /// inert, until the new folder's first batch replaces them or <see cref="PreviousFolderGrace"/> is up
+    /// (<see cref="HoldsPreviousFolder"/>), so they never stand in for the new folder's while it is read.
     /// </para>
     /// </summary>
     private async Task RefreshEntriesAsync(bool inPlace)
@@ -242,7 +292,7 @@ public sealed partial class FolderListing : ObservableObject
 
         // A mutation is in flight on this folder (e.g. it's being deleted): don't enumerate it — the view
         // shows the "please wait" panel and we reload once the shell clears the busy mark.
-        if (IsFolderBusy) { Entries.Clear(); SetCounts(0, 0); IsLoadingEntries = false; return; }
+        if (IsFolderBusy) { StopHoldingPreviousFolder(); _listsAFolder = false; Entries.Clear(); SetCounts(0, 0); IsLoadingEntries = false; return; }
 
         // Every folder — on disk, under a mount, inside an archive, on a location — streams through the one listing
         // the file system gives, so none of them is read on the UI thread and the first rows show before the last.
@@ -253,11 +303,24 @@ public sealed partial class FolderListing : ObservableObject
         _loadCts = new CancellationTokenSource();
         var ct = _loadCts.Token;
 
+        // A reload asked for while the folder left behind still stands has nothing of this folder's to keep.
+        if (HoldsPreviousFolder) inPlace = false;
         if (!inPlace)
         {
-            Entries.Clear();
-            SetCounts(0, 0);
             ListingFailure = null;
+            // The rows shown stand, as the folder left behind, until this folder's first rows replace them; their grace is
+            // counted from the first navigation away, so a run of quick ones does not keep them up.
+            // Only a folder's rows stand: This PC's places are shown by another list, and the file list must not show them.
+            if (!_listsAFolder)
+            {
+                Entries.Clear();
+                SetCounts(0, 0);
+            }
+            else if (!HoldsPreviousFolder)
+            {
+                _previousFolderTimeout.Restart();
+                HoldsPreviousFolder = true;
+            }
         }
         _resortPending = false;
         IsLoadingEntries = true;
@@ -288,6 +351,8 @@ public sealed partial class FolderListing : ObservableObject
                 // list actually pays to show what the producer found.
                 using (Timing.Measure($"Folder.applyBatch#{batches} n={batch.Items.Count} replace={batch.Replace}"))
                 {
+                    StopHoldingPreviousFolder();   // the first batch replaces the folder left behind
+                    _listsAFolder = true;
                     if (batch.Replace && inPlace)
                         Entries.MatchTo(batch.Items, entry => entry.FullPath, names, (kept, fresh) => kept.TakeOn(fresh));
                     else if (batch.Replace)
@@ -315,6 +380,8 @@ public sealed partial class FolderListing : ObservableObject
                 // reload kept were waiting to be replaced, and there is nothing to replace them with.
                 if (batches == 0)
                 {
+                    StopHoldingPreviousFolder();
+                    _listsAFolder = false;
                     Entries.Clear();
                     SetCounts(0, 0);
                     ShowsCloudStatus = false;

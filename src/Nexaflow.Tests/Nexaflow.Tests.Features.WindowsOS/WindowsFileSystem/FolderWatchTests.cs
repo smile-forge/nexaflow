@@ -53,10 +53,10 @@ public class FolderWatchTests
         var vm = await OpenAsync();
         Assert.AreEqual(0, _watches.Count, "nothing is watched before the view is on screen");
 
-        vm.AttachFolderWatching();
+        vm.AttachToShell();
         Assert.AreEqual(_scratch, _watches.Single().Path);
 
-        vm.DetachFolderWatching();
+        vm.DetachFromShell();
         _watches.Single().Handle.Received(1).Dispose();
     }
 
@@ -64,7 +64,7 @@ public class FolderWatchTests
     public async Task AFileTheShellTellsOf_IsListed_WithoutARefresh()
     {
         var vm = await OpenAsync();
-        vm.AttachFolderWatching();
+        vm.AttachToShell();
 
         var made = Path.Combine(_scratch, "made.txt");
         File.WriteAllText(made, "x");
@@ -78,7 +78,7 @@ public class FolderWatchTests
     public async Task MovingToAnotherFolder_WatchesThatOne_AndLetsTheLastGo()
     {
         var vm = await OpenAsync();
-        vm.AttachFolderWatching();
+        vm.AttachToShell();
 
         var sub = Path.Combine(_scratch, "sub");
         await vm.BrowseToAsync(sub);
@@ -92,11 +92,11 @@ public class FolderWatchTests
     public async Task ComingBack_CatchesUpOnWhatChangedWhileAway()
     {
         var vm = await OpenAsync();
-        vm.AttachFolderWatching();
-        vm.DetachFolderWatching();
+        vm.AttachToShell();
+        vm.DetachFromShell();
 
         File.WriteAllText(Path.Combine(_scratch, "meanwhile.txt"), "x");
-        vm.AttachFolderWatching();
+        vm.AttachToShell();
 
         await UntilAsync(() => vm.Entries.Any(entry => entry.Name == "meanwhile.txt"));
     }

@@ -1,5 +1,4 @@
-using System.Windows;
-using System.Windows.Input;
+using Avalonia;
 using Nexaflow.Features.WindowsFileSystem;
 using Nexaflow.Tests.Fixtures;
 
@@ -14,7 +13,7 @@ namespace Nexaflow.Tests.Features.WindowsFileSystem;
 [CoversNode("winfs-drag-drop")]
 public class DragArmingTests
 {
-    /// <summary>Comfortably past <see cref="SystemParameters.MinimumHorizontalDragDistance"/>.</summary>
+    /// <summary>Comfortably past the system's drag box.</summary>
     private static Point FarFrom(Point origin) => new(origin.X + 200, origin.Y + 200);
 
     [TestMethod]
@@ -46,7 +45,7 @@ public class DragArmingTests
         Assert.IsTrue(arming.IsArmed);
 
         // No Disarm() call: nothing told it the button came up. The move itself does.
-        arming.ObserveButton(MouseButtonState.Released);
+        arming.ObserveButton(held: false);
 
         Assert.IsFalse(arming.IsArmed);
         Assert.IsFalse(arming.ShouldStart(FarFrom(origin)),
@@ -60,7 +59,7 @@ public class DragArmingTests
         var origin = new Point(100, 100);
 
         arming.Arm(origin);
-        arming.ObserveButton(MouseButtonState.Pressed);
+        arming.ObserveButton(held: true);
 
         Assert.IsTrue(arming.IsArmed);
         Assert.IsTrue(arming.ShouldStart(FarFrom(origin)));

@@ -1,0 +1,735 @@
+<!--
+    The file browser: the operations panel over the folder tree on the left; on the right the folder's viewlets, the list
+    of what is in it (or This PC's places) with its footer of counts that filter, and the action strip beside them. The
+    create picker and the Define-New wizard cover the whole page while open. Right-click a row, a folder or the strip's
+    empty space for what can be done there; drag rows out, or files in.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.WindowsFileSystem.ViewModels"
+             xmlns:model="using:Nexaflow.Features.WindowsFileSystem.Model"
+             xmlns:views="using:Nexaflow.Features.WindowsFileSystem.Views"
+             xmlns:controls="using:Nexaflow.Features.WindowsFileSystem.Controls"
+             xmlns:beh="using:Nexaflow.Features.WindowsFileSystem.Behaviors"
+             xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             xmlns:viewing="using:Nexaflow.Visuals.Avalonia.Common.Viewing"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+                          xmlns:common="using:Nexaflow.Features.Common"
+             x:Class="Nexaflow.Features.WindowsFileSystem.Views.FileSystemView"
+             x:DataType="vm:FileSystemViewModel"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Resources>
+        <!-- A choice in a drop-down: its words in the active language. -->
+        <DataTemplate x:Key="ChoiceLabel" x:DataType="vm:ChoiceOption">
+            <TextBlock Text="{Binding Label}"/>
+        </DataTemplate>
+
+        <!-- A folder's expander: a thin chevron, muted while shut and turned down while open. -->
+        <ControlTheme x:Key="FolderChevron" TargetType="ToggleButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" Width="16" Height="16">
+                        <Path Name="Arrow" Data="M 6 4 L 10 8 L 6 12" Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.5"
+                              StrokeJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:checked /template/ Path#Arrow">
+                <Setter Property="Data" Value="M 4 6 L 8 10 L 12 6"/>
+            </Style>
+        </ControlTheme>
+
+        <!-- An action in the strip: a tile of the action's icon over its name. The registry's verbs wear a border of their own;
+             a destructive action a danger border, washed red while Shift forces it. -->
+        <ControlTheme x:Key="ActionTile" TargetType="Button">
+            <Setter Property="Width" Value="54"/>
+            <Setter Property="Height" Value="58"/>
+            <Setter Property="Margin" Value="1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Tile" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="2">
+                        <ContentPresenter Content="{TemplateBinding Content}" HorizontalContentAlignment="Stretch"
+                                          VerticalContentAlignment="Stretch"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^.shell /template/ Border#Tile">
+                <Setter Property="BorderBrush" Value="{DynamicResource ExternalApp.Border}"/>
+            </Style>
+            <Style Selector="^.destructive /template/ Border#Tile">
+                <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+            </Style>
+            <Style Selector="^.destructive.forced /template/ Border#Tile">
+                <Setter Property="Background" Value="{DynamicResource DangerSubtleBrush}"/>
+            </Style>
+            <Style Selector="^:pointerover /template/ Border#Tile">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ Border#Tile">
+                <Setter Property="Opacity" Value="0.75"/>
+            </Style>
+        </ControlTheme>
+
+        <!-- A file kind in the create picker; the chosen one ringed in the accent colour. -->
+        <ControlTheme x:Key="CreateTile" TargetType="Button">
+            <Setter Property="Width" Value="84"/>
+            <Setter Property="Height" Value="74"/>
+            <Setter Property="Margin" Value="3"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Tile" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="4">
+                        <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#Tile">
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+            <Style Selector="^.selected /template/ Border#Tile">
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                <Setter Property="BorderThickness" Value="2"/>
+            </Style>
+        </ControlTheme>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <!-- A folder: its open state and its selection are the node's, so a folder the browser went to shows open and
+             chosen; named by its name for UI Automation. -->
+        <Style Selector="TreeView#DirectoryTree TreeViewItem" x:DataType="model:FileSystemTreeNode">
+            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+        </Style>
+
+        <Style Selector="TextBlock.cell">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="8,0"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+
+        <!-- The footer's counts: each filters the list to its kind while clicked, shown in the accent colour while it does. -->
+        <Style Selector="TextBlock.count">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.count.filtering">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+
+        <Style Selector="TextBlock.wzLabel">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="0,10,0,3"/>
+        </Style>
+        <Style Selector="RadioButton.wzOption">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Margin" Value="0,5,0,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Border#WizardCard TextBox">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="8,6"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="240" MinWidth="140" MaxWidth="480"/>
+            <ColumnDefinition Width="5"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ── Left: the operations panel over the folder tree ── -->
+        <DockPanel Grid.Column="0">
+            <!-- Grows while a copy, move or delete runs, pushing the tree down; here rather than on the right, where the
+                 folder-busy panel covers everything. -->
+            <views:FileOperationsPanel DockPanel.Dock="Top" DataContext="{Binding FileOperations}" IsVisible="{Binding IsVisible}"
+                                       x:DataType="vm:FileOperationsPanelViewModel"
+                                       AutomationProperties.AutomationId="FileOps_Panel"/>
+
+            <Border Background="{DynamicResource FileList.PanelBg}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
+                <TreeView x:Name="DirectoryTree" ItemsSource="{Binding TreeRoots}" Background="Transparent" BorderThickness="0" Padding="8"
+                          ScrollViewer.HorizontalScrollBarVisibility="Auto" beh:TreeIconInView.IsEnabled="True"
+                          SelectionChanged="OnTreeSelectionChanged"
+                          AutomationProperties.AutomationId="DirectoryTree">
+                    <TreeView.Resources>
+                        <!-- A folder's row, compact: a 16 px chevron column, children indented by as much, the hovered row
+                             washed and the open folder's marked whether or not the tree has focus. -->
+                        <ControlTheme x:Key="{x:Type TreeViewItem}" TargetType="TreeViewItem">
+                            <Setter Property="Background" Value="Transparent"/>
+                            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                            <Setter Property="FontSize" Value="13"/>
+                            <Setter Property="Padding" Value="4,3"/>
+                            <Setter Property="Template">
+                                <ControlTemplate>
+                                    <StackPanel>
+                                        <Border Name="PART_LayoutRoot" Focusable="True" Background="{TemplateBinding Background}" Margin="0,1"
+                                                BorderBrush="Transparent" BorderThickness="1" CornerRadius="4">
+                                            <Grid Name="PART_Header" ColumnDefinitions="16,*">
+                                                <ToggleButton Name="PART_ExpandCollapseChevron" Theme="{StaticResource FolderChevron}"
+                                                              Focusable="False" VerticalAlignment="Center"
+                                                              IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"/>
+                                                <ContentPresenter Name="PART_HeaderPresenter" Grid.Column="1" Focusable="False"
+                                                                  Padding="{TemplateBinding Padding}" VerticalAlignment="Center"
+                                                                  Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}"/>
+                                            </Grid>
+                                        </Border>
+                                        <ItemsPresenter Name="PART_ItemsPresenter" Margin="16,0,0,0" IsVisible="{TemplateBinding IsExpanded}"
+                                                        ItemsPanel="{TemplateBinding ItemsPanel}"/>
+                                    </StackPanel>
+                                </ControlTemplate>
+                            </Setter>
+                            <Style Selector="^:empty /template/ ToggleButton#PART_ExpandCollapseChevron">
+                                <Setter Property="IsVisible" Value="False"/>
+                            </Style>
+                            <Style Selector="^ /template/ Border#PART_LayoutRoot:pointerover">
+                                <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                            </Style>
+                            <Style Selector="^:selected /template/ Border#PART_LayoutRoot">
+                                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                            </Style>
+                        </ControlTheme>
+                    </TreeView.Resources>
+                    <TreeView.ItemTemplate>
+                        <TreeDataTemplate x:DataType="model:FileSystemTreeNode" ItemsSource="{Binding Children}">
+                            <StackPanel Orientation="Horizontal">
+                                <Panel Width="18" Height="18" Margin="0,0,5,0" VerticalAlignment="Center">
+                                    <TextBlock Text="💻" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               IsVisible="{Binding Kind, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=ThisPc}"/>
+                                    <!-- The shell's own folder icon, so a customised folder wears its own. -->
+                                    <icons:FileIcon Path="{Binding FullPath}" IsFolder="True" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                    IsVisible="{Binding Kind, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Folder}"/>
+                                    <controls:DriveGlyph Kind="{Binding DriveIconType}" Status="{Binding DriveStatus}"
+                                                         Width="18" Height="18" GlyphSize="12" DotSize="6"
+                                                         IsVisible="{Binding Kind, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Drive}"/>
+                                </Panel>
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
+                            </StackPanel>
+                        </TreeDataTemplate>
+                    </TreeView.ItemTemplate>
+                </TreeView>
+            </Border>
+        </DockPanel>
+
+        <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}"/>
+
+        <!-- ── Right: the viewlets, the list and its footer, the action strip ── -->
+        <Grid Grid.Column="2" ColumnDefinitions="*,Auto" RowDefinitions="Auto,*,Auto">
+
+            <!-- The viewlets in a bar mode, stacked above the list. -->
+            <ItemsControl Grid.Row="0" Grid.ColumnSpan="2" ItemsSource="{Binding Viewlets.Stacked}" Margin="2,2,2,0">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="3"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ViewletHostViewModel">
+                        <controls:ViewletHost/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- A full viewlet, in the list's place. -->
+            <controls:ViewletHost Grid.RowSpan="3" Grid.ColumnSpan="2" ZIndex="5"
+                                  DataContext="{Binding Viewlets.InFront}" IsVisible="{Binding $parent[UserControl].((vm:FileSystemViewModel)DataContext).Viewlets.ShowsFullViewlet}"/>
+
+            <!-- A long change to this folder is under way — a worktree being deleted. -->
+            <Border Grid.RowSpan="3" Grid.ColumnSpan="2" ZIndex="10" Background="{DynamicResource BgBrush}" IsVisible="{Binding IsFolderBusy}">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="360">
+                    <TextBlock Text="⏳" FontSize="30" HorizontalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                    <TextBlock Text="{Binding FolderBusyMessage}" Margin="0,12,0,0" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center"
+                               TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"/>
+                    <TextBlock Text="{loc:Str WindowsFileSystem.List.Busy}" Margin="0,6,0,0" FontSize="11" HorizontalAlignment="Center"
+                               TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}"/>
+                </StackPanel>
+            </Border>
+
+            <!-- This PC's places. -->
+            <DataGrid Grid.Row="1" x:Name="DriveListView" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended"
+                      CanUserReorderColumns="False" CanUserSortColumns="True" GridLinesVisibility="None" RowHeight="30" FontSize="13"
+                      Background="{DynamicResource BgBrush}" BorderThickness="0" Padding="4"
+                      beh:MarqueeSelect.IsEnabled="True"
+                      AutomationProperties.AutomationId="DriveListView">
+                <DataGrid.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="IsThisPcMode"/>
+                        <Binding Path="Viewlets.ShowsFiles"/>
+                    </MultiBinding>
+                </DataGrid.IsVisible>
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Width="300" SortMemberPath="Name">
+                        <DataGridTemplateColumn.Header>
+                            <controls:SortHeader Label="{loc:Str WindowsFileSystem.Columns.Name}" Key="Name"
+                                                 ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
+                        </DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="model:FileSystemEntry">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0">
+                                    <controls:DriveGlyph Kind="{Binding DriveIconType}" Status="{Binding DriveStatus}" Margin="0,0,6,0"/>
+                                    <TextBlock Text="{Binding Name}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource TextBrush}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="90" SortMemberPath="TypeLabel">
+                        <DataGridTemplateColumn.Header>
+                            <controls:SortHeader Label="{loc:Str WindowsFileSystem.Columns.Type}" Key="TypeLabel"
+                                                 ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
+                        </DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="model:FileSystemEntry">
+                                <TextBlock Classes="cell" Text="{Binding TypeLabel}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="75" CanUserSort="False" Header="{loc:Str WindowsFileSystem.Columns.Filesystem}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="model:FileSystemEntry">
+                                <TextBlock Classes="cell" Text="{Binding FileSystem}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="160" SortMemberPath="SizeBytes">
+                        <DataGridTemplateColumn.Header>
+                            <controls:SortHeader Label="{loc:Str WindowsFileSystem.Columns.Size}" Key="SizeBytes"
+                                                 ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
+                        </DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="model:FileSystemEntry">
+                                <TextBlock Classes="cell" Text="{Binding SizeLabel}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <!-- What is in the folder. -->
+            <DataGrid Grid.Row="1" x:Name="FileListView" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended"
+                      CanUserReorderColumns="False" CanUserSortColumns="True" GridLinesVisibility="None" RowHeight="28" FontSize="13"
+                      Background="{DynamicResource BgBrush}" BorderThickness="0" Padding="4"
+                      beh:MarqueeSelect.IsEnabled="True" IsHitTestVisible="{Binding !HoldsPreviousFolder}"
+                      AutomationProperties.AutomationId="FileListView">
+                <DataGrid.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="!IsThisPcMode"/>
+                        <Binding Path="Viewlets.ShowsFiles"/>
+                    </MultiBinding>
+                </DataGrid.IsVisible>
+                <DataGrid.Columns>
+                    <!-- Where each file stands with its cloud sync provider: led with, in a synced folder only. -->
+                    <DataGridTemplateColumn Tag="StatusColumn" Width="56" CanUserSort="False" Header="{loc:Str WindowsFileSystem.Columns.Status}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="model:FileSystemEntry">
+                                <icons:CloudStatusIcon Path="{Binding FullPath}" Listed="{Binding CloudState}" Revision="{Binding StatusRevision}"
+                                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="300" SortMemberPath="Name">
+                        <DataGridTemplateColumn.Header>
+                            <controls:SortHeader Label="{loc:Str WindowsFileSystem.Columns.Name}" Key="Name"
+                                                 ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
+                        </DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="model:FileSystemEntry">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0">
+                                    <!-- The shell's icon for the row, as Explorer draws it; a link carries an arrow in its corner. -->
+                                    <Panel Width="20" Height="20" Margin="0,0,6,0" VerticalAlignment="Center">
+                                        <icons:FileIcon Path="{Binding FullPath}" IsFolder="{Binding IsDirectory}" NameOnly="{Binding InContainer}"
+                                                        Stamp="{Binding Modified}"/>
+                                        <Border Width="10" Height="10" CornerRadius="5" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1"
+                                                IsVisible="{Binding IsLink}">
+                                            <Path Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.2" StrokeLineCap="Round" StrokeJoin="Round"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center" Data="M0,5 L5,0 M1.8,0 L5,0 L5,3.2"/>
+                                        </Border>
+                                    </Panel>
+                                    <TextBlock Text="{Binding ShownName}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource TextBrush}"/>
+                                    <!-- A link's target, after its name as ls -l shows it. -->
+                                    <TextBlock Text="{Binding LinkTargetLabel}" ToolTip.Tip="{Binding SymlinkTarget}" FontSize="12" Margin="6,0,0,0"
+                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextMutedBrush}"
+                                               IsVisible="{Binding IsLink}"/>
+                                    <!-- A companion's badge: the file has one beside it (an edited photo's recipe). -->
+                                    <TextBlock DataContext="{Binding Companion}" x:DataType="common:FileCompanionKind"
+                                               Text="{Binding Badge}" ToolTip.Tip="{Binding BadgeTooltip}"
+                                               FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}"
+                                               IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="150" SortMemberPath="TypeLabel">
+                        <DataGridTemplateColumn.Header>
+                            <controls:SortHeader Label="{loc:Str WindowsFileSystem.Columns.Type}" Key="TypeLabel"
+                                                 ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
+                        </DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="model:FileSystemEntry">
+                                <TextBlock Classes="cell" Text="{Binding TypeLabel}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="80" SortMemberPath="SizeBytes">
+                        <DataGridTemplateColumn.Header>
+                            <controls:SortHeader Label="{loc:Str WindowsFileSystem.Columns.Size}" Key="SizeBytes"
+                                                 ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
+                        </DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="model:FileSystemEntry">
+                                <TextBlock Classes="cell" Text="{Binding SizeLabel}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="150" SortMemberPath="Modified">
+                        <DataGridTemplateColumn.Header>
+                            <controls:SortHeader Label="{loc:Str WindowsFileSystem.Columns.Modified}" Key="Modified"
+                                                 ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
+                        </DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="model:FileSystemEntry">
+                                <TextBlock Classes="cell" Text="{Binding ModifiedLabel}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <!-- A location's permissions, owner and group: after the others, on a location that reports them only. -->
+                    <DataGridTemplateColumn Tag="PosixColumn" Width="96" CanUserSort="False" Header="{loc:Str WindowsFileSystem.Columns.Permissions}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="model:FileSystemEntry">
+                                <TextBlock Classes="cell" Text="{Binding PermissionsLabel}" FontFamily="Consolas"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Tag="PosixColumn" Width="90" CanUserSort="False" Header="{loc:Str WindowsFileSystem.Columns.Owner}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="model:FileSystemEntry">
+                                <TextBlock Classes="cell" Text="{Binding Owner}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Tag="PosixColumn" Width="90" CanUserSort="False" Header="{loc:Str WindowsFileSystem.Columns.Group}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="model:FileSystemEntry">
+                                <TextBlock Classes="cell" Text="{Binding Group}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <!-- A folder still being read, off the UI thread: up while rows stream in, so a large folder says there is more. -->
+            <Border Grid.Row="1" ZIndex="4" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                    CornerRadius="8" Padding="18,12" IsVisible="{Binding IsLoadingEntries}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="⏳" FontSize="15" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{loc:Str WindowsFileSystem.List.Loading}" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Why the folder could not be read through, and a way to try again. -->
+            <Border Grid.Row="1" ZIndex="5" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="520"
+                    Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                    CornerRadius="8" Padding="18,12" IsVisible="{Binding HasListingFailure}">
+                <StackPanel>
+                    <TextBlock Text="{Binding ListingFailureText}" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
+                    <Button Classes="dialog" Content="{loc:Str WindowsFileSystem.List.Retry}" Command="{Binding RetryListingCommand}"
+                            HorizontalAlignment="Right" Margin="0,10,0,0" AutomationProperties.AutomationId="FileListRetryButton"/>
+                </StackPanel>
+            </Border>
+
+            <!-- The footer: the counts double as a filter — click one to see only that kind, again to see all. -->
+            <Border Grid.Row="2" Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="0,1,0,0" Padding="10,4">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding SelectionSummary}" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" AutomationProperties.AutomationId="FileSystem_SelectionSummary"/>
+                    <TextBlock Text="{loc:Str WindowsFileSystem.Footer.NoItems}" FontSize="11" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding IsEmpty}"/>
+                    <TextBlock Classes="count" Classes.filtering="{Binding ShowsFoldersOnly}" Text="{Binding FolderCountText}"
+                               ToolTip.Tip="{loc:Str WindowsFileSystem.Footer.FoldersOnly.Tooltip}" IsVisible="{Binding HasFolders}"
+                               Tapped="OnFolderCountTapped"/>
+                    <TextBlock Text=",  " FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"
+                               IsVisible="{Binding ShowCountSeparator}"/>
+                    <TextBlock Classes="count" Classes.filtering="{Binding ShowsFilesOnly}" Text="{Binding FileCountText}"
+                               ToolTip.Tip="{loc:Str WindowsFileSystem.Footer.FilesOnly.Tooltip}" IsVisible="{Binding HasFiles}"
+                               Tapped="OnFileCountTapped"/>
+                </StackPanel>
+            </Border>
+
+            <!-- The action strip: what can be done to the selection, two to a row. -->
+            <Border x:Name="ActionStrip" Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" Width="120"
+                    Background="{DynamicResource FileList.PanelBg}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0"
+                    IsVisible="{Binding Viewlets.ShowsFiles}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding FileActions}" Margin="4,6" VerticalAlignment="Top">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="2"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FileActionViewModel">
+                                <Button Theme="{StaticResource ActionTile}" Command="{Binding ExecuteCommand}"
+                                        ToolTip.Tip="{Binding ButtonTooltip}" AutomationProperties.AutomationId="{Binding AutomationId}"
+                                        AutomationProperties.Name="{Binding DisplayName}"
+                                        Classes.shell="{Binding IsShellHandler}" Classes.destructive="{Binding IsDestructive}"
+                                        Classes.forced="{Binding ShiftHeld}">
+                                    <Panel>
+                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                            <!-- The verb's own program icon when it has one, its glyph until then. -->
+                                            <icons:ResourceIcon Icon="{Binding Icon}" Resource="{Binding IconResource}" FontSize="18"
+                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding DisplayName}" FontSize="9" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                       MaxWidth="48" Margin="0,3,0,0" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        </StackPanel>
+                                        <!-- Dimmed while another tile flashes its success. -->
+                                        <Border Background="{DynamicResource ScrimBrush}" CornerRadius="4" Margin="-2" IsVisible="{Binding IsDimmed}"/>
+                                        <!-- The success tick. -->
+                                        <Border Background="{DynamicResource SuccessBrush}" Opacity="0.8" CornerRadius="4" Margin="-2" IsVisible="{Binding IsFlashing}">
+                                            <TextBlock Text="✔" FontSize="20" Foreground="{DynamicResource OnAccentBrush}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                    </Panel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+
+        <!-- ── Modal overlays: over the whole page, tree and all ── -->
+
+        <!-- New: a file kind from the icons, named below. -->
+        <vcc:ModalCard Grid.ColumnSpan="3" ZIndex="21" Tone="Accent" CardWidth="520" CardMaxHeight="760"
+                       Header="{loc:Str WindowsFileSystem.Create.Header}"
+                       IsOpen="{Binding CreateOverlayVisible}" CancelCommand="{Binding CancelCreateCommand}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Bottom">
+                    <TextBox x:Name="CreateFileNameBox" Margin="0,10,0,0" FontSize="12" Padding="8,6"
+                             Text="{Binding CreateFileName}" Classes.invalid="{Binding CreateNameExists}"
+                             GotFocus="OnCreateNameFocused">
+                        <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding CreateCommand}"/>
+                        </TextBox.KeyBindings>
+                    </TextBox>
+                    <TextBlock Name="CreateNameWarning" Text="{loc:Str WindowsFileSystem.Create.NameExists}" FontSize="11" Margin="0,4,0,0"
+                               Foreground="{DynamicResource WarningBrush}" IsVisible="{Binding CreateNameExists}"/>
+                    <Button Classes="dialog primary" HorizontalAlignment="Stretch" Margin="0,10,0,6" Content="{loc:Str WindowsFileSystem.Create.Confirm}"
+                            Command="{Binding CreateCommand}" AutomationProperties.AutomationId="FileSystem_CreateConfirm"/>
+                    <Button Classes="dialog" HorizontalAlignment="Stretch" Content="{loc:Str WindowsFileSystem.Common.Cancel}"
+                            Command="{Binding CancelCreateCommand}" AutomationProperties.AutomationId="FileSystem_CreateCancel"/>
+                </StackPanel>
+
+                <!-- Above the name: the options the chosen kind asks for, when it asks for any. -->
+                <viewing:ModelHost DockPanel.Dock="Bottom" Model="{Binding SelectedCreateOptions}" Focusable="False"/>
+
+                <!-- The kinds: about five to a row, two rows showing, then a scroll. -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="166" Margin="0,0,0,4">
+                    <ItemsControl ItemsSource="{Binding CreateActions}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CreateActionViewModel">
+                                <Button Theme="{StaticResource CreateTile}" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}"
+                                        ToolTip.Tip="{Binding DisplayName}" AutomationProperties.AutomationId="{Binding AutomationId}"
+                                        AutomationProperties.Name="{Binding DisplayName}">
+                                    <StackPanel>
+                                        <icons:ResourceIcon Icon="{Binding Icon}" Resource="{Binding IconResource}" FontSize="20" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="{Binding DisplayName}" FontSize="9" HorizontalAlignment="Center" TextAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" MaxWidth="74" Margin="0,3,0,0" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </vcc:ModalCard>
+
+        <!-- Define New: what a file, its extension or a pattern opens with. -->
+        <vcc:ModalCard Grid.ColumnSpan="3" ZIndex="23" Tone="Accent" CardWidth="560" CardMaxHeight="600"
+                       DataContext="{Binding Wizard}" x:DataType="vm:DefineNewWizardViewModel"
+                       IsOpen="{Binding $parent[UserControl].((vm:FileSystemViewModel)DataContext).WizardOverlayVisible}"
+                       CancelCommand="{Binding CancelCommand}">
+            <Border x:Name="WizardCard">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <TextBlock Text="{loc:Str WindowsFileSystem.Wizard.Title}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                        <TextBlock Text="{Binding StepIndicator}" FontSize="11" Margin="0,2,0,0" Foreground="{DynamicResource TextMutedBrush}"/>
+                    </StackPanel>
+
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+                        <Button DockPanel.Dock="Left" Classes="dialog" Content="{loc:Str WindowsFileSystem.Common.Cancel}" Command="{Binding CancelCommand}"
+                                AutomationProperties.AutomationId="DefineNew_Cancel"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                            <Button Classes="dialog" Content="{loc:Str WindowsFileSystem.Wizard.Back}" Command="{Binding BackCommand}"
+                                    IsVisible="{Binding ShowBack}" AutomationProperties.AutomationId="DefineNew_Back"/>
+                            <Button Classes="dialog primary" Content="{Binding AdvanceButtonText}" Command="{Binding AdvanceCommand}"
+                                    AutomationProperties.AutomationId="DefineNew_Advance"/>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <Panel>
+                            <!-- What to open it with. -->
+                            <StackPanel IsVisible="{Binding ShowModePage}">
+                                <TextBlock Text="{loc:Str WindowsFileSystem.Wizard.ModePrompt}" FontSize="12" Foreground="{DynamicResource TextBrush}"/>
+                                <RadioButton Classes="wzOption" GroupName="WzTarget" Content="{loc:Str WindowsFileSystem.Wizard.TargetInternal}"
+                                             IsChecked="{Binding IsInternalSelected, Mode=TwoWay}" AutomationProperties.AutomationId="DefineNew_TargetInternal"/>
+                                <RadioButton Classes="wzOption" GroupName="WzTarget" Content="{loc:Str WindowsFileSystem.Wizard.TargetExisting}"
+                                             IsEnabled="{Binding HasExistingApps}" IsChecked="{Binding IsExistingSelected, Mode=TwoWay}"
+                                             AutomationProperties.AutomationId="DefineNew_TargetExistingApp"/>
+                                <RadioButton Classes="wzOption" GroupName="WzTarget" Content="{loc:Str WindowsFileSystem.Wizard.TargetNew}"
+                                             IsChecked="{Binding IsNewSelected, Mode=TwoWay}" AutomationProperties.AutomationId="DefineNew_TargetNewApp"/>
+                            </StackPanel>
+
+                            <!-- A viewer of the app's own. -->
+                            <StackPanel IsVisible="{Binding ShowInternalPicker}">
+                                <TextBlock Text="{loc:Str WindowsFileSystem.Wizard.ChooseViewer}" FontSize="12" Foreground="{DynamicResource TextBrush}"/>
+                                <ListBox ItemsSource="{Binding Experiences}" SelectedItem="{Binding SelectedExperience, Mode=TwoWay}" MaxHeight="300"
+                                         Margin="0,8,0,0" Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}"
+                                         BorderThickness="1" AutomationProperties.AutomationId="DefineNew_InternalPicker">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ExperienceChoice">
+                                            <StackPanel Orientation="Horizontal" Margin="2,3">
+                                                <icons:ResourceIcon Icon="{Binding Icon}" Resource="{Binding IconResource}" FontSize="18" Width="26"
+                                                                    VerticalAlignment="Center"/>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding DisplayName}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                                    <TextBlock Text="{Binding Description}" FontSize="11" TextWrapping="Wrap" MaxWidth="440"
+                                                               Foreground="{DynamicResource TextMutedBrush}"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </StackPanel>
+
+                            <!-- An external app already known: the user's, and the ones Windows has registered. -->
+                            <StackPanel IsVisible="{Binding ShowAppPickPage}">
+                                <TextBlock Text="{loc:Str WindowsFileSystem.Wizard.ChooseApp}" FontSize="12" Foreground="{DynamicResource TextBrush}"/>
+                                <ListBox ItemsSource="{Binding ExistingApps}" SelectedItem="{Binding SelectedApp, Mode=TwoWay}" MaxHeight="300"
+                                         Margin="0,8,0,0" Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}"
+                                         BorderThickness="1">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ExistingAppChoice">
+                                            <StackPanel Margin="2,3">
+                                                <TextBlock Text="{Binding DisplayName}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                                <TextBlock Text="{Binding SubText}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </StackPanel>
+
+                            <!-- A new external app. -->
+                            <StackPanel IsVisible="{Binding ShowAppFieldsPage}">
+                                <TextBlock Classes="wzLabel" Margin="0,0,0,3" Text="{loc:Str WindowsFileSystem.AppFields.AppPath}"/>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Classes="dialog" Margin="8,0,0,0" Content="{loc:Str WindowsFileSystem.Common.Browse}"
+                                            Command="{Binding BrowseAppPathCommand}" AutomationProperties.AutomationId="DefineNew_BrowseAppPath"/>
+                                    <TextBox Text="{Binding NewAppPath}"/>
+                                </DockPanel>
+
+                                <TextBlock Classes="wzLabel" Text="{loc:Str WindowsFileSystem.AppFields.DisplayName}"/>
+                                <TextBox Text="{Binding NewAppDisplayName}"/>
+
+                                <!-- Advanced: folded away to begin with. -->
+                                <Button Classes="link" HorizontalAlignment="Left" Padding="0,4" FontSize="12" Margin="0,12,0,0"
+                                        Content="{Binding AdvancedHeader}" Command="{Binding ToggleAdvancedCommand}"
+                                        AutomationProperties.AutomationId="DefineNew_ToggleAdvanced"/>
+                                <StackPanel IsVisible="{Binding AdvancedExpanded}">
+                                    <TextBlock Classes="wzLabel" Text="{loc:Str WindowsFileSystem.AppFields.Arguments}"/>
+                                    <TextBox Text="{Binding NewAppArguments}" ContextFlyout="{x:Null}" ContextRequested="OnTokenFieldContextRequested"/>
+                                    <TextBlock Classes="wzLabel" Margin="0,3,0,0" TextWrapping="Wrap" Text="{loc:Str WindowsFileSystem.Wizard.TokensHelp}"/>
+                                    <TextBlock Classes="wzLabel" Text="{loc:Str WindowsFileSystem.AppFields.WorkingDir}"/>
+                                    <TextBox Text="{Binding NewAppWorkingDir}" ContextFlyout="{x:Null}" ContextRequested="OnTokenFieldContextRequested"/>
+                                    <TextBlock Classes="wzLabel" Margin="0,3,0,0" TextWrapping="Wrap" Text="{loc:Str WindowsFileSystem.Wizard.WorkingDirHelp}"/>
+                                    <TextBlock Classes="wzLabel" Text="{loc:Str WindowsFileSystem.AppFields.IconPath}"/>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Classes="dialog" Margin="8,0,0,0" Content="{loc:Str WindowsFileSystem.Common.Browse}"
+                                                Command="{Binding BrowseIconPathCommand}" AutomationProperties.AutomationId="DefineNew_BrowseIconPath"/>
+                                        <TextBox Text="{Binding NewAppIconPath}"/>
+                                    </DockPanel>
+                                    <TextBlock Classes="wzLabel" Text="{loc:Str WindowsFileSystem.AppFields.MultiFile}"/>
+                                    <ComboBox ItemsSource="{Binding MultiFileOptions}" SelectedValue="{Binding NewAppMultiFileName, Mode=TwoWay}"
+                                              SelectedValueBinding="{Binding Value, DataType=vm:ChoiceOption}"
+                                              ItemTemplate="{StaticResource ChoiceLabel}" HorizontalAlignment="Stretch"/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- Which files it is for. -->
+                            <StackPanel IsVisible="{Binding ShowScopePage}">
+                                <TextBlock Text="{loc:Str WindowsFileSystem.Wizard.ScopePrompt}" FontSize="12" Foreground="{DynamicResource TextBrush}"/>
+                                <DockPanel Margin="0,10,0,2">
+                                    <TextBlock Text="{loc:Str WindowsFileSystem.Wizard.Extension}" FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"
+                                               Foreground="{DynamicResource TextMutedBrush}"/>
+                                    <TextBox Width="140" HorizontalAlignment="Left" Text="{Binding Extension}"/>
+                                </DockPanel>
+
+                                <RadioButton Classes="wzOption" GroupName="WzScope" IsEnabled="{Binding HasSelectedFile}"
+                                             IsChecked="{Binding IsScopeThisFile, Mode=TwoWay}" AutomationProperties.AutomationId="DefineNew_ScopeThisFile">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{loc:Str WindowsFileSystem.Wizard.ScopeThisFilePrefix}"/>
+                                        <TextBlock Text="{Binding SelectedFileName}"/>
+                                        <TextBlock Text="{loc:Str WindowsFileSystem.Wizard.ScopeThisFileSuffix}"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton Classes="wzOption" GroupName="WzScope" IsChecked="{Binding IsScopeExtFolder, Mode=TwoWay}"
+                                             AutomationProperties.AutomationId="DefineNew_ScopeExtInFolder">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{loc:Str WindowsFileSystem.Wizard.ScopeAllPrefix}"/>
+                                        <TextBlock Text="{Binding ExtGlob}" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{loc:Str WindowsFileSystem.Wizard.ScopeInFolderSuffix}"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton Classes="wzOption" GroupName="WzScope" IsChecked="{Binding IsScopeExtAnywhere, Mode=TwoWay}"
+                                             AutomationProperties.AutomationId="DefineNew_ScopeExtAnywhere">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{loc:Str WindowsFileSystem.Wizard.ScopeAllPrefix}"/>
+                                        <TextBlock Text="{Binding ExtGlob}" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{loc:Str WindowsFileSystem.Wizard.ScopeAnywhereSuffix}"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton Classes="wzOption" GroupName="WzScope" Content="{loc:Str WindowsFileSystem.Wizard.ScopeCustom}"
+                                             IsChecked="{Binding IsScopeCustom, Mode=TwoWay}" AutomationProperties.AutomationId="DefineNew_ScopeCustomGlobs"/>
+                                <TextBox Margin="0,4,0,0" IsEnabled="{Binding IsScopeCustom}" Text="{Binding CustomGlobs}"/>
+
+                                <TextBlock Text="{Binding FolderPath}" FontSize="10" TextTrimming="CharacterEllipsis" Margin="0,10,0,0"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                            </StackPanel>
+                        </Panel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </vcc:ModalCard>
+    </Grid>
+</UserControl>

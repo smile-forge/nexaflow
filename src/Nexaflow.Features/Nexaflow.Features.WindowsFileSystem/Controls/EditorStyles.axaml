@@ -1,0 +1,75 @@
+<!--
+    What the file browser's Options editors share: a field's label, a folding section header, and a rule row — the kind it
+    matches by, the value ringed in the danger colour while it cannot work, and its remove button.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Nexaflow.Features.WindowsFileSystem.ViewModels">
+
+    <Styles.Resources>
+        <!-- A choice in a drop-down: its words in the active language. -->
+        <DataTemplate x:Key="ChoiceLabel" x:DataType="vm:ChoiceOption">
+            <TextBlock Text="{Binding Label}"/>
+        </DataTemplate>
+    </Styles.Resources>
+
+    <!-- A label above an input. -->
+    <Style Selector="TextBlock.fieldLabel">
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Margin" Value="0,8,0,3"/>
+    </Style>
+
+    <!-- A column heading over the rule rows. -->
+    <Style Selector="TextBlock.columnHeading">
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        <Setter Property="FontSize" Value="10"/>
+        <Setter Property="Margin" Value="2,0"/>
+    </Style>
+
+    <!-- A section that folds: an accent chevron that turns as it opens, beside the section's name. -->
+    <Style Selector="ToggleButton.section">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="Margin" Value="0,12,0,2"/>
+        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel Orientation="Horizontal" Background="Transparent" Spacing="6">
+                    <TextBlock Name="Chevron" Text="▸" FontWeight="Normal" Foreground="{TemplateBinding Foreground}"/>
+                    <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:checked /template/ TextBlock#Chevron">
+            <Setter Property="Text" Value="▾"/>
+        </Style>
+    </Style>
+
+    <!-- A rule's value: a red ring while the value cannot work for its kind. -->
+    <Style Selector="Border.ruleValue">
+        <Setter Property="BorderThickness" Value="1.5"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Margin" Value="0,0,4,0"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Style Selector="^.invalid">
+            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+        </Style>
+    </Style>
+
+    <!-- A list or tree framed in the border tone. -->
+    <Style Selector="Border.frame">
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="4"/>
+    </Style>
+
+    <Style Selector="TextBox, ComboBox">
+        <Setter Property="FontSize" Value="11"/>
+    </Style>
+</Styles>

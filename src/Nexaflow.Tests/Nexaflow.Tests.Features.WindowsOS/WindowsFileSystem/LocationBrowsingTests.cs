@@ -177,7 +177,7 @@ public sealed class LocationBrowsingTests
         ReachableAsAFolder();
         var vm = await AtAsync($@"{Root}\docs");
 
-        vm.AttachFolderWatching();
+        vm.AttachToShell();
 
         _shell.DidNotReceiveWithAnyArgs().WatchFolder(default!, default!);
     }

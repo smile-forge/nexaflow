@@ -1,0 +1,96 @@
+<!--
+    Options → File Type Actions: the experience tree on the left; on the right the selected experience's file-matching
+    rules, with Add and an inline-confirmed Reset to Default. DataContext = a FileMapEditorViewModel.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.WindowsFileSystem.ViewModels"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.WindowsFileSystem.Controls.FileMapEditorControl"
+             x:DataType="vm:FileMapEditorViewModel">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.WindowsFileSystem/Controls/EditorStyles.axaml"/>
+        <Style Selector="TreeView#ExperienceTree TreeViewItem" x:DataType="vm:ExperienceNode">
+            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding Segment}"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid ColumnDefinitions="180,4,*" Margin="12">
+        <Border Grid.Column="0" Classes="frame" MinWidth="120">
+            <TreeView Name="ExperienceTree" ItemsSource="{Binding Roots}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
+                      Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="FileMap_Tree">
+                <TreeView.ItemTemplate>
+                    <TreeDataTemplate x:DataType="vm:ExperienceNode" ItemsSource="{Binding Children}">
+                        <TextBlock Text="{Binding Segment}" Padding="2" Foreground="{DynamicResource TextBrush}"/>
+                    </TreeDataTemplate>
+                </TreeView.ItemTemplate>
+            </TreeView>
+        </Border>
+
+        <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}"/>
+
+        <Panel Grid.Column="2" Margin="12,0,0,0">
+            <TextBlock Text="{loc:Str WindowsFileSystem.FileMap.Empty}" FontSize="12" TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       IsVisible="{Binding !HasSelectedMapping}"/>
+
+            <DockPanel IsVisible="{Binding HasSelectedMapping}">
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <TextBlock Text="{Binding ExperienceId}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                    <TextBlock Text="{Binding ExperienceDescription}" FontSize="11" Margin="0,2,0,0" Foreground="{DynamicResource TextMutedBrush}"/>
+                </StackPanel>
+
+                <!-- Add a rule, or reset to the bundled default — asked inline: the shell's confirmation cannot stack over Options. -->
+                <Panel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                    <Panel IsVisible="{Binding !ResetConfirmPending}">
+                        <Button Classes="row" Content="{loc:Str WindowsFileSystem.FileMap.AddCriterion}" HorizontalAlignment="Left" MinWidth="120"
+                                Command="{Binding AddCriterionCommand}" AutomationProperties.AutomationId="FileMap_AddCriterion"/>
+                        <Button Classes="row" Content="{loc:Str WindowsFileSystem.FileMap.ResetToDefault}" HorizontalAlignment="Right" MinWidth="120"
+                                ToolTip.Tip="{loc:Str WindowsFileSystem.FileMap.ResetToDefault.Tooltip}" IsVisible="{Binding CanResetToDefault}"
+                                Command="{Binding ResetToDefaultCommand}" AutomationProperties.AutomationId="FileMap_ResetToDefault"/>
+                    </Panel>
+                    <DockPanel IsVisible="{Binding ResetConfirmPending}">
+                        <Button DockPanel.Dock="Right" Classes="row" Content="{loc:Str WindowsFileSystem.Common.Cancel}" MinWidth="72" Margin="4,0,0,0"
+                                Command="{Binding CancelResetCommand}" AutomationProperties.AutomationId="FileMap_ResetCancel"/>
+                        <Button DockPanel.Dock="Right" Classes="row" Content="{loc:Str WindowsFileSystem.FileMap.Reset}" MinWidth="72"
+                                Command="{Binding ConfirmResetCommand}" AutomationProperties.AutomationId="FileMap_ResetConfirm"/>
+                        <TextBlock Text="{loc:Str WindowsFileSystem.FileMap.ResetConfirm}" VerticalAlignment="Center" TextWrapping="Wrap"
+                                   FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                    </DockPanel>
+                </Panel>
+
+                <Border Classes="frame" Padding="4">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <DockPanel>
+                            <Grid DockPanel.Dock="Top" ColumnDefinitions="120,*,36" Margin="0,0,0,4">
+                                <TextBlock Classes="columnHeading" Text="{loc:Str WindowsFileSystem.FileMap.Type}"/>
+                                <TextBlock Grid.Column="1" Classes="columnHeading" Text="{loc:Str WindowsFileSystem.FileMap.Value}"/>
+                            </Grid>
+                            <ItemsControl Name="Rules" ItemsSource="{Binding Criteria}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:CriterionRow">
+                                        <Grid ColumnDefinitions="120,*,36" Margin="0,1">
+                                            <ComboBox ItemsSource="{Binding TypeOptions}" SelectedValue="{Binding TypeName}" SelectedValueBinding="{Binding Value, DataType=vm:ChoiceOption}"
+                                                      ItemTemplate="{StaticResource ChoiceLabel}"
+                                                      HorizontalAlignment="Stretch" Margin="0,0,4,0"/>
+                                            <Border Grid.Column="1" Classes="ruleValue" Classes.invalid="{Binding !IsValid}">
+                                                <TextBox Text="{Binding Value}"/>
+                                            </Border>
+                                            <Button Grid.Column="2" Classes="icon remove" Content="✕" FontSize="10"
+                                                    ToolTip.Tip="{loc:Str WindowsFileSystem.FileMap.RemoveCriterion}"
+                                                    Command="{Binding #Rules.((vm:FileMapEditorViewModel)DataContext).RemoveCriterionCommand}"
+                                                    CommandParameter="{Binding}" AutomationProperties.AutomationId="FileMap_RemoveCriterion"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </DockPanel>
+                    </ScrollViewer>
+                </Border>
+            </DockPanel>
+        </Panel>
+    </Grid>
+</UserControl>

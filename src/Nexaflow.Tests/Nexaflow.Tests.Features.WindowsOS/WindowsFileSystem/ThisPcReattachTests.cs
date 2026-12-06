@@ -24,12 +24,12 @@ public class ThisPcReattachTests
     {
         using var fx = new ProvidedRootFixture();
         var vm = fx.ThisPc();
-        vm.AttachThisPcProviderTracking();
+        vm.AttachToShell();
 
         var before = vm.Entries.ToArray();
 
-        vm.DetachThisPcProviderTracking();
-        vm.AttachThisPcProviderTracking();
+        vm.DetachFromShell();
+        vm.AttachToShell();
 
         // Reference equality, deliberately: a rebuild produces new entry objects even when it produces
         // the same list, and it is the rebuild — not the contents — this is about.
@@ -42,12 +42,12 @@ public class ThisPcReattachTests
     {
         using var fx = new ProvidedRootFixture();
         var vm = fx.ThisPc();
-        vm.AttachThisPcProviderTracking();
+        vm.AttachToShell();
         var before = vm.Entries.Count;
 
-        vm.DetachThisPcProviderTracking();
+        vm.DetachFromShell();
         using var arrived = new ProvidedRootFixture();   // contributed while nobody was listening
-        vm.AttachThisPcProviderTracking();
+        vm.AttachToShell();
 
         Assert.AreEqual(before + 1, vm.Entries.Count);
         Assert.IsTrue(vm.Entries.Any(e => e.ProviderId == arrived.MountId),
@@ -61,12 +61,12 @@ public class ThisPcReattachTests
         var going = new ProvidedRootFixture();
 
         var vm = fx.ThisPc();
-        vm.AttachThisPcProviderTracking();
+        vm.AttachToShell();
         Assert.IsTrue(vm.Entries.Any(e => e.ProviderId == going.MountId), "fixture never listed");
 
-        vm.DetachThisPcProviderTracking();
+        vm.DetachFromShell();
         going.Dispose();
-        vm.AttachThisPcProviderTracking();
+        vm.AttachToShell();
 
         Assert.IsFalse(vm.Entries.Any(e => e.ProviderId == going.MountId),
             "a location that went while the tab was away is still listed");

@@ -225,8 +225,7 @@
   "WindowsFileSystem.ExternalApps.RemoveRule": "Supprimer la règle",
   "WindowsFileSystem.ExternalApps.NoRules": "(aucune règle de correspondance)",
   "WindowsFileSystem.ExternalApps.NewApp": "Nouvelle application",
-  "WindowsFileSystem.ExternalApps.ExeFilter": "Exécutables (*.exe;*.bat;*.cmd)|*.exe;*.bat;*.cmd|Tous les fichiers (*.*)|*.*",
-  "WindowsFileSystem.ExternalApps.IconFilter": "Icônes (*.ico;*.exe;*.dll)|*.ico;*.exe;*.dll|Tous les fichiers (*.*)|*.*",
+
   "WindowsFileSystem.ExternalApps.TurnOffTitle": "Désactiver les gestionnaires inscrits dans Windows ?",
   "WindowsFileSystem.ExternalApps.TurnOffMessage": "Les boutons « Ouvrir avec » et les entrées du menu Nouveau n'apparaîtront plus (vous pouvez les réactiver à tout moment).\n\nConserver vos applications « Ouvrir avec » actuelles de Windows en les important d'abord dans la liste des applications externes sous forme de boutons modifiables ?",
   "WindowsFileSystem.ExternalApps.Import": "Importer",
@@ -271,7 +270,7 @@
   "WindowsFileSystem.Templates.TemplateFile": "Fichier modèle",
   "WindowsFileSystem.Templates.Stored": "Un fichier modèle est déjà enregistré. Ne choisissez un nouveau fichier que pour le remplacer.",
   "WindowsFileSystem.Templates.NewTemplate": "Nouveau modèle",
-  "WindowsFileSystem.Templates.AllFilesFilter": "Tous les fichiers (*.*)|*.*",
+
   "WindowsFileSystem.Rename.CannotNameFormat": "« {0} » ne peut pas nommer un fichier ici.",
   "WindowsFileSystem.Announce.Delete": "supprimer",
   "WindowsFileSystem.Announce.FileFormat": "le fichier {0}",
