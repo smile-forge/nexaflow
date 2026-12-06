@@ -522,6 +522,10 @@ public sealed partial class NexaTextSurface
         {
             if (_engine.View.Scrolls) _engine.View.Sized(finalSize.Width, finalSize.Height);
 
+            // Never painted yet, the view may already stand off nought - a padding moves it: the first paint is anchored where it stands, here in
+            // the layout pass rather than by the render pass, which only paints.
+            if (_engine.View.Scrolls && _painted is null) Repaint();
+
             return finalSize;
         }
 

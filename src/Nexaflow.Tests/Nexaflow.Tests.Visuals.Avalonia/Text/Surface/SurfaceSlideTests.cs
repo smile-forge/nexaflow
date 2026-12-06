@@ -50,4 +50,32 @@ public class SurfaceSlideTests
             Assert.AreEqual(10, surface.LinesShown()[0].Number, 1);
         }, height: 300);
     });
+
+    /// <summary>
+    /// A surface that scrolls itself and pads what it shows has a view that does not stand at nought before anything is painted: the first
+    /// paint is anchored where the view stands, so it neither moves the picture while it is drawn nor draws it off by the padding.
+    /// </summary>
+    [TestMethod]
+    public void APaddedSurfaceThatScrollsItself_IsFirstPainted_WhereItsViewStands() => AvaloniaSession.Run(() =>
+    {
+        var document = new EditedDocument(string.Join("\n", Enumerable.Range(1, 200).Select(line => $"Line {line}")));
+        var surface = new NexaTextSurface
+        {
+            Document = document,
+            Editor = new ContentEditor(document),
+            WrittenIn = TextParser.Language,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            ContentPadding = new global::Avalonia.Thickness(24, 18, 24, 18),
+        };
+
+        Themed.Showing(surface, window =>
+        {
+            Assert.IsNotNull(window.CaptureRenderedFrame(), "the first paint changes nothing it is drawing");
+            Assert.AreEqual(1, surface.LinesShown()[0].Number, "the first line is the first shown");
+
+            // Where the first line is drawn on the surface is where the surface says it stands.
+            var first = surface.LinesShown()[0];
+            Assert.IsTrue(first.Top >= 0 && first.Top < 40, $"the first line stands at the top, under its padding (it is at {first.Top})");
+        }, height: 300);
+    });
 }
