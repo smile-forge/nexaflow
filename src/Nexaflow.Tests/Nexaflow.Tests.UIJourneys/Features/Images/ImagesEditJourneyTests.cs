@@ -427,6 +427,9 @@ public class ImagesEditJourneyTests : ImageEditJourneyBase
         var view = OpenFileVia(TestSampleData.Path("images"), file, "ShowImageAction", "ImageView");
         Assert.IsNotNull(view, "ImageView did not open via the 'As Image' action.");
 
+        // The picture sits on its own pan/zoom surface, fitted to its room.
+        Check("The picture is shown on a surface to pan and zoom", () => WaitForFs(() => Exists("Image_Surface"), 5));
+
         // Floating image-tools toolbar (rotate / fit) — pure in-place state, safe to invoke.
         CheckInvoke("Rotate left", "Image_RotateLeft");
         CheckInvoke("Rotate right", "Image_RotateRight");
@@ -484,6 +487,8 @@ public class ImagesEditJourneyTests : ImageEditJourneyBase
         Check("Album view", () => SelectRadio("Image_ViewAlbum"));
         Check("Explore view", () => SelectRadio("Image_ViewExplore"));
         Check("Collage view", () => SelectRadio("Image_ViewCollage"));
+        Check("The collage is a board to pan and zoom, the featured picture put away",
+              () => WaitForFs(() => Exists("Image_Collage") && !Exists("Image_Surface"), 3));
         Check("Carousel view", () => SelectRadio("Image_ViewCarousel") && WaitForFs(() => Exists("Image_Next"), 3));
 
 

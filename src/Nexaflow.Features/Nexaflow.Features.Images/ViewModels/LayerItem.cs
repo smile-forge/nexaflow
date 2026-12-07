@@ -1,18 +1,18 @@
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.IO;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Images.Editing.Layers;
 using Nexaflow.Features.Images.Editing.Selection;
-using Nexaflow.Features.Images.Editing.Wpf;
 using Nexaflow.Features.Images.Services;
 using Nexaflow.Localization.Formatting;
 using Nexaflow.Localization;
 using SkiaSharp;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Nexaflow.Features.Images.Editing.Screen;
 
 namespace Nexaflow.Features.Images.ViewModels;
 
@@ -36,8 +36,8 @@ public sealed partial class LayerItem(Guid id) : ObservableObject
     [ObservableProperty] private bool _isActive;
     [ObservableProperty] private bool _isMaskActive;
     [ObservableProperty] private string _detail = "";
-    [ObservableProperty] private BitmapSource? _thumbnail;
-    [ObservableProperty] private BitmapSource? _maskThumbnail;
+    [ObservableProperty] private Bitmap? _thumbnail;
+    [ObservableProperty] private Bitmap? _maskThumbnail;
 
     /// <summary>How far in from the panel's edge the row is drawn, by its depth in groups.</summary>
     public double Indent => Depth * 14;

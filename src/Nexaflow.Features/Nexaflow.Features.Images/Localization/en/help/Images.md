@@ -26,7 +26,7 @@ When a tab holds more than one image, pick a view from the switch at the top lef
 ## Moving through a set
 
 - Step back and forth in the carousel with the arrows either side, with Space, or with the left and right arrow keys. The arrow keys and the mouse wheel move between pictures in the carousel only. Navigation does not loop, and the arrows disappear at the first and last picture.
-- The wheel steps to the next picture, except at actual size, where it pans instead.
+- The wheel steps to the next picture while it is fitted; zoomed in, it scrolls the picture instead, and with Shift scrolls across. In Explore the wheel over the picture always steps.
 - Jump to a picture: click its dot beneath the carousel. A long set shows twenty dots at a time, with arrows for the rest.
 
 ## Details
@@ -45,8 +45,9 @@ When a tab holds more than one image, pick a view from the switch at the top lef
 
 ## Rotating, flipping, scaling and the collage
 
-- Rotate in ninety-degree steps, flip across or upside down, or switch between fit and actual size, from the toolbar floating over the picture in the carousel and in Explore. At actual size the picture scrolls. [Show me](locate:Image_RotateLeft,Image_RotateRight,Image_FlipHorizontal,Image_FlipVertical,Image_FitMode)
-- A turn or a flip is an edit: it is remembered with the picture and undone with Ctrl+Z, like everything done in Artist. Fit and actual size change only the view.
+- Rotate in ninety-degree steps, flip across or upside down, or switch between fitted and actual size, from the toolbar floating over the picture in the carousel and in Explore. [Show me](locate:Image_RotateLeft,Image_RotateRight,Image_FlipHorizontal,Image_FlipVertical,Image_FitMode)
+- Zoom with Ctrl+wheel or a pinch. Past the fit the picture shows its own pixels, up to sixteen times, and a drag pans it; the zoom's chips appear in the corner with minus, plus, **Fit** and **1:1**. Double-click the picture to fit it again, or, fitted, to see it at actual size. [Show me](locate:Image_Surface)
+- A turn or a flip is an edit: it is remembered with the picture and undone with Ctrl+Z, like everything done in Artist. Fitting and zooming change only the view.
 - In the collage, drag anywhere to pan and use the wheel to zoom about the pointer. The chips in the corner offer minus, plus, **Fit** and **1:1**.
 - An overview appears in the bottom right once the pile runs past the edges; drag inside it to move the view. Collage positions are kept when you leave and come back. Double-click a picture to open it in the carousel.
 

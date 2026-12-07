@@ -159,8 +159,8 @@ public class ModelsGateTests
             var erasing = Missing<IPictureErasing>(210L << 20);
             var pictures = Missing<IPictureTools>(640L << 20);
             pictures.Restores(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<int>()).Returns(true);
-            var vm = new ArtistViewModel(photo, shell, new ImageEditingServices(VirtualFileSystem.Instance, new ImageRecipeStore(TimeSpan.FromHours(1))),
-                                        pictures: pictures, selection: selection, erasing: erasing);
+            var vm = ui.Invoke(() => new ArtistViewModel(photo, shell, new ImageEditingServices(VirtualFileSystem.Instance, new ImageRecipeStore(TimeSpan.FromHours(1))),
+                                                         pictures: pictures, selection: selection, erasing: erasing));
             Until(() => vm.Canvas is not null);
             var editor = vm.Editor;
             void OnUi(Action action) => ui.Run(action).Wait();
@@ -210,8 +210,8 @@ public class ModelsGateTests
             shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => ui.Run(call.Arg<Action>()));
             var pictures = Missing<IPictureTools>(640L << 20);
             pictures.Restores(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<int>()).Returns(true);
-            var vm = new ArtistViewModel(photo, shell, new ImageEditingServices(VirtualFileSystem.Instance, new ImageRecipeStore(TimeSpan.FromHours(1))),
-                                         pictures: pictures, selection: Missing<IPictureSelection>(1800L << 20), erasing: Missing<IPictureErasing>(210L << 20));
+            var vm = ui.Invoke(() => new ArtistViewModel(photo, shell, new ImageEditingServices(VirtualFileSystem.Instance, new ImageRecipeStore(TimeSpan.FromHours(1))),
+                                                         pictures: pictures, selection: Missing<IPictureSelection>(1800L << 20), erasing: Missing<IPictureErasing>(210L << 20)));
             Until(() => vm.Canvas is not null);
             var editor = vm.Editor;
             void OnUi(Action action) => ui.Run(action).Wait();

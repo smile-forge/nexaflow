@@ -1,11 +1,11 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
-using System.Windows.Media;
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Images.Editing.Layers;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Common.Theming;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
 using SkiaSharp;
 
 namespace Nexaflow.Features.Images.ViewModels;

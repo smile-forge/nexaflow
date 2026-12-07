@@ -64,7 +64,7 @@ public class ImageCutOutTests
 
     private ArtistViewModel Editing(Patch selection, IShellServices? shell = null, string? photo = null)
     {
-        var vm = new ArtistViewModel(photo ?? _photo, shell ?? Shell(), _services, selection: selection);
+        var vm = _ui.Invoke(() => new ArtistViewModel(photo ?? _photo, shell ?? Shell(), _services, selection: selection));
         Until(() => vm.Canvas is not null);
         Assert.IsNotNull(vm.Canvas, "the photo was never decoded and presented");
         OnUi(() => vm.Editor.Tool = EditTool.Select);
@@ -224,7 +224,7 @@ public class ImageCutOutTests
     public async Task TheAssistant_PicksOutWhatItNames_InTheEditorsCutOut()
     {
         var selection = new Patch();
-        var vm = new ArtistViewModel(_photo, Shell(), _services, selection: selection);
+        var vm = _ui.Invoke(() => new ArtistViewModel(_photo, Shell(), _services, selection: selection));
         Until(() => vm.CurrentSession is not null);
         var tool = vm.GetClientTools().Single(t => t.Name == "select_in_picture");
 
@@ -457,10 +457,7 @@ public class ImageCutOutTests
         await new ThumbnailLoadTask([item], 32, Shell(), _services, (_, _) => new MadeByTools(CutOut: mask)).RunAsync(CancellationToken.None);
         Until(() => item.Thumbnail is not null);
 
-        var thumb = new System.Windows.Media.Imaging.FormatConvertedBitmap(item.Thumbnail!, System.Windows.Media.PixelFormats.Bgra32, null, 0);
-        var corner = new byte[4];
-        thumb.CopyPixels(new System.Windows.Int32Rect(0, 0, 1, 1), corner, 4, 0);
-        Assert.AreEqual(0, corner[3], "the thumbnail shows the photo without its background");
+        Assert.AreEqual(0, ScreenPixel(item.Thumbnail!, 0, 0).Alpha, "the thumbnail shows the photo without its background");
     }
 
     /// <summary>Picture selection that picks the patch from (4, 2) to (12, 10) of the photo, but for its top-left

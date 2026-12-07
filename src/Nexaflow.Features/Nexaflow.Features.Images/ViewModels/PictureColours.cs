@@ -1,10 +1,12 @@
 using System.Collections.ObjectModel;
-using System.Windows.Media;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Images.Editing.Screen;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Common.Theming;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
 
 namespace Nexaflow.Features.Images.ViewModels;
 
@@ -13,7 +15,7 @@ public sealed class PaletteColour(ColorSpec colour)
 {
     public ColorSpec Colour { get; } = colour;
 
-    public Brush? Brush { get; } = colour.ToBrush();
+    public IBrush? Brush { get; } = colour.ToBrush();
 
     /// <summary>What it is called: its swatch's hue, or its hex.</summary>
     public string Name => Colour.Kind == ColorSpecKind.Swatch ? SwatchPalette.HueName(Colour.SwatchKey!) : Colour.ToString();
@@ -63,7 +65,7 @@ public sealed partial class PictureColours : ObservableObject
         set => _editor.InkColour = value;
     }
 
-    public Brush? CurrentBrush => Current.ToBrush();
+    public IBrush? CurrentBrush => Current.ToBrush();
 
     /// <summary>Shown where the open tool uses the colour: Markup, Paint, and Adjust while the haze takes it.</summary>
     public bool IsShown => _editor.IsMarkupTool || _editor.IsPaintTool || _editor.IsAdjustTool && _depth.Haze && _depth.HazeTakesInk;

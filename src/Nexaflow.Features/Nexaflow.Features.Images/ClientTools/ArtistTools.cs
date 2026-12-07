@@ -9,7 +9,7 @@ using Nexaflow.Features.Images.ViewModels;
 using Nexaflow.IO.Common;
 using Nexaflow.Localization.Formatting;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Common.Theming;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
 using SkiaSharp;
 using System;
 using System.Collections.Generic;
@@ -465,9 +465,10 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
 
     private async Task<ToolResult> EditPictureAsync(JsonObject args)
     {
-        if (ReadEdit(args, out var edit) is { } refused) return refused;
         return await OnUiAsync(() =>
         {
+            // Read on the UI thread: an annotation given no colour of its own takes the editor's ink, which the screen owns.
+            if (ReadEdit(args, out var edit) is { } refused) return refused;
             if (artist.EditTarget is null) return NoPicture();
             if (edit!.Notes.Count > 0 && artist.CurrentDocument?.Picture.Active is MarkupLayer { Locked: true })
                 return ToolResult.Error("nowhere to annotate", "The active notes layer is locked: unlock it, or make another layer active.");
@@ -970,7 +971,7 @@ internal sealed class ArtistTools(ArtistViewModel artist, IShellServices? shell,
                 if (op["colour"]?.GetValue<string>() is { Length: > 0 } text)
                 {
                     if (Colour(text) is not { } argb) return Outcome.No("a colour is #RRGGBB");
-                    artist.Editor.InkColour = ColorSpec.Custom(System.Windows.Media.Color.FromRgb((byte)(argb >> 16), (byte)(argb >> 8), (byte)argb));
+                    artist.Editor.InkColour = ColorSpec.Custom(Avalonia.Media.Color.FromRgb((byte)(argb >> 16), (byte)(argb >> 8), (byte)argb));
                 }
                 if (!layers.FillCommand.CanExecute(null)) return Outcome.No("fill needs something selected on an unlocked pixel layer, or its mask");
                 layers.FillCommand.Execute(null);

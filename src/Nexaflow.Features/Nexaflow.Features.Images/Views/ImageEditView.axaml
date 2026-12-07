@@ -1,0 +1,832 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
+             xmlns:views="using:Nexaflow.Features.Images.Views"
+             xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:viewport="using:Nexaflow.Visuals.Avalonia.Common.Viewport"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Images.Views.ImageEditView"
+             x:DataType="vm:ArtistViewModel"
+             AutomationProperties.AutomationId="ImageEditView"
+             Background="{DynamicResource BgBrush}">
+
+    <Grid ColumnDefinitions="*,300,Auto">
+
+        <!-- ══ Layers: a layered picture's, beside the tools ══ -->
+        <Border Name="LayersHost" Grid.Column="2" Width="260" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0"
+                IsVisible="{Binding LayersPanelShown}">
+            <views:LayersPanel DataContext="{Binding Layers}"/>
+        </Border>
+
+        <!-- ══ Canvas: the picture and the editing chrome over it, on the shared pan/zoom surface ══ -->
+        <Panel Name="CanvasHost" Grid.Column="0" ClipToBounds="True">
+            <viewport:PanZoomSurface Name="Surface" Background="{DynamicResource BgBrush}" AutomationProperties.AutomationId="Image_EditCanvas"
+                                     ZoomOnPlainWheel="True" MinScale="0.1"/>
+            <TextBlock Text="{loc:Str Images.LoadFailed}" Classes="muted"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                       IsVisible="{Binding Stage.LoadFailed}"/>
+            <!-- The colour the open tool uses, and its palette, down the canvas's left edge. -->
+            <Panel HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,0,0" IsVisible="{Binding Colours.IsShown}">
+                <views:ColourDock DataContext="{Binding Colours}"/>
+            </Panel>
+        </Panel>
+
+        <!-- ══ Tools ══ -->
+        <Border Grid.Column="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
+            <DockPanel>
+                <!-- The tools, in the order a picture is usually worked on: framed, corrected, cleaned up, picked apart, annotated, sized. -->
+                <UniformGrid DockPanel.Dock="Top" Columns="4" Margin="8,8,8,2">
+                    <RadioButton GroupName="EditTool" Classes="tile"
+                                 ToolTip.Tip="{loc:Str Images.Edit.Tool.CropTip}" AutomationProperties.AutomationId="Image_EditToolCrop" AutomationProperties.Name="{loc:Str Images.Edit.Tool.Crop}"
+                                 IsChecked="{Binding Editor.Tool, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Crop}">
+                        <StackPanel>
+                            <icons:IconGlyph Classes="tileIcon" Icon="fluent:crop_arrow_rotate"/>
+                            <TextBlock Classes="tileLabel" Text="{loc:Str Images.Edit.Tool.Crop}"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton GroupName="EditTool" Classes="tile"
+                                 ToolTip.Tip="{loc:Str Images.Edit.Tool.AdjustTip}" AutomationProperties.AutomationId="Image_EditToolAdjust" AutomationProperties.Name="{loc:Str Images.Edit.Tool.Adjust}"
+                                 IsChecked="{Binding Editor.Tool, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Adjust}">
+                        <StackPanel>
+                            <icons:IconGlyph Classes="tileIcon" Icon="fluent:options"/>
+                            <TextBlock Classes="tileLabel" Text="{loc:Str Images.Edit.Tool.Adjust}"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton GroupName="EditTool" Classes="tile"
+                                 ToolTip.Tip="{loc:Str Images.Edit.Tool.RetouchTip}" AutomationProperties.AutomationId="Image_EditToolRetouch" AutomationProperties.Name="{loc:Str Images.Edit.Tool.Retouch}"
+                                 IsChecked="{Binding Editor.Tool, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Retouch}">
+                        <StackPanel>
+                            <icons:IconGlyph Classes="tileIcon" Icon="fluent:paint_brush_sparkle"/>
+                            <TextBlock Classes="tileLabel" Text="{loc:Str Images.Edit.Tool.Retouch}"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton GroupName="EditTool" Classes="tile"
+                                 ToolTip.Tip="{loc:Str Images.Edit.Tool.SelectTip}" AutomationProperties.AutomationId="Image_EditToolSelect" AutomationProperties.Name="{loc:Str Images.Edit.Tool.Select}"
+                                 IsChecked="{Binding Editor.Tool, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Select}">
+                        <StackPanel>
+                            <icons:IconGlyph Classes="tileIcon" Icon="fluent:select_object"/>
+                            <TextBlock Classes="tileLabel" Text="{loc:Str Images.Edit.Tool.Select}"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton GroupName="EditTool" Classes="tile"
+                                 ToolTip.Tip="{loc:Str Images.Edit.Tool.MarkupTip}" AutomationProperties.AutomationId="Image_EditToolMarkup" AutomationProperties.Name="{loc:Str Images.Edit.Tool.Markup}"
+                                 IsChecked="{Binding Editor.Tool, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Markup}">
+                        <StackPanel>
+                            <icons:IconGlyph Classes="tileIcon" Icon="fluent:draw_shape"/>
+                            <TextBlock Classes="tileLabel" Text="{loc:Str Images.Edit.Tool.Markup}"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton GroupName="EditTool" Classes="tile"
+                                 ToolTip.Tip="{loc:Str Images.Edit.Tool.PaintTip}" AutomationProperties.AutomationId="Image_EditToolPaint" AutomationProperties.Name="{loc:Str Images.Edit.Tool.Paint}"
+                                 IsChecked="{Binding Editor.Tool, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Paint}">
+                        <StackPanel>
+                            <icons:IconGlyph Classes="tileIcon" Icon="fluent:paint_brush"/>
+                            <TextBlock Classes="tileLabel" Text="{loc:Str Images.Edit.Tool.Paint}"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton GroupName="EditTool" Classes="tile"
+                                 ToolTip.Tip="{loc:Str Images.Edit.Tool.MoveTip}" AutomationProperties.AutomationId="Image_EditToolMove" AutomationProperties.Name="{loc:Str Images.Edit.Tool.Move}"
+                                 IsChecked="{Binding Editor.Tool, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Move}">
+                        <StackPanel>
+                            <icons:IconGlyph Classes="tileIcon" Icon="fluent:arrow_move"/>
+                            <TextBlock Classes="tileLabel" Text="{loc:Str Images.Edit.Tool.Move}"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton GroupName="EditTool" Classes="tile"
+                                 ToolTip.Tip="{loc:Str Images.Edit.Tool.ResizeTip}" AutomationProperties.AutomationId="Image_EditToolResize" AutomationProperties.Name="{loc:Str Images.Edit.Tool.Resize}"
+                                 IsChecked="{Binding Editor.Tool, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Resize}">
+                        <StackPanel>
+                            <icons:IconGlyph Classes="tileIcon" Icon="fluent:resize_image"/>
+                            <TextBlock Classes="tileLabel" Text="{loc:Str Images.Edit.Tool.Resize}"/>
+                        </StackPanel>
+                    </RadioButton>
+                </UniformGrid>
+
+                <ScrollViewer Name="ToolPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="12,0,12,16">
+
+                        <!-- ── Crop & rotate ── -->
+                        <StackPanel IsVisible="{Binding Editor.IsCropTool}">
+                            <views:FoldingGroup Icon="fluent:arrow_rotate_clockwise" Title="{loc:Str Images.Edit.Crop.RotateHeader}" IsExpanded="{Binding Folds[CropRotate], Mode=TwoWay}"
+                                                AutomationProperties.AutomationId="Image_GroupCropRotate">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Classes="tool" Command="{Binding Stage.RotateLeftCommand}" Margin="0,0,4,0"
+                                            ToolTip.Tip="{loc:Str Images.Tools.RotateLeft}" AutomationProperties.AutomationId="Image_EditRotateLeft" AutomationProperties.Name="{loc:Str Images.Tools.RotateLeft}">
+                                        <icons:IconGlyph Icon="fluent:arrow_rotate_counterclockwise" FontSize="15"/>
+                                    </Button>
+                                    <Button Classes="tool" Command="{Binding Stage.RotateRightCommand}" Margin="0,0,4,0"
+                                            ToolTip.Tip="{loc:Str Images.Tools.RotateRight}" AutomationProperties.AutomationId="Image_EditRotateRight" AutomationProperties.Name="{loc:Str Images.Tools.RotateRight}">
+                                        <icons:IconGlyph Icon="fluent:arrow_rotate_clockwise" FontSize="15"/>
+                                    </Button>
+                                    <Button Classes="tool" Command="{Binding Stage.FlipHorizontalCommand}" Margin="0,0,4,0"
+                                            ToolTip.Tip="{loc:Str Images.Tools.FlipHorizontal}" AutomationProperties.AutomationId="Image_EditFlipHorizontal" AutomationProperties.Name="{loc:Str Images.Tools.FlipHorizontal}">
+                                        <icons:IconGlyph Icon="fluent:flip_horizontal" FontSize="15"/>
+                                    </Button>
+                                    <Button Classes="tool" Command="{Binding Stage.FlipVerticalCommand}"
+                                            ToolTip.Tip="{loc:Str Images.Tools.FlipVertical}" AutomationProperties.AutomationId="Image_EditFlipVertical" AutomationProperties.Name="{loc:Str Images.Tools.FlipVertical}">
+                                        <icons:IconGlyph Icon="fluent:flip_vertical" FontSize="15"/>
+                                    </Button>
+                                </StackPanel>
+                            </views:FoldingGroup>
+
+                            <views:FoldingGroup Icon="fluent:crop" Title="{loc:Str Images.Edit.Crop.AspectHeader}" IsExpanded="{Binding Folds[CropAspect], Mode=TwoWay}"
+                                                AutomationProperties.AutomationId="Image_GroupCropAspect">
+                                <DockPanel>
+                                    <ToggleButton DockPanel.Dock="Right" Classes="tool" Margin="6,0,0,0" Padding="6,4"
+                                                  IsChecked="{Binding Editor.AspectPortrait, Mode=TwoWay}"
+                                                  ToolTip.Tip="{loc:Str Images.Edit.Crop.PortraitTip}" AutomationProperties.AutomationId="Image_EditAspectPortrait"
+                                                  AutomationProperties.Name="{loc:Str Images.Edit.Crop.Portrait}">
+                                        <icons:IconGlyph Icon="fluent:orientation" FontSize="15"/>
+                                    </ToggleButton>
+                                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" ClipToBounds="True">
+                                        <UniformGrid Rows="1">
+                                            <RadioButton GroupName="Aspect" Classes="seg" Padding="2,5" AutomationProperties.AutomationId="Image_EditAspectFree"
+                                                         ToolTip.Tip="{loc:Str Images.Edit.Crop.FreeTip}"
+                                                         IsChecked="{Binding Editor.Aspect, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Free}">
+                                                <TextBlock Text="{loc:Str Images.Edit.Crop.Free}" FontSize="11"/>
+                                            </RadioButton>
+                                            <RadioButton GroupName="Aspect" Classes="seg" Padding="2,5" AutomationProperties.AutomationId="Image_EditAspectOriginal"
+                                                         ToolTip.Tip="{loc:Str Images.Edit.Crop.OriginalTip}"
+                                                         IsChecked="{Binding Editor.Aspect, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Original}">
+                                                <TextBlock Text="{loc:Str Images.Edit.Crop.Original}" FontSize="11"/>
+                                            </RadioButton>
+                                            <RadioButton GroupName="Aspect" Classes="seg" Padding="2,5" AutomationProperties.AutomationId="Image_EditAspectSquare"
+                                                         IsChecked="{Binding Editor.Aspect, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Square}">
+                                                <TextBlock Text="1:1" FontSize="11"/>
+                                            </RadioButton>
+                                            <RadioButton GroupName="Aspect" Classes="seg" Padding="2,5" AutomationProperties.AutomationId="Image_EditAspectFourThree"
+                                                         IsChecked="{Binding Editor.Aspect, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=FourThree}">
+                                                <TextBlock Text="4:3" FontSize="11"/>
+                                            </RadioButton>
+                                            <RadioButton GroupName="Aspect" Classes="seg" Padding="2,5" AutomationProperties.AutomationId="Image_EditAspectSixteenNine"
+                                                         IsChecked="{Binding Editor.Aspect, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=SixteenNine}">
+                                                <TextBlock Text="16:9" FontSize="11"/>
+                                            </RadioButton>
+                                        </UniformGrid>
+                                    </Border>
+                                </DockPanel>
+                            </views:FoldingGroup>
+
+                            <views:FoldingGroup Icon="fluent:ruler" Title="{loc:Str Images.Edit.Crop.StraightenHeader}" IsExpanded="{Binding Folds[CropStraighten], Mode=TwoWay}"
+                                                AutomationProperties.AutomationId="Image_GroupCropStraighten">
+                                <StackPanel>
+                                    <views:AdjustmentSlider Name="StraightenSlider" Classes="row" Label="{loc:Str Images.Edit.Crop.Angle}" ValueFormat="0.0°"
+                                                            Minimum="-45" Maximum="45" SmallChange="0.1" LargeChange="1"
+                                                            Value="{Binding Editor.Straighten, Mode=TwoWay}" DefaultValue="0"
+                                                            AutomationProperties.AutomationId="Image_EditStraighten"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                        <ToggleButton Classes="tool" Margin="0,0,6,0"
+                                                      IsChecked="{Binding Editor.IsLevelTool, Mode=TwoWay}"
+                                                      ToolTip.Tip="{loc:Str Images.Edit.Crop.LevelTip}" AutomationProperties.AutomationId="Image_EditLevel">
+                                            <icons:IconLabel Icon="fluent:ruler" Text="{loc:Str Images.Edit.Crop.Level}" FontSize="11"/>
+                                        </ToggleButton>
+                                        <Button Classes="tool"
+                                                Command="{Binding Editor.ResetCropCommand}" ToolTip.Tip="{loc:Str Images.Edit.Crop.ResetTip}" AutomationProperties.AutomationId="Image_EditResetCrop">
+                                            <icons:IconLabel Icon="fluent:arrow_reset" Text="{loc:Str Images.Edit.Crop.Reset}" FontSize="11"/>
+                                        </Button>
+                                    </StackPanel>
+                                </StackPanel>
+                            </views:FoldingGroup>
+
+                            <!-- Expand: the crop frame dragged past a photo's edge, onto room shown about it, and what it reaches beyond generated. -->
+                            <views:FoldingGroup Icon="fluent:arrow_expand" Title="{loc:Str Images.Edits.ExpandHeader}" IsExpanded="{Binding Folds[CropExpand], Mode=TwoWay}"
+                                                IsVisible="{Binding Edits.OffersExpansionFromCrop}"
+                                                AutomationProperties.AutomationId="Image_GroupCropExpand">
+                                <StackPanel>
+                                    <ToggleButton Classes="switch" Content="{loc:Str Images.Edits.GenerateNewArea}" IsChecked="{Binding Editor.CropReachesBeyond, Mode=TwoWay}"
+                                                  ToolTip.Tip="{loc:Str Images.Edits.GenerateNewAreaTip}" AutomationProperties.AutomationId="Image_EditCropGenerate"/>
+                                    <StackPanel IsVisible="{Binding Editor.CropReachesBeyond}">
+                                        <TextBlock Classes="caption" Margin="0,2,0,0" Text="{loc:Str Images.Edits.DragPastEdge}"/>
+                                        <TextBlock Classes="sliderLabel" Text="{loc:Str Images.Edits.ExpandPromptLabel}"/>
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBox Classes="field" Text="{Binding Edits.ExpandPrompt}"
+                                                     AutomationProperties.AutomationId="Image_EditCropGeneratePrompt" AutomationProperties.Name="{loc:Str Images.Edits.ExpandPromptLabel}">
+                                                <TextBox.KeyBindings>
+                                                    <KeyBinding Gesture="Enter" Command="{Binding Edits.GenerateExpansionCommand}"/>
+                                                </TextBox.KeyBindings>
+                                            </TextBox>
+                                            <Button Grid.Column="1" Margin="6,0,0,0" Classes="tool primary" Command="{Binding Edits.GenerateExpansionCommand}"
+                                                    ToolTip.Tip="{loc:Str Images.Edits.GenerateExpansionTip}" ToolTip.ShowOnDisabled="True"
+                                                    AutomationProperties.AutomationId="Image_EditCropGenerateGo">
+                                                <icons:IconLabel Icon="fluent:sparkle" Text="{loc:Str Images.Edits.Generate}" FontSize="11"/>
+                                            </Button>
+                                        </Grid>
+                                    </StackPanel>
+                                </StackPanel>
+                            </views:FoldingGroup>
+                        </StackPanel>
+
+                        <!-- ── Adjust ── -->
+                        <StackPanel IsVisible="{Binding Editor.IsAdjustTool}">
+
+                            <!-- Histogram: the picture's tones as it is drawn, at its own depth, and where its shadows and highlights clip. -->
+                            <views:FoldingGroup Name="HistogramGroup" Icon="fluent:data_histogram" Title="{loc:Str Images.Edit.Histogram.Header}" IsExpanded="{Binding Folds[AdjustHistogram], Mode=TwoWay}"
+                                                AutomationProperties.AutomationId="Image_GroupAdjustHistogram">
+                                <Panel Height="80" Margin="0,2,0,6">
+                                    <views:ToneChart Name="TonesChart" Histogram="{Binding Tones.Histogram}"
+                                                     Background="{DynamicResource Surface2Brush}" LuminanceFill="{DynamicResource TextMutedBrush}"
+                                                     RedStroke="{DynamicResource Swatch.Red}" GreenStroke="{DynamicResource Swatch.Green}" BlueStroke="{DynamicResource Swatch.Blue}"/>
+                                    <views:ClipMark Name="ShadowsMark" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="1"
+                                                    IsChecked="{Binding Tones.KeepsShadows, Mode=TwoWay}" IsClipping="{Binding Tones.ShadowsClip}"
+                                                    AutomationProperties.Name="{loc:Str Images.Edit.Histogram.Shadows}" AutomationProperties.ItemStatus="{Binding Tones.ShadowsStatus}"
+                                                    AutomationProperties.AutomationId="Image_HistogramShadows">
+                                        <ToolTip.Tip>
+                                            <StackPanel MaxWidth="260">
+                                                <TextBlock Text="{Binding Tones.ShadowsStatus}" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{loc:Str Images.Edit.Histogram.ShadowsTip}" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </ToolTip.Tip>
+                                    </views:ClipMark>
+                                    <!-- The highlights' mark is the shadows' turned to the right-hand corner. -->
+                                    <views:ClipMark Name="HighlightsMark" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="1"
+                                                    RenderTransform="scale(-1,1)"
+                                                    IsChecked="{Binding Tones.KeepsHighlights, Mode=TwoWay}" IsClipping="{Binding Tones.HighlightsClip}"
+                                                    AutomationProperties.Name="{loc:Str Images.Edit.Histogram.Highlights}" AutomationProperties.ItemStatus="{Binding Tones.HighlightsStatus}"
+                                                    AutomationProperties.AutomationId="Image_HistogramHighlights">
+                                        <ToolTip.Tip>
+                                            <StackPanel MaxWidth="260">
+                                                <TextBlock Text="{Binding Tones.HighlightsStatus}" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{loc:Str Images.Edit.Histogram.HighlightsTip}" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </ToolTip.Tip>
+                                    </views:ClipMark>
+                                </Panel>
+                            </views:FoldingGroup>
+
+                            <!-- Quick fix: one press, every slider still free after it. -->
+                            <views:FoldingGroup Icon="fluent:sparkle" Title="{loc:Str Images.Edit.Adjust.QuickFixHeader}" IsExpanded="{Binding Folds[AdjustQuickFix], Mode=TwoWay}"
+                                                AutomationProperties.AutomationId="Image_GroupAdjustQuickFix">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Classes="tool" Command="{Binding Editor.AutoEnhanceCommand}" Margin="0,0,6,0"
+                                                ToolTip.Tip="{loc:Str Images.Edit.Adjust.AutoTip}" AutomationProperties.AutomationId="Image_EditAuto">
+                                            <icons:IconLabel Icon="fluent:wand" Text="{loc:Str Images.Edit.Adjust.Auto}" FontSize="11"/>
+                                        </Button>
+                                        <Button Classes="tool" Command="{Binding Editor.ResetAdjustmentsCommand}"
+                                                ToolTip.Tip="{loc:Str Images.Edit.Adjust.ResetTip}" AutomationProperties.AutomationId="Image_EditResetAdjust">
+                                            <icons:IconLabel Icon="fluent:arrow_reset" Text="{loc:Str Images.Edit.Adjust.Reset}" FontSize="11"/>
+                                        </Button>
+                                    </StackPanel>
+                                    <!-- AI enhance: the photo restored by the picture tools before the sliders apply. -->
+                                    <StackPanel IsVisible="{Binding Editor.CanRestore}">
+                                        <ToggleButton Classes="switch heading" Content="{loc:Str Images.Edit.Restore.Enhance}" IsChecked="{Binding Editor.AiEnhance, Mode=TwoWay}"
+                                                      ToolTip.Tip="{Binding Editor.RestoringModels.DisabledReason, TargetNullValue={loc:Str Images.Edit.Restore.EnhanceTip}}"
+                                                      AutomationProperties.AutomationId="Image_EditAiEnhance"
+                                                      IsEnabled="{Binding Editor.CanToggleAiEnhance}" ToolTip.ShowOnDisabled="True"/>
+                                        <StackPanel IsVisible="{Binding Editor.AiEnhance}">
+                                            <views:AdjustmentSlider Classes="row" Label="{loc:Str Images.Edit.Restore.Strength}"
+                                                                    Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" DefaultValue="100"
+                                                                    Value="{Binding Editor.EnhanceStrength, Mode=TwoWay}"
+                                                                    AutomationProperties.AutomationId="Image_EditAiStrength"/>
+                                            <ToggleButton Classes="switch" Content="{loc:Str Images.Edit.Restore.Faces}" IsChecked="{Binding Editor.RepairFaces, Mode=TwoWay}"
+                                                          AutomationProperties.AutomationId="Image_EditAiFaces"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </views:FoldingGroup>
+
+                            <!-- Change picture: the picture — or a layered picture's active layer — generated again as described, a new layer above it. -->
+                            <views:FoldingGroup Icon="fluent:image_sparkle" Title="{loc:Str Images.Edits.Change}" IsExpanded="{Binding Folds[AdjustChange], Mode=TwoWay}"
+                                                IsVisible="{Binding Edits.OffersChange}"
+                                                AutomationProperties.AutomationId="Image_GroupAdjustChange">
+                                <StackPanel>
+                                    <Border Classes="segGroup" Margin="0,0,0,2" IsVisible="{Binding IsLayered}">
+                                        <UniformGrid Rows="1">
+                                            <RadioButton GroupName="ChangeWhat" Classes="seg" IsChecked="{Binding Edits.WholePicture}"
+                                                         AutomationProperties.AutomationId="Image_EditChangeWhole">
+                                                <TextBlock Text="{loc:Str Images.Edits.WholePicture}" FontSize="11"/>
+                                            </RadioButton>
+                                            <RadioButton GroupName="ChangeWhat" Classes="seg" IsChecked="{Binding Edits.ActiveLayerOnly}"
+                                                         AutomationProperties.AutomationId="Image_EditChangeLayer">
+                                                <TextBlock Text="{loc:Str Images.Edits.ActiveLayer}" FontSize="11"/>
+                                            </RadioButton>
+                                        </UniformGrid>
+                                    </Border>
+                                    <TextBlock Classes="sliderLabel" Text="{loc:Str Images.Edits.ChangePrompt}"/>
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBox Classes="field" Text="{Binding Edits.ChangePrompt}"
+                                                 AutomationProperties.AutomationId="Image_EditChangePrompt" AutomationProperties.Name="{loc:Str Images.Edits.ChangePrompt}">
+                                            <TextBox.KeyBindings>
+                                                <KeyBinding Gesture="Enter" Command="{Binding Edits.GenerateChangeCommand}"/>
+                                            </TextBox.KeyBindings>
+                                        </TextBox>
+                                        <Button Grid.Column="1" Margin="6,0,0,0" Classes="tool primary" Command="{Binding Edits.GenerateChangeCommand}"
+                                                ToolTip.Tip="{loc:Str Images.Edits.GenerateChangeTip}" ToolTip.ShowOnDisabled="True"
+                                                AutomationProperties.AutomationId="Image_EditChangeGo">
+                                            <icons:IconLabel Icon="fluent:sparkle" Text="{loc:Str Images.Edits.Generate}" FontSize="11"/>
+                                        </Button>
+                                    </Grid>
+                                </StackPanel>
+                            </views:FoldingGroup>
+
+                            <!-- Light: how bright, and where. -->
+                            <views:FoldingGroup Icon="fluent:brightness_high" Title="{loc:Str Images.Edit.Adjust.LightHeader}" IsExpanded="{Binding Folds[AdjustLight], Mode=TwoWay}"
+                                                AutomationProperties.AutomationId="Image_GroupAdjustLight">
+                                <StackPanel>
+                                    <views:AdjustmentSlider Classes="row" Label="{loc:Str Images.Edit.Adjust.Exposure}" ValueFormat="+0.00;−0.00;0.00"
+                                                            Minimum="-3" Maximum="3" SmallChange="0.05" LargeChange="0.5" Value="{Binding Editor.Exposure, Mode=TwoWay}"
+                                                            AutomationProperties.AutomationId="Image_EditExposure"/>
+                                    <views:AdjustmentSlider Classes="row" Label="{loc:Str Images.Edit.Adjust.Contrast}" ValueFormat="+0;−0;0"
+                                                            Minimum="-100" Maximum="100" SmallChange="1" LargeChange="10" Value="{Binding Editor.Contrast, Mode=TwoWay}"
+                                                            AutomationProperties.AutomationId="Image_EditContrast"/>
+                                    <views:AdjustmentSlider Classes="row" Label="{loc:Str Images.Edit.Adjust.Highlights}" ValueFormat="+0;−0;0"
+                                                            Minimum="-100" Maximum="100" SmallChange="1" LargeChange="10" Value="{Binding Editor.Highlights, Mode=TwoWay}"
+                                                            AutomationProperties.AutomationId="Image_EditHighlights"/>
+                                    <views:AdjustmentSlider Classes="row" Label="{loc:Str Images.Edit.Adjust.Shadows}" ValueFormat="+0;−0;0"
+                                                            Minimum="-100" Maximum="100" SmallChange="1" LargeChange="10" Value="{Binding Editor.Shadows, Mode=TwoWay}"
+                                                            AutomationProperties.AutomationId="Image_EditShadows"/>
+                                </StackPanel>
+                            </views:FoldingGroup>
+
+                            <!-- Colour: how vivid, how warm, which way it leans. -->
+                            <views:FoldingGroup Icon="fluent:color" Title="{loc:Str Images.Edit.Adjust.ColourHeader}" IsExpanded="{Binding Folds[AdjustColour], Mode=TwoWay}"
+                                                AutomationProperties.AutomationId="Image_GroupAdjustColour">
+                                <StackPanel>
+                                    <views:AdjustmentSlider Classes="row" Label="{loc:Str Images.Edit.Adjust.Saturation}" ValueFormat="+0;−0;0"
+                                                            Minimum="-100" Maximum="100" SmallChange="1" LargeChange="10" Value="{Binding Editor.Saturation, Mode=TwoWay}"
+                                                            AutomationProperties.AutomationId="Image_EditSaturation"/>
+                                    <views:AdjustmentSlider Classes="row" Label="{loc:Str Images.Edit.Adjust.Temperature}" ValueFormat="+0;−0;0"
+                                                            Minimum="-100" Maximum="100" SmallChange="1" LargeChange="10" Value="{Binding Editor.Temperature, Mode=TwoWay}"
+                                                            AutomationProperties.AutomationId="Image_EditTemperature"/>
+                                    <views:AdjustmentSlider Classes="row" Label="{loc:Str Images.Edit.Adjust.Tint}" ValueFormat="+0;−0;0"
+                                                            Minimum="-100" Maximum="100" SmallChange="1" LargeChange="10" Value="{Binding Editor.Tint, Mode=TwoWay}"
+                                                            AutomationProperties.AutomationId="Image_EditTint"/>
+                                </StackPanel>
+                            </views:FoldingGroup>
+
+                            <!-- Scene depth: a lens's blur and haze drawn from how far each part of the picture lies, and the depth itself for compositing. -->
+                            <views:FoldingGroup Icon="fluent:layer_diagonal" Title="{loc:Str Images.SceneDepth.Header}" IsExpanded="{Binding Folds[AdjustDepth], Mode=TwoWay}"
+                                                IsVisible="{Binding Depth.Models.IsOffered}"
+                                                AutomationProperties.AutomationId="Image_GroupAdjustDepth">
+                                <StackPanel>
+                                    <TextBlock Classes="caption" Text="{loc:Str Images.SceneDepth.NeedsPictureLayer}" Margin="0,0,0,6"
+                                               IsVisible="{Binding Depth.NeedsPictureLayer}"/>
+
+                                    <!-- Lens blur: sharp over a band of distance, set on the picture or dragged over the strip of its depths. -->
+                                    <ToggleButton Classes="switch heading" Content="{loc:Str Images.SceneDepth.LensBlur}" IsChecked="{Binding Depth.LensBlur, Mode=TwoWay}"
+                                                  ToolTip.Tip="{Binding Depth.Models.DisabledReason, TargetNullValue={loc:Str Images.SceneDepth.LensBlurTip}}"
+                                                  IsEnabled="{Binding Depth.CanEdit}" ToolTip.ShowOnDisabled="True"
+                                                  AutomationProperties.AutomationId="Image_DepthLensBlur"/>
+                                    <StackPanel IsVisible="{Binding Depth.LensBlur}">
+                                        <!-- How it is focused: a click on the picture, the selection made with Select, or the band set by hand. -->
+                                        <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,6">
+                                            <TextBlock Classes="rowLabel" Text="{loc:Str Images.SceneDepth.FocusBy}"/>
+                                            <Border Grid.Column="1" Classes="segGroup">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <RadioButton GroupName="DepthFocusWay" Classes="seg" AutomationProperties.AutomationId="Image_DepthFocusPoint"
+                                                                 AutomationProperties.Name="{loc:Str Images.SceneDepth.FocusPoint}" ToolTip.Tip="{loc:Str Images.SceneDepth.FocusPointTip}"
+                                                                 IsChecked="{Binding Depth.FocusWay, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Point}">
+                                                        <icons:IconGlyph Icon="fluent:cursor_click" FontSize="15"/>
+                                                    </RadioButton>
+                                                    <RadioButton GroupName="DepthFocusWay" Classes="seg" AutomationProperties.AutomationId="Image_DepthFocusSelection"
+                                                                 AutomationProperties.Name="{loc:Str Images.SceneDepth.FocusSelection}" ToolTip.Tip="{loc:Str Images.SceneDepth.FocusSelectionTip}"
+                                                                 IsChecked="{Binding Depth.FocusWay, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Selection}">
+                                                        <icons:IconGlyph Icon="fluent:select_object" FontSize="15"/>
+                                                    </RadioButton>
+                                                    <RadioButton GroupName="DepthFocusWay" Classes="seg" AutomationProperties.AutomationId="Image_DepthFocusRange"
+                                                                 AutomationProperties.Name="{loc:Str Images.SceneDepth.FocusRange}" ToolTip.Tip="{loc:Str Images.SceneDepth.FocusRangeTip}"
+                                                                 IsChecked="{Binding Depth.FocusWay, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Range}">
+                                                        <icons:IconGlyph Icon="fluent:layer_diagonal" FontSize="15"/>
+                                                    </RadioButton>
+                                                </StackPanel>
+                                            </Border>
+                                        </Grid>
+                                        <TextBlock Classes="caption" Text="{loc:Str Images.SceneDepth.NeedsSelection}" Margin="0,0,0,6"
+                                                   IsVisible="{Binding Depth.NeedsSelection}"/>
+                                        <TextBlock Classes="caption" Text="{loc:Str Images.SceneDepth.Focusing}" Margin="0,0,0,6"
+                                                   Foreground="{DynamicResource AccentBrush}" IsVisible="{Binding Depth.IsFocusing}"/>
+                                        <!-- Specify depth: the band kept sharp, over how much of the picture lies at each distance; pointed at or dragged, it shows on the picture. -->
+                                        <StackPanel IsVisible="{Binding Depth.ShowsBand}">
+                                            <Panel Name="DepthFocusHost" Height="24" ToolTip.Tip="{loc:Str Images.SceneDepth.FocusBandTip}">
+                                                <views:DepthStrip Margin="4,0" Shares="{Binding Depth.DistanceShares}" Background="{DynamicResource Surface2Brush}" Fill="{DynamicResource TextMutedBrush}"/>
+                                                <vcc:RangeSlider Name="DepthFocusBand" Height="24" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10"
+                                                                 LowerValue="{Binding Depth.FocusNear, Mode=TwoWay}" UpperValue="{Binding Depth.FocusFar, Mode=TwoWay}"
+                                                                 AutomationProperties.Name="{loc:Str Images.SceneDepth.FocusBand}" AutomationProperties.AutomationId="Image_DepthFocusBand"/>
+                                            </Panel>
+                                            <Panel Margin="0,2,0,6">
+                                                <TextBlock Classes="caption" Text="{loc:Str Images.SceneDepth.Near}" HorizontalAlignment="Left"/>
+                                                <TextBlock Classes="caption" Text="{loc:Str Images.SceneDepth.Far}" HorizontalAlignment="Right"/>
+                                            </Panel>
+                                        </StackPanel>
+                                        <views:AdjustmentSlider Classes="row" Label="{loc:Str Images.SceneDepth.Aperture}"
+                                                                Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" DefaultValue="50"
+                                                                Value="{Binding Depth.Aperture, Mode=TwoWay}" AutomationProperties.AutomationId="Image_DepthAperture"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,2">
+                                            <TextBlock Classes="rowLabel" Text="{loc:Str Images.SceneDepth.Bokeh}" ToolTip.Tip="{loc:Str Images.SceneDepth.BokehTip}"/>
+                                            <Border Classes="segGroup">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <RadioButton GroupName="DepthBokeh" Classes="seg" AutomationProperties.AutomationId="Image_DepthBokehCircle"
+                                                                 AutomationProperties.Name="{loc:Str Images.SceneDepth.BokehCircle}" ToolTip.Tip="{loc:Str Images.SceneDepth.BokehCircle}"
+                                                                 IsChecked="{Binding Depth.RoundBokeh, Mode=TwoWay}">
+                                                        <icons:IconGlyph Icon="fluent:circle" FontSize="15"/>
+                                                    </RadioButton>
+                                                    <RadioButton GroupName="DepthBokeh" Classes="seg" AutomationProperties.AutomationId="Image_DepthBokehHexagon"
+                                                                 AutomationProperties.Name="{loc:Str Images.SceneDepth.BokehHexagon}" ToolTip.Tip="{loc:Str Images.SceneDepth.BokehHexagon}"
+                                                                 IsChecked="{Binding Depth.HexagonBokeh, Mode=TwoWay}">
+                                                        <icons:IconGlyph Icon="fluent:hexagon" FontSize="15"/>
+                                                    </RadioButton>
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <!-- Haze, thickening with distance from where it starts on the strip of the picture's depths. -->
+                                    <ToggleButton Classes="switch heading" Content="{loc:Str Images.SceneDepth.Haze}" IsChecked="{Binding Depth.Haze, Mode=TwoWay}"
+                                                  ToolTip.Tip="{Binding Depth.Models.DisabledReason, TargetNullValue={loc:Str Images.SceneDepth.HazeTip}}"
+                                                  IsEnabled="{Binding Depth.CanEdit}" ToolTip.ShowOnDisabled="True"
+                                                  AutomationProperties.AutomationId="Image_DepthHaze"/>
+                                    <StackPanel IsVisible="{Binding Depth.Haze}">
+                                        <views:AdjustmentSlider Classes="row" Label="{loc:Str Images.SceneDepth.HazeDensity}"
+                                                                Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" DefaultValue="40"
+                                                                Value="{Binding Depth.HazeDensity, Mode=TwoWay}" AutomationProperties.AutomationId="Image_DepthHazeDensity"/>
+                                        <Grid ColumnDefinitions="Auto,*" Margin="0,2">
+                                            <TextBlock Classes="rowLabel" Text="{loc:Str Images.SceneDepth.HazeStart}"/>
+                                            <Panel Grid.Column="1" Height="24" ToolTip.Tip="{loc:Str Images.SceneDepth.HazeStartTip}">
+                                                <views:DepthStrip Margin="4,0" Shares="{Binding Depth.DistanceShares}" Background="{DynamicResource Surface2Brush}" Fill="{DynamicResource TextMutedBrush}"/>
+                                                <views:AdjustmentSlider Classes="depthMarker" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" DefaultValue="25"
+                                                                        Value="{Binding Depth.HazeStart, Mode=TwoWay}" AutomationProperties.AutomationId="Image_DepthHazeStart"/>
+                                            </Panel>
+                                        </Grid>
+                                        <StackPanel Orientation="Horizontal" Margin="0,2">
+                                            <TextBlock Classes="rowLabel" Text="{loc:Str Images.SceneDepth.HazeColour}"/>
+                                            <Border Classes="segGroup">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <RadioButton GroupName="DepthHazeColour" Classes="seg" AutomationProperties.AutomationId="Image_DepthHazeScene"
+                                                                 Content="{loc:Str Images.SceneDepth.HazeScene}" ToolTip.Tip="{loc:Str Images.SceneDepth.HazeSceneTip}"
+                                                                 IsChecked="{Binding Depth.HazeTakesScene, Mode=TwoWay}"/>
+                                                    <RadioButton GroupName="DepthHazeColour" Classes="seg" AutomationProperties.AutomationId="Image_DepthHazeInk"
+                                                                 Content="{loc:Str Images.SceneDepth.HazeInk}" ToolTip.Tip="{loc:Str Images.SceneDepth.HazeInkTip}"
+                                                                 IsChecked="{Binding Depth.HazeTakesInk, Mode=TwoWay}"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <UniformGrid Columns="2" Margin="0,10,0,0">
+                                        <Button Classes="tool" Command="{Binding Depth.DepthAsLayerCommand}" Margin="0,0,3,0" HorizontalAlignment="Stretch"
+                                                ToolTip.Tip="{Binding Depth.Models.DisabledReason, TargetNullValue={loc:Str Images.SceneDepth.AsLayerTip}}" ToolTip.ShowOnDisabled="True"
+                                                AutomationProperties.AutomationId="Image_DepthAsLayer">
+                                            <icons:IconLabel Icon="fluent:layer" Text="{loc:Str Images.SceneDepth.AsLayer}" FontSize="11"/>
+                                        </Button>
+                                        <Button Classes="tool" Command="{Binding Depth.DepthAsMaskCommand}" Margin="3,0,0,0" HorizontalAlignment="Stretch"
+                                                IsVisible="{Binding IsLayered}"
+                                                ToolTip.Tip="{Binding Depth.Models.DisabledReason, TargetNullValue={loc:Str Images.SceneDepth.AsMaskTip}}" ToolTip.ShowOnDisabled="True"
+                                                AutomationProperties.AutomationId="Image_DepthAsMask">
+                                            <icons:IconLabel Icon="fluent:layer_diagonal" Text="{loc:Str Images.SceneDepth.AsMask}" FontSize="11"/>
+                                        </Button>
+                                    </UniformGrid>
+                                </StackPanel>
+                            </views:FoldingGroup>
+                        </StackPanel>
+
+                        <!-- ── Markup ── -->
+                        <StackPanel IsVisible="{Binding Editor.IsMarkupTool}">
+
+                            <views:FoldingGroup Icon="fluent:draw_shape" Title="{loc:Str Images.Edit.Markup.ToolHeader}" IsExpanded="{Binding Folds[MarkupTool], Mode=TwoWay}"
+                                                AutomationProperties.AutomationId="Image_GroupMarkupTool">
+                                <StackPanel>
+                                    <Border Classes="segGroup">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton GroupName="MarkupTool" Classes="seg" AutomationProperties.AutomationId="Image_EditMarkupSelect" ToolTip.Tip="{loc:Str Images.Edit.Markup.Select}" AutomationProperties.Name="{loc:Str Images.Edit.Markup.Select}"
+                                                         IsChecked="{Binding Editor.MarkupTool, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Select}">
+                                                <icons:IconGlyph Icon="fluent:cursor" FontSize="15"/>
+                                            </RadioButton>
+                                            <RadioButton GroupName="MarkupTool" Classes="seg" AutomationProperties.AutomationId="Image_EditMarkupArrow" ToolTip.Tip="{loc:Str Images.Edit.Markup.Arrow}" AutomationProperties.Name="{loc:Str Images.Edit.Markup.Arrow}"
+                                                         IsChecked="{Binding Editor.MarkupTool, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Arrow}">
+                                                <icons:IconGlyph Icon="fluent:arrow_up_right" FontSize="15"/>
+                                            </RadioButton>
+                                            <RadioButton GroupName="MarkupTool" Classes="seg" AutomationProperties.AutomationId="Image_EditMarkupBox" ToolTip.Tip="{loc:Str Images.Edit.Markup.Box}" AutomationProperties.Name="{loc:Str Images.Edit.Markup.Box}"
+                                                         IsChecked="{Binding Editor.MarkupTool, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Box}">
+                                                <icons:IconGlyph Icon="fluent:square" FontSize="15"/>
+                                            </RadioButton>
+                                            <RadioButton GroupName="MarkupTool" Classes="seg" AutomationProperties.AutomationId="Image_EditMarkupText" ToolTip.Tip="{loc:Str Images.Edit.Markup.Text}" AutomationProperties.Name="{loc:Str Images.Edit.Markup.Text}"
+                                                         IsChecked="{Binding Editor.MarkupTool, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Text}">
+                                                <icons:IconGlyph Icon="fluent:text_t" FontSize="15"/>
+                                            </RadioButton>
+                                            <RadioButton GroupName="MarkupTool" Classes="seg" AutomationProperties.AutomationId="Image_EditMarkupPen" ToolTip.Tip="{loc:Str Images.Edit.Markup.Pen}" AutomationProperties.Name="{loc:Str Images.Edit.Markup.Pen}"
+                                                         IsChecked="{Binding Editor.MarkupTool, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Pen}">
+                                                <icons:IconGlyph Icon="fluent:pen" FontSize="15"/>
+                                            </RadioButton>
+                                            <RadioButton GroupName="MarkupTool" Classes="seg" AutomationProperties.AutomationId="Image_EditMarkupHighlighter" ToolTip.Tip="{loc:Str Images.Edit.Markup.Highlighter}" AutomationProperties.Name="{loc:Str Images.Edit.Markup.Highlighter}"
+                                                         IsChecked="{Binding Editor.MarkupTool, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Highlighter}">
+                                                <icons:IconGlyph Icon="fluent:highlight" FontSize="15"/>
+                                            </RadioButton>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- The selected text annotation's words. -->
+                                    <StackPanel IsVisible="{Binding Editor.IsTextSelected}">
+                                        <TextBlock Classes="sliderLabel" Text="{loc:Str Images.Edit.Markup.TextHeader}"/>
+                                        <TextBox Name="MarkupTextBox" AcceptsReturn="True" MinHeight="48" TextWrapping="Wrap" Padding="8,5" FontSize="12"
+                                                 Text="{Binding Editor.SelectedText}"
+                                                 AutomationProperties.AutomationId="Image_EditMarkupTextBox"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </views:FoldingGroup>
+
+                            <views:FoldingGroup Icon="fluent:highlight" Title="{loc:Str Images.Edit.Markup.StrokeHeader}" IsExpanded="{Binding Folds[MarkupStroke], Mode=TwoWay}"
+                                                AutomationProperties.AutomationId="Image_GroupMarkupStroke">
+                                <StackPanel>
+                                    <views:AdjustmentSlider Classes="row" Label="{loc:Str Images.Edit.Markup.Weight}" ValueFormat="0.0"
+                                                            Minimum="1" Maximum="20" SmallChange="0.5" LargeChange="2" DefaultValue="4"
+                                                            Value="{Binding Editor.Weight, Mode=TwoWay}" AutomationProperties.AutomationId="Image_EditWeight"/>
+                                    <ToggleButton Classes="switch" Content="{loc:Str Images.Edit.Markup.FillBoxes}" IsChecked="{Binding Editor.FillBoxes, Mode=TwoWay}"
+                                                  AutomationProperties.AutomationId="Image_EditFillBoxes"/>
+                                </StackPanel>
+                            </views:FoldingGroup>
+
+                            <views:FoldingGroup Icon="fluent:text_t" Title="{loc:Str Images.Edit.Markup.TextStyleHeader}" IsExpanded="{Binding Folds[MarkupText], Mode=TwoWay}"
+                                                IsVisible="{Binding Editor.IsTextStyle}"
+                                                AutomationProperties.AutomationId="Image_GroupMarkupText">
+                                <StackPanel>
+                                    <Grid ColumnDefinitions="Auto,*" Margin="0,2">
+                                        <TextBlock Classes="rowLabel" Text="{loc:Str Images.Edit.Markup.Font}"/>
+                                        <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Editor.FontFamilies}" SelectedItem="{Binding Editor.FontFamily, Mode=TwoWay}"
+                                                  AutomationProperties.AutomationId="Image_EditFont"/>
+                                    </Grid>
+                                    <views:AdjustmentSlider Classes="row" Label="{loc:Str Images.Edit.Markup.TextSize}" ValueFormat="0.0"
+                                                            Minimum="1" Maximum="20" SmallChange="0.5" LargeChange="2" DefaultValue="5"
+                                                            Value="{Binding Editor.TextSize, Mode=TwoWay}" AutomationProperties.AutomationId="Image_EditTextSize"/>
+                                    <ToggleButton Classes="switch" Content="{loc:Str Images.Edit.Markup.TextBacking}" IsChecked="{Binding Editor.TextBacking, Mode=TwoWay}"
+                                                  AutomationProperties.AutomationId="Image_EditTextBacking"/>
+                                </StackPanel>
+                            </views:FoldingGroup>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                                <Button Classes="tool" Command="{Binding Editor.DeleteSelectedCommand}" Margin="0,0,6,0"
+                                        ToolTip.Tip="{loc:Str Images.Edit.Markup.DeleteTip}" AutomationProperties.AutomationId="Image_EditDeleteMarkup">
+                                    <TextBlock Text="{loc:Str Images.Edit.Markup.Delete}" FontSize="11"/>
+                                </Button>
+                                <Button Classes="tool" Command="{Binding Editor.ClearMarkupCommand}"
+                                        AutomationProperties.AutomationId="Image_EditClearMarkup">
+                                    <TextBlock Text="{loc:Str Images.Edit.Markup.Clear}" FontSize="11"/>
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- ── Paint ── -->
+                        <Panel IsVisible="{Binding Editor.IsPaintTool}">
+                            <views:PaintPanel DataContext="{Binding Painting}"/>
+                        </Panel>
+
+                        <!-- ── Move & transform ── -->
+                        <Panel IsVisible="{Binding Editor.IsMoveTool}">
+                            <views:ArrangePanel DataContext="{Binding Arranging}"/>
+                        </Panel>
+
+                        <!-- ── Resize ── -->
+                        <StackPanel IsVisible="{Binding Editor.IsResizeTool}">
+
+                            <views:FoldingGroup Icon="fluent:resize" Title="{loc:Str Images.Edit.Resize.Header}" IsExpanded="{Binding Folds[ResizeSize], Mode=TwoWay}"
+                                                AutomationProperties.AutomationId="Image_GroupResizeSize">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton GroupName="ResizeBy" Classes="seg" AutomationProperties.AutomationId="Image_EditResizePercent"
+                                                     IsChecked="{Binding Editor.ResizeByPercent, Mode=TwoWay}">
+                                            <TextBlock Text="{loc:Str Images.Edit.Resize.Percent}" FontSize="11"/>
+                                        </RadioButton>
+                                        <RadioButton GroupName="ResizeBy" Classes="seg" AutomationProperties.AutomationId="Image_EditResizePixels"
+                                                     IsChecked="{Binding Editor.ResizeByPixels, Mode=TwoWay}">
+                                            <TextBlock Text="{loc:Str Images.Edit.Resize.Pixels}" FontSize="11"/>
+                                        </RadioButton>
+                                    </StackPanel>
+                                    <views:AdjustmentSlider Classes="row" Label="{loc:Str Images.Edit.Resize.Scale}" ValueFormat="0'%'" Margin="0,8,0,2"
+                                                            Minimum="1" Maximum="400" SmallChange="1" LargeChange="10" DefaultValue="100"
+                                                            Value="{Binding Editor.ResizePercent, Mode=TwoWay}" AutomationProperties.AutomationId="Image_EditResizePercentValue"
+                                                            IsVisible="{Binding Editor.ResizeByPercent}"/>
+
+                                    <StackPanel IsVisible="{Binding Editor.ResizeByPixels}" Margin="0,10,0,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBox Classes="field number" Text="{Binding Editor.ResizeWidth}" AutomationProperties.AutomationId="Image_EditResizeWidth"/>
+                                            <TextBlock Classes="caption" Text="×" Margin="6,0"/>
+                                            <TextBox Classes="field number" Text="{Binding Editor.ResizeHeight}" AutomationProperties.AutomationId="Image_EditResizeHeight"/>
+                                            <TextBlock Classes="caption" Text="px" Margin="6,0"/>
+                                        </StackPanel>
+                                        <ToggleButton Classes="switch" Content="{loc:Str Images.Edit.Resize.Lock}" IsChecked="{Binding Editor.LockAspect, Mode=TwoWay}"
+                                                      AutomationProperties.AutomationId="Image_EditResizeLock"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </views:FoldingGroup>
+
+                            <!-- AI upscale: the photo restored larger by the picture tools, before the size above applies. -->
+                            <views:FoldingGroup Icon="fluent:resize_image" Title="{loc:Str Images.Edit.Restore.Upscale}" IsExpanded="{Binding Folds[ResizeUpscale], Mode=TwoWay}"
+                                                IsVisible="{Binding Editor.CanRestore}"
+                                                AutomationProperties.AutomationId="Image_GroupResizeUpscale">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton GroupName="Upscale" Classes="seg" IsChecked="{Binding Editor.UpscaleOff, Mode=TwoWay}"
+                                                 AutomationProperties.AutomationId="Image_EditUpscaleOff">
+                                        <TextBlock Text="{loc:Str Images.Edit.Restore.UpscaleOff}" FontSize="11"/>
+                                    </RadioButton>
+                                    <RadioButton GroupName="Upscale" Classes="seg" IsChecked="{Binding Editor.UpscaleTwice, Mode=TwoWay}"
+                                                 IsEnabled="{Binding Editor.UpscaleTwiceOffered}" AutomationProperties.AutomationId="Image_EditUpscaleTwice" ToolTip.ShowOnDisabled="True"
+                                                 ToolTip.Tip="{Binding Editor.RestoringModels.DisabledReason, TargetNullValue={loc:Str Images.Edit.Restore.UpscaleNote}}">
+                                        <TextBlock Text="{loc:Str Images.Edit.Restore.Twice}" FontSize="11"/>
+                                    </RadioButton>
+                                    <RadioButton GroupName="Upscale" Classes="seg" IsChecked="{Binding Editor.UpscaleFourTimes, Mode=TwoWay}"
+                                                 IsEnabled="{Binding Editor.UpscaleFourTimesOffered}" AutomationProperties.AutomationId="Image_EditUpscaleFourTimes" ToolTip.ShowOnDisabled="True"
+                                                 ToolTip.Tip="{Binding Editor.RestoringModels.DisabledReason, TargetNullValue={loc:Str Images.Edit.Restore.UpscaleNote}}">
+                                        <TextBlock Text="{loc:Str Images.Edit.Restore.FourTimes}" FontSize="11"/>
+                                    </RadioButton>
+                                </StackPanel>
+                            </views:FoldingGroup>
+
+                            <TextBlock Classes="caption" Margin="0,12,0,0" FontSize="12" Text="{Binding Editor.OutputSizeText}"/>
+                            <Button Classes="tool" HorizontalAlignment="Left" Margin="0,12,0,0"
+                                    Command="{Binding Editor.ResetResizeCommand}" AutomationProperties.AutomationId="Image_EditResetResize">
+                                <TextBlock Text="{loc:Str Images.Edit.Resize.Reset}" FontSize="11"/>
+                            </Button>
+                        </StackPanel>
+
+                        <!-- ── Select: how a part of the picture is picked ── -->
+                        <StackPanel IsVisible="{Binding Editor.IsSelectTool}">
+
+                            <views:FoldingGroup Icon="fluent:cursor_click" Title="{loc:Str Images.CutOut.Mark}" IsExpanded="{Binding Folds[SelectBy], Mode=TwoWay}"
+                                                AutomationProperties.AutomationId="Image_GroupSelectBy">
+                                <StackPanel>
+                                    <!-- The ways of selecting, each once: picked, or a shape drawn by hand. -->
+                                    <Border Classes="segGroup">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton GroupName="SelectBy" Classes="seg" AutomationProperties.AutomationId="Image_CutOutMarkPick" AutomationProperties.Name="{loc:Str Images.CutOut.Pick}"
+                                                         ToolTip.Tip="{Binding Editor.PickingModels.DisabledReason, TargetNullValue={loc:Str Images.CutOut.PickTip}}"
+                                                         IsEnabled="{Binding Editor.PickingModels.IsReady}" ToolTip.ShowOnDisabled="True"
+                                                         IsChecked="{Binding Editor.SelectBy, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Pick}">
+                                                <icons:IconGlyph Icon="fluent:cursor_click" FontSize="15"/>
+                                            </RadioButton>
+                                            <RadioButton GroupName="SelectBy" Classes="seg" AutomationProperties.AutomationId="Image_SelectRectangle" AutomationProperties.Name="{loc:Str Images.Region.Rectangle}"
+                                                         ToolTip.Tip="{loc:Str Images.Region.RectangleTip}"
+                                                         IsChecked="{Binding Editor.SelectBy, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Rectangle}">
+                                                <icons:IconGlyph Icon="fluent:rectangle_landscape" FontSize="15"/>
+                                            </RadioButton>
+                                            <RadioButton GroupName="SelectBy" Classes="seg" AutomationProperties.AutomationId="Image_SelectEllipse" AutomationProperties.Name="{loc:Str Images.Region.Ellipse}"
+                                                         ToolTip.Tip="{loc:Str Images.Region.EllipseTip}"
+                                                         IsChecked="{Binding Editor.SelectBy, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Ellipse}">
+                                                <icons:IconGlyph Icon="fluent:oval" FontSize="15"/>
+                                            </RadioButton>
+                                            <RadioButton GroupName="SelectBy" Classes="seg" AutomationProperties.AutomationId="Image_SelectLasso" AutomationProperties.Name="{loc:Str Images.Region.Lasso}"
+                                                         ToolTip.Tip="{loc:Str Images.Region.FreehandTip}"
+                                                         IsChecked="{Binding Editor.SelectBy, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Lasso}">
+                                                <icons:IconGlyph Icon="fluent:lasso" FontSize="15"/>
+                                            </RadioButton>
+                                            <RadioButton GroupName="SelectBy" Classes="seg" AutomationProperties.AutomationId="Image_SelectPolygon" AutomationProperties.Name="{loc:Str Images.Region.Polygon}"
+                                                         ToolTip.Tip="{loc:Str Images.Region.PolygonTip}"
+                                                         IsChecked="{Binding Editor.SelectBy, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Polygon}">
+                                                <icons:IconGlyph Icon="fluent:pentagon" FontSize="15"/>
+                                            </RadioButton>
+                                            <RadioButton GroupName="SelectBy" Classes="seg" AutomationProperties.AutomationId="Image_SelectColour" AutomationProperties.Name="{loc:Str Images.Region.Colour}"
+                                                         ToolTip.Tip="{loc:Str Images.Region.ColourTip}"
+                                                         IsChecked="{Binding Editor.SelectBy, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Colour}">
+                                                <icons:IconGlyph Icon="fluent:color" FontSize="15"/>
+                                            </RadioButton>
+                                            <RadioButton GroupName="SelectBy" Classes="seg" AutomationProperties.AutomationId="Image_SelectDistance" AutomationProperties.Name="{loc:Str Images.Region.Distance}"
+                                                         ToolTip.Tip="{Binding Editor.DepthModels.DisabledReason, TargetNullValue={loc:Str Images.Region.DistanceTip}}"
+                                                         IsEnabled="{Binding Editor.DepthModels.IsReady}" ToolTip.ShowOnDisabled="True"
+                                                         IsVisible="{Binding Editor.DepthModels.IsOffered}"
+                                                         IsChecked="{Binding Editor.SelectBy, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Distance}">
+                                                <icons:IconGlyph Icon="fluent:layer_diagonal" FontSize="15"/>
+                                            </RadioButton>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Picking: clicks, a box or a phrase, by picture selection. -->
+                                    <StackPanel IsVisible="{Binding Editor.PicksByModel}">
+                                        <TextBlock Classes="sliderLabel" Text="{loc:Str Images.CutOut.Phrase}"/>
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBox Classes="field" Text="{Binding Editor.Cutter.Phrase}"
+                                                     AutomationProperties.AutomationId="Image_CutOutPhrase" AutomationProperties.Name="{loc:Str Images.CutOut.Phrase}"
+                                                     IsEnabled="{Binding Editor.PickingModels.IsReady}" ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding Editor.PickingModels.DisabledReason}">
+                                                <TextBox.KeyBindings>
+                                                    <KeyBinding Gesture="Enter" Command="{Binding Editor.Cutter.FindCommand}"/>
+                                                </TextBox.KeyBindings>
+                                            </TextBox>
+                                            <Button Grid.Column="1" Margin="6,0,0,0" Classes="tool"
+                                                    Command="{Binding Editor.Cutter.FindCommand}" ToolTip.Tip="{Binding Editor.PickingModels.DisabledReason, TargetNullValue={loc:Str Images.CutOut.FindTip}}"
+                                                    AutomationProperties.AutomationId="Image_CutOutFind"
+                                                    IsEnabled="{Binding Editor.PickingModels.IsReady}" ToolTip.ShowOnDisabled="True">
+                                                <TextBlock Text="{loc:Str Images.CutOut.Find}" FontSize="11"/>
+                                            </Button>
+                                        </Grid>
+                                        <TextBlock Classes="caption" Margin="0,10,0,0" Text="{Binding Editor.Cutter.Notice}"/>
+                                        <Button Classes="tool" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                                Command="{Binding Editor.Cutter.ActCommand}"
+                                                IsVisible="{Binding Editor.Cutter.HasAction}"
+                                                AutomationProperties.AutomationId="Image_CutOutAction" AutomationProperties.Name="{Binding Editor.Cutter.ActionLabel}">
+                                            <TextBlock Text="{Binding Editor.Cutter.ActionLabel}" FontSize="11"/>
+                                        </Button>
+                                    </StackPanel>
+                                </StackPanel>
+                            </views:FoldingGroup>
+                        </StackPanel>
+
+                        <!-- ── Retouch: what is rubbed out of the picture, and what fills where it was ── -->
+                        <StackPanel IsVisible="{Binding Editor.IsRetouchTool}">
+                            <views:FoldingGroup Icon="fluent:eraser" Title="{loc:Str Images.Erase.Mark}" IsExpanded="{Binding Folds[RetouchMark], Mode=TwoWay}"
+                                                AutomationProperties.AutomationId="Image_GroupRetouchMark">
+                                <!-- What is erased: what the brush marks, and what the Select tool has selected. -->
+                                <StackPanel>
+                                    <TextBlock Classes="caption" Text="{loc:Str Images.Erase.MarkHint}"/>
+                                    <views:AdjustmentSlider Classes="row" Label="{loc:Str Images.Erase.BrushSize}" ValueFormat="0' px'" Margin="0,8,0,0"
+                                                            Minimum="4" Maximum="400" SmallChange="1" LargeChange="10" DefaultValue="40"
+                                                            Value="{Binding Editor.EraseMarks.BrushSize, Mode=TwoWay}" AutomationProperties.AutomationId="Image_EraseBrushSize"/>
+                                </StackPanel>
+                            </views:FoldingGroup>
+                        </StackPanel>
+
+                        <!-- ── The selection Select makes, which every other tool acts on: shapes drawn, how they meet it, and refinements ── -->
+                        <Panel IsVisible="{Binding Editor.TakesSelection}">
+                            <views:RegionMarkingPanel DataContext="{Binding Editor}"/>
+                        </Panel>
+
+                        <!-- ── Select: what is done with what is selected — kept apart from the picture, kept in it, moved, made a layer, erased ── -->
+                        <StackPanel IsVisible="{Binding Editor.IsSelectTool}">
+                            <views:FoldingGroup Icon="fluent:copy_select" Title="{loc:Str Images.Select.With}" IsExpanded="{Binding Folds[SelectWith], Mode=TwoWay}"
+                                                AutomationProperties.AutomationId="Image_GroupSelectWith">
+                                <StackPanel>
+                                    <WrapPanel>
+                                        <Button Classes="tool" Margin="0,0,4,4" Command="{Binding Editor.MoveSelectionCommand}"
+                                                ToolTip.Tip="{loc:Str Images.Select.MoveTip}" AutomationProperties.AutomationId="Image_SelectMove">
+                                            <icons:IconLabel Icon="fluent:arrow_move" Text="{loc:Str Images.Select.Move}" FontSize="11"/>
+                                        </Button>
+                                        <Button Classes="tool" Margin="0,0,4,4" Command="{Binding Editor.LayerFromSelectionCommand}"
+                                                ToolTip.Tip="{loc:Str Images.Select.NewLayerTip}" AutomationProperties.AutomationId="Image_SelectNewLayer">
+                                            <icons:IconLabel Icon="fluent:layer_diagonal_add" Text="{loc:Str Images.Select.NewLayer}" FontSize="11"/>
+                                        </Button>
+                                        <Button Classes="tool" Margin="0,0,4,4" Command="{Binding Editor.EraseSelectionCommand}"
+                                                ToolTip.Tip="{loc:Str Images.Select.EraseTip}" AutomationProperties.AutomationId="Image_SelectErase">
+                                            <icons:IconLabel Icon="fluent:eraser" Text="{loc:Str Images.Select.Erase}" FontSize="11"/>
+                                        </Button>
+                                        <Button Classes="tool" Margin="0,0,4,4" Command="{Binding Edits.AskFillCommand}"
+                                                IsVisible="{Binding Edits.OffersFill}"
+                                                ToolTip.Tip="{loc:Str Images.Edits.FillTip}" ToolTip.ShowOnDisabled="True" AutomationProperties.AutomationId="Image_SelectGenerateFill">
+                                            <icons:IconLabel Icon="fluent:paint_brush_sparkle" Text="{loc:Str Images.Edits.Fill}" FontSize="11"/>
+                                        </Button>
+                                        <Button Classes="tool" Margin="0,0,4,4" Command="{Binding Editor.CopyCutOutCommand}"
+                                                IsVisible="{Binding !IsLayered}"
+                                                ToolTip.Tip="{loc:Str Images.CutOut.CopyTip}" AutomationProperties.AutomationId="Image_CutOutCopy">
+                                            <icons:IconLabel Icon="fluent:copy" Text="{loc:Str Images.CutOut.Copy}" FontSize="11"/>
+                                        </Button>
+                                        <!-- A layered picture's selection, on its active layer or every layer that shows. -->
+                                        <WrapPanel IsVisible="{Binding IsLayered}">
+                                            <Button Classes="tool" Margin="0,0,4,4" Command="{Binding Layers.CopyCommand}" ToolTip.Tip="{loc:Str Images.Layers.CopyTip}"
+                                                    AutomationProperties.AutomationId="Image_SelectCopy"><icons:IconLabel Icon="fluent:copy" Text="{loc:Str Images.Layers.Copy}" FontSize="11"/></Button>
+                                            <Button Classes="tool" Margin="0,0,4,4" Command="{Binding Layers.CopyMergedCommand}" ToolTip.Tip="{loc:Str Images.Layers.CopyMergedTip}"
+                                                    AutomationProperties.AutomationId="Image_SelectCopyMerged"><icons:IconLabel Icon="fluent:copy_select" Text="{loc:Str Images.Layers.CopyMerged}" FontSize="11"/></Button>
+                                            <Button Classes="tool" Margin="0,0,4,4" Command="{Binding Layers.CutCommand}" ToolTip.Tip="{loc:Str Images.Layers.CutTip}"
+                                                    AutomationProperties.AutomationId="Image_SelectCut"><icons:IconLabel Icon="fluent:cut" Text="{loc:Str Images.Layers.Cut}" FontSize="11"/></Button>
+                                            <Button Classes="tool" Margin="0,0,4,4" Command="{Binding Layers.PasteCommand}" ToolTip.Tip="{loc:Str Images.Layers.PasteTip}"
+                                                    AutomationProperties.AutomationId="Image_SelectPaste"><icons:IconLabel Icon="fluent:clipboard_paste" Text="{loc:Str Images.Layers.Paste}" FontSize="11"/></Button>
+                                            <Button Classes="tool" Margin="0,0,4,4" Command="{Binding Layers.FillCommand}" ToolTip.Tip="{loc:Str Images.Layers.FillTip}"
+                                                    AutomationProperties.AutomationId="Image_SelectFill"><icons:IconLabel Icon="fluent:paint_bucket" Text="{loc:Str Images.Layers.Fill}" FontSize="11"/></Button>
+                                            <Button Classes="tool" Margin="0,0,4,4" Command="{Binding Layers.DeleteSelectedCommand}" ToolTip.Tip="{loc:Str Images.Layers.ClearTip}"
+                                                    AutomationProperties.AutomationId="Image_SelectClear"><icons:IconLabel Icon="fluent:eraser" Text="{loc:Str Images.Layers.Clear}" FontSize="11"/></Button>
+                                        </WrapPanel>
+                                        <Button Classes="tool" Margin="0,0,4,4" Command="{Binding Editor.SaveCutOutCommand}"
+                                                ToolTip.Tip="{loc:Str Images.CutOut.SaveTip}" AutomationProperties.AutomationId="Image_CutOutSave">
+                                            <icons:IconLabel Icon="fluent:save" Text="{loc:Str Images.CutOut.Save}" FontSize="11"/>
+                                        </Button>
+                                        <Button Classes="tool" Margin="0,0,4,4" Command="{Binding Editor.RemoveBackgroundCommand}"
+                                                ToolTip.Tip="{loc:Str Images.CutOut.RemoveBackgroundTip}" AutomationProperties.AutomationId="Image_CutOutRemoveBackground">
+                                            <icons:IconLabel Icon="fluent:image_off" Text="{loc:Str Images.CutOut.RemoveBackground}" FontSize="11"/>
+                                        </Button>
+                                        <Button Classes="tool" Margin="0,0,4,4" Command="{Binding Editor.KeepBackgroundCommand}"
+                                                IsVisible="{Binding Editor.RemovesBackground}"
+                                                ToolTip.Tip="{loc:Str Images.CutOut.KeepBackgroundTip}" AutomationProperties.AutomationId="Image_CutOutKeepBackground">
+                                            <icons:IconLabel Icon="fluent:image" Text="{loc:Str Images.CutOut.KeepBackground}" FontSize="11"/>
+                                        </Button>
+                                        <Button Classes="tool" Margin="0,0,4,4" Command="{Binding Editor.RegionMarks.DeselectCommand}"
+                                                AutomationProperties.AutomationId="Image_CutOutClear">
+                                            <icons:IconLabel Icon="fluent:dismiss" Text="{loc:Str Images.CutOut.Clear}" FontSize="11"/>
+                                        </Button>
+                                    </WrapPanel>
+                                    <!-- Generate fill, set up: what the selection shows, generated as a new layer masked by it — a photo made a layered picture first. -->
+                                    <StackPanel IsVisible="{Binding Edits.IsAskingFill}">
+                                        <TextBlock Classes="sliderLabel" Text="{loc:Str Images.Edits.FillPrompt}"/>
+                                        <Grid ColumnDefinitions="*,Auto,Auto">
+                                            <TextBox Classes="field" Text="{Binding Edits.FillPrompt}"
+                                                     AutomationProperties.AutomationId="Image_SelectFillPrompt" AutomationProperties.Name="{loc:Str Images.Edits.FillPrompt}">
+                                                <TextBox.KeyBindings>
+                                                    <KeyBinding Gesture="Enter" Command="{Binding Edits.GenerateFillCommand}"/>
+                                                    <KeyBinding Gesture="Escape" Command="{Binding Edits.CancelFillCommand}"/>
+                                                </TextBox.KeyBindings>
+                                            </TextBox>
+                                            <Button Grid.Column="1" Margin="6,0,0,0" Classes="tool primary" Command="{Binding Edits.GenerateFillCommand}"
+                                                    ToolTip.Tip="{loc:Str Images.Edits.FillTip}" AutomationProperties.AutomationId="Image_SelectFillGo">
+                                                <icons:IconLabel Icon="fluent:sparkle" Text="{loc:Str Images.Edits.Generate}" FontSize="11"/>
+                                            </Button>
+                                            <Button Grid.Column="2" Margin="4,0,0,0" Classes="tool" Command="{Binding Edits.CancelFillCommand}"
+                                                    ToolTip.Tip="{loc:Str Images.Edits.Cancel}" AutomationProperties.Name="{loc:Str Images.Edits.Cancel}" AutomationProperties.AutomationId="Image_SelectFillCancel">
+                                                <icons:IconGlyph Icon="fluent:dismiss" FontSize="14"/>
+                                            </Button>
+                                        </Grid>
+                                    </StackPanel>
+                                </StackPanel>
+                            </views:FoldingGroup>
+                        </StackPanel>
+
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>
