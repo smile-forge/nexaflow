@@ -5,15 +5,17 @@ using System.Linq;
 using FlaUI.Core.AutomationElements;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 using Nexaflow.Tests.Fixtures;
+using FlaUI.Core.WindowsAPI;
 
 namespace Nexaflow.Tests.Features.CodeIntel.UI;
 
 /// <summary>
 /// The one UI journey for the "ShowCodeAction" page — the integration test registered at the feature's UI node.
 /// It opens a structured C# sample via the explicit <b>"ShowCodeAction"</b> ActionStrip button and drives every
-/// interactive surface in a single pass: the editor toolbar (encoding / EOL selectors, line-number toggle,
-/// Save), the floating command panel, the status bar's line-operations button, and the code-map collapse /
-/// reopen pair. Each check is soft, so one gap doesn't hide the rest.
+/// interactive surface in a single pass: the editor toolbar (encoding / EOL selectors, line-number and whitespace
+/// toggles, Save), the floating command panel and the menu its group drops, the status bar's line-operations menu
+/// and zoom, and the code-map collapse / reopen pair. Each check is soft, so one gap doesn't hide the rest. The page
+/// ships with the Avalonia app, so it runs with NEXAFLOW_TEST_JOURNEY_APP=Shell.
 ///
 /// Individual controls are asserted by view-model unit tests at their own leaf nodes; this proves the
 /// wiring holds end-to-end. Nothing here mutates the sample: the toggles are view-only and Save is
@@ -74,16 +76,47 @@ public class CodeJourneyTests : UiJourneyTestBase
 
         // ── Status bar ────────────────────────────────────────────────────────
         CheckPresent("File size", "Editor_FileSize");
-        CheckPresent("Line operations button", "Editor_LineCommands");
+        // The line counter drops the Lines commands: EOL conversion is offered for code, the line reordering is not.
+        CheckInvoke("Line operations (drops the Lines menu)", "Editor_LineCommands");
+        Check("Lines menu offers EOL conversion", () => OpenMenuEntry("Convert to LF") is not null);
+        Check("Lines menu hides line sorting for code", () => OpenMenuEntry("Sort lines (A→Z)", seconds: 1) is null);
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
+        Check("Lines menu closes on Esc", () => WaitForFs(() => OpenMenuEntry("Convert to LF", seconds: 1) is null, 3));
+
+        // Zoom: the label drops its presets. Pick one and require it to land, then put it back for what follows.
+        CheckInvoke("Zoom label (opens the preset popup)", "Code_ZoomLabel");
+        Check("Zoom popup opens", () => WaitForId("Code_Zoom100", 3) is not null);
+        CheckPresent("Zoom 80%",  "Code_Zoom80");
+        CheckPresent("Zoom 90%",  "Code_Zoom90");
+        CheckPresent("Zoom 110%", "Code_Zoom110");
+        CheckPresent("Zoom 130%", "Code_Zoom130");
+        Check("Zoom starts at 100%", () => ZoomLabelReads("Code", "100%"));
+        CheckDoes("Zoom 120% applies", "Code_Zoom120", () => ZoomLabelReads("Code", "120%"));
+        CheckInvoke("Zoom label (reopen)", "Code_ZoomLabel");
+        CheckDoes("Zoom 100% restores the default", "Code_Zoom100", () => ZoomLabelReads("Code", "100%"));
 
         // ── Floating command panel ────────────────────────────────────────────
-        // Encode/Decode are selection-scoped and hidden without a selection; Checksum is always offered.
-        CheckPresent("Checksum command group", "Editor_Cmd_Checksum");
+        // Encode/Decode are selection-scoped and hidden without a selection; Checksum is always offered, and drops its commands.
+        CheckInvoke("Checksum command group (drops its menu)", "Editor_Cmd_Checksum");
+        Check("Checksum menu offers the document's MD5", () => OpenMenuEntry("MD5 of document") is not null);
+        Check("Checksum menu leaves out the selection's without one", () => OpenMenuEntry("MD5 of selection", seconds: 1) is null);
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
+        Check("Checksum menu closes on Esc", () => WaitForFs(() => OpenMenuEntry("MD5 of document", seconds: 1) is null, 3));
 
         // ── Code map ──────────────────────────────────────────────────────────
         CheckDoes("Code map: collapse", "Code_MapToggle", () => WaitForId("Code_MapReopen", 3) is not null);
         CheckDoes("Code map: reopen", "Code_MapReopen", () => WaitForId("Code_MapToggle", 3) is not null);
     }
+
+    /// <summary>
+    /// An entry of a menu the app has open, by what it says — waited for up to <paramref name="seconds"/>. A command menu drops from its
+    /// button in a popup of its own, so every window the app owns is searched, never the desktop.
+    /// </summary>
+    private AutomationElement? OpenMenuEntry(string name, int seconds = 3) => WaitFor(() =>
+        Automation.GetDesktop()
+                  .FindAllChildren(cf => cf.ByProcessId(App.ProcessId))
+                  .SelectMany(w => w.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.MenuItem)))
+                  .FirstOrDefault(m => m.Name == name), seconds);
 
     /// <summary>
     /// Per-language render check for the code map's class diagram: the file browser's default-open route opens a real sample and

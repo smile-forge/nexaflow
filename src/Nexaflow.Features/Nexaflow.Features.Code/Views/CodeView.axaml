@@ -1,0 +1,225 @@
+<!--
+    The As Code page: the file written in on the left — its toolbar, the shared text surface with the floating command panel and the banners
+    over it and the minimap's ticks beside it, and the status bar — and the code map on the right, a splitter between them, that collapses to a
+    tab on the edge. The surface draws the view-model's document through the view-model's editor, so the caret, what is picked out and what a
+    search found are the page's; the command groups and the footer's line operations drop their commands as menus from their buttons.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Code.ViewModels"
+             xmlns:commands="using:Nexaflow.Features.Code.Commands"
+             xmlns:surface="using:Nexaflow.Visuals.Avalonia.Text.Surface"
+             xmlns:editor="using:Nexaflow.Visuals.Avalonia.Text.Editor"
+             xmlns:controls="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Code.Views.CodeView"
+             x:DataType="vm:CodeViewModel"
+             AutomationProperties.AutomationId="CodeView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.Code/Views/CodeToolbar.axaml"/>
+    </UserControl.Styles>
+
+    <UserControl.Resources>
+        <!-- One entry of a command menu: what it says, and the command that runs it. -->
+        <ControlTheme x:Key="CommandEntry" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}"
+                      x:DataType="commands:EditorCommandVm">
+            <Setter Property="Header" Value="{Binding Title}"/>
+            <Setter Property="Command" Value="{Binding Run}"/>
+        </ControlTheme>
+    </UserControl.Resources>
+
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Ctrl+S"        Command="{Binding SaveCommand}"/>
+        <KeyBinding Gesture="F5"            Command="{Binding RefreshCommand}"/>
+        <KeyBinding Gesture="Ctrl+D0"       Command="{Binding Zoom.ResetZoomCommand}"/>
+        <KeyBinding Gesture="Ctrl+NumPad0"  Command="{Binding Zoom.ResetZoomCommand}"/>
+        <KeyBinding Gesture="Ctrl+OemPlus"  Command="{Binding Zoom.ZoomInCommand}"/>
+        <KeyBinding Gesture="Ctrl+Add"      Command="{Binding Zoom.ZoomInCommand}"/>
+        <KeyBinding Gesture="Ctrl+OemMinus" Command="{Binding Zoom.ZoomOutCommand}"/>
+        <KeyBinding Gesture="Ctrl+Subtract" Command="{Binding Zoom.ZoomOutCommand}"/>
+    </UserControl.KeyBindings>
+
+    <!-- The map's column is sized by the view: its width while the map is open, the reopen tab's while it is collapsed, nothing without one. -->
+    <Grid x:Name="Columns" ColumnDefinitions="*,Auto,380">
+
+        <Grid Grid.Column="0" RowDefinitions="42,*,28">
+
+            <!-- ══ Toolbar ══ -->
+            <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+                <Grid Margin="10,0" ColumnDefinitions="Auto,*,Auto">
+
+                    <!-- Left: what the file is read and saved in, and the line endings a save writes. -->
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
+                        <ComboBox Classes="tool" Width="130"
+                                  ItemsSource="{Binding AvailableEncodings}"
+                                  SelectedItem="{Binding SelectedEncoding}"
+                                  ToolTip.Tip="{loc:Str Code.Editor.EncodingTip}"
+                                  AutomationProperties.AutomationId="Editor_Encoding"/>
+                        <ComboBox Classes="tool" Width="110"
+                                  ItemsSource="{Binding AvailableEols}"
+                                  SelectedItem="{Binding SelectedEol}"
+                                  ToolTip.Tip="{loc:Str Code.Editor.EolTip}"
+                                  AutomationProperties.AutomationId="Editor_Eol"/>
+                    </StackPanel>
+
+                    <!-- Middle: what a "?" search found, and how to step through or dismiss it — where the Text and Markdown pages show theirs. -->
+                    <controls:SearchStatusChip Grid.Column="1" PagePrefix="Editor" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+
+                    <!-- Right: what the text shows, and Save. -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <ToggleButton Classes="tool" IsChecked="{Binding ShowLineNumbers}"
+                                      ToolTip.Tip="{loc:Str Code.Editor.LineNumbersTip}"
+                                      AutomationProperties.AutomationId="Editor_LineNumbers">
+                            <TextBlock Text="≡#" FontSize="12"/>
+                        </ToggleButton>
+                        <ToggleButton Classes="tool" IsChecked="{Binding ShowWhitespace}"
+                                      ToolTip.Tip="{loc:Str Code.Editor.WhitespaceTip}"
+                                      AutomationProperties.AutomationId="Editor_Whitespace">
+                            <TextBlock Text="·¶" FontSize="12"/>
+                        </ToggleButton>
+
+                        <Border Classes="rule"/>
+
+                        <Button Classes="tool" Command="{Binding SaveCommand}"
+                                ToolTip.Tip="{loc:Str Code.Editor.SaveTip}"
+                                AutomationProperties.AutomationId="Editor_Save">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Classes="glyph" Text="💾"/>
+                                <TextBlock Text="{loc:Str Code.Editor.Save}"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- ══ The file, and the minimap's ticks beside it ══ -->
+            <Grid Grid.Row="1" ColumnDefinitions="*,14">
+
+                <!-- The file as it is written in, coloured and folded by its grammar, at the shell's text size zoomed for this tab. Cut, copy and
+                     paste are on the surface's own ribbon and keys. -->
+                <surface:NexaTextSurface x:Name="Surface" Grid.Column="0" Margin="3,3,0,0"
+                                         Document="{Binding Document}"
+                                         Editor="{Binding Editor}"
+                                         WrittenIn="{Binding WrittenIn}"
+                                         IsReadOnly="{Binding IsReadOnlyMode}"
+                                         ShowsWhitespace="{Binding ShowWhitespace}"
+                                         HighlightsCaretLine="True"
+                                         BaseFontSize="{Binding Zoom.FontSize}"
+                                         VerticalScrollBarVisibility="Auto"
+                                         HorizontalScrollBarVisibility="Auto"
+                                         Background="{DynamicResource BgBrush}">
+                    <surface:NexaTextSurface.LeadingMargins>
+                        <surface:FoldMargin/>
+                        <surface:LineNumberMargin IsVisible="{Binding ShowLineNumbers}"/>
+                    </surface:NexaTextSurface.LeadingMargins>
+                </surface:NexaTextSurface>
+
+                <editor:MiniMapStrip Grid.Column="1" Marks="{Binding MiniMapMarks}" Background="{DynamicResource DeepBgBrush}"/>
+
+                <!-- Too large to edit, or could not be opened: why, and where to work with it instead. -->
+                <Border Grid.Column="0" Classes="banner shown" Padding="10,6" BorderBrush="{DynamicResource WarningBrush}"
+                        IsVisible="{Binding IsReadOnlyMode}">
+                    <TextBlock Text="{Binding ReadOnlyReason}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextBrush}"
+                               AutomationProperties.AutomationId="Editor_ReadOnlyBanner"/>
+                </Border>
+
+                <!-- The file changed on disk and was read again. -->
+                <Border Grid.Column="0" Classes="banner" Classes.shown="{Binding BannerVisible}" Padding="10,5"
+                        BorderBrush="{DynamicResource AccentBrush}">
+                    <TextBlock Text="{Binding BannerMessage}" FontSize="12" Foreground="{DynamicResource AccentBrush}"
+                               AutomationProperties.AutomationId="Editor_ChangeBanner"/>
+                </Border>
+
+                <!-- The floating command panel: a button per group, each dropping its commands. Only the groups that would do something are
+                     offered — the selection's come with a selection. -->
+                <Border Grid.Column="0" Classes="floating" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,8,16,0"
+                        IsVisible="{Binding HasCommandGroups}">
+                    <ItemsControl ItemsSource="{Binding CommandGroups}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="commands:EditorCommandGroupVm">
+                                <Button Classes="tool" Margin="0,2" MinWidth="104" HorizontalAlignment="Stretch"
+                                        AutomationProperties.AutomationId="{Binding Name, StringFormat='Editor_Cmd_{0}'}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Title}"/>
+                                        <TextBlock Classes="drops" Text="⌄"/>
+                                    </StackPanel>
+                                    <Button.Flyout>
+                                        <MenuFlyout Placement="BottomEdgeAlignedRight" ItemsSource="{Binding Commands}"
+                                                    ItemContainerTheme="{StaticResource CommandEntry}"/>
+                                    </Button.Flyout>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+            </Grid>
+
+            <!-- ══ Status bar ══ -->
+            <Border Grid.Row="2" Background="{DynamicResource DeepBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+                <DockPanel Margin="14,0,8,0" LastChildFill="False">
+                    <TextBlock DockPanel.Dock="Left" Classes="status" Text="{Binding FileSizeText}"
+                               AutomationProperties.AutomationId="Editor_FileSize"/>
+                    <TextBlock DockPanel.Dock="Left" Classes="status" Text="{loc:Str Code.Editor.Unsaved}"
+                               Foreground="{DynamicResource WarningBrush}" IsVisible="{Binding IsDirty}"
+                               AutomationProperties.AutomationId="Editor_UnsavedIndicator"/>
+                    <TextBlock DockPanel.Dock="Left" Classes="status" Text="{loc:Str Code.Editor.ReadOnly}"
+                               IsVisible="{Binding IsReadOnlyMode}"
+                               AutomationProperties.AutomationId="Editor_ReadOnlyIndicator"/>
+
+                    <!-- Right: the line count and line endings, dropping the Lines commands; and the zoom, beside it. -->
+                    <Button DockPanel.Dock="Right" Classes="tool bare" Margin="0"
+                            ToolTip.Tip="{loc:Str Code.Editor.LineCommandsTip}"
+                            AutomationProperties.AutomationId="Editor_LineCommands">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding LinesText}"/>
+                            <TextBlock Text="  ·  " Foreground="{DynamicResource BorderBrush}"/>
+                            <TextBlock Text="{Binding LineEndingLabel}"/>
+                            <TextBlock Classes="drops" Text="⌄"/>
+                        </StackPanel>
+                        <Button.Flyout>
+                            <MenuFlyout Placement="TopEdgeAlignedRight" ItemsSource="{Binding LineCommands}"
+                                        ItemContainerTheme="{StaticResource CommandEntry}"/>
+                        </Button.Flyout>
+                    </Button>
+                    <controls:ZoomChip DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,10,0" PagePrefix="Code" Zoom="{Binding Zoom}"/>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- ══ Splitter between the file and its map ══ -->
+        <GridSplitter Grid.Column="1" Width="5" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                      Background="{DynamicResource BorderBrush}" IsVisible="{Binding PanelVisible}"/>
+
+        <!-- ══ The code map ══ -->
+        <Border Grid.Column="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0"
+                IsVisible="{Binding PanelVisible}">
+            <Grid RowDefinitions="32,*">
+                <Grid Grid.Row="0" Margin="10,0,6,0">
+                    <TextBlock Text="{loc:Str Code.Map.Title}" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                    <Button Classes="tool bare" HorizontalAlignment="Right" Command="{Binding TogglePanelCommand}"
+                            ToolTip.Tip="{loc:Str Code.Map.HideTip}"
+                            AutomationProperties.AutomationId="Code_MapToggle">
+                        <TextBlock Text="⟩" FontSize="12"/>
+                    </Button>
+                </Grid>
+
+                <!-- The map's links lead into the file and to the files it uses: the view hands each to the page to follow. -->
+                <surface:NexaTextSurface x:Name="Map" Grid.Row="1" Margin="10,0,10,10"
+                                         VerticalScrollBarVisibility="Auto"
+                                         Document="{Binding IntelligenceMarkdown, Converter={x:Static surface:AsEditedDocument.Instance}}"
+                                         Pictures="{Binding Pictures}"
+                                         AutomationProperties.AutomationId="Code_Map"/>
+            </Grid>
+        </Border>
+
+        <!-- The collapsed map's tab on the edge, shown only when there is a map to bring back. -->
+        <Button Grid.Column="2" Classes="tool" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,0,0"
+                Command="{Binding TogglePanelCommand}" IsVisible="{Binding MapReopenVisible}"
+                ToolTip.Tip="{loc:Str Code.Map.ShowTip}"
+                AutomationProperties.AutomationId="Code_MapReopen">
+            <TextBlock Text="⟨" FontSize="12"/>
+        </Button>
+    </Grid>
+</UserControl>

@@ -476,4 +476,29 @@ public class CodeFileTests
         }
         finally { DeleteWhenFree(path); }
     }
+
+    [TestMethod]
+    [CoversNode("code-encoding")]
+    public async Task AChosenEncoding_IsKept_WhenTheFileIsReadAgain()
+    {
+        var path = Temp();
+        File.WriteAllText(path, "café\n", new UTF8Encoding(false));
+        try
+        {
+            using var vm = new CodeViewModel(path, Shell(), VirtualFileSystem.Instance, Big);
+            await vm.LoadAsync();
+            Assert.AreEqual("UTF-8", vm.SelectedEncoding.Name, "what the file's bytes say, until something is chosen");
+
+            // Choosing re-reads the file in the choice, on its own: waited for here as the page would see it.
+            vm.SelectedEncoding = vm.AvailableEncodings.Single(e => e.Name == "Latin-1");
+            for (var i = 0; i < 200 && vm.Document.ToString() != "cafÃ©\n"; i++) await Task.Delay(10);
+            Assert.AreEqual("cafÃ©\n", vm.Document.ToString(), "the file is read in the encoding chosen");
+
+            await vm.RefreshCommand.ExecuteAsync(null);
+
+            Assert.AreEqual("Latin-1", vm.SelectedEncoding.Name, "a reload keeps the encoding chosen rather than detecting it again");
+            Assert.AreEqual("cafÃ©\n", vm.Document.ToString());
+        }
+        finally { DeleteWhenFree(path); }
+    }
 }

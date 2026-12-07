@@ -4,6 +4,7 @@ using Nexaflow.Features.Common;
 using NSubstitute;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.IO.Common;
+using System.IO;
 
 namespace Nexaflow.Tests.Features.CodeIntel;
 
@@ -184,5 +185,42 @@ public class CodeViewModelTests
         shell.Received().OpenTab("Code",
             Arg.Is<Dictionary<string, string>>(d => d["path"] == @"C:\proj\other.cs" && !d.ContainsKey("ast")),
             Arg.Any<Page?>());
+    }
+
+    // ── Drawing the map as the file is written ───────────────────────────────
+
+    [TestMethod]
+    [CoversNode("code-structure")]
+    public void Writing_DrawsTheMapAgain_OncePausing()
+    {
+        Action? elapsed = null;
+        var pause = Substitute.For<IUiTimer>();
+        var shell = Substitute.For<IShellServices>();
+        shell.CreateUiDelay(Arg.Any<TimeSpan>(), Arg.Do<Action>(a => elapsed = a), Arg.Any<UiTimerPriority>()).Returns(pause);
+        var vm = Make(@"C:\proj\calc.cs", shell);
+
+        vm.Document.Load(CSharp);
+
+        pause.Received().Restart();
+        Assert.IsFalse(vm.HasIntelligence, "a change waits for writing to pause before the map is drawn again");
+
+        elapsed!();
+        Assert.IsTrue(vm.HasIntelligence, "and the pause draws it");
+    }
+
+    [TestMethod]
+    [CoversNode("code-structure")]
+    public async Task OpeningAFile_DrawsItsMap_WithoutWaitingForAPause()
+    {
+        var path = Path.Combine(TestTemp.Root, $"calc_{Guid.NewGuid():N}.cs");
+        File.WriteAllText(path, CSharp);
+        try
+        {
+            using var vm = Make(path);
+            await vm.LoadAsync();
+            Assert.IsTrue(vm.HasIntelligence);
+            StringAssert.Contains(vm.IntelligenceMarkdown, "class Calculator");
+        }
+        finally { File.Delete(path); }
     }
 }

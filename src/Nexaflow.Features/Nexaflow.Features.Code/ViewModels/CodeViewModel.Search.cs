@@ -1,11 +1,8 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
+
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+
 using Nexaflow.Features.Common.Search;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Search;
@@ -27,16 +24,17 @@ public sealed partial class CodeViewModel : ISearchable
     [ObservableProperty] private int    _searchMatchCount;
     [ObservableProperty] private string _currentSearchTerm = string.Empty;
 
-    /// <summary>The file as the search reads it: the whole of it, a line at a time.</summary>
-    private readonly ShownFile _searched;
-
     /// <summary>The search shown, and what it found.</summary>
     private readonly FileFind _find;
 
     private IReadOnlyList<double> _miniMapMarks = [];
 
-    /// <summary>Normalised (0–1) vertical positions of the matches, for the minimap tick strip. Watched via
-    /// <c>PropertyChanged</c>.</summary>
+    /// <summary>Names the file as code, so the agent's search tool reads "searches the open code file
+    /// 'Foo.cs'" </summary>
+    public string SearchTargetDescription =>
+        string.IsNullOrEmpty(FileName) ? "the open code file" : $"the open code file '{FileName}'";
+
+    /// <summary>Normalised (0–1) vertical positions of the matches, for the minimap tick strip.</summary>
     public IReadOnlyList<double> MiniMapMarks
     {
         get => _miniMapMarks;

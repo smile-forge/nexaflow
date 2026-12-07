@@ -182,7 +182,7 @@ Console_EnvEditSave
 Console_EnvFilter
 Console_SidePanelTabs
 
-# src/Nexaflow.Features/Nexaflow.Features.Code/Views/CodeView.xaml
+# src/Nexaflow.Features/Nexaflow.Features.Code/Views/CodeView.axaml
 Editor_ChangeBanner
 Editor_ReadOnlyBanner
 Editor_ReadOnlyIndicator
