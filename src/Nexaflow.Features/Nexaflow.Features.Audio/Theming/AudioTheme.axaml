@@ -1,11 +1,10 @@
-<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+<!--
+    The audio player's own colour tokens, shipped as an IThemeContribution so they merge BELOW the active theme: every theme gets
+    these defaults, and any theme may retune a key by name (a warmer spectrum on a given theme, say) without the shell or the
+    feature referencing each other. The code-drawn spectrum and waveform read them as brush properties bound in AudioView.axaml.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-
-    <!-- ════ Audio player colour tokens ════
-         Shipped as an IThemeContribution so they merge BELOW the active theme (layer 3): every theme
-         gets these defaults for free, and any theme may retune a key by name (e.g. a warmer spectrum on
-         a given theme) without Core or the feature referencing each other. The code-drawn spectrum and
-         waveform controls read these as Brush dependency properties bound in AudioView.xaml. -->
 
     <!-- Spectrum bar gradient (bottom → top). -->
     <SolidColorBrush x:Key="Audio.Spectrum.Low"  Color="#3B82F6"/>

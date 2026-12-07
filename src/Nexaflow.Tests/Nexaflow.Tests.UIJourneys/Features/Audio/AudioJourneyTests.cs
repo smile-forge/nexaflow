@@ -1,14 +1,19 @@
 using System.IO;
 using System.Linq;
+using FlaUI.Core.AutomationElements;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Features.Audio.UI;
 
 /// <summary>
-/// One-pass UI journey for the Audio player: opens a sample track via the explicit <b>"ShowAudioAction"</b>
-/// ActionStrip button (not a default-mapping double-click), then exercises the drawer toggles, tag-editor
-/// buttons, and always-present transport controls — soft-asserting each so a single gap doesn't hide the rest.
+/// One-pass UI journey for the Audio player: a draft recording's strip; a track opened via the explicit <b>"ShowAudioAction"</b>
+/// ActionStrip button (not a default-mapping double-click), its drawers, tag editor, waveform and transport; the sample folder
+/// queued by <b>"Play Folder"</b>, with its playlist and the queue's own controls; and background play, whose remote the chrome
+/// holds while the player's tab is left — soft-asserting each so a single gap doesn't hide the rest.
+///
+/// The sandbox may have no audio output device, so nothing here depends on sound actually playing: what is checked is what the
+/// player shows and offers either way.
 ///
 /// Interactive desktop only — run with --filter "TestCategory=UI".
 /// </summary>
@@ -30,14 +35,16 @@ public class AudioJourneyTests : UiJourneyTestBase
         ["draft"] = Path.GetDirectoryName(Sample)!,
     };
 
-    /// <summary>A recording not yet saved, then the player on a saved track.</summary>
+    /// <summary>A recording not yet saved, the player on a saved track, a folder's queue, and playing in the background.</summary>
     [TestMethod]
     [CoversNode("audio-ui")]
     [CoversNode("made-file-drafts")]
     public void Audio_Journey()
     {
         RunStep("a draft recording says it is not saved, and offers its Save as", DraftStrip);
-        RunStep("the player's drawers, tag editor and transport", PlayerControls);
+        RunStep("the player's drawers, tag editor, waveform and transport", PlayerControls);
+        RunStep("a folder played as a queue, with its playlist", FolderQueue);
+        RunStep("leaving the tab with Background on hands a remote to the chrome", BackgroundPlay);
         AssertJourney();
     }
 
@@ -62,14 +69,13 @@ public class AudioJourneyTests : UiJourneyTestBase
 
     private void PlayerControls()
     {
-        var file = Path.GetFileName(TestSampleData.Files("audio").First());
+        var file = Path.GetFileName(Sample);
         var view = OpenFileVia(TestSampleData.Path("audio"), file, "ShowAudioAction", "AudioView");
         Assert.IsNotNull(view, "AudioView did not open via the 'As Audio' action.");
 
         // Side drawer toggles (Lyrics then back to Tags so the tag-editor buttons are visible).
         CheckInvoke("Lyrics toggle", "Audio_LyricsToggle");
-        Check("Lyrics panel shows", () =>
-            WaitForId("LyricsList", 4) is not null || WaitForName("No lyrics found.", 4) is not null);
+        Check("Lyrics panel shows", () => WaitForId("Audio_Lyrics", 4) is not null || WaitForId("Audio_LyricsEmpty", 4) is not null);
         CheckInvoke("Tags toggle", "Audio_TagsToggle");
 
         // Tag editor (Tags panel).
@@ -77,9 +83,65 @@ public class AudioJourneyTests : UiJourneyTestBase
         CheckInvoke("Tag: remove art", "Audio_TagRemoveArt");
         CheckPresent("Tag: save", "Audio_TagSave");
 
+        // The waveform is the seek bar: a press on it seeks — loading the track to do so — and leaves the player standing.
+        CheckPresent("Position readout", "Audio_Position");
+        Check("Pressing the waveform seeks without taking the player down", () =>
+        {
+            if (WaitForId("Audio_Waveform", 5) is not { } waveform) return false;
+            waveform.Click();
+            return WaitForId("AudioView", 3) is not null;
+        });
+
         // Transport — always present for a single track.
         CheckPresent("Volume slider", "Audio_Volume");
         CheckInvoke("Play / Pause", "Audio_PlayPause");
         CheckInvoke("Stop", "Audio_Stop");
+    }
+
+    /// <summary>
+    /// The samples' folder queued whole by Play Folder: the counter says where in it the player stands, the playlist lists it, and the
+    /// queue's skip buttons show. It starts playing, and a track this short may already have rolled on, so where it stands is read
+    /// rather than assumed.
+    /// </summary>
+    private void FolderQueue()
+    {
+        var folder = TestSampleData.Path("audio");
+        var view = OpenFileVia(Path.GetDirectoryName(folder)!, Path.GetFileName(folder), "AudioFolderAction", "Audio_QueuePosition");
+        Assert.IsNotNull(view, "Play Folder did not open the samples' folder as a queue.");
+
+        var count = TestSampleData.Files("audio").Count;
+        Check("The counter says where in the queue it stands", () =>
+            WaitForId("Audio_QueuePosition", 5)?.Name is { } text && text.EndsWith($" / {count}", StringComparison.Ordinal));
+        CheckDoes("Playlist toggle opens the queue", "Audio_PlaylistToggle", () => WaitForId("Audio_Playlist", 4) is not null);
+        Check("The playlist lists every track", () =>
+            WaitForId("Audio_Playlist", 4)?.FindAllChildren().Length == count);
+        CheckPresent("Previous track", "Audio_Previous");
+        CheckPresent("Next track", "Audio_Next");
+    }
+
+    /// <summary>
+    /// Background on, then away to the file browser: the player keeps going and the chrome holds its remote, whose play/pause drives
+    /// the same player. Back on the player's tab, the remote goes. Background is switched off again, as the journey found it.
+    /// </summary>
+    private void BackgroundPlay()
+    {
+        CheckInvoke("Background toggle", "Audio_BackgroundToggle");
+        Check("Leaving for the file browser", () => SelectTab("TabItem_FileSystem"));
+        CheckPresent("The chrome holds the player's remote", "Audio_Chrome_PlayPause", 6);
+        CheckInvoke("The remote's play / pause", "Audio_Chrome_PlayPause");
+        CheckPresent("The remote's next track", "Audio_Chrome_Next");
+
+        Check("Back on the player", () => SelectTab("TabItem_Audio"));
+        Check("Its remote leaves the chrome", () => WaitForFs(() => !Exists("Audio_Chrome_PlayPause"), 5));
+        CheckInvoke("Background off again", "Audio_BackgroundToggle");
+    }
+
+    /// <summary>Brings the last tab whose AutomationId is <paramref name="tabId"/> to the front — the newest, where a kind has several.</summary>
+    private bool SelectTab(string tabId)
+    {
+        if (MainWindow.FindAllDescendants(cf => cf.ByAutomationId(tabId)).LastOrDefault() is not { } tab) return false;
+        if (tab.Patterns.SelectionItem.PatternOrDefault is { } item) item.Select();
+        else tab.Click();
+        return true;
     }
 }

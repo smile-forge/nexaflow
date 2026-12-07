@@ -7,8 +7,7 @@
 # belong to its view.
 src/Nexaflow.Features/Nexaflow.Features.AIChat/ViewModels/AiChatViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.AIChat/ViewModels/ConversationViewModel.cs
-src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs
-src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/TagEditorViewModel.cs
+
 src/Nexaflow.Features/Nexaflow.Features.Dicom/ViewModels/DicomViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.Dicom/ViewModels/MeasurementViewModel.cs
 

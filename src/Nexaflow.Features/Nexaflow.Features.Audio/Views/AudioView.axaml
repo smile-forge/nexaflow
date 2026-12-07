@@ -1,0 +1,249 @@
+<!--
+    The audio player page: a draft's strip when the track is a recording not saved yet; a top bar of panel toggles; then the
+    playlist drawer, the player — cover and track details, the spectrum, the waveform that seeks and scrubs, the times and the
+    transport — and the drawer of tags or lyrics. The drawers slide (AudioStyles.axaml); the visualisers are code-drawn
+    (Controls/). Every colour is a theme token, reached dynamically, so a theme change repaints the page.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Audio.ViewModels"
+             xmlns:ctl="using:Nexaflow.Features.Audio.Controls"
+             xmlns:views="using:Nexaflow.Features.Audio.Views"
+             xmlns:drafts="using:Nexaflow.Visuals.Avalonia.Common.Drafts"
+             xmlns:behaviors="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Audio.Views.AudioView"
+             x:DataType="vm:AudioViewModel"
+             AutomationProperties.AutomationId="AudioView"
+             Focusable="True"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.Audio/Views/AudioStyles.axaml"/>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,Auto,*">
+
+        <!-- ── A recording made for the user and not saved yet: its Save as ── -->
+        <drafts:DraftBanner Grid.Row="0" DataContext="{Binding Draft}"/>
+
+        <!-- ── Top bar: panel toggles ────────────────────────────────────── -->
+        <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="10,6">
+            <Grid>
+                <ToggleButton Classes="tool" Content="{loc:Str Audio.Toolbar.Playlist}" HorizontalAlignment="Left"
+                              AutomationProperties.AutomationId="Audio_PlaylistToggle"
+                              IsVisible="{Binding HasPlaylist}"
+                              Command="{Binding TogglePlaylistCommand}"
+                              IsChecked="{Binding IsPlaylistOpen, Mode=OneWay}"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <ToggleButton Classes="tool" Content="{loc:Str Audio.Toolbar.Background}"
+                                  AutomationProperties.AutomationId="Audio_BackgroundToggle"
+                                  ToolTip.Tip="{loc:Str Audio.Toolbar.BackgroundTip}"
+                                  IsChecked="{Binding BackgroundPlay}"/>
+                    <ToggleButton Classes="tool" Content="{loc:Str Audio.Toolbar.Tags}"
+                                  AutomationProperties.AutomationId="Audio_TagsToggle"
+                                  Command="{Binding TogglePanelCommand}" CommandParameter="Tags"
+                                  IsChecked="{Binding IsTagsButtonActive, Mode=OneWay}"/>
+                    <ToggleButton Classes="tool" Content="{loc:Str Audio.Toolbar.Lyrics}"
+                                  AutomationProperties.AutomationId="Audio_LyricsToggle"
+                                  Command="{Binding TogglePanelCommand}" CommandParameter="Lyrics"
+                                  IsChecked="{Binding IsLyricsButtonActive, Mode=OneWay}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ── Content: playlist drawer (left) + player + tags/lyrics drawer (right) ─── -->
+        <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ClipToBounds="True">
+
+            <!-- Playlist drawer: its width slides, pushing the player aside. -->
+            <Border Grid.Column="0" Name="PlaylistDrawer" Classes="drawer playlist" BorderThickness="0,0,1,0">
+                <Grid Width="300" RowDefinitions="Auto,*">
+                    <TextBlock Grid.Row="0" Text="{loc:Str Audio.Playlist.Header}" FontWeight="SemiBold" Margin="14,14,14,10"/>
+                    <!-- Double-click or Enter plays a row; dragging one moves it in the queue. -->
+                    <ListBox Grid.Row="1" Name="PlaylistList" Classes="playlist" ItemsSource="{Binding Playlist}"
+                             AutomationProperties.AutomationId="Audio_Playlist"
+                             Background="Transparent" BorderThickness="0" Padding="8,0,8,14"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             behaviors:ListActivation.Command="{Binding PlayTrackCommand}"
+                             behaviors:DragReorder.Command="{Binding ReorderCommand}"
+                             behaviors:DragReorder.ShowsInsertion="True"
+                             behaviors:DragReorder.AutoScrolls="True">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="vm:PlaylistItemViewModel">
+                                <TextBlock Classes="track" Classes.current="{Binding IsCurrent}"
+                                           Text="{Binding Display}" ToolTip.Tip="{Binding Display}"/>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+
+            <!-- Main player -->
+            <Grid Grid.Column="1" Margin="16" RowDefinitions="Auto,*,Auto,Auto">
+
+                <!-- Header: album art + track info -->
+                <Grid Grid.Row="0" Margin="0,0,0,16" ColumnDefinitions="Auto,*">
+                    <Border Grid.Column="0" Width="120" Height="120" CornerRadius="6" ClipToBounds="True"
+                            Background="{DynamicResource SurfaceBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                        <Panel>
+                            <TextBlock Text="🎵" FontSize="44" Opacity="0.4"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                            <Image Source="{Binding AlbumArt, Converter={x:Static views:CoverArtConverter.Instance}, ConverterParameter=240}"
+                                   Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                        </Panel>
+                    </Border>
+
+                    <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Title}" FontSize="22" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextBrush}"/>
+                        <TextBlock Text="{Binding Artist}" FontSize="15" Margin="0,4,0,0"
+                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextMutedBrush}"/>
+                        <TextBlock Text="{Binding Album}" FontSize="13" Margin="0,2,0,0"
+                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextMutedBrush}"/>
+                        <TextBlock Text="{Binding QueueText}" FontSize="12" Margin="0,8,0,0"
+                                   AutomationProperties.AutomationId="Audio_QueuePosition"
+                                   IsVisible="{Binding HasQueue}" Foreground="{DynamicResource TextMutedBrush}"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Spectrum analyser -->
+                <Border Grid.Row="1" MinHeight="140" CornerRadius="6" Padding="6"
+                        Background="{DynamicResource SurfaceBrush}"
+                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                    <ctl:SpectrumAnalyzerControl Bands="{Binding SpectrumBands}"
+                                                 LowBrush="{DynamicResource Audio.Spectrum.Low}"
+                                                 HighBrush="{DynamicResource Audio.Spectrum.High}"/>
+                </Border>
+
+                <!-- Waveform / seek bar + time -->
+                <StackPanel Grid.Row="2" Margin="0,12,0,0">
+                    <ctl:WaveformControl Name="Waveform" Height="64"
+                                         AutomationProperties.AutomationId="Audio_Waveform"
+                                         ToolTip.Tip="{loc:Str Audio.Waveform.Tip}"
+                                         Peaks="{Binding WaveformPeaks}"
+                                         Progress="{Binding ProgressFraction}"
+                                         PlayedBrush="{DynamicResource Audio.Waveform.Played}"
+                                         UnplayedBrush="{DynamicResource Audio.Waveform.Unplayed}"/>
+                    <Grid Margin="0,4,0,0">
+                        <TextBlock Text="{Binding PositionText}" HorizontalAlignment="Left" FontSize="12"
+                                   AutomationProperties.AutomationId="Audio_Position"
+                                   Foreground="{DynamicResource TextMutedBrush}"/>
+                        <TextBlock Text="{Binding DurationText}" HorizontalAlignment="Right" FontSize="12"
+                                   Foreground="{DynamicResource TextMutedBrush}"/>
+                    </Grid>
+                </StackPanel>
+
+                <!-- Transport controls -->
+                <Grid Grid.Row="3" Margin="0,12,0,0">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="4">
+                        <Button Classes="transport" Content="⏮"
+                                AutomationProperties.AutomationId="Audio_Previous"
+                                Command="{Binding PreviousCommand}" ToolTip.Tip="{loc:Str Audio.Transport.PreviousTip}"
+                                IsVisible="{Binding HasQueue}"/>
+                        <Button Classes="transport main" Content="{Binding PlayPauseGlyph}"
+                                AutomationProperties.AutomationId="Audio_PlayPause"
+                                Command="{Binding PlayPauseCommand}" ToolTip.Tip="{loc:Str Audio.Transport.PlayPauseTip}"/>
+                        <Button Classes="transport" Content="⏹"
+                                AutomationProperties.AutomationId="Audio_Stop"
+                                Command="{Binding StopCommand}" ToolTip.Tip="{loc:Str Audio.Transport.StopTip}"/>
+                        <Button Classes="transport" Content="⏭"
+                                AutomationProperties.AutomationId="Audio_Next"
+                                Command="{Binding NextCommand}" ToolTip.Tip="{loc:Str Audio.Transport.NextTip}"
+                                IsVisible="{Binding HasQueue}"/>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock Text="🔊" VerticalAlignment="Center" Margin="0,0,8,0"
+                                   Foreground="{DynamicResource TextMutedBrush}"/>
+                        <!-- The wheel over it steps the volume too (AudioView.OnVolumeWheel). -->
+                        <Slider Name="VolumeSlider" Theme="{DynamicResource AudioVolumeSlider}" Width="120"
+                                Minimum="0" Maximum="1" SmallChange="0.05" LargeChange="0.1"
+                                AutomationProperties.AutomationId="Audio_Volume"
+                                ToolTip.Tip="{loc:Str Audio.Transport.VolumeTip}"
+                                VerticalAlignment="Center" Value="{Binding Volume, Mode=TwoWay}"/>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+
+            <!-- Tags / lyrics drawer: its width slides, pushing the player aside. -->
+            <Border Grid.Column="2" Name="SideDrawer" Classes="drawer side" BorderThickness="1,0,0,0">
+                <Panel Width="340">
+                    <!-- Tags editor (its visibility follows the page; only its content reads the editor) -->
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" IsVisible="{Binding ShowTagsPanel}">
+                        <StackPanel Margin="14" DataContext="{Binding TagEditor}" x:DataType="vm:TagEditorViewModel">
+                            <TextBlock Text="{loc:Str Audio.Tags.Header}" FontWeight="SemiBold" Margin="0,0,0,10"/>
+
+                            <Border Width="140" Height="140" CornerRadius="6" Margin="0,0,0,8" ClipToBounds="True"
+                                    HorizontalAlignment="Left"
+                                    Background="{DynamicResource Surface2Brush}"
+                                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                                <Image Source="{Binding ArtPreview, Converter={x:Static views:CoverArtConverter.Instance}, ConverterParameter=280}"
+                                       Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                            </Border>
+                            <TextBlock Text="{loc:Str Audio.Tags.ReadOnlyOnLocation}" TextWrapping="Wrap" Margin="0,0,0,12"
+                                       Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding IsReadOnly}"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,12" IsVisible="{Binding CanSave}">
+                                <Button Classes="tool" Content="{loc:Str Audio.Tags.ChangeArt}"
+                                        AutomationProperties.AutomationId="Audio_TagChangeArt" Command="{Binding PickArtCommand}"/>
+                                <Button Classes="tool" Content="{loc:Str Audio.Tags.RemoveArt}"
+                                        AutomationProperties.AutomationId="Audio_TagRemoveArt" Command="{Binding RemoveArtCommand}"/>
+                            </StackPanel>
+
+                            <TextBlock Classes="field" Text="{loc:Str Audio.Tags.Field.Title}"/>
+                            <TextBox Text="{Binding Title}" IsReadOnly="{Binding IsReadOnly}" Margin="0,0,0,8"/>
+                            <TextBlock Classes="field" Text="{loc:Str Audio.Tags.Field.Artist}"/>
+                            <TextBox Text="{Binding Artist}" IsReadOnly="{Binding IsReadOnly}" Margin="0,0,0,8"/>
+                            <TextBlock Classes="field" Text="{loc:Str Audio.Tags.Field.Album}"/>
+                            <TextBox Text="{Binding Album}" IsReadOnly="{Binding IsReadOnly}" Margin="0,0,0,8"/>
+                            <Grid Margin="0,0,0,8" ColumnDefinitions="*,12,*">
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Classes="field" Text="{loc:Str Audio.Tags.Field.Year}"/>
+                                    <TextBox Text="{Binding Year}" IsReadOnly="{Binding IsReadOnly}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Classes="field" Text="{loc:Str Audio.Tags.Field.Track}"/>
+                                    <TextBox Text="{Binding Track}" IsReadOnly="{Binding IsReadOnly}"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Classes="field" Text="{loc:Str Audio.Tags.Field.Genre}"/>
+                            <TextBox Text="{Binding Genre}" IsReadOnly="{Binding IsReadOnly}" Margin="0,0,0,8"/>
+                            <TextBlock Classes="field" Text="{loc:Str Audio.Tags.Field.Comment}"/>
+                            <TextBox Text="{Binding Comment}" IsReadOnly="{Binding IsReadOnly}"
+                                     AcceptsReturn="True" TextWrapping="Wrap" MinHeight="48" Margin="0,0,0,12"/>
+
+                            <Button Classes="tool" Content="{loc:Str Audio.Tags.Save}" HorizontalAlignment="Right" Margin="0"
+                                    AutomationProperties.AutomationId="Audio_TagSave"
+                                    Command="{Binding SaveCommand}" IsEnabled="{Binding IsDirty}"
+                                    IsVisible="{Binding CanSave}"/>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Lyrics: the line at the playhead lit and kept in view; a line of synced lyrics plays from where it is clicked. -->
+                    <Grid RowDefinitions="Auto,*" IsVisible="{Binding ShowLyricsPanel}">
+                        <TextBlock Grid.Row="0" Text="{loc:Str Audio.Lyrics.Header}" FontWeight="SemiBold" Margin="14,14,14,10"/>
+                        <Panel Grid.Row="1">
+                            <TextBlock Text="{loc:Str Audio.Lyrics.Empty}" Margin="14,0" Foreground="{DynamicResource TextMutedBrush}"
+                                       AutomationProperties.AutomationId="Audio_LyricsEmpty"
+                                       IsVisible="{Binding !Lyrics.HasLyrics}"/>
+                            <ListBox Name="LyricsList" Classes="lyrics" Classes.synced="{Binding Lyrics.IsSynced}"
+                                     ItemsSource="{Binding Lyrics.Lines}"
+                                     AutomationProperties.AutomationId="Audio_Lyrics"
+                                     Background="Transparent" BorderThickness="0" Padding="14,0,14,14"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     IsVisible="{Binding Lyrics.HasLyrics}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate DataType="vm:LyricLineViewModel">
+                                        <TextBlock Classes="lyric" Classes.active="{Binding IsActive}" Text="{Binding Text}"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Panel>
+                    </Grid>
+                </Panel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

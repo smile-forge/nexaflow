@@ -1,0 +1,750 @@
+{
+  "branch": "claude/audio-avalonia-63c40d",
+  "nodes": {
+    "audio": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/AudioTabRegistration.cs",
+          "class": "AudioTabRegistration",
+          "method": "CreatePageDefinition"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Views/AudioView.axaml",
+          "class": "AudioView"
+        },
+        {
+          "type": "markdown",
+          "status": "done",
+          "doc": "docs/features.md",
+          "title_path": [
+            "Building a Feature",
+            "Tab parameters convention"
+          ]
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Nexaflow.Features.Audio.csproj"
+        }
+      ]
+    },
+    "audio-nowplaying": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel",
+          "method": "LoadCurrentAsync"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Views/AudioView.axaml",
+          "class": "AudioView"
+        }
+      ]
+    },
+    "audio-transport": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Views/AudioView.axaml",
+          "class": "AudioView"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Services/AudioPlaybackEngine.cs",
+          "class": "AudioPlaybackEngine"
+        }
+      ]
+    },
+    "audio-background-play": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel",
+          "method": "OnDeactivated"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel",
+          "method": "OnBackgroundPlayChanged"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Views/AudioView.axaml"
+        }
+      ]
+    },
+    "audio-playlist-toggle": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel",
+          "method": "TogglePlaylist"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Views/AudioView.axaml"
+        }
+      ]
+    },
+    "audio-tags-toggle": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel",
+          "method": "TogglePanel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Views/AudioView.axaml"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Audio/AudioViewModelTests.cs",
+            "class": "AudioViewModelTests",
+            "method": "TogglePanel_SwitchesPanel_ThenClosesOnActive"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/AudioViewTests.cs",
+            "class": "AudioViewTests",
+            "method": "AShutDrawer_SlidesShut_ThenLeavesTheLayout_AndOpensAgain"
+          }
+        ]
+      }
+    },
+    "audio-lyrics-toggle": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel",
+          "method": "TogglePanel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Views/AudioView.axaml"
+        }
+      ]
+    },
+    "audio-albumart": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel",
+          "method": "LoadCurrentAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Views/AudioView.axaml"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Views/CoverArtConverter.cs",
+          "class": "CoverArtConverter"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Audio/AudioSurfaceTests.cs",
+            "class": "AudioSurfaceTests",
+            "method": "AlbumArt_IsAbsentUntilATrackWithACoverLoads"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/AudioViewTests.cs",
+            "class": "AudioViewTests",
+            "method": "ACover_IsDecodedAtTheSizeItIsShown_AndOneThatWillNotDecodeShowsNothing"
+          }
+        ]
+      }
+    },
+    "audio-trackinfo": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel",
+          "method": "LoadCurrentAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Views/AudioView.axaml"
+        }
+      ]
+    },
+    "audio-queue-counter": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel",
+          "method": "NotifyQueue"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Views/AudioView.axaml"
+        }
+      ]
+    },
+    "audio-time-readout": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel",
+          "method": "OnRenderTick"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Views/AudioView.axaml"
+        }
+      ]
+    },
+    "audio-tageditor-fields": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/TagEditorViewModel.cs",
+          "class": "TagEditorViewModel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Views/AudioView.axaml"
+        }
+      ]
+    },
+    "audio-playlist": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel",
+          "method": "TogglePlaylist"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Views/AudioView.axaml.cs",
+          "class": "AudioView"
+        }
+      ]
+    },
+    "audio-playlist-play": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel",
+          "method": "PlayAtAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel",
+          "method": "PlayTrack"
+        }
+      ]
+    },
+    "audio-playlist-reorder": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel",
+          "method": "MovePlaylistItem"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel",
+          "method": "Reorder"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Audio/AudioViewModelTests.cs",
+            "class": "AudioViewModelTests",
+            "method": "MovePlaylistItem_ReordersQueue"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Audio/AudioViewModelTests.cs",
+            "class": "AudioViewModelTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/AudioViewTests.cs",
+            "class": "AudioViewTests",
+            "method": "ARowDroppedInAGap_MovesThere_AndWhatIsPlayingStaysCurrent"
+          }
+        ]
+      }
+    },
+    "audio-lyrics": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/LyricsViewModel.cs",
+          "class": "LyricsViewModel",
+          "method": "UpdatePosition"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Services/LrcParser.cs",
+          "class": "LrcParser",
+          "method": "Parse"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Views/AudioView.axaml.cs",
+          "class": "AudioView",
+          "method": "OnLyricsPropertyChanged"
+        }
+      ]
+    },
+    "audio-lyrics-sync": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/LyricsViewModel.cs",
+          "class": "LyricsViewModel",
+          "method": "UpdatePosition"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Views/AudioView.axaml.cs",
+          "class": "AudioView",
+          "method": "OnLyricsPropertyChanged"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Models/TrackLyrics.cs",
+          "class": "TrackLyrics",
+          "method": "Choose"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Audio/AudioSurfaceTests.cs",
+            "class": "AudioSurfaceTests",
+            "method": "TheHighlightedLine_IsTheLatestOneThePlayheadHasPassed"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Audio/AudioSurfaceTests.cs",
+            "class": "AudioSurfaceTests",
+            "method": "SeekingBackwards_MovesTheHighlightBackToo"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Audio/AudioSurfaceTests.cs",
+            "class": "AudioSurfaceTests",
+            "method": "UnsyncedLyricsAreShownButNeverHighlighted"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Audio/AudioModelTests.cs",
+            "class": "AudioModelTests",
+            "method": "AnLrcBesideTheTrack_WinsOverTheTags_AndKeepsTime"
+          }
+        ]
+      }
+    },
+    "audio-ai-preview": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel",
+          "method": "CreateContextPreview"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Views/AudioContextPreview.axaml",
+          "class": "AudioContextPreview"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/AudioViewTests.cs",
+            "class": "AudioViewTests",
+            "method": "ThePreview_RemindsOfTheTrack_FreshEachTime_AndALineWithNothingToSayTakesNoRoom"
+          }
+        ]
+      }
+    },
+    "audio-ai-act-read-now-playing": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.Assistant.cs",
+          "class": "AudioViewModel",
+          "method": "ReadNowPlaying"
+        }
+      ]
+    },
+    "audio-ai-act-control-playback": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.Assistant.cs",
+          "class": "AudioViewModel",
+          "method": "ControlPlaybackAsync"
+        }
+      ]
+    },
+    "audio-ai-act-seek": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.Assistant.cs",
+          "class": "AudioViewModel",
+          "method": "SeekAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Models/PlayheadPosition.cs",
+          "class": "PlayheadPosition",
+          "method": "Parse"
+        }
+      ]
+    },
+    "audio-ai-act-next-track": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.Assistant.cs",
+          "class": "AudioViewModel",
+          "method": "NavigateAsync"
+        }
+      ]
+    },
+    "audio-ai-act-previous-track": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.Assistant.cs",
+          "class": "AudioViewModel",
+          "method": "NavigateAsync"
+        }
+      ]
+    },
+    "audio-ai-context": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.Assistant.cs",
+          "class": "AudioViewModel",
+          "method": "GetContext"
+        }
+      ]
+    },
+    "audio-ai-act": {
+      "links": [
+        {
+          "type": "code",
+          "status": "should",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.Assistant.cs",
+          "class": "AudioViewModel",
+          "method": "GetClientTools"
+        }
+      ]
+    },
+    "audio-seek": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel",
+          "method": "SeekToFractionAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Controls/WaveformControl.cs",
+          "class": "WaveformControl",
+          "method": "OnPointerPressed"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Controls/WaveformControl.cs",
+          "class": "WaveformControl",
+          "method": "OnPointerMoved"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Audio/AudioSurfaceTests.cs",
+            "class": "AudioSurfaceTests",
+            "method": "SeekingBeforeAnythingIsLoaded_IsANoOp_NotACrash"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/AudioViewTests.cs",
+            "class": "AudioViewTests",
+            "method": "TheWaveform_SeeksWhereItIsPressed_AndScrubsWhileDragged"
+          }
+        ]
+      }
+    },
+    "audio-waveform": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Services/WaveformAnalyzer.cs",
+          "class": "WaveformAnalyzer",
+          "method": "Analyze"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Controls/WaveformControl.cs",
+          "class": "WaveformControl",
+          "method": "Render"
+        }
+      ]
+    },
+    "audio-spectrum": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Services/SampleAggregator.cs",
+          "class": "SampleAggregator"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Controls/SpectrumAnalyzerControl.cs",
+          "class": "SpectrumAnalyzerControl",
+          "method": "Render"
+        }
+      ]
+    },
+    "audio-queue": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel",
+          "method": "BuildPlaylist"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel",
+          "method": "MovePlaylistItem"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel",
+          "method": "PlayAtAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Models/PlayQueue.cs",
+          "class": "PlayQueue"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Audio/AudioSurfaceTests.cs",
+            "class": "AudioSurfaceTests",
+            "method": "ReorderingTheQueue_KeepsTheCurrentTrackCurrent"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Audio/AudioSurfaceTests.cs",
+            "class": "AudioSurfaceTests",
+            "method": "NonAudioFilesNeverEnterTheQueue"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Audio/AudioModelTests.cs",
+            "class": "AudioModelTests",
+            "method": "Moving_KeepsTheCurrentTrackCurrent_WhereverItNowStands"
+          }
+        ]
+      }
+    },
+    "audio-functionality": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Services/TrackFiles.cs",
+          "class": "TrackFiles"
+        }
+      ]
+    },
+    "audio-volume": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel",
+          "method": "OnVolumeChanged"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel",
+          "method": "StepVolume"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Audio/AudioViewModelTests.cs",
+            "class": "AudioViewModelTests",
+            "method": "Volume_RoundTrips_AndSetterIsEngineSafe"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Audio/AudioViewModelTests.cs",
+            "class": "AudioViewModelTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/AudioViewTests.cs",
+            "class": "AudioViewTests",
+            "method": "TheWheelOverTheVolume_StepsIt"
+          }
+        ]
+      }
+    },
+    "audio-keys": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Views/AudioView.axaml.cs",
+          "class": "AudioView",
+          "method": "ProcessKey"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel",
+          "method": "SkipByAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/AudioViewTests.cs",
+            "class": "AudioViewTests",
+            "method": "TheKeys_DriveTheVolumeAndTheQueue_ButNotATextBox"
+          }
+        ]
+      }
+    },
+    "audio-lyrics-seek": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs",
+          "class": "AudioViewModel",
+          "method": "SeekToLine"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Views/AudioView.axaml.cs",
+          "class": "AudioView",
+          "method": "OnLyricTapped"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 42,
+  "touched_nodes": [
+    "audio",
+    "audio-ai-act",
+    "audio-ai-act-control-playback",
+    "audio-ai-act-next-track",
+    "audio-ai-act-previous-track",
+    "audio-ai-act-read-now-playing",
+    "audio-ai-act-seek",
+    "audio-ai-context",
+    "audio-ai-preview",
+    "audio-albumart",
+    "audio-background-play",
+    "audio-functionality",
+    "audio-keys",
+    "audio-lyrics",
+    "audio-lyrics-seek",
+    "audio-lyrics-sync",
+    "audio-lyrics-toggle",
+    "audio-nowplaying",
+    "audio-playlist",
+    "audio-playlist-play",
+    "audio-playlist-reorder",
+    "audio-playlist-toggle",
+    "audio-queue",
+    "audio-queue-counter",
+    "audio-seek",
+    "audio-spectrum",
+    "audio-tageditor-fields",
+    "audio-tags-toggle",
+    "audio-time-readout",
+    "audio-trackinfo",
+    "audio-transport",
+    "audio-volume",
+    "audio-waveform"
+  ]
+}
