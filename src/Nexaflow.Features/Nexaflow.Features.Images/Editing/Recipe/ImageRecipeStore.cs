@@ -100,10 +100,28 @@ public sealed class ImageRecipeStore : IDisposable
         {
             RecipeReadStatus.Newer      => new(RecipeLoadStatus.Newer, null),
             RecipeReadStatus.Unreadable => new(RecipeLoadStatus.Unreadable, null),
-            _ => read.Recipe!.Source is { } source && !SourceMatches(source, imagePath)
-                ? new(RecipeLoadStatus.SourceChanged, read.Recipe)
-                : new(RecipeLoadStatus.Loaded, read.Recipe),
+            _ when read.Recipe!.Source is { } source && !SourceMatches(source, imagePath) => new(RecipeLoadStatus.SourceChanged, read.Recipe),
+            _ => new(RecipeLoadStatus.Loaded, KnownByItsPicture(imagePath, read.Recipe!)),
         };
+    }
+
+    /// <summary>
+    /// A recipe whose photo was fingerprinted before photos were known by their picture alone, taken again now it is matched — and
+    /// kept so — so a rating or a tag written into the photo later, here or anywhere, no longer makes its edits look stale.
+    /// </summary>
+    private ImageRecipe KnownByItsPicture(string imagePath, ImageRecipe recipe)
+    {
+        if (recipe.Source is not { PictureHash: null }) return recipe;
+        try
+        {
+            var known = recipe with { Source = SourceFingerprint.Of(imagePath) };
+            Save(imagePath, known);
+            return known;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return recipe;   // it still matches as it was; it is known by its picture the next time it can be written
+        }
     }
 
     /// <summary>Schedules the recipe to be written once edits pause; the latest recipe for a photo wins.</summary>

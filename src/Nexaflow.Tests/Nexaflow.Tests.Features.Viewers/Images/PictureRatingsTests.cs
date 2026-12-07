@@ -8,6 +8,7 @@ using Nexaflow.Features.Images.Model;
 using Nexaflow.IO.Common;
 using Nexaflow.Tests.Fixtures;
 using SkiaSharp;
+using Nexaflow.Features.Images.Editing.Recipe;
 
 namespace Nexaflow.Tests.Features.Images;
 
@@ -157,6 +158,53 @@ public class PictureRatingsTests
     }
 
     // ── Windows reads it ────────────────────────────────────────────────
+
+    // ── A photo is known by its picture ─────────────────────────────────
+
+    [TestMethod]
+    [CoversNode("images-recipe")]
+    public async Task ARatedPhoto_KeepsItsEdits_AndWhatThePictureToolsMadeOfIt()
+    {
+        var path = Picture("edited.jpg", SKEncodedImageFormat.Jpeg);
+        _services.Recipes.Save(path, ImageRecipe.Identity with { Geometry = RecipeGeometry.Identity with { QuarterTurns = 1 } });
+        var kept = new Nexaflow.Features.Images.Editing.Kept.KeptFiles(Directory.CreateDirectory(Path.Combine(_dir, "kept")).FullName, long.MaxValue, ".png");
+        File.WriteAllText(kept.PathOf(path, "restored"), "made");
+
+        await _services.Ratings.WriteAsync(path, PictureRating.FromStars(5));
+
+        Assert.AreEqual(RecipeLoadStatus.Loaded, _services.Recipes.Load(path).Status, "a rating is metadata: the photo is the same picture, its edits still its edits");
+        Assert.IsNotNull(kept.Find(path, "restored"), "and what the picture tools made of it is still found");
+    }
+
+    [TestMethod]
+    [CoversNode("images-recipe")]
+    public async Task EditsFingerprintedByTheirWholeFile_AreKnownByThePictureOnceOpened_AndSurviveARating()
+    {
+        var path = Picture("older.jpg", SKEncodedImageFormat.Jpeg);
+        var legacy = SourceFingerprint.Of(path) with { PictureHash = null };
+        _services.Recipes.Save(path, ImageRecipe.Identity with { Source = legacy, Geometry = RecipeGeometry.Identity with { QuarterTurns = 2 } });
+
+        var opened = _services.Recipes.Load(path);
+        Assert.AreEqual(RecipeLoadStatus.Loaded, opened.Status);
+        Assert.IsNotNull(opened.Recipe!.Source!.PictureHash, "matched as it was, then known by its picture");
+
+        await _services.Ratings.WriteAsync(path, PictureRating.FromStars(3));
+        Assert.AreEqual(RecipeLoadStatus.Loaded, _services.Recipes.Load(path).Status);
+    }
+
+    [TestMethod]
+    [CoversNode("images-recipe")]
+    public void APhotoWhosePictureChanged_StillAsksAboutItsEdits()
+    {
+        var path = Picture("changed.jpg", SKEncodedImageFormat.Jpeg);
+        _services.Recipes.Save(path, ImageRecipe.Identity with { Geometry = RecipeGeometry.Identity with { QuarterTurns = 1 } });
+
+        using (var other = EditingFixtures.Flat(48, 32, new SKColor(200, 40, 40)))
+        using (var data = other.Encode(SKEncodedImageFormat.Jpeg, 90))
+            File.WriteAllBytes(path, data.ToArray());
+
+        Assert.AreEqual(RecipeLoadStatus.SourceChanged, _services.Recipes.Load(path).Status, "another picture in its place is not the photo the edits were made for");
+    }
 
     [TestMethod]
     [DataRow("explorer.jpg", SKEncodedImageFormat.Jpeg)]

@@ -38,11 +38,42 @@
           }
         ]
       }
+    },
+    "images-recipe": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Editing/ImageEditSession.cs",
+          "class": "ImageEditSession"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Editing/Recipe/PictureDataHash.cs",
+          "class": "PictureDataHash"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImageRecipeTests.cs",
+            "class": "ImageRecipeTests",
+            "method": "ASessionKeepsItsEditsBesideThePhoto_AndRevertRemovesThem"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/PictureRatingsTests.cs",
+            "class": "PictureRatingsTests",
+            "method": "ARatedPhoto_KeepsItsEdits_AndWhatThePictureToolsMadeOfIt"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 2,
+  "changed_sets": 4,
   "touched_nodes": [
-    "images-rating"
+    "images-rating",
+    "images-recipe"
   ]
 }
