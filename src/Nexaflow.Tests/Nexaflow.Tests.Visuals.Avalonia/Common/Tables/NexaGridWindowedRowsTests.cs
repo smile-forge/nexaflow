@@ -101,6 +101,14 @@ internal sealed class SortingWindowedGridRows(int count) : WindowedGridRows(coun
         Sorted.Add((key, ascending));
         SayReset();
     }
+
+    public int Restored { get; private set; }
+
+    public void RestoreOwnOrder()
+    {
+        Restored++;
+        SayReset();
+    }
 }
 
 /// <summary>A window whose reads, after the first run, wait until the copy asking for them is stopped — a slow file.</summary>
