@@ -3,6 +3,8 @@ using System.IO;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 using Nexaflow.Tests.Fixtures;
 using FlaUI.Core.Definitions;
+using System.Linq;
+using FlaUI.Core.Input;
 
 namespace Nexaflow.Tests.Features.Executable.UI;
 
@@ -89,16 +91,21 @@ public class ExecutableJourneyTests : UiJourneyTestBase
         CheckDoes("Tree/diagram toggle", "Executable_DependencyTreeToggle",
                   () => WaitForId("Executable_DependencyTree", 10) is not null);
         CheckInvoke("Collapse all", "Executable_CollapseDependencies");
-        // Selecting the root opens its detail, which offers Locate (Inspect is hidden for the file already open).
-        // Locate is only checked for: it opens a file-system tab, which would take the journey off this page.
+        // Selecting the root opens its detail: its name, the functions it is used for, and Locate — Inspect is hidden for the
+        // file already open. Locate is only checked for: it opens a file-system tab, which would take the journey off this page.
         Check("Selecting the root dependency opens its detail", () =>
-        {
-            var root = MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Executable_DependencyTree"))
-                                 ?.FindFirstDescendant(cf => cf.ByControlType(ControlType.TreeItem));
-            root?.Patterns.SelectionItem.PatternOrDefault?.Select();
-            return root is not null && WaitForFs(() => Exists("Executable_LocateDependency"), 5);
-        });
+            SelectTreeRow("Executable_DependencyTree", 0) && WaitForFs(() => Exists("Executable_LocateDependency"), 5));
+        CheckPresent("Detail pane", "Executable_DependencyDetail");
+        CheckPresent("Detail pane names the module", "Executable_DependencyDetailName");
+        CheckExists("The functions it is used for", "Executable_DependencyDetailFunctions");
+        CheckExists("Detail pane splitter", "Executable_DependencyDetailSplitter");
         CheckExists("Locate", "Executable_LocateDependency");
+        Check("Picking a module below the root offers to inspect it", () =>
+            SelectTreeRow("Executable_DependencyTree", 1) && WaitForFs(() => Exists("Executable_DependencyDetailInspect"), 5));
+        Check("The root again", () =>
+            SelectTreeRow("Executable_DependencyTree", 0) && WaitForFs(() => Exists("Executable_DependencyDetailImportsLink"), 5));
+        CheckDoes("The root's link goes to its own imports", "Executable_DependencyDetailImportsLink",
+                  () => WaitForId("Executable_ImportTree", 8) is not null);
 
         // ── Resources. Extract all opens the app's folder picker, which is cancelled. ──
         CheckInvoke("Resources tab", "Executable_Tab_Resources");
@@ -114,8 +121,7 @@ public class ExecutableJourneyTests : UiJourneyTestBase
                   () => WaitForId("Executable_ManifestXml", 8) is not null);
 
         // ── .NET: the sample is a managed assembly, so this section must be offered ──
-        // Checked by automation id, not by name: values render in read-only TextBoxes, whose UIA
-        // Name is not their text, so a name lookup would never see them.
+        // Checked by automation id, not by name: a card's values are selectable text, which a name lookup does not read.
         CheckInvoke(".NET tab", "Executable_Tab_Dotnet");
         CheckPresent("CLR / assembly cards", "Executable_DotnetCards");
 
@@ -129,12 +135,28 @@ public class ExecutableJourneyTests : UiJourneyTestBase
         // ── Analysis: signature verification starts on first activation ─────────
         CheckInvoke("Analysis tab", "Executable_Tab_Analysis");
         CheckPresent("Entropy heatmap", "Executable_EntropyHeatmap", 20);
-        CheckInvoke("Antivirus scan", "Executable_ScanButton");
+        CheckPresent("Signature, hardening and debug cards", "Executable_AnalysisCards");
+        CheckDoes("Antivirus scan says what it found", "Executable_ScanButton",
+                  () => WaitForFs(() => WaitForId("Executable_ScanResult", 1)?.Name is { Length: > 0 }, 30));
 
         // Back to where we started: selection round-trips without losing the page.
         CheckInvoke("Overview tab", "Executable_Tab_Overview");
         CheckPresent("Sections tree still present", "Executable_SectionTree");
 
         AssertJourney();
+    }
+
+    /// <summary>Picks the <paramref name="index"/>th row of a tree, as selecting it does, rather than clicking the middle of a row
+    /// whose open children lie under it.</summary>
+    private bool SelectTreeRow(string treeId, int index)
+    {
+        var row = MainWindow.FindFirstDescendant(cf => cf.ByAutomationId(treeId))
+                            ?.FindAllDescendants(cf => cf.ByControlType(ControlType.TreeItem))
+                            .ElementAtOrDefault(index);
+        if (row?.Patterns.SelectionItem.PatternOrDefault is not { } selection) return false;
+
+        selection.Select();
+        Wait.UntilInputIsProcessed();
+        return true;
     }
 }

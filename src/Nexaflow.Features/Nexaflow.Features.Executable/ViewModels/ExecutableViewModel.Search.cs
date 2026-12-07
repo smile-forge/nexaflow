@@ -23,20 +23,19 @@ public sealed partial class ExecutableViewModel : ISearchable
     private readonly List<object> _searchHits = [];
     private int _currentHit = -1;
 
-    /// <summary>Applied by <see cref="StringView"/>; null means show everything.</summary>
-    private Func<InspectorRow, bool>? _stringFilter;
-
     /// <summary>Raised when the current hit changes so the view can bring it into view — a tinted
     /// row three thousand entries down is not a search result anyone can see.</summary>
     public event Action<object>? ScrollToHitRequested;
 
     [ObservableProperty] private bool   _isSearchActive;
-    [ObservableProperty] private int    _searchMatchCount;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSearchMatches))]
+    private int _searchMatchCount;
+
     [ObservableProperty] private string _currentSearchTerm = string.Empty;
 
     public bool HasSearchMatches => SearchMatchCount > 0;
-
-    partial void OnSearchMatchCountChanged(int value) => OnPropertyChanged(nameof(HasSearchMatches));
 
     // ── ISearchable ───────────────────────────────────────────────────────────
 
@@ -69,7 +68,7 @@ public sealed partial class ExecutableViewModel : ISearchable
 
     private SearchOutcome RunSearch(TextSearchMatcher matcher, SearchRequest request, bool display)
     {
-        if (_image is null)
+        if (_report is null)
             return SearchOutcome.Unsupported(Str.Get("Executable.Inspector.TheBinaryIsStillBeingParsed"));
 
         var hits = Candidates(SelectedSection)
@@ -114,7 +113,7 @@ public sealed partial class ExecutableViewModel : ISearchable
         Sections.Resources    => ResourceNodes.SelectMany(n => n.Descend()),
         Sections.Manifest     => ManifestCards.SelectMany(c => c.Rows),
         Sections.Dotnet       => DotnetCards.SelectMany(c => c.Rows),
-        Sections.Strings      => _allStrings,
+        Sections.Strings      => _strings.Rows,
         Sections.Analysis     => AnalysisCards.SelectMany(c => c.Rows),
         _                     => [],
     };
@@ -173,9 +172,8 @@ public sealed partial class ExecutableViewModel : ISearchable
         // thousand rows, and the matches are what the user asked to see. Narrow it instead.
         if (SelectedSection == Sections.Strings)
         {
-            var matches = hits.OfType<InspectorRow>().ToHashSet();
-            _stringFilter = matches.Count > 0 ? matches.Contains : null;
-            StringView?.Refresh();
+            var matches = hits.OfType<InspectorRow>().ToList();
+            StringRows = matches.Count > 0 ? matches : _strings.Rows;
         }
 
         CurrentSearchTerm = term;
@@ -191,23 +189,12 @@ public sealed partial class ExecutableViewModel : ISearchable
     private void MarkNode(InspectorNode node)
     {
         node.IsSearchHit = true;
-        foreach (var root in AllTrees())
-            if (Expand(root, node)) break;
+        if (node.TrailFrom(AllTrees()) is not { } trail) return;
+        foreach (var above in trail.Take(trail.Count - 1)) above.IsExpanded = true;
     }
 
-    private bool Expand(InspectorNode current, InspectorNode target)
-    {
-        if (ReferenceEquals(current, target)) return true;
-        foreach (var child in current.Children)
-        {
-            if (!Expand(child, target)) continue;
-            current.IsExpanded = true;
-            return true;
-        }
-        return false;
-    }
-
-    private IEnumerable<InspectorNode> AllTrees()
+    /// <summary>Every tree of the page, its roots in order.</summary>
+    internal IEnumerable<InspectorNode> AllTrees()
         => SectionNodes.Concat(ImportNodes).Concat(ResourceNodes).Concat(DependencyNodes);
 
     private void ClearHitFlags()
@@ -216,7 +203,7 @@ public sealed partial class ExecutableViewModel : ISearchable
             foreach (var row in card.Rows) row.IsSearchHit = false;
 
         foreach (var row in ExportRows)     row.IsSearchHit = false;
-        foreach (var row in _allStrings)    row.IsSearchHit = false;
+        foreach (var row in _strings.Rows)  row.IsSearchHit = false;
         foreach (var row in RelocationRows) row.IsSearchHit = false;
 
         foreach (var node in AllTrees().SelectMany(n => n.Descend())) node.IsSearchHit = false;
@@ -251,10 +238,6 @@ public sealed partial class ExecutableViewModel : ISearchable
         CurrentSearchTerm = string.Empty;
         IsSearchActive    = false;
 
-        if (_stringFilter is not null)
-        {
-            _stringFilter = null;
-            StringView?.Refresh();
-        }
+        if (!ReferenceEquals(StringRows, _strings.Rows)) StringRows = _strings.Rows;
     }
 }

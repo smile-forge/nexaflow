@@ -1,0 +1,721 @@
+<!--
+    The PE inspector page: a banner naming the binary — its icon, format, path, and the page search's chip — over a rail of sections,
+    each a view of the one parse. Cards of label/value rows whose values select and copy; the section, import, resource and
+    dependency trees; the exports and strings as sortable tables; the import graph on the pan/zoom surface beside a detail pane; the
+    raw manifest on the text surface; the entropy strip. A right-click on a row, a node or a table row offers what can be done with
+    it. Every colour is a theme token, reached dynamically, so a theme change repaints the page.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Executable.ViewModels"
+             xmlns:model="using:Nexaflow.Features.Executable.Models"
+             xmlns:ctl="using:Nexaflow.Features.Executable.Controls"
+             xmlns:views="using:Nexaflow.Features.Executable.Views"
+             xmlns:controls="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:conv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
+             xmlns:viewport="using:Nexaflow.Visuals.Avalonia.Common.Viewport"
+             xmlns:surface="using:Nexaflow.Visuals.Avalonia.Text.Surface"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Executable.Views.ExecutableView"
+             x:DataType="vm:ExecutableViewModel"
+             AutomationProperties.AutomationId="ExecutableView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Resources>
+        <FontFamily x:Key="ExecutableMono">Cascadia Mono, Consolas, Courier New</FontFamily>
+
+        <!-- A tree row's chevron: a 16 px arrow, turned down while the row is open. -->
+        <ControlTheme x:Key="ExecutableChevron" TargetType="ToggleButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" Width="16" Height="16">
+                        <Path Name="Arrow" Data="M 6 4 L 10 8 L 6 12" Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.5"
+                              StrokeJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:checked /template/ Path#Arrow">
+                <Setter Property="Data" Value="M 4 6 L 8 10 L 12 6"/>
+                <Setter Property="Stroke" Value="{DynamicResource TextBrush}"/>
+            </Style>
+        </ControlTheme>
+
+        <!-- A tree row, compact as the shell's other trees: the chevron, children indented by as much, the selected node marked
+             whether or not the tree has the keyboard. -->
+        <ControlTheme x:Key="InspectorTreeItem" TargetType="TreeViewItem">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Padding" Value="2,0"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <StackPanel>
+                        <Border Name="PART_LayoutRoot" Focusable="True" Background="{TemplateBinding Background}"
+                                BorderBrush="Transparent" BorderThickness="1" CornerRadius="3">
+                            <Grid Name="PART_Header" ColumnDefinitions="16,*">
+                                <ToggleButton Name="PART_ExpandCollapseChevron" Theme="{StaticResource ExecutableChevron}"
+                                              Focusable="False" VerticalAlignment="Center"
+                                              IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"/>
+                                <ContentPresenter Name="PART_HeaderPresenter" Grid.Column="1" Focusable="False"
+                                                  Padding="{TemplateBinding Padding}" VerticalAlignment="Center"
+                                                  Content="{TemplateBinding Header}"
+                                                  ContentTemplate="{TemplateBinding HeaderTemplate}"/>
+                            </Grid>
+                        </Border>
+                        <ItemsPresenter Name="PART_ItemsPresenter" Margin="16,0,0,0"
+                                        IsVisible="{TemplateBinding IsExpanded}"
+                                        ItemsPanel="{TemplateBinding ItemsPanel}"/>
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:empty /template/ ToggleButton#PART_ExpandCollapseChevron">
+                <Setter Property="IsVisible" Value="False"/>
+            </Style>
+            <Style Selector="^ /template/ Border#PART_LayoutRoot:pointerover">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            </Style>
+            <Style Selector="^:selected /template/ Border#PART_LayoutRoot">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+        </ControlTheme>
+
+        <!-- A label/value line. The value and its detail select and copy — a thumbprint, a hash or a PDB path is shown to be taken
+             away. Labels line up within a card by a shared size group, so neither a fixed width truncates them nor strands the
+             values far right. -->
+        <DataTemplate x:Key="RowTemplate" x:DataType="model:InspectorRow">
+            <Border Classes="row" Classes.hit="{Binding IsSearchHit}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="RowLabel"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Classes="label" Text="{Binding Label}"/>
+                    <SelectableTextBlock Grid.Column="1" Classes="value" Text="{Binding Value}"
+                                         Classes.success="{Binding Tone, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter=Success}"
+                                         Classes.warning="{Binding Tone, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter=Warning}"
+                                         Classes.danger="{Binding Tone, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter=Danger}"/>
+                    <!-- Wrapped rather than trimmed: the detail carries offsets, certificate subjects and chain status — exactly the
+                         text someone wants to read whole and copy. -->
+                    <SelectableTextBlock Grid.Column="2" Classes="value detail" Text="{Binding Detail}" MaxWidth="380" Margin="12,0,0,0"
+                                         IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate x:Key="CardTemplate" x:DataType="model:InspectorCard">
+            <Border Classes="card" Grid.IsSharedSizeScope="True">
+                <StackPanel>
+                    <TextBlock Classes="heading" Text="{Binding Title}" Margin="0,0,0,6"/>
+                    <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource RowTemplate}"/>
+                    <TextBlock Classes="hint" Text="{Binding Note}" Margin="8,6,0,0"
+                               IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <TreeDataTemplate x:Key="NodeTemplate" x:DataType="model:InspectorNode" ItemsSource="{Binding Children}">
+            <Border Classes="node" Classes.hit="{Binding IsSearchHit}">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <TextBlock Classes="nodeLabel" Text="{Binding Label}"/>
+                    <TextBlock Classes="hint" Text="{Binding Detail}" TextWrapping="NoWrap" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+        </TreeDataTemplate>
+
+        <!-- The menus: each opened by the view on what was right-clicked, which it hands over as the menu's Tag. -->
+        <ContextMenu x:Key="RowMenu" x:DataType="vm:ExecutableViewModel">
+            <MenuItem Header="{loc:Str Executable.Menu.ViewInHex}" Command="{Binding ViewInHexCommand}"
+                      CommandParameter="{Binding $parent[ContextMenu].Tag}"/>
+            <MenuItem Header="{loc:Str Executable.Menu.CopyValue}" Command="{Binding CopyValueCommand}"
+                      CommandParameter="{Binding $parent[ContextMenu].Tag}"/>
+        </ContextMenu>
+
+        <ContextMenu x:Key="ImportMenu" x:DataType="vm:ExecutableViewModel">
+            <MenuItem Header="{loc:Str Executable.Menu.LocateOnDisk}" Command="{Binding LocateModuleCommand}"
+                      CommandParameter="{Binding $parent[ContextMenu].Tag}"/>
+            <Separator/>
+            <MenuItem Header="{loc:Str Executable.Menu.ViewInHex}" Command="{Binding ViewInHexCommand}"
+                      CommandParameter="{Binding $parent[ContextMenu].Tag}"/>
+            <MenuItem Header="{loc:Str Executable.Menu.CopyValue}" Command="{Binding CopyValueCommand}"
+                      CommandParameter="{Binding $parent[ContextMenu].Tag}"/>
+        </ContextMenu>
+
+        <ContextMenu x:Key="DependencyMenu" x:DataType="vm:ExecutableViewModel">
+            <MenuItem Header="{loc:Str Executable.Menu.ExpandModule}" Command="{Binding ExpandModuleNodeCommand}"
+                      CommandParameter="{Binding $parent[ContextMenu].Tag}"/>
+            <MenuItem Header="{loc:Str Executable.Menu.CollapseModule}" Command="{Binding CollapseModuleNodeCommand}"
+                      CommandParameter="{Binding $parent[ContextMenu].Tag}"/>
+            <MenuItem Header="{loc:Str Executable.Menu.InspectInNewTab}" Command="{Binding OpenDependencyNodeCommand}"
+                      CommandParameter="{Binding $parent[ContextMenu].Tag}"/>
+            <Separator/>
+            <MenuItem Header="{loc:Str Executable.Menu.LocateOnDisk}" Command="{Binding LocateModuleCommand}"
+                      CommandParameter="{Binding $parent[ContextMenu].Tag}"/>
+        </ContextMenu>
+
+        <ContextMenu x:Key="ResourceMenu" x:DataType="vm:ExecutableViewModel">
+            <MenuItem Header="{loc:Str Executable.Menu.Extract}" Command="{Binding ExtractResourceCommand}"
+                      CommandParameter="{Binding $parent[ContextMenu].Tag}"/>
+            <Separator/>
+            <MenuItem Header="{loc:Str Executable.Menu.ViewInHex}" Command="{Binding ViewInHexCommand}"
+                      CommandParameter="{Binding $parent[ContextMenu].Tag}"/>
+        </ContextMenu>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <!-- ── Words ── -->
+        <Style Selector="TextBlock.heading">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.hint">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style Selector="TextBlock.status">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.label">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="Margin" Value="0,0,14,0"/>
+        </Style>
+        <Style Selector="TextBlock.nodeLabel">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontFamily" Value="{StaticResource ExecutableMono}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <!-- A value: mono, selectable, wrapping; the page's own row menu rather than the box's, which offers nothing the row's
+             Copy value does not. Its verdict, where it has one, in the semantic colours. -->
+        <Style Selector="SelectableTextBlock.value">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontFamily" Value="{StaticResource ExecutableMono}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="ContextFlyout" Value="{x:Null}"/>
+        </Style>
+        <Style Selector="SelectableTextBlock.value.detail">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="SelectableTextBlock.success, TextBlock.success">
+            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+        </Style>
+        <Style Selector="SelectableTextBlock.warning, TextBlock.warning">
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+        </Style>
+        <Style Selector="SelectableTextBlock.danger, TextBlock.danger">
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+        </Style>
+
+        <!-- ── Surfaces ── -->
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="12,10"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+        <!-- A pane, so two lists side by side read as two panes rather than one wall. -->
+        <Style Selector="Border.pane">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="10,8"/>
+        </Style>
+        <Style Selector="Border.row">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Margin" Value="0,1"/>
+        </Style>
+        <Style Selector="Border.node">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="4,2"/>
+            <Setter Property="CornerRadius" Value="3"/>
+        </Style>
+        <Style Selector="Border.row.hit, Border.node.hit">
+            <Setter Property="Background" Value="{DynamicResource Search.RowWash}"/>
+        </Style>
+
+        <!-- A table row's search mark, read off whatever item the reused row holds now. -->
+        <Style Selector="tables|NexaGrid.inspector tables|NexaGridRow">
+            <Setter Property="views:InspectorRowMarks.IsSearchHit" Value="{ReflectionBinding IsSearchHit}"/>
+        </Style>
+        <Style Selector="tables|NexaGrid.inspector tables|NexaGridRow[(views|InspectorRowMarks.IsSearchHit)=True]">
+            <Setter Property="Background" Value="{DynamicResource Search.RowWash}"/>
+        </Style>
+
+        <Style Selector="TreeView.inspector">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <Style Selector="TreeView.inspector TreeViewItem" x:DataType="model:InspectorNode">
+            <Setter Property="Theme" Value="{StaticResource InspectorTreeItem}"/>
+            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
+        </Style>
+
+        <!-- ── The toolbar's buttons: flat, framed in the border colour, the accent while a toggle is on ── -->
+        <Style Selector="Button.tool, ToggleButton.tool">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="10,4"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+            </Style>
+            <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+                <Setter Property="Opacity" Value="0.4"/>
+            </Style>
+        </Style>
+        <Style Selector="ToggleButton.tool:checked /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.tool:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+        </Style>
+        <Style Selector="TextBox.tool">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="MinHeight" Value="26"/>
+            <Setter Property="Padding" Value="6,3"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- ── The banner ── -->
+        <Border Grid.Row="0" Padding="16,12" Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <Image Grid.Column="0" Width="40" Height="40" Margin="0,0,14,0" VerticalAlignment="Top"
+                       RenderOptions.BitmapInterpolationMode="HighQuality"
+                       Source="{Binding IconPicture, Converter={x:Static views:IconPictureConverter.Instance}}"
+                       IsVisible="{Binding IconPicture, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="{Binding FileName}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                    <TextBlock Text="{Binding Summary}" FontSize="12" Margin="0,2,0,0" Foreground="{DynamicResource TextMutedBrush}"/>
+                    <SelectableTextBlock Text="{Binding FilePath}" FontSize="11" Margin="0,2,0,0"
+                                         Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+                    <SelectableTextBlock Text="{Binding LoadError}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
+                                         Foreground="{DynamicResource DangerBrush}"
+                                         IsVisible="{Binding LoadError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="12">
+                    <TextBlock Classes="status" Text="{loc:Str Executable.View.Parsing}" IsVisible="{Binding IsLoading}"/>
+                    <controls:SearchStatusChip PagePrefix="Executable"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ── The sections ── -->
+        <controls:VerticalTabControl Grid.Row="1" Margin="16,12,16,16" RailWidth="168"
+                                     SelectedValue="{Binding SelectedSection, Mode=TwoWay}">
+
+            <!-- 1 · Overview -->
+            <controls:VerticalTabItem Header="{loc:Str Executable.Tab.Overview}" Tag="Overview"
+                                      AutomationProperties.AutomationId="Executable_Tab_Overview">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="16,14">
+                        <!-- Until the parse lands the page has nothing but headings, which reads as an empty inspector rather than a
+                             busy one. -->
+                        <StackPanel HorizontalAlignment="Center" Margin="0,8,0,0" Spacing="8" IsVisible="{Binding IsLoading}">
+                            <TextBlock Classes="status" Text="{loc:Str Executable.View.ScanningFile}" FontSize="13"/>
+                            <ProgressBar IsIndeterminate="True" Width="160" Height="3" MinHeight="3"/>
+                        </StackPanel>
+
+                        <StackPanel IsVisible="{Binding IsLoaded}">
+                            <ItemsControl ItemsSource="{Binding OverviewCards}" ItemTemplate="{StaticResource CardTemplate}"/>
+
+                            <TextBlock Classes="heading" Text="{loc:Str Executable.View.Sections}" Margin="0,4,0,6"/>
+                            <TextBlock Classes="hint" Text="{loc:Str Executable.View.SectionsHint}" Margin="0,0,0,6"/>
+                            <!-- The tree's own scrolling is off: a nested scrollable control swallows the wheel as soon as the pointer
+                                 is over it, so the page would stop scrolling part-way down. With none, the tree grows to its full
+                                 height and the page scrolls as one. -->
+                            <TreeView x:Name="SectionTree" Classes="inspector" ItemsSource="{Binding SectionNodes}"
+                                      ItemTemplate="{StaticResource NodeTemplate}"
+                                      AutomationProperties.AutomationId="Executable_SectionTree"
+                                      ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+
+                            <TextBlock Classes="heading" Text="{loc:Str Executable.View.Relocations}" Margin="0,16,0,4"/>
+                            <TextBlock Classes="hint" Text="{Binding RelocationSummary}" Margin="0,0,0,6"/>
+                            <ItemsControl ItemsSource="{Binding RelocationRows}" ItemTemplate="{StaticResource RowTemplate}"
+                                          Grid.IsSharedSizeScope="True"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </controls:VerticalTabItem>
+
+            <!-- 2 · Imports / exports -->
+            <controls:VerticalTabItem Header="{loc:Str Executable.Tab.ImportsExports}" Tag="ImportsExports"
+                                      AutomationProperties.AutomationId="Executable_Tab_ImportsExports">
+                <Grid Margin="16,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MinWidth="220"/>
+                        <ColumnDefinition Width="8"/>
+                        <ColumnDefinition Width="*" MinWidth="220"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0" Classes="pane">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Classes="heading" Text="{loc:Str Executable.View.Imports}"/>
+                            <TextBlock DockPanel.Dock="Top" Classes="hint" Text="{Binding ImportSummary}" Margin="0,2,0,6"/>
+                            <TextBlock DockPanel.Dock="Top" Classes="hint" Text="{Binding ComSummary}" Margin="0,0,0,6"
+                                       Foreground="{DynamicResource WarningBrush}"
+                                       IsVisible="{Binding ComSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                            <TextBlock DockPanel.Dock="Top" Classes="hint" Text="{loc:Str Executable.View.ImportsHint}" Margin="0,0,0,6"/>
+                            <TreeView x:Name="ImportTree" Classes="inspector" ItemsSource="{Binding ImportNodes}"
+                                      ItemTemplate="{StaticResource NodeTemplate}"
+                                      AutomationProperties.AutomationId="Executable_ImportTree"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
+                        </DockPanel>
+                    </Border>
+
+                    <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="Transparent"/>
+
+                    <!-- A table: sorted by name, address or ordinal from its headers, its rows selected and copied together. -->
+                    <Border Grid.Column="2" Classes="pane">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Classes="heading" Text="{loc:Str Executable.View.Exports}"/>
+                            <TextBlock DockPanel.Dock="Top" Classes="hint" Text="{Binding ExportSummary}" Margin="0,2,0,6"/>
+                            <tables:NexaGrid x:Name="ExportGrid" Classes="inspector" ItemsSource="{Binding ExportRows}"
+                                             AutomationProperties.AutomationId="Executable_ExportList"
+                                             RowHeight="24" FontSize="12" IsReadOnly="True" CanCopyRows="True"
+                                             SelectionMode="Extended" Background="Transparent">
+                                <tables:NexaGridTemplateColumn x:DataType="model:InspectorRow" Header="{loc:Str Executable.Exports.Column.Name}"
+                                                               Width="2*" SortKey="Label" Text="{Binding Label}" NamesRow="True">
+                                    <DataTemplate x:DataType="model:InspectorRow">
+                                        <TextBlock Classes="nodeLabel" Text="{Binding Label}" Margin="8,0" TextTrimming="CharacterEllipsis"/>
+                                    </DataTemplate>
+                                </tables:NexaGridTemplateColumn>
+                                <tables:NexaGridTemplateColumn x:DataType="model:InspectorRow" Header="{loc:Str Executable.Exports.Column.Address}"
+                                                               Width="*" SortKey="Value" Text="{Binding Value}">
+                                    <DataTemplate x:DataType="model:InspectorRow">
+                                        <TextBlock Classes="nodeLabel" Text="{Binding Value}" Margin="8,0" TextTrimming="CharacterEllipsis"/>
+                                    </DataTemplate>
+                                </tables:NexaGridTemplateColumn>
+                                <tables:NexaGridTemplateColumn x:DataType="model:InspectorRow" Header="{loc:Str Executable.Exports.Column.Ordinal}"
+                                                               Width="110" SortKey="Position" Text="{Binding Detail}">
+                                    <DataTemplate x:DataType="model:InspectorRow">
+                                        <TextBlock Classes="hint" Text="{Binding Detail}" Margin="8,0" TextWrapping="NoWrap"
+                                                   VerticalAlignment="Center"/>
+                                    </DataTemplate>
+                                </tables:NexaGridTemplateColumn>
+                            </tables:NexaGrid>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </controls:VerticalTabItem>
+
+            <!-- 3 · Dependencies -->
+            <controls:VerticalTabItem Header="{loc:Str Executable.Tab.Dependencies}" Tag="Dependencies"
+                                      AutomationProperties.AutomationId="Executable_Tab_Dependencies">
+                <DockPanel Margin="16,14">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,10">
+                        <ToggleButton Classes="tool" Content="{loc:Str Executable.View.Tree}"
+                                      AutomationProperties.AutomationId="Executable_DependencyTreeToggle"
+                                      ToolTip.Tip="{loc:Str Executable.View.TreeTip}"
+                                      IsChecked="{Binding ShowDependencyTree, Mode=TwoWay}"/>
+                        <Button Classes="tool" Content="{loc:Str Executable.View.CollapseAll}"
+                                AutomationProperties.AutomationId="Executable_CollapseDependencies"
+                                Command="{Binding CollapseDependenciesCommand}"/>
+                        <TextBlock Classes="status" Text="{loc:Str Executable.View.Mapping}" Margin="4,0,0,0"
+                                   IsVisible="{Binding DependenciesLoading}"/>
+                        <TextBlock Classes="status" Text="{Binding DependencySummary}" FontSize="11" Margin="8,0,0,0"/>
+                    </StackPanel>
+
+                    <!-- The diagram or the tree, each getting the whole width — side by side, neither had room to be readable. The
+                         detail pane is the one exception: it only appears once a module is picked, and it answers the question the
+                         graph provokes and cannot itself show — what is this used for. Its column owns its width, which the
+                         view swaps in and out, keeping whatever width the last drag left. -->
+                    <Grid x:Name="DependencyPanes">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" MinWidth="240"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="0"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Padding 0: the viewport is the whole pane, and padding is room it cannot see when fitting the diagram
+                             into itself. An import tree is laid out as the graph it is, at whatever size that comes to, and no panel
+                             is that size — so it goes on the shared pan/zoom surface, which fits it and lets the reader zoom with
+                             the plain wheel (the surface owns the whole pane; there is no page behind it to scroll) and find their
+                             way by the overview, a picture of the graph itself. -->
+                        <Border Grid.Column="0" Classes="pane" Padding="0" ClipToBounds="True"
+                                IsVisible="{Binding ShowDependencyDiagram}">
+                            <viewport:PanZoomSurface x:Name="DependencyViewport"
+                                                     AutomationProperties.AutomationId="Executable_DependencyViewport"
+                                                     ZoomOnPlainWheel="True" MinScale="0.1" MaxScale="4"
+                                                     MiniMapCorner="BottomRight">
+                                <surface:NexaTextSurface x:Name="DependencyDiagram"
+                                                         Document="{Binding DependencyMarkdown, Converter={x:Static surface:AsEditedDocument.Instance}}"
+                                                         UnlimitedWidth="True" WrittenIn="mermaid" Background="Transparent"/>
+                            </viewport:PanZoomSurface>
+                        </Border>
+
+                        <Border Grid.Column="0" Classes="pane" IsVisible="{Binding ShowDependencyTree}">
+                            <TreeView x:Name="DependencyTree" Classes="inspector" ItemsSource="{Binding DependencyNodes}"
+                                      ItemTemplate="{StaticResource NodeTemplate}"
+                                      AutomationProperties.AutomationId="Executable_DependencyTree"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                      SelectionChanged="OnDependencyTreeSelectionChanged"
+                                      DoubleTapped="OnDependencyTreeDoubleTapped"/>
+                        </Border>
+
+                        <GridSplitter Grid.Column="1" Width="6" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                                      Background="Transparent"
+                                      AutomationProperties.AutomationId="Executable_DependencyDetailSplitter"
+                                      IsVisible="{Binding HasDependencySelection}"/>
+
+                        <Border Grid.Column="2" Classes="pane" AutomationProperties.AutomationId="Executable_DependencyDetail"
+                                IsVisible="{Binding HasDependencySelection}">
+                            <DockPanel>
+                                <SelectableTextBlock DockPanel.Dock="Top" Text="{Binding SelectedDependency.Name}"
+                                                     FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap"
+                                                     Foreground="{DynamicResource TextBrush}"
+                                                     AutomationProperties.AutomationId="Executable_DependencyDetailName"/>
+                                <SelectableTextBlock DockPanel.Dock="Top" Text="{Binding SelectedDependencyDetail}"
+                                                     FontSize="11" TextWrapping="Wrap" Margin="0,3,0,8"
+                                                     Foreground="{DynamicResource TextMutedBrush}"/>
+
+                                <!-- Inspecting the file you are already in is a no-op, so the root only offers Locate. -->
+                                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="0,0,0,8">
+                                    <Button Classes="tool" Content="{loc:Str Executable.View.Inspect}"
+                                            AutomationProperties.AutomationId="Executable_DependencyDetailInspect"
+                                            IsVisible="{Binding SelectedDependencyIsNotRoot}"
+                                            Command="{Binding OpenSelectedDependencyCommand}"/>
+                                    <Button Classes="tool" Content="{loc:Str Executable.View.Locate}"
+                                            AutomationProperties.AutomationId="Executable_LocateDependency"
+                                            Command="{Binding LocateSelectedDependencyCommand}"/>
+                                </StackPanel>
+
+                                <TextBlock DockPanel.Dock="Top" Classes="hint" Text="{Binding SelectedDependencyFunctionsCaption}"
+                                           Margin="0,0,0,6"/>
+
+                                <!-- The root's own function detail does exist — one tab over. -->
+                                <Button DockPanel.Dock="Top" Classes="link" HorizontalAlignment="Left" Padding="0" Margin="0,0,0,6"
+                                        Content="{loc:Str Executable.View.SeeImportsExports}"
+                                        AutomationProperties.AutomationId="Executable_DependencyDetailImportsLink"
+                                        IsVisible="{Binding SelectedDependencyIsRoot}"
+                                        Command="{Binding ShowImportsSectionCommand}"/>
+
+                                <ListBox ItemsSource="{Binding SelectedDependency.ImportedFunctions}"
+                                         Background="Transparent" BorderThickness="0"
+                                         AutomationProperties.AutomationId="Executable_DependencyDetailFunctions"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock Text="{Binding}" FontFamily="{StaticResource ExecutableMono}" FontSize="11"
+                                                       TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"/>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+                </DockPanel>
+            </controls:VerticalTabItem>
+
+            <!-- 4 · Resources -->
+            <controls:VerticalTabItem Header="{loc:Str Executable.Tab.Resources}" Tag="Resources"
+                                      AutomationProperties.AutomationId="Executable_Tab_Resources">
+                <DockPanel Margin="16,14">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="16" Margin="0,0,0,8">
+                        <TextBlock Classes="status" Text="{Binding ResourceSummary}"/>
+                        <Button Classes="tool" Content="{loc:Str Executable.View.ExtractAll}"
+                                AutomationProperties.AutomationId="Executable_ExtractAllResources"
+                                Command="{Binding ExtractAllResourcesCommand}"/>
+                    </StackPanel>
+                    <TextBlock DockPanel.Dock="Top" Classes="hint" Text="{loc:Str Executable.View.ResourcesHint}" Margin="0,0,0,8"/>
+                    <TreeView x:Name="ResourceTree" Classes="inspector" ItemsSource="{Binding ResourceNodes}"
+                              ItemTemplate="{StaticResource NodeTemplate}"
+                              AutomationProperties.AutomationId="Executable_ResourceTree"
+                              ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
+                </DockPanel>
+            </controls:VerticalTabItem>
+
+            <!-- 5 · Manifest -->
+            <controls:VerticalTabItem Header="{loc:Str Executable.Tab.Manifest}" Tag="Manifest"
+                                      AutomationProperties.AutomationId="Executable_Tab_Manifest">
+                <DockPanel Margin="16,14">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+                        <ToggleButton Classes="tool" Content="{loc:Str Executable.View.ShowRawXml}"
+                                      AutomationProperties.AutomationId="Executable_RawManifest"
+                                      IsChecked="{Binding ShowRawManifest, Mode=TwoWay}"/>
+                    </StackPanel>
+
+                    <Panel>
+                        <TextBlock Classes="status" Text="{loc:Str Executable.View.NoManifest}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   IsVisible="{Binding HasNoManifest}"/>
+
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                      IsVisible="{Binding ShowDecodedManifest}">
+                            <ItemsControl ItemsSource="{Binding ManifestCards}" ItemTemplate="{StaticResource CardTemplate}"/>
+                        </ScrollViewer>
+
+                        <!-- The manifest as it is written: XML, coloured by its grammar and numbered by line. -->
+                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6"
+                                Background="{DynamicResource Surface2Brush}" IsVisible="{Binding ShowRawManifest}">
+                            <surface:NexaTextSurface WrittenIn="xml" IsReadOnly="True" Document="{Binding ManifestDocument}"
+                                                     ContentPadding="8,6" Background="Transparent" BaseFontSize="12"
+                                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                                     AutomationProperties.AutomationId="Executable_ManifestXml">
+                                <surface:NexaTextSurface.LeadingMargins>
+                                    <surface:LineNumberMargin/>
+                                </surface:NexaTextSurface.LeadingMargins>
+                            </surface:NexaTextSurface>
+                        </Border>
+                    </Panel>
+                </DockPanel>
+            </controls:VerticalTabItem>
+
+            <!-- 6 · .NET — offered only for a managed image; a native binary has nothing to show. -->
+            <controls:VerticalTabItem Header=".NET" Tag="Dotnet" AutomationProperties.AutomationId="Executable_Tab_Dotnet"
+                                      IsVisible="{Binding IsManaged}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl Margin="16,14" ItemsSource="{Binding DotnetCards}" ItemTemplate="{StaticResource CardTemplate}"
+                                  AutomationProperties.AutomationId="Executable_DotnetCards"/>
+                </ScrollViewer>
+            </controls:VerticalTabItem>
+
+            <!-- 7 · Strings -->
+            <controls:VerticalTabItem Header="{loc:Str Executable.Tab.Strings}" Tag="Strings"
+                                      AutomationProperties.AutomationId="Executable_Tab_Strings">
+                <DockPanel Margin="16,14">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,10">
+                        <TextBlock Classes="status" Text="{loc:Str Executable.View.MinimumLength}"/>
+                        <TextBox Classes="tool" Width="52" Text="{Binding MinimumStringLength, Mode=TwoWay}"
+                                 AutomationProperties.AutomationId="Executable_StringLength"/>
+                        <Button Classes="tool" Content="{loc:Str Executable.View.Rescan}"
+                                AutomationProperties.AutomationId="Executable_RescanStrings"
+                                Command="{Binding RefreshStringsCommand}"/>
+                        <TextBlock Classes="status" Text="{loc:Str Executable.View.Scanning}" Margin="4,0,0,0"
+                                   IsVisible="{Binding StringsLoading}"/>
+                        <TextBlock Classes="status" Text="{Binding StringSummary}" FontSize="11" Margin="8,0,0,0"/>
+                    </StackPanel>
+                    <!-- Once a search is on, the line that told you how to start one gives way to the chip that steps through it,
+                         changes it or drops it — the table is narrowed, so without that nothing on screen would say so. -->
+                    <TextBlock DockPanel.Dock="Top" Classes="hint" Text="{loc:Str Executable.View.StringsHint}" Margin="0,0,0,8"
+                               IsVisible="{Binding !IsSearchActive}"/>
+                    <controls:SearchStatusChip DockPanel.Dock="Top" PagePrefix="ExecutableStrings"
+                                               HorizontalAlignment="Left" Margin="0,0,0,8"/>
+                    <!-- A table: sorted by text, offset or encoding from its headers, typed into to find a run, its rows selected and
+                         copied together. -->
+                    <tables:NexaGrid x:Name="StringGrid" Classes="inspector" ItemsSource="{Binding StringRows}"
+                                     AutomationProperties.AutomationId="Executable_StringList"
+                                     RowHeight="24" FontSize="12" IsReadOnly="True" CanCopyRows="True"
+                                     SelectionMode="Extended" Background="Transparent">
+                        <tables:NexaGridTemplateColumn x:DataType="model:InspectorRow" Header="{loc:Str Executable.Strings.Column.Text}"
+                                                       Width="*" SortKey="Label" Text="{Binding Label}" NamesRow="True">
+                            <DataTemplate x:DataType="model:InspectorRow">
+                                <TextBlock Classes="nodeLabel" Text="{Binding Label}" Margin="8,0" TextTrimming="CharacterEllipsis"/>
+                            </DataTemplate>
+                        </tables:NexaGridTemplateColumn>
+                        <tables:NexaGridTemplateColumn x:DataType="model:InspectorRow" Header="{loc:Str Executable.Strings.Column.Offset}"
+                                                       Width="110" SortKey="Position" Text="{Binding Value}">
+                            <DataTemplate x:DataType="model:InspectorRow">
+                                <TextBlock Classes="hint" Text="{Binding Value}" Margin="8,0" TextWrapping="NoWrap"
+                                           FontFamily="{StaticResource ExecutableMono}" VerticalAlignment="Center"/>
+                            </DataTemplate>
+                        </tables:NexaGridTemplateColumn>
+                        <tables:NexaGridTemplateColumn x:DataType="model:InspectorRow" Header="{loc:Str Executable.Strings.Column.Encoding}"
+                                                       Width="180" SortKey="Detail" Text="{Binding Detail}">
+                            <DataTemplate x:DataType="model:InspectorRow">
+                                <TextBlock Classes="hint" Text="{Binding Detail}" Margin="8,0" TextWrapping="NoWrap"
+                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                            </DataTemplate>
+                        </tables:NexaGridTemplateColumn>
+                    </tables:NexaGrid>
+                </DockPanel>
+            </controls:VerticalTabItem>
+
+            <!-- 8 · Analysis -->
+            <controls:VerticalTabItem Header="{loc:Str Executable.Tab.Analysis}" Tag="Analysis"
+                                      AutomationProperties.AutomationId="Executable_Tab_Analysis">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="16,14">
+                        <TextBlock Classes="heading" Text="{loc:Str Executable.View.EntropyTitle}"/>
+                        <TextBlock Classes="hint" Text="{Binding EntropySummary}" Margin="0,2,0,2"/>
+                        <TextBlock Classes="hint" Text="{loc:Str Executable.View.EntropyHint}" Margin="0,0,0,6"/>
+                        <Border Classes="card" Padding="8">
+                            <ctl:EntropyHeatmap Height="90" Buckets="{Binding EntropyBuckets}"
+                                                AutomationProperties.AutomationId="Executable_EntropyHeatmap"
+                                                AutomationProperties.Name="{loc:Str Executable.View.EntropyTitle}"
+                                                BucketCommand="{Binding ViewEntropyBucketInHexCommand}"
+                                                LowBrush="{DynamicResource Executable.Entropy.Low}"
+                                                MidBrush="{DynamicResource Executable.Entropy.Mid}"
+                                                HighBrush="{DynamicResource Executable.Entropy.High}"
+                                                ThresholdBrush="{DynamicResource Executable.Entropy.Threshold}"
+                                                MarkBrush="{DynamicResource TextBrush}"/>
+                        </Border>
+
+                        <Border Classes="card">
+                            <StackPanel>
+                                <TextBlock Classes="heading" Text="{loc:Str Executable.View.Antivirus}" Margin="0,0,0,6"/>
+                                <TextBlock Classes="status" Text="{Binding AntivirusProduct}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <Button Classes="tool" Content="{loc:Str Executable.View.ScanThisFile}"
+                                            AutomationProperties.AutomationId="Executable_ScanButton"
+                                            Command="{Binding ScanWithAntivirusCommand}"/>
+                                    <ProgressBar IsIndeterminate="True" Width="80" Height="3" MinHeight="3" VerticalAlignment="Center"
+                                                 IsVisible="{Binding ScanRunning}"/>
+                                    <!-- The verdict in its colour: clean green, unscannable amber, a threat red. -->
+                                    <TextBlock Text="{Binding ScanResult}" VerticalAlignment="Center" FontSize="12" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource TextBrush}"
+                                               AutomationProperties.AutomationId="Executable_ScanResult"
+                                               Classes.success="{Binding ScanTone, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter=Success}"
+                                               Classes.warning="{Binding ScanTone, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter=Warning}"
+                                               Classes.danger="{Binding ScanTone, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter=Danger}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,8" IsVisible="{Binding SignatureLoading}">
+                            <TextBlock Classes="status" Text="{loc:Str Executable.View.VerifyingSignature}"/>
+                            <ProgressBar IsIndeterminate="True" Width="80" Height="3" MinHeight="3" VerticalAlignment="Center"/>
+                        </StackPanel>
+
+                        <ItemsControl ItemsSource="{Binding AnalysisCards}" ItemTemplate="{StaticResource CardTemplate}"
+                                      AutomationProperties.AutomationId="Executable_AnalysisCards"/>
+
+                        <TextBlock Classes="heading" Text="{loc:Str Executable.View.ParseDiagnostics}" Margin="0,4,0,6"
+                                   IsVisible="{Binding HasDiagnostics}"/>
+                        <ItemsControl ItemsSource="{Binding Diagnostics}" ItemTemplate="{StaticResource RowTemplate}"
+                                      Grid.IsSharedSizeScope="True"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </controls:VerticalTabItem>
+        </controls:VerticalTabControl>
+    </Grid>
+</UserControl>

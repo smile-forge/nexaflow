@@ -1,0 +1,120 @@
+{
+  "branch": "claude/executable-avalonia-51d0d2",
+  "nodes": {
+    "executable-dependency-viewport": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Executable/Views/ExecutableView.axaml.cs",
+          "class": "ExecutableView",
+          "method": "Laid"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Layout/LayoutQuery.cs",
+          "class": "LayoutQuery",
+          "method": "Squarely"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Viewport/PanZoomSurface.cs",
+          "class": "PanZoomSurface"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Text/Surface/NexaTextSurface.cs",
+          "class": "NexaTextSurface",
+          "method": "UnlimitedWidth"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Executable/Views/DependencyOverview.cs",
+          "class": "DependencyOverview"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Common/Viewport/DiagramOnAPanZoomSurfaceTests.cs",
+            "class": "DiagramOnAPanZoomSurfaceTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/ExecutableViewTests.cs",
+            "class": "ExecutableViewTests",
+            "method": "TheDependencyDetailPane_OpensOnAPick_AndOpensAgainAtTheWidthItWasDraggedTo"
+          }
+        ]
+      }
+    },
+    "ui-2": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Executable/ViewModels/ExecutableViewModel.cs",
+          "class": "ExecutableViewModel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Executable/Views/ExecutableView.axaml.cs",
+          "class": "ExecutableView"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Executable/Controls/EntropyHeatmap.cs",
+          "class": "EntropyHeatmap"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/ExecutableViewTests.cs",
+            "class": "ExecutableViewTests"
+          }
+        ]
+      }
+    },
+    "executable-report": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Executable/Models/PeReport.cs",
+          "class": "PeReport"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Executable/Models/PeStringTable.cs",
+          "class": "PeStringTable"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Executable/Models/PeResourceFiles.cs",
+          "class": "PeResourceFiles"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Executable/Models/DependencyRows.cs",
+          "class": "DependencyRows"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Executable/PeReportTests.cs",
+            "class": "PeReportTests"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 6,
+  "touched_nodes": [
+    "executable-dependency-viewport",
+    "executable-report",
+    "ui-2"
+  ]
+}
