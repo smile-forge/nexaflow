@@ -1,13 +1,13 @@
-using System;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Nexaflow.Features.Tabular.Detection;
+using Nexaflow.IO.Common;
 
-namespace Nexaflow.Features.Tabular.ViewModels;
+namespace Nexaflow.Features.Tabular.Models;
 
 /// <summary>
-/// Per-column filter state. The orchestrator combines all column filters into a single
-/// <c>RowFilter</c> by AND-ing each column's <see cref="Matches"/> over its raw cell text.
+/// One column's filter: what the person asked of the column's cells, and whether a cell passes. The page combines every active one into a
+/// single <see cref="RowFilter"/> (<see cref="AllOf"/>), AND-ing each column's <see cref="Matches"/> over its cell's text.
 /// </summary>
 public abstract class ColumnFilter
 {
@@ -21,6 +21,25 @@ public abstract class ColumnFilter
         CsvDataType.Boolean                                                => new BooleanColumnFilter(),
         _                                                                  => new StringColumnFilter(),
     };
+
+    /// <summary>
+    /// The rows every active filter of <paramref name="byColumn"/> passes, each reading its own column's cell; every row while none is active.
+    /// The filters are read as each row is, so a change to one is seen by the next row read.
+    /// </summary>
+    public static RowFilter AllOf(IReadOnlyList<ColumnFilter> byColumn)
+    {
+        var active = byColumn
+            .Select((filter, index) => (Filter: filter, Index: index))
+            .Where(x => x.Filter.IsActive)
+            .ToArray();
+        if (active.Length == 0) return static _ => true;
+        return cells =>
+        {
+            foreach (var (filter, index) in active)
+                if (index < cells.Length && !filter.Matches(cells[index])) return false;
+            return true;
+        };
+    }
 }
 
 public sealed class StringColumnFilter : ColumnFilter

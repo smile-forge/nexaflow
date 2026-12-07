@@ -19,8 +19,14 @@ namespace Nexaflow.Features.Tabular.Streaming;
 /// and the viewport going blank). Full-file scans cost O(rows) per scroll change but
 /// always return the right rows.
 /// </summary>
-public sealed class RowWindowReader : IRowSource
+public sealed class RowWindowReader : ITabularRowSource
 {
+    /// <summary>How many found rows are handed on at once, at most.</summary>
+    private const int FoundBatch = 4096;
+
+    /// <summary>How long, in milliseconds, found rows wait to be handed on, at most.</summary>
+    private const long FoundInterval = 200;
+
     private readonly IVirtualFileSystem _vfs;
     private readonly string    _path;
     private readonly Encoding  _encoding;
@@ -55,16 +61,53 @@ public sealed class RowWindowReader : IRowSource
         return Task.Run(() => ScanForVisibleAsync(fromRow, maxVisible, filter, ct), CancellationToken.None);
     }
 
+    public Task FindAsync(RowFilter filter, Action<IReadOnlyList<int>> found, CancellationToken ct)
+        => Task.Run(() => FindRowsAsync(filter, found, ct), CancellationToken.None);
+
     /// <summary>
-    /// Scans from the start of the data section forward, collecting up to
-    /// <paramref name="maxVisible"/> filter-passing rows whose absolute index is
-    /// ≥ <paramref name="fromRow"/>. Cancellation is cooperative — when triggered the
-    /// scan returns whatever it has so far and the caller checks the token before
-    /// committing the result.
+    /// Collects up to <paramref name="maxVisible"/> filter-passing rows whose absolute index is ≥ <paramref name="fromRow"/>. Cancellation
+    /// is cooperative — when triggered the scan returns whatever it has so far and the caller checks the token before committing the result.
     /// </summary>
     private async Task<List<HydratedRow>> ScanForVisibleAsync(int fromRow, int maxVisible, RowFilter filter, CancellationToken ct)
     {
         var result = new List<HydratedRow>(maxVisible);
+        await ScanAsync(fromRow, (index, cells) =>
+        {
+            if (filter(cells)) result.Add(new HydratedRow(index, cells));
+            return result.Count < maxVisible;
+        }, ct);
+        return result;
+    }
+
+    /// <summary>Every row the filter passes, handed on in batches — at most <see cref="FoundBatch"/>, and no later than
+    /// <see cref="FoundInterval"/> after the first of them was found.</summary>
+    private async Task FindRowsAsync(RowFilter filter, Action<IReadOnlyList<int>> found, CancellationToken ct)
+    {
+        var batch = new List<int>();
+        var since = Environment.TickCount64;
+        await ScanAsync(0, (index, cells) =>
+        {
+            if (filter(cells))
+            {
+                if (batch.Count == 0) since = Environment.TickCount64;
+                batch.Add(index);
+            }
+            if (batch.Count >= FoundBatch || batch.Count > 0 && Environment.TickCount64 - since >= FoundInterval)
+            {
+                found(batch.ToArray());
+                batch.Clear();
+            }
+            return true;
+        }, ct);
+        if (batch.Count > 0 && !ct.IsCancellationRequested) found(batch.ToArray());
+    }
+
+    /// <summary>
+    /// Reads the data section from its start, handing each row from <paramref name="fromRow"/> on, transformed, to <paramref name="take"/>
+    /// until it says to stop, the file ends, or <paramref name="ct"/> is cancelled. A file that goes away mid-read ends the read.
+    /// </summary>
+    private async Task ScanAsync(int fromRow, Func<int, string[], bool> take, CancellationToken ct)
+    {
         try
         {
             // Not cancelled by ct: a cancelled scan still returns what it has, and the caller decides.
@@ -73,9 +116,9 @@ public sealed class RowWindowReader : IRowSource
             using var sr = new StreamReader(fs, _encoding, detectEncodingFromByteOrderMarks: false, bufferSize: 16384);
 
             for (int i = 0; i < _shape.LeadingCommentCount; i++)
-                if (sr.ReadLine() is null) return result;
+                if (sr.ReadLine() is null) return;
             if (_shape.RawShape.HasHeader)
-                if (sr.ReadLine() is null) return result;
+                if (sr.ReadLine() is null) return;
 
             int rowIdx = 0;
             string? line;
@@ -84,24 +127,18 @@ public sealed class RowWindowReader : IRowSource
             {
                 if (++sinceCancelCheck >= 32)
                 {
-                    if (ct.IsCancellationRequested) return result;
+                    if (ct.IsCancellationRequested) return;
                     sinceCancelCheck = 0;
                 }
                 if (rowIdx >= fromRow)
                 {
-                    var raw      = SmallFileLoader.TokenizeRow(line, _shape.RawShape);
-                    var hydrated = _shape.HydrateRow(raw);
-                    if (filter(hydrated))
-                    {
-                        result.Add(new HydratedRow(rowIdx, hydrated));
-                        if (result.Count >= maxVisible) break;
-                    }
+                    var raw = SmallFileLoader.TokenizeRow(line, _shape.RawShape);
+                    if (!take(rowIdx, _shape.HydrateRow(raw))) return;
                 }
                 rowIdx++;
             }
         }
         catch (IOException) { /* file disappeared mid-scan — return partial */ }
-        return result;
     }
 
     public void Dispose() { /* no resources held between calls */ }

@@ -1,63 +1,84 @@
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Globalization;
-using System.IO;
-using System.Linq;
-using System.Text.Json.Nodes;
-using System.Threading;
-using System.Threading.Tasks;
-using System.Windows;
+using System.ComponentModel;
+using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Tabular.Detection;
+using Nexaflow.Features.Tabular.Models;
 using Nexaflow.Features.Tabular.Streaming;
 using Nexaflow.Features.Tabular.Templates;
+using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
-using Nexaflow.Visuals.Tables;
 using Nexaflow.Localization;
 
 namespace Nexaflow.Features.Tabular.ViewModels;
 
+/// <summary>
+/// The table page: a delimited file (<see cref="TabularFile"/>) as a grid the person scrolls, orders, filters, reshapes and saves as a
+/// template, and the assistant reads.
+/// <para>
+/// The grid is a place for every row shown (<see cref="Rows"/>) — every row of the file, or those the column filters let through, found in
+/// one pass, or the rows a search pinned (<see cref="ShownRows"/>). Only the window around where the view stands is read: the view says
+/// which places it shows (<see cref="ShowPlaces"/>), and a window is read there when what is read does not cover them. Places not read
+/// yet hold nothing, which the grid draws as a row still to come.
+/// </para>
+/// </summary>
 public sealed partial class TabularViewModel : ObservableObject, IPageViewModel, IContextPreview, IDisposable
 {
-    private const long  SmallFileThresholdBytes = 100_000;
-    private const int   VisibleWindowSize       = 150;
+    /// <summary>How many rows a window reads.</summary>
+    private const int WindowSize = 150;
+
+    /// <summary>How many rows a window reads above the first in view, so a short scroll back up finds them read.</summary>
+    private const int WindowLead = 30;
 
     private readonly IShellServices _shell;
 
     /// <summary>The runtime's file system the table is read through — on disk, in an archive or on a location.</summary>
     private readonly IVirtualFileSystem _vfs;
-    private readonly IAIService     _ai;
+    private readonly IAIService _ai;
+    private readonly TabularTemplatesConfig _templates;
+    private readonly string? _initialTransformsJson;
+
+    private TabularFile? _file;
     private CancellationTokenSource _windowCts = new();
+    private CancellationTokenSource _findCts = new();
     private CancellationTokenSource? _countCts;
 
     // The row count runs detached, and it holds an open handle on the file for as long as it reads.
     // Dispose has to be able to WAIT for it, not just cancel it — see Dispose.
     private Task? _counting;
 
-    private IRowSource?       _source;
-    private DataShape?        _data;
-    private FileSample?       _sample;
-    private readonly string?  _initialTransformsJson;
+    private List<TabularTemplate> _pendingChoices = [];
 
-    /// <summary>The detected shape in the detector's English, for <see cref="GetContext"/>;
-    /// <see cref="DetectedShapeLabel"/> is the person's.</summary>
-    private string            _detectedShapeForContext = "Detecting…";
+    /// <summary>Which rows the grid shows, by place.</summary>
+    private readonly ShownRows _shown = new();
 
-    private readonly TabularTemplatesConfig _templates;
-    private List<TabularTemplate> _pendingChoices = new();
+    // The places the window read covers: from its first, up to (not including) its end — the end past every place once it read to the
+    // end of what is shown. The window being read, while one is.
+    private int _windowFrom = -1;
+    private int _windowEnd = -1;
+    private int _readingFrom = -1;
+    private List<TabularRowViewModel> _window = [];
 
-    /// <summary>The current data shape (raw shape + transform chain). Used by the ribbon
-    /// pin handler to capture the user's morphs into the pinned button's params.</summary>
-    public DataShape? DataShape => _data;
+    // Whether the rows are shown yet — they are once the file is read and its first set of rows laid out.
+    private bool _showing;
 
-    /// <summary>Last absolute row index the user anchored selection on — used for Shift-click
-    /// range extension in the Excel-style row-selection model.</summary>
-    private int               _selectionAnchorRow = -1;
-    public ObservableCollection<int> SelectedRowIndices { get; } = new();
+    // The places the view last said it shows.
+    private int _viewFirst;
+    private int _viewLast = WindowSize - 1;
+
+    // Rows of a file still being counted: the count so far, and the furthest row a window has read.
+    private int _rowsCounted;
+    private int _rowsSeen;
+
+    // The rows the grid has selected, as runs of places.
+    private IReadOnlyList<(int First, int Count)> _selectedRuns = [];
+
+    /// <summary>The current data shape (raw shape + transform chain). Used by the ribbon pin handler to capture the user's morphs
+    /// into the pinned button's params.</summary>
+    public DataShape? DataShape => _file?.Shape;
 
     [ObservableProperty] private string  _filePath    = string.Empty;
     [ObservableProperty] private string  _fileName    = string.Empty;
@@ -67,44 +88,61 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
     [ObservableProperty] private int?    _knownRowCount;
     [ObservableProperty] private int     _estimatedRowCount;
     [ObservableProperty] private bool    _isCountingRows;
+    [ObservableProperty] private bool    _isSmallMode;
+    [ObservableProperty] private bool    _isLoading = true;
 
-    /// <summary>What the grid binds for its scrollbar extent: the actual file row count
-    /// once <see cref="RowCounter"/> has finished, otherwise the estimate from
-    /// <c>FileLength / AverageLineByteSize</c>. Falls back to a single-window minimum.</summary>
-    public int TotalRowCount => KnownRowCount ?? System.Math.Max(EstimatedRowCount, VisibleWindowSize);
+    /// <summary>The row at the top of the view — where the view stands, or was last asked to go.</summary>
+    [ObservableProperty] private int     _focalRow;
+    [ObservableProperty] private string  _statusMessage = string.Empty;
+
+    /// <summary>The comment lines the file began with and that were skipped, for the "#" header's tooltip.</summary>
+    [ObservableProperty] private string  _commentTooltip = string.Empty;
+    [ObservableProperty] private bool    _hasComments;
+
+    /// <summary>Whether a scan is still finding the rows the column filters let through.</summary>
+    [ObservableProperty] private bool    _isFiltering;
+
+    /// <summary>How many rows the grid shows.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShownRowsLabel))]
+    private int _shownRowCount;
+
+    /// <summary>Whether the grid shows fewer than every row: a filter or a pinned search narrows it.</summary>
+    [ObservableProperty] private bool    _isNarrowed;
+
+    /// <summary>What the scrollbar spans while every row is shown: the file's row count once known, otherwise the most of the estimate,
+    /// the count so far and the furthest row read.</summary>
+    public int TotalRowCount => KnownRowCount ?? Math.Max(EstimatedRowCount, Math.Max(_rowsCounted, _rowsSeen));
 
     /// <summary>The footer's row count: the file's total once known, otherwise that it is still being counted.</summary>
     public string RowCountLabel => KnownRowCount is { } rows
         ? Str.Format("Tabular.Footer.RowsFormat", rows)
         : Str.Get("Tabular.Footer.RowsCounting");
 
-    partial void OnKnownRowCountChanged(int? value)
-    {
-        OnPropertyChanged(nameof(TotalRowCount));
-        OnPropertyChanged(nameof(RowCountLabel));
-    }
-    partial void OnEstimatedRowCountChanged(int value)  => OnPropertyChanged(nameof(TotalRowCount));
-    [ObservableProperty] private bool    _isSmallMode;
-    [ObservableProperty] private bool    _isLoading = true;
-    [ObservableProperty] private int     _focalRow;           // 0-based
-    [ObservableProperty] private string  _statusMessage = string.Empty;
+    /// <summary>The footer's count of the rows a filter or a pinned search leaves.</summary>
+    public string ShownRowsLabel => Str.Format("Tabular.Footer.ShownFormat", ShownRowCount);
 
-    /// <summary>Raw text of leading "#" comment lines (if any) — surfaced as an info-icon
-    /// tooltip above the column headers so the user can see which lines were stripped.</summary>
-    [ObservableProperty] private string  _commentTooltip = string.Empty;
-    [ObservableProperty] private bool    _hasComments;
+    partial void OnKnownRowCountChanged(int? value) => OnRowCountChanged();
+    partial void OnEstimatedRowCountChanged(int value) => OnRowCountChanged();
 
-    /// <summary>True iff at least one column is currently selected — drives the right-side
-    /// filter slide-out's visibility (no separate toolbar toggle).</summary>
-    public bool IsFilterPanelOpen => Columns.Any(c => c.IsSelected);
+    /// <summary>True iff at least one column is picked out for filtering — the side panel's visibility.</summary>
+    public bool IsFilterPanelOpen => PickedColumns.Count > 0;
 
-    public ObservableCollection<TabularColumnViewModel> Columns { get; } = new();
-    public ObservableCollection<TabularRowViewModel>    Window  { get; } = new();
-    public ObservableCollection<BreadcrumbStep>          PathBreadcrumb { get; } = new();
+    public RangeObservableCollection<TabularColumnViewModel> Columns { get; } = [];
 
-    /// <summary>Fired when the row layout changes (initial load, morph, sort) — the view
-    /// should rebuild header layout to match.</summary>
-    public event Action? LayoutChanged;
+    /// <summary>The columns picked out for filtering, in column order — the filter panel's editors.</summary>
+    public ObservableCollection<TabularColumnViewModel> PickedColumns { get; } = [];
+
+    /// <summary>The grid's rows: a place for every row shown, holding the rows read.</summary>
+    public TabularRowList Rows { get; } = new();
+
+    /// <summary>The rows read around where the view stands, top first.</summary>
+    public IReadOnlyList<TabularRowViewModel> Window => _window;
+
+    public ObservableCollection<BreadcrumbStep> PathBreadcrumb { get; } = [];
+
+    /// <summary>The grid is asked to bring the place given into view.</summary>
+    public event EventHandler<int>? ScrollRequested;
 
     private Task _ready = Task.CompletedTask;
     /// <summary>Completes when the initial sample + shape detection + first window have all
@@ -123,7 +161,7 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
     [ObservableProperty] private bool _showOnlyCompatible = true;
     /// <summary>True while the panel is forcing a choice between several auto-apply matches.</summary>
     [ObservableProperty] private bool _isChooseMode;
-    public ObservableCollection<TemplateItemViewModel> PanelTemplates { get; } = new();
+    public ObservableCollection<TemplateItemViewModel> PanelTemplates { get; } = [];
 
     partial void OnShowOnlyCompatibleChanged(bool value) => RebuildPanelTemplates();
 
@@ -147,10 +185,10 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
 
     public string GetContext()
     {
-        var sb = new System.Text.StringBuilder();
-        sb.Append($"Tabular file '{FileName}' — {EncodingName}, {DescribeDelimiter()}-delimited, " +
+        var sb = new StringBuilder();
+        sb.Append($"Tabular file '{FileName}' — {EncodingName}, {_file?.SeparatorDescription ?? "unknown"}-delimited, " +
                   $"{KnownRowCount?.ToString() ?? "still counting"} rows, " +
-                  $"{Columns.Count} columns. Detected shape: {_detectedShapeForContext}. " +
+                  $"{Columns.Count} columns. Detected shape: {_file?.ShapeDescription ?? "Detecting…"}. " +
                   $"Mode: {(IsSmallMode ? "small (full-file, sortable)" : "large (windowed)")}.");
 
         if (Columns.Count > 0)
@@ -163,7 +201,7 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
         // Current column filter(s) — so the model knows the grid it's reading may be narrowed.
         var activeFilters = Columns.Where(c => c.Filter.IsActive).Select(c => c.Header).ToList();
         sb.Append(activeFilters.Count > 0
-            ? $"\nActive filter on: {string.Join(", ", activeFilters)}."
+            ? $"\nActive filter on: {string.Join(", ", activeFilters)} — {ShownRowCount} row(s) pass it{(IsFiltering ? " so far" : string.Empty)}."
             : "\nNo column filter is active.");
 
         // Which rows are currently loaded in the viewport window.
@@ -171,12 +209,13 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
             sb.Append($"\nVisible rows {Window[0].AbsoluteIndex + 1}–{Window[^1].AbsoluteIndex + 1} of {TotalRowCount}.");
 
         // A small peek at the data; read_rows (below) is the way to read any range in full.
-        var sampleRows = SelectedRowIndices.Count > 0
-            ? Window.Where(r => SelectedRowIndices.Contains(r.AbsoluteIndex)).Take(20).ToList()
+        var selected = SelectedRowCount > 0;
+        var sampleRows = selected
+            ? Window.Where(r => IsRowSelected(r.AbsoluteIndex)).Take(20).ToList()
             : Window.Take(5).ToList();
         if (sampleRows.Count > 0)
         {
-            sb.Append($"\n{(SelectedRowIndices.Count > 0 ? "Selected" : "First visible")} rows:");
+            sb.Append($"\n{(selected ? "Selected" : "First visible")} rows:");
             foreach (var r in sampleRows)
             {
                 sb.Append($"\n  row {r.AbsoluteIndex + 1}: ");
@@ -201,13 +240,13 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
     public object CreateContextPreview()
     {
         var rows = KnownRowCount is { } known ? known.ToString("N0") : $"~{EstimatedRowCount:N0}";
-        var meta = SelectedRowIndices.Count > 0
-            ? Str.Format("Tabular.Preview.SizeSelectedFormat", rows, Columns.Count, SelectedRowIndices.Count)
+        var meta = SelectedRowCount > 0
+            ? Str.Format("Tabular.Preview.SizeSelectedFormat", rows, Columns.Count, SelectedRowCount)
             : Str.Format("Tabular.Preview.SizeFormat", rows, Columns.Count);
 
         var atFocus = Window.SkipWhile(r => r.AbsoluteIndex < FocalRow);
-        var shown = SelectedRowIndices.Count > 0
-            ? Window.Where(r => SelectedRowIndices.Contains(r.AbsoluteIndex))
+        var shown = SelectedRowCount > 0
+            ? Window.Where(r => IsRowSelected(r.AbsoluteIndex))
             : atFocus.Any() ? atFocus : Window;
         var body = TabularPreviewTable.Format(
             Columns.Select(c => c.Header).ToList(),
@@ -220,18 +259,6 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
 
     /// <summary>The table this tab shows.</summary>
     public ContextGrant GetContextGrant() => ContextGrant.OfFile(FilePath);
-
-    /// <summary>Human-readable name of the detected field separator, for <see cref="GetContext"/>.</summary>
-    private string DescribeDelimiter() => _data?.Separator switch
-    {
-        ','  => "comma",
-        '\t' => "tab",
-        ';'  => "semicolon",
-        '|'  => "pipe",
-        ' '  => "space",
-        null => "unknown",
-        var c => $"'{c}'",
-    };
 
     public IReadOnlyList<IClientTool> GetClientTools() =>
     [
@@ -247,19 +274,19 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
             ToolSafety.SafeOperation,
             async (arguments, ct) =>
             {
-                if (_source is null) return ToolResult.Error("No tabular data is loaded.");
-                int start   = System.Math.Max(1, ToolArgs.Int(arguments, "start", 1));
-                int count   = System.Math.Clamp(ToolArgs.Int(arguments, "count", 20), 1, 200);
+                if (_file?.Rows is not { } source) return ToolResult.Error("No tabular data is loaded.");
+                int start   = Math.Max(1, ToolArgs.Int(arguments, "start", 1));
+                int count   = Math.Clamp(ToolArgs.Int(arguments, "count", 20), 1, 200);
                 int fromRow = start - 1;
 
                 List<HydratedRow> rows;
-                try { rows = await _source.GetVisibleAsync(fromRow, count, BuildColumnFilter(), ct); }
+                try { rows = await source.GetVisibleAsync(fromRow, count, BuildColumnFilter(), ct); }
                 catch (Exception ex) { return ToolResult.Error($"Failed to read rows: {ex.Message}"); }
 
                 if (rows.Count == 0)
                     return ToolResult.Ok("no rows", $"No rows at or after row {start}.");
 
-                var body = new System.Text.StringBuilder();
+                var body = new StringBuilder();
                 if (Columns.Count > 0)
                     body.Append(string.Join(" | ", Columns.Select(c => c.Header))).Append('\n');
                 foreach (var r in rows)
@@ -272,32 +299,30 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
             "Open the filter side panel",
             [],
             ToolSafety.SafeOperation,
-            (arguments, ct) =>
+            async (arguments, ct) =>
             {
-                if (Columns.Count > 0) Columns[0].IsSelected = true;
-                return Task.FromResult(ToolResult.Ok("opened filter", "Opened the filter side panel."));
+                await _shell.RunOnUiAsync(() => { if (Columns.Count > 0) Columns[0].IsSelected = true; });
+                return ToolResult.Ok("opened filter", "Opened the filter side panel.");
             }),
         new DelegateClientTool(
             "scroll_to_top",
             "Scroll to the first row",
             [],
             ToolSafety.SafeOperation,
-            (arguments, ct) =>
+            async (arguments, ct) =>
             {
-                FocalRow = 0;
-                _ = RefreshWindowAsync();
-                return Task.FromResult(ToolResult.Ok("scrolled to top", "Scrolled to the first row."));
+                await _shell.RunOnUiAsync(() => ScrollToPlace(0));
+                return ToolResult.Ok("scrolled to top", "Scrolled to the first row.");
             }),
         new DelegateClientTool(
             "scroll_to_end",
             "Scroll to the last row",
             [],
             ToolSafety.SafeOperation,
-            (arguments, ct) =>
+            async (arguments, ct) =>
             {
-                FocalRow = (KnownRowCount ?? 0) - 1;
-                _ = RefreshWindowAsync();
-                return Task.FromResult(ToolResult.Ok("scrolled to end", "Scrolled to the last row."));
+                await _shell.RunOnUiAsync(() => ScrollToPlace(_shown.Count - 1));
+                return ToolResult.Ok("scrolled to end", "Scrolled to the last row.");
             }),
     ];
 
@@ -311,119 +336,40 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
             StatusMessage = Str.Get("Tabular.Status.ReadingSample");
             BuildBreadcrumb();
 
-            _sample = await Task.Run(() => LineSamplingReader.ReadAsync(_vfs, FilePath));
-            FileSizeBytes = _sample.FileLength;
-            EncodingName  = _sample.Encoding.WebName.ToUpperInvariant();
-            // Estimate row count up-front so the synthetic scrollbar can scroll past the
-            // first window even before the background RowCounter finishes.
-            EstimatedRowCount = (int)System.Math.Max(
-                1,
-                _sample.FileLength / System.Math.Max(_sample.AverageLineByteSize, 1));
+            var sample = await TabularFile.SampleAsync(_vfs, FilePath);
+            FileSizeBytes = sample.FileLength;
+            EncodingName  = sample.Encoding.WebName.ToUpperInvariant();
 
             StatusMessage = Str.Get("Tabular.Status.DetectingShape");
-            var shapes = ShapeDetector.DetectAll(_sample);
-            var raw    = await PickShapeAsync(shapes);
-            _detectedShapeForContext = raw.Label;
-            DetectedShapeLabel       = TabularDisplayText.ShapeLabel(raw);
+            var file = await TabularFile.OpenAsync(_vfs, FilePath, sample, shapes => PickShapeAsync(shapes, sample));
+            _file = file;
 
-            // Build the DataShape: raw shape + raw header tokens (untrimmed; transforms re-tokenize).
-            // First, see if any of the leading "#" comment lines was actually a header in
-            // disguise — tokenize each one with the detected separator and look for one that
-            // splits into exactly FieldCount fields. Per-file convention is usually the LAST
-            // comment before the data block, so we walk from the end backward.
-            int commentsToSkip = _sample.LeadingCommentLines.Count;
-            string[]? rawHeaderCells = null;
-            if (raw.HasHeader && _sample.HeadLines.Count > 0)
-                rawHeaderCells = SmallFileLoader.TokenizeRow(_sample.HeadLines[0], raw);
-            else if (!raw.HasHeader && _sample.LeadingCommentLines.Count > 0)
-            {
-                for (int i = _sample.LeadingCommentLines.Count - 1; i >= 0; i--)
-                {
-                    var tokens = SmallFileLoader.TokenizeRow(_sample.LeadingCommentLines[i], raw);
-                    if (tokens.Length == raw.FieldCount && raw.FieldCount > 1)
-                    {
-                        rawHeaderCells = tokens;
-                        // Promote this comment to header. Only skip the comments STRICTLY
-                        // above it; the promoted comment itself is consumed by the readers'
-                        // HasHeader skip — counting it in both leadingCommentCount AND
-                        // HasHeader eats data row 0 (the very first real row).
-                        commentsToSkip           = i;
-                        // Both labels describe the shape as detected, before its comment row became the header.
-                        _detectedShapeForContext = raw.Label + " (header from comment row)";
-                        DetectedShapeLabel       = Str.Format("Tabular.Shape.HeaderFromCommentFormat", TabularDisplayText.ShapeLabel(raw));
-                        raw = raw with { HasHeader = true };
-                        break;
-                    }
-                }
-            }
-            _data = new DataShape(raw, rawHeaderCells, commentsToSkip);
+            var label = TabularDisplayText.ShapeLabel(file.DetectedShape);
+            DetectedShapeLabel = file.HeaderFromComment ? Str.Format("Tabular.Shape.HeaderFromCommentFormat", label) : label;
 
-            // Tooltip lists everything we treated as a comment (not including the promoted
-            // comment, which is now the header).
-            if (commentsToSkip > 0)
+            // The tooltip lists everything treated as a comment — not the promoted comment, which is now the header.
+            if (file.SkippedComments.Count > 0)
             {
-                HasComments     = true;
-                CommentTooltip  = Str.Format("Tabular.Status.CommentsSkippedFormat",
-                                             string.Join("\n", _sample.LeadingCommentLines.Take(commentsToSkip)));
+                HasComments    = true;
+                CommentTooltip = Str.Format("Tabular.Status.CommentsSkippedFormat", string.Join("\n", file.SkippedComments));
             }
 
-            // Replay any transforms supplied at construction (ribbon-pin replay path) BEFORE
-            // building the initial column VMs so the view sees the morphed shape from frame one.
-            // A ribbon pin's explicit chain wins; only when there is none do we consult templates
-            // for an auto-apply match against this file's path + original shape.
-            if (!string.IsNullOrEmpty(_initialTransformsJson))
-            {
-                foreach (var t in TransformSerializer.Deserialize(_initialTransformsJson))
-                    _data.AddTransform(t);
-            }
-            else
-            {
-                var matches = TemplateMatcher.FindAutoApply(
-                    _templates.Templates, FilePath, _data.RawShape, _data.RawHeaderCells);
-                if (matches.Count == 1)
-                {
-                    foreach (var t in TransformSerializer.Deserialize(matches[0].TransformsJson))
-                        _data.AddTransform(t);
-                }
-                else if (matches.Count > 1)
-                {
-                    // Don't guess — surface the candidates and let the user pick (handled post-load).
-                    _pendingChoices = matches.ToList();
-                }
-            }
+            TakeStartingLayout(file.Shape);
 
+            IsSmallMode = file.IsSmall;
             RebuildColumns();
+            await file.OpenRowsAsync();
 
-            IsSmallMode = FileSizeBytes < SmallFileThresholdBytes;
-            _source     = IsSmallMode
-                ? await SmallFileLoader.LoadAsync(_vfs, FilePath, _sample.Encoding, _sample.BomByteCount, _data)
-                : new RowWindowReader(_vfs, FilePath, _sample.Encoding, _sample.BomByteCount, _data);
+            // An estimate up-front, so the grid can scroll past the first window before a large file's count finishes.
+            EstimatedRowCount = file.EstimatedRowCount;
+            if (file.Rows!.KnownRowCount is { } known) KnownRowCount = known;
+            else StartCounting(file);
 
-            // Known count: immediate for small mode; deferred for large mode.
-            if (_source is SmallFileLoader sm) KnownRowCount = sm.KnownRowCount;
-            else
-            {
-                IsCountingRows = true;
-                _countCts = new CancellationTokenSource();
-                _counting = RowCounter.CountAsync(
-                    _vfs, FilePath, _sample.BomByteCount, _data.RawShape,
-                    rows => _shell.RunOnUiAsync(() => GrowKnownRowCount(rows)),
-                    _countCts.Token,
-                    leadingCommentLines: _data.LeadingCommentCount,
-                    encoding: _sample.Encoding)
-                  .ContinueWith(t =>
-                  {
-                      _ = _shell.RunOnUiAsync(() =>
-                      {
-                          IsCountingRows = false;
-                          if (_source is RowWindowReader rw && t.Status == TaskStatus.RanToCompletion)
-                              rw.SetKnownRowCount(t.Result);
-                      });
-                  }, TaskScheduler.Default);
-            }
-
-            await RefreshWindowAsync();
-            LayoutChanged?.Invoke();
+            _shown.ShowEveryRow(TotalRowCount);
+            Rows.Reset(_shown.Count);
+            _showing = true;
+            NoteShown();
+            await LoadWindowAsync(0);
             StatusMessage = string.Empty;
 
             // A single auto-apply match is applied silently (the reshaped grid is self-evident).
@@ -447,14 +393,78 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
         }
     }
 
-    private async Task<CsvShape> PickShapeAsync(IReadOnlyList<CsvShape> shapes)
+    /// <summary>
+    /// The transforms the file opens with: a ribbon pin's own chain, replayed; else the one template that auto-applies to this file
+    /// and shape. Several matching templates are not guessed between — the person picks once the file is open.
+    /// </summary>
+    private void TakeStartingLayout(DataShape shape)
+    {
+        if (!string.IsNullOrEmpty(_initialTransformsJson))
+        {
+            foreach (var t in TransformSerializer.Deserialize(_initialTransformsJson))
+                shape.AddTransform(t);
+            return;
+        }
+
+        var matches = TemplateMatcher.FindAutoApply(_templates.Templates, FilePath, shape.RawShape, shape.RawHeaderCells);
+        if (matches.Count == 1)
+        {
+            foreach (var t in TransformSerializer.Deserialize(matches[0].TransformsJson))
+                shape.AddTransform(t);
+        }
+        else if (matches.Count > 1)
+        {
+            _pendingChoices = [.. matches];
+        }
+    }
+
+    /// <summary>
+    /// Counts a large file's rows in the background: the count so far widens the scrollbar as it goes, and the count once done is the
+    /// file's. Its continuation hands its UI work on without waiting for it, so <see cref="Dispose"/> can wait for it from the UI thread.
+    /// </summary>
+    private void StartCounting(TabularFile file)
+    {
+        IsCountingRows = true;
+        _countCts = new CancellationTokenSource();
+        _counting = file.CountRowsAsync(rows => _ = _shell.RunOnUiAsync(() => OnRowsCounted(rows)), _countCts.Token)
+            .ContinueWith(t =>
+            {
+                _ = _shell.RunOnUiAsync(() =>
+                {
+                    IsCountingRows = false;
+                    if (t.Status == TaskStatus.RanToCompletion) KnownRowCount = t.Result;
+                });
+            }, TaskScheduler.Default);
+    }
+
+    private void OnRowsCounted(int rows)
+    {
+        if (KnownRowCount is not null || rows <= _rowsCounted) return;
+        _rowsCounted = rows;
+        OnRowCountChanged();
+    }
+
+    /// <summary>The file's row count, or what is reckoned of it, changed: every row shown is that many.</summary>
+    private void OnRowCountChanged()
+    {
+        OnPropertyChanged(nameof(TotalRowCount));
+        OnPropertyChanged(nameof(RowCountLabel));
+        if (!_showing || !_shown.IsEveryRow) return;
+
+        var before = _shown.Count;
+        _shown.Resize(TotalRowCount);
+        if (_shown.Count == before) return;
+        Grew(before);
+    }
+
+    private async Task<CsvShape> PickShapeAsync(IReadOnlyList<CsvShape> shapes, FileSample sample)
     {
         // The detector resolves the vast majority of files on its own; only a genuinely close,
         // structurally-different pair of candidates needs the model's judgement.
         if (ShapeDetector.TryPickConfident(shapes, out var confident)) return confident;
 
         // Ambiguous — ask the Disambiguation model.
-        var sampleText = string.Join("\n", (_sample!.HeadLines).Take(4).Concat(_sample.TailLines.Take(4)));
+        var sampleText = string.Join("\n", sample.HeadLines.Take(4).Concat(sample.TailLines.Take(4)));
         var ctx = $"Filename: {FileName}\nEncoding: {EncodingName}\nFirst+last 4 lines:\n{sampleText}";
         var question = "Which interpretation best matches the data?";
         var options = shapes.Take(4)
@@ -471,222 +481,381 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
     }
 
     /// <summary>
-    /// Rebuilds <see cref="Columns"/> from <see cref="_data"/>.EffectiveColumns. Called
-    /// once on initial load and again after any morph (merge / split / evaluate-as).
-    /// Selection / sort / filter on the old column VMs is intentionally not preserved
-    /// across rebuilds — the column identity has changed.
+    /// Rebuilds <see cref="Columns"/> from the layout's effective columns: once on load and again after any morph. Selection, order and
+    /// filters are not carried across — the columns are not the same columns — so a small file goes back to its own order.
     /// </summary>
     private void RebuildColumns()
     {
-        if (_data is null) return;
+        if (_file is null) return;
         foreach (var c in Columns) c.PropertyChanged -= OnColumnChanged;
-        Columns.Clear();
-        SelectedRowIndices.Clear();
-        _selectionAnchorRow = -1;
+        _file.Order(0, null, CsvDataType.String);
 
-        var effective = _data.EffectiveColumns;
-        for (int i = 0; i < effective.Length; i++)
+        var effective = _file.Shape.EffectiveColumns;
+        var columns = effective.Select((column, i) => new TabularColumnViewModel
         {
-            var c = new TabularColumnViewModel
-            {
-                Header         = effective[i].Header,
-                DetectedType   = effective[i].Type,
-                DisplayType    = effective[i].Type,
-                IsTypeExplicit = effective[i].IsTypeExplicit,
-                Index          = i,
-            };
-            c.PropertyChanged += OnColumnChanged;
-            Columns.Add(c);
-        }
+            Header         = column.Header,
+            DetectedType   = column.Type,
+            DisplayType    = column.Type,
+            IsTypeExplicit = column.IsTypeExplicit,
+            Index          = i,
+        }).ToList();
+        foreach (var c in columns) c.PropertyChanged += OnColumnChanged;
+
+        PickedColumns.Clear();
+        Columns.ReplaceAll(columns);
         OnPropertyChanged(nameof(IsFilterPanelOpen));
-        LayoutChanged?.Invoke();
     }
 
-    private void OnColumnChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    private void OnColumnChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(TabularColumnViewModel.IsSelected))
+        if (sender is not TabularColumnViewModel column) return;
+        switch (e.PropertyName)
         {
-            OnPropertyChanged(nameof(IsFilterPanelOpen));
-            return;
-        }
-        if (e.PropertyName is nameof(TabularColumnViewModel.Filter)
-            or nameof(TabularColumnViewModel.SortDirection))
-        {
-            if (e.PropertyName == nameof(TabularColumnViewModel.SortDirection) && IsSmallMode)
-                ApplySort((TabularColumnViewModel)sender!);
-            _ = RefreshWindowAsync();
+            case nameof(TabularColumnViewModel.IsSelected):
+                PickedColumns.Clear();
+                foreach (var picked in Columns.Where(c => c.IsSelected)) PickedColumns.Add(picked);
+                OnPropertyChanged(nameof(IsFilterPanelOpen));
+                break;
+
+            // A filter that narrows the rows, or one that stopped narrowing them, means another set of rows.
+            case nameof(TabularColumnViewModel.Filter) when Columns.Any(c => c.Filter.IsActive) || !_shown.IsEveryRow:
+                _ = ReshowAsync();
+                break;
         }
     }
 
-    /// <summary>Re-loads the current window using filter + focal row. Called after
-    /// scroll, filter, or morph changes.</summary>
-    public async Task RefreshWindowAsync()
+    // ── The rows shown ────────────────────────────────────────────────────
+
+    /// <summary>
+    /// The view shows the places <paramref name="first"/> to <paramref name="last"/>: where it stands is noted, and a window is read
+    /// there unless what is read — or being read — covers them.
+    /// </summary>
+    public void ShowPlaces(int first, int last)
     {
-        if (_source is null) return;
+        if (_shown.Count == 0) return;
+        first = Math.Clamp(first, 0, _shown.Count - 1);
+        last  = Math.Clamp(last, first, _shown.Count - 1);
+        _viewFirst = first;
+        _viewLast  = last;
+        FocalRow   = _shown.RowAt(first);
+
+        if (Covers(first, last)) return;
+        _ = LoadWindowAsync(Math.Max(0, first - WindowLead));
+    }
+
+    /// <summary>Whether the window read, or the one being read, holds the places <paramref name="first"/> to <paramref name="last"/>.</summary>
+    private bool Covers(int first, int last)
+        => first >= _windowFrom && last < _windowEnd
+        || _readingFrom >= 0 && first >= _readingFrom && last < _readingFrom + WindowSize;
+
+    /// <summary>Re-reads the window where it stands — after a change to what its rows show.</summary>
+    public Task RefreshWindowAsync() => LoadWindowAsync(Math.Max(0, _windowFrom));
+
+    /// <summary>
+    /// Reads the window from the place <paramref name="from"/>: the rows shown from there on, and the window they make is what the grid
+    /// holds. A newer read supersedes it. While every row is shown, what it read says how long the file is: a window that ended short
+    /// ends the file there, and one that read past the count says the file is at least that long.
+    /// </summary>
+    private async Task LoadWindowAsync(int from)
+    {
+        if (_file?.Rows is not { } source) return;
 
         _windowCts.Cancel();
         _windowCts = new CancellationTokenSource();
         var ct = _windowCts.Token;
 
-        // FocalRow now means "the top row currently visible in the viewport". Load 150
-        // rows starting AT that row so the in-memory window covers the visible viewport
-        // (plus the off-screen buffer below for forward scrolling).
-        int fromRow    = System.Math.Max(0, FocalRow);
-        var filter     = BuildColumnFilter();
-
-        // While the grid is pinned to a search result set, ask for far more rows than fit: the
-        // restriction is by absolute index, which RowFilter (it only sees cells) cannot express.
-        int want = _restrictRows is null ? VisibleWindowSize : SearchScanCap;
-
-        List<HydratedRow> rows;
-        try { rows = await _source.GetVisibleAsync(fromRow, want, filter, ct); }
-        catch (Exception ex) { _shell.ShowError(ex.Message); return; }
-        if (ct.IsCancellationRequested) return;  // a newer scroll superseded us — drop the result
-
-        if (_restrictRows is not null)
-            rows = rows.Where(r => _restrictRows.Contains(r.AbsoluteIndex)).Take(VisibleWindowSize).ToList();
-
-        // Reconcile KnownRowCount with what the reader actually saw:
-        //  - If we observed a row index past the current count, GROW (RowCounter may have
-        //    undercounted on a file with CR-only or mixed line endings).
-        //  - If we got a partial window (rows.Count > 0 && < window size), that's a clear
-        //    EOF signal — clamp to the observed last row.
-        //  - If we got 0 rows back, we requested past EOF but we have no way to know where
-        //    EOF actually is from this signal alone. Leave KnownRowCount alone so the count
-        //    doesn't oscillate downward chasing the scroll position the user dragged to.
-        //  - A pinned search window is not an EOF signal either: it is a hand-picked subset, so its
-        //    last row says nothing about where the file ends.
-        bool filterActive = Columns.Any(c => c.Filter.IsActive);
-        if (!filterActive && _restrictRows is null && rows.Count > 0)
+        if (_shown.Count == 0)
         {
-            int observedTotal = rows[^1].AbsoluteIndex + 1;
-            if (KnownRowCount is null || observedTotal > KnownRowCount)
-                KnownRowCount = observedTotal;
-            if (rows.Count < VisibleWindowSize && KnownRowCount > observedTotal)
-                KnownRowCount = observedTotal;
+            _readingFrom = -1;
+            ShowWindow(0, [], reachedEnd: true);
+            return;
         }
 
-        Window.Clear();
-        foreach (var r in rows) Window.Add(new TabularRowViewModel(r.AbsoluteIndex, r.Cells));
-        RefreshColumnSamples(rows);
-        ReclassifyColumnTypesFromSamples();
-        ApplyRowSelectionToWindow();
+        from = Math.Clamp(from, 0, _shown.Count - 1);
+        _readingFrom = from;
+        var fromRow = _shown.RowAt(from);
+
+        // Pinned rows are not every row a filter passes: the read passes over the others to reach them.
+        var want = _pinnedRows is null ? WindowSize : SearchScanCap;
+
+        List<HydratedRow> rows;
+        try { rows = await source.GetVisibleAsync(fromRow, want, BuildColumnFilter(), ct); }
+        catch (Exception ex)
+        {
+            if (!ct.IsCancellationRequested) _readingFrom = -1;
+            _shell.ShowError(ex.Message);
+            return;
+        }
+        if (ct.IsCancellationRequested) return;   // a newer read superseded this one — drop its result
+        _readingFrom = -1;
+
+        var reachedEnd = rows.Count < want;
+        if (_shown.IsEveryRow && rows.Count > 0)
+        {
+            var observed = rows[^1].AbsoluteIndex + 1;
+            if (reachedEnd) KnownRowCount = observed;
+            else if (observed > TotalRowCount)
+            {
+                _rowsSeen = observed;
+                OnRowCountChanged();
+            }
+        }
+
+        ShowWindow(from, rows, reachedEnd && _shown.IsComplete);
+    }
+
+    /// <summary>The rows read from the place <paramref name="from"/> are what the grid holds now, each at its place.</summary>
+    private void ShowWindow(int from, IReadOnlyList<HydratedRow> rows, bool reachedEnd)
+    {
+        var width  = Columns.Count;
+        var placed = new Dictionary<int, TabularRowViewModel>();
+        var window = new List<TabularRowViewModel>();
+        foreach (var read in rows)
+        {
+            var place = _shown.PositionOf(read.AbsoluteIndex);
+            if (place < 0) continue;
+
+            var row = new TabularRowViewModel(read.AbsoluteIndex, Padded(read.Cells, width));
+            placed[place] = row;
+            window.Add(row);
+            if (window.Count >= WindowSize) break;
+        }
+
+        _window     = window;
+        _windowFrom = from;
+        _windowEnd  = reachedEnd ? int.MaxValue : placed.Count > 0 ? placed.Keys.Max() + 1 : from;
+        Rows.Hold(placed);
+
+        TakeSamples(window);
+        WidenColumnTypes();
+        ApplySearchHitsToWindow();
+        OnPropertyChanged(nameof(Window));
+    }
+
+    private static IReadOnlyList<string> Padded(string[] cells, int width)
+    {
+        if (cells.Length >= width) return cells;
+        var padded = new string[width];
+        Array.Copy(cells, padded, cells.Length);
+        Array.Fill(padded, string.Empty, cells.Length, width - cells.Length);
+        return padded;
+    }
+
+    /// <summary>Places were added at the end, from <paramref name="before"/>: the grid has them, and the window no longer reaches past them.</summary>
+    private void Grew(int before)
+    {
+        Rows.Resize(_shown.Count);
+        NoteShown();
+        if (_shown.Count < before) return;
+
+        _windowEnd = Math.Min(_windowEnd, before);
+        if (_viewLast >= before && !Covers(_viewFirst, _viewLast))
+            _ = LoadWindowAsync(Math.Max(0, _viewFirst - WindowLead));
+    }
+
+    private void NoteShown()
+    {
+        ShownRowCount = _shown.Count;
+        IsNarrowed    = !_shown.IsEveryRow;
     }
 
     /// <summary>
-    /// After each window refresh, ratchets the display type of every column whose type
-    /// hasn't been explicitly set by the user (via Evaluate As). Only WIDENS — the type
-    /// from the initial sample is the starting point, and each subsequent window can
-    /// only promote to a broader type that fits both the old type and what was just
-    /// observed (Integer→Decimal when a decimal shows up, Date→DateTime when a time
-    /// shows up, anything-conflict→String). This prevents the column header from
-    /// flip-flopping as the user scrolls through a long file with locally-uniform data.
+    /// Shows another set of rows: those the column filters let through — found in one pass, added as they are found — the rows a search
+    /// pinned, or every row. The grid starts afresh, and the view goes back to <paramref name="keepRow"/> where it is still shown, else
+    /// to the top.
     /// </summary>
-    private void ReclassifyColumnTypesFromSamples()
+    private async Task ReshowAsync(int keepRow = -1)
+    {
+        if (_file?.Rows is not { } source) return;
+
+        _findCts.Cancel();
+        _findCts = new CancellationTokenSource();
+        var ct = _findCts.Token;
+
+        var filter    = BuildColumnFilter();
+        var filtering = Columns.Any(c => c.Filter.IsActive);
+        if (_pinnedRows is not null) _shown.ShowPicked(_pinnedRows, complete: true);
+        else if (!filtering)         _shown.ShowEveryRow(TotalRowCount);
+        else                         _shown.ShowPicked([], complete: false);
+
+        _selectedRuns = [];
+        OnPropertyChanged(nameof(SelectedRowCount));
+        _windowFrom = _windowEnd = _readingFrom = -1;
+        Rows.Reset(_shown.Count);
+        NoteShown();
+
+        if (!_shown.IsComplete)
+        {
+            IsFiltering = true;
+            await source.FindAsync(filter, found => _ = _shell.RunOnUiAsync(() => OnRowsFound(found, ct)), ct);
+            await _shell.RunOnUiAsync(() =>
+            {
+                if (ct.IsCancellationRequested) return;
+                _shown.Complete();
+                IsFiltering = false;
+                if (!Covers(_viewFirst, _viewLast)) _ = LoadWindowAsync(Math.Max(0, _viewFirst - WindowLead));
+            });
+            return;
+        }
+
+        IsFiltering = false;
+        var place = keepRow >= 0 ? _shown.PositionOf(keepRow) : -1;
+        if (place >= 0) await MoveToAsync(place);
+        else await LoadWindowAsync(0);
+    }
+
+    private void OnRowsFound(IReadOnlyList<int> found, CancellationToken ct)
+    {
+        if (ct.IsCancellationRequested || found.Count == 0) return;
+        var before = _shown.Count;
+        _shown.Append(found);
+        Grew(before);
+    }
+
+    /// <summary>Brings the place <paramref name="place"/> into view, the row there at the top, and reads the window there.</summary>
+    private Task MoveToAsync(int place)
+    {
+        if (_shown.Count == 0) return Task.CompletedTask;
+        place = Math.Clamp(place, 0, _shown.Count - 1);
+        var span   = Math.Max(0, _viewLast - _viewFirst);
+        FocalRow   = _shown.RowAt(place);
+        _viewFirst = place;
+        _viewLast  = Math.Min(_shown.Count - 1, place + span);
+        ScrollRequested?.Invoke(this, place);
+        return Covers(place, place) ? Task.CompletedTask : LoadWindowAsync(Math.Max(0, place - WindowLead));
+    }
+
+    /// <summary>Brings the place <paramref name="place"/> into view.</summary>
+    public void ScrollToPlace(int place) => _ = MoveToAsync(place);
+
+    /// <summary>Brings <paramref name="row"/> of the file into view, where it is shown.</summary>
+    private Task MoveToRowAsync(int row)
+    {
+        var place = _shown.PositionOf(row);
+        return place < 0 ? Task.CompletedTask : MoveToAsync(place);
+    }
+
+    /// <summary>
+    /// After each window read, widens the type of every column the person has not typed (Evaluate as) as far as the rows read need. Only
+    /// widens, so a column's header does not flip back and forth as the view moves through locally uniform data.
+    /// </summary>
+    private void WidenColumnTypes()
     {
         foreach (var col in Columns)
         {
-            if (col.IsTypeExplicit || col.SampleValues.Count == 0) continue;
-            var inferred = ColumnTypeInferrer.AggregateColumn(col.SampleValues);
-            var widened  = ColumnTypeInferrer.Promote(col.DisplayType, inferred);
-            if (col.DisplayType != widened)
-            {
-                col.DetectedType = widened;
-                col.DisplayType  = widened;
-            }
+            if (col.IsTypeExplicit) continue;
+            var widened = col.Sample.Widen(col.DisplayType);
+            if (col.DisplayType == widened) continue;
+            col.DetectedType = widened;
+            col.DisplayType  = widened;
         }
     }
 
-    /// <summary>
-    /// Refills each column's <see cref="TabularColumnViewModel.SampleValues"/> from the
-    /// rows currently in the window. The header context menu uses these to decide which
-    /// split separators and target types to surface.
-    /// </summary>
-    private void RefreshColumnSamples(IReadOnlyList<HydratedRow> rows)
+    /// <summary>Refills each column's sample from the rows read — what its actions are offered from.</summary>
+    private void TakeSamples(IReadOnlyList<TabularRowViewModel> rows)
     {
-        const int Cap = 100;
-        foreach (var c in Columns) c.SampleValues.Clear();
+        foreach (var c in Columns) c.Sample.Clear();
         foreach (var row in rows)
-        {
-            for (int i = 0; i < Columns.Count && i < row.Cells.Length; i++)
-            {
-                var s = row.Cells[i];
-                if (string.IsNullOrWhiteSpace(s)) continue;
-                if (Columns[i].SampleValues.Count >= Cap) continue;
-                Columns[i].SampleValues.Add(s);
-            }
-        }
+            for (int i = 0; i < Columns.Count && i < row.Cells.Count; i++)
+                Columns[i].Sample.Add(row.Cells[i]);
     }
 
     /// <summary>The AND of every active per-column filter. Separate from the "?" search restriction,
     /// which is cross-column and composes with this rather than replacing it.</summary>
-    private RowFilter BuildColumnFilter()
+    private RowFilter BuildColumnFilter() => ColumnFilter.AllOf([.. Columns.Select(c => c.Filter)]);
+
+    // ── Row selection ─────────────────────────────────────────────────────
+
+    /// <summary>How many rows are selected.</summary>
+    public int SelectedRowCount => _selectedRuns.Sum(run => run.Count);
+
+    /// <summary>The grid's selection: runs of places, each its first and how many.</summary>
+    public void SelectPlaces(IEnumerable<(int First, int Count)> runs)
     {
-        var active = Columns
-            .Select((c, i) => (Filter: c.Filter, Index: i))
-            .Where(x => x.Filter.IsActive)
-            .ToArray();
-        if (active.Length == 0) return _ => true;
-        return cells =>
+        _selectedRuns = [.. runs.Where(run => run.Count > 0)];
+        OnPropertyChanged(nameof(SelectedRowCount));
+    }
+
+    /// <summary>Whether <paramref name="row"/> of the file is selected.</summary>
+    public bool IsRowSelected(int row)
+    {
+        var place = _shown.PositionOf(row);
+        if (place < 0) return false;
+        foreach (var (first, count) in _selectedRuns)
+            if (place >= first && place < first + count) return true;
+        return false;
+    }
+
+    // ── Ordering ──────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Orders a small file's rows by <paramref name="column"/>: up, then down, then back to the file's order. Ordering moves every row, so
+    /// a search's hits, which name rows by where they stood, are let go of.
+    /// </summary>
+    public async Task SortByAsync(TabularColumnViewModel column)
+    {
+        if (!IsSmallMode || _file is null) return;
+        var next = column.SortDirection switch
         {
-            foreach (var (f, i) in active)
-                if (i < cells.Length && !f.Matches(cells[i])) return false;
-            return true;
+            null                         => ListSortDirection.Ascending,
+            ListSortDirection.Ascending  => ListSortDirection.Descending,
+            _                            => (ListSortDirection?)null,
         };
-    }
+        foreach (var c in Columns) c.SortDirection = ReferenceEquals(c, column) ? next : null;
+        _file.Order(column.Index, next, column.DisplayType);
 
-    private void ApplySort(TabularColumnViewModel sortedCol)
-    {
-        if (_source is not SmallFileLoader sm) return;
-        // Single-column sort: clear other columns' direction.
-        foreach (var c in Columns) if (c != sortedCol && c.SortDirection != SortDirection.None) c.SortDirection = SortDirection.None;
-        if (sortedCol.SortDirection == SortDirection.None) return;
-
-        int idx = sortedCol.Index;
-        int dir = sortedCol.SortDirection == SortDirection.Asc ? 1 : -1;
-        var type = sortedCol.DisplayType;
-        // Sort by HYDRATED column value so that splits/merges/etc are honored.
-        sm.SortByHydratedColumn(idx, (a, b) => dir * CompareTyped(a, b, type));
-    }
-
-    private static int CompareTyped(string? a, string? b, CsvDataType type)
-    {
-        a = (a ?? string.Empty).Trim();
-        b = (b ?? string.Empty).Trim();
-        switch (type)
-        {
-            case CsvDataType.Integer:
-                // Use Invariant + AllowThousands so values like "1,200" still sort numerically.
-                // Fall through to decimal if integer parse fails — protects users who classified
-                // a decimal-bearing column as Integer.
-                if (long.TryParse(a, NumberStyles.Integer | NumberStyles.AllowThousands,
-                                  CultureInfo.InvariantCulture, out var ai) &&
-                    long.TryParse(b, NumberStyles.Integer | NumberStyles.AllowThousands,
-                                  CultureInfo.InvariantCulture, out var bi))
-                    return ai.CompareTo(bi);
-                goto case CsvDataType.Decimal;
-            case CsvDataType.Decimal:
-            case CsvDataType.Currency:
-                if (decimal.TryParse(a.TrimStart('$', '€', '£', '¥', '₹', '¤').Trim(),
-                                     NumberStyles.Number | NumberStyles.AllowExponent,
-                                     CultureInfo.InvariantCulture, out var ad) &&
-                    decimal.TryParse(b.TrimStart('$', '€', '£', '¥', '₹', '¤').Trim(),
-                                     NumberStyles.Number | NumberStyles.AllowExponent,
-                                     CultureInfo.InvariantCulture, out var bd))
-                    return ad.CompareTo(bd);
-                break;
-            case CsvDataType.Date:
-            case CsvDataType.DateTime:
-            case CsvDataType.Time:
-                if (DateTime.TryParse(a, CultureInfo.InvariantCulture, DateTimeStyles.None, out var adt) &&
-                    DateTime.TryParse(b, CultureInfo.InvariantCulture, DateTimeStyles.None, out var bdt))
-                    return adt.CompareTo(bdt);
-                break;
-        }
-        return string.Compare(a, b, StringComparison.OrdinalIgnoreCase);
+        ForgetSearch();
+        await ReshowAsync();
     }
 
     // ── Header context menu commands ──────────────────────────────────────
+
+    /// <summary>
+    /// What a column's header menu offers: renaming it; merging it with the one before; filtering it; splitting it by any separator its
+    /// values hold — those they do not are shown, disabled, so the person sees which would and would not split — and reading it as any
+    /// type every value reads as. Text is always offered: any column can be read as words, to sort a number column alphabetically or to
+    /// filter it by a prefix.
+    /// </summary>
+    public IReadOnlyList<ColumnActionItem> ActionsFor(TabularColumnViewModel column)
+    {
+        var index = column.Index;
+
+        var split = SampledColumn.SplitCandidates.Select(separator =>
+        {
+            var present = column.Sample.Contains(separator);
+            var name    = TabularDisplayText.SeparatorName(separator);
+            var shown   = TabularDisplayText.SeparatorGlyph(separator);
+            return new ColumnActionItem(
+                present ? Str.Format("Tabular.Column.SplitItemFormat", name, shown)
+                        : Str.Format("Tabular.Column.SplitNotInSampleFormat", name, shown),
+                present ? new AsyncRelayCommand(() => SplitColumnByAsync(index, separator)) : null,
+                IsEnabled: present);
+        }).ToList();
+
+        var evaluate = Enum.GetValues<CsvDataType>().Select(type =>
+        {
+            var current = column.DisplayType == type;
+            var can     = !current && column.Sample.ReadsAs(type);
+            return new ColumnActionItem(
+                $"{CsvDataTypeIcons.Glyph(type)}  {TabularDisplayText.TypeName(type)}{(current ? "  ✓" : string.Empty)}",
+                can ? new AsyncRelayCommand(() => EvaluateColumnAsAsync(index, type)) : null,
+                IsEnabled: can);
+        }).ToList();
+
+        return
+        [
+            new ColumnActionItem(Str.Get("Tabular.Column.Rename"), new RelayCommand(() => RequestRenameColumn(index))),
+            new ColumnActionItem(Str.Get("Tabular.Column.MergeWithPrevious"),
+                                 index > 0 ? new AsyncRelayCommand(() => MergeWithPreviousAsync(index)) : null,
+                                 IsEnabled: index > 0,
+                                 ToolTip: Str.Get("Tabular.Column.MergeWithPreviousTip")),
+            new ColumnActionItem(Str.Get(column.IsSelected ? "Tabular.Column.StopFiltering" : "Tabular.Column.Filter"),
+                                 new RelayCommand(() => column.IsSelected = !column.IsSelected)),
+            ColumnActionItem.Separator,
+            new ColumnActionItem(Str.Get("Tabular.Column.SplitBy"), Items: split),
+            new ColumnActionItem(Str.Get("Tabular.Column.EvaluateAs"), Items: evaluate),
+        ];
+    }
 
     /// <summary>
     /// Re-interprets the boundary between <paramref name="index"/> and <paramref name="index"/>-1
@@ -695,18 +864,14 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
     /// </summary>
     public async Task MergeWithPreviousAsync(int index)
     {
-        if (index <= 0 || _data is null) return;
-        // Use the separator that originally created the boundary between this column and
-        // the one to its left. For columns produced by a SplitByTransform this is the
-        // split character (so split-then-merge round-trips); for raw file columns it's
-        // the file's detected separator.
-        var effective = _data.EffectiveColumns;
+        if (index <= 0 || _file is null) return;
+        // The separator that made the boundary: a split's own character for a column a split made, so split-then-merge round-trips;
+        // the file's separator for the file's own columns.
+        var effective = _file.Shape.EffectiveColumns;
         string sep = (index < effective.Length ? effective[index].LeftSeparator : null)
-                     ?? _data.Separator?.ToString()
+                     ?? _file.Shape.Separator?.ToString()
                      ?? " ";
-        _data.AddTransform(new MergeWithPreviousTransform(index, sep));
-        RebuildColumns();
-        await RefreshWindowAsync();
+        await ReshapeAsync(new MergeWithPreviousTransform(index, sep));
     }
 
     /// <summary>Splits one column by a literal character into N cells, where N is the
@@ -715,18 +880,8 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
     /// "", over-arity rows keep the overflow inside the last cell.</summary>
     public async Task SplitColumnByAsync(int index, char separator)
     {
-        if (_data is null || index < 0 || index >= Columns.Count) return;
-        int arity = 2;
-        foreach (var s in Columns[index].SampleValues)
-        {
-            // Count separator occurrences cheaply (+1 for arity) without allocating the array.
-            int count = 1;
-            foreach (var ch in s) if (ch == separator) count++;
-            if (count > arity) arity = count;
-        }
-        _data.AddTransform(new SplitByTransform(index, separator, arity));
-        RebuildColumns();
-        await RefreshWindowAsync();
+        if (_file is null || index < 0 || index >= Columns.Count) return;
+        await ReshapeAsync(new SplitByTransform(index, separator, Columns[index].Sample.SplitArity(separator)));
     }
 
     /// <summary>Renames the column at <paramref name="index"/>. The new name is stored
@@ -734,11 +889,9 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
     /// from the raw header tokens and round-trips through ribbon pinning.</summary>
     public async Task RenameColumnAsync(int index, string newHeader)
     {
-        if (_data is null || index < 0 || index >= Columns.Count) return;
+        if (_file is null || index < 0 || index >= Columns.Count) return;
         if (string.IsNullOrWhiteSpace(newHeader)) return;
-        _data.AddTransform(new RenameColumnTransform(index, newHeader.Trim()));
-        RebuildColumns();
-        await RefreshWindowAsync();
+        await ReshapeAsync(new RenameColumnTransform(index, newHeader.Trim()));
     }
 
     /// <summary>Opens the shell's text-input overlay pre-filled with the column's
@@ -759,10 +912,25 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
     /// parser succeeds on every non-empty sample value.</summary>
     public async Task EvaluateColumnAsAsync(int index, CsvDataType type)
     {
-        if (_data is null || index < 0 || index >= Columns.Count) return;
-        Columns[index].DisplayType = type;
-        _data.AddTransform(new EvaluateAsTransform(index, type));
+        if (_file is null || index < 0 || index >= Columns.Count) return;
+        Columns[index].IsTypeExplicit = true;
+        Columns[index].DisplayType    = type;
+        _file.Shape.AddTransform(new EvaluateAsTransform(index, type));
         await RefreshWindowAsync();
+    }
+
+    /// <summary>A morph applied: the columns are made again, and the rows shown again from where the view stood.</summary>
+    private async Task ReshapeAsync(IColumnTransform transform)
+    {
+        _file!.Shape.AddTransform(transform);
+        await RelayoutAsync();
+    }
+
+    private async Task RelayoutAsync()
+    {
+        var keep = FocalRow;
+        RebuildColumns();
+        await ReshowAsync(keep);
     }
 
     // ── Template commands ─────────────────────────────────────────────────
@@ -770,7 +938,7 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
     [RelayCommand]
     private void OpenTemplateThis()
     {
-        if (_data is null) return;
+        if (_file is null) return;
         TemplateName        = Path.GetFileNameWithoutExtension(FileName);
         TemplateFolderPath  = Path.GetDirectoryName(FilePath) ?? string.Empty;
         GlobPattern         = "*" + Path.GetExtension(FilePath);
@@ -788,9 +956,9 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
     [RelayCommand(CanExecute = nameof(CanSaveTemplate))]
     private void SaveTemplate()
     {
-        if (_data is null) return;
+        if (_file is null) return;
         var folder = Path.GetDirectoryName(FilePath) ?? string.Empty;
-        var tmpl   = TemplateMatcher.Capture(TemplateName, SelectedScope, folder, GlobPattern.Trim(), _data);
+        var tmpl   = TemplateMatcher.Capture(TemplateName, SelectedScope, folder, GlobPattern.Trim(), _file.Shape);
         _templates.Templates.Add(tmpl);
         _shell.SaveFeatureConfig(_templates);
         IsTemplatePopupOpen = false;
@@ -838,15 +1006,14 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
     }
 
     /// <summary>Replaces the live transform chain with the template's — i.e. loads the file with a
-    /// predefined shape — then rebuilds columns and the visible window.</summary>
+    /// predefined shape — then rebuilds columns and the rows shown.</summary>
     private async Task ApplyTemplateChainAsync(TabularTemplate t)
     {
-        if (_data is null) return;
-        _data.ClearTransforms();
+        if (_file is null) return;
+        _file.Shape.ClearTransforms();
         foreach (var tr in TransformSerializer.Deserialize(t.TransformsJson))
-            _data.AddTransform(tr);
-        RebuildColumns();
-        await RefreshWindowAsync();
+            _file.Shape.AddTransform(tr);
+        await RelayoutAsync();
     }
 
     private void RebuildPanelTemplates()
@@ -855,52 +1022,11 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
         var src = IsChooseMode ? (IEnumerable<TabularTemplate>)_pendingChoices : _templates.Templates;
         foreach (var t in src)
         {
-            bool compat = _data is not null &&
-                          TemplateMatcher.IsCompatible(t, _data.RawShape, _data.RawHeaderCells);
+            bool compat = _file is not null &&
+                          TemplateMatcher.IsCompatible(t, _file.Shape.RawShape, _file.Shape.RawHeaderCells);
             if (!IsChooseMode && ShowOnlyCompatible && !compat) continue;
             PanelTemplates.Add(new TemplateItemViewModel(t, compat));
         }
-    }
-
-    // ── Row selection (Excel-style) ───────────────────────────────────────
-
-    public void HandleRowClick(int absoluteIndex, bool ctrl, bool shift)
-    {
-        if (shift && _selectionAnchorRow >= 0)
-        {
-            int lo = System.Math.Min(_selectionAnchorRow, absoluteIndex);
-            int hi = System.Math.Max(_selectionAnchorRow, absoluteIndex);
-            SelectedRowIndices.Clear();
-            for (int r = lo; r <= hi; r++) SelectedRowIndices.Add(r);
-        }
-        else if (ctrl)
-        {
-            if (!SelectedRowIndices.Remove(absoluteIndex)) SelectedRowIndices.Add(absoluteIndex);
-            _selectionAnchorRow = absoluteIndex;
-        }
-        else
-        {
-            SelectedRowIndices.Clear();
-            SelectedRowIndices.Add(absoluteIndex);
-            _selectionAnchorRow = absoluteIndex;
-        }
-        ApplyRowSelectionToWindow();
-    }
-
-    private void ApplyRowSelectionToWindow()
-    {
-        var set = new HashSet<int>(SelectedRowIndices);
-        foreach (var row in Window) row.IsSelected = set.Contains(row.AbsoluteIndex);
-        ApplySearchHitsToWindow();
-    }
-
-    /// <summary>Background row counter periodic callback. Only updates KnownRowCount if
-    /// the new value isn't smaller than the currently observed one — so a slow file scan
-    /// that's still in progress doesn't undo growth we already learned from the reader.</summary>
-    private void GrowKnownRowCount(int value)
-    {
-        if (KnownRowCount is null || value > KnownRowCount.Value)
-            KnownRowCount = value;
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────
@@ -953,11 +1079,12 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
     public void Dispose()
     {
         _windowCts.Cancel();
+        _findCts.Cancel();
         _countCts?.Cancel();
 
         try { _counting?.Wait(TimeSpan.FromSeconds(5)); }
         catch (AggregateException) { /* a cancelled or failed count has nothing left to release */ }
 
-        _source?.Dispose();
+        _file?.Dispose();
     }
 }

@@ -112,28 +112,33 @@ public class TabularSurfaceTests
 
     [TestMethod]
     [CoversNode("tabular-row-select")]
-    public void RowClick_SelectsOne_CtrlToggles_ShiftExtendsARange()
+    public void SelectedPlaces_AreTheRowsTheyShow()
     {
         var csv = WriteCsv(out var dir, "a,b,c\n1,2,3\n4,5,6\n7,8,9\n0,0,0\n");
         try
         {
             var vm = Load(csv);
 
-            vm.HandleRowClick(0, ctrl: false, shift: false);
-            CollectionAssert.AreEquivalent(new[] { 0 }, vm.SelectedRowIndices.ToArray());
+            // The grid's clicks (one, Ctrl to add, Shift to extend) are the grid's; what the page takes is the runs of places they
+            // leave selected, and the rows of the file those places show.
+            vm.SelectPlaces([(0, 1)]);
+            Assert.AreEqual(1, vm.SelectedRowCount);
+            Assert.IsTrue(vm.IsRowSelected(0));
+            Assert.IsFalse(vm.IsRowSelected(1));
 
-            vm.HandleRowClick(2, ctrl: true, shift: false);
-            CollectionAssert.AreEquivalent(new[] { 0, 2 }, vm.SelectedRowIndices.ToArray());
+            vm.SelectPlaces([(0, 1), (2, 1)]);
+            Assert.AreEqual(2, vm.SelectedRowCount);
+            Assert.IsTrue(vm.IsRowSelected(2));
+            Assert.IsFalse(vm.IsRowSelected(1));
 
-            vm.HandleRowClick(2, ctrl: true, shift: false);   // ctrl-click again toggles it back off
-            CollectionAssert.AreEquivalent(new[] { 0 }, vm.SelectedRowIndices.ToArray());
+            vm.SelectPlaces([(0, 3)]);
+            Assert.AreEqual(3, vm.SelectedRowCount);
+            Assert.IsTrue(new[] { 0, 1, 2 }.All(vm.IsRowSelected));
+            Assert.IsFalse(vm.IsRowSelected(3));
 
-            vm.HandleRowClick(0, ctrl: false, shift: false);
-            vm.HandleRowClick(2, ctrl: false, shift: true);   // extend from the anchor
-            CollectionAssert.AreEquivalent(new[] { 0, 1, 2 }, vm.SelectedRowIndices.ToArray());
-
-            vm.HandleRowClick(3, ctrl: false, shift: false);  // a plain click replaces the selection
-            CollectionAssert.AreEquivalent(new[] { 3 }, vm.SelectedRowIndices.ToArray());
+            vm.SelectPlaces([]);
+            Assert.AreEqual(0, vm.SelectedRowCount);
+            StringAssert.Contains(vm.GetContext(), "First visible rows", "with nothing selected the context peeks at the rows in view");
         }
         finally { Directory.Delete(dir, recursive: true); }
     }

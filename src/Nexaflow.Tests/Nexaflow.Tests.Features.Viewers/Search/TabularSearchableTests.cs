@@ -11,6 +11,7 @@ using Nexaflow.Features.Tabular.ViewModels;
 using Nexaflow.Search;
 using Nexaflow.Tests.Fixtures;
 using NSubstitute;
+using Nexaflow.Features.Tabular.Models;
 
 namespace Nexaflow.Tests.Features.Search;
 
@@ -188,10 +189,12 @@ public class TabularSearchableTests : SearchableContentConformanceTests
         await vm.ClearSearchCommand.ExecuteAsync(null);
 
         Assert.IsFalse(vm.IsSearchActive);
-        // Clearing un-pins; it does NOT scroll away from where the user was left. So the window is the
-        // ordinary contiguous run from the focal row — row 3 is back, which the pin had excluded.
+        // Clearing un-pins; it does NOT scroll away from where the user was left. So every row is listed again, the view still on
+        // row 2 — and row 3 is back, which the pin had excluded.
         Assert.AreEqual(2, vm.FocalRow);
-        CollectionAssert.AreEqual(new[] { 2, 3 }, vm.Window.Select(r => r.AbsoluteIndex).ToArray());
+        CollectionAssert.AreEqual(new[] { 0, 1, 2, 3 }, vm.Window.Select(r => r.AbsoluteIndex).ToArray());
+        Assert.AreEqual(4, vm.ShownRowCount);
+        Assert.IsFalse(vm.IsNarrowed);
         Assert.IsTrue(vm.Window.All(r => !r.IsSearchHit));
     });
 
