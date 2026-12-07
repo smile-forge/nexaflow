@@ -100,10 +100,10 @@ public class ExecutableJourneyTests : UiJourneyTestBase
         CheckExists("The functions it is used for", "Executable_DependencyDetailFunctions");
         CheckExists("Detail pane splitter", "Executable_DependencyDetailSplitter");
         CheckExists("Locate", "Executable_LocateDependency");
-        Check("Picking a module below the root offers to inspect it", () =>
-            SelectTreeRow("Executable_DependencyTree", 1) && WaitForFs(() => Exists("Executable_DependencyDetailInspect"), 5));
-        Check("The root again", () =>
-            SelectTreeRow("Executable_DependencyTree", 0) && WaitForFs(() => Exists("Executable_DependencyDetailImportsLink"), 5));
+        // The sample is a managed assembly with no native imports, so the root is the only module: what the pane offers a module
+        // below it (Inspect) is asserted headlessly, in ExecutableViewTests.
+        Check("The file already open is not offered for inspecting again", () => !Exists("Executable_DependencyDetailInspect"));
+        CheckExists("The root's link to its own imports", "Executable_DependencyDetailImportsLink");
         CheckDoes("The root's link goes to its own imports", "Executable_DependencyDetailImportsLink",
                   () => WaitForId("Executable_ImportTree", 8) is not null);
 

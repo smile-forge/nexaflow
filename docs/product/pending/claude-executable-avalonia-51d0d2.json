@@ -64,6 +64,11 @@
           "type": "code",
           "doc": "src/Nexaflow.Features/Nexaflow.Features.Executable/Controls/EntropyHeatmap.cs",
           "class": "EntropyHeatmap"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Executable/Controls/InspectorPane.cs",
+          "class": "InspectorPane"
         }
       ],
       "concerns": {

@@ -48,9 +48,6 @@ public partial class ExecutableView : UserControl, IDisposable
     /// <summary>How much room the diagram took when it was last laid out, so the next laying says what it gained.</summary>
     private CanvasBounds? _spread;
 
-    /// <summary>Set by "collapse all": the next laying is a first sight of the graph again, and is fitted.</summary>
-    private bool _refitDiagram;
-
     public ExecutableView()
     {
         InitializeComponent();
@@ -214,8 +211,7 @@ public partial class ExecutableView : UserControl, IDisposable
     /// </summary>
     private void OnDependencyViewReset()
     {
-        _spread       = null;
-        _refitDiagram = true;
+        _spread = null;
         DependencyDiagram.ResetDiagramViews();
     }
 
@@ -228,7 +224,8 @@ public partial class ExecutableView : UserControl, IDisposable
     /// <summary>
     /// The diagram has been laid out again — a module opened up, or the pane resized.
     /// <para>
-    /// Only the first sight of it is fitted (the surface does that itself, as its content arrives). After that the reader's zoom is
+    /// Only the first sight of a graph is fitted — the first laying out with anything in it, not the surface's own fit of a pane that
+    /// was still empty. After that the reader's zoom is
     /// theirs: opening a module is a question about one part of the graph, not a request to see the whole of it from further away,
     /// and refitting answered a question nobody asked by shrinking everything. So the view keeps its scale and moves the least that
     /// brings what appeared onto the page — which is the part they asked for.
@@ -238,20 +235,19 @@ public partial class ExecutableView : UserControl, IDisposable
     {
         _overview.Retake();
 
-        if (Spread() is not { } now) return;
+        // Before a walk has landed there is no graph to see, only the empty diagram waiting for one; and laid out while the tree is
+        // shown instead, the surface has no room to fit into. Either way the first sight is still to come.
+        if (_model is not { DependencyNodes.Count: > 0 } || Spread() is not { } now
+            || DependencyViewport.Bounds is not { Width: > 0, Height: > 0 }) return;
 
         var before = _spread;
         _spread = now;
 
         if (before is not { } was)
         {
-            if (_refitDiagram)
-            {
-                _refitDiagram = false;
-                DependencyViewport.FitToContent();
-            }
+            DependencyViewport.FitToContent();
             return;
-        }
+            }
 
         if (Appeared(was, now) is { } appeared) DependencyViewport.Reveal(appeared);
     }

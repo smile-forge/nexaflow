@@ -229,6 +229,13 @@
             <Setter Property="Margin" Value="0,0,0,12"/>
         </Style>
         <!-- A pane, so two lists side by side read as two panes rather than one wall. -->
+        <Style Selector="ContentControl.pane">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="10,8"/>
+        </Style>
         <Style Selector="Border.pane">
             <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
@@ -257,6 +264,12 @@
         </Style>
         <Style Selector="tables|NexaGrid.inspector tables|NexaGridRow[(views|InspectorRowMarks.IsSearchHit)=True]">
             <Setter Property="Background" Value="{DynamicResource Search.RowWash}"/>
+        </Style>
+
+        <!-- A function list reads as a list of names, one to a line, not as rows of buttons. -->
+        <Style Selector="ListBox.functions ListBoxItem">
+            <Setter Property="Padding" Value="4,1"/>
+            <Setter Property="MinHeight" Value="0"/>
         </Style>
 
         <Style Selector="TreeView.inspector">
@@ -497,10 +510,11 @@
                                       AutomationProperties.AutomationId="Executable_DependencyDetailSplitter"
                                       IsVisible="{Binding HasDependencySelection}"/>
 
-                        <Border Grid.Column="2" Classes="pane" AutomationProperties.AutomationId="Executable_DependencyDetail"
-                                IsVisible="{Binding HasDependencySelection}">
+                        <!-- A pane UI Automation's control view has, and its id with it, which a border is not. -->
+                        <ctl:InspectorPane Grid.Column="2" Classes="pane" AutomationProperties.AutomationId="Executable_DependencyDetail"
+                                           IsVisible="{Binding HasDependencySelection}">
                             <DockPanel>
-                                <SelectableTextBlock DockPanel.Dock="Top" Text="{Binding SelectedDependency.Name}"
+                                <SelectableTextBlock DockPanel.Dock="Top" Text="{Binding SelectedDependencyName}"
                                                      FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap"
                                                      Foreground="{DynamicResource TextBrush}"
                                                      AutomationProperties.AutomationId="Executable_DependencyDetailName"/>
@@ -529,7 +543,7 @@
                                         IsVisible="{Binding SelectedDependencyIsRoot}"
                                         Command="{Binding ShowImportsSectionCommand}"/>
 
-                                <ListBox ItemsSource="{Binding SelectedDependency.ImportedFunctions}"
+                                <ListBox Classes="functions" ItemsSource="{Binding SelectedDependencyFunctions}"
                                          Background="Transparent" BorderThickness="0"
                                          AutomationProperties.AutomationId="Executable_DependencyDetailFunctions"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
@@ -541,7 +555,7 @@
                                     </ListBox.ItemTemplate>
                                 </ListBox>
                             </DockPanel>
-                        </Border>
+                        </ctl:InspectorPane>
                     </Grid>
                 </DockPanel>
             </controls:VerticalTabItem>

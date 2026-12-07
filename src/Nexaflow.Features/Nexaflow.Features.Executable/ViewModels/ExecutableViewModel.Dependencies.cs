@@ -149,9 +149,17 @@ public sealed partial class ExecutableViewModel
     [NotifyPropertyChangedFor(nameof(SelectedDependencyFunctionsCaption))]
     [NotifyPropertyChangedFor(nameof(SelectedDependencyIsRoot))]
     [NotifyPropertyChangedFor(nameof(SelectedDependencyIsNotRoot))]
+    [NotifyPropertyChangedFor(nameof(SelectedDependencyName))]
+    [NotifyPropertyChangedFor(nameof(SelectedDependencyFunctions))]
     private DependencyNode? _selectedDependency;
 
     public bool HasDependencySelection => SelectedDependency is not null;
+
+    /// <summary>The picked module's name — empty, rather than missing, while nothing is picked and the pane is closed.</summary>
+    public string SelectedDependencyName => SelectedDependency?.Name ?? string.Empty;
+
+    /// <summary>What the picked module's importer uses of it — none while nothing is picked.</summary>
+    public IReadOnlyList<string> SelectedDependencyFunctions => SelectedDependency?.ImportedFunctions ?? [];
 
     /// <summary>The one-line "what is this" under the module's name.</summary>
     public string SelectedDependencyDetail =>
