@@ -40,8 +40,10 @@
             <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         </Style>
-        <Style Selector="tables|NexaGrid#RootTable tables|NexaGridRow" x:DataType="vm:JsonDisplayItem">
-            <Setter Property="views:JsonRowMarks.IsSearchHit" Value="{Binding IsSearchHit}"/>
+        <!-- A table row waits with no item until its batch arrives, then is handed it in place. A compiled binding in a row style
+             stays with what it saw before the item came, so this one is a reflection binding, which reads whatever the row holds. -->
+        <Style Selector="tables|NexaGrid#RootTable tables|NexaGridRow">
+            <Setter Property="views:JsonRowMarks.IsSearchHit" Value="{ReflectionBinding IsSearchHit}"/>
         </Style>
         <Style Selector="tables|NexaGrid#RootTable tables|NexaGridRow[(views|JsonRowMarks.IsSearchHit)=True]">
             <Setter Property="Background" Value="{DynamicResource Search.RowWash}"/>

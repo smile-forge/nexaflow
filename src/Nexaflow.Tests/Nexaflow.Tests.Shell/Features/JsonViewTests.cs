@@ -297,4 +297,93 @@ public class JsonViewTests
         Assert.IsNull(page.RootTable, "the table stops following the list");
         window.Close();
     });
+
+    [TestMethod]
+    [CoversNode("json-search")]
+    public void ASearchMark_FollowsItsItem_WhenARowIsReusedForAnother() => HeadlessShell.RunAsync(async () =>
+    {
+        // Four hundred items: far more than either the list or the table draws at once, so scrolling hands the rows drawn to others.
+        var (page, view, window) = await OpenAsync(Sample("[" + string.Join(",", Enumerable.Range(0, 400).Select(i => $"{{\"id\":{i},\"n\":\"x{i}\"}}")) + "]"));
+        static bool Hit(JsonNodeModel node) => node.Index % 7 == 0;
+
+        foreach (var row in page.DisplayItems.Where(d => d.Depth == 1)) row.IsSearchHit = Hit(row.Node);
+        Settle(window);
+
+        var list = Named<ListBox>(view, "Json_DisplayList");
+        void ListFollows(string where)
+        {
+            var drawn = list.GetRealizedContainers().Where(c => c.IsVisible && c.DataContext is JsonDisplayItem { Depth: 1 }).ToList();
+            Assert.IsTrue(drawn.Any(c => ((JsonDisplayItem)c.DataContext!).IsSearchHit), $"{where}: a marked row is drawn");
+            foreach (var row in drawn)
+                Assert.AreEqual(((JsonDisplayItem)row.DataContext!).IsSearchHit, JsonRowMarks.GetIsSearchHit(row), $"{where}: list row of {((JsonDisplayItem)row.DataContext!).Node.DisplayKey}");
+        }
+        ListFollows("the list's top");
+        var listRows = list.GetRealizedContainers().Select(c => (Row: c, Item: c.DataContext)).ToList();
+        list.ScrollIntoView(page.DisplayItems[300]);
+        Settle(window);
+        Assert.IsTrue(listRows.Any(r => r.Row.IsVisible && r.Row.DataContext is JsonDisplayItem && !ReferenceEquals(r.Row.DataContext, r.Item)),
+            "the list drew other items in rows it had already made");
+        ListFollows("the list scrolled down");
+        list.ScrollIntoView(page.DisplayItems[20]);
+        Settle(window);
+        ListFollows("the list scrolled back");
+
+        page.SelectedDisplayItem = page.DisplayItems[0];
+        page.SetTableModeCommand.Execute(null);
+        foreach (var row in page.DisplayItems.OfType<JsonTableRowDisplayItem>()) row.IsSearchHit = Hit(row.Node);
+        Settle(window);
+
+        var grid = Named<NexaGrid>(view, "Json_RootTable");
+        void TableFollows(string where)
+        {
+            var drawn = grid.RealizedRows.Where(r => r.IsVisible && r.DataContext is JsonDisplayItem).ToList();
+            Assert.IsTrue(drawn.Any(r => ((JsonDisplayItem)r.DataContext!).IsSearchHit), $"{where}: a marked row is drawn");
+            foreach (var row in drawn)
+                Assert.AreEqual(((JsonDisplayItem)row.DataContext!).IsSearchHit, JsonRowMarks.GetIsSearchHit(row), $"{where}: table row {row.Index}");
+        }
+        TableFollows("the table's top");
+        var tableRows = grid.RealizedRows.Select(r => (Row: r, Item: r.DataContext)).ToList();
+        grid.ScrollIntoView(300);
+        Settle(window);
+        Assert.IsTrue(tableRows.Any(r => r.Row.IsVisible && r.Row.DataContext is JsonDisplayItem && !ReferenceEquals(r.Row.DataContext, r.Item)),
+            "the table drew other items in rows it had already made");
+        TableFollows("the table scrolled down");
+        grid.ScrollIntoView(20);
+        Settle(window);
+        TableFollows("the table scrolled back");
+        window.Close();
+    });
+
+    [TestMethod]
+    [CoversNode("json-search")]
+    public void ASearchMark_FollowsItsItem_WhenAWaitingRowOfAStreamedTableIsHandedIt() => HeadlessShell.RunAsync(async () =>
+    {
+        // Past the large-file threshold, so the table's rows past the first batch wait for their items and are handed them as batches
+        // arrive — the same row, its item changed in place.
+        var (page, view, window) = await OpenAsync(Sample("[" + string.Join(",\n", Enumerable.Range(0, 30000).Select(i => $"{{\"id\":{i},\"name\":\"item_{i}\",\"note\":\"an entry long enough that thirty thousand of them stream\"}}")) + "]"));
+        Assert.IsTrue(page.IsLargeFile, "the file streams");
+        page.SelectedDisplayItem = page.DisplayItems[0];
+        page.SetTableModeCommand.Execute(null);
+        Settle(window);
+
+        var grid = Named<NexaGrid>(view, "Json_RootTable");
+        grid.ScrollIntoView(400);
+        Settle(window);
+        var waiting = grid.RealizedRows.Where(r => r.IsVisible && r.DataContext is null).ToList();
+        Assert.IsTrue(waiting.Count > 0, "rows past what was read wait for their items");
+
+        for (var turn = 0; turn < 100 && waiting.Any(r => r.DataContext is null); turn++)
+        {
+            await Task.Delay(50);
+            Settle(window);
+        }
+        Assert.IsTrue(waiting.All(r => r.DataContext is JsonDisplayItem), "each waiting row was handed its item");
+
+        foreach (var row in page.DisplayItems.OfType<JsonTableRowDisplayItem>()) row.IsSearchHit = row.Node.Index % 7 == 0;
+        Settle(window);
+        foreach (var row in waiting)
+            Assert.AreEqual(((JsonDisplayItem)row.DataContext!).IsSearchHit, JsonRowMarks.GetIsSearchHit(row), $"table row {row.Index}");
+        Assert.IsTrue(waiting.Any(JsonRowMarks.GetIsSearchHit), "a row handed its item late is marked like any other");
+        window.Close();
+    });
 }
