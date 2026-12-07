@@ -20,6 +20,7 @@ Works out a maths problem you type in, and keeps each answer below it.
 
 ## Chips
 - A chip appears for each thing a solver recognises in what you have typed. Press one and its answer is appended below. A half-written formula offers only the Solve chips until it is finished.
+- `Ctrl+Enter` takes up the first chip on offer — `=` for a sum — without leaving the keyboard.
 - `=` works out the value, keeping an exact form alongside the rounded decimal.
 - `simplify` collects like terms, `steps` shows each identity used to do it, and `factor` writes a one-variable expression as a product of factors — or a whole number as its primes.
 - Calculus gives one `d/d` chip and one `∫ d` chip per variable in the expression, each labelled with that variable.

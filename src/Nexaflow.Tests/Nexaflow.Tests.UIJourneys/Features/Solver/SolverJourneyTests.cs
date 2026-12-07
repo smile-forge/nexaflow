@@ -56,11 +56,8 @@ public class SolverJourneyTests : UiJourneyTestBase
                 () => WaitForId("Solver_Results", 6) is not null);
 
             // The answer must be laid out across the cell, not squeezed into a column of single
-            // characters. This is a real regression guard, not a tautology: the results scroller
-            // inherits the app's implicit ScrollViewer style, whose HorizontalScrollBarVisibility
-            // is Hidden — and Hidden still enables horizontal scrolling, so the whole subtree gets
-            // measured at infinite width and a FlowDocument collapses to its minimum page width.
-            // Every result then renders one letter per line and display maths vanishes entirely.
+            // characters. A results scroller that scrolls across measures the answer at an unbounded
+            // width, which leaves its text nothing to wrap to and its display maths nowhere to sit.
             Check("The result body fills the cell rather than collapsing to a column", () =>
             {
                 var body = WaitForId("Solver_ResultBody", 6);
@@ -85,6 +82,18 @@ public class SolverJourneyTests : UiJourneyTestBase
                 () => WaitForFs(() => calc.AsTextBox().Text.Length == 0, 3));
             CheckDoes("7 types a seven", "Solver_Key_7",
                 () => WaitForFs(() => calc.AsTextBox().Text == "7", 3));
+
+            // ── Ctrl+Enter takes up the first chip, from the keyboard ────────────
+            Check("Ctrl+Enter answers with the first chip on offer", () =>
+            {
+                if (WaitForId("SolverChip_equals_eval", 6) is null) return false;
+                calc.Focus();
+                Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.RETURN);
+                Wait.UntilInputIsProcessed();
+                return WaitForId("Solver_Results", 6) is not null && calc.AsTextBox().Text == "7";
+            });
+            CheckDoes("Remove that answer", "Solver_Result_Remove",
+                () => WaitForGone("Solver_Results", 4));
         }
 
         // ── the palette ──────────────────────────────────────────────────────

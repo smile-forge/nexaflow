@@ -13,6 +13,6 @@ public sealed class SolverThemeContribution : IThemeContribution
     /// <inheritdoc/>
     public IReadOnlyList<Uri> ResourceDictionaryUris =>
     [
-        new("pack://application:,,,/Nexaflow.Features.Solver;component/Theming/SolverTheme.xaml"),
+        new("avares://Nexaflow.Features.Solver/Theming/SolverTheme.axaml"),
     ];
 }
