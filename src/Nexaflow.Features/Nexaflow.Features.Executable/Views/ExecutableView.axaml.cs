@@ -243,9 +243,10 @@ public partial class ExecutableView : UserControl, IDisposable
         var before = _spread;
         _spread = now;
 
+        // A graph seen for the first time is something new, not a zoom the reader stepped through, so it lands at once.
         if (before is not { } was)
         {
-            DependencyViewport.FitToContent();
+            DependencyViewport.FitToContent(glide: false);
             return;
             }
 
