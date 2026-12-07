@@ -39,7 +39,7 @@ public sealed class HexObjectHandler(IShellServices shell) : IGenericObjectHandl
         };
 
         // OpenTab reuses a matching tab and re-inits it, so an already-open hex view of this file
-        // re-seeks (see HexView.Reinitialize) instead of a second tab appearing.
+        // re-seeks (see HexViewModel.Reinitialize) instead of a second tab appearing.
         shell.OpenTab(HexTabRegistration.StaticPageKind, pageParams);
     }
 }
