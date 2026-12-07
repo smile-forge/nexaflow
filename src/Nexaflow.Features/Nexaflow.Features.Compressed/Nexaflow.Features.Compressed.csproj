@@ -1,25 +1,35 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    The Compressed inspector, the archive formats the runtime's file system reads through it (Handlers/, Codecs/) and the archive
+    actions in the file browser (FileActions/). What an archive holds and everything done to it is the model (Model/: its contents
+    read into a tree, and the archive read, checked, extracted, added to and rewritten through the VFS); the page's view-model
+    stands over it, drawn by an Avalonia view (Views/, [ViewFor]), so the feature ships with the Avalonia shell, which finds it in
+    its catalog — its codec backends (Nexaflow.Features.Compressed.*) beside it.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Icons\Nexaflow.Visuals.Icons.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- [ViewFor], ModalCard, the search chip, {loc:Str}, the depth indent and the grid (NexaGrid) with its theme. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <!-- FileIcon for an entry by its name, and IconGlyph for the actions, tinted in the text colour as the shell draws every icon. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Nexaflow.Tests.Features" />
     <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
     <InternalsVisibleTo Include="Nexaflow.Tests.Features.WindowsOS" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
 
 </Project>

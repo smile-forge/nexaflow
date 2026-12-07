@@ -1,14 +1,10 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common.Search;
+using Nexaflow.Features.Compressed.Model;
 using Nexaflow.IO.Common;
-using Nexaflow.Search;
 using Nexaflow.Localization;
+using Nexaflow.Search;
 
 namespace Nexaflow.Features.Compressed.ViewModels;
 
@@ -16,11 +12,10 @@ namespace Nexaflow.Features.Compressed.ViewModels;
 /// The archive inspector as an <see cref="ISearchable"/> page: "?" searches the manifest the tab is
 /// showing — every entry, at every depth, whether or not its folder happens to be expanded.
 /// <para>
-/// An entry matches on its <b>name or its path inside the archive</b>. One rule, and the path half is what
-/// makes <c>?docs/guide</c> work and what makes typing a folder's name give you that folder <em>with its
-/// contents</em> rather than a single row you then have to open. Filename globs are understood here
-/// (<c>?*.md</c>) because these really are files — the glob is judged against the entry's name, never
-/// against its path.
+/// An entry matches on its <b>name or its path inside the archive</b> (<see cref="ArchiveContents.Find"/>). One rule, and the
+/// path half is what makes <c>?docs/guide</c> work and what makes typing a folder's name give you that folder <em>with its
+/// contents</em> rather than a single row you then have to open. Filename globs are understood here (<c>?*.md</c>) because these
+/// really are files — the glob is judged against the entry's name, never against its path.
 /// </para>
 /// <para>
 /// The page answers by <b>filtering</b> the tree down to the hits plus the folders they live in, expanded.
@@ -30,8 +25,7 @@ namespace Nexaflow.Features.Compressed.ViewModels;
 /// </para>
 /// <para>
 /// No scan cap and no background thread: the manifest is already fully in memory (the tab read it to draw
-/// the tree), so the search is a walk over what is on screen. Only the hit list handed to the agent is
-/// capped.
+/// the tree), so the search is a walk over what is held. Only the hit list handed to the agent is capped.
 /// </para>
 /// </summary>
 public sealed partial class CompressedViewModel : ISearchable
@@ -41,7 +35,7 @@ public sealed partial class CompressedViewModel : ISearchable
     private const int SearchHitCap = 200;
 
     /// <summary>The rows a search filter allows through, or null when no search is active. Reference
-    /// identity: nodes are rebuilt from scratch by <see cref="Load"/>, which also drops the search.</summary>
+    /// identity: rows are rebuilt from scratch by <see cref="LoadAsync"/>, which also drops the search.</summary>
     private HashSet<ArchiveNode>? _searchVisible;
 
     /// <summary>Which folders the user had open before the search expanded things, so dismissing the
@@ -82,11 +76,10 @@ public sealed partial class CompressedViewModel : ISearchable
 
     private SearchOutcome RunSearch(SearchRequest request, bool display)
     {
-        if (_root is null)
+        if (_contents is null)
             return SearchOutcome.None(Str.Format("Compressed.Search.NoArchiveFormat", FileName));
 
-        var hits = new List<ArchiveNode>();
-        Collect(_root, request, hits);
+        var hits = _contents.Find(request);
 
         if (display) Apply(hits, SearchSyntax.Format(request));
 
@@ -97,30 +90,17 @@ public sealed partial class CompressedViewModel : ISearchable
         return SearchOutcome.Found(HitsFor(hits.Take(SearchHitCap)), hits.Count);
     }
 
-    /// <summary>Pre-order, so hits arrive in the order the tree draws them.</summary>
-    private static void Collect(ArchiveNode node, SearchRequest request, List<ArchiveNode> into)
-    {
-        foreach (var child in node.Children)
-        {
-            // Name or path: a name-scoped term (a glob) is judged against the name alone, everything else
-            // may be satisfied by either — which is per-term, so "*.md docs" means a .md file under docs.
-            if (request.MatchesFile(child.Name, child.ArchivePath)) into.Add(child);
-            Collect(child, request, into);
-        }
-    }
-
     /// <summary>Narrows the tree to exactly the entries the agent chose — the same view change the user's
     /// own search makes, so "I've filtered the list to those four" is true when it says so.</summary>
     public Task<bool> ShowResultsAsync(IReadOnlyList<SearchHit> hits, CancellationToken ct)
     {
-        var wanted = hits.Select(h => h.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (wanted.Count == 0) return Task.FromResult(false);
+        if (hits.Count == 0) return Task.FromResult(false);
 
         return _shell.RunOnUiAsync(() =>
         {
-            if (_root is null) return Task.FromResult(false);
+            if (_contents is null) return Task.FromResult(false);
 
-            var chosen = Descendants(_root).Where(n => wanted.Contains(n.ArchivePath)).ToList();
+            var chosen = _contents.At(hits.Select(h => h.Id));
             if (chosen.Count == 0) return Task.FromResult(false);
 
             Apply(chosen, CurrentSearchTerm.Length == 0 ? Str.Format("Compressed.Search.SelectedFormat", chosen.Count) : CurrentSearchTerm);
@@ -130,7 +110,7 @@ public sealed partial class CompressedViewModel : ISearchable
 
     // ── Applying the filter ───────────────────────────────────────────────────
 
-    private void Apply(IReadOnlyList<ArchiveNode> hits, string term)
+    private void Apply(IReadOnlyList<ArchiveEntryNode> hits, string term)
     {
         if (_root is null) return;
 
@@ -138,16 +118,16 @@ public sealed partial class CompressedViewModel : ISearchable
         // a second search would record the first search's forced expansion as "what they had open".
         _expandedBeforeSearch ??= Descendants(_root).Where(n => n.IsExpanded).ToHashSet();
 
-        var hitSet = hits.ToHashSet();
+        var hitRows = hits.Select(entry => _rowOf[entry]).ToHashSet();
         var visible = new HashSet<ArchiveNode>();
-        KeepMatchingBranches(_root, hitSet, visible);
+        KeepMatchingBranches(_root, hitRows, visible);
 
-        foreach (var node in Descendants(_root))
+        foreach (var row in Descendants(_root))
         {
-            node.IsSearchHit = hitSet.Contains(node);
+            row.IsSearchHit = hitRows.Contains(row);
             // Everything that survives is opened: a hit five folders down is no use to anyone if reaching
             // it still takes five clicks.
-            if (node.IsFolder && visible.Contains(node)) node.IsExpanded = true;
+            if (row.IsFolder && visible.Contains(row)) row.IsExpanded = true;
         }
 
         _searchVisible    = visible;
@@ -157,13 +137,12 @@ public sealed partial class CompressedViewModel : ISearchable
         RebuildVisibleRows();
     }
 
-    /// <summary>Adds every hit and every folder on the way to one. Returns whether this node's subtree held
+    /// <summary>Adds every hit and every folder on the way to one. Returns whether this row's subtree held
     /// a hit, which is how an ancestor learns it has to stay.</summary>
-    private static bool KeepMatchingBranches(
-        ArchiveNode node, HashSet<ArchiveNode> hits, HashSet<ArchiveNode> visible)
+    private static bool KeepMatchingBranches(ArchiveNode row, HashSet<ArchiveNode> hits, HashSet<ArchiveNode> visible)
     {
         var any = false;
-        foreach (var child in node.Children)
+        foreach (var child in row.Children)
         {
             var keep = KeepMatchingBranches(child, hits, visible) || hits.Contains(child);
             if (keep) { visible.Add(child); any = true; }
@@ -182,10 +161,10 @@ public sealed partial class CompressedViewModel : ISearchable
         if (_root is not null)
         {
             var open = _expandedBeforeSearch;
-            foreach (var node in Descendants(_root))
+            foreach (var row in Descendants(_root))
             {
-                node.IsSearchHit = false;
-                if (open is not null) node.IsExpanded = open.Contains(node);
+                row.IsSearchHit = false;
+                if (open is not null) row.IsExpanded = open.Contains(row);
             }
         }
         _expandedBeforeSearch = null;
@@ -200,21 +179,21 @@ public sealed partial class CompressedViewModel : ISearchable
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
-    private static IEnumerable<ArchiveNode> Descendants(ArchiveNode node)
+    private static IEnumerable<ArchiveNode> Descendants(ArchiveNode row)
     {
-        foreach (var child in node.Children)
+        foreach (var child in row.Children)
         {
             yield return child;
             foreach (var grand in Descendants(child)) yield return grand;
         }
     }
 
-    private static IReadOnlyList<SearchHit> HitsFor(IEnumerable<ArchiveNode> nodes) =>
-        nodes.Select(n => new SearchHit(
-                  n.ArchivePath,      // the id read_entry already speaks, so a hit round-trips into a read
-                  n.Name,
-                  n.IsFolder
-                      ? $"{n.ArchivePath}/ — folder"
-                      : $"{n.ArchivePath} — {ArchiveNode.FormatBytes(n.Size)}"))
-             .ToList();
+    private static IReadOnlyList<SearchHit> HitsFor(IEnumerable<ArchiveEntryNode> entries) =>
+        entries.Select(n => new SearchHit(
+                   n.ArchivePath,      // the id read_entry already speaks, so a hit round-trips into a read
+                   n.Name,
+                   n.IsFolder
+                       ? $"{n.ArchivePath}/ — folder"
+                       : $"{n.ArchivePath} — {ArchiveEntryNode.SizeText(n.Size)}"))
+               .ToList();
 }
