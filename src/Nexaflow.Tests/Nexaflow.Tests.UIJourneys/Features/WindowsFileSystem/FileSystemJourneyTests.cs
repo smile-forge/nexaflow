@@ -463,7 +463,7 @@ public partial class FileSystemJourneyTests : UiJourneyTestBase
         // Letters typed into the list go to the row they name, as Explorer's do.
         Check("Typing a name goes to its row", () =>
         {
-            if (!SelectInFileList("existing.txt", Affordable(8))) return false;
+            if (!SelectInFileList("bulk-1.txt", Affordable(8))) return false;
             Keyboard.Type("bulk-3");
             Wait.UntilInputIsProcessed();
             Thread.Sleep(300);
@@ -478,7 +478,8 @@ public partial class FileSystemJourneyTests : UiJourneyTestBase
                 && a.BoundingRectangle.Left < b.BoundingRectangle.Left;
 
             if (!DragHeader(list, "FileList_Column_Type", "FileList_Column_Name") || !Before("FileList_Column_Type", "FileList_Column_Name")) return false;
-            return DragHeader(list, "FileList_Column_Type", "FileList_Column_Size") && Before("FileList_Column_Name", "FileList_Column_Type");
+            return DragHeader(list, "FileList_Column_Type", "FileList_Column_Name") && Before("FileList_Column_Name", "FileList_Column_Type")
+                && Before("FileList_Column_Type", "FileList_Column_Size");
         });
 
         ShootWindowArea("fs-journey", "file-list");
@@ -520,17 +521,22 @@ public partial class FileSystemJourneyTests : UiJourneyTestBase
         }
     }
 
-    /// <summary>Drags the header <paramref name="moving"/> by the mouse to where the header <paramref name="onto"/> stands.</summary>
+    /// <summary>
+    /// Drags the header <paramref name="moving"/> by the mouse onto the near side of the header <paramref name="onto"/> — its left
+    /// edge going left, its right edge going right — which is where a column lands before or after the one it is dropped on.
+    /// </summary>
     private static bool DragHeader(AutomationElement list, string moving, string onto)
     {
         if (list.FindFirstDescendant(cf => cf.ByAutomationId(moving)) is not { } from
             || list.FindFirstDescendant(cf => cf.ByAutomationId(onto)) is not { } to) return false;
 
         var start = from.BoundingRectangle.Center();
-        var end = to.BoundingRectangle.Center();
+        var target = to.BoundingRectangle;
+        var left = target.Left < from.BoundingRectangle.Left;
+        var end = new System.Drawing.Point(left ? target.Left + 10 : target.Right - 10, start.Y);
         Mouse.MoveTo(start);
         Mouse.Down(FlaUI.Core.Input.MouseButton.Left);
-        Mouse.MoveTo(new System.Drawing.Point(start.X + (end.X > start.X ? 12 : -12), start.Y));
+        Mouse.MoveTo(new System.Drawing.Point(start.X + (left ? -12 : 12), start.Y));
         Mouse.MoveTo(end);
         Wait.UntilInputIsProcessed();
         Mouse.Up(FlaUI.Core.Input.MouseButton.Left);

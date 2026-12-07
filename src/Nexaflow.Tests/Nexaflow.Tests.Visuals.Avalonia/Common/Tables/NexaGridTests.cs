@@ -366,4 +366,23 @@ public class NexaGridTests
         Assert.AreEqual(0, h.Grid.Scroller.Offset.Y);
         Assert.AreEqual("other0000", ((GridItem)h.RowsInView().First().DataContext!).Name);
     });
+
+    [TestMethod]
+    public void ASelectionThePageNarrowsAsAnEditOpens_SurvivesTheEditorTakingTheFocus() => NexaGridHarness.RunAsync(NexaGridHarness.Items(5), async h =>
+    {
+        // As a file list selects a name's base, without its extension.
+        h.Grid.CellEditStarted += (_, e) =>
+        {
+            var box = (TextBox)e.Editor;
+            box.SelectionStart = 0;
+            box.SelectionEnd = 3;
+        };
+        h.Click(h.Row(1));
+        h.Press(Key.F2);
+        await Task.Delay(100);   // the editor takes the focus once it is in the window
+
+        var editor = (TextBox)h.Grid.EditingCell!.Editor!;
+        Assert.IsTrue(editor.IsFocused, "typing goes to the editor");
+        Assert.AreEqual("row", editor.SelectedText, "the page's selection stands: focusing the editor did not select it all");
+    });
 }

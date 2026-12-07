@@ -99,7 +99,9 @@ public partial class NexaGrid
         Dispatcher.UIThread.Post(() => FocusNow(editor), DispatcherPriority.Input);
     }
 
-    private static void FocusNow(Control editor) => editor.Focus(NavigationMethod.Tab);
+    // Focused as a pointer would, not as Tab would: a text box focused by Tab selects everything, undoing a selection the page
+    // narrowed as the edit opened — a file name's base without its extension.
+    private static void FocusNow(Control editor) => editor.Focus(NavigationMethod.Pointer);
 
     /// <summary>Ends the open edit with what the editor holds; false where the page refused it and the cell stays open.</summary>
     public bool CommitEdit() => EndEdit(cancel: false, text: null);
