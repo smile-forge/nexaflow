@@ -8,7 +8,8 @@ Lists what is inside an archive, and lets you read, test, extract, repack, encry
 - Opens zip and the zip-based document formats, 7z, RAR, the tar family, and the single-file codecs gzip, bzip2, xz, lzma, Zstandard and LZ4.
 - Double-click an archive on the [File System](help:FileSystem) page to walk into it as if it were a folder.
 - A `.docx`, `.odt` or `.epub` is a zip underneath, and can be browsed as one when you ask for that; opening it normally still gives you its usual viewer.
-- Double-click a file inside the archive to open it in its own tab, in the viewer that suits it — text in the [Text viewer](help:Text), Markdown in the [Markdown page](help:Markdown). Nothing is extracted to read it.
+- Double-click a file inside the archive, or select it and press Enter, to open it in its own tab, in the viewer that suits it — text in the [Text viewer](help:Text), Markdown in the [Markdown page](help:Markdown). Nothing is extracted to read it.
+- Click a folder's arrow, or double-click the folder, to open or close it. [Show me](locate:Compressed_EntryList)
 - An archive inside an archive opens all the way down.
 - The folder part of the breadcrumb goes back to the folder the archive came from. [Show me](locate:Chrome_BreadcrumbBar)
 
@@ -32,7 +33,7 @@ Lists what is inside an archive, and lets you read, test, extract, repack, encry
 - In a WSL distro all of this works as it does on this PC. Names Windows cannot hold, such as `at 12:30.txt`, stay as Linux has them, whether zipped or extracted, and an archive changed there keeps its permissions.
 
 ## Encrypting and signing
-- Encrypt asks for a password and writes an AES-256 encrypted zip copy beside the original. Decrypt reverses it, and tells you when the password is wrong. [Show me](locate:Compressed_Encrypt,Compressed_Decrypt)
+- Encrypt asks for a password — press Enter to go ahead — and writes an AES-256 encrypted zip copy beside the original. Decrypt reverses it, and tells you when the password is wrong. [Show me](locate:Compressed_Encrypt,Compressed_Decrypt)
 - Dismissing the password prompt, or leaving it empty, leaves the archive as it was.
 - Sign hashes the archive and signs it with your own ECDSA P-256 key, created the first time you use it, and writes a detached `.sig` file beside the archive.
 - Sig Check recomputes the hash and verifies it, showing the signer's fingerprint on a match and warning you when it does not match. [Show me](locate:Compressed_Sign,Compressed_Verify)

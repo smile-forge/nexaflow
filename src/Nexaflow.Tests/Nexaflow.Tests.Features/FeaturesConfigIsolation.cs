@@ -15,6 +15,7 @@ public static class FeaturesConfigIsolation
     {
         TestConfigRoot.Redirect();
         Localization.EnglishStrings.Use();
+        FeaturesAvalonia.Start();
     }
 
     [AssemblyCleanup]

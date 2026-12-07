@@ -9,7 +9,6 @@ src/Nexaflow.Features/Nexaflow.Features.AIChat/ViewModels/AiChatViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.AIChat/ViewModels/ConversationViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/TagEditorViewModel.cs
-src/Nexaflow.Features/Nexaflow.Features.Compressed/ViewModels/ArchiveNode.cs
 src/Nexaflow.Features/Nexaflow.Features.Dicom/ViewModels/DicomViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.Dicom/ViewModels/MeasurementViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.Executable/ViewModels/ExecutableViewModel.Analysis.cs
@@ -40,7 +39,7 @@ src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/PicturePrinting.cs
 src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/PictureStage.cs
 src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/PictureTones.cs
 src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/SpecColours.cs
-src/Nexaflow.Features/Nexaflow.Features.Json/ViewModels/JsonViewModel.cs
+
 
 src/Nexaflow.Features/Nexaflow.Features.Model3D/ViewModels/MaterialRowViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.Model3D/ViewModels/Model3DViewModel.cs

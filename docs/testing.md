@@ -311,8 +311,8 @@ The journeys drive the WPF app (`NexaflowWpf.exe`) unless `NEXAFLOW_TEST_JOURNEY
 Avalonia app (`Nexaflow.exe`, the one the installer ships), which keeps their contract — the same switches, AutomationIds, crash and binding logs, and the
 `MainWindow` window. Being a `NEXAFLOW_TEST_` variable, Windows Sandbox carries it in, and `start` copies the Avalonia
 app's build in place of the WPF one's; set it before `start`. A journey that opens a feature's page passes there once
-that feature has its Avalonia view — and a feature that ships only with the Avalonia app (SystemInfo, WindowsRegistry, Network, Web, WindowsFileSystem, Conversion, Office, Text, Pdf, Markdown, Rtf, Help, Email, Logs, Solver) is driven only
-with the variable set.
+that feature has its Avalonia view — and a feature that ships only with the Avalonia app (one `Nexaflow.Shell.csproj`
+references and `Nexaflow.Core.csproj` does not) is driven only with the variable set.
 
 ```powershell
 $env:NEXAFLOW_TEST_JOURNEY_APP = 'Shell'
