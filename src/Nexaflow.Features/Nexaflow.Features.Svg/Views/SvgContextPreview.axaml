@@ -1,0 +1,25 @@
+<!--
+    Read-only reminder of the SVG page for the conversation context panel: the artwork and its size; the panel's header names the file.
+    Built fresh each time the chip is selected; it draws the page's artwork, crisp at any size, but owns nothing. The art can be
+    transparent, so the placeholder shows only without it.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Svg.ViewModels"
+             xmlns:views="using:Nexaflow.Features.Svg.Views"
+             x:Class="Nexaflow.Features.Svg.Views.SvgContextPreview"
+             x:DataType="vm:SvgViewModel">
+    <StackPanel Margin="8">
+        <Border MaxHeight="200" HorizontalAlignment="Left" CornerRadius="6" Padding="6"
+                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+            <Panel>
+                <TextBlock Text="🖼" FontSize="44" Opacity="0.4" Margin="42,22" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           IsVisible="{Binding Artwork, Converter={x:Static ObjectConverters.IsNull}}"
+                           Foreground="{DynamicResource TextMutedBrush}"/>
+                <Image Source="{Binding Artwork, Converter={x:Static views:SvgArtworkImage.FromArtwork}}" Stretch="Uniform"/>
+            </Panel>
+        </Border>
+
+        <TextBlock Text="{Binding DimensionsText}" Margin="0,8,0,0" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+    </StackPanel>
+</UserControl>

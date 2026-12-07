@@ -1,0 +1,65 @@
+<!--
+    The SVG page: the toolbar (Reset view, the checkerboard toggle, and how to zoom and pan); the canvas — the plain backdrop, the
+    checkerboard over it while it is on, and the artwork on the shared pan/zoom surface, which fits it to the window on arrival, zooms about
+    the pointer with the wheel or a pinch, pans on a drag, shows the zoom with its −/+/Fit/1:1 chips and, while the art is zoomed past the
+    window, an overview of it in the corner — with why the file shows nothing in place of a drawing that could not be made; and the footer
+    with what the file declares of itself.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Svg.ViewModels"
+             xmlns:views="using:Nexaflow.Features.Svg.Views"
+             xmlns:viewport="using:Nexaflow.Visuals.Avalonia.Common.Viewport"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Svg.Views.SvgView"
+             x:DataType="vm:SvgViewModel"
+             AutomationProperties.AutomationId="SvgView"
+             Focusable="True"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.Svg/Views/SvgStyles.axaml"/>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <!-- ══ Toolbar ══ -->
+        <Border Grid.Row="0" Classes="toolbar">
+            <StackPanel Orientation="Horizontal">
+                <Button Classes="tool" Content="{loc:Str Svg.Toolbar.ResetView}" Click="ResetView_Click"
+                        ToolTip.Tip="{loc:Str Svg.Toolbar.ResetViewTip}" AutomationProperties.AutomationId="Svg_ResetView"/>
+                <ToggleButton Classes="tool" Content="{loc:Str Svg.Toolbar.Checkerboard}" IsChecked="{Binding ShowCheckerboard}"
+                              ToolTip.Tip="{loc:Str Svg.Toolbar.CheckerboardTip}" AutomationProperties.AutomationId="Svg_Checkerboard"/>
+                <TextBlock Classes="hint" Text="{loc:Str Svg.Toolbar.ZoomPanHint}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- ══ The canvas ══ -->
+        <Panel Grid.Row="1" Background="{DynamicResource Svg.CanvasBg}" ClipToBounds="True">
+            <Border x:Name="Checkerboard" Background="{DynamicResource Svg.CheckerBrush}" IsVisible="{Binding ShowCheckerboard}"/>
+
+            <!-- The art fills the window on arrival however small it is: an icon is looked at, not read at its own size. -->
+            <viewport:PanZoomSurface x:Name="Surface" AutomationProperties.AutomationId="Svg_Canvas"
+                                     ZoomOnPlainWheel="True" MinScale="0.05" MaxScale="64" FitUpTo="64"
+                                     Background="Transparent">
+                <Image x:Name="Picture" Stretch="None"
+                       Source="{Binding Artwork, Converter={x:Static views:SvgArtworkImage.FromArtwork}}"/>
+            </viewport:PanZoomSurface>
+
+            <Border x:Name="Problem" Classes="problem" IsVisible="{Binding HasError}">
+                <TextBlock Text="{Binding ErrorMessage}"/>
+            </Border>
+        </Panel>
+
+        <!-- ══ Footer ══ -->
+        <Border Grid.Row="2" Classes="footer">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="SVG"/>
+                <TextBlock Text="{Binding DimensionsText}"/>
+                <TextBlock Text="{Binding ViewBoxText, StringFormat='viewBox {0}'}" IsVisible="{Binding HasViewBox}"/>
+                <TextBlock Text="{Binding ElementCountText}"/>
+                <TextBlock Text="{Binding FileSizeText}"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

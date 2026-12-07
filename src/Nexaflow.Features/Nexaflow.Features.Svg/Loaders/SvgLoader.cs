@@ -1,27 +1,24 @@
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.IO.Compression;
-using System.Windows.Media;
 using System.Xml;
-using SharpVectors.Converters;
-using SharpVectors.Dom;
-using SharpVectors.Renderers.Wpf;
-using SharpVectors.Runtime;
-using Nexaflow.IO.Common;
+using Nexaflow.Features.Svg.Models;
+using SkiaSharp;
+using Svg;
+using Svg.Skia;
 
 namespace Nexaflow.Features.Svg.Loaders;
 
 /// <summary>
-/// Parses an SVG (or gzipped <c>.svgz</c>) file's bytes into a frozen WPF <see cref="DrawingImage"/> via
-/// SharpVectors, off the UI thread. The caller reads the file — through the runtime's file system, so one in
-/// an archive or on a location is read as one on disk is. Text is emitted as geometry and external/interactive content is
-/// disabled so everything the reader produces is a <see cref="Freezable"/> that can be built on a
-/// background thread and handed to the UI (mirrors the Model3D loader's freeze-on-background pattern).
-///
-/// Security: the file is opened through an XXE-hardened, stream-backed <see cref="XmlReader"/> (no DTD,
-/// no external entity resolution, no base URI) and SharpVectors is told to ignore external resource
-/// references — so an untrusted SVG can't trigger network fetches or entity-expansion attacks.
+/// Makes an SVG (or gzipped <c>.svgz</c>) file's bytes into <see cref="SvgArtwork"/>: Svg.Skia parses the document and records it as a
+/// Skia picture, off the UI thread. The caller reads the file — through the runtime's file system, so one in an archive or on a location
+/// is read as one on disk is.
+/// <para>
+/// Security: the document is parsed from an XXE-hardened, stream-backed <see cref="XmlReader"/> (no DTD, no external entity resolution,
+/// no base URI), drawn as a static image (scripts, animation and interaction are never run), and may reach nothing outside itself but a
+/// <c>data:</c> URL — so an untrusted SVG cannot make the viewer read another file, fetch from the network or expand entities without
+/// bound.
+/// </para>
 /// </summary>
 public sealed class SvgLoader
 {
@@ -30,50 +27,48 @@ public sealed class SvgLoader
         "path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text", "image", "use",
     };
 
-    public LoadedSvg Load(byte[] content)
+    public SvgArtwork Load(byte[] content)
     {
-        var settings = BuildSettings();
-
-        DrawingGroup group;
+        SvgDocument document;
         using (var reader = OpenSvg(content))
+            document = SvgDocument.Open<SvgDocument>(reader);
+
+        document.LoadOptions = new SvgDocumentLoadOptions
         {
-            var svgReader = new FileSvgReader(settings);
-            group = svgReader.Read(reader) ?? new DrawingGroup();
-        }
-
-        if (group.CanFreeze && !group.IsFrozen) group.Freeze(); // now safe to cross to the UI thread
-
-        var bounds = group.Bounds;
-        var image = new DrawingImage(group);
-        image.Freeze();
+            ProcessingMode    = SvgProcessingMode.SecureStatic,
+            ExternalResources = SvgExternalResourcePolicy.SameDocumentAndDataOnly,
+        };
 
         var (width, height, viewBox, count) = ProbeMetadata(content);
-
-        return new LoadedSvg
-        {
-            Image = image,
-            Bounds = bounds,
-            Width = width,
-            Height = height,
-            ViewBox = viewBox,
-            ElementCount = count,
-        };
+        var (picture, drawsSomething) = Record(document);
+        return new SvgArtwork(picture, drawsSomething, width, height, viewBox, count);
     }
 
-    /// <summary>Static, security-hardened render settings — see the class remarks.</summary>
-    private static WpfDrawingSettings BuildSettings() => new()
+    /// <summary>
+    /// The document recorded as a picture of its own. Svg.Skia's renderer owns the picture it records and frees it with itself; the
+    /// artwork outlives the renderer, so the recording is drawn into one the artwork owns, and the renderer — with the document model
+    /// it built — goes at once. Whether it draws anything is read from that model: a document with nothing in it still has an extent
+    /// (its declared size, or a pixel where it declares none), but no drawing commands.
+    /// </summary>
+    private static (SKPicture Picture, bool DrawsSomething) Record(SvgDocument document)
     {
-        IncludeRuntime = false,       // no SvgObject DependencyObject wrappers — a static viewer doesn't need them
-        TextAsGeometry = true,        // text → PathGeometry: freezable off-thread and crisp under zoom
-        OptimizePath = true,
-        EnsureViewboxSize = true,     // preserve the authored intrinsic size
-        InteractiveMode = SvgInteractiveModes.None,
-        ExternalResourcesAccessMode = ExternalResourcesAccessModes.Ignore, // no network / external-href fetches
-        CultureInfo = CultureInfo.InvariantCulture,
-    };
+        using var svg = new SKSvg();
+        svg.Settings.EnableJavaScript         = false;
+        svg.Settings.EnableExternalJavaScript = false;
+        // A picture the drawing links to outside itself is never read; a grey box marks where it would be, rather than nothing.
+        svg.Settings.EnableBrokenImagePlaceholders = true;
 
-    /// <summary>Opens the file as an XXE-hardened <see cref="XmlReader"/>, transparently gunzipping when the
-    /// content is gzip (covers <c>.svgz</c> and gzip content mislabeled <c>.svg</c>).</summary>
+        var recorded = svg.FromSvgDocument(document);
+        var cull     = recorded?.CullRect ?? SKRect.Empty;
+
+        using var recorder = new SKPictureRecorder();
+        var canvas = recorder.BeginRecording(cull);
+        if (recorded is not null) canvas.DrawPicture(recorded);
+        return (recorder.EndRecording(), svg.Model?.Commands is { Count: > 0 });
+    }
+
+    /// <summary>Opens the content as an XXE-hardened <see cref="XmlReader"/>, transparently gunzipping when the content is gzip (covers
+    /// <c>.svgz</c> and gzip content mislabeled <c>.svg</c>).</summary>
     private static XmlReader OpenSvg(byte[] content)
     {
         Stream fs = new MemoryStream(content, writable: false);
@@ -98,9 +93,8 @@ public sealed class SvgLoader
         }
     }
 
-    /// <summary>Lightweight streaming pass over the same (gzip-aware) content for the footer metadata: the
-    /// root <c>&lt;svg&gt;</c> width/height/viewBox and a drawable-element count. Cosmetic — failures are
-    /// swallowed.</summary>
+    /// <summary>Lightweight streaming pass over the same (gzip-aware) content for the footer metadata: the root <c>&lt;svg&gt;</c>
+    /// width/height/viewBox and a drawable-element count. Cosmetic — failures are swallowed.</summary>
     private static (string? Width, string? Height, string? ViewBox, int Count) ProbeMetadata(byte[] content)
     {
         string? width = null, height = null, viewBox = null;
