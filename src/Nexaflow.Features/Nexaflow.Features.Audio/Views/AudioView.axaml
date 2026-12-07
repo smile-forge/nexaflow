@@ -12,6 +12,7 @@
              xmlns:drafts="using:Nexaflow.Visuals.Avalonia.Common.Drafts"
              xmlns:behaviors="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
              x:Class="Nexaflow.Features.Audio.Views.AudioView"
              x:DataType="vm:AudioViewModel"
              AutomationProperties.AutomationId="AudioView"
@@ -88,9 +89,9 @@
                             Background="{DynamicResource SurfaceBrush}"
                             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                         <Panel>
-                            <TextBlock Text="🎵" FontSize="44" Opacity="0.4"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                            <icons:IconGlyph Icon="fluent:music_note_2" FontSize="44" Opacity="0.5"
+                                             HorizontalAlignment="Center" VerticalAlignment="Center"
+                                             Foreground="{DynamicResource TextMutedBrush}"/>
                             <Image Source="{Binding AlbumArt, Converter={x:Static views:CoverArtConverter.Instance}, ConverterParameter=240}"
                                    Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                         </Panel>
@@ -139,25 +140,38 @@
                 <!-- Transport controls -->
                 <Grid Grid.Row="3" Margin="0,12,0,0">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="4">
-                        <Button Classes="transport" Content="⏮"
+                        <Button Classes="transport"
                                 AutomationProperties.AutomationId="Audio_Previous"
                                 Command="{Binding PreviousCommand}" ToolTip.Tip="{loc:Str Audio.Transport.PreviousTip}"
-                                IsVisible="{Binding HasQueue}"/>
-                        <Button Classes="transport main" Content="{Binding PlayPauseGlyph}"
+                                IsVisible="{Binding HasQueue}">
+                            <icons:IconGlyph Icon="fluent-filled:previous"/>
+                        </Button>
+                        <!-- Named for what it does now, as its glyph shows: Play, or Pause while playing. -->
+                        <Button Classes="transport main"
                                 AutomationProperties.AutomationId="Audio_PlayPause"
-                                Command="{Binding PlayPauseCommand}" ToolTip.Tip="{loc:Str Audio.Transport.PlayPauseTip}"/>
-                        <Button Classes="transport" Content="⏹"
+                                AutomationProperties.Name="{Binding PlayPauseGlyph}"
+                                Command="{Binding PlayPauseCommand}" ToolTip.Tip="{loc:Str Audio.Transport.PlayPauseTip}">
+                            <Panel>
+                                <icons:IconGlyph Icon="fluent-filled:play" IsVisible="{Binding !IsPlaying}"/>
+                                <icons:IconGlyph Icon="fluent-filled:pause" IsVisible="{Binding IsPlaying}"/>
+                            </Panel>
+                        </Button>
+                        <Button Classes="transport"
                                 AutomationProperties.AutomationId="Audio_Stop"
-                                Command="{Binding StopCommand}" ToolTip.Tip="{loc:Str Audio.Transport.StopTip}"/>
-                        <Button Classes="transport" Content="⏭"
+                                Command="{Binding StopCommand}" ToolTip.Tip="{loc:Str Audio.Transport.StopTip}">
+                            <icons:IconGlyph Icon="fluent-filled:stop"/>
+                        </Button>
+                        <Button Classes="transport"
                                 AutomationProperties.AutomationId="Audio_Next"
                                 Command="{Binding NextCommand}" ToolTip.Tip="{loc:Str Audio.Transport.NextTip}"
-                                IsVisible="{Binding HasQueue}"/>
+                                IsVisible="{Binding HasQueue}">
+                            <icons:IconGlyph Icon="fluent-filled:next"/>
+                        </Button>
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <TextBlock Text="🔊" VerticalAlignment="Center" Margin="0,0,8,0"
-                                   Foreground="{DynamicResource TextMutedBrush}"/>
+                        <icons:IconGlyph Icon="fluent:speaker_2" FontSize="16" VerticalAlignment="Center" Margin="0,0,8,0"
+                                         Foreground="{DynamicResource TextMutedBrush}"/>
                         <!-- The wheel over it steps the volume too (AudioView.OnVolumeWheel). -->
                         <Slider Name="VolumeSlider" Theme="{DynamicResource AudioVolumeSlider}" Width="120"
                                 Minimum="0" Maximum="1" SmallChange="0.05" LargeChange="0.1"

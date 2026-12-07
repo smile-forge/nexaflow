@@ -43,8 +43,7 @@ public class AudioJourneyTests : UiJourneyTestBase
     {
         RunStep("a draft recording says it is not saved, and offers its Save as", DraftStrip);
         RunStep("the player's drawers, tag editor, waveform and transport", PlayerControls);
-        RunStep("a folder played as a queue, with its playlist", FolderQueue);
-        RunStep("leaving the tab with Background on hands a remote to the chrome", BackgroundPlay);
+        RunStep("a folder played as a queue, with its playlist, then in the background", FolderQueue);
         AssertJourney();
     }
 
@@ -83,13 +82,14 @@ public class AudioJourneyTests : UiJourneyTestBase
         CheckInvoke("Tag: remove art", "Audio_TagRemoveArt");
         CheckPresent("Tag: save", "Audio_TagSave");
 
-        // The waveform is the seek bar: a press on it seeks — loading the track to do so — and leaves the player standing.
+        // The waveform is the seek bar, and UI Automation sees it as one: a slider whose value is the playhead. Setting it seeks —
+        // loading the track to do so — and leaves the player standing.
         CheckPresent("Position readout", "Audio_Position");
-        Check("Pressing the waveform seeks without taking the player down", () =>
+        Check("The waveform is a seek bar UI Automation can set", () =>
         {
-            if (WaitForId("Audio_Waveform", 5) is not { } waveform) return false;
-            waveform.Click();
-            return WaitForId("AudioView", 3) is not null;
+            if (WaitForId("Audio_Waveform", 5)?.Patterns.RangeValue.PatternOrDefault is not { } seekBar) return false;
+            seekBar.SetValue(0.5);
+            return seekBar.Maximum.Value == 1 && WaitForId("AudioView", 3) is not null;
         });
 
         // Transport — always present for a single track.
@@ -101,7 +101,7 @@ public class AudioJourneyTests : UiJourneyTestBase
     /// <summary>
     /// The samples' folder queued whole by Play Folder: the counter says where in it the player stands, the playlist lists it, and the
     /// queue's skip buttons show. It starts playing, and a track this short may already have rolled on, so where it stands is read
-    /// rather than assumed.
+    /// rather than assumed. Then the queue is left playing in the background.
     /// </summary>
     private void FolderQueue()
     {
@@ -117,31 +117,40 @@ public class AudioJourneyTests : UiJourneyTestBase
             WaitForId("Audio_Playlist", 4)?.FindAllChildren().Length == count);
         CheckPresent("Previous track", "Audio_Previous");
         CheckPresent("Next track", "Audio_Next");
+
+        // In the same step: the file browser it was opened from is this step's tab, closed with it when the step ends.
+        BackgroundPlay();
     }
 
     /// <summary>
     /// Background on, then away to the file browser: the player keeps going and the chrome holds its remote, whose play/pause drives
-    /// the same player. Back on the player's tab, the remote goes. Background is switched off again, as the journey found it.
+    /// the same player. Back on the player's tab — titled for the folder it plays, among the journey's several audio tabs — the remote
+    /// goes. Background is switched off again, as the journey found it.
     /// </summary>
     private void BackgroundPlay()
     {
+        var folder = Path.GetFileName(TestSampleData.Path("audio"));
         CheckInvoke("Background toggle", "Audio_BackgroundToggle");
         Check("Leaving for the file browser", () => SelectTab("TabItem_FileSystem"));
         CheckPresent("The chrome holds the player's remote", "Audio_Chrome_PlayPause", 6);
         CheckInvoke("The remote's play / pause", "Audio_Chrome_PlayPause");
         CheckPresent("The remote's next track", "Audio_Chrome_Next");
 
-        Check("Back on the player", () => SelectTab("TabItem_Audio"));
+        Check("Back on the player", () => SelectTab("TabItem_Audio", titled: folder));
         Check("Its remote leaves the chrome", () => WaitForFs(() => !Exists("Audio_Chrome_PlayPause"), 5));
         CheckInvoke("Background off again", "Audio_BackgroundToggle");
     }
 
-    /// <summary>Brings the last tab whose AutomationId is <paramref name="tabId"/> to the front — the newest, where a kind has several.</summary>
-    private bool SelectTab(string tabId)
+    /// <summary>Brings a tab whose AutomationId is <paramref name="tabId"/> to the front — the one <paramref name="titled"/> names, or
+    /// else the newest — by clicking it, as a person does: selecting its item through UI Automation does not make it the shown tab.</summary>
+    private bool SelectTab(string tabId, string? titled = null)
     {
-        if (MainWindow.FindAllDescendants(cf => cf.ByAutomationId(tabId)).LastOrDefault() is not { } tab) return false;
-        if (tab.Patterns.SelectionItem.PatternOrDefault is { } item) item.Select();
-        else tab.Click();
+        var tabs = MainWindow.FindAllDescendants(cf => cf.ByAutomationId(tabId));
+        var tab = titled is null
+            ? tabs.LastOrDefault()
+            : tabs.FirstOrDefault(each => each.FindFirstDescendant(cf => cf.ByName(titled)) is not null);
+        if (tab is null) return false;
+        tab.Click();
         return true;
     }
 }

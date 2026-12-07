@@ -8,6 +8,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Nexaflow.Features.Audio.ViewModels"
              xmlns:views="using:Nexaflow.Features.Audio.Views"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
              x:Class="Nexaflow.Features.Audio.Views.AudioContextPreview"
              x:DataType="vm:AudioViewModel">
 
@@ -34,9 +35,9 @@
                     Background="{DynamicResource SurfaceBrush}"
                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                 <Panel>
-                    <TextBlock Text="🎵" FontSize="56" Opacity="0.4"
-                               HorizontalAlignment="Center" VerticalAlignment="Center"
-                               Foreground="{DynamicResource TextMutedBrush}"/>
+                    <icons:IconGlyph Icon="fluent:music_note_2" FontSize="56" Opacity="0.5"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center"
+                                     Foreground="{DynamicResource TextMutedBrush}"/>
                     <Image Source="{Binding AlbumArt, Converter={x:Static views:CoverArtConverter.Instance}, ConverterParameter=320}"
                            Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                 </Panel>

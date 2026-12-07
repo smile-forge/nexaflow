@@ -6,6 +6,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Nexaflow.Features.Audio.ViewModels"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
              x:Class="Nexaflow.Features.Audio.Controls.AudioMiniTransport"
              x:DataType="vm:AudioViewModel"
              ToolTip.Tip="{Binding NowPlayingText}">
@@ -35,13 +36,21 @@
     </UserControl.Styles>
 
     <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
-        <Button Classes="mini" Content="{Binding PlayPauseGlyph}"
+        <Button Classes="mini"
                 Command="{Binding PlayPauseCommand}"
                 ToolTip.Tip="{loc:Str Audio.Chrome.PlayPauseTip}"
-                AutomationProperties.AutomationId="Audio_Chrome_PlayPause"/>
-        <Button Classes="mini" Content="⏭"
+                AutomationProperties.Name="{Binding PlayPauseGlyph}"
+                AutomationProperties.AutomationId="Audio_Chrome_PlayPause">
+            <Panel>
+                <icons:IconGlyph Icon="fluent-filled:play" IsVisible="{Binding !IsPlaying}"/>
+                <icons:IconGlyph Icon="fluent-filled:pause" IsVisible="{Binding IsPlaying}"/>
+            </Panel>
+        </Button>
+        <Button Classes="mini"
                 Command="{Binding NextCommand}"
                 ToolTip.Tip="{loc:Str Audio.Chrome.NextTip}"
-                AutomationProperties.AutomationId="Audio_Chrome_Next"/>
+                AutomationProperties.AutomationId="Audio_Chrome_Next">
+            <icons:IconGlyph Icon="fluent-filled:next"/>
+        </Button>
     </StackPanel>
 </UserControl>

@@ -26,6 +26,8 @@ using SkiaSharp;
 using KeyModifiers = Nexaflow.Interaction.KeyModifiers;
 using Nexaflow.Session;
 using Avalonia.Media;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 
 namespace Nexaflow.Tests.Shell.Features;
 
@@ -181,6 +183,12 @@ public class AudioViewTests
         Assert.AreEqual(0.75, seeks[0], 0.01);
         Assert.AreEqual(0.25, seeks[1], 0.01);
         Assert.AreEqual(0.0, seeks[2], "a drag past the start lands on the start");
+
+        // To UI Automation it is a seek bar: a slider from the track's start to its end, set to seek.
+        var peer = ControlAutomationPeer.CreatePeerForElement(waveform);
+        Assert.AreEqual(AutomationControlType.Slider, peer.GetAutomationControlType());
+        ((IRangeValueProvider)peer).SetValue(0.6);
+        Assert.AreEqual(0.6, seeks[^1], 1e-9, "setting the slider seeks there");
         window.Close();
     });
 

@@ -39,6 +39,8 @@
     <!-- [ViewFor], {loc:Str}, the draft strip, the playlist's drag-to-reorder and activation, and the minimize watcher that rests
          the visualisers. -->
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <!-- IconGlyph: the transport's and the cover placeholder's icons, tinted in the text colour as the shell draws every icon. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
   </ItemGroup>
 
   <ItemGroup>

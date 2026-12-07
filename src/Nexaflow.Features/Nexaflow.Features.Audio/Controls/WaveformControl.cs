@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Rendering;
+using Avalonia.Automation.Peers;
 
 namespace Nexaflow.Features.Audio.Controls;
 
@@ -99,8 +100,14 @@ public sealed class WaveformControl : Control, ICustomHitTest
     private void Seek(PointerEventArgs e)
     {
         if (Bounds.Width <= 0) return;
-        SeekRequested?.Invoke(this, Math.Clamp(e.GetPosition(this).X / Bounds.Width, 0, 1));
+        RequestSeek(e.GetPosition(this).X / Bounds.Width);
     }
+
+    /// <summary>Asks for the playhead at <paramref name="fraction"/> of the track, kept within it.</summary>
+    internal void RequestSeek(double fraction) => SeekRequested?.Invoke(this, Math.Clamp(fraction, 0, 1));
+
+    /// <summary>To UI Automation and a screen reader the waveform is what it does: a slider whose value is the playhead.</summary>
+    protected override AutomationPeer OnCreateAutomationPeer() => new WaveformAutomationPeer(this);
 
     public override void Render(DrawingContext context)
     {

@@ -518,6 +518,11 @@
           "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Controls/WaveformControl.cs",
           "class": "WaveformControl",
           "method": "OnPointerMoved"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Controls/WaveformAutomationPeer.cs",
+          "class": "WaveformAutomationPeer"
         }
       ],
       "concerns": {
