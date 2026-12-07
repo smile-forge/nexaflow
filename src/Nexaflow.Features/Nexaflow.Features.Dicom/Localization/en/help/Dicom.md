@@ -14,20 +14,20 @@ Opens a DICOM study, scrolls through its images, measures them and lists their t
 ## Moving through the images
 
 - Jump to an image, series, study or patient: click it in [the Contents tree](locate:Dicom_ContentTree), which orders slices by instance number and shows a multi-frame image's frame count. Clicking a patient, study or series goes to its first image.
-- Scroll a series with the mouse wheel, one slice per notch, stopping at the first and the last. The tree keeps the current slice in view.
-- Zoom with **Ctrl** and the wheel; the point under the cursor stays under the cursor. Pan by dragging with [the Pan tool](locate:Dicom_Tool_Pan), which is selected to begin with, or with *Probe* armed.
-- Size the image to the stage or show its true pixels: [Fit or 1:1](locate:Dicom_Fit,Dicom_ActualSize).
-- A multi-frame image gets a transport bar: play the sequence as a loop, step a frame either way, or scrub with the slider. It pauses while you are in another tab or the window is minimised, and resumes when you return.
+- Scroll a series with the mouse wheel, one slice per notch, stopping at the first and the last. With the image clicked, **Up** and **Down** (or **Page Up** and **Page Down**) do the same, and **Home** and **End** go to the first and the last slice. The tree keeps the current slice in view.
+- Zoom with **Ctrl** and the wheel, or pinch on a touchpad or a touch screen; the point under the cursor stays under the cursor. The toolbar shows the zoom, where 100% is one pixel of the image to one pixel of the screen. Pan by dragging with [the Pan tool](locate:Dicom_Tool_Pan), which is selected to begin with, or with *Probe* armed, or with the middle button whatever tool is armed. While the image is bigger than the stage, an overview in the corner shows where you are in it; drag on it to move.
+- Size the image to the stage or show its true pixels: [Fit or 1:1](locate:Dicom_Fit,Dicom_ActualSize). Double-clicking the image, or **F**, fits it again. A new image is fitted when it opens; the next slice of the same size keeps your zoom and position.
+- A multi-frame image gets a transport bar: play the sequence as a loop, step a frame either way, or scrub with the slider, which shows the frame you are on. With the image clicked, **Space** plays and pauses and **Left** and **Right** step a frame. It pauses while you are in another tab or the window is minimised, and resumes when you return.
 
 ## Brightness and contrast
 
 - Set the window and level by hand: hold the right mouse button and drag over the image — sideways for width, up and down for level.
 - Apply a preset: [**Bone**, **Lung**, **Soft**, **Brain** or **Default**](locate:Dicom_Preset_Bone,Dicom_Preset_Lung,Dicom_Preset_Soft,Dicom_Preset_Brain,Dicom_Preset_Default), where Default restores the window the image itself declared. They are CT windows in Hounsfield units, and can still be used on any greyscale image. The active preset stops being lit once you drag your own window.
-- Show a photographic negative of the frame: [**Invert**](locate:Dicom_Invert). Window, level and invert hold as you scroll a series, and reset when you move to another.
+- Show a photographic negative of the frame: [**Invert**](locate:Dicom_Invert), or **I**. Window, level and invert hold as you scroll a series, and reset when you move to another.
 
 ## Measuring
 
-- Pick one of [the measuring tools](locate:Dicom_Tool_Length,Dicom_Tool_Angle,Dicom_Tool_Rect,Dicom_Tool_Ellipse,Dicom_Tool_Probe) and click on the image. A preview follows the cursor until the shape has all its points.
+- Pick one of [the measuring tools](locate:Dicom_Tool_Length,Dicom_Tool_Angle,Dicom_Tool_Rect,Dicom_Tool_Ellipse,Dicom_Tool_Probe) and click on the image; the pointer becomes a cross while a tool is armed. A preview follows the cursor until the shape has all its points. **Esc** drops a shape you have started, and pressed again puts the Pan tool back.
 - **Length** takes two clicks — in millimetres when the image records its pixel spacing, and in pixels, labelled as such, when it does not.
 - **Angle** takes three clicks, two arms and the vertex, and reads in degrees.
 - **Rectangle** and **ellipse** take two opposite corners and give the area, plus the mean and standard deviation inside where the stored pixel values can be read — in Hounsfield units on CT.

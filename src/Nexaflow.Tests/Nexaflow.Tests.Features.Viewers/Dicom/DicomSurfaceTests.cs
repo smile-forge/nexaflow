@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
-using System.Windows;
+
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Dicom.Models;
 using Nexaflow.Features.Dicom.ViewModels;
@@ -244,7 +244,7 @@ public class DicomSurfaceTests
         var vm = MultiFrame();
         try
         {
-            vm.Measure.Commit(MeasurementTool.Length, [new Point(0, 0), new Point(3, 0)]);
+            vm.Measure.Commit(MeasurementTool.Length, [new ImagePoint(0, 0), new ImagePoint(3, 0)]);
             Assert.AreEqual(1, vm.Measure.Current.Count);
 
             vm.FrameIndex = 4;                       // what dragging the slider does
@@ -298,17 +298,97 @@ public class DicomSurfaceTests
     }
 
     [TestMethod]
+    [CoversNode("dicom-measurements")]
+    public void AShapeIsCommittedOnItsLastClick_AndNotBefore()
+    {
+        var vm = Rendered(SampleDcm);
+        try
+        {
+            vm.SetToolCommand.Execute("Angle");
+
+            Assert.IsNull(vm.Measure.Place(new ImagePoint(0, 0)));
+            Assert.IsNull(vm.Measure.Place(new ImagePoint(1, 0)));
+            Assert.AreEqual(2, vm.Measure.Pending.Count, "two arms of three are a shape still being drawn");
+            Assert.AreEqual(0, vm.Measure.Current.Count);
+
+            var angle = vm.Measure.Place(new ImagePoint(1, 1));
+
+            Assert.IsNotNull(angle, "the third click completes the angle");
+            StringAssert.Contains(angle.Label, "90", "and it measures what was drawn");
+            Assert.AreEqual(0, vm.Measure.Pending.Count, "nothing is left half drawn");
+            Assert.AreEqual(1, vm.Measure.Current.Count);
+        }
+        finally { vm.Dispose(); }
+    }
+
+    [TestMethod]
+    [CoversNode("dicom-tool-picker")]
+    public void PanningAndTheProbePlaceNothing()
+    {
+        var vm = Rendered(SampleDcm);
+        try
+        {
+            foreach (var tool in new[] { "None", "Probe" })
+            {
+                vm.SetToolCommand.Execute(tool);
+                Assert.IsFalse(vm.Measure.IsAnnotating, $"{tool} is not a shape tool");
+                Assert.IsNull(vm.Measure.Place(new ImagePoint(1, 1)));
+                Assert.AreEqual(0, vm.Measure.Pending.Count, "a press with it pans, and leaves no point behind");
+            }
+        }
+        finally { vm.Dispose(); }
+    }
+
+    [TestMethod]
+    [CoversNode("dicom-tool-picker")]
+    public void AShapeHalfDrawn_IsLetGoOf_WhenTheToolOrTheFrameChanges()
+    {
+        var vm = MultiFrame();
+        try
+        {
+            vm.SetToolCommand.Execute("Length");
+            vm.Measure.Place(new ImagePoint(0, 0));
+            vm.SetToolCommand.Execute("Rectangle");
+            Assert.IsFalse(vm.Measure.IsDrawing, "a length's first end is no corner of a rectangle");
+
+            vm.Measure.Place(new ImagePoint(0, 0));
+            vm.FrameIndex = 3;
+            Settled(() => !vm.Measure.IsDrawing, "the frame change to let go of the corner placed on the frame before");
+            Assert.AreEqual(MeasurementTool.Rectangle, vm.Measure.ActiveTool, "the tool stays armed");
+        }
+        finally { vm.Dispose(); }
+    }
+
+    [TestMethod]
+    [CoversNode("dicom-series-scroll")]
+    public void HomeAndEnd_GoToTheEndsOfTheStack()
+    {
+        var vm = Series();
+        try
+        {
+            var images = vm.Container!.Images;
+
+            vm.StepImage(int.MaxValue);
+            Assert.AreSame(images[2], vm.SelectedNode, "the furthest step down lands on the last slice");
+
+            vm.StepImage(int.MinValue);
+            Assert.AreSame(images[0], vm.SelectedNode, "and the furthest up on the first");
+        }
+        finally { vm.Dispose(); }
+    }
+
+    [TestMethod]
     [CoversNode("dicom-clear-measurements")]
     public void ClearOnlyEmptiesTheFrameYouAreLookingAt()
     {
         var vm = MultiFrame();
         try
         {
-            vm.Measure.Commit(MeasurementTool.Length, [new Point(0, 0), new Point(3, 0)]);
+            vm.Measure.Commit(MeasurementTool.Length, [new ImagePoint(0, 0), new ImagePoint(3, 0)]);
 
             vm.FrameIndex = 2;
             Settled(() => vm.Measure.Current.Count == 0, "frame 2");
-            vm.Measure.Commit(MeasurementTool.Length, [new Point(1, 1), new Point(2, 2)]);
+            vm.Measure.Commit(MeasurementTool.Length, [new ImagePoint(1, 1), new ImagePoint(2, 2)]);
 
             vm.ClearMeasurementsCommand.Execute(null);
             Assert.AreEqual(0, vm.Measure.Current.Count);

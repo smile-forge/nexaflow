@@ -1,0 +1,427 @@
+<!--
+    The DICOM viewer: the study's contents on the left — patients, studies, series, images and reports — with the switch that takes
+    identifying details off the screen; in the middle the selected image on the shared pan/zoom surface under its toolbar (framing,
+    invert, the measuring tools, the CT windows), its annotations drawn over it in screen space, the words in its corners and, for a
+    multi-frame image, the cine transport beneath; on the right the tag drawer. Every colour is a theme token, reached dynamically, so a
+    theme change repaints the page.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Dicom.ViewModels"
+             xmlns:models="using:Nexaflow.Features.Dicom.Models"
+             xmlns:views="using:Nexaflow.Features.Dicom.Views"
+             xmlns:viewport="using:Nexaflow.Visuals.Avalonia.Common.Viewport"
+             xmlns:conv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Dicom.Views.DicomView"
+             x:DataType="vm:DicomViewModel"
+             AutomationProperties.AutomationId="DicomView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Resources>
+        <!-- A toolbar button: quiet and outlined, lifted under the pointer, faded while there is no image to act on. -->
+        <ControlTheme x:Key="DicomToolButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="Margin" Value="1,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+            <Style Selector="^:disabled">
+                <Setter Property="Opacity" Value="0.35"/>
+            </Style>
+        </ControlTheme>
+
+        <!-- A toolbar toggle — the toggles, and the tool and window radio groups alike: as the button, filled with the accent while on. -->
+        <ControlTheme x:Key="DicomToolToggle" TargetType="ToggleButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="Margin" Value="1,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+            <Style Selector="^:checked">
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+            </Style>
+            <Style Selector="^:disabled">
+                <Setter Property="Opacity" Value="0.35"/>
+            </Style>
+        </ControlTheme>
+
+        <!-- The tree's chevron: a 16 px arrow that turns down while its row is open. -->
+        <ControlTheme x:Key="DicomChevron" TargetType="ToggleButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" Width="16" Height="16">
+                        <Path Name="Arrow" Data="M 6 4 L 10 8 L 6 12" Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.5"
+                              StrokeJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:checked /template/ Path#Arrow">
+                <Setter Property="Data" Value="M 4 6 L 8 10 L 12 6"/>
+                <Setter Property="Stroke" Value="{DynamicResource TextBrush}"/>
+            </Style>
+        </ControlTheme>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.pane">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.muted">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+        </Style>
+        <!-- The words in the image's corners: legible over any image, never in the way of the pointer. -->
+        <Style Selector="TextBlock.corner">
+            <Setter Property="Foreground" Value="{DynamicResource Dicom.OverlayText}"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Margin" Value="10,8"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+        </Style>
+        <Style Selector="Border.rule">
+            <Setter Property="Width" Value="1"/>
+            <Setter Property="Margin" Value="6,2"/>
+            <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+        </Style>
+
+        <!-- With a measuring tool armed a press places a point rather than starting a pan, and the pointer says so. -->
+        <Style Selector="viewport|PanZoomSurface.measuring">
+            <Setter Property="Cursor" Value="Cross"/>
+        </Style>
+
+        <!-- An item of the tree: its expand state is the node's; named by what it shows for UI Automation. -->
+        <Style Selector="TreeView#Tree TreeViewItem" x:DataType="models:DicomNode">
+            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding Display}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid x:Name="Panes">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="320" MinWidth="200"/>
+            <ColumnDefinition Width="4"/>
+            <ColumnDefinition Width="*" MinWidth="300"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ── Contents: the study's tree ── -->
+        <Grid Grid.Column="0" RowDefinitions="Auto,*" Background="{DynamicResource SurfaceBrush}">
+            <!-- "Contents" on the left, the Hide-patient toggle in line on the right. -->
+            <Grid Grid.Row="0" Margin="12,10" ColumnDefinitions="*,Auto">
+                <StackPanel>
+                    <TextBlock Classes="pane" Text="{loc:Str Dicom.Tree.Header}"/>
+                    <TextBlock Classes="muted" Text="{Binding StatusText}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+                <ToggleButton Grid.Column="1" Theme="{StaticResource DicomToolToggle}" VerticalAlignment="Top" Margin="8,0,0,0"
+                              AutomationProperties.AutomationId="Dicom_HidePatient"
+                              Content="{loc:Str Dicom.Tree.HidePatient}" ToolTip.Tip="{loc:Str Dicom.Tree.HidePatientTip}"
+                              IsChecked="{Binding HidePatientInfo, Mode=TwoWay}"/>
+            </Grid>
+
+            <TreeView Grid.Row="1" x:Name="Tree" AutomationProperties.AutomationId="Dicom_ContentTree"
+                      ItemsSource="{Binding Patients}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
+                      SelectionChanged="OnTreeSelectionChanged"
+                      Background="Transparent" BorderThickness="0" Padding="4,0,4,4"
+                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <TreeView.Resources>
+                    <ControlTheme x:Key="{x:Type TreeViewItem}" TargetType="TreeViewItem">
+                        <Setter Property="Background" Value="Transparent"/>
+                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                        <Setter Property="Padding" Value="4,0"/>
+                        <Setter Property="Template">
+                            <ControlTemplate>
+                                <StackPanel>
+                                    <Border Name="PART_LayoutRoot" Focusable="True" Background="{TemplateBinding Background}"
+                                            BorderBrush="Transparent" BorderThickness="1" CornerRadius="3">
+                                        <Grid Name="PART_Header" ColumnDefinitions="16,*">
+                                            <ToggleButton Name="PART_ExpandCollapseChevron" Theme="{StaticResource DicomChevron}"
+                                                          Focusable="False" VerticalAlignment="Top" Margin="0,5,0,0"
+                                                          IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"/>
+                                            <ContentPresenter Name="PART_HeaderPresenter" Grid.Column="1" Focusable="False"
+                                                              Padding="{TemplateBinding Padding}" VerticalAlignment="Center"
+                                                              Content="{TemplateBinding Header}"
+                                                              ContentTemplate="{TemplateBinding HeaderTemplate}"/>
+                                        </Grid>
+                                    </Border>
+                                    <ItemsPresenter Name="PART_ItemsPresenter" Margin="16,0,0,0"
+                                                    IsVisible="{TemplateBinding IsExpanded}"
+                                                    ItemsPanel="{TemplateBinding ItemsPanel}"/>
+                                </StackPanel>
+                            </ControlTemplate>
+                        </Setter>
+                        <Style Selector="^:empty /template/ ToggleButton#PART_ExpandCollapseChevron">
+                            <Setter Property="IsVisible" Value="False"/>
+                        </Style>
+                        <Style Selector="^ /template/ Border#PART_LayoutRoot:pointerover">
+                            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                        </Style>
+                        <!-- The selection is marked whether or not the tree has the keyboard: it is the image on screen. -->
+                        <Style Selector="^:selected /template/ Border#PART_LayoutRoot">
+                            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                        </Style>
+                    </ControlTheme>
+                </TreeView.Resources>
+                <TreeView.ItemTemplate>
+                    <TreeDataTemplate x:DataType="models:DicomNode" ItemsSource="{Binding Children}">
+                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2">
+                            <TextBlock Text="{Binding Glyph}" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Top"/>
+                            <StackPanel>
+                                <TextBlock Text="{Binding Display}"/>
+                                <TextBlock Classes="muted" Text="{Binding Detail}" FontSize="10.5" TextTrimming="CharacterEllipsis"
+                                           IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </TreeDataTemplate>
+                </TreeView.ItemTemplate>
+            </TreeView>
+        </Grid>
+
+        <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}"/>
+
+        <!-- ── The image pane, and the tag drawer beside it ── -->
+        <Grid Grid.Column="2" x:Name="ImagePanes" ColumnDefinitions="*,Auto,0">
+
+            <Grid Grid.Column="0" MinWidth="300" RowDefinitions="Auto,*,Auto,Auto">
+
+                <!-- Toolbar -->
+                <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="0,0,0,1" Padding="8,6">
+                    <DockPanel>
+                        <ToggleButton DockPanel.Dock="Right" Theme="{StaticResource DicomToolToggle}" Margin="8,0,0,0"
+                                      AutomationProperties.AutomationId="Dicom_TagsToggle"
+                                      Content="{loc:Str Dicom.Toolbar.Tags}" ToolTip.Tip="{loc:Str Dicom.Toolbar.TagsTip}"
+                                      IsChecked="{Binding TagsOpen, Mode=TwoWay}" IsEnabled="{Binding HasInstance}"/>
+                        <WrapPanel IsEnabled="{Binding HasImage}">
+                            <Button Theme="{StaticResource DicomToolButton}" AutomationProperties.AutomationId="Dicom_Fit"
+                                    Content="{loc:Str Dicom.Toolbar.Fit}" ToolTip.Tip="{loc:Str Dicom.Toolbar.FitTip}" Click="OnFit"/>
+                            <Button Theme="{StaticResource DicomToolButton}" AutomationProperties.AutomationId="Dicom_ActualSize"
+                                    Content="1:1" ToolTip.Tip="{loc:Str Dicom.Toolbar.ActualSizeTip}" Click="OnActualSize"/>
+                            <!-- The zoom the image is shown at, against its own pixels. -->
+                            <TextBlock Classes="muted" VerticalAlignment="Center" MinWidth="40" TextAlignment="Right" Margin="4,0,6,0"
+                                       ToolTip.Tip="{loc:Str Dicom.Toolbar.ZoomTip}"
+                                       Text="{Binding #Surface.ZoomPercent, StringFormat={}{0:0}%}"/>
+                            <ToggleButton Theme="{StaticResource DicomToolToggle}" AutomationProperties.AutomationId="Dicom_Invert"
+                                          Content="{loc:Str Dicom.Toolbar.Invert}" ToolTip.Tip="{loc:Str Dicom.Toolbar.InvertTip}"
+                                          IsChecked="{Binding Invert, Mode=TwoWay}"/>
+
+                            <Border Classes="rule"/>
+
+                            <RadioButton GroupName="DicomTool" Theme="{StaticResource DicomToolToggle}"
+                                         AutomationProperties.AutomationId="Dicom_Tool_Pan"
+                                         Content="{loc:Str Dicom.Toolbar.Pan}" ToolTip.Tip="{loc:Str Dicom.Toolbar.PanTip}"
+                                         IsChecked="{Binding Measure.ActiveTool, Mode=TwoWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter=None}"/>
+                            <RadioButton GroupName="DicomTool" Theme="{StaticResource DicomToolToggle}"
+                                         AutomationProperties.AutomationId="Dicom_Tool_Length"
+                                         Content="{loc:Str Dicom.Toolbar.Length}" ToolTip.Tip="{loc:Str Dicom.Toolbar.LengthTip}"
+                                         IsChecked="{Binding Measure.ActiveTool, Mode=TwoWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter=Length}"/>
+                            <RadioButton GroupName="DicomTool" Theme="{StaticResource DicomToolToggle}"
+                                         AutomationProperties.AutomationId="Dicom_Tool_Angle"
+                                         Content="{loc:Str Dicom.Toolbar.Angle}" ToolTip.Tip="{loc:Str Dicom.Toolbar.AngleTip}"
+                                         IsChecked="{Binding Measure.ActiveTool, Mode=TwoWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter=Angle}"/>
+                            <RadioButton GroupName="DicomTool" Theme="{StaticResource DicomToolToggle}"
+                                         AutomationProperties.AutomationId="Dicom_Tool_Rect"
+                                         Content="{loc:Str Dicom.Toolbar.Rect}" ToolTip.Tip="{loc:Str Dicom.Toolbar.RectTip}"
+                                         IsChecked="{Binding Measure.ActiveTool, Mode=TwoWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter=Rectangle}"/>
+                            <RadioButton GroupName="DicomTool" Theme="{StaticResource DicomToolToggle}"
+                                         AutomationProperties.AutomationId="Dicom_Tool_Ellipse"
+                                         Content="{loc:Str Dicom.Toolbar.Ellipse}" ToolTip.Tip="{loc:Str Dicom.Toolbar.EllipseTip}"
+                                         IsChecked="{Binding Measure.ActiveTool, Mode=TwoWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter=Ellipse}"/>
+                            <RadioButton GroupName="DicomTool" Theme="{StaticResource DicomToolToggle}"
+                                         AutomationProperties.AutomationId="Dicom_Tool_Probe"
+                                         Content="{loc:Str Dicom.Toolbar.Probe}" ToolTip.Tip="{loc:Str Dicom.Toolbar.ProbeTip}"
+                                         IsChecked="{Binding Measure.ActiveTool, Mode=TwoWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter=Probe}"/>
+                            <Button Theme="{StaticResource DicomToolButton}" AutomationProperties.AutomationId="Dicom_ClearMeasurements"
+                                    Content="{loc:Str Dicom.Toolbar.Clear}" ToolTip.Tip="{loc:Str Dicom.Toolbar.ClearTip}"
+                                    Command="{Binding ClearMeasurementsCommand}"/>
+
+                            <Border Classes="rule"/>
+
+                            <!-- Window presets: the active one lit; Default restores the image's own window. -->
+                            <RadioButton GroupName="DicomWindow" Theme="{StaticResource DicomToolToggle}"
+                                         AutomationProperties.AutomationId="Dicom_Preset_Default"
+                                         Content="{loc:Str Dicom.Toolbar.PresetDefault}" ToolTip.Tip="{loc:Str Dicom.Toolbar.PresetDefaultTip}"
+                                         Command="{Binding ApplyWindowPresetCommand}" CommandParameter="default"
+                                         IsChecked="{Binding ActivePreset, Mode=OneWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter=default}"/>
+                            <RadioButton GroupName="DicomWindow" Theme="{StaticResource DicomToolToggle}"
+                                         AutomationProperties.AutomationId="Dicom_Preset_Bone"
+                                         Content="{loc:Str Dicom.Toolbar.PresetBone}"
+                                         Command="{Binding ApplyWindowPresetCommand}" CommandParameter="bone"
+                                         IsChecked="{Binding ActivePreset, Mode=OneWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter=bone}"/>
+                            <RadioButton GroupName="DicomWindow" Theme="{StaticResource DicomToolToggle}"
+                                         AutomationProperties.AutomationId="Dicom_Preset_Lung"
+                                         Content="{loc:Str Dicom.Toolbar.PresetLung}"
+                                         Command="{Binding ApplyWindowPresetCommand}" CommandParameter="lung"
+                                         IsChecked="{Binding ActivePreset, Mode=OneWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter=lung}"/>
+                            <RadioButton GroupName="DicomWindow" Theme="{StaticResource DicomToolToggle}"
+                                         AutomationProperties.AutomationId="Dicom_Preset_Soft"
+                                         Content="{loc:Str Dicom.Toolbar.PresetSoft}"
+                                         Command="{Binding ApplyWindowPresetCommand}" CommandParameter="soft"
+                                         IsChecked="{Binding ActivePreset, Mode=OneWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter=soft}"/>
+                            <RadioButton GroupName="DicomWindow" Theme="{StaticResource DicomToolToggle}"
+                                         AutomationProperties.AutomationId="Dicom_Preset_Brain"
+                                         Content="{loc:Str Dicom.Toolbar.PresetBrain}"
+                                         Command="{Binding ApplyWindowPresetCommand}" CommandParameter="brain"
+                                         IsChecked="{Binding ActivePreset, Mode=OneWay, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter=brain}"/>
+                        </WrapPanel>
+                    </DockPanel>
+                </Border>
+
+                <!-- Stage: the frame on the pan/zoom surface, its annotations over it, the words in its corners. It takes the keyboard
+                     when pressed, so the arrows step the series and the frames. -->
+                <Panel Grid.Row="1" x:Name="Stage" Focusable="True" ClipToBounds="True" Background="{DynamicResource Dicom.Viewport}">
+                    <!-- A drag pans, Ctrl+wheel or a pinch zooms about the pointer; a plain wheel steps the series, so the surface only
+                         zooms with Ctrl. The toolbar shows the zoom and frames the image, so the surface's own chips are off; its
+                         overview shows while the image is zoomed past the stage. -->
+                    <viewport:PanZoomSurface x:Name="Surface" AutomationProperties.AutomationId="Dicom_Surface"
+                                             ShowZoomChrome="False" MinScale="0.05" MaxScale="64" FitUpTo="64"
+                                             Classes.measuring="{Binding Measure.IsAnnotating}"
+                                             IsVisible="{Binding CurrentBitmap, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <Image Source="{Binding CurrentBitmap}" Stretch="None"/>
+                    </viewport:PanZoomSurface>
+
+                    <views:MeasurementOverlay x:Name="Overlay"
+                                              View="{Binding #Surface.View}"
+                                              Measurements="{Binding Measure.Current}"
+                                              Pending="{Binding Measure.Pending}"
+                                              PendingTool="{Binding Measure.ActiveTool}"
+                                              Stroke="{DynamicResource Dicom.AnnotationBrush}"
+                                              IsVisible="{Binding CurrentBitmap, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+
+                    <TextBlock Classes="corner" Text="{Binding TechOverlay}" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                    <TextBlock Classes="corner" Text="{Binding PatientOverlay}" HorizontalAlignment="Right" VerticalAlignment="Top"
+                               TextAlignment="Right" IsVisible="{Binding PatientOverlayVisible}"/>
+                    <TextBlock Classes="corner" Text="{Binding ProbeText}" HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
+
+                    <!-- Opening the study: a quiet card where the image will be. -->
+                    <Border IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Padding="16,10" CornerRadius="6" BorderThickness="1"
+                            Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource TextBrush}" FontSize="13" HorizontalAlignment="Center"/>
+                            <ProgressBar IsIndeterminate="True" Width="160" Height="3" MinHeight="3"/>
+                        </StackPanel>
+                    </Border>
+                </Panel>
+
+                <!-- Cine transport: play the sequence as a loop, step a frame either way, or scrub. -->
+                <Border Grid.Row="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="0,1,0,0" Padding="8,5" IsVisible="{Binding MultiFrame}">
+                    <StackPanel Orientation="Horizontal" Spacing="2">
+                        <ToggleButton Theme="{StaticResource DicomToolToggle}" AutomationProperties.AutomationId="Dicom_CinePlay"
+                                      ToolTip.Tip="{loc:Str Dicom.Cine.PlayTip}" IsChecked="{Binding IsCine, Mode=TwoWay}">
+                            <Panel Width="10" Height="10">
+                                <Path Data="M 1,0 L 10,5 L 1,10 Z" IsVisible="{Binding !IsCine}"
+                                      Fill="{Binding $parent[ToggleButton].Foreground}"/>
+                                <Path Data="M 1,0 H 4 V 10 H 1 Z M 6,0 H 9 V 10 H 6 Z" IsVisible="{Binding IsCine}"
+                                      Fill="{Binding $parent[ToggleButton].Foreground}"/>
+                            </Panel>
+                        </ToggleButton>
+                        <Button Theme="{StaticResource DicomToolButton}" AutomationProperties.AutomationId="Dicom_PrevFrame"
+                                ToolTip.Tip="{loc:Str Dicom.Cine.PrevTip}" Command="{Binding PrevFrameCommand}">
+                            <Path Width="10" Height="10" Data="M 0,0 H 2 V 10 H 0 Z M 10,0 L 10,10 L 3,5 Z"
+                                  Fill="{Binding $parent[Button].Foreground}"/>
+                        </Button>
+                        <Button Theme="{StaticResource DicomToolButton}" AutomationProperties.AutomationId="Dicom_NextFrame"
+                                ToolTip.Tip="{loc:Str Dicom.Cine.NextTip}" Command="{Binding NextFrameCommand}">
+                            <Path Width="10" Height="10" Data="M 0,0 L 7,5 L 0,10 Z M 8,0 H 10 V 10 H 8 Z"
+                                  Fill="{Binding $parent[Button].Foreground}"/>
+                        </Button>
+                        <Slider Width="240" Margin="8,0" VerticalAlignment="Center" AutomationProperties.AutomationId="Dicom_FrameSlider"
+                                Minimum="0" Maximum="{Binding LastFrameIndex}" Value="{Binding FrameIndex, Mode=TwoWay}"
+                                IsSnapToTickEnabled="True" TickFrequency="1" SmallChange="1" LargeChange="5"/>
+                        <TextBlock Classes="muted" VerticalAlignment="Center" Text="{Binding FrameText}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- The study's summary under the image. -->
+                <TextBlock Grid.Row="3" Classes="muted" FontSize="10.5" Margin="10,4" TextTrimming="CharacterEllipsis"
+                           Text="{Binding StatusText}" IsVisible="{Binding HasImage}"/>
+            </Grid>
+
+            <GridSplitter Grid.Column="1" Width="5" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                          Background="{DynamicResource BorderBrush}" IsVisible="{Binding TagsOpen}"/>
+
+            <!-- ── Tag drawer: closed to begin with, resizable by the splitter, and the width it was dragged to kept ── -->
+            <Border Grid.Column="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1,0,0,0" IsVisible="{Binding TagsOpen}">
+                <Grid RowDefinitions="Auto,Auto,*">
+                    <TextBlock Grid.Row="0" Text="{loc:Str Dicom.Tags.Header}" FontWeight="SemiBold" FontSize="13"
+                               Foreground="{DynamicResource TextBrush}" Margin="12,10,12,6"/>
+                    <TextBox Grid.Row="1" AutomationProperties.AutomationId="Dicom_TagFilter" Margin="12,0,12,8" Padding="6,3"
+                             MinHeight="26" FontSize="12"
+                             PlaceholderText="{loc:Str Dicom.Tags.FilterWatermark}" ToolTip.Tip="{loc:Str Dicom.Tags.FilterTip}"
+                             Text="{Binding TagFilter}"/>
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,0,8">
+                        <ItemsControl ItemsSource="{Binding Tags}">
+                            <ItemsControl.ItemTemplate>
+                                <!-- A tag: right-click to copy its value, its name, its tag or the whole row. -->
+                                <DataTemplate x:DataType="models:DicomTagItem">
+                                    <StackPanel Margin="12,3" Background="Transparent">
+                                        <StackPanel.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="{loc:Str Dicom.Tags.CopyValue}" Click="OnCopyTagValue"/>
+                                                <MenuItem Header="{loc:Str Dicom.Tags.CopyName}" Click="OnCopyTagName"/>
+                                                <MenuItem Header="{loc:Str Dicom.Tags.CopyTag}" Click="OnCopyTagId"/>
+                                                <MenuItem Header="{loc:Str Dicom.Tags.CopyRow}" Click="OnCopyTagRow"/>
+                                            </ContextMenu>
+                                        </StackPanel.ContextMenu>
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Tag}" Foreground="{DynamicResource TextMutedBrush}"
+                                                       FontSize="10" Margin="6,0,0,0"/>
+                                            <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}" FontSize="11.5"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding Value}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11"
+                                                   TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

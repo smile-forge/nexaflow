@@ -53,8 +53,8 @@ public class DicomVfsTests
         Assert.IsFalse(File.Exists(virtualPath), "the instance path is virtual (inside the zip), not on disk");
 
         var renderer = await DicomRenderer.OpenAsync(new DicomIo(VirtualFileSystem.Instance), virtualPath);
-        var bmp = renderer.Render(0);
-        Assert.AreEqual(8, bmp.PixelWidth);
-        Assert.AreEqual(8, bmp.PixelHeight);
+        var frame = renderer.Render(0);
+        Assert.AreEqual(8, frame.Width);
+        Assert.AreEqual(8, frame.Height);
     }
 }

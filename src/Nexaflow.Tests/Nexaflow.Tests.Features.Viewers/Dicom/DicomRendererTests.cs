@@ -1,13 +1,13 @@
 using Nexaflow.IO.Common;
 using System.IO;
-using System.Windows.Media.Imaging;
+
 using Nexaflow.Features.Dicom.Services;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Features.Dicom;
 
 /// <summary>
-/// The rendering pipeline: fo-dicom's core RawImage → a BGRA32 <see cref="WriteableBitmap"/>, with the
+/// The rendering pipeline: fo-dicom's core RawImage → a BGRA32 <see cref="Nexaflow.Features.Dicom.Models.DicomFrame"/>, with the
 /// right dimensions, frame count and a window/level that actually changes pixels.
 /// </summary>
 [TestClass]
@@ -40,9 +40,10 @@ public class DicomRendererTests
         Assert.AreEqual(4, r.Width);
         Assert.AreEqual(4, r.Height);
 
-        var bmp = r.Render(0);
-        Assert.AreEqual(4, bmp.PixelWidth);
-        Assert.AreEqual(4, bmp.PixelHeight);
+        var frame = r.Render(0);
+        Assert.AreEqual(4, frame.Width);
+        Assert.AreEqual(4, frame.Height);
+        Assert.AreEqual(4 * 4 * 4, frame.Bgra.Length, "four bytes a pixel, blue, green, red and alpha");
     }
 
     [TestMethod]
@@ -52,10 +53,10 @@ public class DicomRendererTests
         var r = await DicomRenderer.OpenAsync(new DicomIo(VirtualFileSystem.Instance), SampleDcm);
 
         r.WindowWidth = 256; r.WindowCenter = 128;
-        var wide = ToBytes(r.Render(0));
+        var wide = r.Render(0).Bgra;
 
         r.WindowWidth = 20; r.WindowCenter = 128;   // a much narrower window remaps contrast
-        var narrow = ToBytes(r.Render(0));
+        var narrow = r.Render(0).Bgra;
 
         CollectionAssert.AreNotEqual(wide, narrow, "narrowing the window should change the pixels");
     }
@@ -67,10 +68,10 @@ public class DicomRendererTests
         var r = await DicomRenderer.OpenAsync(new DicomIo(VirtualFileSystem.Instance), SampleDcm);
         r.Invert = false;
         r.WindowWidth = 256; r.WindowCenter = 128;
-        var normal = ToBytes(r.Render(0));
+        var normal = r.Render(0).Bgra;
 
         r.Invert = true;
-        var inverted = ToBytes(r.Render(0));
+        var inverted = r.Render(0).Bgra;
 
         // Every colour channel must be the negative of normal (alpha untouched) — not washed to 255.
         for (var i = 0; i + 3 < normal.Length; i += 4)
@@ -89,17 +90,9 @@ public class DicomRendererTests
         // Frames are solid greys 30/90/150 stored; with CT rescale (−1024) they sit near −994/−934/−874 HU,
         // so window over that range to tell them apart.
         r.WindowCenter = -934; r.WindowWidth = 300;
-        var f0 = ToBytes(r.Render(0));
-        var f1 = ToBytes(r.Render(1));
+        var f0 = r.Render(0).Bgra;
+        var f1 = r.Render(1).Bgra;
         Assert.AreEqual(f0.Length, f1.Length);
         CollectionAssert.AreNotEqual(f0, f1, "different frames carry different pixels");
-    }
-
-    private static byte[] ToBytes(BitmapSource bmp)
-    {
-        var stride = bmp.PixelWidth * 4;
-        var buffer = new byte[stride * bmp.PixelHeight];
-        bmp.CopyPixels(buffer, stride, 0);
-        return buffer;
     }
 }
