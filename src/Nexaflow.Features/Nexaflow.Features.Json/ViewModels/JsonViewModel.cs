@@ -4,28 +4,32 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Json.Models;
 using Nexaflow.Features.Json.Services;
+using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
-using Nexaflow.Visuals.Common.Controls;
-using Nexaflow.Localization.Formatting;
 using Nexaflow.Localization;
+using Nexaflow.Localization.Formatting;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Windows;
-using Nexaflow.Interaction;
 
 namespace Nexaflow.Features.Json.ViewModels;
 
+/// <summary>
+/// The JSON page: the document (<see cref="JsonFileModel"/>) as a flat, virtualizing list of rows — the tree opened as far as the user
+/// opened it, a node's text or table drawn beneath its row, placeholders for what a windowed file has not read — with the selected
+/// node's path, the view-mode toggles, the "?" search and the assistant's view of the file.
+/// <para>
+/// A large file is held as a window: the list is pre-filled with a placeholder for every top-level item the file is estimated to hold,
+/// batches are read in through the byte-offset index (<see cref="JsonOffsetIndex"/>) as rows near the view need them, and the items
+/// furthest from the view are let go once the window holds <see cref="MaxWindowSize"/>.
+/// </para>
+/// </summary>
 internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, IContextPreview, IDisposable
 {
-    private readonly JsonFileLoader    _loader;
-
-    /// <summary>The runtime's file system the document is read and saved through — on disk, in an archive or on a location.</summary>
-    private readonly IVirtualFileSystem _vfs;
-    private readonly JsonPathEvaluator _evaluator;
-    private readonly IShellServices    _shellServices;
+    private readonly JsonFileModel   _document;
+    private readonly IShellServices _shellServices;
 
     // O(1) lookup from model node → its display item (loaded nodes only)
     private readonly Dictionary<JsonNodeModel, JsonTreeDisplayItem> _nodeItems = [];
@@ -38,37 +42,30 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
     // RangeObservableCollection lets us add thousands of placeholders in one shot.
 
     private const int MaxWindowSize    = 300;   // max real depth-1 nodes in memory at once
-    private const int LoadBatchSize    = 50;    // items per load batch
     private const int UnloadBatchSize  = 100;   // items unloaded at a time when window is full
     private const int MaxPrePopulated  = 10_000; // cap on pre-populated virtual rows
 
-    private long _fileSize;
-    private long _avgItemBytes    = 512;
     private int  _estimatedCount;              // estimated total depth-1 items (0 = unknown)
-    private int  _loadWindowStart = 0;         // first real depth-1 node index in Root.Children
-    private int  _loadWindowEnd   = 0;         // exclusive end (count of loaded nodes)
 
-    // Sparse byte-offset index: depth-1 item index → absolute file byte offset.
-    // Populated as we load batches; used to seek for both forward and backward loading.
-    private readonly SortedList<int, long> _byteOffsetIndex = new();
+    // The window: the top-level items held, by their index in the file — the one account of what is loaded, from which the root's
+    // children (the items with a placeholder for each stretch not read) and the list's rows are both made. An array item carries its
+    // index itself; an object's entry is known by it here alone.
+    private readonly SortedList<int, JsonNodeModel> _window = [];
+    private readonly Dictionary<JsonNodeModel, int> _indexOf = new(ReferenceEqualityComparer.Instance);
+
+    // The index of the file's last top-level item, once a read has reached the end of the file.
+    private int? _lastInFile;
+
+    // Where each top-level item starts on disk, as far as is known, and which reads have failed: used to seek for both forward and
+    // backward loading, and never to retry an offset that could not be parsed.
+    private readonly JsonOffsetIndex _offsets = new();
 
     private bool _loadInProgress;
 
-    // Failure tracking: avoid infinite retry storms when a parse fails (each retry
-    // throws a fresh JsonReaderException → debug-output spam + user confusion).
-    // Failed byte offsets are remembered per file load.
-    private readonly HashSet<long> _failedOffsets = [];
+    // Failure is reported once per file load: each retry would otherwise throw a fresh reader exception at the user.
     private bool _hasReportedLoadError;
 
-    // ── Root-array table mode state ──────────────────────────────────────────
-    // When true, depth-1 rows of the root array are rendered as table rows in
-    // the outer DisplayList (instead of as tree rows). The pre-populated virtual
-    // placeholders and load-on-scroll machinery are unchanged, so the table
-    // inherits the tree's scrolling behavior.
-    private bool _isRootTableMode;
-    private IReadOnlyList<string> _tableColumns = [];
-
-    // Visible viewport range (display list indices), updated by the view's scroll handler.
+    // Visible viewport range (display list indices), updated by the view as it scrolls.
     // Defaults assume ~50-row viewport so the initial load auto-fills before any scroll event.
     private int _firstVisibleDisplayIdx;
     private int _lastVisibleDisplayIdx = 50;
@@ -77,28 +74,47 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
     public JsonViewModel(string filePath, IVirtualFileSystem vfs,
                          JsonPathEvaluator evaluator, IShellServices shellServices)
     {
-        _vfs           = vfs;
-        _loader        = new JsonFileLoader(vfs);
-        _scanner       = new JsonTextScanner(_loader);
-        _evaluator     = evaluator;
+        _document      = new JsonFileModel(filePath, vfs, evaluator);
+        _scanner       = new JsonTextScanner(_document.Loader);
         _shellServices = shellServices;
+        _vfs           = vfs;
         FilePath       = filePath;
         FileName       = vfs.GetDisplayName(filePath);
+        _document.PropertyChanged += OnDocumentChanged;
     }
+
+    private readonly IVirtualFileSystem _vfs;
 
     // ── File state ───────────────────────────────────────────────────────────
 
     [ObservableProperty] private string         _filePath      = string.Empty;
     [ObservableProperty] private string         _fileName      = string.Empty;
     [ObservableProperty] private string         _fileSizeText  = string.Empty;
-    [ObservableProperty] private int            _nodeCount;
     [ObservableProperty] private bool           _isLargeFile;
     [ObservableProperty] private bool           _isLoading;
-    [ObservableProperty] private bool           _isModified;
-    [ObservableProperty] private JsonNodeModel? _root;
     [ObservableProperty] private string?        _errorMessage;
 
+    /// <summary>The document's root, or null before it is read or when it could not be.</summary>
+    public JsonNodeModel? Root => _document.Root;
+
+    /// <summary>How many nodes the tree holds.</summary>
+    public int NodeCount => _document.NodeCount;
+
+    /// <summary>Whether the document differs from the file — what shows Save and the status bar's flag.</summary>
+    public bool IsModified => _document.IsModified;
+
     partial void OnFilePathChanged(string value) => FileName = _vfs.GetDisplayName(value);
+
+    /// <summary>The document's own changes, said again as the page's.</summary>
+    private void OnDocumentChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(JsonFileModel.Root):       OnPropertyChanged(nameof(Root)); break;
+            case nameof(JsonFileModel.NodeCount):  OnPropertyChanged(nameof(NodeCount)); break;
+            case nameof(JsonFileModel.IsModified): OnPropertyChanged(nameof(IsModified)); break;
+        }
+    }
 
     // ── Display list ─────────────────────────────────────────────────────────
 
@@ -112,15 +128,52 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
         ?? (SelectedDisplayItem as JsonTableRowDisplayItem)?.Node
         ?? (SelectedDisplayItem as JsonInlineContentDisplayItem)?.Node;
 
-    public bool IsTreeModeActive  => !_isRootTableMode
-                                  && (_activeInlineItem?.Node != SelectedNode || SelectedNode is null);
-    public bool IsTextModeActive  => _activeInlineItem?.Node == SelectedNode
-                                  && _activeInlineItem?.ViewMode == NodeViewMode.Text;
-    public bool IsTableModeActive => _isRootTableMode && SelectedNode == Root
-                                  || (_activeInlineItem?.Node == SelectedNode
-                                      && _activeInlineItem?.ViewMode == NodeViewMode.Table);
-    public bool IsTableModeAvailable => SelectedNode is JsonArrayNodeModel arr
-                                     && arr.Children.OfType<JsonObjectNodeModel>().Any();
+    // ── The root array as a table ────────────────────────────────────────────
+    // While the whole document is tabled, depth-1 rows of the root array are table rows in the display list rather than tree rows, and
+    // the list from the first of them on is the table's rows (RootTable). The pre-populated placeholders and the load-on-scroll machinery
+    // are unchanged, so the table scrolls and streams as the tree does.
+
+    /// <summary>The root array's rows while the whole document is shown as a table; null otherwise.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsRootTableShown))]
+    private JsonTableWindow? _rootTable;
+
+    /// <summary>The table's columns: every key the root array's loaded objects hold, in the order each first appears.</summary>
+    [ObservableProperty] private IReadOnlyList<string> _tableColumns = [];
+
+    /// <summary>Whether the whole document is shown as a table, in place of the tree.</summary>
+    public bool IsRootTableShown => RootTable is not null;
+
+    // ── View modes of the selected node ──────────────────────────────────────
+    // Two-way, for toggles: a toggle pressed on switches the selected node to its mode; pressed off, it stays on — a node is always
+    // drawn some way — so the state is said again and the toggle follows it.
+
+    public bool IsTreeModeActive
+    {
+        get => RootTable is null && (_activeInlineItem?.Node != SelectedNode || SelectedNode is null);
+        set => ChooseMode(value, NodeViewMode.Tree);
+    }
+
+    public bool IsTextModeActive
+    {
+        get => _activeInlineItem?.Node == SelectedNode && _activeInlineItem?.ViewMode == NodeViewMode.Text;
+        set => ChooseMode(value, NodeViewMode.Text);
+    }
+
+    public bool IsTableModeActive
+    {
+        get => RootTable is not null && SelectedNode == Root
+            || (_activeInlineItem?.Node == SelectedNode && _activeInlineItem?.ViewMode == NodeViewMode.Table);
+        set => ChooseMode(value, NodeViewMode.Table);
+    }
+
+    public bool IsTableModeAvailable => JsonTable.CanTable(SelectedNode);
+
+    private void ChooseMode(bool on, NodeViewMode mode)
+    {
+        if (on) SetViewMode(mode);
+        else    RaiseViewModeProperties();
+    }
 
     /// <summary>True when there are still unloaded depth-1 positions in the display list.</summary>
     public bool HasVirtualItems
@@ -132,27 +185,28 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
     /// It completes after <c>LoadAsync</c> returns, by design — the first screen should not wait for it.
     /// <para>
     /// Exposed so a caller that reads the display list straight after loading can await the fill rather
-    /// than race it. In the app that never arises: both run on the dispatcher, so they are already
-    /// serialised. Off the dispatcher — a test — the continuation lands on the thread pool and an
+    /// than race it. In the app that never arises: both run on the UI thread, so they are already
+    /// serialised. Off it — a test — the continuation lands on the thread pool and an
     /// unawaited read can catch the collection mid-mutation.
     /// </para>
     /// </summary>
     internal Task Prepopulation { get; private set; } = Task.CompletedTask;
 
+    /// <summary>Asks the view to bring a row into sight — the one just selected, or a node's text or table just opened.</summary>
     public event EventHandler<JsonDisplayItem>? ScrollToItemRequested;
 
     partial void OnSelectedDisplayItemChanged(JsonDisplayItem? value)
     {
         OnPropertyChanged(nameof(SelectedNode));
-        OnPropertyChanged(nameof(IsTreeModeActive));
-        OnPropertyChanged(nameof(IsTextModeActive));
-        OnPropertyChanged(nameof(IsTableModeActive));
+        RaiseViewModeProperties();
         OnPropertyChanged(nameof(IsTableModeAvailable));
         RebuildBreadcrumbs(SelectedNode);
+        MoveSelectedUpCommand.NotifyCanExecuteChanged();
+        MoveSelectedDownCommand.NotifyCanExecuteChanged();
 
-        // Fallback: if user explicitly clicks a virtual row, load it
-        if (value is JsonVirtualDisplayItem vdi && vdi.Node is VirtualJsonNodeModel)
-            _ = LoadVirtualItemAsync(vdi);
+        // A placeholder picked is read in, wherever the view is.
+        if (value is JsonVirtualDisplayItem { RootChildIndex: >= 0 } placeholder && !_loadInProgress)
+            _ = LoadFromIndexAsync(placeholder.RootChildIndex);
     }
 
     // ── Load ─────────────────────────────────────────────────────────────────
@@ -166,44 +220,43 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
 
         IsLoading    = true;
         ErrorMessage = null;
+        LeaveRootTable();
         _nodeItems.Clear();
         _activeInlineItem = null;
         DisplayItems.Clear();
-        _byteOffsetIndex.Clear();
-        _failedOffsets.Clear();
+        _offsets.Clear();
+        ForgetWindow();
         _hasReportedLoadError = false;
-        _loadWindowStart = 0;
-        _loadWindowEnd   = 0;
         _estimatedCount  = 0;
 
         try
         {
-            var result = await _loader.LoadAsync(FilePath, _loadCts.Token);
+            var result = await _document.LoadAsync(FilePath, _loadCts.Token);
             if (result.ErrorMessage is not null)
             {
                 ErrorMessage = result.ErrorMessage;
                 return;
             }
 
-            Root         = result.Root;
-            NodeCount    = result.NodeCount;
             IsLargeFile  = result.IsLargeFile;
-            FileSizeText = FormatSize(result.FileSizeBytes);
-            _fileSize    = result.FileSizeBytes;
+            FileSizeText = SizeFormatter.FormatBytes(result.FileSizeBytes);
 
             if (Root is not null)
-            {
-                InsertNodeItem(0, Root, depth: 0);
-                ExpandRootWithStreaming(Root);
-            }
-
-            if (result.IsLargeFile)
             {
                 // Anchor index 0 → byte position of item 0's first byte. Without this,
                 // a backward load to the top would call LoadVirtualChunkAsync with
                 // offset 0 (before BOM / opening bracket) → guaranteed parse failure.
-                if (result.RootContentOffset > 0)
-                    _byteOffsetIndex[0] = result.RootContentOffset;
+                if (result.IsLargeFile && result.RootContentOffset > 0)
+                    _offsets.Record(0, result.RootContentOffset);
+
+                TakeFrontIntoWindow(Root);
+                var rootItem = MakeTreeRow(Root, depth: 0);
+                DisplayItems.Add(rootItem);
+                ExpandNode(Root, rootItem);
+            }
+
+            if (result.IsLargeFile)
+            {
 
                 // Estimate and pre-populate in background so initial render isn't blocked. Deliberately
                 // not awaited — but kept, not dropped, so a caller that needs the placeholder list
@@ -231,101 +284,186 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
         try
         {
             var isArray  = Root is JsonArrayNodeModel;
-            var estimate = await _loader.EstimateAsync(FilePath, _fileSize, isArray, ct);
+            var estimate = await _document.Loader.EstimateAsync(FilePath, _document.FileSize, isArray, ct);
             if (estimate is null || ct.IsCancellationRequested) return;
 
-            _avgItemBytes   = estimate.AvgItemBytes;
-            _estimatedCount = estimate.EstimatedCount;
+            _offsets.AverageItemBytes = estimate.AvgItemBytes;
+            _estimatedCount           = estimate.EstimatedCount;
 
-            // Already on the UI thread (the await above resumed here); update the display directly.
-            if (ct.IsCancellationRequested) return;
-            {
-                // How many depth-1 display items are already in the list?
-                var alreadyInDisplay = CountDepth1InDisplay();
+            // How many depth-1 display items are already in the list?
+            var alreadyInDisplay = CountDepth1InDisplay();
 
-                // How many more virtual placeholders should we add?
-                var target  = Math.Min(_estimatedCount, MaxPrePopulated);
-                var toAdd   = target - alreadyInDisplay;
-                if (toAdd <= 0) return;
+            // How many more virtual placeholders should we add?
+            var target  = Math.Min(_estimatedCount, MaxPrePopulated);
+            var toAdd   = target - alreadyInDisplay;
+            if (toAdd <= 0) return;
 
-                // Find the display index after the last depth-1 item
-                var insertAt = FindInsertIndexAfterLastDepth1();
+            // Find the display index after the last depth-1 item
+            var insertAt = FindInsertIndexAfterLastDepth1();
 
-                var placeholders = Enumerable.Range(alreadyInDisplay, toAdd)
-                    .Select(idx => (JsonDisplayItem)new JsonVirtualDisplayItem
-                    {
-                        Depth          = 1,
-                        RootChildIndex = idx,
-                    });
+            var placeholders = Enumerable.Range(alreadyInDisplay, toAdd)
+                .Select(idx => (JsonDisplayItem)new JsonVirtualDisplayItem
+                {
+                    Depth          = 1,
+                    RootChildIndex = idx,
+                });
 
-                // Temporarily add all items (bulk notifies as a single Reset)
-                // We insert at the right position by building a slice and rebuilding
-                // the tail of the collection.
-                var tail = DisplayItems.Skip(insertAt).ToList();
-                while (DisplayItems.Count > insertAt)
-                    DisplayItems.RemoveAt(DisplayItems.Count - 1);
+            // Rebuild the tail in one go (AddRange notifies once), so thousands of placeholders arrive as one change.
+            var tail = DisplayItems.Skip(insertAt).ToList();
+            while (DisplayItems.Count > insertAt)
+                DisplayItems.RemoveAt(DisplayItems.Count - 1);
 
-                DisplayItems.AddRange(placeholders);
-                DisplayItems.AddRange(tail.Cast<JsonDisplayItem>());
+            DisplayItems.AddRange(placeholders);
+            DisplayItems.AddRange(tail);
 
-                OnPropertyChanged(nameof(HasVirtualItems));
+            OnPropertyChanged(nameof(HasVirtualItems));
 
-                // Kick off loading so the initial viewport fills without a scroll
-                ScheduleNextLoadIfNeeded();
-            }
+            // Kick off loading so the initial viewport fills without a scroll
+            ScheduleNextLoadIfNeeded();
         }
         catch (OperationCanceledException) { }
         catch { /* best-effort */ }
     }
 
-    // Expand the root node.  For large files, the root's children already have a mix
-    // of real nodes and a trailing VirtualJsonNodeModel sentinel; put them all in the
-    // display list at depth 1 (real → tree items, sentinel → virtual display item).
-    private void ExpandRootWithStreaming(JsonNodeModel root)
+    // ── The window ────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// The root's children as read: every real one held at its place in the file, and — where the loader left a placeholder for the
+    /// rest — where the next batch starts. Without one, the whole file is held, and its last item is known.
+    /// </summary>
+    private void TakeFrontIntoWindow(JsonNodeModel root)
     {
-        if (!_nodeItems.TryGetValue(root, out var rootItem)) return;
-        if (rootItem.IsExpanded) return;
-        rootItem.IsExpanded = true;
+        if (JsonFileModel.ChildrenOf(root) is not { } children) return;
 
-        var insertAt = DisplayItems.IndexOf(rootItem) + 1;
-        var children = GetChildren(root) ?? [];
-        var idx      = 0;
-
+        var index = 0;
+        VirtualJsonNodeModel? rest = null;
         foreach (var child in children)
         {
-            if (child is VirtualJsonNodeModel v)
-            {
-                var vdi = new JsonVirtualDisplayItem { Node = v, Depth = 1 };
-                DisplayItems.Insert(insertAt++, vdi);
-                // Record the byte offset for the start of this batch
-                if (v.ByteOffset > 0 && idx > 0)
-                    _byteOffsetIndex[idx] = v.ByteOffset;
-            }
-            else
-            {
-                insertAt = InsertNodeItem(insertAt, child, 1);
-                idx++;
-            }
+            if (child is VirtualJsonNodeModel sentinel) { rest ??= sentinel; continue; }
+            Hold(child, index++);
         }
 
-        // Record how many real nodes were loaded
-        _loadWindowEnd = children.Count(c => c is not VirtualJsonNodeModel);
+        if (rest is not null) _offsets.Record(index, rest.ByteOffset);
+        else                  _lastInFile = index - 1;
+    }
 
-        // Record offset for first load batch
-        if (_byteOffsetIndex.Count == 0 && children.OfType<VirtualJsonNodeModel>().FirstOrDefault() is { } sentinel)
-            _byteOffsetIndex[_loadWindowEnd] = sentinel.ByteOffset;
+    private void Hold(JsonNodeModel node, int index)
+    {
+        _window[index] = node;
+        _indexOf[node] = index;
+    }
+
+    private void LetGo(JsonNodeModel node)
+    {
+        if (!_indexOf.Remove(node, out var index)) return;
+        _window.Remove(index);
+    }
+
+    private void ForgetWindow()
+    {
+        _window.Clear();
+        _indexOf.Clear();
+        _lastInFile = null;
+    }
+
+    /// <summary>Whether everything from top-level item <paramref name="next"/> on has been read — it is past the file's last.</summary>
+    private bool IsPastTheEnd(int next) => _lastInFile is { } last && next > last;
+
+    /// <summary>
+    /// Makes the root's children the window again: the items held, in file order, with a placeholder standing in each stretch not read
+    /// — before them, between them and after them. The placeholders are what refuse a save or a re-indent of a half-read file, and
+    /// what an assistant reading the document is told is missing; each says where reading would reach it.
+    /// </summary>
+    private void Rewindow()
+    {
+        if (!IsLargeFile || JsonFileModel.ChildrenOf(Root) is not { } children) return;
+
+        var holding = new List<JsonNodeModel>(_window.Count + 2);
+        var next = 0;
+        foreach (var (index, node) in _window)
+        {
+            if (index > next) holding.Add(Unread(from: next, upTo: index));
+            holding.Add(node);
+            next = index + 1;
+        }
+        if (!IsPastTheEnd(next)) holding.Add(Unread(from: next, upTo: null));
+
+        children.Clear();
+        foreach (var node in holding) children.Add(node);
+    }
+
+    /// <summary>A placeholder for the unread items from <paramref name="from"/> (up to <paramref name="upTo"/>, or the end), read from the nearest known place.</summary>
+    private VirtualJsonNodeModel Unread(int from, int? upTo)
+    {
+        var (index, offset) = _offsets.Nearest(from);
+        return new VirtualJsonNodeModel
+        {
+            Parent             = Root,
+            Index              = index,
+            ByteOffset         = offset,
+            EndOffset          = _document.FileSize,
+            EstimatedItemCount = upTo is { } end ? end - from : 0,
+        };
+    }
+
+    /// <summary>
+    /// The root's rows, laid out again from the window: each top-level item held as its row, a placeholder for each one not, as far as
+    /// the file is estimated to reach, and one more past the last row while the file goes on. One change to the list, not one per row.
+    /// </summary>
+    private void ExpandRoot(JsonTreeDisplayItem rootItem)
+    {
+        rootItem.IsExpanded = true;
+        var at = DisplayItems.IndexOf(rootItem);
+        if (at < 0) return;
+
+        // The rows going first, so the ones made for the same nodes below are the ones known by them.
+        foreach (var gone in DisplayItems.Skip(at + 1))
+            if (gone.Node is not null && !ReferenceEquals(gone.Node, Root)) _nodeItems.Remove(gone.Node);
+
+        var reach = Math.Max(_window.Count > 0 ? _window.Keys[^1] + 1 : 0, Math.Min(_estimatedCount, MaxPrePopulated));
+        var rows  = new List<JsonDisplayItem>(reach + 1);
+        for (var index = 0; index < reach; index++)
+            rows.Add(_window.TryGetValue(index, out var node) ? MakeRow(node, 1) : Placeholder(index));
+        if (!IsPastTheEnd(reach)) rows.Add(Placeholder(reach));
+
+        var above = DisplayItems.Take(at + 1).ToList();
+        DisplayItems.ReplaceAll(above.Concat(rows));
+        OnPropertyChanged(nameof(HasVirtualItems));
+    }
+
+    private static JsonVirtualDisplayItem Placeholder(int index) => new() { Depth = 1, RootChildIndex = index };
+
+    /// <summary>While the file goes on past the last top-level row, a placeholder after it — so there is always somewhere to scroll to.</summary>
+    private void EnsureRowPastTheEnd()
+    {
+        var after = FindInsertIndexAfterLastDepth1();
+        if (after <= 0 || DisplayItems[after - 1] is JsonVirtualDisplayItem || _window.Count == 0) return;
+
+        var next = _window.Keys[^1] + 1;
+        if (!IsPastTheEnd(next)) DisplayItems.Insert(after, Placeholder(next));
     }
 
     // ── Virtual node loading ──────────────────────────────────────────────────
 
     /// <summary>
     /// Records the currently visible display-list index range.  Called by the view
-    /// on every ScrollChanged so the VM knows where the user is.
+    /// as it scrolls so the VM knows where the user is.
     /// </summary>
     internal void SetVisibleRange(int firstDisplayIdx, int lastDisplayIdx)
     {
         _firstVisibleDisplayIdx = firstDisplayIdx;
         _lastVisibleDisplayIdx  = lastDisplayIdx;
+    }
+
+    /// <summary>
+    /// The rows of the root table in view, by their place in the table: where that puts the view in the display list, and the batches
+    /// near it read in.
+    /// </summary>
+    internal void ShowTableRows(int firstRow, int lastRow)
+    {
+        if (RootTable is not { } table) return;
+        SetVisibleRange(firstRow + table.FirstRow, lastRow + table.FirstRow);
+        TriggerVirtualLoads();
     }
 
     /// <summary>
@@ -341,18 +479,8 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
         // otherwise we'd happily load all 10k placeholders into memory.
         if (!HasVirtualItemsInPreloadRange()) return;
 
-        var target = FindNextLoadTarget();
-        if (target is null) return;
-
-        if (target.Node is VirtualJsonNodeModel v)
-        {
-            if (v.IsLoading || v.IsLoadFailed) return;
-            _ = LoadVirtualItemAsync(target);
-        }
-        else if (target.RootChildIndex >= 0)
-        {
+        if (FindNextLoadTarget() is { } target)
             _ = LoadFromIndexAsync(target.RootChildIndex);
-        }
     }
 
     /// <summary>
@@ -389,16 +517,11 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
 
     private bool IsLoadableVirtual(JsonDisplayItem item)
     {
-        if (item is not JsonVirtualDisplayItem vdi) return false;
-        if (vdi.Node is VirtualJsonNodeModel v)
-            return !v.IsLoading && !v.IsLoadFailed;
-        if (vdi.RootChildIndex >= 0)
-        {
-            // For pre-pop placeholders, check the offset they'd resolve to
-            var (_, offset) = GetBestOffsetWithIndex(vdi.RootChildIndex);
-            return !_failedOffsets.Contains(offset);
-        }
-        return false;
+        if (item is not JsonVirtualDisplayItem { RootChildIndex: >= 0 } placeholder) return false;
+
+        // Loadable unless the read it resolves to has already failed.
+        var (_, offset) = _offsets.Nearest(placeholder.RootChildIndex);
+        return !_offsets.HasFailed(offset);
     }
 
     private bool HasVirtualItemsInPreloadRange()
@@ -417,54 +540,7 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
     private void ScheduleNextLoadIfNeeded()
         => _ = _shellServices.RunOnUiAsync(TriggerVirtualLoads);
 
-    // Loads the next sequential batch (triggered by VirtualJsonNodeModel sentinel).
-    private async Task LoadVirtualItemAsync(JsonVirtualDisplayItem item)
-    {
-        if (item.Node is not VirtualJsonNodeModel virtualNode) return;
-        if (virtualNode.IsLoading || virtualNode.IsLoadFailed) return;
-        if (_failedOffsets.Contains(virtualNode.ByteOffset))
-        {
-            virtualNode.IsLoadFailed = true;
-            return;
-        }
-        _loadInProgress = true;
-        virtualNode.IsLoading = true;
-        var loadSucceeded = false;
-        try
-        {
-            var parent   = virtualNode.Parent;
-            if (parent is null) return;
-            var isArray  = parent is JsonArrayNodeModel;
-
-            var (batch, nextOffset) = await _loader.LoadVirtualChunkAsync(
-                FilePath, virtualNode.ByteOffset, virtualNode.EndOffset, isArray, CancellationToken.None);
-            if (batch.Count == 0)
-            {
-                RecordFailure(virtualNode.ByteOffset);
-                virtualNode.IsLoadFailed = true;
-                return;
-            }
-
-            AbsorbBatchIntoWindow(virtualNode, batch, item, nextOffset);
-            loadSucceeded = true;
-        }
-        catch (Exception ex)
-        {
-            RecordFailure(virtualNode.ByteOffset, ex);
-            virtualNode.IsLoadFailed = true;
-        }
-        finally
-        {
-            virtualNode.IsLoading = false;
-            _loadInProgress = false;
-            // Only chain the next load when we made progress; otherwise stop so we
-            // don't reschedule into the same failing offset forever.
-            if (loadSucceeded) ScheduleNextLoadIfNeeded();
-        }
-    }
-
-    // Loads a batch starting at a known or estimated root-child index.
-    // Used for: pre-populated placeholder rows that have no sentinel node.
+    // Reads the batch that holds top-level item requestedIndex, from the nearest place in the file known to start an item.
     private async Task LoadFromIndexAsync(int requestedIndex)
     {
         _loadInProgress = true;
@@ -475,23 +551,23 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
             var isArray = Root is JsonArrayNodeModel;
 
             // CRITICAL: use the index that corresponds to the actual offset we'll
-            // read from, not the requested index. GetBestOffsetWithIndex returns
-            // (actualIdx, offset) where actualIdx <= requestedIndex; parsing yields
-            // items starting at actualIdx, so that's where they must be absorbed.
+            // read from, not the requested index. Nearest returns (actualIdx, offset)
+            // where actualIdx <= requestedIndex; parsing yields items starting at
+            // actualIdx, so that's where they must be absorbed.
             int actualIdx;
-            (actualIdx, offset) = GetBestOffsetWithIndex(requestedIndex);
+            (actualIdx, offset) = _offsets.Nearest(requestedIndex);
 
-            if (_failedOffsets.Contains(offset)) return;
+            if (_offsets.HasFailed(offset)) return;
 
-            var (batch, nextOffset) = await _loader.LoadVirtualChunkAsync(
-                FilePath, offset, _fileSize, isArray, CancellationToken.None);
+            var (batch, nextOffset) = await _document.Loader.LoadVirtualChunkAsync(
+                FilePath, offset, _document.FileSize, isArray, CancellationToken.None);
             if (batch.Count == 0)
             {
                 RecordFailure(offset);
                 return;
             }
 
-            AbsorbBatchFromIndex(actualIdx, batch, nextOffset);
+            AbsorbBatch(actualIdx, batch, nextOffset);
             loadSucceeded = true;
         }
         catch (Exception ex)
@@ -507,7 +583,7 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
 
     private void RecordFailure(long offset, Exception? ex = null)
     {
-        _failedOffsets.Add(offset);
+        _offsets.MarkFailed(offset);
         if (_hasReportedLoadError) return;
         _hasReportedLoadError = true;
         _shellServices.ShowError(ex is null
@@ -515,129 +591,46 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
             : Str.Format("Json.Load.PartFailedDetailFormat", FileName, offset, ex.GetType().Name, ex.Message));
     }
 
-    // Replaces the sentinel's display item with real tree items and a new sentinel (if more remain).
-    private void AbsorbBatchIntoWindow(
-        VirtualJsonNodeModel           sentinel,
-        List<(string? key, JsonNode? node)> batch,
-        JsonVirtualDisplayItem         displayItem,
-        long                           nextOffset)
+    /// <summary>
+    /// A batch read from top-level item <paramref name="startIndex"/> on, taken into the window: each item not already held is held at
+    /// its place, the root's children are made again around it, and its row takes its placeholder's place in the list — found by index,
+    /// so a batch read far from the rest lands where it belongs.
+    /// </summary>
+    private void AbsorbBatch(int startIndex, List<(string? key, JsonNode? node)> batch, long nextOffset)
     {
-        var parent   = sentinel.Parent;
-        if (parent is null) return;
-        var siblings = GetChildren(parent);
-        if (siblings is null) return;
+        if (Root is not { } root) return;
 
-        var sibIdx     = siblings.IndexOf(sentinel);
-        if (sibIdx < 0) return;
-        siblings.RemoveAt(sibIdx);
+        // A placeholder picked — End leaves the last one picked — stays picked as the item it stood for, once that arrives.
+        var waiting = SelectedDisplayItem is JsonVirtualDisplayItem { RootChildIndex: >= 0 } picked ? picked.RootChildIndex : -1;
 
-        var startIndex = sentinel.Index ?? _loadWindowEnd;
-        var newNodes   = BuildBatchNodes(batch, parent, startIndex);
-
-        foreach (var node in newNodes)
-            siblings.Add(node);
-
-        VirtualJsonNodeModel? nextSentinel = null;
-        if (nextOffset < _fileSize - 10)
+        var arrived = new List<(int Index, JsonNodeModel Node)>(batch.Count);
+        var nodes   = BuildBatchNodes(batch, root, startIndex);
+        for (var k = 0; k < nodes.Count; k++)
         {
-            nextSentinel = new VirtualJsonNodeModel
-            {
-                Parent     = parent,
-                Index      = startIndex + batch.Count,
-                ByteOffset = nextOffset,
-                EndOffset  = _fileSize,
-            };
-            siblings.Add(nextSentinel);
+            var index = startIndex + k;
+            if (_window.ContainsKey(index)) continue;
+            Hold(nodes[k], index);
+            arrived.Add((index, nodes[k]));
         }
 
-        // Replace the sentinel display item + any matching pre-populated placeholders
-        var dispIdx = DisplayItems.IndexOf(displayItem);
-        if (dispIdx >= 0) DisplayItems.RemoveAt(dispIdx);
-        else dispIdx = FindInsertIndexForBatch(startIndex);
+        _offsets.Record(startIndex + batch.Count, nextOffset);
+        if (nextOffset >= _document.FileSize - 10) _lastInFile = startIndex + batch.Count - 1;
+        Rewindow();
 
-        foreach (var node in newNodes)
-            dispIdx = InsertNodeItem(dispIdx, node, displayItem.Depth);
-
-        // The pre-populated placeholder at positions [startIndex..startIndex+batch.Count) can now
-        // be removed since real tree items occupy those positions.
-        RemovePrePopPlaceholders(startIndex, startIndex + batch.Count);
-
-        if (nextSentinel is not null)
-            DisplayItems.Insert(dispIdx, new JsonVirtualDisplayItem { Node = nextSentinel, Depth = displayItem.Depth });
-
-        _byteOffsetIndex[startIndex]              = sentinel.ByteOffset;
-        _byteOffsetIndex[startIndex + batch.Count] = nextOffset;
-        _loadWindowEnd = Math.Max(_loadWindowEnd, startIndex + batch.Count);
+        foreach (var (index, node) in arrived)
+        {
+            RemovePrePopPlaceholders(index, index + 1);
+            InsertNodeItem(FindInsertIndexForBatch(index), node, 1);
+        }
+        EnsureRowPastTheEnd();
+        if (waiting >= 0 && arrived.Any(a => a.Index == waiting) && Depth1ItemAt(waiting) is { } row) SelectedDisplayItem = row;
 
         OnPropertyChanged(nameof(HasVirtualItems));
         MaybeUnloadAbove();
     }
-
-    // Absorbs a batch loaded at a specific index (no sentinel—uses pre-populated placeholders).
-    private void AbsorbBatchFromIndex(
-        int                            startIndex,
-        List<(string? key, JsonNode? node)> batch,
-        long                           nextOffset)
-    {
-        var parent = Root;
-        if (parent is null) return;
-        var siblings = GetChildren(parent);
-        if (siblings is null) return;
-
-        var newNodes = BuildBatchNodes(batch, parent, startIndex);
-
-        // Insert new nodes into the model's children at the right position.
-        // For the forward case (startIndex == _loadWindowEnd), we append before any trailing sentinel.
-        // For the backward case (startIndex < _loadWindowStart), we prepend.
-        if (startIndex >= _loadWindowEnd)
-        {
-            // Remove trailing VirtualJsonNodeModel sentinel if present
-            if (siblings.LastOrDefault() is VirtualJsonNodeModel oldSentinel)
-                siblings.Remove(oldSentinel);
-
-            foreach (var node in newNodes) siblings.Add(node);
-
-            if (nextOffset < _fileSize - 10)
-                siblings.Add(new VirtualJsonNodeModel
-                {
-                    Parent     = parent,
-                    Index      = startIndex + batch.Count,
-                    ByteOffset = nextOffset,
-                    EndOffset  = _fileSize,
-                });
-
-            _loadWindowEnd = startIndex + batch.Count;
-        }
-        else if (startIndex < _loadWindowStart)
-        {
-            // Backward: prepend new nodes before the leading sentinel if any
-            var leadSentinel = siblings.FirstOrDefault() as VirtualJsonNodeModel;
-            var insertAt     = leadSentinel is not null ? 1 : 0;
-            for (var i = newNodes.Count - 1; i >= 0; i--)
-                siblings.Insert(insertAt, newNodes[i]);
-            if (leadSentinel is not null) siblings.RemoveAt(0);
-
-            _loadWindowStart = startIndex;
-        }
-
-        // Replace pre-populated virtual placeholders in the display list
-        var dispInsert = FindInsertIndexForBatch(startIndex);
-        foreach (var (node, i) in newNodes.Select((n, idx) => (n, startIndex + idx)))
-        {
-            RemovePrePopPlaceholders(i, i + 1);
-            dispInsert = InsertNodeItem(dispInsert, node, 1);
-        }
-
-        _byteOffsetIndex[startIndex]              = GetBestOffset(startIndex);
-        _byteOffsetIndex[startIndex + batch.Count] = nextOffset;
-
-        OnPropertyChanged(nameof(HasVirtualItems));
-        MaybeUnloadAbove();
-    }
-
     // ── Window helpers ────────────────────────────────────────────────────────
 
-    private List<JsonNodeModel> BuildBatchNodes(
+    private static List<JsonNodeModel> BuildBatchNodes(
         List<(string? key, JsonNode? node)> batch,
         JsonNodeModel parent, int startIndex)
     {
@@ -652,30 +645,27 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
         }).ToList();
     }
 
+    /// <summary>
+    /// Past <see cref="MaxWindowSize"/> held, the items furthest from the view are let go — from the end of the window the view is
+    /// further from, so scrolling back does not throw away what was just read — each row back to a placeholder, so the list keeps its
+    /// length and the view stays where it is.
+    /// </summary>
     private void MaybeUnloadAbove()
     {
-        var loaded = _loadWindowEnd - _loadWindowStart;
-        if (loaded <= MaxWindowSize) return;
+        if (_window.Count <= MaxWindowSize) return;
 
-        // Viewport-aware: unload from the side that's farthest from where the user is
-        // looking. If we always unload from the top, scrolling back up would discard
-        // freshly-loaded items immediately. The viewport's approximate root-child
-        // index tells us which side is "far".
         var viewportIdx = GetViewportRootChildIndex();
-        if (viewportIdx < 0)
+        var first       = _window.Keys[0];
+        var last        = _window.Keys[^1];
+        var fromFront   = viewportIdx < 0 || viewportIdx - first >= last - viewportIdx;
+
+        var going = (fromFront ? _window.Take(UnloadBatchSize) : _window.Reverse().Take(UnloadBatchSize)).ToList();
+        foreach (var (index, node) in going)
         {
-            var unloadUpTo = _loadWindowStart + UnloadBatchSize;
-            UnloadRange(_loadWindowStart, unloadUpTo);
-            return;
+            ReplaceWithPlaceholder(node, index);
+            LetGo(node);
         }
-
-        var distToTop    = viewportIdx - _loadWindowStart;
-        var distToBottom = _loadWindowEnd - viewportIdx;
-
-        if (distToTop >= distToBottom)
-            UnloadRange(_loadWindowStart, _loadWindowStart + UnloadBatchSize);
-        else
-            UnloadTailRange(_loadWindowEnd - UnloadBatchSize, _loadWindowEnd);
+        Rewindow();
     }
 
     /// <summary>Find the root-child index of the first loaded depth-1 item in the viewport.</summary>
@@ -687,188 +677,33 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
         {
             var item = DisplayItems[i];
             if (item.Depth != 1) continue;
-            switch (item)
-            {
-                case JsonVirtualDisplayItem vdi when vdi.RootChildIndex >= 0:
-                    return vdi.RootChildIndex;
-                case JsonTreeDisplayItem tdi when tdi.Node is not null && tdi.Node.Parent == Root:
-                    return GetRootChildIndex(tdi.Node);
-                case JsonTableRowDisplayItem trd when trd.Node is not null && trd.Node.Parent == Root:
-                    return GetRootChildIndex(trd.Node);
-            }
+            if (item is JsonVirtualDisplayItem { RootChildIndex: >= 0 } placeholder) return placeholder.RootChildIndex;
+            if (item is JsonTreeDisplayItem or JsonTableRowDisplayItem && GetRootChildIndex(item.Node) is >= 0 and var index) return index;
         }
         return -1;
     }
 
-    // Unloads the high end of the window (when the user is far from the bottom).
-    private void UnloadTailRange(int fromIndex, int toIndexExclusive)
+    /// <summary>The depth-1 row standing for <paramref name="child"/> — its tree row, or its table row while the root is tabled.</summary>
+    private JsonDisplayItem? Depth1RowOf(JsonNodeModel child)
     {
-        var parent = Root;
-        if (parent is null) return;
-        var siblings = GetChildren(parent);
-        if (siblings is null) return;
-
-        for (var idx = toIndexExclusive - 1; idx >= fromIndex; idx--)
-        {
-            var sibPos = idx - _loadWindowStart;
-            if (sibPos < 0 || sibPos >= siblings.Count) continue;
-
-            var child = siblings[sibPos];
-            if (child is VirtualJsonNodeModel) continue;
-
-            // Collapse any expanded subtree first
-            if (_nodeItems.TryGetValue(child, out var treeItem) && treeItem.IsExpanded)
-                CollapseNode(child, treeItem);
-
-            // Replace tree/table item with a virtual placeholder
-            JsonDisplayItem? existing = null;
-            if (_nodeItems.TryGetValue(child, out treeItem))
-                existing = treeItem;
-            else if (_isRootTableMode)
-            {
-                for (var di = 0; di < DisplayItems.Count; di++)
-                    if (DisplayItems[di] is JsonTableRowDisplayItem row && row.Node == child)
-                    { existing = DisplayItems[di]; break; }
-            }
-
-            if (existing is not null)
-            {
-                var dispIdx = DisplayItems.IndexOf(existing);
-                if (dispIdx >= 0)
-                {
-                    DisplayItems[dispIdx] = new JsonVirtualDisplayItem
-                    {
-                        Depth          = 1,
-                        RootChildIndex = idx,
-                    };
-                }
-                if (treeItem is not null) _nodeItems.Remove(child);
-            }
-        }
-
-        // Remove the model nodes from the tail; replace with a trailing sentinel
-        // so future scrolling forward knows where to resume.
-        var countToRemove = toIndexExclusive - fromIndex;
-        var endByte = _byteOffsetIndex.GetValueOrDefault(toIndexExclusive, _fileSize);
-
-        // Drop trailing real model nodes from the tail
-        for (var i = 0; i < countToRemove && siblings.Count > 0; i++)
-        {
-            var last = siblings[^1];
-            if (last is VirtualJsonNodeModel) { siblings.RemoveAt(siblings.Count - 1); continue; }
-            siblings.RemoveAt(siblings.Count - 1);
-        }
-
-        // Re-add a trailing sentinel so future forward loads can resume from endByte
-        if (endByte < _fileSize - 2)
-        {
-            siblings.Add(new VirtualJsonNodeModel
-            {
-                Parent     = parent,
-                Index      = fromIndex,
-                ByteOffset = endByte,
-                EndOffset  = _fileSize,
-            });
-        }
-
-        _loadWindowEnd = fromIndex;
+        if (_nodeItems.TryGetValue(child, out var treeItem)) return treeItem;
+        if (RootTable is null) return null;
+        foreach (var item in DisplayItems)
+            if (item is JsonTableRowDisplayItem row && row.Node == child) return row;
+        return null;
     }
 
-    private void UnloadRange(int fromIndex, int toIndexExclusive)
+    /// <summary>Puts a placeholder in place of <paramref name="child"/>'s depth-1 row, its opened subtree closed first.</summary>
+    private void ReplaceWithPlaceholder(JsonNodeModel child, int rootChildIndex)
     {
-        var parent = Root;
-        if (parent is null) return;
-        var siblings = GetChildren(parent);
-        if (siblings is null) return;
+        if (_nodeItems.TryGetValue(child, out var treeItem) && treeItem.IsExpanded)
+            CollapseNode(child, treeItem);
 
-        // Collapse and replace tree display items with pre-populated virtual placeholders
-        for (var idx = fromIndex; idx < toIndexExclusive; idx++)
-        {
-            // The real node for depth-1 index `idx` is at position (idx - _loadWindowStart)
-            // in siblings (assuming no leading sentinel yet).
-            var sibPos = idx - _loadWindowStart;
-            if (sibPos < 0 || sibPos >= siblings.Count) break;
-
-            var child = siblings[sibPos];
-            if (child is VirtualJsonNodeModel) continue;
-
-            // Collapse if expanded (removes children from display list)
-            if (_nodeItems.TryGetValue(child, out var treeItem) && treeItem.IsExpanded)
-                CollapseNode(child, treeItem);
-
-            // Replace the tree display item with a pre-populated virtual placeholder
-            if (_nodeItems.TryGetValue(child, out treeItem))
-            {
-                var dispIdx = DisplayItems.IndexOf(treeItem);
-                if (dispIdx >= 0)
-                {
-                    DisplayItems[dispIdx] = new JsonVirtualDisplayItem
-                    {
-                        Depth          = 1,
-                        RootChildIndex = idx,
-                    };
-                }
-                _nodeItems.Remove(child);
-            }
-            else if (_isRootTableMode)
-            {
-                // In root table mode, the depth-1 item is a JsonTableRowDisplayItem
-                // (not tracked in _nodeItems). Find it by node identity.
-                for (var di = 0; di < DisplayItems.Count; di++)
-                {
-                    if (DisplayItems[di] is JsonTableRowDisplayItem row && row.Node == child)
-                    {
-                        DisplayItems[di] = new JsonVirtualDisplayItem
-                        {
-                            Depth          = 1,
-                            RootChildIndex = idx,
-                        };
-                        break;
-                    }
-                }
-            }
-        }
-
-        // Remove the model nodes from the front of siblings, replacing with a sentinel
-        var countToRemove = toIndexExclusive - fromIndex;
-        // Record byte offset before removing
-        var startByte = _byteOffsetIndex.GetValueOrDefault(fromIndex, (long)(fromIndex * _avgItemBytes));
-
-        for (var i = 0; i < countToRemove && siblings.Count > 0; i++)
-            if (siblings[0] is not VirtualJsonNodeModel)
-                siblings.RemoveAt(0);
-
-        // Insert a leading sentinel so HasVirtualNodes detects the gap (prevents save)
-        siblings.Insert(0, new VirtualJsonNodeModel
-        {
-            Parent             = parent,
-            ByteOffset         = startByte,
-            EndOffset          = _fileSize,
-            EstimatedItemCount = countToRemove,
-        });
-
-        _loadWindowStart = toIndexExclusive;
+        if (Depth1RowOf(child) is not { } row) return;
+        var dispIdx = DisplayItems.IndexOf(row);
+        if (dispIdx >= 0) DisplayItems[dispIdx] = Placeholder(rootChildIndex);
+        _nodeItems.Remove(child);
     }
-
-    // ── Byte offset lookup ────────────────────────────────────────────────────
-
-    private long GetBestOffset(int index) => GetBestOffsetWithIndex(index).offset;
-
-    /// <summary>
-    /// Returns the largest known (index, offset) pair with index ≤ requested.
-    /// If none is known, returns (0, linearEstimate). The actual index matters
-    /// because parsing starts at that index, not the requested one.
-    /// </summary>
-    private (int idx, long offset) GetBestOffsetWithIndex(int requestedIndex)
-    {
-        for (var i = _byteOffsetIndex.Count - 1; i >= 0; i--)
-        {
-            if (_byteOffsetIndex.Keys[i] <= requestedIndex)
-                return (_byteOffsetIndex.Keys[i], _byteOffsetIndex.Values[i]);
-        }
-        return (0, (long)(requestedIndex * _avgItemBytes));
-    }
-
     // ── Display list position helpers ─────────────────────────────────────────
 
     private int CountDepth1InDisplay()
@@ -901,7 +736,6 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
         {
             var item = DisplayItems[i];
             if (item.Depth != 1) continue;
-            if (item is JsonTableHeaderDisplayItem) continue;
 
             int itemRootIdx = item switch
             {
@@ -916,44 +750,37 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
         return FindInsertIndexAfterLastDepth1();
     }
 
-    private int GetRootChildIndex(JsonNodeModel node)
-    {
-        var children = GetChildren(Root);
-        if (children is null) return -1;
-        var i = 0;
-        foreach (var child in children)
-        {
-            if (child == node) return _loadWindowStart + i;
-            if (child is not VirtualJsonNodeModel) i++;
-        }
-        return -1;
-    }
+    /// <summary>A top-level item's place in the file, while the window holds it; -1 otherwise.</summary>
+    private int GetRootChildIndex(JsonNodeModel node) => _indexOf.TryGetValue(node, out var index) ? index : -1;
 
     // ── Display list management ───────────────────────────────────────────────
 
     private int InsertNodeItem(int insertAt, JsonNodeModel node, int depth)
     {
-        // In root table mode, depth-1 children render as table rows instead of tree rows.
-        if (_isRootTableMode && depth == 1 && node.Parent == Root)
-        {
-            DisplayItems.Insert(insertAt, BuildTableRow(node));
-            return insertAt + 1;
-        }
+        DisplayItems.Insert(insertAt, MakeRow(node, depth));
+        return insertAt + 1;
+    }
 
+    /// <summary>A node's row: a table row for a top-level item while the root is tabled, a tree row otherwise.</summary>
+    private JsonDisplayItem MakeRow(JsonNodeModel node, int depth)
+        => RootTable is not null && depth == 1 && node.Parent == Root ? BuildTableRow(node) : MakeTreeRow(node, depth);
+
+    /// <summary>A node's row in the tree, known by its node from then on.</summary>
+    private JsonTreeDisplayItem MakeTreeRow(JsonNodeModel node, int depth)
+    {
         var item = new JsonTreeDisplayItem
         {
             Node        = node,
             Depth       = depth,
-            HasChildren = HasChildNodes(node),
+            HasChildren = JsonFileModel.HasChildren(node),
             IsExpanded  = false,
             KeyLabel    = BuildKeyLabel(node),
             TypeLabel   = BuildTypeLabel(node),
             IsValue     = node is JsonValueNodeModel,
             ValueKind   = (node as JsonValueNodeModel)?.ValueKind ?? JsonValueKind.Undefined,
         };
-        DisplayItems.Insert(insertAt, item);
         _nodeItems[node] = item;
-        return insertAt + 1;
+        return item;
     }
 
     [RelayCommand]
@@ -968,40 +795,21 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
     {
         item ??= _nodeItems.GetValueOrDefault(node);
         if (item is null || item.IsExpanded) return;
+
+        // A windowed file's root is laid out from the window: what it holds, and a placeholder for each item it does not.
+        if (IsLargeFile && node == Root) { ExpandRoot(item); return; }
+
         item.IsExpanded = true;
         var insertAt = DisplayItems.IndexOf(item) + 1;
-        foreach (var child in GetChildren(node) ?? [])
-        {
-            if (child is VirtualJsonNodeModel v)
-            {
-                DisplayItems.Insert(insertAt, new JsonVirtualDisplayItem { Node = v, Depth = item.Depth + 1 });
-                insertAt++;
-            }
-            else
-            {
-                insertAt = InsertNodeItem(insertAt, child, item.Depth + 1);
-            }
-        }
+        foreach (var child in JsonFileModel.ChildrenOf(node) ?? [])
+            insertAt = InsertNodeItem(insertAt, child, item.Depth + 1);
     }
 
+    /// <summary>Closes a node's row: everything beneath it at a greater depth leaves the list.</summary>
     private void CollapseNode(JsonNodeModel node, JsonTreeDisplayItem? item = null)
     {
         item ??= _nodeItems.GetValueOrDefault(node);
         if (item is null || !item.IsExpanded) return;
-        item.IsExpanded = false;
-        var startIdx = DisplayItems.IndexOf(item) + 1;
-        while (startIdx < DisplayItems.Count && DisplayItems[startIdx].Depth > item.Depth)
-        {
-            var removed = DisplayItems[startIdx];
-            DisplayItems.RemoveAt(startIdx);
-            if (removed.Node is not null) _nodeItems.Remove(removed.Node);
-        }
-    }
-
-    private void CollapseSubtreeFromDisplay(JsonNodeModel node)
-    {
-        if (!_nodeItems.TryGetValue(node, out var item)) return;
-        if (!item.IsExpanded) return;
         item.IsExpanded = false;
         var startIdx = DisplayItems.IndexOf(item) + 1;
         while (startIdx < DisplayItems.Count && DisplayItems[startIdx].Depth > item.Depth)
@@ -1021,6 +829,55 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
         foreach (var a in ancestors) ExpandNode(a);
     }
 
+    // ── The keyboard on the tree ─────────────────────────────────────────────
+
+    /// <summary>Right: opens the selected row; on a row already open, goes to its first child.</summary>
+    [RelayCommand]
+    private void ExpandSelected()
+    {
+        if (SelectedDisplayItem is not JsonTreeDisplayItem { HasChildren: true } item) return;
+        if (!item.IsExpanded) { ExpandNode(item.Node, item); return; }
+
+        var at = DisplayItems.IndexOf(item) + 1;
+        if (at < DisplayItems.Count && DisplayItems[at] is JsonTreeDisplayItem child && child.Depth > item.Depth)
+            Select(child);
+    }
+
+    /// <summary>Left: closes the selected row; on a row already closed, goes to its parent.</summary>
+    [RelayCommand]
+    private void CollapseSelected()
+    {
+        if (SelectedDisplayItem is not JsonTreeDisplayItem item) return;
+        if (item.IsExpanded) { CollapseNode(item.Node, item); return; }
+        if (item.Node.Parent is { } parent && _nodeItems.TryGetValue(parent, out var parentItem))
+            Select(parentItem);
+    }
+
+    /// <summary>Alt+Up: the selected node changes places with the sibling before it.</summary>
+    [RelayCommand(CanExecute = nameof(CanMoveSelectedUp))]
+    private void MoveSelectedUp() => MoveSelected(-1);
+
+    /// <summary>Alt+Down: the selected node changes places with the sibling after it.</summary>
+    [RelayCommand(CanExecute = nameof(CanMoveSelectedDown))]
+    private void MoveSelectedDown() => MoveSelected(+1);
+
+    private bool CanMoveSelectedUp()   => SiblingOfSelected(-1) is not null;
+    private bool CanMoveSelectedDown() => SiblingOfSelected(+1) is not null;
+
+    private JsonNodeModel? SiblingOfSelected(int step)
+    {
+        if (SelectedDisplayItem is not JsonTreeDisplayItem { Node: { Parent: { } parent } node }) return null;
+        if (JsonFileModel.ChildrenOf(parent) is not { } siblings || siblings.Any(s => s is VirtualJsonNodeModel)) return null;
+        var at = siblings.IndexOf(node) + step;
+        return at >= 0 && at < siblings.Count && siblings[at] is not VirtualJsonNodeModel ? siblings[at] : null;
+    }
+
+    private void MoveSelected(int step)
+    {
+        if (SelectedNode is not { } node || SiblingOfSelected(step) is not { } sibling) return;
+        MoveNode(node, sibling, insertBefore: step < 0);
+    }
+
     // ── View mode commands ────────────────────────────────────────────────────
 
     [RelayCommand] private void SetTreeMode()  => SetViewMode(NodeViewMode.Tree);
@@ -1030,14 +887,13 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
     private void SetViewMode(NodeViewMode mode)
     {
         var node = SelectedNode;
-        if (node is null) return;
+        if (node is null) { RaiseViewModeProperties(); return; }
 
-        if (mode == NodeViewMode.Table && node is not JsonArrayNodeModel)
-            return;
+        if (mode == NodeViewMode.Table && !JsonTable.CanTable(node)) { RaiseViewModeProperties(); return; }
 
         // If we're in root table mode and the user is switching the root's mode,
         // exit table mode first (restores tree rows for depth 1).
-        if (_isRootTableMode && (node == Root || mode != NodeViewMode.Table))
+        if (RootTable is not null && (node == Root || mode != NodeViewMode.Table))
             ExitRootTableMode();
 
         if (_activeInlineItem is not null)
@@ -1048,17 +904,17 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
 
         if (mode == NodeViewMode.Tree)
         {
+            // Opened afresh, so a node already open is not listed twice.
             if (_nodeItems.TryGetValue(node, out var treeItem))
             {
-                treeItem.IsExpanded = false;
+                CollapseNode(node, treeItem);
                 ExpandNode(node, treeItem);
             }
             RaiseViewModeProperties();
             return;
         }
 
-        // Root-array Table mode → render rows inside the outer DisplayList so
-        // scroll/load-on-scroll behaves identically to tree mode.
+        // The root array tabled → its rows are the table's, in the display list, so scrolling and load-on-scroll behave as the tree's.
         if (mode == NodeViewMode.Table && node == Root && node is JsonArrayNodeModel rootArr)
         {
             EnterRootTableMode(rootArr);
@@ -1066,19 +922,15 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
             return;
         }
 
-        CollapseSubtreeFromDisplay(node);
+        if (_nodeItems.TryGetValue(node, out var nodeItem)) CollapseNode(node, nodeItem);
 
-        var rawJson = mode == NodeViewMode.Text ? JsonNodeSerializer.Serialize(node) : string.Empty;
-        _activeInlineItem = new JsonInlineContentDisplayItem
-        {
-            Node     = node,
-            Depth    = _nodeItems.TryGetValue(node, out var di) ? di.Depth : 0,
-            ViewMode = mode,
-            RawJson  = rawJson,
-        };
+        var depth = nodeItem?.Depth ?? 0;
+        _activeInlineItem = mode == NodeViewMode.Text
+            ? new JsonInlineTextDisplayItem { Node = node, Depth = depth, RawJson = JsonNodeSerializer.Serialize(node) }
+            : new JsonInlineTableDisplayItem(JsonTable.Of((JsonArrayNodeModel)node)!) { Node = node, Depth = depth };
 
-        if (_nodeItems.TryGetValue(node, out var ni))
-            DisplayItems.Insert(DisplayItems.IndexOf(ni) + 1, _activeInlineItem);
+        if (nodeItem is not null)
+            DisplayItems.Insert(DisplayItems.IndexOf(nodeItem) + 1, _activeInlineItem);
 
         RaiseViewModeProperties();
 
@@ -1091,28 +943,18 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
 
     private void EnterRootTableMode(JsonArrayNodeModel rootArr)
     {
-        // Collect column keys from currently loaded object children (first-appearance order).
-        var keys = new List<string>();
-        var seen = new HashSet<string>();
-        foreach (var obj in rootArr.Children.OfType<JsonObjectNodeModel>())
-            foreach (var child in obj.Children)
-                if (child.Key is not null && seen.Add(child.Key))
-                    keys.Add(child.Key);
-        if (keys.Count == 0) return;
+        // Columns from the currently loaded object children (first-appearance order).
+        var columns = JsonTable.ColumnsOf(rootArr.Children);
+        if (columns.Count == 0) return;
 
-        _tableColumns = keys;
-        _isRootTableMode = true;
-
-        // Replace each depth-1 tree row with a table row. Also collapse any
-        // expanded subtrees (depth > 1 entries are removed). Insert a header
-        // before the first depth-1 entry.
         var rootIdx = _nodeItems.TryGetValue(rootArr, out var rootItem)
             ? DisplayItems.IndexOf(rootItem)
             : -1;
         if (rootIdx < 0) return;
 
-        // Remove any items deeper than depth 1 (collapsed subtrees) and replace
-        // depth-1 tree rows with table rows.
+        TableColumns = columns;
+
+        // Remove any items deeper than depth 1 (opened subtrees) and replace depth-1 tree rows with table rows.
         for (var i = DisplayItems.Count - 1; i > rootIdx; i--)
         {
             var item = DisplayItems[i];
@@ -1128,30 +970,23 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
             }
         }
 
-        // Insert header row immediately after the root.
-        DisplayItems.Insert(rootIdx + 1, new JsonTableHeaderDisplayItem
-        {
-            Depth   = 1,
-            Columns = _tableColumns,
-        });
+        // The rows from the root's own on are the table's; set last, so it starts from the list as it now stands.
+        RootTable = new JsonTableWindow(DisplayItems, rootIdx + 1);
     }
 
     private void ExitRootTableMode()
     {
-        _isRootTableMode = false;
+        LeaveRootTable();
 
         var rootIdx = Root is not null && _nodeItems.TryGetValue(Root, out var rootItem)
             ? DisplayItems.IndexOf(rootItem)
             : -1;
-        if (rootIdx < 0) { _tableColumns = []; return; }
+        if (rootIdx < 0) return;
 
-        // Strip header + all table rows from depth 1.
+        // Strip every table row from depth 1.
         for (var i = DisplayItems.Count - 1; i > rootIdx; i--)
-        {
-            if (DisplayItems[i] is JsonTableHeaderDisplayItem ||
-                DisplayItems[i] is JsonTableRowDisplayItem)
+            if (DisplayItems[i] is JsonTableRowDisplayItem)
                 DisplayItems.RemoveAt(i);
-        }
 
         // Reset the root's IsExpanded so ExpandNode rebuilds depth-1 from the
         // model (which still holds the loaded children + virtual sentinels).
@@ -1160,52 +995,22 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
             ri.IsExpanded = false;
             ExpandNode(Root, ri);
         }
-
-        _tableColumns = [];
     }
 
-    private JsonTableRowDisplayItem BuildTableRow(JsonNodeModel node)
+    /// <summary>The table lets go of the display list and its columns; the rows themselves are left for the caller.</summary>
+    private void LeaveRootTable()
     {
-        var values = new string[_tableColumns.Count];
-        if (node is JsonObjectNodeModel obj)
-        {
-            var byKey = obj.Children
-                .Where(c => c.Key is not null)
-                .ToDictionary(c => c.Key!, c => c);
-            for (var i = 0; i < _tableColumns.Count; i++)
-            {
-                values[i] = byKey.TryGetValue(_tableColumns[i], out var c)
-                    ? c switch
-                    {
-                        JsonValueNodeModel  v => v.DisplayValue,
-                        JsonObjectNodeModel o => $"{{ {o.Children.Count} }}",
-                        JsonArrayNodeModel  a => $"[ {a.Children.Count} ]",
-                        _                      => string.Empty,
-                    }
-                    : string.Empty;
-            }
-        }
-        else
-        {
-            // Non-object: show in column 0
-            for (var i = 0; i < values.Length; i++) values[i] = string.Empty;
-            if (values.Length > 0)
-                values[0] = node switch
-                {
-                    JsonValueNodeModel  v => v.DisplayValue,
-                    JsonArrayNodeModel  a => $"[ {a.Children.Count} ]",
-                    _                      => string.Empty,
-                };
-        }
-
-        return new JsonTableRowDisplayItem
-        {
-            Node    = node,
-            Depth   = 1,
-            Columns = _tableColumns,
-            Values  = values,
-        };
+        RootTable?.Dispose();
+        RootTable    = null;
+        TableColumns = [];
     }
+
+    private JsonTableRowDisplayItem BuildTableRow(JsonNodeModel node) => new()
+    {
+        Node  = node,
+        Depth = 1,
+        Cells = JsonTable.CellsOf(node, TableColumns),
+    };
 
     private void RaiseViewModeProperties()
     {
@@ -1219,17 +1024,10 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
     [RelayCommand]
     private async Task SaveAsync()
     {
-        if (!IsModified || Root is null) return;
-        if (HasVirtualNodes(Root))
-        {
-            _shellServices.ShowError(Str.Get("Json.Save.UnloadedSections"));
-            return;
-        }
         try
         {
-            var json = JsonNodeSerializer.Serialize(Root);
-            await _vfs.WriteAllTextAsync(FilePath, json, Encoding.UTF8);
-            IsModified = false;
+            if (await _document.SaveAsync() == JsonSaveResult.PartlyLoaded)
+                _shellServices.ShowError(Str.Get("Json.Save.UnloadedSections"));
         }
         catch (Exception ex) { _shellServices.ShowError(Str.Format("Json.Save.FailedFormat", ex.Message)); }
     }
@@ -1238,68 +1036,41 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
     private void FormatJson()
     {
         if (Root is null) return;
-        if (HasVirtualNodes(Root)) { _shellServices.ShowError(Str.Get("Json.Format.UnloadedSections")); return; }
-        var formatted = JsonNodeSerializer.Serialize(Root, indented: true);
-        try
-        {
-            var parsed    = JsonNode.Parse(formatted);
-            var nodeCount = 0;
-            Root      = JsonFileLoader.BuildModelFromJsonNode(parsed, null, null, null, ref nodeCount);
-            NodeCount = nodeCount;
-            RebuildDisplayList();
-            if (Root is not null) ExpandNode(Root);
-            IsModified = true;
-        }
-        catch { /* ignore */ }
+        if (_document.HasUnloadedSections) { _shellServices.ShowError(Str.Get("Json.Format.UnloadedSections")); return; }
+        if (!_document.Reformat()) return;
+
+        RebuildDisplayList();
+        if (Root is not null) ExpandNode(Root);
     }
 
     // ── Commit the raw JSON written in Text mode ──────────────────────────────
 
+    /// <summary>The text written in a node's editor, taken into the document — where it is JSON of the same kind; otherwise left as is.</summary>
     internal void CommitRawJson(JsonNodeModel node, string rawText)
     {
-        try
-        {
-            var parsed = JsonNode.Parse(rawText);
-            ReplaceChildren(node, parsed!);
-            IsModified = true;
-        }
-        catch (JsonException) { /* invalid JSON — keep as-is */ }
+        if (_document.CommitRawJson(node, rawText) && node == Root) RetakeWindow();
     }
 
-    private static void ReplaceChildren(JsonNodeModel node, JsonNode parsed)
+    /// <summary>A wholly read root's children changed places or were replaced: the window holds them at their new places.</summary>
+    private void RetakeWindow()
     {
-        var nodeCount = 0;
-        switch (node)
-        {
-            case JsonObjectNodeModel obj when parsed is JsonObject parsedObj:
-                obj.Children.Clear();
-                foreach (var (k, v) in parsedObj)
-                    obj.Children.Add(JsonFileLoader.BuildModelFromJsonNode(v, obj, k, null, ref nodeCount));
-                break;
-            case JsonArrayNodeModel arr when parsed is JsonArray parsedArr:
-                arr.Children.Clear();
-                for (var i = 0; i < parsedArr.Count; i++)
-                    arr.Children.Add(JsonFileLoader.BuildModelFromJsonNode(parsedArr[i], arr, null, i, ref nodeCount));
-                break;
-        }
+        if (Root is null || _document.HasUnloadedSections) return;
+        ForgetWindow();
+        TakeFrontIntoWindow(Root);
     }
 
-    // ── Drag reorder ──────────────────────────────────────────────────────────
+    // ── Reorder ───────────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// Moves <paramref name="dragged"/> beside its sibling <paramref name="dropTarget"/> — a drop, or Alt+Up / Alt+Down — and keeps it
+    /// selected where it lands. Only among siblings.
+    /// </summary>
     internal void MoveNode(JsonNodeModel dragged, JsonNodeModel dropTarget, bool insertBefore)
     {
-        if (dragged == dropTarget) return;
-        if (dragged.Parent is null || dragged.Parent != dropTarget.Parent) return;
-
-        var siblings = GetChildren(dragged.Parent);
-        if (siblings is null) return;
-
-        siblings.Remove(dragged);
-        var targetIdx = siblings.IndexOf(dropTarget);
-        siblings.Insert(insertBefore ? targetIdx : targetIdx + 1, dragged);
-        ReindexArrayChildren(dragged.Parent);
-        IsModified = true;
-        RebuildSubtree(dragged.Parent);
+        if (!_document.Move(dragged, dropTarget, insertBefore)) return;
+        if (dragged.Parent == Root) RetakeWindow();
+        RebuildSubtree(dragged.Parent!);
+        SelectAndScrollToNode(dragged);
     }
 
     private void RebuildSubtree(JsonNodeModel parent)
@@ -1315,17 +1086,15 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
     public void EvaluateJsonPath(string jsonPath)
     {
         if (Root is null) return;
-        var matches = _evaluator.Evaluate(jsonPath, Root);
+        var matches = _document.Query(jsonPath);
         if (matches.Count == 0) { _shellServices.ShowNotification(Str.Format("Json.Path.NoMatchesFormat", jsonPath)); return; }
         ExpandAncestorsOf(matches[0]);
         if (_nodeItems.TryGetValue(matches[0], out var item))
         {
-            SelectedDisplayItem = item;
-            ScrollToItemRequested?.Invoke(this, item);
+            Select(item);
             return;
         }
         // The node exists in the model but has no display item — it lives outside the loaded window.
-        // Saying so beats the silent no-op this used to be.
         _shellServices.ShowNotification(
             Str.Format("Json.Path.OutsideWindowFormat", jsonPath));
     }
@@ -1335,11 +1104,14 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
     internal void SelectAndScrollToNode(JsonNodeModel node)
     {
         ExpandAncestorsOf(node);
-        if (_nodeItems.TryGetValue(node, out var item))
-        {
-            SelectedDisplayItem = item;
-            ScrollToItemRequested?.Invoke(this, item);
-        }
+        if (_nodeItems.TryGetValue(node, out var item)) Select(item);
+    }
+
+    /// <summary>Selects a row and asks the view to bring it into sight.</summary>
+    private void Select(JsonDisplayItem item)
+    {
+        SelectedDisplayItem = item;
+        ScrollToItemRequested?.Invoke(this, item);
     }
 
     private void RebuildBreadcrumbs(JsonNodeModel? node)
@@ -1349,14 +1121,15 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
         var chain = new List<JsonNodeModel>();
         for (var n = node; n is not null; n = n.Parent) chain.Add(n);
         chain.Reverse();
-        foreach (var n in chain)
+        for (var i = 0; i < chain.Count; i++)
         {
-            var captured = n;
+            var captured = chain[i];
             SelectedNodeBreadcrumbs.Add(new JsonBreadcrumbItem
             {
                 Label           = captured.DisplayKey,
                 Node            = captured,
                 NavigateCommand = new RelayCommand(() => SelectAndScrollToNode(captured)),
+                HasNext         = i < chain.Count - 1,
             });
         }
     }
@@ -1383,7 +1156,7 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
     /// <summary>
     /// A reminder of the document for the conversation context panel: its size and the path of the selected node,
     /// then that node's entries (the root's, with nothing selected) — where the user is, not a second tree. The
-    /// panel's header names the file. A fresh control each time the chip is selected, per the contract; it copies
+    /// panel's header names the file. A fresh preview each time the chip is selected, per the contract; it copies
     /// what it shows.
     /// </summary>
     public object CreateContextPreview()
@@ -1414,7 +1187,7 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
                 if (Root is null) return Task.FromResult(ToolResult.Error("No JSON is loaded."));
                 var path = ToolArgs.Str(args, "path", "jsonpath", "query");
                 if (string.IsNullOrEmpty(path)) return Task.FromResult(ToolResult.Error("No 'path' provided."));
-                var matches = _evaluator.Evaluate(path, Root);
+                var matches = _document.Query(path);
                 if (matches.Count == 0)
                     return Task.FromResult(ToolResult.Ok($"no match for {path}", $"No node matched JSONPath '{path}'."));
                 var body = matches.Count == 1
@@ -1434,7 +1207,7 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
             (_, _) =>
             {
                 if (Root is null) return Task.FromResult(ToolResult.Error("No JSON is loaded."));
-                var partial = HasVirtualNodes(Root);
+                var partial = _document.HasUnloadedSections;
                 var body = JsonNodeSerializer.Serialize(Root, indented: true);
                 var note = partial ? "\n(This file is loaded in a window — unloaded sections are omitted.)" : string.Empty;
                 return Task.FromResult(ToolResult.Ok(partial ? "read (partial)" : "read document", body + note));
@@ -1463,36 +1236,6 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
-    private static ObservableCollection<JsonNodeModel>? GetChildren(JsonNodeModel? node)
-        => node switch
-        {
-            JsonObjectNodeModel obj => obj.Children,
-            JsonArrayNodeModel  arr => arr.Children,
-            _                      => null,
-        };
-
-    private static bool HasChildNodes(JsonNodeModel node)
-        => node switch
-        {
-            JsonObjectNodeModel obj => obj.Children.Count > 0,
-            JsonArrayNodeModel  arr => arr.Children.Count > 0,
-            _                      => false,
-        };
-
-    private static bool HasVirtualNodes(JsonNodeModel node)
-    {
-        if (node is VirtualJsonNodeModel) return true;
-        if (node is JsonObjectNodeModel obj) return obj.Children.Any(HasVirtualNodes);
-        if (node is JsonArrayNodeModel  arr) return arr.Children.Any(HasVirtualNodes);
-        return false;
-    }
-
-    private static void ReindexArrayChildren(JsonNodeModel parent)
-    {
-        if (parent is not JsonArrayNodeModel arr) return;
-        for (var i = 0; i < arr.Children.Count; i++) arr.Children[i].Index = i;
-    }
-
     private static string BuildKeyLabel(JsonNodeModel node)
     {
         if (node.Key   is not null) return $"\"{node.Key}\": ";
@@ -1512,20 +1255,21 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
 
     private void RebuildDisplayList()
     {
+        LeaveRootTable();
         DisplayItems.Clear();
         _nodeItems.Clear();
         _activeInlineItem = null;
-        _byteOffsetIndex.Clear();
-        _loadWindowStart = 0;
-        _loadWindowEnd   = 0;
+        _offsets.Clear();
+        ForgetWindow();
         if (Root is null) return;
+        TakeFrontIntoWindow(Root);
         InsertNodeItem(0, Root, depth: 0);
     }
-
-    private static string FormatSize(long bytes) => SizeFormatter.FormatBytes(bytes);
 
     public void Dispose()
     {
         _loadCts?.Cancel();
+        LeaveRootTable();
+        _document.PropertyChanged -= OnDocumentChanged;
     }
 }

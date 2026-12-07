@@ -3,7 +3,7 @@ using System.Text;
 namespace Nexaflow.Tests.Fixtures;
 
 /// <summary>
-/// JSON fixtures for the JSON viewer: a single object, a small array of objects, a deeply nested
+/// JSON fixtures for the JSON viewer: a single object, a small array of objects (each holding an array of objects of its own), a deeply nested
 /// document, and a large top-level array (1,000 items) that exercises the seek-by-item byte-offset
 /// index used for random access into structured items.
 /// </summary>
@@ -33,10 +33,10 @@ internal sealed class JsonSamples : ISampleSet
     private const string Array =
         """
         [
-          { "id": 1, "name": "Alice", "role": "admin" },
-          { "id": 2, "name": "Bob",   "role": "user" },
-          { "id": 3, "name": "Carol", "role": "user" },
-          { "id": 4, "name": "Dave",  "role": "guest" }
+          { "id": 1, "name": "Alice", "role": "admin", "logins": [ { "day": "Mon", "count": 3 }, { "day": "Tue", "count": 1 } ] },
+          { "id": 2, "name": "Bob",   "role": "user",  "logins": [ { "day": "Mon", "count": 2 } ] },
+          { "id": 3, "name": "Carol", "role": "user",  "logins": [] },
+          { "id": 4, "name": "Dave",  "role": "guest", "logins": [ { "day": "Fri", "count": 5 } ] }
         ]
         """;
 

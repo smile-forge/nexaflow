@@ -287,4 +287,20 @@ public class NexaGridDelightTests
         h.Settle();
         Assert.IsTrue(Wash().Transitions is null or { Count: 0 }, "and off again, live");
     });
+
+    [TestMethod]
+    public void ARowJoinsTheGridAsItsItem_NeverAsWhateverTheGridStandsFor()
+    {
+        // A row is its item's: a style or binding on the row reads the item, and a row still waiting for one reads nothing. Made new, it
+        // must not stand for the grid's own data context — the page's view-model — even for the moment before its item arrives.
+        var page = new object();
+        var seen = new List<object?>();
+        using var watch = StyledElement.DataContextProperty.Changed.AddClassHandler<NexaGridRow>((row, _) => seen.Add(row.DataContext));
+
+        NexaGridHarness.Run(NexaGridHarness.Items(5), h =>
+        {
+            Assert.IsTrue(h.Rows.Length > 0, "rows were made");
+            CollectionAssert.DoesNotContain(seen, page, "no row ever stood for the grid's data context");
+        }, setUp: grid => grid.DataContext = page);
+    }
 }
