@@ -18,7 +18,8 @@ Opens an HDF5 file (`.h5`, `.hdf5` or `.he5`) and shows what is in it: groups, d
 ## Reading a dataset
 
 - [The table](locate:Hdf5_Table) shows the selected dataset, reading only the rows on screen, so a dataset of any size opens at once. A row not read yet shows as a placeholder until it arrives. The first column is the row's index, starting at 0 as indices do in HDF5.
-- Click a cell to select it, and Shift-click or drag to select more; *Ctrl+C* copies them as tab-separated text that pastes into a spreadsheet. Drag a column's edge to resize it.
+- Type a row's index while the table has the keyboard to go straight to it.
+- Click a cell to select it, and Shift-click or drag to select more; *Ctrl+C* copies them as tab-separated text that pastes into a spreadsheet, reading any rows not yet on screen. Drag a column's edge to resize it.
 - A dataset of records shows each field as a column. A dataset of one dimension shows one column of values.
 - Data with two or more dimensions lies on the table as rows and columns. Choose which dimension runs down [the rows](locate:Hdf5_SliceRowAxis) and which runs across [the columns](locate:Hdf5_SliceColAxis). Each other dimension gets a slider that holds it at one index, and a box beside it where you can type the index exactly.
 - Data wider than the table can lay out shows a window of columns; move it across with [the column slider](locate:Hdf5_ColumnOffset).

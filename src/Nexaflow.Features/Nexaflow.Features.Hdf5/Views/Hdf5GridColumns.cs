@@ -5,6 +5,7 @@ using Avalonia.Data;
 using Avalonia.Layout;
 
 using Nexaflow.Features.Hdf5.Models;
+using Nexaflow.Features.Hdf5.ViewModels;
 using Nexaflow.Localization;
 using Nexaflow.Visuals.Avalonia.Common.Tables;
 
@@ -12,7 +13,7 @@ namespace Nexaflow.Features.Hdf5.Views;
 
 /// <summary>
 /// A dataset grid's columns from its table's headings: first the row's index, counted from 0 as HDF5's indices are, naming the row for a
-/// screen reader; then one text column per heading, reading the row's cell in its place (<c>row[i]</c>).
+/// screen reader and for digits typed into the grid; then one text column per heading, reading the row's cell in its place (<c>row[i]</c>).
 /// <para>
 /// Set on a <see cref="NexaGrid"/> as attached properties, so a grid whose columns are only known from the data — a record's fields, a
 /// window of indices along a dimension — still declares itself in markup. Headings of the same count only rename the columns there are,
@@ -76,6 +77,8 @@ public static class Hdf5GridColumns
         Header       = Str.Get("Hdf5.Table.Index"),
         Text         = new ReflectionBinding(nameof(Hdf5TableRow.Index)),
         NamesRow     = true,
+        SortKey      = Hdf5TableRows.IndexKey,
+        CanSort      = false,
         CanReorder   = false,
         Width        = new GridLength(IndexWidth),
         MinWidth     = 40,

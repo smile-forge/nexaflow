@@ -14,8 +14,7 @@ public sealed partial class Hdf5TableViewModel : ObservableObject, IDisposable
     /// <summary>The rows read per window: a screenful and more.</summary>
     public const int WindowSize = 150;
 
-    /// <summary>Rows read above the first on screen, so scrolling back a little reads nothing.</summary>
-    private const int Lead = WindowSize / 4;
+
 
     /// <summary>How wide a column of single values starts, and one of a record's fields or of 1-D data.</summary>
     private const double ElementColumnWidth = 110, ValueColumnWidth = 160;
@@ -31,6 +30,7 @@ public sealed partial class Hdf5TableViewModel : ObservableObject, IDisposable
         Dataset = dataset;
         Slice   = slice;
         _reader = new Hdf5TableReader(source, dataset);
+        Rows    = new Hdf5TableRows(_reader, slice, row => ShowRows(row, row));
         slice.Changed += OnSliceChanged;
         Lay();
     }
@@ -39,7 +39,7 @@ public sealed partial class Hdf5TableViewModel : ObservableObject, IDisposable
     public Hdf5SliceViewModel Slice { get; }
 
     /// <summary>Every row of the table as the grid reads it: those of the window read, the rest waiting.</summary>
-    public Hdf5TableRows Rows { get; } = new();
+    public Hdf5TableRows Rows { get; }
 
     /// <summary>The rows read: the window starting at <see cref="FocalRow"/>.</summary>
     public IReadOnlyList<Hdf5TableRow> Window => Rows.Window;
@@ -88,13 +88,13 @@ public sealed partial class Hdf5TableViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// The grid shows rows <paramref name="first"/> to <paramref name="last"/>: where neither the window read nor the one being read
-    /// holds them all, the window is read afresh from a little above the first.
+    /// The grid wants rows <paramref name="first"/> to <paramref name="last"/>: where neither the window read nor the one being read
+    /// holds them all, the window is read afresh around them — centred, so it holds the screen they stand on whichever way it scrolled.
     /// </summary>
     public void ShowRows(int first, int last)
     {
         if (first < 0 || last < first || Rows.Holds(first, last) || Reading(first, last)) return;
-        FocalRow = Math.Max(0, Math.Min(first - Lead, last + 1 - WindowSize + Lead));
+        FocalRow = Math.Max(0, (first + last) / 2 - WindowSize / 2);
         _ = RefreshWindowAsync();
     }
 

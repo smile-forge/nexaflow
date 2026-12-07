@@ -13,6 +13,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Hdf5.Models;
 using Nexaflow.Features.Hdf5.ViewModels;
 using Nexaflow.Features.Hdf5.Views;
+using Nexaflow.Interaction.Grid;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Hdf5;
 using Nexaflow.Session;
@@ -136,6 +137,37 @@ public class Hdf5ViewTests
         await Until(window, () => grid.ItemAt(1500) is Hdf5TableRow, "scrolling there reads the window around it");
         Assert.AreEqual("1500", grid.Columns[1].TextOf(grid.ItemAt(1500)));
         Assert.IsTrue(table.Rows.Holds(1500, 1500) && !table.Rows.Holds(0, 0), "only one window is held");
+        window.Close();
+    });
+
+    [TestMethod]
+    [CoversNode("hdf5-data-table")]
+    public void TypingAnIndex_GoesToItsRow_AndACopyReadsTheRowsNotYetRead() => HeadlessShell.RunAsync(async () =>
+    {
+        var (page, view, window) = await OpenAsync("/measurements/counter");
+        var grid = Named<NexaGrid>(view, "Hdf5_Table");
+        var rows = page.Table!.Rows;
+
+        // Typing digits goes to the row of that index, reckoned rather than searched, and the window there is read.
+        grid.Focus();
+        Assert.IsTrue(grid.FindByTyping("1777"), "a dataset's grid finds a row by its index");
+        await Until(window, () => grid.Selection.Current.Row == 1777 && rows.Holds(1777, 1777), "the row typed is selected and read");
+        Assert.AreEqual("1777", grid.Columns[1].TextOf(grid.ItemAt(1777)));
+        Assert.IsFalse(rows.Holds(0, 0), "the rows at the top are let go of");
+
+        // A column copied whole reads the rows the window does not hold, without moving the window.
+        grid.Selection.Select(new GridCell(0, 1));
+        grid.Selection.ExtendTo(new GridCell(1999, 1));
+        await Until(window, () => rows.Holds(1999, 1999) && !page.Table.IsReading, "the keyboard's cell, at the end, is brought into view and read");
+        var held = (rows.WindowStart, rows.Window.Count);
+        Assert.IsFalse(rows.Holds(0, 1999), "most of the column is not read");
+        var text = await grid.SelectionAsTextAsync();
+        var lines = text!.Split(Environment.NewLine);
+        Assert.AreEqual(2000, lines.Length, "every row of the column is copied");
+        Assert.AreEqual("0", lines[0]);
+        Assert.AreEqual("1999", lines[^1]);
+        Assert.IsFalse(lines.Any(string.IsNullOrEmpty), "no row is copied blank for not having been read");
+        Assert.AreEqual(held, (rows.WindowStart, rows.Window.Count), "the copy reads through the list, leaving the window where it was");
         window.Close();
     });
 

@@ -9,10 +9,10 @@ using Nexaflow.Visuals.Avalonia.Common.Viewing;
 namespace Nexaflow.Features.Hdf5.Views;
 
 /// <summary>
-/// Draws a <see cref="Hdf5ViewModel"/>: the HDF5 viewer. What it holds here is only what the controls alone can say — which rows of
-/// the table are in view, so the window around them is read; bringing an object the page went to into sight in the tree, and a row
-/// the page went to in the table; how wide the drawer was dragged, so closing and opening it keeps that; and which attribute a
-/// right-click was over.
+/// Draws a <see cref="Hdf5ViewModel"/>: the HDF5 viewer. What it holds here is only what the controls alone can say — bringing an
+/// object the page went to into sight in the tree, and a row the page went to in the table; how wide the drawer was dragged, so
+/// closing and opening it keeps that; and which attribute a right-click was over. The table's rows read themselves as the grid asks
+/// for them (<see cref="Hdf5TableRows"/>).
 /// <para>
 /// Made once for its page and kept, moved between panes and windows, until the page closes; the view-model is let go of when the shell
 /// lets go of this.
@@ -35,8 +35,6 @@ public partial class Hdf5View : UserControl, IDisposable
         DataContext = model;
         model.PropertyChanged += OnModelPropertyChanged;
 
-        // Where the table is, wherever the scrolling came from — the wheel, the bar, the keys, a row brought into sight.
-        TableGrid.AddHandler(ScrollViewer.ScrollChangedEvent, OnTableScrolled, handledEventsToo: true);
         Watch(model.Table);
         ApplyDrawer();
     }
@@ -77,21 +75,6 @@ public partial class Hdf5View : UserControl, IDisposable
         if (_table is not null) _table.ScrollRequested -= OnScrollRequested;
         _table = table;
         if (table is not null) table.ScrollRequested += OnScrollRequested;
-    }
-
-    /// <summary>The table scrolled: the rows it holds now are the ones to have read.</summary>
-    private void OnTableScrolled(object? sender, ScrollChangedEventArgs e)
-    {
-        if (_table is null) return;
-
-        int first = int.MaxValue, last = -1;
-        foreach (var row in TableGrid.RealizedRows)
-        {
-            if (row.Index < 0) continue;
-            first = Math.Min(first, row.Index);
-            last  = Math.Max(last, row.Index);
-        }
-        if (last >= 0) _table.ShowRows(first, last);
     }
 
     private void OnScrollRequested(int row) => TableGrid.ScrollIntoView(row);
