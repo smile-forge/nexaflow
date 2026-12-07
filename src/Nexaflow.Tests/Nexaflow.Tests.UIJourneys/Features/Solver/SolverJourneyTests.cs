@@ -140,11 +140,22 @@ public class SolverJourneyTests : UiJourneyTestBase
         AssertJourney();
     }
 
-    private AutomationElement? NavigatorCentre() =>
-        MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Solver_Navigator_Centre"));
+    private AutomationElement? NavigatorCentre() => NavigatorRegion("_Centre");
 
-    private AutomationElement? NavigatorTile(int index) =>
-        MainWindow.FindFirstDescendant(cf => cf.ByAutomationId($"Solver_Navigator_Tile{index}"));
+    private AutomationElement? NavigatorTile(int index) => NavigatorRegion($"_Tile{index}");
+
+    /// <summary>
+    /// One of the navigator's regions, looked up among its own children: the walk reads the ring after every press, and a search of
+    /// the whole window each time costs the walk minutes.
+    /// </summary>
+    private AutomationElement? NavigatorRegion(string suffix)
+    {
+        _navigator ??= MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Solver_Navigator"));
+        return _navigator?.FindFirstChild(cf => cf.ByAutomationId("Solver_Navigator" + suffix));
+    }
+
+    /// <summary>The navigator, found once: it is the same control for as long as the page is open.</summary>
+    private AutomationElement? _navigator;
 
     /// <summary>
     /// Opens every group in the navigator's current ring, depth first, stepping back out through the centre after
