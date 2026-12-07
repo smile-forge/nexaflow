@@ -34,7 +34,7 @@ A board of post-it notes you can drop files, links, pictures and text onto.
 ## Expiry and the recycle bin
 
 - An unpinned note counts down in its header and goes to the recycle bin when the time runs out.
-- Click the countdown, or reach it with Tab and press Space, to pin the note. A pinned note does not expire; unpinning starts a fresh countdown.
+- Click the countdown to pin the note. A pinned note does not expire; unpinning starts a fresh countdown.
 - Set the lifetime a new note starts with in Options, from 30 minutes to 24 hours. The default is two hours.
 - The close button on a note's header moves it to the recycle bin. [Show me](locate:Scratchpad_RecycleBin)
 - Each binned note is listed by its first non-empty line. Restore puts it back on the board, unpinned and with its images; Delete removes it for good.
