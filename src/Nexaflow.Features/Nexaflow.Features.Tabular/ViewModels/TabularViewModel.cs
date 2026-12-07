@@ -25,7 +25,7 @@ namespace Nexaflow.Features.Tabular.ViewModels;
 /// yet hold nothing, which the grid draws as a row still to come.
 /// </para>
 /// </summary>
-public sealed partial class TabularViewModel : ObservableObject, IPageViewModel, IContextPreview, IDisposable
+public sealed partial class TabularViewModel : ObservableObject, IPageViewModel, IContextPreview, IDisposable, ITabularPlaces
 {
     /// <summary>How many rows a window reads.</summary>
     private const int WindowSize = 150;
@@ -64,6 +64,10 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
 
     // Whether the rows are shown yet — they are once the file is read and its first set of rows laid out.
     private bool _showing;
+
+    // The place the grid last wanted that is not read, and whether a read of it is on its way.
+    private int _wantedPlace;
+    private bool _wantPending;
 
     // The places the view last said it shows.
     private int _viewFirst;
@@ -134,7 +138,7 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
     public ObservableCollection<TabularColumnViewModel> PickedColumns { get; } = [];
 
     /// <summary>The grid's rows: a place for every row shown, holding the rows read.</summary>
-    public TabularRowList Rows { get; } = new();
+    public TabularRowList Rows { get; }
 
     /// <summary>The rows read around where the view stands, top first.</summary>
     public IReadOnlyList<TabularRowViewModel> Window => _window;
@@ -173,6 +177,7 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
         _ai                     = ai;
         _templates              = templates;
         _initialTransformsJson  = initialTransformsJson;
+        Rows                    = new TabularRowList(this);
         FilePath                = filePath;
         FileName                = string.IsNullOrEmpty(filePath) ? "Tabular" : vfs.GetDisplayName(filePath);
         if (!string.IsNullOrEmpty(filePath))
@@ -639,6 +644,101 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
         Array.Copy(cells, padded, cells.Length);
         Array.Fill(padded, string.Empty, cells.Length, width - cells.Length);
         return padded;
+    }
+
+    /// <summary>
+    /// The rows at <paramref name="count"/> places from <paramref name="first"/>, read from the file whether or not the window holds them —
+    /// what a copy of a selection reaching past the window reads, a run at a time. A place past where the file was found to end (a count still
+    /// reckoned) is a row of blanks, so every place asked for has a row.
+    /// </summary>
+    async Task<IReadOnlyList<TabularRowViewModel>> ITabularPlaces.ReadPlacesAsync(int first, int count, CancellationToken ct)
+    {
+        var length = Math.Max(0, Math.Min(count, _shown.Count - first));
+        var rows   = new TabularRowViewModel?[length];
+        var width  = Columns.Count;
+
+        if (_file?.Rows is { } source && length > 0)
+        {
+            var filter = BuildColumnFilter();
+            var end    = first + length;
+            for (var place = first; place < end;)
+            {
+                // Pinned rows are not every row a filter passes: the read passes over the others to reach them.
+                var want = _pinnedRows is null ? end - place : SearchScanCap;
+                var read = await source.GetVisibleAsync(_shown.RowAt(place), want, filter, ct);
+                ct.ThrowIfCancellationRequested();
+
+                var reached = place;
+                foreach (var row in read)
+                {
+                    var at = _shown.PositionOf(row.AbsoluteIndex);
+                    if (at < place || at >= end) continue;
+                    rows[at - first] = new TabularRowViewModel(row.AbsoluteIndex, Padded(row.Cells, width));
+                    reached = at + 1;
+                }
+                if (reached == place) break;   // the file ended before the places did
+                place = reached;
+            }
+        }
+
+        var blanks = Padded([], width);
+        return [.. rows.Select((row, i) => row ?? new TabularRowViewModel(_shown.RowAt(first + i), blanks))];
+    }
+
+    int ITabularPlaces.PlaceOf(int row) => _shown.PositionOf(row);
+
+    /// <summary>
+    /// The grid wants a place not read — a row it made, scrolled or brought into view. The window there is read once the grid has done laying
+    /// out, unless what is read, or being read, covers it already.
+    /// </summary>
+    void ITabularPlaces.Want(int place)
+    {
+        if (!_showing || Covers(place, place)) return;
+        _wantedPlace = place;
+        if (_wantPending) return;
+        _wantPending = true;
+        _ = ReadSoonAsync();
+    }
+
+    /// <summary>Reads the window at the place last wanted, once — however many places were wanted in the meantime.</summary>
+    private async Task ReadSoonAsync()
+    {
+        await Task.Yield();
+        _wantPending = false;
+        var place = _wantedPlace;
+        if (place >= _shown.Count || Covers(place, place)) return;
+        await LoadWindowAsync(Math.Max(0, place - WindowLead));
+    }
+
+    /// <summary>
+    /// The first place from <paramref name="from"/> on, going round past the last, whose cell in <paramref name="column"/> begins with
+    /// <paramref name="prefix"/>, ignoring case as the person's language does — read from the file, among the rows shown; -1 where none does.
+    /// </summary>
+    async Task<int> ITabularPlaces.FindPlaceAsync(int column, string prefix, int from, CancellationToken ct)
+    {
+        if (_file?.Rows is not { } source || _shown.Count == 0 || column < 0) return -1;
+        from = Math.Clamp(from, 0, _shown.Count - 1);
+
+        var shown = BuildColumnFilter();
+        RowFilter begins = cells => column < cells.Length
+                                 && cells[column].StartsWith(prefix, StringComparison.CurrentCultureIgnoreCase)
+                                 && shown(cells);
+
+        var place = await FirstPlaceAsync(source, _shown.RowAt(from), begins, ct);
+        if (place >= 0) return place;
+        place = await FirstPlaceAsync(source, 0, begins, ct);
+        return place >= 0 && place < from ? place : -1;
+    }
+
+    /// <summary>The place of the first row shown from <paramref name="fromRow"/> of the file on that <paramref name="matches"/> passes; -1 where none is.</summary>
+    private async Task<int> FirstPlaceAsync(ITabularRowSource source, int fromRow, RowFilter matches, CancellationToken ct)
+    {
+        var want = _pinnedRows is null ? 1 : SearchScanCap;
+        var read = await source.GetVisibleAsync(fromRow, want, matches, ct);
+        ct.ThrowIfCancellationRequested();
+        foreach (var row in read)
+            if (_shown.PositionOf(row.AbsoluteIndex) is var at and >= 0) return at;
+        return -1;
     }
 
     /// <summary>Places were added at the end, from <paramref name="before"/>: the grid has them, and the window no longer reaches past them.</summary>

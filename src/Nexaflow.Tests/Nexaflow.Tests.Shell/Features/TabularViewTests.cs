@@ -226,6 +226,39 @@ public class TabularViewTests
     });
 
     [TestMethod]
+    [CoversNode("tabular-windowed-load")]
+    public void ALargeFile_IsNeverWalked_ByScrolling_TypingToFind_OrCopying() => HeadlessShell.RunAsync(async () =>
+    {
+        var rows = new StringBuilder("name,age,city\n");
+        for (var i = 0; i < 20_000; i++) rows.Append(i == 17_321 ? "needle,1,Reykjavik\n" : $"person{i},{i % 90},town number {i} padded out a bit\n");
+        var (page, view, window, grid) = await OpenAsync(Sample(rows.ToString(), "people.csv"));
+        await Until(window, () => grid.RowCount == 20_000 && page.KnownRowCount == 20_000, "every row has a place once counted");
+
+        // Far down: the window there is read, and only the places made were asked for.
+        grid.ScrollIntoView(15_000);
+        await Until(window, () => grid.ItemAt(15_000) is not null, "the window is read where the view went");
+        Assert.IsTrue(page.Rows.UnreadLookups < 1_000, $"the grid asked for {page.Rows.UnreadLookups} rows not read — it walked the list");
+
+        // Typing finds the row in the file, not among the rows read.
+        grid.Focus();
+        Assert.IsTrue(grid.FindByTyping("needle"), "a typed name is looked for");
+        await Until(window, () => grid.Selection.Current.Row == 17_321, "the row the name begins is found in the file");
+        await Until(window, () => grid.ItemAt(17_321) is not null, "and read");
+
+        // A copy of rows far from any window read reads them through the list, none blank.
+        grid.Selection.Select(new Nexaflow.Interaction.Grid.GridCell(1_000, 0));
+        grid.Selection.ExtendTo(new Nexaflow.Interaction.Grid.GridCell(2_999, 0));
+        var copied = (await grid.SelectionAsTextAsync())!.Split(Environment.NewLine);
+        Assert.AreEqual(2_000, copied.Length, "every row selected is copied");
+        StringAssert.Contains(copied[0], "person1000");
+        StringAssert.Contains(copied[^1], "person2999");
+        Assert.IsTrue(copied.All(line => line.Contains("person")), "no row is copied blank");
+        Assert.IsTrue(page.Rows.UnreadLookups < 4_000, $"the grid asked for {page.Rows.UnreadLookups} rows not read: more than the 2,000 copied and those in view");
+        window.Close();
+        view.Dispose();
+    });
+
+    [TestMethod]
     [CoversNode("tabular-column-actions")]
     public void AHeader_OffersTheColumnsActions() => HeadlessShell.RunAsync(async () =>
     {

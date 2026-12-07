@@ -18,9 +18,22 @@ namespace Nexaflow.Features.Tabular.Streaming;
 /// rows incorrectly (which then cascaded into the EOF-clamp shrinking <c>KnownRowCount</c>
 /// and the viewport going blank). Full-file scans cost O(rows) per scroll change but
 /// always return the right rows.
+/// <para>
+/// The reader is not thrown away between windows, though: a window read from a row at or past where the last one stopped reads on from
+/// there with the same reader — so a copy going down a selection a run at a time, or a view scrolling down, reads the file once rather
+/// than once per run. It holds the file open only while reads follow one another, and lets go of it once they stop.
+/// </para>
 /// </summary>
 public sealed class RowWindowReader : ITabularRowSource
 {
+    /// <summary>How long the reader is kept after a window read, for the next to read on from it.</summary>
+    private static readonly TimeSpan CursorKept = TimeSpan.FromMilliseconds(500);
+
+    // The reader left where the last window read stopped, and the row it reads next; one window read at a time uses it.
+    private readonly SemaphoreSlim _cursorGate = new(1, 1);
+    private RowCursor? _cursor;
+    private CancellationTokenSource? _cursorRelease;
+    private bool _disposed;
     /// <summary>How many found rows are handed on at once, at most.</summary>
     private const int FoundBatch = 4096;
 
@@ -71,11 +84,47 @@ public sealed class RowWindowReader : ITabularRowSource
     private async Task<List<HydratedRow>> ScanForVisibleAsync(int fromRow, int maxVisible, RowFilter filter, CancellationToken ct)
     {
         var result = new List<HydratedRow>(maxVisible);
-        await ScanAsync(fromRow, (index, cells) =>
+        await _cursorGate.WaitAsync(CancellationToken.None);
+        try
         {
-            if (filter(cells)) result.Add(new HydratedRow(index, cells));
-            return result.Count < maxVisible;
-        }, ct);
+            if (_disposed) return result;
+            _cursorRelease?.Cancel();
+
+            // Read on from where the last read stopped where this one starts at or past it; else from the start.
+            if (_cursor is not { } cursor || cursor.Next > fromRow)
+            {
+                _cursor?.Dispose();
+                _cursor = cursor = await OpenCursorAsync();
+            }
+
+            string? line;
+            int sinceCancelCheck = 0;
+            while ((line = cursor.Reader.ReadLine()) is not null)
+            {
+                var index = cursor.Next++;
+                if (++sinceCancelCheck >= 32)
+                {
+                    if (ct.IsCancellationRequested) break;
+                    sinceCancelCheck = 0;
+                }
+                if (index < fromRow) continue;
+
+                var cells = _shape.HydrateRow(SmallFileLoader.TokenizeRow(line, _shape.RawShape));
+                if (filter(cells)) result.Add(new HydratedRow(index, cells));
+                if (result.Count >= maxVisible) break;
+            }
+            ReleaseCursorLater();
+        }
+        catch (IOException)
+        {
+            // The file went away mid-read: what was read is returned, and the next read starts afresh.
+            _cursor?.Dispose();
+            _cursor = null;
+        }
+        finally
+        {
+            _cursorGate.Release();
+        }
         return result;
     }
 
@@ -100,6 +149,39 @@ public sealed class RowWindowReader : ITabularRowSource
             return true;
         }, ct);
         if (batch.Count > 0 && !ct.IsCancellationRequested) found(batch.ToArray());
+    }
+
+    /// <summary>A reader at the first row of the data, past the comment lines and the header.</summary>
+    private async Task<RowCursor> OpenCursorAsync()
+    {
+        var stream = await _vfs.OpenReadAsync(_path, ReadIntent.Sequential, CancellationToken.None);
+        stream.Position = _bomBytes;
+        var reader = new StreamReader(stream, _encoding, detectEncodingFromByteOrderMarks: false, bufferSize: 16384);
+        var cursor = new RowCursor(reader);
+        for (int i = 0; i < _shape.LeadingCommentCount; i++) reader.ReadLine();
+        if (_shape.RawShape.HasHeader) reader.ReadLine();
+        return cursor;
+    }
+
+    /// <summary>The reader is let go of — the file closed — once no read has followed this one for <see cref="CursorKept"/>.</summary>
+    private void ReleaseCursorLater()
+    {
+        var release = new CancellationTokenSource();
+        _cursorRelease = release;
+        _ = Task.Run(async () =>
+        {
+            try { await Task.Delay(CursorKept, release.Token); }
+            catch (OperationCanceledException) { return; }
+
+            await _cursorGate.WaitAsync(CancellationToken.None);
+            try
+            {
+                if (release.IsCancellationRequested) return;
+                _cursor?.Dispose();
+                _cursor = null;
+            }
+            finally { _cursorGate.Release(); }
+        }, CancellationToken.None);
     }
 
     /// <summary>
@@ -141,5 +223,30 @@ public sealed class RowWindowReader : ITabularRowSource
         catch (IOException) { /* file disappeared mid-scan — return partial */ }
     }
 
-    public void Dispose() { /* no resources held between calls */ }
+    /// <summary>
+    /// Closes the file, waiting for a window read in flight to let go of it — it does within 32 rows of being cancelled — so the file is
+    /// free once this returns.
+    /// </summary>
+    public void Dispose()
+    {
+        if (!_cursorGate.Wait(TimeSpan.FromSeconds(5))) return;
+        try
+        {
+            _disposed = true;
+            _cursorRelease?.Cancel();
+            _cursor?.Dispose();
+            _cursor = null;
+        }
+        finally { _cursorGate.Release(); }
+    }
+
+    /// <summary>An open reader over the data, and the index of the row it reads next.</summary>
+    private sealed class RowCursor(StreamReader reader) : IDisposable
+    {
+        public StreamReader Reader { get; } = reader;
+
+        public int Next { get; set; }
+
+        public void Dispose() => Reader.Dispose();
+    }
 }

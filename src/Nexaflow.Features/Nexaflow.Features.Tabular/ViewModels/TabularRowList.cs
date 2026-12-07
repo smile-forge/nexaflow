@@ -1,5 +1,7 @@
 using System.Collections;
 using System.Collections.Specialized;
+using System.Globalization;
+using Nexaflow.Interaction.Grid;
 
 namespace Nexaflow.Features.Tabular.ViewModels;
 
@@ -12,19 +14,50 @@ namespace Nexaflow.Features.Tabular.ViewModels;
 /// and emptied, replaced; rows counted or found are places added at the end, or taken from it; a new set of rows altogether — another
 /// filter, another order — is a reset.
 /// </para>
+/// <para>
+/// A grid never walks it, for a walk would read the file: an item's place is found among the rows held, the rows a copy needs are read
+/// from the file a run at a time (<see cref="IWindowedRows"/>), and a typed name is looked for in the file (<see cref="IFindableRows"/>) —
+/// the page doing both, as it knows which rows of the file the places show.
+/// </para>
 /// </summary>
-public sealed class TabularRowList : IList, INotifyCollectionChanged
+public sealed class TabularRowList : IList, INotifyCollectionChanged, IWindowedRows, IFindableRows
 {
+    private readonly ITabularPlaces _places;
+
     private Dictionary<int, TabularRowViewModel> _held = [];
     private int _count;
+
+    internal TabularRowList(ITabularPlaces places) => _places = places;
+
+    /// <summary>How many times a place not read was asked for — what a grid that walked the list would show as millions.</summary>
+    internal long UnreadLookups { get; private set; }
+
+    public async ValueTask<IReadOnlyList<object?>> ReadRowsAsync(int first, int count, CancellationToken ct)
+        => [.. await _places.ReadPlacesAsync(first, count, ct)];
+
+    /// <summary>A column's sort key is its index, as the grid's columns are given it.</summary>
+    public Task<int> FindRowAsync(string key, string prefix, int from, CancellationToken ct)
+        => int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var column)
+            ? _places.FindPlaceAsync(column, prefix, from, ct)
+            : Task.FromResult(-1);
 
     public event NotifyCollectionChangedEventHandler? CollectionChanged;
 
     public int Count => _count;
 
+    /// <summary>The row at <paramref name="index"/>; null, while it is not read — and the window there is then read.</summary>
     public object? this[int index]
     {
-        get => _held.GetValueOrDefault(index);
+        get
+        {
+            if (_held.TryGetValue(index, out var row)) return row;
+            if (index >= 0 && index < _count)
+            {
+                UnreadLookups++;
+                _places.Want(index);
+            }
+            return null;
+        }
         set => throw new NotSupportedException();
     }
 
@@ -87,21 +120,22 @@ public sealed class TabularRowList : IList, INotifyCollectionChanged
 
     public int IndexOf(object? value)
     {
-        foreach (var (place, row) in _held)
-            if (ReferenceEquals(row, value)) return place;
-        return -1;
+        // From the row the item is, not by walking the places.
+        if (value is not TabularRowViewModel row) return -1;
+        var place = _places.PlaceOf(row.AbsoluteIndex);
+        return place >= 0 && _held.TryGetValue(place, out var held) && ReferenceEquals(held, row) ? place : -1;
     }
 
     public bool Contains(object? value) => IndexOf(value) >= 0;
 
     public void CopyTo(Array array, int index)
     {
-        for (var i = 0; i < _count; i++) array.SetValue(this[i], index + i);
+        for (var i = 0; i < _count; i++) array.SetValue(_held.GetValueOrDefault(i), index + i);
     }
 
     public IEnumerator GetEnumerator()
     {
-        for (var i = 0; i < _count; i++) yield return this[i];
+        for (var i = 0; i < _count; i++) yield return _held.GetValueOrDefault(i);
     }
 
     public bool IsReadOnly     => true;
