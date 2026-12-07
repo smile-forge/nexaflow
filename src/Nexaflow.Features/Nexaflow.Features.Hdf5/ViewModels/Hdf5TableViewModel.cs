@@ -5,32 +5,31 @@ using Nexaflow.IO.Hdf5;
 namespace Nexaflow.Features.Hdf5.ViewModels;
 
 /// <summary>
-/// A dataset as a table. Only the window of rows around those on screen is read — one hyperslab per window — so the table costs the
-/// same over ten rows or ten billion; a newer window supersedes one still being read. A change of slice keeps the place in the table
-/// where the rows stay the same and reads the window there afresh.
+/// A dataset as a table. Only runs of rows around those the grid wants are read — one hyperslab per run — so the table costs the same
+/// over ten rows or ten billion. Reads the grid asks for go side by side rather than setting each other aside, so rows wanted far apart
+/// at once are all read; a change of slice sets every read aside, keeps the place in the table where the rows stay the same, and reads
+/// there afresh.
 /// </summary>
 public sealed partial class Hdf5TableViewModel : ObservableObject, IDisposable
 {
-    /// <summary>The rows read per window: a screenful and more.</summary>
+    /// <summary>The rows read per run: a screenful and more.</summary>
     public const int WindowSize = 150;
-
-
 
     /// <summary>How wide a column of single values starts, and one of a record's fields or of 1-D data.</summary>
     private const double ElementColumnWidth = 110, ValueColumnWidth = 160;
 
     private readonly Hdf5TableReader _reader;
-    private CancellationTokenSource _windowCts = new();
 
-    // The window being read, so the grid asking for rows it is about to have does not start it again.
-    private (int From, int Count)? _reading;
+    // Every read under way through the slice as it stands, by the row it reads from; set aside together when the slice changes.
+    private readonly Dictionary<int, Task> _reading = [];
+    private CancellationTokenSource _slicing = new();
 
     public Hdf5TableViewModel(IHdf5Source source, Hdf5Object dataset, Hdf5SliceViewModel slice)
     {
         Dataset = dataset;
         Slice   = slice;
         _reader = new Hdf5TableReader(source, dataset);
-        Rows    = new Hdf5TableRows(_reader, slice, row => ShowRows(row, row));
+        Rows    = new Hdf5TableRows(_reader, slice, ShowRow);
         slice.Changed += OnSliceChanged;
         Lay();
     }
@@ -38,11 +37,11 @@ public sealed partial class Hdf5TableViewModel : ObservableObject, IDisposable
     public Hdf5Object Dataset { get; }
     public Hdf5SliceViewModel Slice { get; }
 
-    /// <summary>Every row of the table as the grid reads it: those of the window read, the rest waiting.</summary>
+    /// <summary>Every row of the table as the grid reads it: those of the runs read, the rest waiting.</summary>
     public Hdf5TableRows Rows { get; }
 
-    /// <summary>The rows read: the window starting at <see cref="FocalRow"/>.</summary>
-    public IReadOnlyList<Hdf5TableRow> Window => Rows.Window;
+    /// <summary>The rows read from <see cref="FocalRow"/>: what the table shows there, and what the assistant is told it shows.</summary>
+    public IReadOnlyList<Hdf5TableRow> Window => Rows.RunFrom(FocalRow);
 
     /// <summary>The column headings: the dataset's name for 1-D data, a record's fields, or the indices along the columns' dimension.</summary>
     [ObservableProperty] private IReadOnlyList<string> _columns = [];
@@ -55,53 +54,24 @@ public sealed partial class Hdf5TableViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string? _problem;
     [ObservableProperty] private bool _isReading;
 
-    /// <summary>Raised when something other than the grid moves the window, so the grid scrolls to it.</summary>
+    /// <summary>Raised when something other than the grid moves to a row, so the grid scrolls to it.</summary>
     public event Action<int>? ScrollRequested;
 
-    /// <summary>Reads the window starting at <see cref="FocalRow"/>, dropping any read it supersedes.</summary>
-    public async Task RefreshWindowAsync()
-    {
-        _windowCts.Cancel();
-        _windowCts.Dispose();
-        _windowCts = new CancellationTokenSource();
-        var ct   = _windowCts.Token;
-        var from = FocalRow;
-
-        _reading  = (from, WindowSize);
-        IsReading = true;
-        try
-        {
-            var rows = await _reader.ReadAsync(Slice.Snapshot(), from, WindowSize, ct);
-            if (ct.IsCancellationRequested) return;
-            Rows.Show(from, rows);
-            Problem = null;
-        }
-        catch (OperationCanceledException) { return; }
-        catch (Exception ex) when (ex is Hdf5Exception or ArgumentException or ObjectDisposedException)
-        {
-            if (ct.IsCancellationRequested) return;
-            Rows.Show(from, []);
-            Problem = ex.Message;
-        }
-        _reading  = null;
-        IsReading = false;
-    }
+    /// <summary>Reads the run from <see cref="FocalRow"/> — or waits for the read of it already under way.</summary>
+    public Task RefreshWindowAsync() => ReadFrom(FocalRow);
 
     /// <summary>
-    /// The grid wants rows <paramref name="first"/> to <paramref name="last"/>: where neither the window read nor the one being read
-    /// holds them all, the window is read afresh around them — centred, so it holds the screen they stand on whichever way it scrolled.
+    /// The grid wants the row at <paramref name="row"/>: where no run holds it and no read under way will, the run around it is read —
+    /// centred, so it holds the screen the row stands on whichever way the grid scrolled to it — and is where the table now is.
     /// </summary>
-    public void ShowRows(int first, int last)
+    private void ShowRow(int row)
     {
-        if (first < 0 || last < first || Rows.Holds(first, last) || Reading(first, last)) return;
-        FocalRow = Math.Max(0, (first + last) / 2 - WindowSize / 2);
-        _ = RefreshWindowAsync();
+        if (Rows.Holds(row, row) || _reading.Keys.Any(from => row >= from && row < from + WindowSize)) return;
+        FocalRow = Math.Clamp(row - WindowSize / 2, 0, Math.Max(0, TotalRowCount - WindowSize));
+        _ = ReadFrom(FocalRow);
     }
 
-    private bool Reading(int first, int last) =>
-        _reading is { } r && first >= r.From && Math.Min(last, TotalRowCount - 1) < r.From + r.Count;
-
-    /// <summary>Moves the window to a row, as the AI does to show the user one.</summary>
+    /// <summary>Moves to a row, as the AI does to show the user one: the run from it is read, and the grid scrolls there.</summary>
     public Task ScrollToAsync(int row)
     {
         FocalRow = Math.Clamp(row, 0, Math.Max(0, TotalRowCount - 1));
@@ -113,8 +83,45 @@ public sealed partial class Hdf5TableViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         Slice.Changed -= OnSliceChanged;
-        _windowCts.Cancel();
-        _windowCts.Dispose();
+        _slicing.Cancel();
+        _slicing.Dispose();
+    }
+
+    /// <summary>
+    /// Reads the run from <paramref name="from"/> through the slice as it stands, unless a read of it is under way already. The read is
+    /// counted as under way before it starts, so its end — wherever that runs — always finds it there to let go of.
+    /// </summary>
+    private Task ReadFrom(int from)
+    {
+        if (_reading.TryGetValue(from, out var underway)) return underway;
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _reading[from] = done.Task;
+        IsReading = true;
+        _ = ReadRunAsync(from, done, _slicing.Token);
+        return done.Task;
+    }
+
+    private async Task ReadRunAsync(int from, TaskCompletionSource done, CancellationToken ct)
+    {
+        try
+        {
+            var rows = await _reader.ReadAsync(Slice.Snapshot(), from, WindowSize, ct);
+            if (ct.IsCancellationRequested) return;
+            Rows.Hold(from, rows);
+            Problem = null;
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (ex is Hdf5Exception or ArgumentException or ObjectDisposedException)
+        {
+            if (!ct.IsCancellationRequested) Problem = ex.Message;
+        }
+        finally
+        {
+            // A read set aside by a change of slice is no longer counted: its place may hold the read that replaced it.
+            if (_reading.TryGetValue(from, out var counted) && counted == done.Task) _reading.Remove(from);
+            IsReading = _reading.Count > 0;
+            done.TrySetResult();
+        }
     }
 
     private void OnSliceChanged()
@@ -124,15 +131,21 @@ public sealed partial class Hdf5TableViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Lays the slice on the table: its headings and the length of its rows. Rows of a new length are a table laid out afresh, read from
-    /// its top; rows of the same length keep their place while the window there is read again — waiting, where the columns changed.
+    /// Lays the slice on the table: its headings and the length of its rows. Every read through the slice that stood is set aside and
+    /// every run read through it let go of. Rows of a new length are a table laid out afresh, read from its top; rows of the same length
+    /// keep their place, waiting while they are read again.
     /// </summary>
     private void Lay()
     {
+        _slicing.Cancel();
+        _slicing.Dispose();
+        _slicing = new CancellationTokenSource();
+        _reading.Clear();
+        IsReading = false;
+
         var view  = Slice.Snapshot();
         var names = view.ColumnNames(Dataset.Name);
-        var newColumns = !names.SequenceEqual(Columns);
-        if (newColumns) Columns = names;
+        if (!names.SequenceEqual(Columns)) Columns = names;
         ColumnWidth = view.HasElementColumns ? ElementColumnWidth : ValueColumnWidth;
 
         var count = (int)Math.Min(view.RowExtent, int.MaxValue);
@@ -142,7 +155,6 @@ public sealed partial class Hdf5TableViewModel : ObservableObject, IDisposable
             FocalRow      = 0;
             Rows.Reset(count);
         }
-        // Cells read for other columns would stand under the new headings until the window is read again: they wait instead.
-        else if (newColumns) Rows.Show(Rows.WindowStart, []);
+        else Rows.ForgetRuns();
     }
 }

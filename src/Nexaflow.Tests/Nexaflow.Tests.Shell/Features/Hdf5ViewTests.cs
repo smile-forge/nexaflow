@@ -136,7 +136,8 @@ public class Hdf5ViewTests
         grid.ScrollIntoView(1500);
         await Until(window, () => grid.ItemAt(1500) is Hdf5TableRow, "scrolling there reads the window around it");
         Assert.AreEqual("1500", grid.Columns[1].TextOf(grid.ItemAt(1500)));
-        Assert.IsTrue(table.Rows.Holds(1500, 1500) && !table.Rows.Holds(0, 0), "only one window is held");
+        Assert.IsTrue(table.Rows.Held.Count <= Hdf5TableRows.MaxRuns && table.Rows.Held.All(r => r.Count <= Hdf5TableViewModel.WindowSize),
+            "only a few runs of rows are held, never the dataset");
         window.Close();
     });
 
@@ -148,26 +149,36 @@ public class Hdf5ViewTests
         var grid = Named<NexaGrid>(view, "Hdf5_Table");
         var rows = page.Table!.Rows;
 
-        // Typing digits goes to the row of that index, reckoned rather than searched, and the window there is read.
+        // Typing digits goes to the row of that index, reckoned rather than searched, and the rows there are read.
         grid.Focus();
         Assert.IsTrue(grid.FindByTyping("1777"), "a dataset's grid finds a row by its index");
         await Until(window, () => grid.Selection.Current.Row == 1777 && rows.Holds(1777, 1777), "the row typed is selected and read");
         Assert.AreEqual("1777", grid.Columns[1].TextOf(grid.ItemAt(1777)));
-        Assert.IsFalse(rows.Holds(0, 0), "the rows at the top are let go of");
 
-        // A column copied whole reads the rows the window does not hold, without moving the window.
+        // The keyboard's cell, taken to the last row, is kept drawn there while the screen stays at 1777: the grid wants both, and
+        // both are read and stay read — rather than one read undoing the other, back and forth.
         grid.Selection.Select(new GridCell(0, 1));
         grid.Selection.ExtendTo(new GridCell(1999, 1));
-        await Until(window, () => rows.Holds(1999, 1999) && !page.Table.IsReading, "the keyboard's cell, at the end, is brought into view and read");
-        var held = (rows.WindowStart, rows.Window.Count);
+        await Until(window, () => rows.Holds(1999, 1999) && rows.Holds(1777, 1777) && !page.Table.IsReading,
+            "the screen's rows and the keyboard's row are both read");
+        var held = rows.Held;
+        for (int turn = 0; turn < 10; turn++)
+        {
+            await Task.Delay(20);
+            Settle(window);
+        }
+        CollectionAssert.AreEqual(held.ToArray(), rows.Held.ToArray(), "what is held stays put once the grid has what it wants");
+        Assert.IsFalse(page.Table.IsReading, "nothing goes on being read");
         Assert.IsFalse(rows.Holds(0, 1999), "most of the column is not read");
+
+        // A column copied whole reads the rows no run holds, through the list, holding none of them.
         var text = await grid.SelectionAsTextAsync();
         var lines = text!.Split(Environment.NewLine);
         Assert.AreEqual(2000, lines.Length, "every row of the column is copied");
         Assert.AreEqual("0", lines[0]);
         Assert.AreEqual("1999", lines[^1]);
         Assert.IsFalse(lines.Any(string.IsNullOrEmpty), "no row is copied blank for not having been read");
-        Assert.AreEqual(held, (rows.WindowStart, rows.Window.Count), "the copy reads through the list, leaving the window where it was");
+        CollectionAssert.AreEqual(held.ToArray(), rows.Held.ToArray(), "the copy reads through the list, leaving what is held as it was");
         window.Close();
     });
 
