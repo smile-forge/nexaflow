@@ -78,6 +78,24 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     /// <summary>The read of the set's ratings under way, stopped when the set changes.</summary>
     private CancellationTokenSource? _ratingsRead;
 
+    /// <summary>Every picture of the set, rated or not; the cards shown are those the rating filter admits.</summary>
+    private readonly List<ImageThumbItem> _all = [];
+
+    /// <summary>The ways the set can be narrowed by rating, in the reader's language; the first shows all.</summary>
+    public IReadOnlyList<RatingFilter> RatingFilters { get; } = RatingFilter.Choices();
+
+    /// <summary>
+    /// Which pictures of the set are shown, by how they are rated. A picture rated out of it while it shows stays until the filter
+    /// changes, so nothing moves under the reader's hand.
+    /// </summary>
+    [ObservableProperty] private RatingFilter _ratingFilter = null!;
+
+    /// <summary>The filter is offered while the set has more than one picture, however few it shows.</summary>
+    public bool ShowsRatingFilter => _all.Count > 1;
+
+    /// <summary>The set has pictures, but none rated the way the filter asks: a note says so.</summary>
+    public bool IsFilteredOut => _all.Count > 0 && _paths.Count == 0;
+
     /// <summary>
     /// A quick look at the picture coming, while it has no pixels of its own yet — Windows' thumbnail of it, which it keeps for
     /// File Explorer, so a jump across the set or the first picture opened shows something at once; it gives way to the picture
@@ -158,7 +176,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     public bool ShowsEditedMark => IsEdited && (IsCarousel || IsExplore);
 
     /// <summary>The tab holds no picture any more — the last deleted: a note says so.</summary>
-    public bool IsEmpty => TotalImages == 0;
+    public bool IsEmpty => _all.Count == 0;
 
     // ── Auto-advance ──────────────────────────────────────────────────────
 
@@ -421,6 +439,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     /// <summary>Drops the image at <paramref name="index"/> from every collection and re-points the view.</summary>
     private void RemoveAt(int index)
     {
+        _all.Remove(Thumbnails[index]);
         _paths.RemoveAt(index);
         Dots.RemoveAt(index);
         Thumbnails.RemoveAt(index);
@@ -433,6 +452,8 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         TotalImages = _paths.Count;
         OnPropertyChanged(nameof(HasMultiple));
         OnPropertyChanged(nameof(ShowsSubViewSelector));
+        OnPropertyChanged(nameof(ShowsRatingFilter));
+        OnPropertyChanged(nameof(IsEmpty));
         _collageComputed = false;   // re-scatter the smaller set when the collage is next shown
         _dotBlock        = -1;      // force the dot window to rebuild
 
@@ -499,6 +520,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         Details = new ImageDetailsViewModel(new PhotoDetailsReader(_editing.Metadata, _editing.FileSystem), runOnUi);
         Printing = new PicturePrinting(Stage, _editing, shell, printing);
 
+        _ratingFilter = RatingFilters[0];
         _ratingWrites = new RatingWrites(_editing.Ratings, RatingPause);
         _ratingWrites.Failed += OnRatingNotWritten;
 
@@ -516,20 +538,42 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         if (paths.Count > 1) ViewMode = initialMode;   // setter requests thumbnails / layout as needed
     }
 
-    /// <summary>A dot and a thumbnail for each picture, the first current.</summary>
+    /// <summary>A card for each picture of the set — <see cref="_paths"/> as it is now — shown through the rating filter.</summary>
     private void AddPictureItems()
     {
-        for (int i = 0; i < _paths.Count; i++)
+        _all.Clear();
+        foreach (var path in _paths)
+            _all.Add(new ImageThumbItem { FilePath = path, FileName = _editing.FileSystem.GetDisplayName(path) });
+        Fill();
+    }
+
+    /// <summary>
+    /// The cards, the dots and the paths stepped through: the pictures of the set the rating filter admits, in the set's order,
+    /// numbered afresh.
+    /// </summary>
+    private void Fill()
+    {
+        var shown = _all.Where(t => RatingFilter.Admits(t.Rating)).ToList();
+        _paths.Clear();
+        _paths.AddRange(shown.Select(t => t.FilePath));
+        Dots.Clear();
+        Thumbnails.Clear();
+        for (int i = 0; i < shown.Count; i++)
         {
-            Dots.Add(new ImageDotItem { Index = i, IsCurrent = i == 0 });
-            Thumbnails.Add(new ImageThumbItem
-            {
-                Index    = i,
-                FilePath = _paths[i],
-                FileName = _editing.FileSystem.GetDisplayName(_paths[i]),
-                IsSelected = i == 0,
-            });
+            shown[i].Index = i;
+            shown[i].IsSelected = false;
+            Thumbnails.Add(shown[i]);
+            Dots.Add(new ImageDotItem { Index = i });
         }
+        _dotBlock        = -1;      // the dot window is rebuilt
+        _collageComputed = false;   // the collage scattered afresh
+        _thumbsRequested = false;   // and any card still without a thumbnail given one, once a grid shows it
+        TotalImages = _paths.Count;
+        OnPropertyChanged(nameof(HasMultiple));
+        OnPropertyChanged(nameof(ShowsSubViewSelector));
+        OnPropertyChanged(nameof(ShowsRatingFilter));
+        OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(IsFilteredOut));
     }
 
     /// <summary>
@@ -662,7 +706,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         if (_shell is not { } shell) return;
         var read = _ratingsRead = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
         var token = read.Token;
-        var items = Thumbnails.ToList();
+        var items = _all.ToList();
         var ratings = _editing.Ratings;
 
         _ = Task.Run(async () =>
@@ -687,6 +731,43 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
                 if (!_ratedHere.Contains(item.FilePath)) item.Rating = rating;
             ShowCurrentRating();
         });
+    }
+
+    partial void OnRatingFilterChanged(RatingFilter value)
+    {
+        if (_all.Count > 0) ShowFiltered();
+    }
+
+    /// <summary>
+    /// The set narrowed afresh by the filter: the picture on show stays where it passes, else the next of the set that does, else
+    /// the last; with none passing, a note says so.
+    /// </summary>
+    private void ShowFiltered()
+    {
+        var was = CurrentThumb;
+        int wasAt = was is null ? -1 : _all.IndexOf(was);
+        Fill();
+        if (_paths.Count == 0)
+        {
+            ShowNothing();
+            CurrentFileName = string.Empty;
+            VisibleDots.Clear();
+            ShowCurrentRating();
+            return;
+        }
+
+        int at = was is null ? -1 : Thumbnails.IndexOf(was);
+        if (at < 0)
+        {
+            at = Thumbnails.Count - 1;
+            for (int i = 0; i < Thumbnails.Count; i++)
+                if (_all.IndexOf(Thumbnails[i]) > wasAt) { at = i; break; }
+        }
+        if (CurrentIndex == at) LoadImage(at);
+        else CurrentIndex = at;
+
+        if (IsAlbum || IsExplore || IsCollage) EnsureThumbnailsRequested();
+        if (IsCollage) EnsureCollageLayout();
     }
 
     /// <summary>Print: the picture on show, as edited, laid on paper.</summary>
@@ -714,9 +795,11 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
     private void EnsureThumbnailsRequested()
     {
-        if (_thumbsRequested || _shell is null || Thumbnails.Count == 0) return;
+        if (_thumbsRequested || _shell is null) return;
+        var wanted = Thumbnails.Where(t => t.Thumbnail is null).ToList();   // a card shown before keeps the thumbnail it was given
         _thumbsRequested = true;
-        _shell.QueueBackgroundTask(new ThumbnailLoadTask([.. Thumbnails], ThumbSize, _shell, _editing, Stage.KeptByTools), ct: _cts.Token);
+        if (wanted.Count == 0) return;
+        _shell.QueueBackgroundTask(new ThumbnailLoadTask(wanted, ThumbSize, _shell, _editing, Stage.KeptByTools), ct: _cts.Token);
     }
 
 

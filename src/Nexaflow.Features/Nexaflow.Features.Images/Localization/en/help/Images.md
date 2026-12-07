@@ -36,6 +36,7 @@ When a tab holds more than one image, pick a view from the switch at the top lef
 - Press 1 to 5 to give the picture on show that many stars, 0 to take its rating away, and X to reject it — or use the stars and ✕ at the bottom left of the picture, where pressing the lit star again takes the rating away. Full screen takes the same keys. [Show me](locate:Image_RateStar1,Image_RateStar2,Image_RateStar3,Image_RateStar4,Image_RateStar5,Image_RateReject)
 - The rating is kept in the picture's own file, as Windows keeps it, so File Explorer's Rating column, Lightroom and Bridge show the same stars, and a rejection reads as one in Lightroom too. Only the file's metadata changes — never its picture — and its date modified stays as it was. A picture's edits stay its own.
 - A card in the album, Explore or the collage shows its stars, and a rejected picture is dimmed in its place.
+- Narrow the set with **Show** at the top: all pictures, those not rejected, those with at least so many stars, the unrated, or only the rejected. The picture on show stays where it passes, else the next one that does. A picture you rate out of the filter stays until you change the filter, so nothing moves under your hand. [Show me](locate:Image_RatingFilter)
 - JPEG, PNG, WebP and TIFF can hold a rating. A GIF, BMP or icon has no place for one, nor can a picture inside an archive or a read-only file be rated in place; pressing a rating key on one says so.
 
 ## Details

@@ -514,6 +514,14 @@ public class ImagesEditJourneyTests : ImageEditJourneyBase
         CheckDoes("Five again takes the rating away", "Image_RateStar5", () => WaitForFs(() => RatingIn(first) == 0, 5));
         CheckDoes("Reject marks it rejected, as Lightroom does", "Image_RateReject", () => WaitForFs(() => RatingIn(first) == -1, 5));
         CheckDoes("Reject again takes it back", "Image_RateReject", () => WaitForFs(() => RatingIn(first) == 0, 5));
+
+        // The filter: only what is rejected, then every picture again.
+        CheckDoes("Rejected once more, for the filter to find", "Image_RateReject", () => WaitForFs(() => RatingIn(first) == -1, 5));
+        Check("The filter shows the rejected picture alone", () => WaitForId("Image_RatingFilter", 3)?.AsComboBox() is { } filter
+              && filter.Items.Length == 9 && filter.Select(8) is not null && WaitForFs(() => !Exists("Image_Next"), 3));
+        Check("And every picture again", () => WaitForId("Image_RatingFilter", 3)?.AsComboBox() is { } filter
+              && filter.Select(0) is not null && WaitForFs(() => Exists("Image_Next"), 3));
+        CheckDoes("Its rejection taken back, the picture left as it came", "Image_RateReject", () => WaitForFs(() => RatingIn(first) == 0, 5));
     }
 
     /// <summary>The rating a picture's XMP says — what xmp:Rating holds; 0 where it says none.</summary>

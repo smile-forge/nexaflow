@@ -138,6 +138,11 @@
                             </RadioButton>
                         </StackPanel>
                     </Border>
+
+                    <!-- Which pictures show, by how they are rated: all, the keepers, the rejects -->
+                    <ComboBox ItemsSource="{Binding RatingFilters}" SelectedItem="{Binding RatingFilter, Mode=TwoWay}" IsVisible="{Binding ShowsRatingFilter}"
+                              MinWidth="150" Height="28" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip.Tip="{loc:Str Images.Filter.Tip}"
+                              AutomationProperties.AutomationId="Image_RatingFilter" AutomationProperties.Name="{loc:Str Images.Filter.Label}"/>
                 </StackPanel>
 
                 <!-- A mark when the shown photo carries edits; its name is the tab's and the breadcrumb's -->
@@ -399,5 +404,9 @@
         <!-- ── Every picture deleted: the tab says so ── -->
         <TextBlock Grid.Row="1" Grid.RowSpan="2" Text="{loc:Str Images.Empty}" Classes="muted"
                    HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsEmpty}"/>
+
+        <!-- ── The filter admits none of them: the note says so, and the filter is still there to change ── -->
+        <TextBlock Grid.Row="1" Grid.RowSpan="2" Text="{loc:Str Images.Filter.Nothing}" Classes="muted"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsFilteredOut}"/>
     </Grid>
 </UserControl>

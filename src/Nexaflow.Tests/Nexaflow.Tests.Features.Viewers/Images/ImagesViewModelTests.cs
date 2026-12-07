@@ -383,4 +383,43 @@ public class ImagesViewModelTests
         }
         finally { Directory.Delete(dir, recursive: true); }
     }
+
+    [TestMethod]
+    [CoversNode("images-rating-filter")]
+    public void TheFilter_ShowsThePicturesRatedThatWay_KeepingThePictureOnShowWhereItPasses()
+    {
+        var dir = TestTemp.CreateSubdirectory("nexaflow-filter-").FullName;
+        try
+        {
+            var paths = Photos(dir, 4);
+            var editing = new ImageEditingServices(VirtualFileSystem.Instance);
+            editing.Ratings.WriteAsync(paths[0], PictureRating.FromStars(5)).GetAwaiter().GetResult();
+            editing.Ratings.WriteAsync(paths[1], PictureRating.Rejected).GetAwaiter().GetResult();
+            editing.Ratings.WriteAsync(paths[3], PictureRating.FromStars(3)).GetAwaiter().GetResult();
+            using var vm = new ImageViewModel(paths, InlineShell(), ImageViewMode.Carousel, editing);
+            Assert.IsTrue(Within(() => vm.Thumbnails[3].Rating == PictureRating.FromStars(3)), "the ratings are read as the set opens");
+
+            RatingFilter Named(string key) => vm.RatingFilters.Single(f => f.Label == Nexaflow.Localization.Str.Get(key));
+
+            vm.RatingFilter = Named("Images.Filter.ThreeUp");
+            CollectionAssert.AreEqual(new[] { "p0.jpg", "p3.jpg" }, vm.Thumbnails.Select(t => t.FileName).ToArray(), "three stars and up, in the set's order");
+            Assert.AreEqual("p0.jpg", vm.CurrentFileName, "the picture on show passes, so it stays");
+
+            vm.RatingFilter = Named("Images.Filter.Rejected");
+            Assert.AreEqual(1, vm.TotalImages);
+            Assert.AreEqual("p1.jpg", vm.CurrentFileName, "the picture on show did not pass: the next of the set that does");
+
+            vm.RatingFilter = Named("Images.Filter.Unrated");
+            Assert.AreEqual("p2.jpg", vm.CurrentFileName);
+            vm.RateCommand.Execute(4);
+            Assert.AreEqual(1, vm.TotalImages, "rated out of the filter, it stays while the filter does");
+
+            vm.RatingFilter = Named("Images.Filter.Unrated");
+            vm.RatingFilter = Named("Images.Filter.All");
+            Assert.AreEqual(4, vm.TotalImages, "all of them again");
+            Assert.AreEqual("p2.jpg", vm.CurrentFileName, "and on the picture last shown");
+            Assert.IsTrue(vm.ShowsRatingFilter);
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
 }
