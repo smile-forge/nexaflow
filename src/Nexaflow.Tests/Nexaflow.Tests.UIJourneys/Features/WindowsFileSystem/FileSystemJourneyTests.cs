@@ -6,6 +6,7 @@ using FlaUI.Core.Input;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 using Nexaflow.Tests.Fixtures;
 using FlaUI.Core.WindowsAPI;
+using FlaUI.Core.Tools;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem.UI;
 
@@ -459,6 +460,27 @@ public partial class FileSystemJourneyTests : UiJourneyTestBase
         CheckSortsBy("Modified sorts the list", "FileListView", "FileList_Column_Modified");
         CheckInvoke("Name sorts the list again, A to Z", "FileList_Column_Name");
 
+        // Letters typed into the list go to the row they name, as Explorer's do.
+        Check("Typing a name goes to its row", () =>
+        {
+            if (!SelectInFileList("existing.txt", Affordable(8))) return false;
+            Keyboard.Type("bulk-3");
+            Wait.UntilInputIsProcessed();
+            Thread.Sleep(300);
+            return list.FindFirstChild(cf => cf.ByName("bulk-3.txt")) is { } row && row.Patterns.SelectionItem.Pattern.IsSelected.Value;
+        });
+
+        // A header dragged past its neighbour moves its column there; dragged back, the list is as it was.
+        Check("Dragging the Type header before Name moves the column", () =>
+        {
+            bool Before(string first, string second) =>
+                list.FindFirstDescendant(cf => cf.ByAutomationId(first)) is { } a && list.FindFirstDescendant(cf => cf.ByAutomationId(second)) is { } b
+                && a.BoundingRectangle.Left < b.BoundingRectangle.Left;
+
+            if (!DragHeader(list, "FileList_Column_Type", "FileList_Column_Name") || !Before("FileList_Column_Type", "FileList_Column_Name")) return false;
+            return DragHeader(list, "FileList_Column_Type", "FileList_Column_Size") && Before("FileList_Column_Name", "FileList_Column_Type");
+        });
+
         ShootWindowArea("fs-journey", "file-list");
 
         // The folder has been open since the create pass, so the shell is long since listening to it.
@@ -496,6 +518,25 @@ public partial class FileSystemJourneyTests : UiJourneyTestBase
             Check("Try again reads the folder once it is back",
                   () => FindInFileList("back.txt", Affordable(10)) is not null);
         }
+    }
+
+    /// <summary>Drags the header <paramref name="moving"/> by the mouse to where the header <paramref name="onto"/> stands.</summary>
+    private static bool DragHeader(AutomationElement list, string moving, string onto)
+    {
+        if (list.FindFirstDescendant(cf => cf.ByAutomationId(moving)) is not { } from
+            || list.FindFirstDescendant(cf => cf.ByAutomationId(onto)) is not { } to) return false;
+
+        var start = from.BoundingRectangle.Center();
+        var end = to.BoundingRectangle.Center();
+        Mouse.MoveTo(start);
+        Mouse.Down(FlaUI.Core.Input.MouseButton.Left);
+        Mouse.MoveTo(new System.Drawing.Point(start.X + (end.X > start.X ? 12 : -12), start.Y));
+        Mouse.MoveTo(end);
+        Wait.UntilInputIsProcessed();
+        Mouse.Up(FlaUI.Core.Input.MouseButton.Left);
+        Wait.UntilInputIsProcessed();
+        Thread.Sleep(300);
+        return true;
     }
 
     /// <summary>The Type cell of <paramref name="name"/>'s row: each row's cells read Name, Type, Size, Modified.</summary>

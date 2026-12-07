@@ -192,6 +192,9 @@ public sealed class NexaGridHeadersPresenter : Panel
 
     internal NexaGridColumnHeader? HeaderFor(NexaGridColumn column) => _headers.GetValueOrDefault(column);
 
+    /// <summary>The grid the band heads.</summary>
+    internal NexaGrid? Grid => _grid;
+
     internal void Attach(NexaGrid grid)
     {
         _grid = grid;

@@ -106,6 +106,13 @@ public sealed class NexaGridHeadersAutomationPeer(NexaGridHeadersPresenter owner
 
     protected override bool IsContentElementCore() => false;
 
+    /// <summary>
+    /// The grid, which lists the band as its first child — not the template's panel it sits in, which would otherwise claim it
+    /// as Avalonia connects a peer to whichever visual ancestor lists it last, and UI Automation would read two trees.
+    /// </summary>
+    protected override AutomationPeer? GetParentCore()
+        => ((NexaGridHeadersPresenter)Owner).Grid is { } grid ? GetOrCreate(grid) : base.GetParentCore();
+
     protected override IReadOnlyList<AutomationPeer>? GetChildrenCore()
         => [.. ((NexaGridHeadersPresenter)Owner).Headers.Select(header => GetOrCreate(header))];
 }
@@ -137,6 +144,9 @@ public sealed class NexaGridRowAutomationPeer(NexaGridRow owner) : ControlAutoma
     protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.DataItem;
 
     protected override string GetClassNameCore() => nameof(NexaGridRow);
+
+    /// <summary>The grid, which lists its rows as its own children — never the rows panel or the scroll viewer they sit in.</summary>
+    protected override AutomationPeer? GetParentCore() => GetOrCreate(Grid);
 
     protected override string? GetNameCore()
     {
@@ -198,6 +208,9 @@ public sealed class NexaGridCellAutomationPeer(NexaGridCell owner) : ControlAuto
     protected override string GetLocalizedControlTypeCore() => "cell";
 
     protected override string GetClassNameCore() => nameof(NexaGridCell);
+
+    /// <summary>The row, which lists its cells as its children — never the panel that lays them out.</summary>
+    protected override AutomationPeer? GetParentCore() => Owner.Row is { } row ? GetOrCreate(row) : base.GetParentCore();
 
     protected override string? GetNameCore() => base.GetNameCore() is { Length: > 0 } name ? name : Owner.Words;
 

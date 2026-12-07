@@ -147,4 +147,33 @@ public class NexaGridAutomationTests
         var header = Peer(h.Grid).GetChildren()[0].GetChildren()[0];
         Assert.AreEqual("Test_Column_Name", header.GetAutomationId());
     }, setUp: grid => global::Avalonia.Automation.AutomationProperties.SetAutomationId(grid.Columns[0], "Test_Column_Name"));
+
+    /// <summary>
+    /// Every element under the grid names as its parent the element that lists it — as UI Automation walks the tree both ways, up
+    /// from a focused row as well as down from the window, and a row claimed by two parents is two trees it refuses to read.
+    /// </summary>
+    [TestMethod]
+    public void EveryElementUnderTheGrid_NamesAsItsParentTheElementThatListsIt() => NexaGridHarness.Run(NexaGridHarness.Items(200), h =>
+    {
+        h.Click(h.Row(2));
+
+        // Asked upward first, as a client does from the focused row: its visual ancestors must not take it from the grid.
+        var row = Peer(h.Row(2));
+        Assert.AreSame(Peer(h.Grid), row.GetParent(), "a row's parent is the grid");
+        Assert.AreSame(Peer(h.Grid), Peer(h.Grid.HeadersPresenter!).GetParent(), "the header band's parent is the grid");
+        Assert.AreSame(row, row.GetChildren()[0].GetParent(), "a cell's parent is its row");
+
+        var checkedCount = 0;
+        void Walk(AutomationPeer parent)
+        {
+            foreach (var child in parent.GetChildren())
+            {
+                Assert.AreSame(parent, child.GetParent(), $"{child.GetAutomationControlType()} '{child.GetName()}' is listed by one parent and names another");
+                checkedCount++;
+                Walk(child);
+            }
+        }
+        Walk(Peer(h.Grid));
+        Assert.IsTrue(checkedCount > 50, "the walk reached the rows and their cells");
+    });
 }
