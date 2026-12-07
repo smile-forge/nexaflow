@@ -1,5 +1,5 @@
 using Nexaflow.IO.Common;
-using System.Windows;
+
 using Nexaflow.Features.Dicom.Models;
 using Nexaflow.Features.Dicom.Services;
 using Nexaflow.Features.Dicom.ViewModels;
@@ -26,7 +26,7 @@ public class MeasurementMathTests
     public void Length_WithPixelSpacing_ReportsMillimetres()
     {
         // 3-4-5 triangle at 2 mm/px → 5 px × 2 = 10 mm.
-        var label = MeasurementMath.LengthLabel(new Point(0, 0), new Point(3, 4), Calibrated(2.0));
+        var label = MeasurementMath.LengthLabel(new ImagePoint(0, 0), new ImagePoint(3, 4), Calibrated(2.0));
         StringAssert.Contains(label, "mm");
         StringAssert.Contains(label, "10");
     }
@@ -35,7 +35,7 @@ public class MeasurementMathTests
     [CoversNode("dicom-measurements")]
     public void Length_WithoutSpacing_ReportsPixels()
     {
-        var label = MeasurementMath.LengthLabel(new Point(0, 0), new Point(3, 4), Uncalibrated());
+        var label = MeasurementMath.LengthLabel(new ImagePoint(0, 0), new ImagePoint(3, 4), Uncalibrated());
         StringAssert.Contains(label, "px");
         StringAssert.Contains(label, "5");
     }
@@ -44,7 +44,7 @@ public class MeasurementMathTests
     [CoversNode("dicom-measurements")]
     public void Angle_RightAngle_Is90Degrees()
     {
-        var label = MeasurementMath.AngleLabel(new Point(1, 0), new Point(0, 0), new Point(0, 1));
+        var label = MeasurementMath.AngleLabel(new ImagePoint(1, 0), new ImagePoint(0, 0), new ImagePoint(0, 1));
         StringAssert.Contains(label, "90");
         StringAssert.Contains(label, "°");
     }
@@ -54,7 +54,7 @@ public class MeasurementMathTests
     public void RoiRectangle_ReportsArea_InMillimetresSquared()
     {
         // 4×4 px at 1 mm/px, rectangle → 16 mm². No sampler → area only.
-        var label = MeasurementMath.RoiLabel(new Point(0, 0), new Point(4, 4), ellipse: false, Calibrated(1.0), sampler: null);
+        var label = MeasurementMath.RoiLabel(new ImagePoint(0, 0), new ImagePoint(4, 4), ellipse: false, Calibrated(1.0), sampler: null);
         StringAssert.Contains(label, "mm²");
         StringAssert.Contains(label, "16");
     }
@@ -69,7 +69,7 @@ public class MeasurementMathTests
         var vm = new MeasurementViewModel();
         vm.SetFrame(info, (await DicomRenderer.OpenAsync(new DicomIo(VirtualFileSystem.Instance), info.FilePath)).Dataset, 0);
 
-        var probe = vm.ProbeAt(new Point(1, 1));
+        var probe = vm.ProbeAt(new ImagePoint(1, 1));
         Assert.IsNotNull(probe, "the pixel probe should read a value from the sampled frame");
         StringAssert.Contains(probe, "(1, 1)");
     }
