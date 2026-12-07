@@ -1,0 +1,233 @@
+<!--
+    The Logs page: the toolbar (the level washes, the highlight term, the tail's pause and follow, copying the lines picked out, line numbers
+    and the encoding), the log on the shared text surface with the line-picking strip and the line numbers beside it and the search's ticks
+    beyond it, the filter panel, and the status bar. The surface draws the view-model's document through the view-model's editor, so what is
+    marked on its lines, where the page stands and what a search found are the page's.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Logs.ViewModels"
+             xmlns:views="using:Nexaflow.Features.Logs.Views"
+             xmlns:surface="using:Nexaflow.Visuals.Avalonia.Text.Surface"
+             xmlns:editor="using:Nexaflow.Visuals.Avalonia.Text.Editor"
+             xmlns:controls="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Logs.Views.LogView"
+             x:DataType="vm:LogViewModel"
+             AutomationProperties.AutomationId="LogView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.Logs/Views/LogToolbar.axaml"/>
+    </UserControl.Styles>
+
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Ctrl+D0"       Command="{Binding Zoom.ResetZoomCommand}"/>
+        <KeyBinding Gesture="Ctrl+NumPad0"  Command="{Binding Zoom.ResetZoomCommand}"/>
+        <KeyBinding Gesture="Ctrl+OemPlus"  Command="{Binding Zoom.ZoomInCommand}"/>
+        <KeyBinding Gesture="Ctrl+Add"      Command="{Binding Zoom.ZoomInCommand}"/>
+        <KeyBinding Gesture="Ctrl+OemMinus" Command="{Binding Zoom.ZoomOutCommand}"/>
+        <KeyBinding Gesture="Ctrl+Subtract" Command="{Binding Zoom.ZoomOutCommand}"/>
+    </UserControl.KeyBindings>
+
+    <Grid RowDefinitions="Auto,*,28">
+
+        <!-- ══ Toolbar ══ -->
+        <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                <StackPanel Orientation="Horizontal" Margin="6,5">
+
+                    <!-- Each level's lines washed in its colour: five toggles, each with its colour's pip. -->
+                    <ToggleButton Classes="tool" IsChecked="{Binding HighlightFatal}"
+                                  ToolTip.Tip="{loc:Str Logs.Toolbar.HighlightFatalTip}"
+                                  AutomationProperties.AutomationId="Log_HighlightFatal">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Classes="pip" Fill="{DynamicResource Log.Fatal.Pip}"/>
+                            <TextBlock Text="FATAL"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    <ToggleButton Classes="tool" IsChecked="{Binding HighlightError}"
+                                  ToolTip.Tip="{loc:Str Logs.Toolbar.HighlightErrorTip}"
+                                  AutomationProperties.AutomationId="Log_HighlightError">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Classes="pip" Fill="{DynamicResource Log.Error.Pip}"/>
+                            <TextBlock Text="ERROR"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    <ToggleButton Classes="tool" IsChecked="{Binding HighlightWarning}"
+                                  ToolTip.Tip="{loc:Str Logs.Toolbar.HighlightWarningTip}"
+                                  AutomationProperties.AutomationId="Log_HighlightWarning">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Classes="pip" Fill="{DynamicResource Log.Warning.Pip}"/>
+                            <TextBlock Text="WARN"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    <ToggleButton Classes="tool" IsChecked="{Binding HighlightInfo}"
+                                  ToolTip.Tip="{loc:Str Logs.Toolbar.HighlightInfoTip}"
+                                  AutomationProperties.AutomationId="Log_HighlightInfo">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Classes="pip" Fill="{DynamicResource Log.Info.Pip}"/>
+                            <TextBlock Text="INFO"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    <ToggleButton Classes="tool" IsChecked="{Binding HighlightDebug}"
+                                  ToolTip.Tip="{loc:Str Logs.Toolbar.HighlightDebugTip}"
+                                  AutomationProperties.AutomationId="Log_HighlightDebug">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Classes="pip" Fill="{DynamicResource Log.Debug.Pip}"/>
+                            <TextBlock Text="DEBUG"/>
+                        </StackPanel>
+                    </ToggleButton>
+
+                    <Border Classes="rule"/>
+
+                    <!-- A term marked wherever it is written, whatever its case. -->
+                    <TextBox Classes="tool" Width="150" Margin="2,0"
+                             Text="{Binding CustomHighlightTerm}"
+                             PlaceholderText="{loc:Str Logs.Toolbar.HighlightTermPlaceholder}"
+                             ToolTip.Tip="{loc:Str Logs.Toolbar.HighlightTermTip}"
+                             AutomationProperties.AutomationId="Log_HighlightTerm"/>
+
+                    <Border Classes="rule"/>
+
+                    <!-- The live tail: held while paused, and followed to its end while following. -->
+                    <ToggleButton Classes="tool" IsChecked="{Binding IsPaused}"
+                                  Content="{loc:Str Logs.Toolbar.Pause}"
+                                  ToolTip.Tip="{loc:Str Logs.Toolbar.PauseTip}"
+                                  AutomationProperties.AutomationId="Log_Pause"/>
+                    <ToggleButton Classes="tool" IsChecked="{Binding IsAutoScrolling}"
+                                  Content="{loc:Str Logs.Toolbar.Follow}"
+                                  ToolTip.Tip="{loc:Str Logs.Toolbar.FollowTip}"
+                                  AutomationProperties.AutomationId="Log_Follow"/>
+
+                    <Border Classes="rule"/>
+
+                    <!-- The lines picked out in the strip beside the log, copied in file order. -->
+                    <Button Classes="tool" Command="{Binding CopySelectedLinesCommand}"
+                            Content="{Binding CopyLinesText}"
+                            ToolTip.Tip="{loc:Str Logs.Toolbar.CopyLinesTip}"
+                            AutomationProperties.AutomationId="Log_CopySelected"/>
+
+                    <Border Classes="rule"/>
+
+                    <ToggleButton Classes="tool" IsChecked="{Binding ShowLineNumbers}"
+                                  ToolTip.Tip="{loc:Str Logs.Toolbar.LineNumbersTip}"
+                                  AutomationProperties.AutomationId="Log_LineNumbers">
+                        <TextBlock Text="≡#" FontSize="12"/>
+                    </ToggleButton>
+
+                    <Border Classes="rule"/>
+
+                    <!-- What the log is read in: what its first bytes say, until another is chosen, which reads it again. -->
+                    <ComboBox Classes="tool" MinWidth="110" Margin="2,0"
+                              ItemsSource="{Binding AvailableEncodings}"
+                              SelectedItem="{Binding SelectedEncoding}"
+                              ToolTip.Tip="{loc:Str Logs.Toolbar.EncodingTip}"
+                              AutomationProperties.AutomationId="Log_Encoding">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:EncodingOption">
+                                <TextBlock Text="{Binding Name}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <!-- ══ The log, the search's ticks beside it, and the filter panel ══ -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,14,Auto">
+
+            <!-- Read over its blocks on disk and never written in, at the shell's text size zoomed for this tab. Lines are numbered as lines
+                 of the whole log, so a window onto a long one numbers its lines where they stand in it. -->
+            <surface:NexaTextSurface x:Name="Surface" Grid.Column="0"
+                                     Document="{Binding Document}"
+                                     Editor="{Binding Editor}"
+                                     WrittenIn="{Binding WrittenIn}"
+                                     IsReadOnly="True"
+                                     BaseFontSize="{Binding Zoom.FontSize}"
+                                     VerticalScrollBarVisibility="Auto"
+                                     HorizontalScrollBarVisibility="Auto"
+                                     Background="{DynamicResource BgBrush}"
+                                     AutomationProperties.AutomationId="Log_Document">
+                <!-- Outward from the page: the numbers beside the text, the line-picking strip at the page's edge. -->
+                <surface:NexaTextSurface.LeadingMargins>
+                    <surface:LineNumberMargin FirstNumber="{Binding FirstLineNumber}" IsVisible="{Binding ShowLineNumbers}"/>
+                    <views:LineSelectionMargin Log="{Binding}"/>
+                </surface:NexaTextSurface.LeadingMargins>
+            </surface:NexaTextSurface>
+
+            <editor:MiniMapStrip Grid.Column="1" Marks="{Binding MiniMapMarks}" Background="{DynamicResource DeepBgBrush}"/>
+
+            <!-- The filters: they fade the lines they leave out, never remove them. -->
+            <Border Grid.Column="2" Width="200"
+                    Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="10,12">
+
+                        <TextBlock Classes="heading" Text="{loc:Str Logs.Filter.Title}"/>
+                        <TextBlock Classes="label" Text="{loc:Str Logs.Filter.Pattern}"/>
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
+                            <TextBox Grid.Column="0" Classes="tool"
+                                     Text="{Binding FilterRegex}"
+                                     PlaceholderText="{loc:Str Logs.Filter.PatternPlaceholder}"
+                                     ToolTip.Tip="{loc:Str Logs.Filter.PatternTip}"
+                                     AutomationProperties.AutomationId="Log_FilterRegex"/>
+                            <Button Grid.Column="1" Classes="tool small" Content="✕"
+                                    Command="{Binding ClearFilterCommand}"
+                                    IsVisible="{Binding IsFilterActive}"
+                                    ToolTip.Tip="{loc:Str Logs.Filter.ClearTip}"
+                                    AutomationProperties.AutomationId="Log_ClearFilter"/>
+                        </Grid>
+
+                        <!-- The time range: only for a log whose lines carry timestamps, filled with the first and last it carries. -->
+                        <StackPanel IsVisible="{Binding HasTimestamps}">
+                            <Border Classes="hrule"/>
+                            <TextBlock Classes="heading" Text="{loc:Str Logs.Filter.TimeRange}"/>
+
+                            <TextBlock Classes="label" Text="{loc:Str Logs.Filter.From}"/>
+                            <CalendarDatePicker Classes="tool" SelectedDate="{Binding FilterStartDate}"
+                                                AutomationProperties.AutomationId="Log_FilterStartDate"/>
+                            <TextBox Classes="tool" Margin="0,0,0,10"
+                                     Text="{Binding FilterStartTime}" PlaceholderText="HH:mm:ss"
+                                     ToolTip.Tip="{loc:Str Logs.Filter.TimeTip}"
+                                     AutomationProperties.AutomationId="Log_FilterStartTime"/>
+
+                            <TextBlock Classes="label" Text="{loc:Str Logs.Filter.To}"/>
+                            <CalendarDatePicker Classes="tool" SelectedDate="{Binding FilterEndDate}"
+                                                AutomationProperties.AutomationId="Log_FilterEndDate"/>
+                            <TextBox Classes="tool" Margin="0,0,0,12"
+                                     Text="{Binding FilterEndTime}" PlaceholderText="HH:mm:ss"
+                                     ToolTip.Tip="{loc:Str Logs.Filter.TimeTip}"
+                                     AutomationProperties.AutomationId="Log_FilterEndTime"/>
+
+                            <Button Classes="tool wide" Command="{Binding ApplyTimeFilterCommand}"
+                                    Content="{loc:Str Logs.Filter.Apply}"
+                                    AutomationProperties.AutomationId="Log_ApplyTimeFilter"/>
+                            <Button Classes="tool wide" Command="{Binding ClearTimeFilterCommand}"
+                                    Content="{loc:Str Logs.Filter.Clear}"
+                                    AutomationProperties.AutomationId="Log_ClearTimeFilter"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+
+        <!-- ══ Status bar ══ -->
+        <Border Grid.Row="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+            <DockPanel Margin="10,0" LastChildFill="False" VerticalAlignment="Center">
+                <TextBlock DockPanel.Dock="Left" Classes="status" Text="{loc:Str Logs.Status.LoadingHistory}" IsVisible="{Binding IsLoadingHead}"/>
+                <TextBlock DockPanel.Dock="Left" Classes="status" Text="{Binding LinesText}"/>
+                <TextBlock DockPanel.Dock="Left" Classes="status" Text="{Binding FileSizeText}"/>
+                <TextBlock DockPanel.Dock="Left" Classes="status" Text="{Binding ActiveParser.FormatDisplayName}"/>
+                <TextBlock DockPanel.Dock="Left" Classes="status" Text="{Binding FilterText}"
+                           Foreground="{DynamicResource WarningBrush}" IsVisible="{Binding IsFilterActive}"/>
+
+                <!-- What a "?" search found: beside the filter, since both answer why the log looks as it does, but independent of it. -->
+                <controls:SearchStatusChip DockPanel.Dock="Left" PagePrefix="Log" VerticalAlignment="Center"/>
+
+                <!-- Zoom % (right): click for a preset, or Ctrl+scroll / Ctrl+± over the log. -->
+                <controls:ZoomChip DockPanel.Dock="Right" VerticalAlignment="Center" PagePrefix="Log" Zoom="{Binding Zoom}"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

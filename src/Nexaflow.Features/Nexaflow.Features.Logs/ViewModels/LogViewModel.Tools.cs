@@ -2,7 +2,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Common.Controls;
+
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -86,12 +86,12 @@ public sealed partial class LogViewModel
 
     private IEnumerable<string> PreviewLines()
     {
-        var last = _shown.LineCount;
-        if (last > 1 && _shown.LineText(last - 1).Length == 0) last--;   // the file's closing newline
+        var last = Shown.LineCount;
+        if (last > 1 && Shown.LineText(last - 1).Length == 0) last--;   // the file's closing newline
 
-        var texts = _selectedLines.Count > 0
-            ? _selectedLines.Where(n => n >= 1 && n <= last).Take(PreviewLineCount).Select(n => _shown.LineText(n - 1))
-            : _shown.LineTexts(Math.Max(0, last - PreviewLineCount), (int)Math.Min(PreviewLineCount, last));
+        var texts = _picked.Count > 0
+            ? _picked.Within(last).Take(PreviewLineCount).Select(n => Shown.LineText(n - 1))
+            : Shown.LineTexts(Math.Max(0, last - PreviewLineCount), (int)Math.Min(PreviewLineCount, last));
 
         foreach (var text in texts)
             yield return text.Length > PreviewLineLength ? text[..PreviewLineLength] : text;
@@ -114,7 +114,7 @@ public sealed partial class LogViewModel
             ToolSafety.SafeOperation,
             (args, _) => OnUi(() =>
             {
-                var total = _shown.LineCount;
+                var total = Shown.LineCount;
                 if (total == 0) return ToolResult.Ok("empty", "(the log is empty)");
                 var n     = Math.Clamp(ToolArgs.Int(args, "lines", 100), 1, 5000);
                 var start = Math.Max(1, total - n + 1);
@@ -131,7 +131,7 @@ public sealed partial class LogViewModel
             ToolSafety.SafeOperation,
             (args, _) => OnUi(() =>
             {
-                var total = _shown.LineCount;
+                var total = Shown.LineCount;
                 if (total == 0) return ToolResult.Ok("empty", "(the log is empty)");
                 var start = Math.Clamp(ToolArgs.Int(args, "start", 1), 1, total);
                 var count = Math.Clamp(ToolArgs.Int(args, "count", 100), 1, 5000);
@@ -150,11 +150,11 @@ public sealed partial class LogViewModel
             ToolSafety.SafeOperation,
             (_, _) => OnUi(() =>
             {
-                if (_selectedLines.Count == 0)
+                if (_picked.Count == 0)
                     return ToolResult.Ok("no selection", "The user has not selected any lines.");
-                var total = _shown.LineCount;
-                var lines = _selectedLines.Where(n => n >= 1 && n <= total).Select(n => $"{n}: {_shown.LineText(n - 1)}");
-                return ToolResult.Ok($"{_selectedLines.Count} selected line(s)", string.Join("\n", lines));
+                var total = Shown.LineCount;
+                var lines = _picked.Within(total).Select(n => $"{n}: {Shown.LineText(n - 1)}");
+                return ToolResult.Ok($"{_picked.Count} selected line(s)", string.Join("\n", lines));
             })),
 
         // ── View state (auto-run) — mirror the user's filter / highlight / tail controls (reversible, faded) ──
@@ -261,7 +261,7 @@ public sealed partial class LogViewModel
     {
         var sb = new StringBuilder();
         var number = startLine;
-        foreach (var text in _shown.LineTexts(startLine - 1, (int)(endLine - startLine + 1)))
+        foreach (var text in Shown.LineTexts(startLine - 1, (int)(endLine - startLine + 1)))
             sb.Append(number++).Append(": ").Append(text).Append('\n');
         return sb.ToString();
     }
