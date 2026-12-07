@@ -1,6 +1,7 @@
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
+using FlaUI.Core.WindowsAPI;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 
@@ -8,7 +9,7 @@ namespace Nexaflow.Tests.Features.Hdf5.UI;
 
 /// <summary>
 /// One-pass UI journey for the HDF5 viewer: opens the sample through the <b>"ShowHdf5Action"</b> action, filters
-/// the tree, then selects a 3-D dataset (table and slice bar), a wide one (column window), a group (member
+/// the tree, then selects a 3-D dataset (table, and slice bar with a typed index), a wide one (column window), a group (member
 /// summary) and a 1-D one (storage details), and closes the details drawer — soft-asserting each so one gap
 /// does not hide the rest. What each control does to the data is asserted against the view-model in
 /// <see cref="Hdf5ViewModelTests"/>.
@@ -35,6 +36,7 @@ public class Hdf5JourneyTests : UiJourneyTestBase
         CheckPresent("Rows dimension", "Hdf5_SliceRowAxis");
         CheckPresent("Columns dimension", "Hdf5_SliceColAxis");
         CheckExists("Index slider for the held dimension", "Hdf5_SliceIndex0");
+        Check("Index box holds the dimension at the index typed", () => TypeIndex("Hdf5_SliceIndexBox0", "Hdf5_SliceIndex0", 2));
 
         // Wider than the table lays out: the column window appears.
         Check("A wide dataset opens", () => SelectInTree(tree, "measurements", "matrix"));
@@ -46,6 +48,7 @@ public class Hdf5JourneyTests : UiJourneyTestBase
 
         // Details drawer — open to begin with.
         Check("A 1-D dataset opens", () => SelectInTree(tree, "measurements", "temperature"));
+        Check("Typing an index goes to its row, read as it comes into view", () => TypeRowIndex("Hdf5_Table", "480"));
         CheckExists("Object details", "Hdf5_ObjectDetails");
         CheckExists("Storage details", "Hdf5_StorageDetails");
         CheckExists("Attribute list", "Hdf5_Attributes");
@@ -56,6 +59,36 @@ public class Hdf5JourneyTests : UiJourneyTestBase
                   () => WaitForFs(() => Exists("Hdf5_AttributeFilter"), 3));
 
         AssertJourney();
+    }
+
+    /// <summary>
+    /// Types an index into a held dimension's box — a spinner, whose text is the edit inside it — and Enter, then waits for the
+    /// dimension's slider to stand at it.
+    /// </summary>
+    private bool TypeIndex(string boxId, string sliderId, int index)
+    {
+        var box = WaitFor(() => MainWindow.FindFirstDescendant(cf => cf.ByAutomationId(boxId)), 5);
+        if (box?.FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit)) is not { } edit) return false;
+        edit.AsTextBox().Text = index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        edit.Focus();
+        Keyboard.Type(VirtualKeyShort.RETURN);
+        Wait.UntilInputIsProcessed();
+
+        var slider = MainWindow.FindFirstDescendant(cf => cf.ByAutomationId(sliderId));
+        return slider is not null && WaitForFs(() => slider.Patterns.RangeValue.Pattern.Value.Value == index, 3);
+    }
+
+    /// <summary>
+    /// Types a row's index into the table, as the keyboard does, and waits for the row of that index — named by it — to be in the grid:
+    /// past the first window, so the grid found it without a walk and the rows there were read.
+    /// </summary>
+    private bool TypeRowIndex(string gridId, string index)
+    {
+        if (WaitFor(() => MainWindow.FindFirstDescendant(cf => cf.ByAutomationId(gridId)), 5) is not { } grid) return false;
+        grid.Focus();
+        Keyboard.Type(index);
+        Wait.UntilInputIsProcessed();
+        return WaitForFs(() => grid.FindFirstDescendant(cf => cf.ByName(index).And(cf.ByControlType(ControlType.DataItem))) is not null, 5);
     }
 
     /// <summary>Expands each named row down the tree and selects the last, through the rows' own patterns.</summary>

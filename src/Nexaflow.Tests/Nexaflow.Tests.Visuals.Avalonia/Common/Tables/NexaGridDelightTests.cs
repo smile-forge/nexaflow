@@ -31,10 +31,13 @@ public class NexaGridDelightTests
     /// <summary>A list that sorts and filters itself, as a window onto a file does: it says Reset when it has.</summary>
     private sealed class SelfOrdering : ObservableCollection<GridItem>, ISortableRows, IFilterableRows
     {
+        private readonly List<GridItem> _own;
+
         public List<(string Key, bool Ascending)> Sorted { get; } = [];
+        public int Restored { get; private set; }
         public Func<object?, bool>? Filter { get; private set; }
 
-        public SelfOrdering(IEnumerable<GridItem> items) : base(items) { }
+        public SelfOrdering(IEnumerable<GridItem> items) : base(items) => _own = [.. this];
 
         public void SortBy(string key, bool ascending)
         {
@@ -42,8 +45,20 @@ public class NexaGridDelightTests
             var path = new MemberPath(key);
             var ordered = this.OrderBy(i => path.Read(i), Comparer<object?>.Create(MemberPath.CompareValues)).ToList();
             if (!ascending) ordered.Reverse();
+            Refill(ordered);
+        }
+
+        public void RestoreOwnOrder()
+        {
+            Restored++;
+            Refill(_own);
+        }
+
+        private void Refill(IEnumerable<GridItem> rows)
+        {
+            var copy = rows.ToList();
             Items.Clear();
-            foreach (var item in ordered) Items.Add(item);
+            foreach (var item in copy) Items.Add(item);
             OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
         }
 
@@ -66,6 +81,23 @@ public class NexaGridDelightTests
             Assert.AreSame(picked, h.Grid.SelectedItem);
             Assert.AreEqual(ListSortDirection.Descending, h.Grid.Columns[1].SortDirection);
         });
+    }
+
+    [TestMethod]
+    public void AListThatSortsItself_IsAskedForItsOwnOrder_OnTheThirdClick()
+    {
+        var list = new SelfOrdering(new[] { 3, 1, 2 }.Select(size => new GridItem($"row{size}", size)));
+        NexaGridHarness.Run(list, h =>
+        {
+            var picked = list[1];
+            h.Grid.SelectedItem = picked;
+            for (var click = 0; click < 3; click++) h.Grid.Sort(h.Grid.Columns[1]);
+
+            Assert.AreEqual(1, list.Restored);
+            CollectionAssert.AreEqual(new[] { 3, 1, 2 }, list.Select(i => i.Size).ToArray(), "the list's own order");
+            Assert.IsNull(h.Grid.Columns[1].SortDirection);
+            Assert.AreSame(picked, h.Grid.SelectedItem, "the selection stays on its item");
+        }, setUp: grid => grid.CanReturnToOwnOrder = true);
     }
 
     [TestMethod]
@@ -207,30 +239,30 @@ public class NexaGridDelightTests
     // ── Copying ──────────────────────────────────────────────────────────────
 
     [TestMethod]
-    public void TheSelection_CopiesAsTabSeparatedText_ARowALine() => NexaGridHarness.Run(NexaGridHarness.Items(10), h =>
+    public void TheSelection_CopiesAsTabSeparatedText_ARowALine() => NexaGridHarness.RunAsync(NexaGridHarness.Items(10), async h =>
     {
         h.Grid.Selection.Select(new GridCell(2, 0));
         h.Grid.Selection.ExtendTo(new GridCell(3, 0));
-        Assert.AreEqual($"row0002\t2{Environment.NewLine}row0003\t3", h.Grid.SelectionAsText());
+        Assert.AreEqual($"row0002\t2{Environment.NewLine}row0003\t3", await h.Grid.SelectionAsTextAsync());
     });
 
     [TestMethod]
-    public void SelectedCells_CopyTheBlockTheySpan_AnUnpickedCellLeftEmpty() => NexaGridHarness.Run(NexaGridHarness.Items(10), h =>
+    public void SelectedCells_CopyTheBlockTheySpan_AnUnpickedCellLeftEmpty() => NexaGridHarness.RunAsync(NexaGridHarness.Items(10), async h =>
     {
         h.Grid.SelectionUnit = GridSelectionUnit.Cell;
         h.Grid.Selection.Select(new GridCell(1, 0));
         h.Grid.Selection.Toggle(new GridCell(2, 1));
-        Assert.AreEqual($"row0001\t{Environment.NewLine}\t2", h.Grid.SelectionAsText());
+        Assert.AreEqual($"row0001\t{Environment.NewLine}\t2", await h.Grid.SelectionAsTextAsync());
     });
 
     [TestMethod]
     public void AValueWithATabOrALineBreak_StaysOneField()
     {
-        var items = new ObservableCollection<GridItem> { new("two\tparts\nand lines", 1) };
-        NexaGridHarness.Run(items, h =>
+        var items = new ObservableCollection<GridItem> { new("two\tparts\r\nand lines", 1) };
+        NexaGridHarness.RunAsync(items, async h =>
         {
             h.Grid.SelectedIndex = 0;
-            Assert.AreEqual("two parts and lines\t1", h.Grid.SelectionAsText());
+            Assert.AreEqual("two parts and lines\t1", await h.Grid.SelectionAsTextAsync());
         });
     }
 

@@ -1,25 +1,37 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    The HDF5 page: an .h5 file's object tree, a table over any dataset sliced for N-D data, and a drawer of each object's details and
+    attributes; and the file as a folder the explorer browses into (Vfs/). What it holds that no view needs is its model (Models/: the
+    open file and what is asked of it, a slice frozen for a read, the table read a window at a time, and the words the assistant reads);
+    the page's view-model stands over it, drawn by an Avalonia view (Views/, [ViewFor]) with NexaGrid for the table, so the feature
+    ships with the Avalonia shell, which finds it in its catalog.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Tables\Nexaflow.Visuals.Tables.csproj" />
     <!-- The VFS handler contract and VirtualFileSystem, for files inside archives and browsing into an .h5. -->
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Hdf5\Nexaflow.IO.Hdf5.csproj" />
+    <!-- [ViewFor], {loc:Str}, the tree's bringing into view, and NexaGrid for a dataset's table. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
 
 </Project>

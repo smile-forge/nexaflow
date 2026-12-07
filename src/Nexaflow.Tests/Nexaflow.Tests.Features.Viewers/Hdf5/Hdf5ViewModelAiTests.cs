@@ -127,7 +127,7 @@ public sealed class Hdf5ViewModelAiTests
         Assert.AreEqual("/measurements/frames", vm.Current!.Path);
         Assert.AreEqual(4, vm.Table!.FocalRow);
         Assert.AreEqual(2, (int)vm.Table.Slice.FixedIndices.Single().Index);
-        Assert.AreEqual(4, vm.Table.Window[0].AbsoluteIndex);
+        Assert.AreEqual(4, vm.Table.Window[0].Index);
     }
 
     [TestMethod]

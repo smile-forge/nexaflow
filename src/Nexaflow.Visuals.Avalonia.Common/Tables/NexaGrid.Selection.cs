@@ -79,7 +79,35 @@ public partial class NexaGrid
             if (ItemAt(index) is { } item) yield return item;
     }
 
-    private List<object> SelectedItemsSnapshot() => [.. SelectedRowItems()];
+    /// <summary>
+    /// What a reshape keeps of the selection: every row, where every row was selected; else the selected rows' items, where they
+    /// are few enough to name one by one — past that, the keyboard's row's alone, for a selection of a million rows is not carried
+    /// item by item through a sort.
+    /// </summary>
+    private readonly record struct SelectionKept(bool All, IReadOnlyList<object> Items)
+    {
+        public static SelectionKept Nothing { get; } = new(false, []);
+    }
+
+    private SelectionKept SelectionToKeep()
+    {
+        if (_selection.Unit != GridSelectionUnit.Row || _selection.Rows.IsEmpty) return SelectionKept.Nothing;
+        if (_selection.Rows.Count == _rows.Count) return new SelectionKept(true, []);
+        if (_selection.Rows.Count <= ItemisedChangeLimit) return new SelectionKept(false, [.. SelectedRowItems()]);
+        return new SelectionKept(false, ItemAt(_selection.Current.Row) is { } current ? [current] : []);
+    }
+
+    /// <summary>Selects again what <see cref="SelectionToKeep"/> kept, wherever it now stands.</summary>
+    private void KeepSelection(SelectionKept kept)
+    {
+        if (kept.All)
+        {
+            if (_rows.Count > 0) _selection.SelectAll();
+            return;
+        }
+        foreach (var item in kept.Items)
+            if (IndexOf(item) is var index and >= 0) _selection.AddRow(index);
+    }
 
     private void OnSelectionChanged(object? sender, GridSelectionChangedEventArgs e)
     {

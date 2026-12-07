@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
@@ -5,6 +6,7 @@ using Avalonia.Data;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Interaction.Grid;
 using Nexaflow.Tests.Fixtures;
@@ -69,6 +71,27 @@ public class NexaGridTests
     {
         for (var i = 0; i < 200; i++)
             grid.Columns.Add(new NexaGridTextColumn { Header = $"c{i}", Width = new GridLength(100), Text = new Binding(nameof(GridItem.Kind)) });
+    });
+
+    /// <summary>
+    /// A table rebuilt — its rows handed in afresh, then its columns replaced before the grid lays out again, as Tabular does
+    /// after a rename or a merge — shows only the new columns' cells: rows waiting to be used again let go of the old columns'
+    /// cells too, rather than drawing them over the new ones when they come back.
+    /// </summary>
+    [TestMethod]
+    public void ColumnsReplaced_WhileRowsWaitToBeUsedAgain_LeaveNoCellsOfTheOldOnes() => NexaGridHarness.Run(NexaGridHarness.Items(20), h =>
+    {
+        h.Grid.ItemsSource = NexaGridHarness.Items(20);
+        h.Grid.Columns.Clear();
+        h.Grid.Columns.Add(new NexaGridTextColumn { Header = "Kind", Width = new GridLength(120), Text = new Binding(nameof(GridItem.Kind)) });
+        h.Settle();
+
+        foreach (var row in h.Rows)
+        {
+            var drawn = row.GetVisualDescendants().OfType<NexaGridCell>().ToList();
+            Assert.IsTrue(drawn.All(cell => cell.Column.Grid == h.Grid), $"row {row.Index} still draws a cell of a column the grid let go");
+            Assert.AreEqual(1, drawn.Count, $"row {row.Index} draws only the one column");
+        }
     });
 
     // ── Selecting ────────────────────────────────────────────────────────────
@@ -197,6 +220,56 @@ public class NexaGridTests
         Assert.IsNull(h.Grid.Columns[0].SortDirection, "the page shows its own sort");
         Assert.AreEqual("row0000", ((GridItem)h.Grid.ItemAt(0)!).Name);
     });
+
+    /// <summary>
+    /// A header that may return to the list's own order turns the rows up, down, then back as the list has them — the grid's own
+    /// sort let go, the chevron gone, the selection on its item — and up again after that.
+    /// </summary>
+    [TestMethod]
+    public void AHeaderThatReturnsToOwnOrder_GoesUpDownThenBack_KeepingTheSelection()
+    {
+        var items = new ObservableCollection<GridItem>(new[] { "charlie", "alpha", "bravo" }.Select((name, i) => new GridItem(name, i)));
+        NexaGridHarness.Run(items, h =>
+        {
+            var name = h.Grid.Columns[0];
+            h.Grid.SelectedItem = items[2];
+            string Shown() => string.Join(",", Enumerable.Range(0, h.Grid.RowCount).Select(i => ((GridItem)h.Grid.ItemAt(i)!).Name));
+
+            h.Click(Header(h, "Name"));
+            Assert.AreEqual("alpha,bravo,charlie", Shown());
+            h.Click(Header(h, "Name"));
+            Assert.AreEqual("charlie,bravo,alpha", Shown());
+            h.Click(Header(h, "Name"));
+            Assert.AreEqual("charlie,alpha,bravo", Shown(), "the list's own order");
+            Assert.IsNull(name.SortDirection);
+            Assert.IsFalse(Header(h, "Name").Classes.Contains(":sortascending") || Header(h, "Name").Classes.Contains(":sortdescending"), "no chevron");
+            Assert.AreSame(items[2], h.Grid.SelectedItem);
+
+            h.Click(Header(h, "Name"));
+            Assert.AreEqual(ListSortDirection.Ascending, name.SortDirection, "and up again");
+        }, setUp: grid => grid.CanReturnToOwnOrder = true);
+    }
+
+    [TestMethod]
+    public void AHeader_ByDefault_OnlyTurnsTheRowsUpAndDown() => NexaGridHarness.Run(NexaGridHarness.Items(5), h =>
+    {
+        for (var click = 0; click < 3; click++) h.Grid.Sort(h.Grid.Columns[0]);
+        Assert.AreEqual(ListSortDirection.Ascending, h.Grid.Columns[0].SortDirection, "up, down, up");
+    });
+
+    [TestMethod]
+    public void APageThatSorts_IsToldWhenTheRowsGoBackToTheirOwnOrder() => NexaGridHarness.Run(NexaGridHarness.Items(5), h =>
+    {
+        var asked = new List<ListSortDirection?>();
+        h.Grid.SortRequested += (_, e) =>
+        {
+            asked.Add(e.Direction);
+            e.Column.SortDirection = e.Direction;   // the page shows its own sort
+            e.Handled = true;
+        };
+        for (var click = 0; click < 3; click++) h.Grid.Sort(h.Grid.Columns[0]);
+        CollectionAssert.AreEqual(new ListSortDirection?[] { ListSortDirection.Ascending, ListSortDirection.Descending, null }, asked);
+    }, setUp: grid => grid.CanReturnToOwnOrder = true);
 
     [TestMethod]
     public void AFilter_ShowsOnlyWhatItLetsThrough_AndFollowsTheList() => NexaGridHarness.Run(NexaGridHarness.Items(10), h =>

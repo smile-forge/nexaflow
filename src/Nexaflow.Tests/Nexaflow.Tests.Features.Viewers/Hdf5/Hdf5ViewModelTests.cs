@@ -135,8 +135,8 @@ public sealed class Hdf5ViewModelTests
 
         Assert.AreEqual(500, table.TotalRowCount);
         Assert.AreEqual(Hdf5TableViewModel.WindowSize, table.Window.Count);
-        Assert.AreEqual("temperature", table.Columns.Single().Header);
-        Assert.AreEqual(0, table.Window[0].AbsoluteIndex);
+        Assert.AreEqual("temperature", table.Columns.Single());
+        Assert.AreEqual(0, table.Window[0].Index);
         Assert.AreEqual(293.15, double.Parse(table.Window[0].Cells[0], CultureInfo.InvariantCulture), 1e-9);
     }
 
@@ -151,7 +151,7 @@ public sealed class Hdf5ViewModelTests
         await table.RefreshWindowAsync();
 
         Assert.AreEqual(100, table.Window.Count, "the window stops at the last row");
-        Assert.AreEqual(1900, table.Window[0].AbsoluteIndex);
+        Assert.AreEqual(1900, table.Window[0].Index);
         Assert.AreEqual("1999", table.Window[^1].Cells[0]);
     }
 
@@ -162,7 +162,7 @@ public sealed class Hdf5ViewModelTests
         using var vm = await OpenAsync(node: "/measurements/events");
         var table = vm.Table!;
 
-        CollectionAssert.AreEqual(new[] { "t", "ch", "energy" }, table.Columns.Select(c => c.Header).ToArray());
+        CollectionAssert.AreEqual(new[] { "t", "ch", "energy" }, table.Columns.ToArray());
         CollectionAssert.AreEqual(new[] { "0.002", "2", "513" }, table.Window[2].Cells.ToArray());
         Assert.IsFalse(table.Slice.HasSlice, "one dimension of records has nothing to slice");
     }
@@ -215,7 +215,7 @@ public sealed class Hdf5ViewModelTests
 
         slice.ColumnOffset = 44;
         await table.RefreshWindowAsync();
-        Assert.AreEqual("44", table.Columns[0].Header);
+        Assert.AreEqual("44", table.Columns[0]);
         Assert.AreEqual((int)Hdf5SliceViewModel.ColumnWindow, table.Columns.Count);
         Assert.AreEqual((1 * 300 + 44).ToString(CultureInfo.InvariantCulture), table.Window[1].Cells[0]);
     }

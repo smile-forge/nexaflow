@@ -39,7 +39,7 @@ internal sealed class JsonTable
         if (columns.Count == 0) return null;
         return new JsonTable(columns, array.Children
             .Where(c => c is not VirtualJsonNodeModel)
-            .Select(c => new JsonTableRow(c, CellsOf(c, columns))));
+            .Select((c, place) => new JsonTableRow(c, CellsOf(c, columns), place)));
     }
 
     /// <summary>Every key the objects among <paramref name="items"/> hold, each once, in the order it first appears.</summary>
@@ -85,8 +85,11 @@ internal sealed class JsonTable
     };
 }
 
-/// <summary>One item of a <see cref="JsonTable"/>: the node it is, and its cells, column by column.</summary>
-public sealed record JsonTableRow(JsonNodeModel Node, IReadOnlyList<string> Cells);
+/// <summary>
+/// One item of a <see cref="JsonTable"/>: the node it is, its cells, column by column, and its place among the array's tabled
+/// items — the order the table returns to when no column orders it.
+/// </summary>
+public sealed record JsonTableRow(JsonNodeModel Node, IReadOnlyList<string> Cells, int Place);
 
 /// <summary>
 /// A table's rows, which a grid hands its sorting to: by a column's key, numbers by value — <c>9</c> before <c>10</c> — and anything
@@ -106,6 +109,9 @@ internal sealed class JsonTableRows(IReadOnlyList<string> columns) : RangeObserv
                           .ToList();
         ReplaceAll(ordered);
     }
+
+    /// <summary>The rows in the array's order again.</summary>
+    public void RestoreOwnOrder() => ReplaceAll([.. this.OrderBy(row => row.Place)]);
 
     private int IndexOfColumn(string key)
     {

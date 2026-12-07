@@ -56,6 +56,9 @@ public partial class NexaGrid : TemplatedControl
     public static readonly StyledProperty<NexaGridHeaderClick> HeaderClickProperty =
         AvaloniaProperty.Register<NexaGrid, NexaGridHeaderClick>(nameof(HeaderClick));
 
+    public static readonly StyledProperty<bool> CanReturnToOwnOrderProperty =
+        AvaloniaProperty.Register<NexaGrid, bool>(nameof(CanReturnToOwnOrder));
+
     public static readonly StyledProperty<bool> ShowsRowLinesProperty =
         AvaloniaProperty.Register<NexaGrid, bool>(nameof(ShowsRowLines), true);
 
@@ -154,6 +157,16 @@ public partial class NexaGrid : TemplatedControl
         set => SetValue(HeaderClickProperty, value);
     }
 
+    /// <summary>
+    /// Whether a header clicked a third time puts the rows back in the list's own order: up, down, then as the list has them —
+    /// a table whose order means something, as a spreadsheet's does. Off, the default, a header turns the rows only up and down.
+    /// </summary>
+    public bool CanReturnToOwnOrder
+    {
+        get => GetValue(CanReturnToOwnOrderProperty);
+        set => SetValue(CanReturnToOwnOrderProperty, value);
+    }
+
     /// <summary>Whether a rule is drawn under each row.</summary>
     public bool ShowsRowLines
     {
@@ -193,7 +206,22 @@ public partial class NexaGrid : TemplatedControl
     public GridSelection Selection => _selection;
 
     /// <summary>The rows as shown — filtered and sorted, where the grid filters or sorts them.</summary>
-    public IReadOnlyList<object?> Rows => _rows as IReadOnlyList<object?> ?? _rows.Cast<object?>().ToList();
+    public IReadOnlyList<object?> Rows => _rows as IReadOnlyList<object?> ?? new ShownRows(_rows);
+
+    /// <summary>A list that is not a read-only list of its own, read through as one — never copied, as it may be any length.</summary>
+    private sealed class ShownRows(IList rows) : IReadOnlyList<object?>
+    {
+        public int Count => rows.Count;
+
+        public object? this[int index] => rows[index];
+
+        public IEnumerator<object?> GetEnumerator()
+        {
+            for (var i = 0; i < rows.Count; i++) yield return rows[i];
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
 
     public int RowCount => _rows.Count;
 
@@ -216,6 +244,8 @@ public partial class NexaGrid : TemplatedControl
     public int IndexOf(object? item)
     {
         if (item is null) return -1;
+        // A list holding only a window of its rows says where an item is itself: the grid's own look-up would read it all.
+        if (_rows is IWindowedRows) return _rows.IndexOf(item);
         if (_itemIndex is null)
         {
             _itemIndex = new Dictionary<object, int>(_rows.Count, ReferenceEqualityComparer.Instance);
@@ -273,6 +303,7 @@ public partial class NexaGrid : TemplatedControl
         _headers = e.NameScope.Find<NexaGridHeadersPresenter>("PART_Headers");
         _scroller = e.NameScope.Find<ScrollViewer>("PART_Scroller");
         _rowsPresenter = e.NameScope.Find<NexaGridRowsPresenter>("PART_Rows");
+        TakeCopyStrip(e.NameScope);
 
         _headers?.Attach(this);
         _rowsPresenter?.Attach(this);
@@ -377,13 +408,13 @@ public partial class NexaGrid : TemplatedControl
     private void Reshape(bool keepSelection = true)
     {
         CommitEdit();
-        var kept = keepSelection ? SelectedItemsSnapshot() : [];
+        var kept = keepSelection ? SelectionToKeep() : SelectionKept.Nothing;
         // A list that sorts or filters itself is handed those (Sort, and RowFilter's change); the grid orders and hides only
-        // what it holds all of.
-        var order = _sortedBy is { SortKey: { } key, SortDirection: { } direction } && _source is not ISortableRows
+        // what it holds all of — never a list holding a window of its rows, which only the list can see whole.
+        var order = _sortedBy is { SortKey: { } key, SortDirection: { } direction } && _source is not (ISortableRows or IWindowedRows)
             ? new MemberPath(key).Comparer(direction == ListSortDirection.Ascending)
             : null;
-        var filter = _source is IFilterableRows ? null : RowFilter;
+        var filter = _source is IFilterableRows or IWindowedRows ? null : RowFilter;
 
         if (_rowsChanging is not null) _rowsChanging.CollectionChanged -= OnRowsChangedHandler;
         _rowsChanging = null;
@@ -418,8 +449,7 @@ public partial class NexaGrid : TemplatedControl
         using (_selection.Defer())
         {
             ResetRows();
-            foreach (var item in kept)
-                if (IndexOf(item) is var index and >= 0) _selection.AddRow(index);
+            KeepSelection(kept);
         }
     }
 
@@ -428,6 +458,7 @@ public partial class NexaGrid : TemplatedControl
     private void ResetRows()
     {
         _itemIndex = null;
+        StopRowWork();
         _extents.Reset(_rows.Count);
         _selection.RowsReset(_rows.Count);
         _rowsPresenter?.Reset();
@@ -437,6 +468,8 @@ public partial class NexaGrid : TemplatedControl
     private void OnRowsChanged(NotifyCollectionChangedEventArgs e)
     {
         _itemIndex = null;
+        // A search or a copy goes by index: rows that moved under it would have it read the wrong ones. Rows read in place do not.
+        if (e.Action != NotifyCollectionChangedAction.Replace) StopRowWork();
         using (_selection.Defer())
         {
             switch (e.Action)
@@ -518,6 +551,7 @@ public partial class NexaGrid : TemplatedControl
         MotionPolicy.Changed -= OnMotionChanged;
         EndColumnDrag(commit: false);
         EndRowDrag(commit: false, null);
+        StopRowWork();
     }
 
     private void OnMotionChanged(object? sender, EventArgs e)
@@ -571,7 +605,7 @@ public partial class NexaGrid : TemplatedControl
 
         _selection.ColumnsReset(_columns.Count);
         _headers?.OnColumnsChanged();
-        foreach (var row in RealizedRows) row.OnColumnsChanged();
+        _rowsPresenter?.OnColumnsChanged();
         LayOutColumns();
         _peer?.OnRowsChanged();
     }
@@ -645,31 +679,39 @@ public partial class NexaGrid : TemplatedControl
     }
 
     /// <summary>
-    /// Orders the rows by <paramref name="column"/>, the other way from now: the page's sort where it takes
+    /// Orders the rows by <paramref name="column"/>, the other way from now — or, after down where the grid lets a header return
+    /// there (<see cref="CanReturnToOwnOrder"/>), back in the list's own order: the page's sort where it takes
     /// <see cref="SortRequested"/>; else the list's own, where it sorts itself (<see cref="ISortableRows"/>) — a window onto a
-    /// file, a model's tree; else the grid's, by the column's <see cref="NexaGridColumn.SortKey"/>, over the list it holds.
-    /// Whatever was selected stays selected where it now stands.
+    /// file, a model's tree; else the grid's, by the column's <see cref="NexaGridColumn.SortKey"/>, over the list it holds — never
+    /// over a list holding a window of its rows (<see cref="IWindowedRows"/>), which stays as it is. Whatever was selected stays
+    /// selected where it now stands.
     /// </summary>
     public void Sort(NexaGridColumn column)
     {
         if (!column.IsSortable || column.SortKey is not { } key) return;
-        var direction = column.SortDirection == ListSortDirection.Ascending ? ListSortDirection.Descending : ListSortDirection.Ascending;
+        ListSortDirection? direction = column.SortDirection switch
+        {
+            ListSortDirection.Ascending => ListSortDirection.Descending,
+            ListSortDirection.Descending when CanReturnToOwnOrder => null,
+            _ => ListSortDirection.Ascending,
+        };
         var asked = new NexaGridSortEventArgs(SortRequestedEvent, column, direction);
         RaiseEvent(asked);
         if (asked.Handled) return;
+        // Rows the grid does not hold all of are ordered only by the list that does.
+        if (_source is IWindowedRows and not ISortableRows) return;
 
         foreach (var other in _columns)
             if (other != column) other.SortDirection = null;
         column.SortDirection = direction;
-        _sortedBy = column;
+        _sortedBy = direction is null ? null : column;
 
         if (_source is ISortableRows sortable)
         {
-            var kept = SelectedItemsSnapshot();
-            sortable.SortBy(key, direction == ListSortDirection.Ascending);
-            using (_selection.Defer())
-                foreach (var item in kept)
-                    if (IndexOf(item) is var index and >= 0) _selection.AddRow(index);
+            var kept = SelectionToKeep();
+            if (direction is { } way) sortable.SortBy(key, way == ListSortDirection.Ascending);
+            else sortable.RestoreOwnOrder();
+            using (_selection.Defer()) KeepSelection(kept);
             return;
         }
         Reshape();

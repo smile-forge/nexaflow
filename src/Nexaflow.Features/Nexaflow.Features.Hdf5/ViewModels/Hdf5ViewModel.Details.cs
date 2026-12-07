@@ -1,12 +1,14 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Nexaflow.Interaction;
 using Nexaflow.IO.Hdf5;
 using Nexaflow.Localization;
 
 namespace Nexaflow.Features.Hdf5.ViewModels;
 
-/// <summary>The details drawer: what the selected object is, how it is stored, and its attributes.</summary>
+/// <summary>The details drawer: what the selected object is, how it is stored, and its attributes, each of which copies.</summary>
 public sealed partial class Hdf5ViewModel
 {
     private IReadOnlyList<Hdf5AttributeRow> _allAttributes = [];
@@ -61,11 +63,11 @@ public sealed partial class Hdf5ViewModel
         AttributesProblem   = null;
         IsLoadingAttributes = true;
         ApplyAttributeFilter();
-        if (Source is not { } src) return;
+        if (_file is not { } file) return;
 
         try
         {
-            var attributes = await Task.Run(() => src.Attributes(o.Path, ct), ct);
+            var attributes = await file.AttributesAsync(o.Path, ct);
             if (ct.IsCancellationRequested) return;
             _allAttributes = [.. attributes.Select(RowOf)];
         }
@@ -82,9 +84,9 @@ public sealed partial class Hdf5ViewModel
     {
         var type = a switch
         {
-            { Type: null }                                    => string.Empty,
+            { Type: null }                                           => string.Empty,
             { Space: { Kind: Hdf5SpaceKind.Simple } s, Type: { } t } => $"{t.DisplayName} [{Hdf5Dataspace.FormatDims(s.Shape.Select(d => (ulong?)d))}]",
-            { Type: { } t }                                   => t.DisplayName,
+            { Type: { } t }                                          => t.DisplayName,
         };
         var note = a.Problem is { } problem
             ? Str.Format("Hdf5.Details.AttributeProblemFormat", problem)
@@ -105,5 +107,22 @@ public sealed partial class Hdf5ViewModel
         foreach (var row in _allAttributes.Where(r => r.Matches(filter))) Attributes.Add(row);
         OnPropertyChanged(nameof(AttributesHeader));
         OnPropertyChanged(nameof(HasNoAttributes));
+    }
+
+    // ── Copying an attribute ──────────────────────────────────────────────
+
+    [RelayCommand]
+    private Task CopyAttributeValueAsync(Hdf5AttributeRow? row) => CopyAsync(row?.Value);
+
+    [RelayCommand]
+    private Task CopyAttributeNameAsync(Hdf5AttributeRow? row) => CopyAsync(row?.Name);
+
+    /// <summary>Name, type and value, tab-separated, so a spreadsheet pastes the row into three cells.</summary>
+    [RelayCommand]
+    private Task CopyAttributeRowAsync(Hdf5AttributeRow? row) => CopyAsync(row is null ? null : $"{row.Name}\t{row.TypeText}\t{row.Value}");
+
+    private async Task CopyAsync(string? text)
+    {
+        if (text is not null) await _shell.Clipboard.WriteAsync(ComposedPayload.OfText(text));
     }
 }
