@@ -15,6 +15,8 @@
   "Logs.Toolbar.FollowTip": "Faire défiler automatiquement jusqu'en bas à l'arrivée de nouveau contenu",
   "Logs.Toolbar.CopyLinesFormat": "📋 Copier {0} ligne(s)",
   "Logs.Toolbar.CopyLinesTip": "Copier les lignes sélectionnées dans le Presse-papiers",
+  "Logs.Toolbar.LineNumbersTip": "Afficher les numéros de ligne",
+  "Logs.Toolbar.EncodingTip": "Relire le journal dans un autre encodage",
   "Logs.Encoding.SystemDefault": "Défaut du système",
   "Logs.Margin.SelectLineTip": "Cliquer pour sélectionner/désélectionner la ligne",
   "Logs.Filter.Title": "Filtre",
