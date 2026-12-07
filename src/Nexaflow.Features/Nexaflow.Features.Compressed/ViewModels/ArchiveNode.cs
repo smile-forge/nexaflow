@@ -1,62 +1,68 @@
-using Nexaflow.Localization.Formatting;
-using System.Collections.Generic;
-using System.Windows;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Nexaflow.Features.Compressed.Model;
 
 namespace Nexaflow.Features.Compressed.ViewModels;
 
 /// <summary>
-/// One node in the archive's directory tree, doubling as a flattened-list row. The view binds a single
-/// <see cref="Indent"/> margin on the name cell so columns stay aligned while the hierarchy indents.
+/// One row of the archive's tree as the page shows it: an entry (<see cref="Entry"/>), whether its folder is open, and whether a
+/// "?" search matched it. The page lists the rows open folders reveal as one flat list, each indented by its <see cref="Depth"/>,
+/// so the columns stay aligned while the hierarchy indents.
 /// </summary>
 public sealed partial class ArchiveNode : ObservableObject
 {
-    /// <summary>Display name (the last path segment).</summary>
-    public required string Name { get; init; }
-
-    /// <summary>Full forward-slash path inside the archive.</summary>
-    public required string ArchivePath { get; init; }
-
-    public required bool IsFolder { get; init; }
-    public int Depth { get; init; }
-
-    public long Size { get; set; }
-    public long CompressedSize { get; set; }
-    public System.DateTime Modified { get; set; }
-
-    public List<ArchiveNode> Children { get; } = [];
-
-    [ObservableProperty] private bool _isExpanded;
-
-    /// <summary>True when a "?" page search matched this entry. Distinguishes a hit from a folder that is
-    /// only on screen because it is on the way to one, so the wash marks what was asked for.</summary>
-    [ObservableProperty] private bool _isSearchHit;
-
-    public bool HasChildren => Children.Count > 0;
-    public Thickness Indent => new(Depth * 14, 0, 0, 0);
-
-    /// <summary>Expander triangle for folders (empty for files / childless folders).</summary>
-    public string Chevron => IsFolder && HasChildren ? (IsExpanded ? "▾" : "▸") : string.Empty;
-
-    // Folders show their rolled-up totals (summed from descendants), same columns as files.
-    public string SizeText => FormatBytes(Size);
-    public string CompressedText => FormatBytes(CompressedSize);
-
-    public string RatioText
+    public ArchiveNode(ArchiveEntryNode entry, IReadOnlyList<ArchiveNode> children)
     {
-        get
-        {
-            if (Size <= 0 || CompressedSize < 0) return string.Empty;
-            var pct = 100.0 * (1.0 - (double)CompressedSize / Size);
-            return pct <= 0 ? "—" : $"{pct:0}%";
-        }
+        Entry = entry;
+        Children = children;
     }
 
-    public string ModifiedText => Modified == default ? string.Empty : Modified.ToString("yyyy-MM-dd HH:mm");
+    /// <summary>The entry this row shows.</summary>
+    public ArchiveEntryNode Entry { get; }
 
-    partial void OnIsExpandedChanged(bool value) => OnPropertyChanged(nameof(Chevron));
+    /// <summary>The rows of what it holds, in the order the tree draws them.</summary>
+    public IReadOnlyList<ArchiveNode> Children { get; }
 
-    // Negative = "no size known" for archive entries → empty, not "0 B"; the scaling is the shared formatter's.
-    internal static string FormatBytes(long bytes)
-        => bytes < 0 ? string.Empty : SizeFormatter.FormatBytes(bytes);
+    /// <summary>Open: its children are listed beneath it.</summary>
+    [ObservableProperty] private bool _isExpanded;
+
+    /// <summary>True when a "?" search matched this entry. Distinguishes a hit from a folder that is only on screen because it is on
+    /// the way to one, so the wash marks what was asked for.</summary>
+    [ObservableProperty] private bool _isSearchHit;
+
+    public string Name => Entry.Name;
+
+    public string ArchivePath => Entry.ArchivePath;
+
+    public bool IsFolder => Entry.IsFolder;
+
+    public int Depth => Entry.Depth;
+
+    /// <summary>A folder with something in it, which is what can be opened.</summary>
+    public bool HasChildren => Children.Count > 0;
+
+    // A folder shows the totals of what it holds, in the same columns as a file.
+    public string SizeText => ArchiveEntryNode.SizeText(Entry.Size);
+
+    public string CompressedText => ArchiveEntryNode.SizeText(Entry.CompressedSize);
+
+    public string RatioText => Entry.SavedPercent switch
+    {
+        null => string.Empty,
+        <= 0 => "—",
+        { } saved => saved.ToString("0", CultureInfo.CurrentCulture) + "%",
+    };
+
+    public string ModifiedText =>
+        Entry.Modified == default ? string.Empty : Entry.Modified.ToString("yyyy-MM-dd HH:mm", CultureInfo.CurrentCulture);
+
+    /// <summary>The row of <paramref name="entry"/> and of everything beneath it, each also entered in <paramref name="rows"/> by its
+    /// entry, so a search's entries find their rows.</summary>
+    internal static ArchiveNode Mirror(ArchiveEntryNode entry, Dictionary<ArchiveEntryNode, ArchiveNode> rows)
+    {
+        var children = entry.Children.Count == 0 ? [] : entry.Children.Select(child => Mirror(child, rows)).ToArray();
+        var row = new ArchiveNode(entry, children);
+        rows[entry] = row;
+        return row;
+    }
 }

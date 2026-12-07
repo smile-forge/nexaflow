@@ -1,0 +1,74 @@
+{
+  "branch": "claude/compressed-avalonia-conversion-61784b",
+  "nodes": {
+    "compressed-ui": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Compressed/Views/CompressedView.axaml",
+          "class": "CompressedView"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Compressed/ViewModels/CompressedViewModel.cs",
+          "class": "CompressedViewModel"
+        }
+      ]
+    },
+    "compressed-actionbar": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Compressed/Views/CompressedView.axaml",
+          "class": "CompressedView"
+        }
+      ]
+    },
+    "compressed-entry-tree": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Compressed/Model/ArchiveContents.cs",
+          "class": "ArchiveContents",
+          "method": "BuildTree"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Compressed/ViewModels/ArchiveNode.cs",
+          "class": "ArchiveNode"
+        }
+      ]
+    },
+    "compressed-overlays": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Compressed/ViewModels/CompressedViewModel.cs",
+          "class": "CompressedViewModel",
+          "method": "ShowChoice"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Compressed/ViewModels/CompressedViewModel.cs",
+          "class": "CompressedViewModel",
+          "method": "SubmitPassword"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 4,
+  "touched_nodes": [
+    "compressed-actionbar",
+    "compressed-entry-tree",
+    "compressed-overlays",
+    "compressed-ui"
+  ]
+}

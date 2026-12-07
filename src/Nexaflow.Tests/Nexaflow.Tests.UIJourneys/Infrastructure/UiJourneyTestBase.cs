@@ -66,7 +66,7 @@ public abstract partial class UiJourneyTestBase : FileSystemUiTestBase
     {
         NavigateFileBrowserTo(folder);
 
-        var row = WaitForName(fileName, 8);
+        var row = WaitForName(fileName, 8) ?? FileRowInView(fileName);
         Assert.IsNotNull(row, $"File '{fileName}' not found in the file list.");
         row!.Click();                       // select → ActionStrip lists this file's actions
         Wait.UntilInputIsProcessed();
@@ -78,6 +78,30 @@ public abstract partial class UiJourneyTestBase : FileSystemUiTestBase
         Wait.UntilInputIsProcessed();
 
         return WaitForId(viewerAutomationId, seconds);
+    }
+
+    /// <summary>
+    /// The file list's row for <paramref name="fileName"/>, scrolled to a page at a time. A list that makes only the rows on screen
+    /// (the Avalonia file browser's grid) has no element for a file below the fold, so a fixture folder longer than the window has
+    /// to be paged through before the file can be found by its name.
+    /// </summary>
+    private AutomationElement? FileRowInView(string fileName)
+    {
+        var list = WaitForId("FileListView", 2);
+        var scroll = list?.Patterns.Scroll.PatternOrDefault;
+        if (list is null || scroll is null || !scroll.VerticallyScrollable.Value) return null;
+
+        AutomationElement? Row() => list.FindFirstDescendant(cf => cf.ByName(fileName).And(cf.ByControlType(ControlType.DataItem)));
+
+        for (var page = 0; page < 40; page++)
+        {
+            if (Row() is { } row) return row;
+            if (scroll.VerticalScrollPercent.Value >= 99.0) break;
+            scroll.Scroll(FlaUI.Core.Definitions.ScrollAmount.NoAmount, FlaUI.Core.Definitions.ScrollAmount.LargeIncrement);
+            Wait.UntilInputIsProcessed();
+            System.Threading.Thread.Sleep(120);
+        }
+        return Row();
     }
 
     // ── Soft checks ──────────────────────────────────────────────────────────

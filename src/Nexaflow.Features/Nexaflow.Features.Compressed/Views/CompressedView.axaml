@@ -1,0 +1,392 @@
+<!--
+    The archive inspector: the archive's facts down the left, its entries as an indented tree in the middle — a double-click or
+    Enter opens a folder or a file, the chevron opens a folder — the status line and the "?" search chip under them, and the actions
+    down the right. Recompress and Convert ask which level or format in the choice card; Encrypt and Decrypt ask for the password in
+    the password card. Files dropped on the page are added to the archive.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Compressed.ViewModels"
+             xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:conv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
+             x:Class="Nexaflow.Features.Compressed.Views.CompressedView"
+             x:DataType="vm:CompressedViewModel"
+             AutomationProperties.AutomationId="CompressedView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <!-- A fact in the left pane: a muted caption over its value. -->
+        <Style Selector="TextBlock.caption">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="0,8,0,1"/>
+        </Style>
+        <Style Selector="TextBlock.fact">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+
+        <!-- An action down the right: its icon over a small label, as the file browser's strip draws them. -->
+        <Style Selector="Button.action">
+            <Setter Property="Width" Value="54"/>
+            <Setter Property="Height" Value="58"/>
+            <Setter Property="Margin" Value="1"/>
+            <Setter Property="Padding" Value="2"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="ToolTip.ShowOnDisabled" Value="True"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                <Setter Property="Opacity" Value="0.75"/>
+            </Style>
+            <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                <Setter Property="Opacity" Value="0.4"/>
+            </Style>
+        </Style>
+        <Style Selector="Button.action icons|IconGlyph">
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.action TextBlock">
+            <Setter Property="FontSize" Value="9"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="MaxWidth" Value="48"/>
+            <Setter Property="Margin" Value="0,3,0,0"/>
+        </Style>
+
+        <!-- A cell of an entry's row: the row a "?" search matched is washed, so a hit reads apart from a folder that is only on
+             screen because it is on the way to one. -->
+        <Style Selector="Panel.cell">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Panel.cell.hit">
+            <Setter Property="Background" Value="{DynamicResource Search.RowWash}"/>
+        </Style>
+        <Style Selector="TextBlock.measure">
+            <Setter Property="Margin" Value="8,0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+
+        <!-- An entry's name; a folder's in a heavier weight, so the tree's shape reads at a glance. -->
+        <Style Selector="TextBlock.name">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.name.folder">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <!-- A folder's chevron: pointing right while shut, down while open. -->
+        <Style Selector="Button.chevron Path">
+            <Setter Property="Data" Value="M 6 4 L 10 8 L 6 12"/>
+            <Setter Property="Stroke" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="Button.chevron.open Path">
+            <Setter Property="Data" Value="M 4 6 L 8 10 L 12 6"/>
+            <Setter Property="Stroke" Value="{DynamicResource TextBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid>
+        <Grid ColumnDefinitions="270,*,Auto">
+
+            <!-- ── The archive's facts ── -->
+            <Border Grid.Column="0" Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="16,14">
+                    <StackPanel>
+                        <SelectableTextBlock Text="{Binding FileName}" Foreground="{DynamicResource TextBrush}"
+                                             FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Format}" Foreground="{DynamicResource AccentBrush}" FontSize="12" Margin="0,2,0,14"/>
+
+                        <TextBlock Classes="caption" Text="{loc:Str Compressed.Meta.Entries}"/>
+                        <TextBlock Classes="fact" Text="{Binding EntryCountText}" AutomationProperties.AutomationId="Compressed_EntryCount"/>
+
+                        <TextBlock Classes="caption" Text="{loc:Str Compressed.Meta.Uncompressed}"/>
+                        <TextBlock Classes="fact" Text="{Binding TotalSizeText}"/>
+
+                        <TextBlock Classes="caption" Text="{loc:Str Compressed.Meta.Compressed}"/>
+                        <TextBlock Classes="fact" Text="{Binding CompressedSizeText}"/>
+
+                        <TextBlock Classes="caption" Text="{loc:Str Compressed.Meta.Saved}"/>
+                        <TextBlock Classes="fact" Text="{Binding RatioText}"/>
+
+                        <TextBlock Classes="caption" Text="{loc:Str Compressed.Meta.Encryption}"/>
+                        <TextBlock Classes="fact" Text="{Binding EncryptionText}"/>
+
+                        <TextBlock Classes="caption" Text="{loc:Str Compressed.Meta.Signature}"/>
+                        <SelectableTextBlock Text="{Binding SignatureText}" Foreground="{DynamicResource TextBrush}"
+                                             FontSize="13" TextWrapping="Wrap"
+                                             AutomationProperties.AutomationId="Compressed_SignatureText"/>
+
+                        <StackPanel IsVisible="{Binding HasComment}">
+                            <TextBlock Classes="caption" Text="{loc:Str Compressed.Meta.Comment}"/>
+                            <SelectableTextBlock Text="{Binding Comment}" Foreground="{DynamicResource TextBrush}" FontSize="12"
+                                                 TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
+            <!-- ── The entries, and under them the status line with the search chip at its end ── -->
+            <Grid Grid.Column="1" RowDefinitions="*,Auto">
+                <tables:NexaGrid x:Name="EntryList" ItemsSource="{Binding VisibleRows}" RowHeight="26" FontSize="13"
+                                 Background="{DynamicResource BgBrush}" BorderThickness="0" IsReadOnly="True" CanCopyRows="True"
+                                 RowActivatedCommand="{Binding ActivateRowCommand}"
+                                 AutomationProperties.AutomationId="Compressed_EntryList">
+                    <tables:NexaGridTemplateColumn x:DataType="vm:ArchiveNode" Header="{loc:Str Compressed.Column.Name}" Width="*"
+                                                   MinWidth="160" CanSort="False" NamesRow="True" Text="{Binding Name}">
+                        <DataTemplate x:DataType="vm:ArchiveNode">
+                            <Panel Classes="cell" Classes.hit="{Binding IsSearchHit}">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                            Margin="{Binding Depth, Converter={x:Static conv:DepthToMarginConverter.Instance}, ConverterParameter=14}">
+                                    <!-- A folder's chevron opens it with one click, as the file browser's tree does; a file keeps the
+                                         chevron's width, so names line up under their folder's. -->
+                                    <Panel Width="16" Height="16" Margin="4,0,0,0">
+                                        <Button Classes="bare chevron" Classes.open="{Binding IsExpanded}" Focusable="False"
+                                                IsVisible="{Binding HasChildren}"
+                                                Command="{Binding $parent[tables:NexaGrid].((vm:CompressedViewModel)DataContext).ActivateRowCommand}"
+                                                CommandParameter="{Binding}"
+                                                AutomationProperties.Name="{Binding Name}"
+                                                AutomationProperties.AutomationId="Compressed_RowExpand">
+                                            <Path Width="16" Height="16" StrokeThickness="1.5" StrokeJoin="Round"/>
+                                        </Button>
+                                    </Panel>
+                                    <!-- Inside the archive, so drawn by its kind from the name alone. -->
+                                    <icons:FileIcon Path="{Binding Name}" IsFolder="{Binding IsFolder}" NameOnly="True"
+                                                    VerticalAlignment="Center" Margin="2,0,5,0"/>
+                                    <TextBlock Classes="name" Classes.folder="{Binding IsFolder}" Text="{Binding Name}"/>
+                                </StackPanel>
+                            </Panel>
+                        </DataTemplate>
+                    </tables:NexaGridTemplateColumn>
+                    <tables:NexaGridTemplateColumn x:DataType="vm:ArchiveNode" Header="{loc:Str Compressed.Column.Size}" Width="90"
+                                                   CanSort="False" Text="{Binding SizeText}">
+                        <DataTemplate x:DataType="vm:ArchiveNode">
+                            <Panel Classes="cell" Classes.hit="{Binding IsSearchHit}">
+                                <TextBlock Classes="measure" Text="{Binding SizeText}"/>
+                            </Panel>
+                        </DataTemplate>
+                    </tables:NexaGridTemplateColumn>
+                    <tables:NexaGridTemplateColumn x:DataType="vm:ArchiveNode" Header="{loc:Str Compressed.Column.Packed}" Width="90"
+                                                   CanSort="False" Text="{Binding CompressedText}">
+                        <DataTemplate x:DataType="vm:ArchiveNode">
+                            <Panel Classes="cell" Classes.hit="{Binding IsSearchHit}">
+                                <TextBlock Classes="measure" Text="{Binding CompressedText}"/>
+                            </Panel>
+                        </DataTemplate>
+                    </tables:NexaGridTemplateColumn>
+                    <tables:NexaGridTemplateColumn x:DataType="vm:ArchiveNode" Header="{loc:Str Compressed.Column.Ratio}" Width="58"
+                                                   CanSort="False" Text="{Binding RatioText}">
+                        <DataTemplate x:DataType="vm:ArchiveNode">
+                            <Panel Classes="cell" Classes.hit="{Binding IsSearchHit}">
+                                <TextBlock Classes="measure" Text="{Binding RatioText}"/>
+                            </Panel>
+                        </DataTemplate>
+                    </tables:NexaGridTemplateColumn>
+                    <tables:NexaGridTemplateColumn x:DataType="vm:ArchiveNode" Header="{loc:Str Compressed.Column.Modified}" Width="140"
+                                                   CanSort="False" Text="{Binding ModifiedText}">
+                        <DataTemplate x:DataType="vm:ArchiveNode">
+                            <Panel Classes="cell" Classes.hit="{Binding IsSearchHit}">
+                                <TextBlock Classes="measure" Text="{Binding ModifiedText}"/>
+                            </Panel>
+                        </DataTemplate>
+                    </tables:NexaGridTemplateColumn>
+                </tables:NexaGrid>
+
+                <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}"
+                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="10,5">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource TextMutedBrush}" FontSize="12"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                   AutomationProperties.AutomationId="Compressed_Status"/>
+                        <vcc:SearchStatusChip Grid.Column="1" PagePrefix="Compressed" Margin="8,0,0,0"/>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- ── The actions, two to a row ── -->
+            <Border Grid.Column="2" Width="120" Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <UniformGrid Columns="2" Margin="4,6" VerticalAlignment="Top">
+                        <Button Classes="action" Command="{Binding ExtractCommand}"
+                                ToolTip.Tip="{loc:Str Compressed.Toolbar.Extract}"
+                                AutomationProperties.Name="{loc:Str Compressed.Toolbar.Extract}"
+                                AutomationProperties.AutomationId="Compressed_Extract">
+                            <StackPanel>
+                                <icons:IconGlyph Icon="fluent:arrow_download"/>
+                                <TextBlock Text="{loc:Str Compressed.Toolbar.Extract}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="action" Command="{Binding AddFileCommand}"
+                                ToolTip.Tip="{loc:Str Compressed.Toolbar.AddFile}"
+                                AutomationProperties.Name="{loc:Str Compressed.Toolbar.AddFile}"
+                                AutomationProperties.AutomationId="Compressed_AddFile">
+                            <StackPanel>
+                                <icons:IconGlyph Icon="fluent:add"/>
+                                <TextBlock Text="{loc:Str Compressed.Toolbar.AddFile}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="action" Command="{Binding TestCommand}"
+                                ToolTip.Tip="{loc:Str Compressed.Toolbar.Test}"
+                                AutomationProperties.Name="{loc:Str Compressed.Toolbar.Test}"
+                                AutomationProperties.AutomationId="Compressed_Test">
+                            <StackPanel>
+                                <icons:IconGlyph Icon="fluent:shield_checkmark"/>
+                                <TextBlock Text="{loc:Str Compressed.Toolbar.Test}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="action" Command="{Binding EncryptCommand}"
+                                ToolTip.Tip="{loc:Str Compressed.Toolbar.Encrypt}"
+                                AutomationProperties.Name="{loc:Str Compressed.Toolbar.Encrypt}"
+                                AutomationProperties.AutomationId="Compressed_Encrypt">
+                            <StackPanel>
+                                <icons:IconGlyph Icon="fluent:lock_closed"/>
+                                <TextBlock Text="{loc:Str Compressed.Toolbar.Encrypt}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="action" Command="{Binding DecryptCommand}"
+                                ToolTip.Tip="{loc:Str Compressed.Toolbar.Decrypt}"
+                                AutomationProperties.Name="{loc:Str Compressed.Toolbar.Decrypt}"
+                                AutomationProperties.AutomationId="Compressed_Decrypt">
+                            <StackPanel>
+                                <icons:IconGlyph Icon="fluent:lock_open"/>
+                                <TextBlock Text="{loc:Str Compressed.Toolbar.Decrypt}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="action" Command="{Binding SignCommand}"
+                                ToolTip.Tip="{loc:Str Compressed.Toolbar.Sign}"
+                                AutomationProperties.Name="{loc:Str Compressed.Toolbar.Sign}"
+                                AutomationProperties.AutomationId="Compressed_Sign">
+                            <StackPanel>
+                                <icons:IconGlyph Icon="fluent:signature"/>
+                                <TextBlock Text="{loc:Str Compressed.Toolbar.Sign}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="action" Command="{Binding VerifyCommand}"
+                                ToolTip.Tip="{loc:Str Compressed.Toolbar.SigCheck}"
+                                AutomationProperties.Name="{loc:Str Compressed.Toolbar.SigCheck}"
+                                AutomationProperties.AutomationId="Compressed_Verify">
+                            <StackPanel>
+                                <icons:IconGlyph Icon="fluent:certificate"/>
+                                <TextBlock Text="{loc:Str Compressed.Toolbar.SigCheck}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="action" Command="{Binding RecompressCommand}"
+                                ToolTip.Tip="{loc:Str Compressed.Toolbar.Recompress}"
+                                AutomationProperties.Name="{loc:Str Compressed.Toolbar.Recompress}"
+                                AutomationProperties.AutomationId="Compressed_Recompress">
+                            <StackPanel>
+                                <icons:IconGlyph Icon="fluent:arrow_sync"/>
+                                <TextBlock Text="{loc:Str Compressed.Toolbar.Recompress}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="action" Command="{Binding ConvertCommand}"
+                                ToolTip.Tip="{loc:Str Compressed.Toolbar.Convert}"
+                                AutomationProperties.Name="{loc:Str Compressed.Toolbar.Convert}"
+                                AutomationProperties.AutomationId="Compressed_Convert">
+                            <StackPanel>
+                                <icons:IconGlyph Icon="fluent:arrow_swap"/>
+                                <TextBlock Text="{loc:Str Compressed.Toolbar.Convert}"/>
+                            </StackPanel>
+                        </Button>
+                    </UniformGrid>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+
+        <!-- ── Which level to recompress at (a list), or which format to convert to (a grid of badges) ── -->
+        <vcc:ModalCard ZIndex="20" Tone="Accent" CardMinWidth="260" CardMaxWidth="500"
+                       Header="{Binding ChoiceTitle}"
+                       IsOpen="{Binding ChoiceVisible}" CancelCommand="{Binding CancelChoiceCommand}">
+            <StackPanel>
+                <ItemsControl ItemsSource="{Binding ChoiceOptions}" HorizontalAlignment="Center" IsVisible="{Binding ChoiceAsGrid}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Rows="2"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ChoiceOption">
+                            <Button Classes="row" Width="84" Height="66" Margin="3" Padding="4"
+                                    HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                    Background="{DynamicResource Surface2Brush}"
+                                    Command="{Binding $parent[ItemsControl].((vm:CompressedViewModel)DataContext).PickChoiceCommand}"
+                                    CommandParameter="{Binding Value}" ToolTip.Tip="{Binding Label}"
+                                    AutomationProperties.Name="{Binding Label}"
+                                    AutomationProperties.AutomationId="Compressed_ConvertOption">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Icon}" FontSize="17" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="{Binding Label}" FontSize="10" Margin="0,3,0,0" MaxWidth="74"
+                                               Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center"
+                                               TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <ItemsControl ItemsSource="{Binding ChoiceOptions}" IsVisible="{Binding ChoiceAsList}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ChoiceOption">
+                            <Button Classes="row" Content="{Binding Label}" HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left" Margin="0,0,0,6" Padding="10,7"
+                                    Background="{DynamicResource Surface2Brush}"
+                                    Command="{Binding $parent[ItemsControl].((vm:CompressedViewModel)DataContext).PickChoiceCommand}"
+                                    CommandParameter="{Binding Value}"
+                                    AutomationProperties.AutomationId="Compressed_RecompressOption"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Button Classes="link" Content="{loc:Str Compressed.Choice.Cancel}" Command="{Binding CancelChoiceCommand}"
+                        HorizontalAlignment="Right" Margin="0,6,0,0" Padding="8,4" FontSize="12"
+                        Foreground="{DynamicResource TextMutedBrush}"
+                        AutomationProperties.AutomationId="Compressed_ChoiceCancel"/>
+            </StackPanel>
+        </vcc:ModalCard>
+
+        <!-- ── The password Encrypt or Decrypt runs with: Enter submits it, Escape backs out ── -->
+        <vcc:ModalCard ZIndex="21" Tone="Accent" CardWidth="320" Header="{Binding PasswordTitle}"
+                       IsOpen="{Binding PasswordVisible}" CancelCommand="{Binding CancelPasswordCommand}">
+            <StackPanel>
+                <TextBox Text="{Binding Password}" PasswordChar="●" Margin="0,0,0,12"
+                         AutomationProperties.Name="{Binding PasswordTitle}"
+                         AutomationProperties.AutomationId="Compressed_PasswordEntry">
+                    <TextBox.KeyBindings>
+                        <KeyBinding Gesture="Enter" Command="{Binding SubmitPasswordCommand}"/>
+                    </TextBox.KeyBindings>
+                </TextBox>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                    <Button Classes="dialog" Content="{loc:Str Compressed.Password.Cancel}" Command="{Binding CancelPasswordCommand}"
+                            AutomationProperties.AutomationId="Compressed_PasswordCancel"/>
+                    <Button Classes="dialog primary" Content="{loc:Str Compressed.Password.Ok}" Command="{Binding SubmitPasswordCommand}"
+                            AutomationProperties.AutomationId="Compressed_PasswordOk"/>
+                </StackPanel>
+            </StackPanel>
+        </vcc:ModalCard>
+    </Grid>
+</UserControl>
