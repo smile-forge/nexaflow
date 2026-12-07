@@ -57,6 +57,9 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     private bool _walksFolder;
     private bool _joiningFolder;
 
+    // The way the reader last stepped: forward until they step back.
+    private int _stepDirection = 1;
+
     // ── The picture on show ───────────────────────────────────────────────
 
     private readonly ImageEditingServices _editing;
@@ -165,6 +168,10 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
     public bool HasMultiple => _paths.Count > 1;
 
+    partial void OnCurrentIndexChanging(int oldValue, int newValue) =>
+        // The way the reader is stepping, which the pictures decoded ahead lie in: a slideshow looping back to the first still goes on.
+        _stepDirection = newValue >= oldValue || (oldValue == _paths.Count - 1 && newValue == 0) ? 1 : -1;
+
     partial void OnCurrentIndexChanged(int value)
     {
         if (_joiningFolder) PointAt(value);
@@ -178,7 +185,10 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         if (value == ImageViewMode.Collage)
             EnsureCollageLayout();
         RequestRender();
+        WarmNeighbours(CurrentIndex);
     }
+
+    partial void OnIsFullScreenChanged(bool value) => WarmNeighbours(CurrentIndex);
 
     partial void OnFitToWindowChanged(bool value) => RequestRender();
 
@@ -447,7 +457,8 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         _editing    = editing;
         TotalImages = _paths.Count;
 
-        _sessions = new ImageSessionCache(_editing);
+        // The picture on show, the three decoded ahead of it and two more already seen, so a step back past the last is quick too.
+        _sessions = new ImageSessionCache(_editing, capacity: 6);
         Stage = new PictureStage(_editing, shell, () => new ImageDisplayMode(false, false, RenderFrame.Output, FitToWindow), _cts.Token,
                                  pictures, selection, erasing);
         Stage.PropertyChanged += OnStagePropertyChanged;
@@ -532,14 +543,14 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         OnPropertyChanged(nameof(HasMultiple));
         OnPropertyChanged(nameof(ShowsSubViewSelector));
 
-        if (CurrentIndex == at)
+        if (CurrentIndex == at) PointAt(at);
+        else
         {
-            PointAt(at);
-            return;
+            _joiningFolder = true;
+            try { CurrentIndex = at; }
+            finally { _joiningFolder = false; }
         }
-        _joiningFolder = true;
-        try { CurrentIndex = at; }
-        finally { _joiningFolder = false; }
+        WarmNeighbours(at);
     }
 
     /// <summary>Print: the picture on show, as edited, laid on paper.</summary>
@@ -622,7 +633,30 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
         PointAt(index);
         ShowSession(_sessions.Open(_paths[index]));
+        WarmNeighbours(index);
     }
+
+    /// <summary>
+    /// While a picture is featured, the pictures a step from it are decoded ahead — two the way the reader is stepping, one back —
+    /// so the next step, by key, wheel, arrow or slideshow, shows its picture at once rather than waiting on a decode. A grid or the
+    /// collage features none, and decodes none ahead.
+    /// </summary>
+    private void WarmNeighbours(int index)
+    {
+        var ahead = new List<ImageEditSession>(3);
+        if ((IsCarousel || IsExplore || IsFullScreen) && index >= 0 && index < _paths.Count)
+        {
+            foreach (var step in new[] { _stepDirection, 2 * _stepDirection, -_stepDirection })
+            {
+                int at = index + step;
+                if (at >= 0 && at < _paths.Count) ahead.Add(_sessions.Open(_paths[at]));
+            }
+        }
+        Stage.Warm(ahead);
+    }
+
+    /// <summary>The session open for <paramref name="path"/>, if the viewer holds one — shown, kept, or decoded ahead.</summary>
+    internal ImageEditSession? SessionOpenFor(string path) => _sessions.Peek(path);
 
     /// <summary>Points the name, the dots, the strips and the arrows at the picture at <paramref name="index"/> — and, walking a
     /// folder, the tab's title and its path too, which follow the picture on show.</summary>

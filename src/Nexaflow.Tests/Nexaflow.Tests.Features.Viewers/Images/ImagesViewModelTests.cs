@@ -270,4 +270,36 @@ public class ImagesViewModelTests
         }
         finally { Directory.Delete(dir, recursive: true); }
     }
+
+    // ── Decoded ahead ──────────────────────────────────────────────────────
+
+    [TestMethod]
+    [CoversNode("images-wheel-keys")]
+    public void ThePicturesAStepAway_AreDecodedAhead_TheWayTheReaderSteps_SoAStepShowsOneAtOnce()
+    {
+        var dir = TestTemp.CreateSubdirectory("nexaflow-ahead-").FullName;
+        try
+        {
+            var paths = Enumerable.Range(0, 6).Select(i => Path.Combine(dir, $"p{i}.png")).ToArray();
+            foreach (var path in paths)
+            {
+                using var bitmap = EditingFixtures.Flat(64, 48, new SkiaSharp.SKColor(40, 120, 200));
+                File.WriteAllBytes(path, EditingFixtures.EncodePng(bitmap));
+            }
+            var shell = Substitute.For<IShellServices>();
+            shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => { call.Arg<Action>()(); return Task.CompletedTask; });
+            using var vm = new ImageViewModel(paths, shell, ImageViewMode.Carousel, new ImageEditingServices(VirtualFileSystem.Instance));
+
+            bool Decoded(int index) => vm.SessionOpenFor(paths[index])?.Proxy is not null;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (!(Decoded(1) && Decoded(2)) && clock.Elapsed < TimeSpan.FromSeconds(10)) Thread.Sleep(10);
+
+            Assert.IsTrue(Decoded(1) && Decoded(2), "the two pictures ahead are decoded before anyone asks for them");
+            Assert.IsNull(vm.SessionOpenFor(paths[3]), "and none further");
+
+            vm.StepNext();
+            Assert.IsNotNull(vm.CurrentSession!.Proxy, "so a step shows its picture at once, with no decode to wait for");
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
 }

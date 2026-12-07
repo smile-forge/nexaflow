@@ -54,6 +54,9 @@ public sealed class ImageDisplay : IDisposable
     private LayeredSession? _document;
     private readonly Dictionary<PictureRendering, PictureDecodes> _decodes = new(ReferenceEqualityComparer.Instance);
 
+    /// <summary>The pictures decoded ahead of their being shown: their decodes outlast a change of the picture on show.</summary>
+    private readonly HashSet<PictureRendering> _warm = new(ReferenceEqualityComparer.Instance);
+
     // The surface the picture is shown on, in device-independent pixels, its pixel density, and the edit canvas's zoom.
     private double _viewportWidth = 1600, _viewportHeight = 1000, _pixelsPerDip = 1, _editZoom = 1;
 
@@ -134,10 +137,34 @@ public sealed class ImageDisplay : IDisposable
 
     private void Forget()
     {
-        foreach (var decodes in _decodes.Values) decodes.Cancel();
-        _decodes.Clear();
+        foreach (var (rendering, decodes) in _decodes.ToList())
+        {
+            if (_warm.Contains(rendering)) continue;   // decoding ahead: the step to it may be the next one
+            decodes.Cancel();
+            _decodes.Remove(rendering);
+        }
         _session = null;
         _document = null;
+    }
+
+    /// <summary>
+    /// Decodes <paramref name="renderings"/> ahead of their being shown — the pictures a step either side of the one on show — at
+    /// the size the screen needs, so a step to one finds its pixels there and shows it at once. A picture no longer asked for stops
+    /// decoding, unless it is the one on show; one decoded already keeps what it has.
+    /// </summary>
+    public void Warm(IReadOnlyCollection<PictureRendering> renderings)
+    {
+        foreach (var gone in _warm.Where(r => !renderings.Contains(r) && !Shows(r)).ToList())
+        {
+            _warm.Remove(gone);
+            if (_decodes.Remove(gone, out var decodes)) decodes.Cancel();
+        }
+        foreach (var rendering in renderings)
+        {
+            if (Shows(rendering)) continue;
+            _warm.Add(rendering);
+            if (rendering.Proxy is null) DecodesOf(rendering).EnsureDecoded(InitialDecodeEdge());
+        }
     }
 
     /// <summary>Whether <paramref name="rendering"/> is one this display shows: the photo, or a layer of the layered picture.</summary>
