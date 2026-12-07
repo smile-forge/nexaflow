@@ -52,6 +52,27 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     private bool _thumbsRequested;
     private bool _collageComputed;
 
+    // The tab opened one picture and walks its folder from it; and, while the folder's pictures are being joined, the picture on
+    // show is only pointed at again, not shown afresh.
+    private bool _walksFolder;
+    private bool _joiningFolder;
+
+    // The way the reader last stepped: forward until they step back.
+    private int _stepDirection = 1;
+
+    /// <summary>The longest side of the quick look shown while a picture decodes: Windows keeps its thumbnails up to this size.</summary>
+    private const int PreviewEdge = 512;
+
+    /// <summary>The picture a quick look stands in for, until its first frame is drawn.</summary>
+    private ImageEditSession? _previewFor;
+
+    /// <summary>
+    /// A quick look at the picture coming, while it has no pixels of its own yet — Windows' thumbnail of it, which it keeps for
+    /// File Explorer, so a jump across the set or the first picture opened shows something at once; it gives way to the picture
+    /// itself as soon as that is drawn. None while the picture is already decoded, which is the usual case one step at a time.
+    /// </summary>
+    [ObservableProperty] private Bitmap? _preview;
+
     // ── The picture on show ───────────────────────────────────────────────
 
     private readonly ImageEditingServices _editing;
@@ -160,7 +181,15 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
     public bool HasMultiple => _paths.Count > 1;
 
-    partial void OnCurrentIndexChanged(int value) => LoadImage(value);
+    partial void OnCurrentIndexChanging(int oldValue, int newValue) =>
+        // The way the reader is stepping, which the pictures decoded ahead lie in: a slideshow looping back to the first still goes on.
+        _stepDirection = newValue >= oldValue || (oldValue == _paths.Count - 1 && newValue == 0) ? 1 : -1;
+
+    partial void OnCurrentIndexChanged(int value)
+    {
+        if (_joiningFolder) PointAt(value);
+        else LoadImage(value);
+    }
 
     partial void OnViewModeChanged(ImageViewMode value)
     {
@@ -169,7 +198,10 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         if (value == ImageViewMode.Collage)
             EnsureCollageLayout();
         RequestRender();
+        WarmNeighbours(CurrentIndex);
     }
+
+    partial void OnIsFullScreenChanged(bool value) => WarmNeighbours(CurrentIndex);
 
     partial void OnFitToWindowChanged(bool value) => RequestRender();
 
@@ -438,11 +470,13 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         _editing    = editing;
         TotalImages = _paths.Count;
 
-        _sessions = new ImageSessionCache(_editing);
+        // The picture on show, the three decoded ahead of it and two more already seen, so a step back past the last is quick too.
+        _sessions = new ImageSessionCache(_editing, capacity: 6);
         Stage = new PictureStage(_editing, shell, () => new ImageDisplayMode(false, false, RenderFrame.Output, FitToWindow), _cts.Token,
                                  pictures, selection, erasing);
         Stage.PropertyChanged += OnStagePropertyChanged;
         Stage.SessionShown    += OnSessionShown;
+        Stage.FrameShown      += OnFrameShownForPreview;
         Stage.Changed         += OnRecipeChanged;
         Stage.Decoded         += OnDecoded;
         var runOnUi = Stage.RunOnUi;
@@ -480,6 +514,57 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
                 IsSelected = i == 0,
             });
         }
+    }
+
+    /// <summary>
+    /// The one picture opened becomes a step in its folder: the folder's pictures are read off the UI thread, in the order File
+    /// Explorer lists them, and the viewer joins them, still on the picture it opened — so the arrows, the wheel and the dots walk
+    /// the folder, as in any viewer. Until they are read, the picture is shown on its own, so opening it waits on nothing.
+    /// </summary>
+    public void WalkFolderAround()
+    {
+        if (_paths.Count != 1 || _shell is not { } shell || Path.GetDirectoryName(_paths[0]) is not { Length: > 0 } folder) return;
+
+        var opened = _paths[0];
+        var token  = _cts.Token;
+        _walksFolder = true;
+        _ = Task.Run(async () =>
+        {
+            var pictures = await ImageFileTypes.EnumerateImagesAsync(_editing.FileSystem, folder, token);
+            if (pictures.Count > 1 && !token.IsCancellationRequested) await shell.RunOnUiAsync(() => JoinFolder(opened, pictures));
+        }, token);
+    }
+
+    /// <summary>The folder's <paramref name="pictures"/> become the set, the picture <paramref name="opened"/> still the one on show —
+    /// unless it was deleted while they were read.</summary>
+    private void JoinFolder(string opened, IReadOnlyList<string> pictures)
+    {
+        if (_cts.IsCancellationRequested || _paths.Count != 1 || !string.Equals(_paths[0], opened, StringComparison.OrdinalIgnoreCase)) return;
+        int at = -1;
+        for (int i = 0; i < pictures.Count && at < 0; i++)
+            if (string.Equals(pictures[i], opened, StringComparison.OrdinalIgnoreCase)) at = i;
+        if (at < 0) return;
+
+        _paths.Clear();
+        _paths.AddRange(pictures);
+        Dots.Clear();
+        Thumbnails.Clear();
+        AddPictureItems();
+        _dotBlock        = -1;      // the dot window is rebuilt for the larger set
+        _collageComputed = false;   // and the collage scattered afresh
+        _thumbsRequested = false;   // with thumbnails for every picture, once a grid shows them
+        TotalImages = _paths.Count;
+        OnPropertyChanged(nameof(HasMultiple));
+        OnPropertyChanged(nameof(ShowsSubViewSelector));
+
+        if (CurrentIndex == at) PointAt(at);
+        else
+        {
+            _joiningFolder = true;
+            try { CurrentIndex = at; }
+            finally { _joiningFolder = false; }
+        }
+        WarmNeighbours(at);
     }
 
     /// <summary>Print: the picture on show, as edited, laid on paper.</summary>
@@ -560,6 +645,71 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     {
         if (index < 0 || index >= _paths.Count) return;
 
+        PointAt(index);
+        var session = _sessions.Open(_paths[index]);
+        ShowSession(session);
+        ShowPreviewUntilDrawn(session);
+        WarmNeighbours(index);
+    }
+
+    /// <summary>
+    /// While <paramref name="session"/> has no pixels yet and a picture is featured, Windows' thumbnail of it is fetched off the UI
+    /// thread and shown as <see cref="Preview"/> until its first frame is drawn. Only a file on this disk has one.
+    /// </summary>
+    private void ShowPreviewUntilDrawn(ImageEditSession session)
+    {
+        _previewFor = null;
+        Preview = null;
+        if (session.Proxy is not null || !(IsCarousel || IsExplore || IsFullScreen) || _shell is not { } shell) return;
+        if (_editing.FileSystem.IsOnLocation(session.Path)) return;
+
+        _previewFor = session;
+        var path  = session.Path;
+        var token = _cts.Token;
+        _ = Task.Run(() =>
+        {
+            if (ShellThumbnail.TryGet(path, PreviewEdge) is not { } look || token.IsCancellationRequested) return;
+            _ = shell.RunOnUiAsync(() =>
+            {
+                if (ReferenceEquals(_previewFor, session) && session.Proxy is null) Preview = look;
+            });
+        }, token);
+    }
+
+    /// <summary>A frame was drawn: once the picture on show has pixels of its own, its quick look has done its work.</summary>
+    private void OnFrameShownForPreview()
+    {
+        if (_previewFor is not { Proxy: not null }) return;
+        _previewFor = null;
+        Preview = null;
+    }
+
+    /// <summary>
+    /// While a picture is featured, the pictures a step from it are decoded ahead — two the way the reader is stepping, one back —
+    /// so the next step, by key, wheel, arrow or slideshow, shows its picture at once rather than waiting on a decode. A grid or the
+    /// collage features none, and decodes none ahead.
+    /// </summary>
+    private void WarmNeighbours(int index)
+    {
+        var ahead = new List<ImageEditSession>(3);
+        if ((IsCarousel || IsExplore || IsFullScreen) && index >= 0 && index < _paths.Count)
+        {
+            foreach (var step in new[] { _stepDirection, 2 * _stepDirection, -_stepDirection })
+            {
+                int at = index + step;
+                if (at >= 0 && at < _paths.Count) ahead.Add(_sessions.Open(_paths[at]));
+            }
+        }
+        Stage.Warm(ahead);
+    }
+
+    /// <summary>The session open for <paramref name="path"/>, if the viewer holds one — shown, kept, or decoded ahead.</summary>
+    internal ImageEditSession? SessionOpenFor(string path) => _sessions.Peek(path);
+
+    /// <summary>Points the name, the dots, the strips and the arrows at the picture at <paramref name="index"/> — and, walking a
+    /// folder, the tab's title and its path too, which follow the picture on show.</summary>
+    private void PointAt(int index)
+    {
         var path = _paths[index];
         CurrentFileName = _editing.FileSystem.GetDisplayName(path);
 
@@ -573,7 +723,11 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         PreviousCommand.NotifyCanExecuteChanged();
         NextCommand.NotifyCanExecuteChanged();
 
-        ShowSession(_sessions.Open(path));
+        if (_walksFolder && Host is { } page)
+        {
+            page.Title = CurrentFileName;
+            page.SetFileBreadcrumbs(path, CurrentFileName);
+        }
     }
 
     private void ShowSession(ImageEditSession session) => Stage.Show(session);

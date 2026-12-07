@@ -244,4 +244,65 @@ public class PanZoomSurfaceTests
             Assert.IsTrue(peer.GetChildren().Count > 0, "what it shows sits under it");
         });
     });
+
+    /// <summary>The view as the content is drawn at, which trails <see cref="PanZoomSurface.View"/> while it glides.</summary>
+    private static PanZoomView Drawn(PanZoomSurface surface)
+    {
+        var matrix = surface.GetVisualDescendants().OfType<global::Avalonia.Controls.Presenters.ContentPresenter>()
+                            .Select(p => p.RenderTransform).OfType<MatrixTransform>().Single().Matrix;
+        return new PanZoomView(matrix.M11, matrix.M31, matrix.M32);
+    }
+
+    /// <summary>Turns the clock until the glide under way has landed, as the window's frames would.</summary>
+    private static void Frames(Window window, int count = 40)
+    {
+        for (var frame = 0; frame < count; frame++)
+        {
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(10);
+        }
+    }
+
+    [TestMethod]
+    public void AStepOfTheWheel_Glides_TheViewSaidAtOnce_AndTheDrawingFollowingItThere() => AvaloniaSession.Run(() =>
+    {
+        var surface = Over(800, 600);
+        Showing(surface, window =>
+        {
+            var was = surface.View;
+            window.MouseWheel(new Point(100, 80), new Vector(0, 1), RawInputModifiers.Control);
+
+            Assert.AreEqual(was.Scale * 1.15, surface.View.Scale, Tol, "where the view is going is its view from the moment it is asked");
+            var drawn = Drawn(surface);
+            Assert.IsTrue(drawn.Scale >= was.Scale && drawn.Scale < surface.View.Scale, "the drawing sets off from where it was, and is still on its way");
+            Assert.AreEqual(drawn, surface.ShownView, "what is drawn over the content can follow the drawing, not the destination");
+
+            var shown = new List<PanZoomView>();
+            surface.PropertyChanged += (_, e) => { if (e.Property == PanZoomSurface.ShownViewProperty) shown.Add(surface.ShownView); };
+            Frames(window);
+            Assert.AreEqual(surface.View, Drawn(surface), "and lands where the view went");
+            Assert.AreEqual(surface.View, surface.ShownView);
+            Assert.IsTrue(shown.Count > 1, "told of the drawn view frame by frame, not once at the end");
+        });
+    });
+
+    [TestMethod]
+    public void AHostsRestoredView_AFitForSomethingNew_AndNoGlideTime_LandAtOnce() => AvaloniaSession.Run(() =>
+    {
+        var surface = Over(800, 600);
+        Showing(surface, _ =>
+        {
+            surface.RestoreView(new PanZoomView(1, -20, -10));
+            Assert.AreEqual(surface.View, Drawn(surface), "a view put back is where the reader left it, not a journey there");
+
+            surface.GlideDuration = TimeSpan.Zero;
+            surface.ZoomBy(2);
+            Assert.AreEqual(surface.View, Drawn(surface), "with no time to glide, a step lands at once");
+
+            surface.GlideDuration = TimeSpan.FromMilliseconds(180);
+            surface.FitToContent(glide: false);
+            Assert.AreEqual(surface.View, Drawn(surface), "and so does a fit the host makes for something new");
+        });
+    });
 }

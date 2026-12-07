@@ -88,6 +88,34 @@ public class PanZoomGeometryTests
     }
 
     [TestMethod]
+    public void AGlide_KeepsThePointUnderTheCursorStill_AllTheWay_AndStepsTheScaleByTheSameRatio()
+    {
+        const double px = 300, py = 200;
+        var from = new PanZoomView(1, -50, 25);
+        var to = PanZoomGeometry.ZoomAt(PanZoomGeometry.ZoomAt(from, px, py, 1.15, 0.1, 8), px, py, 1.15, 0.1, 8);
+        double canvasX = (px - from.X) / from.Scale, canvasY = (py - from.Y) / from.Scale;
+
+        Assert.AreEqual(from, PanZoomGeometry.Glide(from, to, 0), "it sets off from where it was");
+        Assert.AreEqual(to, PanZoomGeometry.Glide(from, to, 1), "and lands where it was asked to go");
+        foreach (var progress in new[] { 0.25, 0.5, 0.75 })
+        {
+            var between = PanZoomGeometry.Glide(from, to, progress);
+            Assert.AreEqual(px, canvasX * between.Scale + between.X, Tol, $"the pointer's point stays put at {progress}");
+            Assert.AreEqual(py, canvasY * between.Scale + between.Y, Tol);
+        }
+        Assert.AreEqual(1.15, PanZoomGeometry.Glide(from, to, 0.5).Scale, Tol, "half way is one of the two notches: the scale grows by a ratio");
+    }
+
+    [TestMethod]
+    public void AGlideAtOneScale_SlidesStraight()
+    {
+        var from = new PanZoomView(2, 0, 0);
+        var to = new PanZoomView(2, 100, -40);
+
+        Assert.AreEqual(new PanZoomView(2, 50, -20), PanZoomGeometry.Glide(from, to, 0.5));
+    }
+
+    [TestMethod]
     public void ZoomIsClampedAtBothEnds_AndTheTranslationFollowsTheClamp()
     {
         var top = PanZoomGeometry.ZoomAt(new PanZoomView(4, 10, 20), 300, 200, factor: 1.1, minScale: 0.08, maxScale: 4);

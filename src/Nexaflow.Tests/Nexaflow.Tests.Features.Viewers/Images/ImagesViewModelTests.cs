@@ -6,6 +6,7 @@ using Nexaflow.Localization;
 using Nexaflow.Features.Images.Editing.Recipe;
 using Nexaflow.Features.Images.Editing;
 using Nexaflow.IO.Common;
+using System.IO;
 
 namespace Nexaflow.Tests.Features.Images;
 
@@ -235,5 +236,70 @@ public class ImagesViewModelTests
         Assert.AreEqual(Str.Get("Images.Speed.Slow"), vm.AutoSpeedLabel);
         vm.AutoSpeed = 2;
         Assert.AreEqual(Str.Get("Images.Speed.Fast"), vm.AutoSpeedLabel);
+    }
+
+    // ── One picture opened, walking its folder ─────────────────────────────
+
+    [TestMethod]
+    [CoversNode("images-open-as-image")]
+    public void OnePictureOpened_JoinsItsFolder_StillOnIt_AndTheTabFollowsThePictureOnShow()
+    {
+        var dir = TestTemp.CreateSubdirectory("nexaflow-walk-").FullName;
+        try
+        {
+            foreach (var name in new[] { "IMG_10.png", "IMG_2.png", "IMG_1.png", "notes.txt" }) File.WriteAllText(Path.Combine(dir, name), "x");
+            var shell = Substitute.For<IShellServices>();
+            shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => { call.Arg<Action>()(); return Task.CompletedTask; });
+            var page = new Page();
+            var vm = new ImageViewModel([Path.Combine(dir, "IMG_2.png")], shell, ImageViewMode.Carousel, Editing) { Host = page };
+            Assert.AreEqual(1, vm.TotalImages, "the picture is shown at once, on its own");
+
+            vm.WalkFolderAround();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (vm.TotalImages == 1 && clock.Elapsed < TimeSpan.FromSeconds(10)) Thread.Sleep(10);
+
+            Assert.AreEqual(3, vm.TotalImages, "then its folder's pictures, and only those, are the set");
+            Assert.AreEqual(1, vm.CurrentIndex, "in Explorer's order, still on the picture opened");
+            Assert.AreEqual("IMG_2.png", vm.CurrentFileName);
+            Assert.IsTrue(vm.HasMultiple && vm.NextCommand.CanExecute(null) && vm.PreviousCommand.CanExecute(null), "with a step either way");
+
+            vm.StepNext();
+            Assert.AreEqual("IMG_10.png", vm.CurrentFileName);
+            Assert.AreEqual("IMG_10.png", page.Title, "the tab is named for the picture on show");
+            vm.Dispose();
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    // ── Decoded ahead ──────────────────────────────────────────────────────
+
+    [TestMethod]
+    [CoversNode("images-wheel-keys")]
+    public void ThePicturesAStepAway_AreDecodedAhead_TheWayTheReaderSteps_SoAStepShowsOneAtOnce()
+    {
+        var dir = TestTemp.CreateSubdirectory("nexaflow-ahead-").FullName;
+        try
+        {
+            var paths = Enumerable.Range(0, 6).Select(i => Path.Combine(dir, $"p{i}.png")).ToArray();
+            foreach (var path in paths)
+            {
+                using var bitmap = EditingFixtures.Flat(64, 48, new SkiaSharp.SKColor(40, 120, 200));
+                File.WriteAllBytes(path, EditingFixtures.EncodePng(bitmap));
+            }
+            var shell = Substitute.For<IShellServices>();
+            shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => { call.Arg<Action>()(); return Task.CompletedTask; });
+            using var vm = new ImageViewModel(paths, shell, ImageViewMode.Carousel, new ImageEditingServices(VirtualFileSystem.Instance));
+
+            bool Decoded(int index) => vm.SessionOpenFor(paths[index])?.Proxy is not null;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (!(Decoded(1) && Decoded(2)) && clock.Elapsed < TimeSpan.FromSeconds(10)) Thread.Sleep(10);
+
+            Assert.IsTrue(Decoded(1) && Decoded(2), "the two pictures ahead are decoded before anyone asks for them");
+            Assert.IsNull(vm.SessionOpenFor(paths[3]), "and none further");
+
+            vm.StepNext();
+            Assert.IsNotNull(vm.CurrentSession!.Proxy, "so a step shows its picture at once, with no decode to wait for");
+        }
+        finally { Directory.Delete(dir, recursive: true); }
     }
 }

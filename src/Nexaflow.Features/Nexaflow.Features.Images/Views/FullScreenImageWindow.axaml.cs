@@ -22,9 +22,26 @@ public partial class FullScreenImageWindow : Window
         _vm         = vm;
         DataContext = vm;
         vm.Stage.FrameShown += OnFrameShown;
+        vm.PropertyChanging += OnPageChanging;
+        vm.PropertyChanged  += OnPageChanged;
     }
 
-    private void OnFrameShown() => Picture.InvalidateVisual();
+    /// <summary>Another picture is about to be shown, or a quick look to come or go: what is drawn now is held over it, to dissolve.</summary>
+    private void OnPageChanging(object? sender, System.ComponentModel.PropertyChangingEventArgs e)
+    {
+        if (e.PropertyName is nameof(ImageViewModel.CurrentIndex) or nameof(ImageViewModel.Preview)) Fade.Hold();
+    }
+
+    private void OnPageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ImageViewModel.Preview)) Fade.Release();
+    }
+
+    private void OnFrameShown()
+    {
+        Picture.InvalidateVisual();
+        Fade.Release();
+    }
 
     protected override void OnOpened(EventArgs e)
     {
@@ -35,7 +52,12 @@ public partial class FullScreenImageWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
-        if (_vm is not null) _vm.Stage.FrameShown -= OnFrameShown;
+        if (_vm is not null)
+        {
+            _vm.Stage.FrameShown -= OnFrameShown;
+            _vm.PropertyChanging -= OnPageChanging;
+            _vm.PropertyChanged  -= OnPageChanged;
+        }
         base.OnClosed(e);
     }
 

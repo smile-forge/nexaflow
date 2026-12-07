@@ -17,7 +17,7 @@ licence shown; the full texts are in each project's repository. "via" names the 
 | [Google.GenAI](https://github.com/googleapis/dotnet-genai) | Apache-2.0 |
 | [Google APIs Client Library](https://github.com/googleapis/google-api-dotnet-client) (Google.Apis, .Auth, .Core — via Google.GenAI) | Apache-2.0 |
 | [Google.Protobuf](https://github.com/protocolbuffers/protobuf) (via Microsoft.ML.Tokenizers) | BSD-3-Clause |
-| [HarfBuzzSharp](https://github.com/mono/SkiaSharp), with native [HarfBuzz](https://github.com/harfbuzz/harfbuzz) (via SkiaSharp.HarfBuzz) | MIT |
+| [HarfBuzzSharp](https://github.com/mono/SkiaSharp), with native [HarfBuzz](https://github.com/harfbuzz/harfbuzz) (via SkiaSharp.HarfBuzz and Svg.Skia) | MIT |
 | [HelixToolkit.Wpf](https://github.com/helix-toolkit/helix-toolkit) (+ HelixToolkit, .Geometry, .Maths) | MIT |
 | [HonkSharp](https://github.com/WhiteBlackGoose/HonkSharp) (via AngouriMath) | MIT |
 | [HtmlAgilityPack](https://github.com/zzzprojects/html-agility-pack) | MIT |
@@ -52,10 +52,11 @@ licence shown; the full texts are in each project's repository. "via" names the 
 | [SharpAssimp](https://github.com/JeremyAnsel/SharpAssimp) | MIT (bundled native Assimp: BSD-3-Clause) |
 | [SharpCompress](https://github.com/adamhathcock/sharpcompress) | MIT |
 | [SharpGLTF.Toolkit](https://github.com/vpenades/SharpGLTF) (+ Core, Runtime) | MIT |
-| [SharpVectors](https://github.com/ElinamLLC/SharpVectors) | BSD-3-Clause |
 | [SharpZipLib](https://github.com/icsharpcode/SharpZipLib) | MIT |
 | [SkiaSharp](https://github.com/mono/SkiaSharp) (+ SkiaSharp.HarfBuzz) | MIT (bundled native Skia: BSD-3-Clause) |
 | [StageKit](https://github.com/sn4k3/StageKit) (StageKit.Updatum, with StageKit.Runtime and StageKit.Primitives) | MIT |
+| [SVG.NET](https://github.com/svg-net/SVG) (as Svg.Custom, via Svg.Skia) | MS-PL |
+| [Svg.Skia](https://github.com/wieslawsoltes/Svg.Skia) (+ Svg.Model, Svg.SceneGraph, Svg.Animation, ShimSkiaSharp) | MIT |
 | [TagLibSharp](https://github.com/mono/taglib-sharp) | LGPL-2.1 |
 | [tree-sitter](https://github.com/tree-sitter/tree-sitter) | MIT |
 | [TreeSitter.DotNet](https://github.com/mariusgreuel/tree-sitter-dotnet-bindings) (+ bundled grammars) | MIT |

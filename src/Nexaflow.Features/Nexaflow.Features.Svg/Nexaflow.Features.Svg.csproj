@@ -1,23 +1,43 @@
 <Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The SVG viewer: one .svg or .svgz file, drawn crisp at any zoom on the shared pan/zoom surface, with its declared size, viewBox and
+    element count, and two read-only tools for the assistant. What it holds that no view needs is its model (Models/: the artwork Svg.Skia
+    made of the file, and the file as the page reads and describes it); the page's view-model stands over it, drawn by an Avalonia view
+    (Views/, [ViewFor]), so the feature ships with the Avalonia shell, which finds it in its catalog.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Viewport\Nexaflow.Visuals.Viewport.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
-    <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="SharpVectors.Wpf" Version="1.8.6" />
+    <!-- Svg.Skia: SVG (and its text) to a Skia picture, which the model owns and the render tool rasterizes. SkiaSharp at the version the
+         shell's other Skia users (Images) carry, so one native Skia ships; x64 natives resolve because the solution is x64-pinned
+         (Directory.Build.props). Avalonia.Skia: the view plays the picture back on the compositor's own Skia canvas, so it is drawn
+         vector-crisp at any zoom rather than as a scaled bitmap. -->
+    <PackageReference Include="Svg.Skia" Version="5.2.5" />
+    <PackageReference Include="SkiaSharp" Version="4.155.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.155.0" />
+    <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
   </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
+    <!-- The VFS the file is read through, on disk, in an archive or on a location. -->
+    <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- [ViewFor], {loc:Str}, and the pan/zoom surface the artwork is shown on. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
+
 </Project>

@@ -54,7 +54,6 @@ licence shown; the full texts are in each project's repository. "via" names the 
 | [SharpAssimp](https://github.com/JeremyAnsel/SharpAssimp) | MIT (bundled native Assimp: BSD-3-Clause) |
 | [SharpCompress](https://github.com/adamhathcock/sharpcompress) | MIT |
 | [SharpGLTF.Toolkit](https://github.com/vpenades/SharpGLTF) (+ Core, Runtime) | MIT |
-| [SharpVectors](https://github.com/ElinamLLC/SharpVectors) | BSD-3-Clause |
 | [SharpZipLib](https://github.com/icsharpcode/SharpZipLib) | MIT |
 | [SkiaSharp](https://github.com/mono/SkiaSharp) (+ SkiaSharp.HarfBuzz) | MIT (bundled native Skia: BSD-3-Clause) |
 | [StageKit](https://github.com/sn4k3/StageKit) (StageKit.Updatum, with StageKit.Runtime and StageKit.Primitives) | MIT |

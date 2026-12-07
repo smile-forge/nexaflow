@@ -71,6 +71,7 @@ public partial class ImageEditView : UserControl
         Surface.PropertyChanged += (_, e) =>
         {
             if (e.Property == PanZoomSurface.ViewProperty) FollowZoom();
+            else if (e.Property == PanZoomSurface.ShownViewProperty) FollowShownZoom();
         };
         CanvasHost.SizeChanged += (_, _) => ReportViewport();
         PropertyChanged += (_, e) =>
@@ -208,18 +209,26 @@ public partial class ImageEditView : UserControl
     }
 
     /// <summary>
-    /// The surface's zoom, followed as it moves — the reader's zooms and the surface's own fits alike: the picture is re-rendered at
-    /// whatever density they leave it at, and the chrome and the checker keep their size on screen.
+    /// The zoom the reader asked for decides the resolution the picture is rendered at, so it is ready when the glide lands; what is
+    /// drawn over the picture at screen size — the overlays' handles and lines, the checkerboard's tiles — follows the zoom on screen
+    /// (<see cref="FollowShownZoom"/>), so it never runs ahead of the picture it marks.
     /// </summary>
     private void FollowZoom()
     {
         double zoom = Surface.View.Scale;
         if (zoom <= 0 || Math.Abs(zoom - _zoom) < 0.001) return;
         _zoom = zoom;
+        _viewer?.SetEditZoom(zoom);
+    }
+
+    /// <summary>The zoom as drawn, frame by frame while it glides: the size of everything drawn over the picture at screen size.</summary>
+    private void FollowShownZoom()
+    {
+        double zoom = Surface.ShownView.Scale;
+        if (zoom <= 0) return;
         if (Checker() is { } checker) checker.DestinationRect = new RelativeRect(0, 0, CheckerTile / zoom, CheckerTile / zoom, RelativeUnit.Absolute);
         _overlay.Zoom = zoom;
         _layerTools.Zoom = zoom;
-        _viewer?.SetEditZoom(zoom);
     }
 
     /// <summary>The checker behind the picture: the theme's, tiled at its own size for this canvas.</summary>

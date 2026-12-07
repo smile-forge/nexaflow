@@ -65,6 +65,38 @@ public class ImagesOpenActionTests
         Assert.AreEqual(0, opened.Count);
     }
 
+    [TestMethod]
+    [CoversNode("images-open-as-image")]
+    public async Task AsImage_OnOnePicture_OpensItAmongItsFolder_ASelectionStaysJustThat()
+    {
+        var (shell, opened) = Shell();
+
+        await new ShowImageAction(shell).PerformActionAsync(@"C:\pics\a.png");
+        await new ShowImageAction(shell).PerformActionAsync([@"C:\pics\a.png", @"C:\pics\b.jpg"]);
+
+        Assert.AreEqual("around", opened[0]["scope"], "one picture opened walks its folder from it, as in any viewer");
+        Assert.AreEqual(@"C:\pics\a.png", opened[0]["paths"], "and opens on that picture, before the folder is read");
+        Assert.IsFalse(opened[1].ContainsKey("scope"), "the pictures a reader chose are all that is shown");
+    }
+
+    [TestMethod]
+    [CoversNode("images-open-slideshow")]
+    public async Task AFolder_IsInTheOrderFileExplorerListsItByName()
+    {
+        var dir = MakeFolder("IMG_10.png", "img_1.png", "IMG_2.png", "Beach.jpg");
+        try
+        {
+            var (shell, opened) = Shell();
+
+            await new SlideshowFolderAction(shell, VirtualFileSystem.Instance).PerformActionAsync(dir);
+
+            CollectionAssert.AreEqual(new[] { "Beach.jpg", "img_1.png", "IMG_2.png", "IMG_10.png" },
+                                      opened.Single()["paths"].Split('|').Select(Path.GetFileName).ToArray(),
+                                      "a number in a name is read as a number, and case is ignored");
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
     // ── Folder actions ────────────────────────────────────────────────────────
 
     [TestMethod]

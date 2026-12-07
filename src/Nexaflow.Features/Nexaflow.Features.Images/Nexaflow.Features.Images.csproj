@@ -42,4 +42,9 @@
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The viewer is driven over pictures of the test's own, and what it holds open read back. -->
+    <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
+  </ItemGroup>
+
 </Project>

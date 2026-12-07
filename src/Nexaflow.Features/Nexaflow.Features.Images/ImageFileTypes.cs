@@ -33,7 +33,7 @@ public static class ImageFileTypes
             var names = new List<string>();
             await foreach (var entry in vfs.EnumerateAsync(folderPath, ct))
                 if (!entry.IsDirectory && IsImage(entry.Name)) names.Add(entry.Name);
-            return names.OrderBy(n => n, StringComparer.OrdinalIgnoreCase).Select(n => Path.Combine(folderPath, n)).ToList();
+            return names.Order(ExplorerNameOrder.Instance).Select(n => Path.Combine(folderPath, n)).ToList();
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

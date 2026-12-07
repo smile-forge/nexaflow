@@ -12,6 +12,6 @@ public sealed class SvgThemeContribution : IThemeContribution
 {
     public IReadOnlyList<Uri> ResourceDictionaryUris =>
     [
-        new("pack://application:,,,/Nexaflow.Features.Svg;component/Theming/SvgTheme.xaml"),
+        new("avares://Nexaflow.Features.Svg/Theming/SvgTheme.axaml"),
     ];
 }

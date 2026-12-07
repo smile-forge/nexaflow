@@ -56,7 +56,7 @@ src/Nexaflow.Features/Nexaflow.Features.Projects/ViewModels/BacklogItemViewModel
 src/Nexaflow.Features/Nexaflow.Features.Projects/ViewModels/ProjectDetailViewModel.Search.cs
 src/Nexaflow.Features/Nexaflow.Features.Projects/ViewModels/ProjectsViewModel.Search.cs
 
-src/Nexaflow.Features/Nexaflow.Features.Svg/ViewModels/SvgViewModel.cs
+
 
 
 src/Nexaflow.Features/Nexaflow.Features.UsbProbe/ViewModels/UsbToolTile.cs

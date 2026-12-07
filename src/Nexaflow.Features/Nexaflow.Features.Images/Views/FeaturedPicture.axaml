@@ -7,15 +7,25 @@
              xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
              xmlns:viewport="using:Nexaflow.Visuals.Avalonia.Common.Viewport"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:views="using:Nexaflow.Features.Images.Views"
              x:Class="Nexaflow.Features.Images.Views.FeaturedPicture"
              x:DataType="vm:ImageViewModel">
 
     <Panel Name="Host" ClipToBounds="True" Background="Transparent">
         <!-- Ctrl+wheel and pinch zoom, a drag pans, a double-click fits or shows it at its own size; the zoom chips and the overview
              show while it is zoomed. -->
-        <viewport:PanZoomSurface Name="Surface" Background="{DynamicResource BgBrush}" MinScale="0.05"
-                                 ShowZoomChrome="{Binding !FitToWindow}"
-                                 AutomationProperties.AutomationId="Image_Surface"/>
+        <Panel Name="PictureLayer">
+            <viewport:PanZoomSurface Name="Surface" Background="{DynamicResource BgBrush}" MinScale="0.05"
+                                     ShowZoomChrome="{Binding !FitToWindow}"
+                                     AutomationProperties.AutomationId="Image_Surface"/>
+            <!-- A quick look at a picture still decoding, fitted where the picture will be. -->
+            <Image Source="{Binding Preview}" Stretch="Uniform" Margin="20" IsHitTestVisible="False"
+                   IsVisible="{Binding Preview, Converter={x:Static ObjectConverters.IsNotNull}}"
+                   RenderOptions.BitmapInterpolationMode="HighQuality"/>
+        </Panel>
+
+        <!-- The picture going away, dissolving into the one coming. -->
+        <views:PictureCrossFade Name="Fade" Target="{Binding #PictureLayer}"/>
 
         <TextBlock Text="{loc:Str Images.LoadFailed}" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"
                    IsHitTestVisible="False" IsVisible="{Binding Stage.LoadFailed}"/>

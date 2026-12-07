@@ -274,6 +274,9 @@ public sealed partial class PictureStage : ObservableObject, IDisposable
         Render();
     }
 
+    /// <summary>Decodes these photos ahead of their being shown, so a step to one shows it at once (<see cref="ImageDisplay.Warm"/>).</summary>
+    public void Warm(IReadOnlyCollection<ImageEditSession> sessions) => _display.Warm(sessions);
+
     /// <summary>
     /// Watches the file <paramref name="session"/>'s picture was opened from, wherever the file system keeps it, and notes it
     /// gone once it is no longer there. A file the file system cannot watch — inside an archive — is not watched.

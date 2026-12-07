@@ -60,11 +60,17 @@ public sealed class ImageTabRegistration : IPageRegistration
     public static string StaticPageKind => "Images";
     public string PageKind => StaticPageKind;
 
+    /// <summary>The <c>scope</c> of a whole folder's pictures, opened from the folder.</summary>
+    public const string FolderScope = "folder";
+
+    /// <summary>The <c>scope</c> of one picture opened from among its folder's: the viewer steps on through the rest of them.</summary>
+    public const string AroundScope = "around";
+
     public IReadOnlyList<PageParameter> Parameters =>
     [
         new("paths", "Pipe-separated full paths of the pictures to show.", OnDisk: true),
         new("view", "How to show them: carousel (the default), album, explore or collage.", Required: false),
-        new("scope", "\"folder\" when the pictures are a whole folder.", Required: false),
+        new("scope", "\"folder\" when the pictures are a whole folder; \"around\" to open one picture with the rest of its folder a step away.", Required: false),
     ];
 
     /// <summary>Maps a "view" page param to its sub-view (carousel is the default; "slideshow" is an alias).</summary>
@@ -85,7 +91,9 @@ public sealed class ImageTabRegistration : IPageRegistration
         var mode = ParseView(pageParams?.GetValueOrDefault("view"));
 
         // "folder" = the whole-folder actions (slideshow/album); otherwise it's an explicit file selection.
-        var wholeFolder = pageParams?.GetValueOrDefault("scope") == "folder";
+        var scope       = pageParams?.GetValueOrDefault("scope");
+        var wholeFolder = scope == FolderScope;
+        var around      = scope == AroundScope && paths.Count == 1;
 
         var page = new Page
         {
@@ -93,7 +101,11 @@ public sealed class ImageTabRegistration : IPageRegistration
             Icon  = "🖼",
         };
         page.ViewModelFactory = () =>
-            new ImageViewModel(paths, _shell, mode, _editing, _ai, _pictures, _selection, _reading, _erasing, _printing, _conversions, _texts) { Host = page };
+        {
+            var viewer = new ImageViewModel(paths, _shell, mode, _editing, _ai, _pictures, _selection, _reading, _erasing, _printing, _conversions, _texts) { Host = page };
+            if (around) viewer.WalkFolderAround();
+            return viewer;
+        };
 
         // Single image → "folder › name"; a folder view → "folder › all image files"; a selection → "folder › N images".
         if (paths.Count > 1)
