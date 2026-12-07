@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 using AngouriMath;
 using Nexaflow.Markdown.Engine.Latex;
 using Nexaflow.Markdown.Latex;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Features.Solver.Solving;
 
@@ -110,7 +110,7 @@ public static class ExpressionParser
     /// </para>
     /// </summary>
     public static bool IsStillBeingWritten(SolverInput input) =>
-        input.Mode == DefinitionMode.Latex && !LatexSyntax.IsWellFormed(WpfMedium.OnThisThread, WpfStyles.Light, input.Trimmed);
+        input.Mode == DefinitionMode.Latex && !LatexSyntax.IsWellFormed(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, input.Trimmed);
 
     /// <summary>The definition as infix text, whichever editor it came from.</summary>
     public static string ToInfix(SolverInput input) => input.Mode switch

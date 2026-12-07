@@ -1,20 +1,33 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    The Solver: a definition typed in one of three editors, the chips the solvers offer for it, and the answers they give. What it
+    holds that no view needs is its model (Model/: the symbol navigator's place in the LaTeX tree, the recently-used strip, what a
+    keypad key does to the Calc field, what of an answer is carried forward), beside the palettes (Palette/) and the solvers
+    (Solving/); the page's view-model stands over them, drawn by an Avalonia view (Views/, [ViewFor]) over the shared text surface,
+    so the feature ships with the Avalonia shell, which finds it in its catalog.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
     <!-- What this page's text is copied to the clipboard as, and pasted from it as (ContentClipboard). -->
     <ProjectReference Include="..\..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Text\Nexaflow.Visuals.Text.csproj" />
+    <!-- [ViewFor], {loc:Str}, the mode rail, the AI gate on a chip, the results following their end, and the window's clipboard. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <!-- The text surface the Latex and Text editors and every answer are drawn on. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Text\Nexaflow.Visuals.Avalonia.Text.csproj" />
     <!--
       The computer-algebra engine, consumed from source per docs/externals.md. The published NuGet
       package cannot serve this feature: MathS.Polynomials (behind the `factor` chip) and
@@ -24,7 +37,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
 
 </Project>

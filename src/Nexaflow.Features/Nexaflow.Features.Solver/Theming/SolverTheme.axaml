@@ -1,0 +1,54 @@
+<!--
+    The Solver's key and chip tokens, contributed as an IThemeContribution so they merge BELOW the active theme: every theme gets a
+    usable keypad for free, and any theme may retune a key by name.
+
+    They are deliberately thin. A calculator key is a surface with a border and a glyph, and the shell already has tokens for all
+    three - so the plain faces are washes over whatever surface the theme draws rather than fixed colours that would fight it: light
+    washes on a dark theme, dark washes on a light one, each theme taking the one of the variant it inherits. Only the per-kind
+    tints are new, and they exist so the four kinds of key (digit, operator, function, constant) are told apart at a glance rather
+    than read; a tint keeps its hue on either.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.ThemeDictionaries>
+
+        <!-- Dark themes, and any theme that says nothing of its own. -->
+        <ResourceDictionary x:Key="Default">
+            <!-- Key faces. Digits are the plain surface; the rest are washes over it. -->
+            <SolidColorBrush x:Key="Solver.Key.Bg"        Color="#14FFFFFF"/>
+            <SolidColorBrush x:Key="Solver.Key.HoverBg"   Color="#28FFFFFF"/>
+            <SolidColorBrush x:Key="Solver.Key.PressedBg" Color="#3CFFFFFF"/>
+            <SolidColorBrush x:Key="Solver.Key.Border"    Color="#22FFFFFF"/>
+
+            <!-- Per-kind tints, so the pad reads as a keypad rather than a wall of identical buttons. -->
+            <SolidColorBrush x:Key="Solver.Key.Digit"     Color="#1EFFFFFF"/>
+            <SolidColorBrush x:Key="Solver.Key.Operator"  Color="#2E4F8EF7"/>
+            <SolidColorBrush x:Key="Solver.Key.Function"  Color="#2E1DD1A1"/>
+            <SolidColorBrush x:Key="Solver.Key.Constant"  Color="#2EA060FF"/>
+            <SolidColorBrush x:Key="Solver.Key.Action"    Color="#2EFF6B6B"/>
+
+            <!-- Chip strip. -->
+            <SolidColorBrush x:Key="Solver.Chip.Bg"       Color="#1E4F8EF7"/>
+            <SolidColorBrush x:Key="Solver.Chip.HoverBg"  Color="#3C4F8EF7"/>
+            <SolidColorBrush x:Key="Solver.Chip.Border"   Color="#5A4F8EF7"/>
+        </ResourceDictionary>
+
+        <!-- Light themes: the same faces in shadow rather than light, which on a pale surface a white wash cannot give. -->
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="Solver.Key.Bg"        Color="#0F000000"/>
+            <SolidColorBrush x:Key="Solver.Key.HoverBg"   Color="#1E000000"/>
+            <SolidColorBrush x:Key="Solver.Key.PressedBg" Color="#2D000000"/>
+            <SolidColorBrush x:Key="Solver.Key.Border"    Color="#26000000"/>
+
+            <SolidColorBrush x:Key="Solver.Key.Digit"     Color="#14000000"/>
+            <SolidColorBrush x:Key="Solver.Key.Operator"  Color="#384F8EF7"/>
+            <SolidColorBrush x:Key="Solver.Key.Function"  Color="#381DD1A1"/>
+            <SolidColorBrush x:Key="Solver.Key.Constant"  Color="#38A060FF"/>
+            <SolidColorBrush x:Key="Solver.Key.Action"    Color="#38FF6B6B"/>
+
+            <SolidColorBrush x:Key="Solver.Chip.Bg"       Color="#264F8EF7"/>
+            <SolidColorBrush x:Key="Solver.Chip.HoverBg"  Color="#444F8EF7"/>
+            <SolidColorBrush x:Key="Solver.Chip.Border"   Color="#784F8EF7"/>
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

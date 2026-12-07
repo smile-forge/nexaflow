@@ -1,0 +1,462 @@
+<!--
+    The Solver page: the definition band (the mode rail, the editor its tab shows, and the palette beside it), the chips the solvers
+    offer for what is written, and the answers below, oldest first. Each tab has its own editor - the Calc field, and one text surface
+    each for Latex and Text - so a switch shows another editor rather than swapping text under the one in front.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Solver.ViewModels"
+             xmlns:palette="using:Nexaflow.Features.Solver.Palette"
+             xmlns:views="using:Nexaflow.Features.Solver.Views"
+             xmlns:surface="using:Nexaflow.Visuals.Avalonia.Text.Surface"
+             xmlns:controls="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:behaviors="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Solver.Views.SolverView"
+             x:DataType="vm:SolverViewModel"
+             AutomationProperties.AutomationId="SolverView"
+             Background="Transparent">
+
+    <UserControl.Styles>
+        <!-- A palette key. Eight of these to a row; the face colour comes from the key's kind (PaletteKeyFace), so digits,
+             operators and functions are told apart without being read. A key never takes the keyboard: pressing one types into the
+             editor the caret is in, and must not cost you your place in the expression. -->
+        <Style Selector="Button.key">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Margin" Value="2"/>
+            <Setter Property="Padding" Value="4,0"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="{DynamicResource Solver.Key.Bg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Solver.Key.Border}"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Face" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1" CornerRadius="5">
+                        <ContentPresenter Content="{TemplateBinding Content}" Padding="{TemplateBinding Padding}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^.digit"><Setter Property="Background" Value="{DynamicResource Solver.Key.Digit}"/></Style>
+            <Style Selector="^.operator"><Setter Property="Background" Value="{DynamicResource Solver.Key.Operator}"/></Style>
+            <Style Selector="^.function"><Setter Property="Background" Value="{DynamicResource Solver.Key.Function}"/></Style>
+            <Style Selector="^.constant"><Setter Property="Background" Value="{DynamicResource Solver.Key.Constant}"/></Style>
+            <Style Selector="^.action"><Setter Property="Background" Value="{DynamicResource Solver.Key.Action}"/></Style>
+            <Style Selector="^:pointerover /template/ Border#Face">
+                <Setter Property="Background" Value="{DynamicResource Solver.Key.HoverBg}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ Border#Face">
+                <Setter Property="Background" Value="{DynamicResource Solver.Key.PressedBg}"/>
+            </Style>
+        </Style>
+
+        <!-- The palette's fold handle. A hairline chevron rather than a button: it sits in the band permanently, so a full
+             toolbar button would compete with the keys it controls. -->
+        <Style Selector="ToggleButton.fold">
+            <Setter Property="Width" Value="14"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="Transparent">
+                        <TextBlock Name="Glyph" Text="«" Foreground="{TemplateBinding Foreground}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:checked /template/ TextBlock#Glyph"><Setter Property="Text" Value="»"/></Style>
+            <Style Selector="^:pointerover /template/ TextBlock#Glyph"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/></Style>
+        </Style>
+
+        <!-- One step of the navigator's trail. Quiet until you point at it - the trail is mostly there to be read. The step you
+             are already on is inert rather than styled differently, so the trail does not advertise a click that would do nothing. -->
+        <Style Selector="Button.crumb">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="Transparent">
+                        <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                                          VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/></Style>
+            <Style Selector="^.current">
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                <Setter Property="IsHitTestVisible" Value="False"/>
+                <Setter Property="Cursor" Value="Arrow"/>
+            </Style>
+        </Style>
+
+        <!-- A solver's offer. Reads as a pill so the strip is obviously a set of actions; one whose solver needs a model nobody
+             has assigned is drawn faded, and its tooltip says how to assign one. -->
+        <Style Selector="Button.chip">
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Pill" Background="{DynamicResource Solver.Chip.Bg}" BorderBrush="{DynamicResource Solver.Chip.Border}"
+                            BorderThickness="1" CornerRadius="14" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#Pill">
+                <Setter Property="Background" Value="{DynamicResource Solver.Chip.HoverBg}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+            <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.5"/></Style>
+        </Style>
+
+        <!-- The source toggle over the Latex and Text editors: a small outlined key, lit in the accent while the source shows. -->
+        <Style Selector="ToggleButton.source">
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="MinWidth" Value="30"/>
+            <Setter Property="Padding" Value="6,0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Key" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover"><Setter Property="Foreground" Value="{DynamicResource TextBrush}"/></Style>
+            <Style Selector="^:checked">
+                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+        </Style>
+
+        <!-- The Calc field draws no box of its own: the define area's border is its box, whether or not it has the keyboard. -->
+        <Style Selector="TextBox.calc">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, monospace"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Style Selector="^ /template/ Border#PART_BorderElement, ^:pointerover /template/ Border#PART_BorderElement, ^:focus /template/ Border#PART_BorderElement">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="BorderThickness" Value="0"/>
+            </Style>
+        </Style>
+
+        <!-- An answer's cell; one that reports a failure is edged in the danger colour, so it is not mistaken for an answer. -->
+        <Style Selector="Border.cell">
+            <Setter Property="Margin" Value="0,0,0,8"/>
+            <Setter Property="Padding" Value="12"/>
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Style Selector="^.error"><Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/></Style>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- ══════════════ PROBLEM AREA ══════════════ -->
+        <Border Grid.Row="0" Margin="14,14,14,0" Padding="10"
+                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="8">
+            <Grid RowDefinitions="Auto,Auto">
+
+                <!-- rail | define | fold | palette. The band's height is pinned: the palette needs five rows of keys and the editor
+                     wants about six lines, and one value for both is what stops the band jumping when the palette is folded away. -->
+                <Grid Grid.Row="0" Height="210" ColumnDefinitions="Auto,*,Auto,Auto">
+
+                    <!-- Mode rail. Its tabs carry no content of their own: the define area and palette sit beside the rail, so
+                         there is one editor per tab rather than one per tab item. It selects by Tag, bound to the page's mode. -->
+                    <controls:VerticalTabControl x:Name="ModeRail" Grid.Column="0" Width="74" RailWidth="74"
+                                                 VerticalAlignment="Top"
+                                                 SelectedValue="{Binding ModeName, Mode=TwoWay}">
+                        <controls:VerticalTabItem Header="{loc:Str Solver.Mode.Calc}" Tag="Calc"
+                                                  AutomationProperties.AutomationId="Solver_Mode_Calc"/>
+                        <controls:VerticalTabItem Header="{loc:Str Solver.Mode.Latex}" Tag="Latex"
+                                                  AutomationProperties.AutomationId="Solver_Mode_Latex"/>
+                        <controls:VerticalTabItem Header="{loc:Str Solver.Mode.Text}" Tag="Text"
+                                                  AutomationProperties.AutomationId="Solver_Mode_Text"/>
+                    </controls:VerticalTabControl>
+
+                    <!-- Define area. -->
+                    <Border Grid.Column="1" Margin="10,0" ClipToBounds="True"
+                            Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderLightBrush}"
+                            BorderThickness="1" CornerRadius="6">
+                        <Panel>
+                            <!-- Calc: a plain field, because the palette drives it and a formula here is a line of arithmetic
+                                 rather than a document. -->
+                            <TextBox x:Name="CalcInput" Classes="calc"
+                                     AutomationProperties.AutomationId="Solver_CalcInput"
+                                     IsVisible="{Binding IsCalcMode}"
+                                     Text="{Binding CalcText}"
+                                     PlaceholderText="{loc:Str Solver.Definition.CalcPlaceholder}"
+                                     AcceptsReturn="True" TextWrapping="Wrap"
+                                     VerticalContentAlignment="Top"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+
+                            <!-- Latex and Text: the same editor in its two shapes, one instance each. Single-formula is what the
+                                 Latex editor is, not something it is doing: it decides how the text splits into blocks, what the
+                                 caret belongs to and what undo means, so each tab keeps its own editor with its own text, caret,
+                                 scroll and history, and the tab only decides which one you can see. Latex holds one formula and
+                                 owns the $$ itself, so no fence is ever typed or seen; Text is a whole markdown document. -->
+                            <surface:NexaTextSurface x:Name="LatexInput" IsReadOnly="False" VerticalScrollBarVisibility="Auto"
+                                                     AutomationProperties.AutomationId="Solver_LatexInput"
+                                                     IsVisible="{Binding IsLatexMode}"
+                                                     WrittenIn="latex"
+                                                     Document="{Binding LatexDocument}"
+                                                     EditAsSource="{Binding ShowsSource}"
+                                                     ContentPadding="10,8"
+                                                     Placeholder="{loc:Str Solver.Definition.LatexPlaceholder}"/>
+
+                            <surface:NexaTextSurface x:Name="ProseInput" IsReadOnly="False" VerticalScrollBarVisibility="Auto"
+                                                     AutomationProperties.AutomationId="Solver_TextInput"
+                                                     IsVisible="{Binding IsTextMode}"
+                                                     Document="{Binding TextDocument}"
+                                                     EditAsSource="{Binding ShowsSource}"
+                                                     ContentPadding="10,8"
+                                                     Placeholder="{loc:Str Solver.Definition.TextPlaceholder}"/>
+
+                            <!-- Source toggle, then Clear. The calculator has a C key; the Latex and Text tabs are driven from
+                                 the keyboard and need a way to empty the editor of their own. -->
+                            <StackPanel Orientation="Horizontal" Spacing="4" ZIndex="3"
+                                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,6,0"
+                                        IsVisible="{Binding IsMarkdownMode}">
+                                <ToggleButton Classes="source" Content="&lt;/&gt;"
+                                              IsChecked="{Binding ShowsSource}"
+                                              ToolTip.Tip="{loc:Str Solver.Definition.SourceToggleTip}"
+                                              AutomationProperties.AutomationId="Solver_SourceToggle"/>
+                                <Button Classes="icon" Content="✕" Focusable="False"
+                                        Command="{Binding ClearDefinitionCommand}"
+                                        IsVisible="{Binding HasText}"
+                                        ToolTip.Tip="{loc:Str Solver.Definition.ClearTip}"
+                                        AutomationProperties.AutomationId="Solver_ClearDefinition"/>
+                            </StackPanel>
+                        </Panel>
+                    </Border>
+
+                    <!-- Fold handle. Its own column, full height and centred, so it never lands on top of the keys. -->
+                    <ToggleButton Grid.Column="2" Classes="fold"
+                                  IsChecked="{Binding IsPaletteOpen}"
+                                  ToolTip.Tip="{loc:Str Solver.Palette.ToggleTip}"
+                                  AutomationProperties.AutomationId="Solver_TogglePalette"/>
+
+                    <!-- Palette. The whole column goes when folded, so the define area really does take the space back. -->
+                    <Grid Grid.Column="3" RowDefinitions="Auto,*,Auto" IsVisible="{Binding IsPaletteOpen}">
+                        <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,Auto">
+
+                            <!-- Recently used: a vertical wrap of a fixed height, so five fill the first column and a sixth
+                                 starts a second one. -->
+                            <ItemsControl Grid.Column="0" ItemsSource="{Binding RecentKeys}" VerticalAlignment="Center" Margin="0,0,6,0">
+                                <ItemsControl.IsVisible>
+                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                        <Binding Path="IsLatexMode"/>
+                                        <Binding Path="HasRecentKeys"/>
+                                    </MultiBinding>
+                                </ItemsControl.IsVisible>
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Vertical" Height="180"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="palette:PaletteKey">
+                                        <Button Classes="key" Width="38"
+                                                views:PaletteKeyFace.Kind="{Binding Kind}"
+                                                Content="{Binding Label}"
+                                                ToolTip.Tip="{Binding Tooltip}"
+                                                Command="{Binding $parent[ItemsControl].((vm:SolverViewModel)DataContext).PressKeyCommand}"
+                                                CommandParameter="{Binding}"
+                                                AutomationProperties.AutomationId="{Binding Label, StringFormat='Solver_Recent_{0}'}"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- The symbol navigator: wider than it is tall, and sized in width alone - the height is whatever
+                                 the band leaves, so width is the only dimension there is to spend on a tile wide enough for a
+                                 whole word. -->
+                            <views:OctagonNavigator x:Name="SymbolNavigator" Grid.Column="1" Width="320" Margin="0,0,8,0"
+                                                    IsVisible="{Binding IsLatexMode}"
+                                                    Tiles="{Binding LatexTiles}"
+                                                    CentreLabel="{Binding LatexCentreLabel}"
+                                                    CanGoUp="{Binding CanGoUpLatex}"
+                                                    TileCommand="{Binding SelectLatexTileCommand}"
+                                                    CentreCommand="{Binding LatexNavigateUpCommand}"
+                                                    StrokeBrush="{DynamicResource SurfaceBrush}"
+                                                    CentreFill="{DynamicResource Surface2Brush}"
+                                                    CentreForeground="{DynamicResource TextBrush}"
+                                                    AutomationProperties.AutomationId="Solver_Navigator"/>
+
+                            <!-- The calculator keypad, for Calc and Text. LaTeX has no grid: its symbols are the navigator's
+                                 last ring, which keeps the palette narrow enough to leave the definition area room. -->
+                            <ItemsControl Grid.Column="2" ItemsSource="{Binding PaletteKeys}" VerticalAlignment="Center"
+                                          IsVisible="{Binding !IsLatexMode}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="8"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="palette:PaletteKey">
+                                        <Button Classes="key" MinWidth="42"
+                                                views:PaletteKeyFace.Kind="{Binding Kind}"
+                                                Content="{Binding Label}"
+                                                ToolTip.Tip="{Binding Tooltip}"
+                                                Command="{Binding $parent[ItemsControl].((vm:SolverViewModel)DataContext).PressKeyCommand}"
+                                                CommandParameter="{Binding}"
+                                                AutomationProperties.AutomationId="{Binding Label, StringFormat='Solver_Key_{0}'}"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Grid>
+
+                        <!-- The navigator's trail, under it: the navigator shows one ring at a time and the path is the only
+                             thing that says where that ring is. Each step is a way straight back to that level. -->
+                        <ItemsControl Grid.Row="2" ItemsSource="{Binding LatexCrumbs}" Margin="0,4,0,0" HorizontalAlignment="Center"
+                                      IsVisible="{Binding IsLatexMode}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="palette:PaletteCrumb">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Classes="crumb" Classes.current="{Binding IsCurrent}"
+                                                Content="{Binding Label}"
+                                                Command="{Binding $parent[ItemsControl].((vm:SolverViewModel)DataContext).NavigateToCrumbCommand}"
+                                                CommandParameter="{Binding Depth}"
+                                                AutomationProperties.AutomationId="{Binding Depth, StringFormat='Solver_Crumb_{0}'}"/>
+                                        <TextBlock Text="›" FontSize="11" Margin="4,0" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextMutedBrush}"
+                                                   IsVisible="{Binding !IsCurrent}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                </Grid>
+
+                <!-- Chip strip: what the solvers make of the definition. Ctrl+Enter takes up the first. -->
+                <Panel Grid.Row="1" Margin="0,10,0,0">
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding Chips}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:SolverChipViewModel">
+                                    <Button Classes="chip"
+                                            Command="{Binding RunCommand}"
+                                            ToolTip.Tip="{Binding Description}"
+                                            controls:AiAbilityGating.Gate="{Binding Gate}"
+                                            AutomationProperties.AutomationId="{Binding AutomationId}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Glyph}" Margin="0,0,5,0"
+                                                       Foreground="{DynamicResource AccentBrush}"
+                                                       IsVisible="{Binding ShowGlyph}"/>
+                                            <TextBlock Text="{Binding Label}"/>
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+
+                    <TextBlock Text="{loc:Str Solver.Chips.Empty}" FontSize="12" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               IsVisible="{Binding HasNoChips}"/>
+                </Panel>
+            </Grid>
+        </Border>
+
+        <!-- ══════════════ RESULT AREA ══════════════ -->
+        <Panel Grid.Row="1" Margin="14,10,14,14">
+            <!-- Across is disabled, so an answer is laid out to the cell's width rather than to an unbounded one. The newest answer
+                 is brought into view as it arrives, unless the reader has scrolled back to an earlier one. -->
+            <ScrollViewer x:Name="ResultScroller"
+                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          behaviors:ScrollFollowsEnd.IsEnabled="True"
+                          IsVisible="{Binding HasResults}">
+                <ItemsControl x:Name="ResultList" ItemsSource="{Binding Results}"
+                              AutomationProperties.AutomationId="Solver_Results">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SolverResultViewModel">
+                            <Border Classes="cell" Classes.error="{Binding IsError}">
+                                <Grid RowDefinitions="Auto,Auto">
+                                    <DockPanel Grid.Row="0" Margin="0,0,0,6">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+                                            <Button Classes="icon" Content="⎘"
+                                                    ToolTip.Tip="{loc:Str Solver.Result.CopyTip}"
+                                                    Command="{Binding CopyCommand}"
+                                                    AutomationProperties.AutomationId="Solver_Result_Copy"/>
+                                            <Button Classes="icon" Content="↥"
+                                                    ToolTip.Tip="{loc:Str Solver.Result.UseAsDefinitionTip}"
+                                                    Command="{Binding UseAsDefinitionCommand}"
+                                                    AutomationProperties.AutomationId="Solver_Result_UseAsDefinition"/>
+                                            <Button Classes="icon" Content="✕"
+                                                    ToolTip.Tip="{loc:Str Solver.Result.RemoveTip}"
+                                                    Command="{Binding RemoveCommand}"
+                                                    AutomationProperties.AutomationId="Solver_Result_Remove"/>
+                                        </StackPanel>
+
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border Background="{DynamicResource AccentSubtleBrush}" CornerRadius="3" Padding="6,1" Margin="0,0,8,0">
+                                                <TextBlock Text="{Binding ChipLabel}" FontSize="11" Foreground="{DynamicResource AccentBrush}"/>
+                                            </Border>
+                                            <TextBlock Text="{Binding Definition}" FontSize="11" MaxWidth="620"
+                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+
+                                    <!-- While the solver works: a note and a running bar, so a slow AI answer shows as something
+                                         happening rather than nothing. -->
+                                    <StackPanel Grid.Row="1" Spacing="6" IsVisible="{Binding IsBusy}">
+                                        <TextBlock Text="{loc:Str Solver.Result.Working}" FontSize="12" FontStyle="Italic"
+                                                   Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <ProgressBar IsIndeterminate="True" Height="2" MinHeight="2"
+                                                     Foreground="{DynamicResource AccentBrush}" Background="Transparent"/>
+                                    </StackPanel>
+
+                                    <!-- The answer, as markdown with its maths typeset. -->
+                                    <surface:NexaTextSurface Grid.Row="1" IsVisible="{Binding !IsBusy}"
+                                                             Document="{Binding Markdown, Converter={x:Static surface:AsEditedDocument.Instance}}"
+                                                             AutomationProperties.AutomationId="Solver_ResultBody"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <TextBlock Text="{loc:Str Solver.Result.Empty}" FontSize="13"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Foreground="{DynamicResource TextMutedBrush}"
+                       IsVisible="{Binding !HasResults}"/>
+        </Panel>
+    </Grid>
+</UserControl>
