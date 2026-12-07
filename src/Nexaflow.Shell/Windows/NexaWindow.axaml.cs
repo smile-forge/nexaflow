@@ -11,7 +11,6 @@ using Microsoft.Extensions.Logging;
 
 using Nexaflow.Interaction;
 using Nexaflow.Localization;
-
 using Nexaflow.Shell.Controls;
 using Nexaflow.Shell.Lifetime;
 using Nexaflow.Shell.Platform;
@@ -19,7 +18,6 @@ using Nexaflow.Shell.Services;
 using Nexaflow.Shell.Themes;
 using Nexaflow.Shell.ViewModels;
 using Nexaflow.Visuals.Avalonia.Common.Dropping;
-
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
 
 namespace Nexaflow.Shell.Windows;
