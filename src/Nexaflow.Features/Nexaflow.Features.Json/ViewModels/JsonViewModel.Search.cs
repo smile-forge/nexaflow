@@ -222,7 +222,7 @@ internal sealed partial class JsonViewModel : ISearchable
         if (_matchSeeds.TryGetValue(rootChildIndex, out var seed))
             _offsets.Record(seed.FirstIndex, seed.Offset);
 
-        await LoadFromIndexAsync(rootChildIndex);
+        await StartVirtualRead(rootChildIndex);
         MarkSearchHits();
         return TrySelectDepth1(rootChildIndex);
     }

@@ -443,9 +443,45 @@ public class JsonViewModelTests
         }
         finally
         {
+            // The last read the loop asked for may still be open on the file: closing the page calls it off, and it lets go once done.
             vm.Dispose();
+            await vm.VirtualRead;
             File.Delete(path);
         }
+    }
+
+    [TestMethod]
+    [CoversNode("json-windowing")]
+    public async Task ClosingThePage_CallsOffItsRead_AndStartsNoOther_SoItsFileCanGo()
+    {
+        var sb = new System.Text.StringBuilder("[\n");
+        for (var i = 0; i < 30000; i++)
+            sb.Append($"  {{ \"id\": {i}, \"name\": \"item_{i}\" }}").Append(i < 29999 ? ",\n" : "\n");
+        sb.Append("]\n");
+        var path = WriteTempJson(sb.ToString());
+
+        var queue = new System.Collections.Generic.Queue<Action>();
+        var shell = Substitute.For<IShellServices>();
+        shell.RunOnUiAsync(Arg.Any<Action>()).Returns(ci => { queue.Enqueue(ci.Arg<Action>()); return Task.CompletedTask; });
+        var vm = new JsonViewModel(path, VirtualFileSystem.Instance, new JsonPathEvaluator(), shell);
+        await vm.LoadAsync(CancellationToken.None);
+        await vm.Prepopulation;
+
+        // A read toward the end of the list, still in flight when the page closes.
+        var count = vm.DisplayItems.Count;
+        vm.SetVisibleRange(count - 30, count - 1);
+        vm.TriggerVirtualLoads();
+        var read = vm.VirtualRead;
+        vm.Dispose();
+        await read;
+
+        File.Delete(path);
+        Assert.IsFalse(File.Exists(path), "once its read has settled, the closed page holds the file no longer");
+
+        // What the read had already asked of the UI thread runs after the close, as the dispatcher would run it.
+        while (queue.Count > 0) queue.Dequeue()();
+        vm.TriggerVirtualLoads();
+        Assert.AreSame(read, vm.VirtualRead, "a closed page starts no read of its file");
     }
 
     [TestMethod]

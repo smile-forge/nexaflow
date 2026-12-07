@@ -713,10 +713,46 @@
           "method": "OnLyricTapped"
         }
       ]
+    },
+    "json-windowing": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonFileLoaderTests.cs",
+            "class": "JsonFileLoaderTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonFileLoaderTests.cs",
+            "class": "JsonFileLoaderTests",
+            "method": "LoadAsync_LargeArray_StreamsFrontBatchPlusVirtualTail"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonFileLoaderTests.cs",
+            "class": "JsonFileLoaderTests",
+            "method": "LoadVirtualChunkAsync_FromTail_ReturnsNextBatch"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonFileLoaderTests.cs",
+            "class": "JsonFileLoaderTests",
+            "method": "LoadAsync_InvalidJson_ReturnsError"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Json/JsonViewModelTests.cs",
+            "class": "JsonViewModelTests",
+            "method": "ClosingThePage_CallsOffItsRead_AndStartsNoOther_SoItsFileCanGo"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 42,
+  "changed_sets": 43,
   "touched_nodes": [
     "audio",
     "audio-ai-act",
@@ -750,6 +786,7 @@
     "audio-trackinfo",
     "audio-transport",
     "audio-volume",
-    "audio-waveform"
+    "audio-waveform",
+    "json-windowing"
   ]
 }
