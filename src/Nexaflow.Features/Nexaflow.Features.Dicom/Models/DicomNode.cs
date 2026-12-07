@@ -41,8 +41,6 @@ public sealed partial class DicomNode : ObservableObject
     [ObservableProperty] private string _display = string.Empty;
 
     [ObservableProperty] private bool _isExpanded = true;
-    [ObservableProperty] private bool _isSelected;
-
     /// <summary>A per-kind glyph for the tree (a symbol string, not a colour).</summary>
     public string Glyph => Kind switch
     {

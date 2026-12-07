@@ -1,9 +1,10 @@
-<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+<!--
+    The DICOM viewer's own tokens, shipped as an IThemeContribution so they merge BELOW the active theme: every theme gets these defaults,
+    and any theme may retune a key by name. A DICOM stage is conventionally a dark backdrop for greyscale imaging, whatever the theme; the
+    words in the image's corners are light over it, and the annotations a warm yellow that stays legible over bright tissue.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-
-    <!-- Feature-owned theme tokens (merged below the active theme, so any theme may retune them by key).
-         A DICOM viewport is conventionally a dark backdrop for greyscale imaging; the annotation/overlay
-         colours are read at paint time by the measurement overlay. -->
 
     <Color x:Key="Dicom.ViewportColor">#FF0A0A0A</Color>
     <SolidColorBrush x:Key="Dicom.Viewport" Color="{StaticResource Dicom.ViewportColor}"/>

@@ -8,8 +8,6 @@
 src/Nexaflow.Features/Nexaflow.Features.AIChat/ViewModels/AiChatViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.AIChat/ViewModels/ConversationViewModel.cs
 
-src/Nexaflow.Features/Nexaflow.Features.Dicom/ViewModels/DicomViewModel.cs
-src/Nexaflow.Features/Nexaflow.Features.Dicom/ViewModels/MeasurementViewModel.cs
 
 src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontFaceViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontItemViewModel.cs

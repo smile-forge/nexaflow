@@ -1,4 +1,3 @@
-using System.Windows;
 using Nexaflow.Features.Dicom.Models;
 using Nexaflow.Localization;
 
@@ -12,7 +11,7 @@ namespace Nexaflow.Features.Dicom.Services;
 /// </summary>
 internal static class MeasurementMath
 {
-    public static string LengthLabel(Point a, Point b, DicomInstanceInfo? info)
+    public static string LengthLabel(ImagePoint a, ImagePoint b, DicomInstanceInfo? info)
     {
         var dxPx = b.X - a.X;
         var dyPx = b.Y - a.Y;
@@ -25,17 +24,19 @@ internal static class MeasurementMath
         return $"{Math.Sqrt(dxPx * dxPx + dyPx * dyPx):0.0} px";
     }
 
-    public static string AngleLabel(Point a, Point vertex, Point b)
+    /// <summary>The interior angle at <paramref name="vertex"/> between its two arms, in degrees.</summary>
+    public static string AngleLabel(ImagePoint a, ImagePoint vertex, ImagePoint b)
     {
-        var v1 = new Vector(a.X - vertex.X, a.Y - vertex.Y);
-        var v2 = new Vector(b.X - vertex.X, b.Y - vertex.Y);
-        if (v1.Length == 0 || v2.Length == 0) return "0.0°";
-        return $"{Math.Abs(Vector.AngleBetween(v1, v2)):0.0}°";
+        double x1 = a.X - vertex.X, y1 = a.Y - vertex.Y;
+        double x2 = b.X - vertex.X, y2 = b.Y - vertex.Y;
+        if ((x1 == 0 && y1 == 0) || (x2 == 0 && y2 == 0)) return "0.0°";
+        var degrees = Math.Atan2(x1 * y2 - y1 * x2, x1 * x2 + y1 * y2) * 180 / Math.PI;
+        return $"{Math.Abs(degrees):0.0}°";
     }
 
     /// <summary>Area + (when samplable) mean/SD intensity for a rectangular or elliptical ROI defined by
     /// two opposite corners in image space.</summary>
-    public static string RoiLabel(Point c0, Point c1, bool ellipse, DicomInstanceInfo? info, PixelSampler? sampler)
+    public static string RoiLabel(ImagePoint c0, ImagePoint c1, bool ellipse, DicomInstanceInfo? info, PixelSampler? sampler)
     {
         var x0 = (int)Math.Round(Math.Min(c0.X, c1.X));
         var y0 = (int)Math.Round(Math.Min(c0.Y, c1.Y));

@@ -65,18 +65,7 @@ WizardBackButton
 
 
 
-# src/Nexaflow.Features/Nexaflow.Features.Dicom/Views/DicomView.xaml
-Dicom_CinePlay
-Dicom_FrameSlider
-Dicom_NextFrame
-Dicom_Preset_Brain
-Dicom_Preset_Lung
-Dicom_Preset_Soft
-Dicom_PrevFrame
-Dicom_Tool_Angle
-Dicom_Tool_Ellipse
-Dicom_Tool_Probe
-Dicom_Tool_Rect
+
 
 # src/Nexaflow.Features/Nexaflow.Features.Dotnet/Viewlets/DotnetViewletView.xaml
 Dotnet_TargetButton

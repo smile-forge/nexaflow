@@ -1,12 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    The DICOM viewer: a study's Patient → Study → Series → Instance tree, its images drawn at a window and level with cine through
+    multi-frame ones, measured and probed, its tags in a drawer, and its encapsulated reports opened in their own viewers. What it holds
+    that no view needs is its model and services (Models/, Services/: the container and its loading, the renderer handing back a frame's
+    pixels, the measurement geometry, the words in the image's corners and those the assistant reads, the reports taken out of the study);
+    the page's view-model stands over them, drawn by an Avalonia view (Views/, [ViewFor]) on the shared pan/zoom surface, so the feature
+    ships with the Avalonia shell, which finds it in its catalog.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
@@ -20,14 +28,16 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Viewport\Nexaflow.Visuals.Viewport.csproj" />
+    <!-- The file system an instance is read through — on disk, in an archive or on a location — and the session's temp folder. -->
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- [ViewFor], {loc:Str}, the pan/zoom surface the image is shown on, the tree's bringing into view, and the radio groups' converter. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
     <InternalsVisibleTo Include="Nexaflow.Tests.Features.WindowsOS" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
 
 </Project>
