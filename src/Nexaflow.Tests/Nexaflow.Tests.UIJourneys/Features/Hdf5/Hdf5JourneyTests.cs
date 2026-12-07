@@ -1,6 +1,7 @@
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
+using FlaUI.Core.WindowsAPI;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 
@@ -35,7 +36,7 @@ public class Hdf5JourneyTests : UiJourneyTestBase
         CheckPresent("Rows dimension", "Hdf5_SliceRowAxis");
         CheckPresent("Columns dimension", "Hdf5_SliceColAxis");
         CheckExists("Index slider for the held dimension", "Hdf5_SliceIndex0");
-        Check("Index box takes an exact index", () => TypeInto("Hdf5_SliceIndexBox0", "2"));
+        Check("Index box holds the dimension at the index typed", () => TypeIndex("Hdf5_SliceIndexBox0", "Hdf5_SliceIndex0", 2));
 
         // Wider than the table lays out: the column window appears.
         Check("A wide dataset opens", () => SelectInTree(tree, "measurements", "matrix"));
@@ -57,6 +58,23 @@ public class Hdf5JourneyTests : UiJourneyTestBase
                   () => WaitForFs(() => Exists("Hdf5_AttributeFilter"), 3));
 
         AssertJourney();
+    }
+
+    /// <summary>
+    /// Types an index into a held dimension's box — a spinner, whose text is the edit inside it — and Enter, then waits for the
+    /// dimension's slider to stand at it.
+    /// </summary>
+    private bool TypeIndex(string boxId, string sliderId, int index)
+    {
+        var box = WaitFor(() => MainWindow.FindFirstDescendant(cf => cf.ByAutomationId(boxId)), 5);
+        if (box?.FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit)) is not { } edit) return false;
+        edit.AsTextBox().Text = index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        edit.Focus();
+        Keyboard.Type(VirtualKeyShort.RETURN);
+        Wait.UntilInputIsProcessed();
+
+        var slider = MainWindow.FindFirstDescendant(cf => cf.ByAutomationId(sliderId));
+        return slider is not null && WaitForFs(() => slider.Patterns.RangeValue.Pattern.Value.Value == index, 3);
     }
 
     /// <summary>Expands each named row down the tree and selects the last, through the rows' own patterns.</summary>

@@ -125,13 +125,14 @@ public sealed partial class Hdf5TableViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Lays the slice on the table: its headings and the length of its rows. Rows of a new length are a table laid out afresh, read from
-    /// its top; rows of the same length keep their place while the window there is read again.
+    /// its top; rows of the same length keep their place while the window there is read again — waiting, where the columns changed.
     /// </summary>
     private void Lay()
     {
         var view  = Slice.Snapshot();
         var names = view.ColumnNames(Dataset.Name);
-        if (!names.SequenceEqual(Columns)) Columns = names;
+        var newColumns = !names.SequenceEqual(Columns);
+        if (newColumns) Columns = names;
         ColumnWidth = view.HasElementColumns ? ElementColumnWidth : ValueColumnWidth;
 
         var count = (int)Math.Min(view.RowExtent, int.MaxValue);
@@ -141,5 +142,7 @@ public sealed partial class Hdf5TableViewModel : ObservableObject, IDisposable
             FocalRow      = 0;
             Rows.Reset(count);
         }
+        // Cells read for other columns would stand under the new headings until the window is read again: they wait instead.
+        else if (newColumns) Rows.Show(Rows.WindowStart, []);
     }
 }

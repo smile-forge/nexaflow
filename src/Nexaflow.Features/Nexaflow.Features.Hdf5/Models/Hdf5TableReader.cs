@@ -3,7 +3,11 @@ using Nexaflow.IO.Hdf5;
 namespace Nexaflow.Features.Hdf5.Models;
 
 /// <summary>One row of a dataset's table: where it stands, counted from 0 as HDF5 indices are, and its cells as the reader formats them.</summary>
-public sealed record Hdf5TableRow(int Index, IReadOnlyList<string> Cells);
+public sealed record Hdf5TableRow(int Index, IReadOnlyList<string> Cells)
+{
+    /// <summary>The cell of <paramref name="column"/>, or null past the row's last — a row read for other columns, still shown while its successor is read.</summary>
+    public string? this[int column] => (uint)column < (uint)Cells.Count ? Cells[column] : null;
+}
 
 /// <summary>
 /// Reads a dataset's table a window at a time: a run of rows is one selection of the dataset — one hyperslab — through the slice as it

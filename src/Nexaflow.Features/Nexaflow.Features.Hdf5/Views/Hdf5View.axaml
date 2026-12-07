@@ -208,92 +208,98 @@
             </Border>
 
             <!-- Slice bar: rows, columns, an index for every other dimension of N-D data, and the window of columns across wide data. -->
-            <Border Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="12,4"
-                    IsVisible="{Binding Table.Slice.HasSlice, FallbackValue=False}">
-                <WrapPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,16,2"
-                                IsVisible="{Binding Table.Slice.CanChooseAxes, FallbackValue=False}">
-                        <TextBlock Classes="muted" Text="{loc:Str Hdf5.Slice.Rows}" VerticalAlignment="Center"/>
-                        <ComboBox AutomationProperties.AutomationId="Hdf5_SliceRowAxis" MinWidth="130"
-                                  ItemsSource="{Binding Table.Slice.Axes, FallbackValue={x:Null}}"
-                                  SelectedItem="{Binding Table.Slice.RowAxis, Mode=TwoWay, FallbackValue={x:Null}}">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate x:DataType="vm:Hdf5AxisOption">
-                                    <TextBlock Text="{Binding Label}"/>
+            <Panel Grid.Row="1" IsVisible="{Binding IsTableContent}">
+                <Border DataContext="{Binding Table}" x:DataType="vm:Hdf5TableViewModel"
+                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="12,4"
+                        IsVisible="{Binding Slice.HasSlice}">
+                    <WrapPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,16,2"
+                                    IsVisible="{Binding Slice.CanChooseAxes}">
+                            <TextBlock Classes="muted" Text="{loc:Str Hdf5.Slice.Rows}" VerticalAlignment="Center"/>
+                            <ComboBox AutomationProperties.AutomationId="Hdf5_SliceRowAxis" MinWidth="130"
+                                      ItemsSource="{Binding Slice.Axes}"
+                                      SelectedItem="{Binding Slice.RowAxis, Mode=TwoWay}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:Hdf5AxisOption">
+                                        <TextBlock Text="{Binding Label}"/>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,16,2"
+                                    IsVisible="{Binding Slice.CanChooseColumns}">
+                            <TextBlock Classes="muted" Text="{loc:Str Hdf5.Slice.Columns}" VerticalAlignment="Center"/>
+                            <ComboBox AutomationProperties.AutomationId="Hdf5_SliceColAxis" MinWidth="130"
+                                      ItemsSource="{Binding Slice.Axes}"
+                                      SelectedItem="{Binding Slice.ColumnAxis, Mode=TwoWay}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:Hdf5AxisOption">
+                                        <TextBlock Text="{Binding Label}"/>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding Slice.FixedIndices}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <!-- A held dimension: dragged along with the slider, or typed exactly in the box beside it. -->
+                                <DataTemplate x:DataType="vm:Hdf5FixedIndex">
+                                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,16,2">
+                                        <TextBlock Classes="muted" Text="{Binding Label}" VerticalAlignment="Center"/>
+                                        <Slider Width="140" Minimum="0" Maximum="{Binding Maximum}" VerticalAlignment="Center"
+                                                AutomationProperties.AutomationId="{Binding AutomationId}"
+                                                IsSnapToTickEnabled="True" TickFrequency="1" SmallChange="1" LargeChange="10"
+                                                Value="{Binding Index, Mode=TwoWay}"/>
+                                        <NumericUpDown MinWidth="96" Minimum="0" Maximum="{Binding MaximumIndex}" Increment="1"
+                                                       FormatString="0" ParsingNumberStyle="Integer" VerticalAlignment="Center"
+                                                       AutomationProperties.AutomationId="{Binding BoxAutomationId}"
+                                                       ToolTip.Tip="{loc:Str Hdf5.Slice.IndexTooltip}"
+                                                       Value="{Binding ExactIndex, Mode=TwoWay}"/>
+                                    </StackPanel>
                                 </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,16,2"
-                                IsVisible="{Binding Table.Slice.CanChooseColumns, FallbackValue=False}">
-                        <TextBlock Classes="muted" Text="{loc:Str Hdf5.Slice.Columns}" VerticalAlignment="Center"/>
-                        <ComboBox AutomationProperties.AutomationId="Hdf5_SliceColAxis" MinWidth="130"
-                                  ItemsSource="{Binding Table.Slice.Axes, FallbackValue={x:Null}}"
-                                  SelectedItem="{Binding Table.Slice.ColumnAxis, Mode=TwoWay, FallbackValue={x:Null}}">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate x:DataType="vm:Hdf5AxisOption">
-                                    <TextBlock Text="{Binding Label}"/>
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                    </StackPanel>
-                    <ItemsControl ItemsSource="{Binding Table.Slice.FixedIndices, FallbackValue={x:Null}}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <!-- A held dimension: dragged along with the slider, or typed exactly in the box beside it. -->
-                            <DataTemplate x:DataType="vm:Hdf5FixedIndex">
-                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,16,2">
-                                    <TextBlock Classes="muted" Text="{Binding Label}" VerticalAlignment="Center"/>
-                                    <Slider Width="140" Minimum="0" Maximum="{Binding Maximum}" VerticalAlignment="Center"
-                                            AutomationProperties.AutomationId="{Binding AutomationId}"
-                                            IsSnapToTickEnabled="True" TickFrequency="1" SmallChange="1" LargeChange="10"
-                                            Value="{Binding Index, Mode=TwoWay}"/>
-                                    <NumericUpDown MinWidth="96" Minimum="0" Maximum="{Binding MaximumIndex}" Increment="1"
-                                                   FormatString="0" ParsingNumberStyle="Integer" VerticalAlignment="Center"
-                                                   AutomationProperties.AutomationId="{Binding BoxAutomationId}"
-                                                   ToolTip.Tip="{loc:Str Hdf5.Slice.IndexTooltip}"
-                                                   Value="{Binding ExactIndex, Mode=TwoWay}"/>
-                                </StackPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,16,2"
-                                IsVisible="{Binding Table.Slice.HasColumnWindow, FallbackValue=False}">
-                        <TextBlock Classes="muted" Text="{Binding Table.Slice.ColumnWindowText, FallbackValue={x:Null}}" VerticalAlignment="Center"/>
-                        <Slider Width="180" Minimum="0" Maximum="{Binding Table.Slice.ColumnOffsetMaximum, FallbackValue=0}" VerticalAlignment="Center"
-                                AutomationProperties.AutomationId="Hdf5_ColumnOffset"
-                                ToolTip.Tip="{loc:Str Hdf5.Slice.ColumnOffsetTooltip}"
-                                IsSnapToTickEnabled="True" TickFrequency="1" SmallChange="1" LargeChange="256"
-                                Value="{Binding Table.Slice.ColumnOffset, Mode=TwoWay, FallbackValue=0}"/>
-                    </StackPanel>
-                </WrapPanel>
-            </Border>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,16,2"
+                                    IsVisible="{Binding Slice.HasColumnWindow}">
+                            <TextBlock Classes="muted" Text="{Binding Slice.ColumnWindowText}" VerticalAlignment="Center"/>
+                            <Slider Width="180" Minimum="0" Maximum="{Binding Slice.ColumnOffsetMaximum}" VerticalAlignment="Center"
+                                    AutomationProperties.AutomationId="Hdf5_ColumnOffset"
+                                    ToolTip.Tip="{loc:Str Hdf5.Slice.ColumnOffsetTooltip}"
+                                    IsSnapToTickEnabled="True" TickFrequency="1" SmallChange="1" LargeChange="256"
+                                    Value="{Binding Slice.ColumnOffset, Mode=TwoWay}"/>
+                        </StackPanel>
+                    </WrapPanel>
+                </Border>
+            </Panel>
 
             <Panel Grid.Row="2">
                 <!-- The dataset: the rows on screen read a window at a time, a row not read yet waiting as a placeholder; cells select
                      and copy as tab-separated text. -->
-                <tables:NexaGrid x:Name="TableGrid" AutomationProperties.AutomationId="Hdf5_Table"
-                                 IsVisible="{Binding IsTableContent}"
-                                 ItemsSource="{Binding Table.Rows, FallbackValue={x:Null}}"
-                                 views:Hdf5GridColumns.ColumnWidth="{Binding Table.ColumnWidth, FallbackValue=110}"
-                                 views:Hdf5GridColumns.Headers="{Binding Table.Columns, FallbackValue={x:Null}}"
-                                 RowHeight="24" IsReadOnly="True" CanCopyRows="True"
-                                 SelectionUnit="Cell" SelectionMode="Extended"
-                                 Background="{DynamicResource BgBrush}"/>
+                <Panel IsVisible="{Binding IsTableContent}">
+                    <Panel DataContext="{Binding Table}" x:DataType="vm:Hdf5TableViewModel">
+                        <tables:NexaGrid x:Name="TableGrid" AutomationProperties.AutomationId="Hdf5_Table"
+                                         ItemsSource="{Binding Rows}"
+                                         views:Hdf5GridColumns.ColumnWidth="{Binding ColumnWidth}"
+                                         views:Hdf5GridColumns.Headers="{Binding Columns}"
+                                         RowHeight="24" IsReadOnly="True" CanCopyRows="True"
+                                         SelectionUnit="Cell" SelectionMode="Extended"
+                                         Background="{DynamicResource BgBrush}"/>
 
-                <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                        BorderThickness="1" CornerRadius="4" Padding="12,8" Margin="16" VerticalAlignment="Top"
-                        IsVisible="{Binding Table.Problem, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
-                    <StackPanel>
-                        <TextBlock Text="{loc:Str Hdf5.Content.ReadProblem}" Foreground="{DynamicResource WarningBrush}" FontWeight="SemiBold"/>
-                        <SelectableTextBlock Text="{Binding Table.Problem, FallbackValue={x:Null}}" Foreground="{DynamicResource TextMutedBrush}"
-                                             FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                    </StackPanel>
-                </Border>
+                        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1" CornerRadius="4" Padding="12,8" Margin="16" VerticalAlignment="Top"
+                                IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <StackPanel>
+                                <TextBlock Text="{loc:Str Hdf5.Content.ReadProblem}" Foreground="{DynamicResource WarningBrush}" FontWeight="SemiBold"/>
+                                <SelectableTextBlock Text="{Binding Problem}" Foreground="{DynamicResource TextMutedBrush}"
+                                                     FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </Panel>
+                </Panel>
 
                 <StackPanel Margin="16" IsVisible="{Binding IsGroupContent}">
                     <TextBlock Classes="pane" Text="{loc:Str Hdf5.Group.MembersTitle}" Margin="0,0,0,8"/>
