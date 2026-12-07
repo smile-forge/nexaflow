@@ -4,6 +4,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Hex.ViewModels;
 using NSubstitute;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Features.Hex.Models;
 
 namespace Nexaflow.Tests.Features.Hex;
 

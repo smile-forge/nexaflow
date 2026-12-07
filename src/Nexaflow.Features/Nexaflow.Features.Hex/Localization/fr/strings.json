@@ -28,6 +28,7 @@
   "Hex.Toolbar.SaveAs": "Enregistrer sous…",
   "Hex.Toolbar.Encoding": "Encodage :",
   "Hex.Toolbar.EncodingAuto": "Auto",
+  "Hex.Toolbar.EncodingTip": "Comment le volet de texte lit les octets. Auto suit une marque d'ordre des octets, sinon ASCII.",
   "Hex.Toolbar.EvalPaneTip": "Afficher/masquer le volet d'interprétation en texte",
   "Hex.Status.Size": "Taille : ",
   "Hex.Status.SelectionFormat": "Sélection : {0:N0} octets  (0x{1:X} – 0x{2:X})",
@@ -35,5 +36,12 @@
   "Hex.Status.ReadOnly": "LECTURE SEULE",
   "Hex.Status.Insert": "INSERTION",
   "Hex.Status.Overwrite": "ÉCRASEMENT",
-  "Hex.Error.SaveFailedFormat": "Échec de l'enregistrement : {0}"
+  "Hex.Status.EncodingTip": "L'encodage avec lequel le volet de texte lit les octets",
+  "Hex.Menu.CopyHex": "Copier en hexadécimal",
+  "Hex.Menu.CopyText": "Copier en texte",
+  "Hex.Menu.CopyOffset": "Copier le décalage",
+  "Hex.Menu.SelectAll": "Tout sélectionner",
+  "Hex.Error.SaveFailedFormat": "Échec de l'enregistrement : {0}",
+  "Hex.Error.CopyTooLargeFormat": "La sélection fait {0} ; une copie en prend au plus {1}. Sélectionnez moins, puis copiez à nouveau.",
+  "Hex.Error.CopyFailed": "Copie impossible : un autre programme utilise le presse-papiers."
 }
