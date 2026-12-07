@@ -1,0 +1,86 @@
+<!--
+    The scratchpad's own tokens, shipped as an IThemeContribution so they merge BELOW the active theme: every theme gets these defaults,
+    and any theme may retune a key by name (cooler paper on Ocean, say) without the shell or the feature naming the other.
+
+    The post-it bank: each colour a two-tone Fill gradient and a slightly darker Header strip, read by the notes, the colour picker and the
+    board's overview. The ink drawn on a note — its glyphs, its timer, the washes under the pointer — is dark on any paper, whatever the
+    theme. Then the board's paper (a faint grid that stays the same size at any zoom) and the overview's box of what the view shows.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Yellow -->
+    <LinearGradientBrush x:Key="PostIt.Yellow.Fill" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Color="#FFF59D" Offset="0"/>
+        <GradientStop Color="#FFF176" Offset="1"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="PostIt.Yellow.Header" Color="#FFE557"/>
+
+    <!-- Blue -->
+    <LinearGradientBrush x:Key="PostIt.Blue.Fill" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Color="#90CAF9" Offset="0"/>
+        <GradientStop Color="#64B5F6" Offset="1"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="PostIt.Blue.Header" Color="#42A5F5"/>
+
+    <!-- Green -->
+    <LinearGradientBrush x:Key="PostIt.Green.Fill" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Color="#A5D6A7" Offset="0"/>
+        <GradientStop Color="#81C784" Offset="1"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="PostIt.Green.Header" Color="#66BB6A"/>
+
+    <!-- Pink -->
+    <LinearGradientBrush x:Key="PostIt.Pink.Fill" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Color="#F48FB1" Offset="0"/>
+        <GradientStop Color="#F06292" Offset="1"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="PostIt.Pink.Header" Color="#EC407A"/>
+
+    <!-- Orange -->
+    <LinearGradientBrush x:Key="PostIt.Orange.Fill" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Color="#FFCC80" Offset="0"/>
+        <GradientStop Color="#FFA726" Offset="1"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="PostIt.Orange.Header" Color="#FF8700"/>
+
+    <!-- Purple -->
+    <LinearGradientBrush x:Key="PostIt.Purple.Fill" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Color="#CE93D8" Offset="0"/>
+        <GradientStop Color="#BA68C8" Offset="1"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="PostIt.Purple.Header" Color="#AB47BC"/>
+
+    <!-- White -->
+    <LinearGradientBrush x:Key="PostIt.White.Fill" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Color="#FAFAFA" Offset="0"/>
+        <GradientStop Color="#F5F5F5" Offset="1"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="PostIt.White.Header" Color="#E0E0E0"/>
+
+    <!-- What is drawn on the paper: the rotate knob's disc, the glyphs (↻ and ✕), the timer, and the washes under the pointer. -->
+    <SolidColorBrush x:Key="PostIt.Knob"         Color="#30000000"/>
+    <SolidColorBrush x:Key="PostIt.Ink.Glyph"    Color="#80000000"/>
+    <SolidColorBrush x:Key="PostIt.Ink.Timer"    Color="#99000000"/>
+    <SolidColorBrush x:Key="PostIt.Ink.Strong"   Color="#CC000000"/>
+    <SolidColorBrush x:Key="PostIt.Wash"         Color="#20000000"/>
+    <SolidColorBrush x:Key="PostIt.Wash.Strong"  Color="#40000000"/>
+
+    <!-- The shadow a note casts: one shape with its speech-bubble tail, so an effect on the note rather than a box shadow. -->
+    <DropShadowDirectionEffect x:Key="PostIt.Shadow" BlurRadius="14" ShadowDepth="4" Direction="315" Color="#40000000" Opacity="0.55"/>
+
+    <!-- The board's paper: a faint 40px grid, tiled over the view rather than drawn on the board, so it keeps its size at any zoom. -->
+    <DrawingBrush x:Key="Scratchpad.Paper" TileMode="Tile" DestinationRect="0,0,40,40">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#08FFFFFF" Geometry="M0,0 H40 V40 H0 Z"/>
+                <GeometryDrawing Brush="#0CFFFFFF" Geometry="M0,0 H1 V40 H0 Z M1,0 H40 V1 H1 Z"/>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+
+    <!-- The overview's box of what the view shows, over the note cloud. -->
+    <SolidColorBrush x:Key="Scratchpad.MinimapViewportStroke" Color="#C864B4FF"/>  <!-- a=200 -->
+    <SolidColorBrush x:Key="Scratchpad.MinimapViewportFill"   Color="#1E64B4FF"/>  <!-- a=30  -->
+
+</ResourceDictionary>

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Features.Scratchpad.Models;
 using Nexaflow.Features.Scratchpad.ViewModels;
 
 namespace Nexaflow.Features.Scratchpad.ClientTools;

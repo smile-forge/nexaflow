@@ -35,6 +35,7 @@
   "Scratchpad.Note.RotateTip": "Drag to rotate",
   "Scratchpad.Note.PinTip": "Click to pin/unpin",
   "Scratchpad.Note.RemoveTip": "Remove note",
+  "Scratchpad.Note.Placeholder": "Type to add a note…",
 
   "Scratchpad.Toolbar.New": "＋ New",
   "Scratchpad.Toolbar.NewTip": "Add a new post-it (or double-click canvas)",

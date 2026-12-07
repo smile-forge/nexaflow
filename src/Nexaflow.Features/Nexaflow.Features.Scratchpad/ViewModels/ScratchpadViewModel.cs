@@ -5,12 +5,12 @@ using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Scratchpad.ClientTools;
 using Nexaflow.Features.Scratchpad.Models;
 using Nexaflow.Features.Scratchpad.Services;
+using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Documents;
 using Nexaflow.Localization;
 using System.Collections.ObjectModel;
 using System.IO;
-using System.Windows;
 
 namespace Nexaflow.Features.Scratchpad.ViewModels;
 
@@ -56,26 +56,40 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable,
         _expiryTimer.Start();
     }
 
+    /// <summary>Puts the saved notes on the board. A note still kept as a flow-document section is read as its words, once, and kept so.</summary>
     private void LoadNotes()
     {
         foreach (var note in _store.LoadAll())
+        {
+            if (LegacyNoteContent.PlainText(note.Content) is { } words)
+            {
+                note.Content = words;
+                _store.Save(note);
+            }
             AddNoteViewModel(note);
+        }
     }
 
     private PostItViewModel AddNoteViewModel(PostItNote note)
     {
-        var vm = new PostItViewModel(note)
-        {
-            RequestRemove       = RemoveNote,
-            RequestSave         = ScheduleSave,
-            GetMaxZIndex        = () => Notes.Count > 0 ? Notes.Max(n => n.ZIndex) : 0,
-            GetNoteLifetime     = () => _config.GetNoteLifetime(),
-            OpenUrl             = HandleLink,
-            AttachmentDirectory = _store.AttachmentDir(note.Id),
-            Pictures            = PicturesOf(note.Id),
-            RequestUrlPreview   = (url, onReady) => QueueUrlPreview(note.Id, url, onReady),
-        };
+        var vm = Wire(new PostItViewModel(note));
         Notes.Add(vm);
+        return vm;
+    }
+
+    /// <summary>Joins a note to this board: its saving, its removal, its place in the z-order, its lifetime, its links, its attachments
+    /// and the previews fetched for them.</summary>
+    private PostItViewModel Wire(PostItViewModel vm)
+    {
+        var id = vm.Note.Id;
+        vm.RequestRemove       = RemoveNote;
+        vm.RequestSave         = ScheduleSave;
+        vm.GetMaxZIndex        = () => Notes.Count > 0 ? Notes.Max(n => n.ZIndex) : 0;
+        vm.GetNoteLifetime     = () => _config.GetNoteLifetime();
+        vm.OpenUrl             = HandleLink;
+        vm.AttachmentDirectory = _store.AttachmentDir(id);
+        vm.Pictures            = PicturesOf(id);
+        vm.RequestUrlPreview   = (url, onReady) => QueueUrlPreview(id, url, onReady);
         return vm;
     }
 
@@ -101,113 +115,126 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable,
 
     // ── Commands ─────────────────────────────────────────────────────────
 
-    /// <summary>A new post-it centred on <paramref name="canvasPosition"/> (notes are 200 wide),
+    /// <summary>A new post-it centred on <paramref name="at"/> (notes are 200 wide),
     /// with a fresh z-order, slight random tilt and the configured lifetime.</summary>
-    private PostItNote CreateNoteAt(Point canvasPosition, string content = "") => new()
+    private PostItNote CreateNoteAt(BoardPoint at, string content = "") => new()
     {
         Content   = content,
-        X         = canvasPosition.X - 100,
-        Y         = canvasPosition.Y - 100,
+        X         = at.X - 100,
+        Y         = at.Y - 100,
         ZIndex    = Notes.Count > 0 ? Notes.Max(n => n.ZIndex) + 1 : 1,
         Rotation  = (_rng.NextDouble() * 16) - 8,
         ExpiresAt = DateTimeOffset.Now + _config.GetNoteLifetime()
     };
 
-    public PostItViewModel AddNote(Point canvasPosition)
+    /// <summary>Saves <paramref name="note"/> and puts it on the board.</summary>
+    private PostItViewModel PutOnBoard(PostItNote note)
     {
-        var note = CreateNoteAt(canvasPosition);
         _store.Save(note);
         var vm = AddNoteViewModel(note);
-        vm.StartInEdit = true;   // freshly created empty note opens ready to type
         UpdateStatus();
+        return vm;
+    }
+
+    public PostItViewModel AddNote(BoardPoint at)
+    {
+        var vm = PutOnBoard(CreateNoteAt(at));
+        vm.StartInEdit = true;   // freshly created empty note opens ready to type
         return vm;
     }
 
     /// <summary>Creates a plain text/markdown note.</summary>
-    public PostItViewModel AddNoteWithContent(string content, Point canvasPosition)
-    {
-        var note = CreateNoteAt(canvasPosition, content);
-        _store.Save(note);
-        var vm = AddNoteViewModel(note);
-        UpdateStatus();
-        return vm;
-    }
+    public PostItViewModel AddNoteWithContent(string content, BoardPoint at) => PutOnBoard(CreateNoteAt(at, content));
 
     /// <summary>Creates an image post-it from a dropped image file: copies the file into the note's
     /// attachment folder (it then follows the note's lifetime) and renders it via <c>![](name)</c>.</summary>
-    public PostItViewModel AddImageNote(string sourcePath, Point canvasPosition)
+    public PostItViewModel AddImageNote(string sourcePath, BoardPoint at)
     {
-        var note = CreateNoteAt(canvasPosition);
+        var note = CreateNoteAt(at);
         var dir  = _store.EnsureAttachmentDir(note.Id);
         if (DroppedMedia.CopyImageInto(sourcePath, dir) is { } fileName)
         {
             note.Content = DroppedMedia.EmbedMarkdown(fileName);
-            SizeNoteToImage(note, Path.Combine(dir, fileName));
+            PictureFootprint.Fit(note, Path.Combine(dir, fileName));
         }
         else
         {
             note.Content = DroppedMedia.FileLinkMarkdown(sourcePath);   // couldn't copy → link instead
         }
-        _store.Save(note);
-        var vm = AddNoteViewModel(note);
-        UpdateStatus();
-        return vm;
+        return PutOnBoard(note);
     }
 
     /// <summary>Creates an image post-it from a raw bitmap (e.g. a browser image drag with no file):
     /// encodes it as PNG into the note's attachment folder.</summary>
-    public PostItViewModel AddBitmapNote(byte[] png, Point canvasPosition)
+    public PostItViewModel AddBitmapNote(byte[] png, BoardPoint at)
     {
-        var note = CreateNoteAt(canvasPosition);
+        var note = CreateNoteAt(at);
         var dir  = _store.EnsureAttachmentDir(note.Id);
         if (DroppedMedia.SaveImageInto(png, dir) is { } fileName)
         {
             note.Content = DroppedMedia.EmbedMarkdown(fileName);
-            SizeNoteToImage(note, Path.Combine(dir, fileName));
+            PictureFootprint.Fit(note, Path.Combine(dir, fileName));
         }
-        _store.Save(note);
-        var vm = AddNoteViewModel(note);
-        UpdateStatus();
-        return vm;
+        return PutOnBoard(note);
     }
 
     /// <summary>Creates a post-it with a clickable link to a non-image file or folder. Clicking it
     /// routes through the shell so it opens with its default action (see <see cref="HandleLink"/>).</summary>
-    public PostItViewModel AddFileLinkNote(string path, Point canvasPosition)
-    {
-        var note = CreateNoteAt(canvasPosition, DroppedMedia.FileLinkMarkdown(path));
-        _store.Save(note);
-        var vm = AddNoteViewModel(note);
-        UpdateStatus();
-        return vm;
-    }
+    public PostItViewModel AddFileLinkNote(string path, BoardPoint at) => PutOnBoard(CreateNoteAt(at, DroppedMedia.FileLinkMarkdown(path)));
 
     /// <summary>A note holding a file that came as content only — a mail's attachment, a file out of a zip — kept in
     /// the note's attachments and linked there.</summary>
-    public PostItViewModel AddAttachedFileNote(string path, Point canvasPosition)
+    public PostItViewModel AddAttachedFileNote(string path, BoardPoint at)
     {
-        var note = CreateNoteAt(canvasPosition);
+        var note = CreateNoteAt(at);
         var kept = DroppedMedia.KeepIn(path, _store.EnsureAttachmentDir(note.Id));
         note.Content = DroppedMedia.FileLinkMarkdown(kept ?? path);
-        _store.Save(note);
-        var vm = AddNoteViewModel(note);
-        UpdateStatus();
-        return vm;
+        return PutOnBoard(note);
     }
 
     /// <summary>Creates a post-it showing the bare URL immediately, then queues a background task to
     /// replace it with a rich preview (title, description, downloaded image) — see <see cref="UrlPreviewTask"/>.</summary>
-    public PostItViewModel AddUrlNote(string url, Point canvasPosition)
+    public PostItViewModel AddUrlNote(string url, BoardPoint at)
     {
-        var note = CreateNoteAt(canvasPosition, url);
-        _store.Save(note);
-        var vm = AddNoteViewModel(note);
-        UpdateStatus();
+        var vm = PutOnBoard(CreateNoteAt(at, url));
 
         // The note is the single URL block; on completion swap its whole content for the preview.
         // (onReady runs on the UI thread; setting Content triggers the debounced save.)
-        QueueUrlPreview(note.Id, url, md => vm.Content = md);
+        QueueUrlPreview(vm.Note.Id, url, md => vm.Content = md);
         return vm;
+    }
+
+    /// <summary>
+    /// Notes for what was dropped or pasted on the board at <paramref name="at"/>: a picture file becomes a picture note; any other file a
+    /// link to it, or — where it came as content only, a mail's attachment say — a copy kept with the note; a picture with no file a picture
+    /// note; a single web address a link note that fetches its preview; anything else the words or Markdown it carries. Several files
+    /// cascade so none hides another. Nothing, where it carries none of these.
+    /// </summary>
+    public IReadOnlyList<PostItViewModel> AddFromPayload(IDragPayload payload, BoardPoint at)
+    {
+        if (payload.CarriesFiles())
+        {
+            // Content has no place of its own to link to, so the note keeps it.
+            bool contentOnly = !payload.Contains(DragKinds.Files);
+            var files = payload.FilesOnDisk();
+            var added = new List<PostItViewModel>(files.Count);
+            for (int i = 0; i < files.Count; i++)
+            {
+                var pt = at.Offset(i * 24, i * 24);
+                added.Add(DroppedMedia.IsImageFile(files[i]) ? AddImageNote(files[i], pt)
+                        : contentOnly                        ? AddAttachedFileNote(files[i], pt)
+                        :                                      AddFileLinkNote(files[i], pt));
+            }
+            return added;
+        }
+
+        // A browser's picture with no file behind it.
+        if (payload.Image() is { } png) return [AddBitmapNote(png, at)];
+
+        if (DroppedMedia.TryGetSingleUrl(payload, out var url)) return [AddUrlNote(url, at)];
+
+        var content = ContentClipboard.Read(payload).Markdown;
+        return string.IsNullOrEmpty(content) ? [] : [AddNoteWithContent(content, at)];
     }
 
     /// <summary>Creates a board note from the AI: the given content on a fixed white, diagonally-rounded
@@ -215,36 +242,12 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable,
     /// centre with a slight cascade so successive notes don't perfectly overlap. Returns its snapshot.</summary>
     public NoteSnapshot AddNoteFromAi(string content)
     {
-        var basePt  = ViewportCenter();
         var cascade = Notes.Count % 8;
-        var note    = CreateNoteAt(new Point(basePt.X + cascade * 24, basePt.Y + cascade * 24), content);
+        var note    = CreateNoteAt(ViewportCenter().Offset(cascade * 24, cascade * 24), content);
         note.Color  = "White";
         note.Shape  = "DiagonalsRounded";
 
-        _store.Save(note);
-        var vm = AddNoteViewModel(note);
-        UpdateStatus();
-        return ToSnapshot(vm);
-    }
-
-    /// <summary>Sizes a note so a freshly added image fits without clipping, capped and aspect-preserved.</summary>
-    private static void SizeNoteToImage(PostItNote note, string imagePath)
-    {
-        try
-        {
-            var frame = System.Windows.Media.Imaging.BitmapFrame.Create(
-                new Uri(imagePath),
-                System.Windows.Media.Imaging.BitmapCreateOptions.None,
-                System.Windows.Media.Imaging.BitmapCacheOption.None);
-            double w = frame.PixelWidth, h = frame.PixelHeight;
-            if (w <= 0 || h <= 0) return;
-
-            const double max = 360, min = 140, padW = 16, chromeH = 44;
-            var scale = Math.Min(1.0, max / Math.Max(w, h));
-            note.Width  = Math.Max(min, w * scale + padW);
-            note.Height = Math.Max(min, h * scale + chromeH);
-        }
-        catch { /* keep default size */ }
+        return NoteSnapshot.Of(PutOnBoard(note).Note, DateTimeOffset.Now);
     }
 
     [RelayCommand]
@@ -277,16 +280,8 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable,
     {
         _store.RestoreFromRecycleBin(vm.Note);
         RecycleBinNotes.Remove(vm);
-        vm.ExpiresAt        = null;
-        vm.RequestRemove    = RemoveNote;
-        vm.RequestSave      = ScheduleSave;
-        vm.GetMaxZIndex     = () => Notes.Count > 0 ? Notes.Max(n => n.ZIndex) : 0;
-        vm.GetNoteLifetime  = () => _config.GetNoteLifetime();
-        vm.OpenUrl          = HandleLink;
-        vm.AttachmentDirectory = _store.AttachmentDir(vm.Note.Id);
-        vm.Pictures            = PicturesOf(vm.Note.Id);
-        vm.RequestUrlPreview   = (url, onReady) => QueueUrlPreview(vm.Note.Id, url, onReady);
-        Notes.Add(vm);
+        vm.ExpiresAt = null;
+        Notes.Add(Wire(vm));
         UpdateStatus();
     }
 
@@ -386,7 +381,7 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable,
         => StatusText = Notes.Count == 1 ? Str.Format("Scratchpad.Status.NoteCountOneFormat", Notes.Count)
                                          : Str.Format("Scratchpad.Status.NoteCountManyFormat", Notes.Count);
 
-    private Point ViewportCenter() => new(-OffsetX / Scale + 400, -OffsetY / Scale + 300);
+    private BoardPoint ViewportCenter() => new(-OffsetX / Scale + 400, -OffsetY / Scale + 300);
 
     public void Dispose()
     {
@@ -429,24 +424,8 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable,
     /// <summary>Snapshot of the notes currently on the board (excludes the recycle bin), front-most first,
     /// for the read-only AI tools. A copy, so the tools never touch the live UI collection.</summary>
     public IReadOnlyList<NoteSnapshot> SnapshotNotes()
-        => Notes.OrderByDescending(n => n.ZIndex).Select(ToSnapshot).ToList();
-
-    private static NoteSnapshot ToSnapshot(PostItViewModel n) => new(
-        n.Note.Id.ToString("N")[..8],
-        n.Color, n.Shape, n.IsPinned, TimeLeftText(n),
-        (int)n.X, (int)n.Y, (int)n.Width, (int)n.Height,
-        n.Content ?? string.Empty);
-
-    private static string TimeLeftText(PostItViewModel n)
     {
-        if (n.IsPinned || n.ExpiresAt is not { } exp) return "pinned";
-        var rem = exp - DateTimeOffset.Now;
-        if (rem <= TimeSpan.Zero) return "expiring";
-        return rem.TotalHours >= 1 ? $"{(int)rem.TotalHours}h {rem.Minutes}m left" : $"{rem.Minutes}m left";
+        var now = DateTimeOffset.Now;
+        return Notes.OrderByDescending(n => n.ZIndex).Select(n => NoteSnapshot.Of(n.Note, now)).ToList();
     }
 }
-
-/// <summary>An at-a-glance view of one board note for the AI tools — id, appearance, placement, content.</summary>
-public sealed record NoteSnapshot(
-    string Id, string Color, string Shape, bool Pinned, string TimeLeft,
-    int X, int Y, int Width, int Height, string Content);

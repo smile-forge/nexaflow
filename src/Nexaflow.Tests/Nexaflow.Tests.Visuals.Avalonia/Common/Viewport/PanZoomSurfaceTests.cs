@@ -1,4 +1,6 @@
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -225,5 +227,21 @@ public class PanZoomSurfaceTests
         {
             window.Close();
         }
+    });
+
+    [TestMethod]
+    public void TheSurface_IsAPaneToUiAutomation_SoTheIdItsHostGivesItFindsIt() => AvaloniaSession.Run(() =>
+    {
+        var surface = Over(800, 600);
+        AutomationProperties.SetAutomationId(surface, "Host_Canvas");
+
+        Showing(surface, _ =>
+        {
+            var peer = ControlAutomationPeer.CreatePeerForElement(surface);
+            Assert.AreEqual(AutomationControlType.Pane, peer.GetAutomationControlType());
+            Assert.IsTrue(peer.IsControlElement(), "in the tree a journey walks, not left out of it");
+            Assert.AreEqual("Host_Canvas", peer.GetAutomationId());
+            Assert.IsTrue(peer.GetChildren().Count > 0, "what it shows sits under it");
+        });
     });
 }

@@ -1,23 +1,37 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    The Scratchpad: a corkboard of post-it notes, each a little Markdown editor, kept on disk with its attachments and its recycle bin.
+    What it holds that no view needs is its model (Models/: a note as it is kept, a point on the board, what a picture sizes a note to,
+    what the AI tools read of one) and its services (Services/: the store, what a drop or a paste comes to, the edge-grip geometry, a
+    link's preview); the board's and each note's view-models stand over them, drawn by Avalonia views (Views/, [ViewFor]) on the shared
+    pan/zoom surface and text surface, so the feature ships with the Avalonia shell, which finds it in its catalog.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Viewport\Nexaflow.Visuals.Viewport.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Text\Nexaflow.Visuals.Text.csproj" />
-    <!-- A note's pictures, read from its attachment folder through the file system (DocumentPictures). -->
+    <!-- A note's pictures, read from its attachment folder through the file system (DocumentPictures), and what a copy or a paste is
+         written and read as (ContentClipboard). -->
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
+    <!-- Which dropped files are pictures to show rather than files to link (DecodablePictures). -->
     <ProjectReference Include="..\..\Nexaflow.Media\Nexaflow.Media.csproj" />
+    <!-- [ViewFor], {loc:Str}, the pan/zoom surface the board is on, the page search's chip, and the window's drops and clipboard. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <!-- The text surface each note is written on. Skia, which a dropped picture's size is read from its header with, comes with it. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Text\Nexaflow.Visuals.Avalonia.Text.csproj" />
   </ItemGroup>
 
 </Project>

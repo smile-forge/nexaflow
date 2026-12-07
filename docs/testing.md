@@ -65,10 +65,10 @@ usually a few lines and leaves the control thinner:
   `CameraPose → CameraPose`; `Model3DView`'s code-behind only reads the camera, applies, and writes it back. Every
   gesture and AI camera tool is assertable without a viewport.
 - **Pan/zoom canvases with an overview minimap** — cursor-anchored zoom, centring, and the canvas↔minimap
-  mapping and its inverse live in `Visuals.Viewport`'s `PanZoomMiniMap`, shared by `ImageView` and
-  `ScratchpadView`. "Zooming keeps the point under the cursor still", "the minimap only appears when something
-  is off-screen" and "clicking the minimap centres the viewport there" are asserted once, for both. The Avalonia
-  `PanZoomSurface` reckons with the same rules in `Nexaflow.Interaction`'s `PanZoomGeometry`, asserted in
+  mapping and its inverse live in `Visuals.Viewport`'s `PanZoomMiniMap`, which `ImageView` pans and zooms with.
+  "Zooming keeps the point under the cursor still", "the minimap only appears when something is off-screen" and
+  "clicking the minimap centres the viewport there" are asserted once, there. The Avalonia `PanZoomSurface` — the
+  Scratchpad's board — reckons with the same rules in `Nexaflow.Interaction`'s `PanZoomGeometry`, asserted in
   `Tests.Visuals.Avalonia`.
 - **Resizing a rotated post-it** — the rule is that the corner you are *not* dragging stays put, which needs
   the drag projected onto the note's own axes: `PostItGeometry.Resize`, outside `PostItControl`. Unrotated
@@ -176,7 +176,7 @@ working on:
 | **Audio** | the shape of a feature over a *device*: the readouts either side of playback are unit-tested, the device-bound half is `shouldnt` with a note naming what covers the rest |
 | **3D Model** | the same again for a live viewport — the camera maths is `CameraMath`, outside the code-behind, so every gesture and AI camera tool is assertable without a rendered scene |
 | **Video** | what to do when the whole feature sits on a native engine: the window *before* the engine exists is the tested one, because that is where the tab is actually exposed |
-| **Scratchpad** | a canvas rather than a document, whose pan/zoom seam is shared with Images in `Visuals.Common` |
+| **Scratchpad** | a canvas rather than a document, on the shared Avalonia pan/zoom surface; what a drop or a paste becomes is the view-models', so it is asserted with no view, and the view's own gestures are driven headless in `Tests.Shell` |
 | **Projects** | two tabs plus two file-explorer viewlets under one UI node, over an operations layer that carries most of the tests |
 | **Notebook** | the smallest complete example — two panels, four behaviours |
 | **Win Search** | a feature whose core (the index query) genuinely cannot run headlessly, so everything either side of it is what carries the tests |

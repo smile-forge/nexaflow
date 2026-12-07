@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
 using Avalonia.Controls.Presenters;
@@ -411,6 +412,9 @@ public class PanZoomSurface : ContentControl
         }
     }
 
+    /// <summary>A pane to UI Automation, so the id its host gives it finds it — the WPF surface was one too, and a journey aims a drop at it.</summary>
+    protected override AutomationPeer OnCreateAutomationPeer() => new PanZoomSurfaceAutomationPeer(this);
+
     protected override void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);
@@ -590,4 +594,17 @@ public class PanZoomSurface : ContentControl
         PseudoClasses.Set(CornerTopRight, corner == MiniMapCorner.TopRight);
         PseudoClasses.Set(CornerTopLeft, corner == MiniMapCorner.TopLeft);
     }
+}
+
+/// <summary>
+/// A <see cref="PanZoomSurface"/> as UI Automation sees it: a pane, named by its host's AutomationId, holding what it shows. Without one
+/// a surface would be a bare control, which Avalonia leaves out of the automation tree, and its id with it.
+/// </summary>
+public sealed class PanZoomSurfaceAutomationPeer(PanZoomSurface owner) : ControlAutomationPeer(owner)
+{
+    protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Pane;
+
+    protected override bool IsControlElementCore() => true;
+
+    protected override bool IsContentElementCore() => true;
 }

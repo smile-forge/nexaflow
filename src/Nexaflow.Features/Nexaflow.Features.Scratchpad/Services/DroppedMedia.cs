@@ -4,15 +4,15 @@ using System.IO;
 using System.Text.RegularExpressions;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
+using Nexaflow.IO.Documents;
 using Nexaflow.Media;
-using Nexaflow.Visuals.Common.Previews;
 
 namespace Nexaflow.Features.Scratchpad.Services;
 
 /// <summary>
-/// Shared helpers for turning dropped/pasted content into post-it media and markdown. Used by both the
-/// canvas (which creates new notes) and an existing note (which inserts blocks), so the image-detection,
-/// attachment-copying and file-link formatting live in one place.
+/// Turns dropped or pasted content into post-it media and Markdown. Used by the board (which makes new notes of it) and by a note (which
+/// writes it into itself), so telling a picture from a file from a link, keeping what came as content only, and writing a file's link
+/// live in one place.
 /// </summary>
 [LocalDiskOnly("a picture or file dropped from Windows, which is on this disk, kept in the note's attachments in the app's config folder")]
 public static partial class DroppedMedia
@@ -28,6 +28,40 @@ public static partial class DroppedMedia
     {
         url = data.Link() ?? WebLinks.SingleAddress(data.Text()) ?? string.Empty;
         return url.Length > 0;
+    }
+
+    /// <summary>True when <paramref name="data"/> is something a note keeps beside itself and links or shows — a file, a picture, or a web
+    /// address — rather than words it writes in.</summary>
+    public static bool IsKept(IDragPayload data) =>
+        TryGetSingleUrl(data, out _) || data.CarriesFiles() || data.Contains(DragKinds.Image);
+
+    /// <summary>
+    /// The Markdown a note writes for <paramref name="data"/>: a picture copied into <paramref name="dir"/> (the note's attachment folder) and
+    /// embedded; a file or folder linked where it is, or — where it came as content only — kept in that folder and linked there; words as
+    /// they are. Null where it is nothing a note keeps. A web address is written as itself; fetching its preview is the note's.
+    /// </summary>
+    public static string? ToMarkdown(IDragPayload data, string? dir)
+    {
+        if (data.CarriesFiles())
+        {
+            bool contentOnly = !data.Contains(DragKinds.Files);
+            var blocks = new List<string>();
+            foreach (var file in data.FilesOnDisk())
+            {
+                if (IsImageFile(file) && dir is not null && CopyImageInto(file, dir) is { } name)
+                    blocks.Add(EmbedMarkdown(name));
+                else if (contentOnly && dir is not null && KeepIn(file, dir) is { } kept)
+                    blocks.Add(FileLinkMarkdown(kept));
+                else
+                    blocks.Add(FileLinkMarkdown(file));
+            }
+            if (blocks.Count > 0) return string.Join("\n\n", blocks);
+        }
+
+        if (dir is not null && data.Image() is { } png && SaveImageInto(png, dir) is { } pictureName)
+            return EmbedMarkdown(pictureName);
+
+        return ContentClipboard.Read(data).Markdown is { Length: > 0 } read ? read : null;
     }
 
     /// <summary>
@@ -74,7 +108,7 @@ public static partial class DroppedMedia
             File.Copy(sourcePath, Path.Combine(dir, name), overwrite: false);
             return name;
         }
-        catch { return null; }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException) { return null; }
     }
 
     /// <summary>Writes a picture's PNG bytes (e.g. a browser image drag) into <paramref name="dir"/>;
