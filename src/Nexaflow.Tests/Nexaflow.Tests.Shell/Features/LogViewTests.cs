@@ -177,6 +177,8 @@ public class LogViewTests
         Assert.IsFalse(copy.IsEffectivelyEnabled, "nothing to copy yet");
 
         var strip = view.GetVisualDescendants().OfType<LineSelectionMargin>().Single();
+        var numbers = view.GetVisualDescendants().OfType<LineNumberMargin>().Single();
+        Assert.IsTrue(strip.TranslatePoint(default, window)!.Value.X < numbers.TranslatePoint(default, window)!.Value.X, "the strip stands at the page's edge, outside the numbers");
         var firstLine = Surface(view).LinesShown().First();
         var at = strip.TranslatePoint(new Point(strip.Bounds.Width / 2, firstLine.Top + firstLine.Height / 2), window)!.Value;
 

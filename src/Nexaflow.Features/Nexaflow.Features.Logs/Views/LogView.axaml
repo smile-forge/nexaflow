@@ -149,9 +149,10 @@
                                      HorizontalScrollBarVisibility="Auto"
                                      Background="{DynamicResource BgBrush}"
                                      AutomationProperties.AutomationId="Log_Document">
+                <!-- Outward from the page: the numbers beside the text, the line-picking strip at the page's edge. -->
                 <surface:NexaTextSurface.LeadingMargins>
-                    <views:LineSelectionMargin Log="{Binding}"/>
                     <surface:LineNumberMargin FirstNumber="{Binding FirstLineNumber}" IsVisible="{Binding ShowLineNumbers}"/>
+                    <views:LineSelectionMargin Log="{Binding}"/>
                 </surface:NexaTextSurface.LeadingMargins>
             </surface:NexaTextSurface>
 
