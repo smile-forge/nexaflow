@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
@@ -219,6 +220,56 @@ public class NexaGridTests
         Assert.IsNull(h.Grid.Columns[0].SortDirection, "the page shows its own sort");
         Assert.AreEqual("row0000", ((GridItem)h.Grid.ItemAt(0)!).Name);
     });
+
+    /// <summary>
+    /// A header that may return to the list's own order turns the rows up, down, then back as the list has them — the grid's own
+    /// sort let go, the chevron gone, the selection on its item — and up again after that.
+    /// </summary>
+    [TestMethod]
+    public void AHeaderThatReturnsToOwnOrder_GoesUpDownThenBack_KeepingTheSelection()
+    {
+        var items = new ObservableCollection<GridItem>(new[] { "charlie", "alpha", "bravo" }.Select((name, i) => new GridItem(name, i)));
+        NexaGridHarness.Run(items, h =>
+        {
+            var name = h.Grid.Columns[0];
+            h.Grid.SelectedItem = items[2];
+            string Shown() => string.Join(",", Enumerable.Range(0, h.Grid.RowCount).Select(i => ((GridItem)h.Grid.ItemAt(i)!).Name));
+
+            h.Click(Header(h, "Name"));
+            Assert.AreEqual("alpha,bravo,charlie", Shown());
+            h.Click(Header(h, "Name"));
+            Assert.AreEqual("charlie,bravo,alpha", Shown());
+            h.Click(Header(h, "Name"));
+            Assert.AreEqual("charlie,alpha,bravo", Shown(), "the list's own order");
+            Assert.IsNull(name.SortDirection);
+            Assert.IsFalse(Header(h, "Name").Classes.Contains(":sortascending") || Header(h, "Name").Classes.Contains(":sortdescending"), "no chevron");
+            Assert.AreSame(items[2], h.Grid.SelectedItem);
+
+            h.Click(Header(h, "Name"));
+            Assert.AreEqual(ListSortDirection.Ascending, name.SortDirection, "and up again");
+        }, setUp: grid => grid.CanReturnToOwnOrder = true);
+    }
+
+    [TestMethod]
+    public void AHeader_ByDefault_OnlyTurnsTheRowsUpAndDown() => NexaGridHarness.Run(NexaGridHarness.Items(5), h =>
+    {
+        for (var click = 0; click < 3; click++) h.Grid.Sort(h.Grid.Columns[0]);
+        Assert.AreEqual(ListSortDirection.Ascending, h.Grid.Columns[0].SortDirection, "up, down, up");
+    });
+
+    [TestMethod]
+    public void APageThatSorts_IsToldWhenTheRowsGoBackToTheirOwnOrder() => NexaGridHarness.Run(NexaGridHarness.Items(5), h =>
+    {
+        var asked = new List<ListSortDirection?>();
+        h.Grid.SortRequested += (_, e) =>
+        {
+            asked.Add(e.Direction);
+            e.Column.SortDirection = e.Direction;   // the page shows its own sort
+            e.Handled = true;
+        };
+        for (var click = 0; click < 3; click++) h.Grid.Sort(h.Grid.Columns[0]);
+        CollectionAssert.AreEqual(new ListSortDirection?[] { ListSortDirection.Ascending, ListSortDirection.Descending, null }, asked);
+    }, setUp: grid => grid.CanReturnToOwnOrder = true);
 
     [TestMethod]
     public void AFilter_ShowsOnlyWhatItLetsThrough_AndFollowsTheList() => NexaGridHarness.Run(NexaGridHarness.Items(10), h =>

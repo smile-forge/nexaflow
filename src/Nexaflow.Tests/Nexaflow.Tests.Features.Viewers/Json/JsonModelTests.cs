@@ -102,6 +102,19 @@ public class JsonModelTests
         Assert.IsFalse(file.IsModified, "ordering a table is not an edit");
     }
 
+    [TestMethod]
+    [CoversNode("json-table-mode")]
+    public async Task RestoringTheOwnOrder_PutsTheRowsBackAsTheArrayHasThem()
+    {
+        var file = await ReadAsync("""[ { "n": 2 }, { "n": 3 }, { "n": 1 } ]""");
+        var table = JsonTable.Of((JsonArrayNodeModel)file.Root!)!;
+
+        table.Rows.SortBy("n", ascending: true);
+        table.Rows.RestoreOwnOrder();
+
+        CollectionAssert.AreEqual(new[] { "2", "3", "1" }, Column(table, 0));
+    }
+
     // ── Where a windowed file's items start ───────────────────────────────────
 
     [TestMethod]
