@@ -27,13 +27,16 @@ public enum NexaGridActivation
 }
 
 /// <summary>A header asking for the rows to be ordered by its column. Handled, the page has sorted them; unhandled, the grid does.</summary>
-public sealed class NexaGridSortEventArgs(RoutedEvent routedEvent, NexaGridColumn column, ListSortDirection direction)
+public sealed class NexaGridSortEventArgs(RoutedEvent routedEvent, NexaGridColumn column, ListSortDirection? direction)
     : RoutedEventArgs(routedEvent)
 {
     public NexaGridColumn Column { get; } = column;
 
-    /// <summary>The way the rows would run: the other way from now, or up the first time.</summary>
-    public ListSortDirection Direction { get; } = direction;
+    /// <summary>
+    /// The way the rows would run: the other way from now, or up the first time; null — the list's own order — after down, where
+    /// the grid lets a header return there (<see cref="NexaGrid.CanReturnToOwnOrder"/>).
+    /// </summary>
+    public ListSortDirection? Direction { get; } = direction;
 }
 
 /// <summary>A row opened — a double-click, Enter, or UI Automation's Invoke.</summary>

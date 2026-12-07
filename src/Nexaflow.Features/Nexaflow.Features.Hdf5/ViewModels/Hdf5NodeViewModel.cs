@@ -65,8 +65,16 @@ public sealed partial class Hdf5NodeViewModel : ObservableObject
 
     [ObservableProperty] private string _display = string.Empty;
     [ObservableProperty] private bool _isExpanded;
-    [ObservableProperty] private bool _isSelected;
     [ObservableProperty] private bool _isVisible = true;
+
+    /// <summary>The rows from the root down to this one, each as the tree holds it — the way to bring this row into view.</summary>
+    public IReadOnlyList<object> Trail()
+    {
+        var trail = new List<object>();
+        for (var n = this; n is not null; n = n.Parent) trail.Add(n);
+        trail.Reverse();
+        return trail;
+    }
 
     public string Glyph => Role switch
     {

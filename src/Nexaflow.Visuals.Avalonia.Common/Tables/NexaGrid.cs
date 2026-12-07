@@ -56,6 +56,9 @@ public partial class NexaGrid : TemplatedControl
     public static readonly StyledProperty<NexaGridHeaderClick> HeaderClickProperty =
         AvaloniaProperty.Register<NexaGrid, NexaGridHeaderClick>(nameof(HeaderClick));
 
+    public static readonly StyledProperty<bool> CanReturnToOwnOrderProperty =
+        AvaloniaProperty.Register<NexaGrid, bool>(nameof(CanReturnToOwnOrder));
+
     public static readonly StyledProperty<bool> ShowsRowLinesProperty =
         AvaloniaProperty.Register<NexaGrid, bool>(nameof(ShowsRowLines), true);
 
@@ -152,6 +155,16 @@ public partial class NexaGrid : TemplatedControl
     {
         get => GetValue(HeaderClickProperty);
         set => SetValue(HeaderClickProperty, value);
+    }
+
+    /// <summary>
+    /// Whether a header clicked a third time puts the rows back in the list's own order: up, down, then as the list has them —
+    /// a table whose order means something, as a spreadsheet's does. Off, the default, a header turns the rows only up and down.
+    /// </summary>
+    public bool CanReturnToOwnOrder
+    {
+        get => GetValue(CanReturnToOwnOrderProperty);
+        set => SetValue(CanReturnToOwnOrderProperty, value);
     }
 
     /// <summary>Whether a rule is drawn under each row.</summary>
@@ -666,7 +679,8 @@ public partial class NexaGrid : TemplatedControl
     }
 
     /// <summary>
-    /// Orders the rows by <paramref name="column"/>, the other way from now: the page's sort where it takes
+    /// Orders the rows by <paramref name="column"/>, the other way from now — or, after down where the grid lets a header return
+    /// there (<see cref="CanReturnToOwnOrder"/>), back in the list's own order: the page's sort where it takes
     /// <see cref="SortRequested"/>; else the list's own, where it sorts itself (<see cref="ISortableRows"/>) — a window onto a
     /// file, a model's tree; else the grid's, by the column's <see cref="NexaGridColumn.SortKey"/>, over the list it holds — never
     /// over a list holding a window of its rows (<see cref="IWindowedRows"/>), which stays as it is. Whatever was selected stays
@@ -675,7 +689,12 @@ public partial class NexaGrid : TemplatedControl
     public void Sort(NexaGridColumn column)
     {
         if (!column.IsSortable || column.SortKey is not { } key) return;
-        var direction = column.SortDirection == ListSortDirection.Ascending ? ListSortDirection.Descending : ListSortDirection.Ascending;
+        ListSortDirection? direction = column.SortDirection switch
+        {
+            ListSortDirection.Ascending => ListSortDirection.Descending,
+            ListSortDirection.Descending when CanReturnToOwnOrder => null,
+            _ => ListSortDirection.Ascending,
+        };
         var asked = new NexaGridSortEventArgs(SortRequestedEvent, column, direction);
         RaiseEvent(asked);
         if (asked.Handled) return;
@@ -685,12 +704,13 @@ public partial class NexaGrid : TemplatedControl
         foreach (var other in _columns)
             if (other != column) other.SortDirection = null;
         column.SortDirection = direction;
-        _sortedBy = column;
+        _sortedBy = direction is null ? null : column;
 
         if (_source is ISortableRows sortable)
         {
             var kept = SelectionToKeep();
-            sortable.SortBy(key, direction == ListSortDirection.Ascending);
+            if (direction is { } way) sortable.SortBy(key, way == ListSortDirection.Ascending);
+            else sortable.RestoreOwnOrder();
             using (_selection.Defer()) KeepSelection(kept);
             return;
         }

@@ -2,20 +2,17 @@ using System.Collections.ObjectModel;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Hdf5.Models;
 using Nexaflow.IO.Common;
-using Nexaflow.IO.Common.Locations;
 using Nexaflow.IO.Hdf5;
-using Nexaflow.IO.Hdf5.Projection;
 using Nexaflow.Localization;
 
 namespace Nexaflow.Features.Hdf5.ViewModels;
 
 /// <summary>
-/// Drives the HDF5 viewer tab. Opens the file off the UI thread — from disk, or through the runtime's file system when
-/// it sits inside an archive or on a location — lists its tree a group and a page at a time, and shows the selected
-/// object: a group's members, a
-/// dataset as a windowed table sliced for N-D data, or why a link leads nowhere, with its details and attributes
-/// in the drawer.
+/// Drives the HDF5 viewer tab. Opens the file (<see cref="Hdf5FileModel"/>), lists its tree a group and a page at a time, and shows
+/// the selected object: a group's members, a dataset as a windowed table sliced for N-D data, or why a link leads nowhere, with its
+/// details and attributes in the drawer.
 /// </summary>
 public sealed partial class Hdf5ViewModel : ObservableObject, IPageViewModel, IDisposable
 {
@@ -31,7 +28,7 @@ public sealed partial class Hdf5ViewModel : ObservableObject, IPageViewModel, ID
     private readonly string? _initialNode;
     private readonly CancellationTokenSource _cts = new();
     private CancellationTokenSource? _selectionCts;
-    private Hdf5Lease? _lease;
+    private Hdf5FileModel? _file;
     private bool _disposed;
 
     public Hdf5ViewModel(string filePath, string? node, IShellServices shell, IVirtualFileSystem vfs, Hdf5SourceCache cache)
@@ -51,7 +48,7 @@ public sealed partial class Hdf5ViewModel : ObservableObject, IPageViewModel, ID
     /// <summary>Completes once the file is open and the first selection shows, or opening has failed.</summary>
     public Task Loaded { get; }
 
-    internal IHdf5Source? Source => _lease?.Source;
+    internal IHdf5Source? Source => _file?.Source;
 
     /// <summary>The showing of the current selection: its details, attributes and first table window.</summary>
     internal Task? ShowTask { get; private set; }
@@ -96,9 +93,10 @@ public sealed partial class Hdf5ViewModel : ObservableObject, IPageViewModel, ID
 
     private async Task LoadAsync()
     {
+        Hdf5FileModel file;
         try
         {
-            _lease = await Task.Run(OpenAsync, _cts.Token);
+            file = await Hdf5FileModel.OpenAsync(FilePath, _vfs, _cache, _cts.Token);
         }
         catch (OperationCanceledException) { return; }
         catch (Exception ex) when (ex is Hdf5Exception or IOException or UnauthorizedAccessException or InvalidDataException)
@@ -109,9 +107,10 @@ public sealed partial class Hdf5ViewModel : ObservableObject, IPageViewModel, ID
             OnPropertyChanged(nameof(IsContextReady));
             return;
         }
-        if (_disposed) { _lease.Dispose(); return; }
+        if (_disposed) { file.Dispose(); return; }
+        _file = file;
 
-        var root = NewNode(null, _lease.Source.Root);
+        var root = NewNode(null, file.Root);
         root.Display = FileName;
         root.MarkExpansionStarted();
         Roots.Add(root);
@@ -124,23 +123,17 @@ public sealed partial class Hdf5ViewModel : ObservableObject, IPageViewModel, ID
         await NavigateToAsync(_initialNode ?? Hdf5Path.Root);
     }
 
-    /// <summary>A file on this disk is opened by its path, so tabs on it share one reader; anywhere else it is read
-    /// through the file system.</summary>
-    private async Task<Hdf5Lease> OpenAsync() => _vfs.ResolveOnDisk(FilePath) is { } real
-        ? _cache.Acquire(real)
-        : _cache.Acquire(await _vfs.OpenReadAsync(FilePath, ReadIntent.Random, _cts.Token));
-
     private Hdf5NodeViewModel NewNode(Hdf5NodeViewModel? parent, Hdf5Object o) =>
         Hdf5NodeViewModel.For(parent, o, node => ListAsync(node, 0));
 
     /// <summary>Lists one page of a group's members into its tree row.</summary>
     private async Task ListAsync(Hdf5NodeViewModel node, int skip)
     {
-        if (Source is not { } src || node.Object is not { Kind: Hdf5ObjectKind.Group } group) return;
+        if (_file is not { } file || node.Object is not { Kind: Hdf5ObjectKind.Group } group) return;
         Hdf5Listing listing;
         try
         {
-            listing = await Task.Run(() => src.ListChildren(group.Path, skip, TreePage, _cts.Token), _cts.Token);
+            listing = await file.ListAsync(group.Path, skip, TreePage, _cts.Token);
         }
         catch (OperationCanceledException) { return; }
         catch (Exception ex) when (ex is Hdf5Exception or ObjectDisposedException)
@@ -164,15 +157,14 @@ public sealed partial class Hdf5ViewModel : ObservableObject, IPageViewModel, ID
     }
 
     /// <summary>
-    /// Selects the object at a path, expanding its ancestors and paging through large groups to reach it. A path
-    /// may name a dataset's projected file (<c>/g/data.npy</c>), the name it has when the file is browsed as a folder. Stops at the deepest
-    /// object that exists.
+    /// Selects the object at a path, expanding its ancestors and paging through large groups to reach it. A path may name a dataset's
+    /// projected file (<c>/g/data.npy</c>), the name it has when the file is browsed as a folder. Stops at the deepest object that exists.
     /// </summary>
     public async Task<Hdf5NodeViewModel?> NavigateToAsync(string path)
     {
-        if (Roots.FirstOrDefault() is not { } root || Source is not { } src) return null;
+        if (Roots.FirstOrDefault() is not { } root || _file is not { } file) return null;
         string target;
-        try { target = await Task.Run(() => ResolveObjectPath(src, path), _cts.Token); }
+        try { target = await file.ResolveAsync(path, _cts.Token); }
         catch (OperationCanceledException) { return null; }
 
         var node = root;
@@ -187,8 +179,7 @@ public sealed partial class Hdf5ViewModel : ObservableObject, IPageViewModel, ID
             if (await FindChildAsync(node, segment) is not { } next) break;
             node = next;
         }
-        node.IsSelected = true;
-        SelectedNode    = node;
+        SelectedNode = node;
         return node;
     }
 
@@ -200,16 +191,6 @@ public sealed partial class Hdf5ViewModel : ObservableObject, IPageViewModel, ID
             if (node.Children.LastOrDefault() is not { Role: Hdf5NodeRole.More } more) return null;
             await ListAsync(node, more.NextSkip);
         }
-    }
-
-    /// <summary>The object a path means: itself when it exists, else the dataset whose projected file it names.</summary>
-    internal static string ResolveObjectPath(IHdf5Source source, string path)
-    {
-        var p = Hdf5Path.Normalize(path);
-        if (source.Stat(p) is not null) return p;
-        return Hdf5Projection.DatasetPathOf(p, out _) is { } dataset && source.Stat(dataset) is { Kind: Hdf5ObjectKind.Dataset }
-            ? dataset
-            : p;
     }
 
     // ── Selection ─────────────────────────────────────────────────────────
@@ -290,11 +271,11 @@ public sealed partial class Hdf5ViewModel : ObservableObject, IPageViewModel, ID
 
     private async Task LoadGroupMembersAsync(Hdf5Object group, CancellationToken ct)
     {
-        if (Source is not { } src) return;
+        if (_file is not { } file) return;
         Hdf5Listing listing;
         try
         {
-            listing = await Task.Run(() => src.ListChildren(group.Path, 0, int.MaxValue, ct), ct);
+            listing = await file.ListAsync(group.Path, 0, int.MaxValue, ct);
         }
         catch (OperationCanceledException) { return; }
         catch (Exception ex) when (ex is Hdf5Exception or ObjectDisposedException)
@@ -371,7 +352,8 @@ public sealed partial class Hdf5ViewModel : ObservableObject, IPageViewModel, ID
         _cts.Cancel();
         _selectionCts?.Cancel();
         Table = null;
-        _lease?.Dispose();
+        _file?.Dispose();
+        _file = null;
         _selectionCts?.Dispose();
         _cts.Dispose();
     }

@@ -31,10 +31,13 @@ public class NexaGridDelightTests
     /// <summary>A list that sorts and filters itself, as a window onto a file does: it says Reset when it has.</summary>
     private sealed class SelfOrdering : ObservableCollection<GridItem>, ISortableRows, IFilterableRows
     {
+        private readonly List<GridItem> _own;
+
         public List<(string Key, bool Ascending)> Sorted { get; } = [];
+        public int Restored { get; private set; }
         public Func<object?, bool>? Filter { get; private set; }
 
-        public SelfOrdering(IEnumerable<GridItem> items) : base(items) { }
+        public SelfOrdering(IEnumerable<GridItem> items) : base(items) => _own = [.. this];
 
         public void SortBy(string key, bool ascending)
         {
@@ -42,8 +45,20 @@ public class NexaGridDelightTests
             var path = new MemberPath(key);
             var ordered = this.OrderBy(i => path.Read(i), Comparer<object?>.Create(MemberPath.CompareValues)).ToList();
             if (!ascending) ordered.Reverse();
+            Refill(ordered);
+        }
+
+        public void RestoreOwnOrder()
+        {
+            Restored++;
+            Refill(_own);
+        }
+
+        private void Refill(IEnumerable<GridItem> rows)
+        {
+            var copy = rows.ToList();
             Items.Clear();
-            foreach (var item in ordered) Items.Add(item);
+            foreach (var item in copy) Items.Add(item);
             OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
         }
 
@@ -66,6 +81,23 @@ public class NexaGridDelightTests
             Assert.AreSame(picked, h.Grid.SelectedItem);
             Assert.AreEqual(ListSortDirection.Descending, h.Grid.Columns[1].SortDirection);
         });
+    }
+
+    [TestMethod]
+    public void AListThatSortsItself_IsAskedForItsOwnOrder_OnTheThirdClick()
+    {
+        var list = new SelfOrdering(new[] { 3, 1, 2 }.Select(size => new GridItem($"row{size}", size)));
+        NexaGridHarness.Run(list, h =>
+        {
+            var picked = list[1];
+            h.Grid.SelectedItem = picked;
+            for (var click = 0; click < 3; click++) h.Grid.Sort(h.Grid.Columns[1]);
+
+            Assert.AreEqual(1, list.Restored);
+            CollectionAssert.AreEqual(new[] { 3, 1, 2 }, list.Select(i => i.Size).ToArray(), "the list's own order");
+            Assert.IsNull(h.Grid.Columns[1].SortDirection);
+            Assert.AreSame(picked, h.Grid.SelectedItem, "the selection stays on its item");
+        }, setUp: grid => grid.CanReturnToOwnOrder = true);
     }
 
     [TestMethod]

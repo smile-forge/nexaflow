@@ -9,6 +9,12 @@ public interface ISortableRows
 {
     /// <summary>Orders the rows by the value at <paramref name="key"/> — a column's sort key — one way or the other.</summary>
     void SortBy(string key, bool ascending);
+
+    /// <summary>
+    /// Puts the rows back in the list's own order — the order it had before any sort — as a header clicked a third time asks, where
+    /// its grid lets a header return there.
+    /// </summary>
+    void RestoreOwnOrder();
 }
 
 /// <summary>
