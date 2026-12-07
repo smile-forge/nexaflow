@@ -10,9 +10,7 @@ src/Nexaflow.Features/Nexaflow.Features.AIChat/ViewModels/ConversationViewModel.
 src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/AudioViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/TagEditorViewModel.cs
 
-src/Nexaflow.Features/Nexaflow.Features.Executable/ViewModels/ExecutableViewModel.Analysis.cs
-src/Nexaflow.Features/Nexaflow.Features.Executable/ViewModels/ExecutableViewModel.cs
-src/Nexaflow.Features/Nexaflow.Features.Executable/ViewModels/ExecutableViewModel.Sections.cs
+
 src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontFaceViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontItemViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontNames.cs
