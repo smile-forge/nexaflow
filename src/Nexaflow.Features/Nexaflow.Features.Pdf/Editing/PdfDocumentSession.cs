@@ -12,8 +12,8 @@ using UglyToad.PdfPig;
 using Nexaflow.IO.Documents.Pdf.Resources;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Printing;
-using Nexaflow.Visuals.Text.Painting;
-using Nexaflow.Visuals.Text.Printing;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Printing;
 
 namespace Nexaflow.Features.Pdf.Editing;
 
@@ -144,7 +144,7 @@ internal sealed class PdfDocumentSession : IDisposable
         {
             if (_printable is { } kept && ReferenceEquals(kept.Version, version)) return kept.Print;
 
-            var print = new ContentPrint(System.IO.Path.GetFileName(Path), version, WpfStyles.Light, new ContentInputs(PdfResources: Resources), PdfParser.Language)
+            var print = new ContentPrint(System.IO.Path.GetFileName(Path), version, AvaloniaStyles.Light, new ContentInputs(PdfResources: Resources), PdfParser.Language)
             {
                 PagesKept = PagesKept,
             };

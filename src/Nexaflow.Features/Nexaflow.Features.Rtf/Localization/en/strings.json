@@ -6,6 +6,9 @@
   "Rtf.Footer.Kind": "Rich text",
   "Rtf.Footer.WordsFormat": "{0:N0} words",
   "Rtf.Footer.ParagraphsFormat": "{0:N0} paragraphs",
+  "Rtf.Footer.Print": "Print",
+  "Rtf.Footer.PrintTip": "Print the document as it is drawn here (Ctrl+P)",
+  "Rtf.Error.PrintFormat": "Couldn't print this document: {0}",
   "Rtf.Error.NotRtf": "This file isn't a rich-text document: RTF opens with {\\rtf, and this doesn't.",
   "Rtf.Error.UnreadableFormat": "Couldn't read this document: {0}"
 }

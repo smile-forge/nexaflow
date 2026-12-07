@@ -2,9 +2,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common.Search;
-using Nexaflow.Markdown.Engine;
 using Nexaflow.Search;
-using Nexaflow.Visuals.Text.Surface;
 
 namespace Nexaflow.Features.Rtf.ViewModels;
 
@@ -18,7 +16,7 @@ public sealed partial class RtfViewModel : ISearchable
     /// <summary>Hits handed to the agent in one call — enough to reason over without flooding its context.</summary>
     private const int SearchHitCap = 200;
 
-    // ── Visible search state (the toolbar chip binds these) ───────────────────
+    // ── Visible search state (the search chip binds these) ────────────────────
 
     [ObservableProperty] private bool _isSearchActive;
     [ObservableProperty] private int _searchMatchCount;
@@ -72,32 +70,14 @@ public sealed partial class RtfViewModel : ISearchable
         if (!TextSearchMatcher.TryCreate(request, out var matcher, out var error))
             return SearchOutcome.Unsupported(error);
 
-        if (!display) return Searched(matcher, ct);
+        // The agent's search: each paragraph holding a match, by the number rtf_read_text reads it by.
+        if (!display) return Content.Search(matcher, SearchHitCap, ct);
 
         return await _shell.RunOnUiAsync(() => Task.FromResult(Shown(matcher, request)));
     }
 
     // ShowResultsAsync is left at the interface default: a document highlights in place rather than rendering an arbitrary
     // subset of itself, so it has nothing honest to narrow to.
-
-    /// <summary>The agent's search: each paragraph holding a match, by its number — the numbering rtf_read_text reads by.</summary>
-    private SearchOutcome Searched(TextSearchMatcher matcher, CancellationToken ct)
-    {
-        var hits = new List<SearchHit>();
-        var total = 0;
-
-        foreach (var line in matcher.ScanLines(Words))
-        {
-            ct.ThrowIfCancellationRequested();
-            total++;
-
-            if (hits.Count < SearchHitCap)
-                hits.Add(new SearchHit(
-                    line.Index.ToString(CultureInfo.InvariantCulture), $"paragraph {line.Index + 1}", line.Text.Trim()));
-        }
-
-        return total == 0 ? SearchOutcome.None() : SearchOutcome.Found(hits, total);
-    }
 
     /// <summary>The reader's search: the matches lit up on the page. Runs on the UI thread, where the surface is.</summary>
     private SearchOutcome Shown(TextSearchMatcher matcher, SearchRequest request)
@@ -117,7 +97,7 @@ public sealed partial class RtfViewModel : ISearchable
         return matches.Count == 0 ? SearchOutcome.None() : SearchOutcome.Found(hits, matches.Count);
     }
 
-    // ── Navigation / dismissal (the toolbar chip) ─────────────────────────────
+    // ── Navigation / dismissal (the search chip) ──────────────────────────────
 
     [RelayCommand]
     private void FindNextMatch() => StepDocument?.Invoke(+1);

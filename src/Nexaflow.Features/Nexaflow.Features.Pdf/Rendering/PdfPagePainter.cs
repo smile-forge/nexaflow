@@ -1,11 +1,9 @@
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia.Media.Imaging;
 using Nexaflow.Features.Pdf.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Pdf;
 using Nexaflow.Markdown.Pdf;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Features.Pdf.Rendering;
 
@@ -22,11 +20,11 @@ internal static class PdfPagePainter
     /// <paramref name="width"/> pixels wide; null where it has no size to paint.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The version has no page <paramref name="index"/>.</exception>
-    public static Task<BitmapSource?> PaintedAsync(PdfDocumentSession session, PdfPageFacts pages, int index, int width, CancellationToken ct)
+    public static Task<Bitmap?> PaintedAsync(PdfDocumentSession session, PdfPageFacts pages, int index, int width, CancellationToken ct)
     {
         var points = pages.Size(index);
         var area = new LayoutSize(points.Width * PdfPageMeasure.DipsPerPoint, points.Height * PdfPageMeasure.DipsPerPoint);
-        if (!(area.Width > 0) || !(area.Height > 0)) return Task.FromResult<BitmapSource?>(null);
+        if (!(area.Width > 0) || !(area.Height > 0)) return Task.FromResult<Bitmap?>(null);
 
         return session.Paper.PictureAsync(session.PrintableOf(pages.Document), index, area, width / area.Width, ct);
     }
@@ -35,6 +33,9 @@ internal static class PdfPagePainter
     /// <exception cref="ArgumentOutOfRangeException">The version has no page <paramref name="index"/>.</exception>
     public static async Task<byte[]?> PngAsync(PdfDocumentSession session, PdfPageFacts pages, int index, int width, CancellationToken ct) =>
         await PaintedAsync(session, pages, index, width, ct).ConfigureAwait(false) is { } picture
-            ? await Task.Run(() => WpfPainter.Png(picture), ct).ConfigureAwait(false)
+            ? await Task.Run(() =>
+            {
+                using (picture) return AvaloniaPainter.Png(picture);
+            }, ct).ConfigureAwait(false)
             : null;
 }

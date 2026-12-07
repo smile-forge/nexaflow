@@ -1,16 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    The PDF reader and page editor: the document read as the text of the pdf language, drawn by the Avalonia text surface; its
+    properties, contents and pages beside it; page edits staged until Save; the assistant's tools. A view-model over the document
+    session (Editing/) and what reads, renders and exports it (Reading/, Rendering/, Images/, Services/), drawn by an Avalonia view
+    (Views/, [ViewFor]), so the feature ships with the Avalonia shell, which finds it in its catalog.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
   </ItemGroup>
 
   <ItemGroup>
@@ -24,19 +31,24 @@
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
-    <!-- Which picture files this machine decodes (DecodablePictures): what the pages panel offers to insert as pages. -->
+    <!-- Which picture files this machine decodes (DecodablePictures), offered to insert as pages, and Windows' imaging reading them
+         (WindowsPictures) — what a picture made a page, or put in an image's place, is held as. -->
     <ProjectReference Include="..\..\Nexaflow.Media\Nexaflow.Media.csproj" />
-    <!-- A PDF read as the text of the pdf language and written back from it, and how a PDF is opened: the image filters PdfPig is
-         handed (PdfFilterProvider). -->
+    <!-- A PDF read as the text of the pdf language and written back from it, how a PDF is opened (the image filters PdfPig is
+         handed, PdfFilterProvider), and what the pages' text is copied to the clipboard as (ContentClipboard). -->
     <ProjectReference Include="..\..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
-
-<!-- The pages are the document's text, shown by the text surface every document is drawn on, and pictures of a page are painted
-     from what the engine lays; scanned pages are converted to Markdown by the page reading the image viewer shares. -->
-<ProjectReference Include="..\..\Nexaflow.Visuals.Text\Nexaflow.Visuals.Text.csproj" />  </ItemGroup>
+    <!-- [ViewFor], {loc:Str}, the clipboard router, the pages' drag to reorder and the gap a right-click between two names. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <!-- IconGlyph: the toolbar's icons, tinted in the text colour as the shell draws every icon. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
+    <!-- The pages are the document's text, shown by the text surface every document is drawn on, and pictures of a page are painted
+         from what the engine lays, on the document's paper thread. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Text\Nexaflow.Visuals.Avalonia.Text.csproj" />
+  </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
 
 </Project>

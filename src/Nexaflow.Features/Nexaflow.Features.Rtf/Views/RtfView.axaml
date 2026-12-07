@@ -1,0 +1,120 @@
+<!--
+    The rich-text page: the document drawn by the shared surface in the rtf language, in the theme's colours wherever the document leaves
+    them to the reader, with the strip a search fills with its matches beside it; a bar above it only while a "?" search is shown; the
+    reason in place of the document when there is none to show; and a footer of counts, Print and the zoom chip. Every colour is a theme
+    token, reached dynamically, so a theme change repaints the page.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Rtf.ViewModels"
+             xmlns:surface="using:Nexaflow.Visuals.Avalonia.Text.Surface"
+             xmlns:editor="using:Nexaflow.Visuals.Avalonia.Text.Editor"
+             xmlns:vc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Rtf.Views.RtfView"
+             x:DataType="vm:RtfViewModel"
+             AutomationProperties.AutomationId="RtfView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <!-- The footer's words: small and muted, a gap after each. -->
+        <Style Selector="Border#Footer TextBlock.count">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="0,0,16,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+
+        <!-- A footer button: flat until the pointer is over it, the size of the zoom chip beside it. -->
+        <Style Selector="Button.footer">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="Button.footer:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="Button.footer:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Opacity" Value="0.45"/>
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Ctrl+P"        Command="{Binding PrintCommand}"/>
+        <KeyBinding Gesture="Ctrl+D0"       Command="{Binding Zoom.ResetZoomCommand}"/>
+        <KeyBinding Gesture="Ctrl+NumPad0"  Command="{Binding Zoom.ResetZoomCommand}"/>
+        <KeyBinding Gesture="Ctrl+OemPlus"  Command="{Binding Zoom.ZoomInCommand}"/>
+        <KeyBinding Gesture="Ctrl+Add"      Command="{Binding Zoom.ZoomInCommand}"/>
+        <KeyBinding Gesture="Ctrl+OemMinus" Command="{Binding Zoom.ZoomOutCommand}"/>
+        <KeyBinding Gesture="Ctrl+Subtract" Command="{Binding Zoom.ZoomOutCommand}"/>
+    </UserControl.KeyBindings>
+
+    <Grid RowDefinitions="Auto,*,28">
+
+        <!-- What a "?" search found, and how to step through or dismiss it: there only while there is a search to show. -->
+        <Border Grid.Row="0" Padding="10,6" IsVisible="{Binding IsSearchActive}"
+                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+            <vc:SearchStatusChip PagePrefix="Rtf" HorizontalAlignment="Left"/>
+        </Border>
+
+        <!-- ══ The document, and the strip of its matches beside it ══ -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,14">
+
+            <!-- The reading inset is ContentPadding, not a Margin, so the scrollbar sits flush against the strip. -->
+            <surface:NexaTextSurface x:Name="Surface" Grid.Column="0"
+                                     ContentPadding="48,32,48,56"
+                                     IsReadOnly="True"
+                                     VerticalScrollBarVisibility="Auto"
+                                     WrittenIn="{Binding Language, Mode=OneTime}"
+                                     BaseFontSize="{Binding Zoom.FontSize}"
+                                     Document="{Binding Document, Converter={x:Static surface:AsEditedDocument.Instance}}"
+                                     IsVisible="{Binding !HasError}"
+                                     AutomationProperties.AutomationId="Rtf_Document"/>
+
+            <!-- In place of the document when there is none to show, and why. -->
+            <Border Grid.Column="0" Padding="16,12" CornerRadius="6"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="{DynamicResource SurfaceBrush}"
+                    IsVisible="{Binding HasError}">
+                <SelectableTextBlock Text="{Binding ErrorMessage}" MaxWidth="420" TextWrapping="Wrap"
+                                     Foreground="{DynamicResource TextBrush}"/>
+            </Border>
+
+            <editor:MiniMapStrip Grid.Column="1" Marks="{Binding MiniMapMarks}" Background="{DynamicResource DeepBgBrush}"/>
+        </Grid>
+
+        <!-- ══ Footer: what the document holds, Print, and the zoom ══ -->
+        <Border x:Name="Footer" Grid.Row="2"
+                Background="{DynamicResource DeepBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+            <DockPanel Margin="14,0" LastChildFill="False">
+                <TextBlock DockPanel.Dock="Left" Classes="count" Text="{loc:Str Rtf.Footer.Kind}"/>
+                <TextBlock DockPanel.Dock="Left" Classes="count" IsVisible="{Binding !HasError}"
+                           Text="{Binding WordCount, StringFormat={loc:Str Rtf.Footer.WordsFormat}}"/>
+                <TextBlock DockPanel.Dock="Left" Classes="count" IsVisible="{Binding !HasError}"
+                           Text="{Binding ParagraphCount, StringFormat={loc:Str Rtf.Footer.ParagraphsFormat}}"/>
+                <TextBlock DockPanel.Dock="Left" Classes="count" Text="{Binding FileSizeText}"/>
+
+                <!-- Zoom %: click for a preset, or Ctrl+scroll / Ctrl+± over the document. -->
+                <vc:ZoomChip DockPanel.Dock="Right" VerticalAlignment="Center" PagePrefix="Rtf" Zoom="{Binding Zoom}"/>
+
+                <!-- Print: the whole document on paper, laid out for the sheet the printer is given, as it is drawn here. -->
+                <Button DockPanel.Dock="Right" Classes="footer" Command="{Binding PrintCommand}"
+                        ToolTip.Tip="{loc:Str Rtf.Footer.PrintTip}"
+                        AutomationProperties.Name="{loc:Str Rtf.Footer.Print}"
+                        AutomationProperties.AutomationId="Rtf_Print">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="⎙" FontSize="12" VerticalAlignment="Center"/>
+                        <TextBlock Text="{loc:Str Rtf.Footer.Print}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

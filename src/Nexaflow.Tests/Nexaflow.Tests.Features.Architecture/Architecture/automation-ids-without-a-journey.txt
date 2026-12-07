@@ -113,13 +113,7 @@ ImageContextPreview
 # src/Nexaflow.Features/Nexaflow.Features.Network/Views/DevicePanel.xaml
 Net_PanelTabs
 
-# src/Nexaflow.Features/Nexaflow.Features.Pdf/Views/PdfView.xaml
-Pdf_Contents
-Pdf_ContentsEmpty
-Pdf_FallbackOpenExternal
-Pdf_FallbackPanel
-Pdf_OpenExternal
-Pdf_Properties
+
 
 # src/Nexaflow.Features/Nexaflow.Features.ProductManager/Graph/Views/GraphView.xaml
 Graph_Back

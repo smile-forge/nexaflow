@@ -1,5 +1,8 @@
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using System.Runtime.InteropServices;
+using Avalonia;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using Nexaflow.Markdown.Layout;
 
 namespace Nexaflow.Features.Pdf.Rendering;
 
@@ -37,16 +40,26 @@ internal sealed class PdfInk
         _height = height;
     }
 
-    /// <summary>The page as <paramref name="picture"/> shows it.</summary>
-    public static PdfInk Of(BitmapSource picture)
+    /// <summary>The page as <paramref name="picture"/> shows it, its pixels read as blue, green, red and alpha whichever order it holds them in.</summary>
+    public static PdfInk Of(Bitmap picture)
     {
-        var bgra = picture.Format == PixelFormats.Bgra32 || picture.Format == PixelFormats.Pbgra32
-            ? picture
-            : new FormatConvertedBitmap(picture, PixelFormats.Bgra32, null, 0);
-        var stride = bgra.PixelWidth * 4;
-        var pixels = new byte[stride * bgra.PixelHeight];
-        bgra.CopyPixels(pixels, stride, 0);
-        return new PdfInk(pixels, bgra.PixelWidth, bgra.PixelHeight);
+        var size = picture.PixelSize;
+        var stride = size.Width * 4;
+        var pixels = new byte[stride * size.Height];
+        var pinned = GCHandle.Alloc(pixels, GCHandleType.Pinned);
+        try
+        {
+            picture.CopyPixels(new PixelRect(size), pinned.AddrOfPinnedObject(), pixels.Length, stride);
+        }
+        finally
+        {
+            pinned.Free();
+        }
+
+        if (picture.Format == PixelFormats.Rgba8888)
+            for (var at = 0; at < pixels.Length; at += 4) (pixels[at], pixels[at + 2]) = (pixels[at + 2], pixels[at]);
+
+        return new PdfInk(pixels, size.Width, size.Height);
     }
 
     /// <summary>
@@ -104,7 +117,7 @@ internal sealed class PdfInk
     /// marks to cut by, hairlines reaching in from the edge — as fractions of the picture's width and height; null for a page
     /// with nothing on it.
     /// </summary>
-    public System.Windows.Rect? Extent()
+    public LayoutRect? Extent()
     {
         if (_width == 0 || _height == 0) return null;
 
@@ -152,7 +165,7 @@ internal sealed class PdfInk
         }
 
         if (right < 0) return null;
-        return new System.Windows.Rect(
+        return new LayoutRect(
             (double)left / _width, (double)top / _height, (double)(right - left + 1) / _width, (double)(bottom - top + 1) / _height);
 
         void Visit(int at)

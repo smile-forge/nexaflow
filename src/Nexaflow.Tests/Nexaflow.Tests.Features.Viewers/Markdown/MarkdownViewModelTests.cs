@@ -348,4 +348,34 @@ public class MarkdownViewModelTests
         Assert.AreEqual(0, vm.WordCount);
         Assert.AreEqual(0, vm.LineCount, "an empty file is no lines, not one blank one");
     }
+
+    [TestMethod]
+    [CoversNode("markdown-outline")]
+    public async Task TheOutline_MarksTheSectionTheReaderIsIn_PassingAHeadingThatNoLongerAnswers()
+    {
+        var vm = await MakeAsync();
+        OutlineHeading intro = new("Intro", 1, "intro"), gone = new("Gone", 2, "gone"), detail = new("Detail", 2, "detail"), end = new("End", 1, "end");
+        vm.TakeOutline([intro, gone, detail, end]);
+
+        var starts = new Dictionary<OutlineHeading, int> { [intro] = 10, [detail] = 50, [end] = 90 };
+        int? StartOf(OutlineHeading heading) => starts.TryGetValue(heading, out var start) ? start : null;
+
+        vm.Reading(0, StartOf);
+        Assert.IsNull(vm.OutlineAt, "above the first heading the reader is in no section");
+
+        vm.Reading(10, StartOf);
+        Assert.AreEqual("Intro", vm.OutlineAt?.Title, "standing at a heading is reading its section");
+
+        vm.Reading(60, StartOf);
+        Assert.AreEqual("Detail", vm.OutlineAt?.Title, "a heading gone from the document is passed over");
+
+        vm.Reading(500, StartOf);
+        Assert.AreEqual("End", vm.OutlineAt?.Title);
+
+        vm.Reading(-1, StartOf);
+        Assert.AreEqual("End", vm.OutlineAt?.Title, "a page not laid out moves nothing");
+
+        vm.TakeOutline([intro]);
+        Assert.IsNull(vm.OutlineAt, "listed again, nothing is marked until the reader is placed again");
+    }
 }

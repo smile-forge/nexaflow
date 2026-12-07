@@ -1,58 +1,52 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Text;
+
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Markdown.ClientTools;
+using Nexaflow.Features.Markdown.Model;
 using Nexaflow.IO.Common;
-using Nexaflow.Visuals.Text.Surface;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.Windows.Controls;
-using Nexaflow.Visuals.Common.Theming;
-using System;
-using Nexaflow.Markdown.Packaging;
-using System.Globalization;
-using Nexaflow.Localization;
-using Nexaflow.Markdown.Editing;
-using Nexaflow.Markdown.Ast;
-using System.Collections.ObjectModel;
-using Nexaflow.Markdown.Prose;
 using Nexaflow.IO.Documents;
-using Nexaflow.Markdown.Layout.Printing;
-using System.Threading;
+using Nexaflow.Localization;
+using Nexaflow.Markdown.Ast;
+using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.Markdown.Layout.Printing;
+using Nexaflow.Markdown.Packaging;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
 
 namespace Nexaflow.Features.Markdown.ViewModels;
 
 /// <summary>
-/// Backing view-model for <see cref="Views.MarkdownView"/>.
-///
-/// Holds the whole document as a single markdown string, two-way bound to the
-/// view's editing surface(s). The default surface is the shared
-/// <c>NexaTextSurface</c> (rendered with inline editing); the toolbar's
-/// three-stop slider swaps to the raw markdown in one text box, or shows the two
-/// side by side - see <see cref="MarkdownViewMode"/>.
-/// Both surfaces bind the same <see cref="Markdown"/>, so edits carry across.
+/// Backing view-model for <see cref="Views.MarkdownView"/>: one document, shown rendered and written in place, as raw source, or both side by
+/// side — see <see cref="MarkdownViewMode"/>. Both surfaces hold the one <see cref="Document"/>, so what is written in either is in both.
+/// The file it is read from and saved to is the model's (<see cref="MarkdownFile"/>), and so are the footer's counts
+/// (<see cref="DocumentCounts"/>); what is here is what the page shows and what its buttons do.
 /// </summary>
 public sealed partial class MarkdownViewModel : ObservableObject, IPageViewModel, IContextPreview
 {
     // ── File state ────────────────────────────────────────────────────────
 
-    public string FilePath { get; private set; }
-    public string FileName => _vfs.GetDisplayName(FilePath);
-
-    /// <summary>
-    /// Where the files the document shows or links to are read from: the file's own folder — or, for a Markdown Package, the
-    /// folder it is unpacked in while it is open, which a save packs up again.
-    /// </summary>
-    [ObservableProperty]
-    private string? _documentFolder;
+    /// <summary>The file the document is read from and saved to, and where what it shows is read from.</summary>
+    private readonly MarkdownFile _file;
 
     /// <summary>The runtime's file system the document is read and saved through — on disk, in an archive or on a location.</summary>
     private readonly IVirtualFileSystem _vfs;
+
+    /// <summary>The file the document is: the one it was opened from, then the one it was last saved as.</summary>
+    public string FilePath => _file.Path;
+
+    public string FileName => _vfs.GetDisplayName(FilePath);
+
+    /// <summary>
+    /// Where the files the document shows or links to are read from: the file's own folder — or, for a Markdown Package, the folder it is
+    /// unpacked in while it is open, which a save packs up again.
+    /// </summary>
+    public string? DocumentFolder => _file.Folder;
 
     /// <summary>The pictures the document shows, read beside it — from <see cref="DocumentFolder"/>, so a document saved somewhere else
     /// shows the pictures beside that one.</summary>
@@ -60,9 +54,13 @@ public sealed partial class MarkdownViewModel : ObservableObject, IPageViewModel
 
     private DocumentPictures? _pictures;
 
-    partial void OnDocumentFolderChanged(string? value)
+    /// <summary>The folder read from now — after the file is read or saved as another — said again, with the pictures read there.</summary>
+    private void FolderMoved(string? was)
     {
+        if (string.Equals(was, DocumentFolder, StringComparison.Ordinal)) return;
+
         _pictures = null;
+        OnPropertyChanged(nameof(DocumentFolder));
         OnPropertyChanged(nameof(Pictures));
     }
 
@@ -206,6 +204,12 @@ public sealed partial class MarkdownViewModel : ObservableObject, IPageViewModel
     /// <summary>Whether the document has any heading to list.</summary>
     [ObservableProperty] private bool _hasOutline;
 
+    /// <summary>
+    /// The heading whose section the reader is in — the row the outline marks, following them down the document as they read or go to one;
+    /// null above the first heading.
+    /// </summary>
+    [ObservableProperty] private MarkdownOutlineItem? _outlineAt;
+
     /// <summary>Opens the outline panel, or closes it.</summary>
     [RelayCommand(CanExecute = nameof(ShowRendered))]
     private void ToggleOutline() => IsOutlineOpen = !IsOutlineOpen;
@@ -213,6 +217,7 @@ public sealed partial class MarkdownViewModel : ObservableObject, IPageViewModel
     /// <summary>Lists <paramref name="headings"/> — the rendered document's, as it was last laid out — as the outline.</summary>
     public void TakeOutline(IReadOnlyList<OutlineHeading> headings)
     {
+        OutlineAt = null;
         Outline.Clear();
 
         var highest = headings.Count > 0 ? headings.Min(heading => heading.Rank) : 1;
@@ -221,13 +226,62 @@ public sealed partial class MarkdownViewModel : ObservableObject, IPageViewModel
         HasOutline = Outline.Count > 0;
     }
 
+    /// <summary>
+    /// The reader stands at <paramref name="at"/> in the source — the top of the rendered page — so the outline marks the heading whose section
+    /// that is: the last that starts there or before it. The headings are listed in the order written, so they are halved to find it, and a
+    /// scroll costs a handful of look-ups however long the outline; one that no longer answers, as the outline is about to change, is passed.
+    /// </summary>
+    /// <param name="at">Where the reader stands, as a place in the source; nothing moves for less than nought, a page not laid out.</param>
+    /// <param name="startOf">Where a heading now starts in the source, or null where none answers to it any more.</param>
+    public void Reading(int at, Func<OutlineHeading, int?> startOf)
+    {
+        if (at < 0) return;
+
+        var (low, high) = (0, Outline.Count - 1);
+        MarkdownOutlineItem? within = null;
+
+        while (low <= high)
+        {
+            var middle = (low + high) / 2;
+            if (StartNear(middle, startOf) is not { } probe)
+            {
+                high = middle - 1;
+                continue;
+            }
+
+            if (probe.Start <= at)
+            {
+                within = Outline[probe.Index];
+                low = probe.Index + 1;
+            }
+            else
+            {
+                high = middle - 1;
+            }
+        }
+
+        OutlineAt = within;
+    }
+
+    /// <summary>The start of the heading listed at <paramref name="index"/>, or of the nearest after it that still answers, up to the end.</summary>
+    private (int Index, int Start)? StartNear(int index, Func<OutlineHeading, int?> startOf)
+    {
+        for (var at = index; at < Outline.Count; at++)
+            if (startOf(Outline[at].Heading) is { } start) return (at, start);
+
+        return null;
+    }
+
     // ── Footer stats ──────────────────────────────────────────────────────────
 
-    /// <summary>Words in the document, as the footer reports them. Kept in step with
-    /// <see cref="Markdown"/> rather than computed on demand, so the footer is a binding like everything else.</summary>
+    /// <summary>The document's words and lines, carried through each change.</summary>
+    private readonly DocumentCounts _counts = new();
+
+    /// <summary>Words in the document, as the footer reports them. Kept in step with the document rather than computed on demand, so the
+    /// footer is a binding like everything else.</summary>
     [ObservableProperty] private int _wordCount;
 
-    /// <summary>Lines in the document. The text is normalised to \n on load, so this counts those.</summary>
+    /// <summary>Lines in the document, as <see cref="DocumentCounts.Lines"/> counts them.</summary>
     [ObservableProperty] private int _lineCount;
 
     /// <summary>This tab's zoom over the shell's text size. The rendered surface takes it as its body size
@@ -239,7 +293,7 @@ public sealed partial class MarkdownViewModel : ObservableObject, IPageViewModel
     public MarkdownViewModel(string filePath, IShellServices shell, IVirtualFileSystem vfs, IReadOnlyList<string>? initialHeading = null,
                              string? draftFolder = null, IAIService? ai = null, string? initialPlace = null, IPrinting? printing = null)
     {
-        FilePath       = filePath;
+        _file          = new MarkdownFile(vfs, filePath);
         _shell         = shell;
         _vfs           = vfs;
         _ai            = ai;
@@ -254,7 +308,6 @@ public sealed partial class MarkdownViewModel : ObservableObject, IPageViewModel
         InitialPlace   = initialPlace;
         _draftFolder   = draftFolder;
         WrittenIn      = SingleBlockFiles.LanguageOf(filePath);
-        _documentFolder = Path.GetDirectoryName(filePath) is { Length: > 0 } folder ? folder : null;
         Document.Changed += (_, change) => Wrote(change);
         Document.PropertyChanged += (_, e) =>
         {
@@ -268,37 +321,22 @@ public sealed partial class MarkdownViewModel : ObservableObject, IPageViewModel
     /// the file may be on a location, where reading it is a round trip nothing should wait for.</summary>
     public Task Loaded { get; }
 
-    /// <summary>The folder a Markdown Package was unpacked into to be worked on, let go of when the document is.</summary>
-    private string? _unpacked;
-
     /// <summary>
-    /// Reads the document: a Markdown Package unpacked into a folder of its own under the temp folder, its attachments beside
-    /// its document there; anything else read where it is, its attachments beside it. Nothing there is a new document. A
-    /// file that cannot be read says why, and leaves the page empty and clean.
+    /// Reads the document in (<see cref="MarkdownFile.ReadAsync"/>). Nothing there is a new document. A file that cannot be read says why,
+    /// and leaves the page empty and clean.
     /// </summary>
     private async Task LoadAsync()
     {
+        var folder = DocumentFolder;
         try
         {
-            if (!await _vfs.ExistsAsync(FilePath)) return;
-            if (MarkdownPackage.Names(FilePath))
-            {
-                // A working copy, as a draft is kept: Windows' clean-up of the temp folder would take its attachments while it
-                // is open, and the next save would pack it without them.
-                var unpacked = _unpacked = DraftLocation.NewFolder();
-                var text        = (await MarkdownPackage.UnpackAsync(_vfs, FilePath, unpacked)).ReplaceLineEndings("\n");
-                DocumentFolder  = unpacked;
-                Document.Load(text);
-            }
-            else
-            {
-                Document.Load((await _vfs.ReadAllTextAsync(FilePath)).ReplaceLineEndings("\n"));
-            }
+            if (await _file.ReadAsync() is { } text) Document.Load(text);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException)
         {
             _shell.ShowError(Str.Format("Markdown.Error.OpenFailedFormat", Path.GetFileName(FilePath), ex.Message));
         }
+        FolderMoved(folder);
     }
 
     // ── Commands ──────────────────────────────────────────────────────────
@@ -313,8 +351,7 @@ public sealed partial class MarkdownViewModel : ObservableObject, IPageViewModel
             await SaveAs();
             return;
         }
-        if (MarkdownPackage.Names(FilePath)) NotFound(await MarkdownPackage.PackAsync(_vfs, Markdown, DocumentFolder!, FilePath));
-        else await _vfs.WriteAllTextAsync(FilePath, Markdown);
+        NotFound(await _file.WriteAsync(Markdown));
         Document.MarkSaved();
     }
 
@@ -329,28 +366,25 @@ public sealed partial class MarkdownViewModel : ObservableObject, IPageViewModel
     [RelayCommand]
     private async Task SaveAs()
     {
-        string? folder = DraftFolder ?? Path.GetDirectoryName(FilePath);
-        string extension = Path.GetExtension(FilePath);
+        var offered = DraftFolder ?? Path.GetDirectoryName(FilePath);
+        var extension = Path.GetExtension(FilePath);
         IReadOnlyList<SaveFileType> types = WrittenIn is null ? DocumentTypes : [new(extension.TrimStart('.').ToUpperInvariant(), extension)];
         if (await _shell.PickSaveFileAsync(Path.GetFileNameWithoutExtension(FilePath), types,
-                                                                              string.IsNullOrEmpty(folder) ? null : folder) is not { } target) return;
-                                           IReadOnlyList<string> lost;
+                                           string.IsNullOrEmpty(offered) ? null : offered) is not { } target) return;
+
+        var folder = DocumentFolder;
+        IReadOnlyList<string> lost;
         try
         {
-            if (MarkdownPackage.Names(target)) lost = await MarkdownPackage.PackAsync(_vfs, Markdown, DocumentFolder ?? FolderOf(target), target);
-            else
-            {
-                lost = await CarryAttachmentsAsync(FolderOf(target));
-                await _vfs.WriteAllTextAsync(target, Markdown);
-                DocumentFolder = FolderOf(target);
-            }
+            lost = await _file.WriteAsAsync(Markdown, target);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
             _shell.ShowError(Str.Format("Markdown.Error.SaveFailedFormat", ex.Message));
             return;
         }
-        FilePath = target;
+
+        FolderMoved(folder);
         OnPropertyChanged(nameof(FilePath));
         OnPropertyChanged(nameof(FileName));
         DraftFolder = null;
@@ -390,48 +424,16 @@ public sealed partial class MarkdownViewModel : ObservableObject, IPageViewModel
     /// <summary>Says printing the document failed, and why — the printer would not take it, or went away.</summary>
     public void PrintFailed(string why) => _shell.ShowError(Str.Format("Markdown.Error.PrintFormat", why));
 
-    /// <summary>
-    /// Copies what the document links to beside it into <paramref name="to"/>, as it is saved there; the links whose files were
-    /// not where it keeps them, so the reader is told rather than finding them gone.
-    /// </summary>
-    private async Task<IReadOnlyList<string>> CarryAttachmentsAsync(string to)
-    {
-        if (DocumentFolder is not { } from || string.Equals(Full(from), to, StringComparison.OrdinalIgnoreCase)) return [];
-        var missing = new List<string>();
-        foreach (var attachment in MarkdownAttachments.Paths(Markdown))
-        {
-            string source = Path.Combine(from, attachment);
-            if (!await _vfs.ExistsAsync(source))
-            {
-                missing.Add(attachment);
-                continue;
-            }
-            string copy = Path.Combine(to, attachment);
-            await _vfs.CreateDirectoryAsync(Path.GetDirectoryName(copy)!);
-            await _vfs.CopyFileAsync(source, copy, replace: true);
-        }
-        return missing;
-    }
-
     /// <summary>Tells the reader the document was saved without the files it links to that could not be found, naming the first few.</summary>
     private void NotFound(IReadOnlyList<string> missing)
     {
         if (missing.Count == 0) return;
         const int Named = 5;
-        string named = string.Join(", ", missing.Take(Named)) + (missing.Count > Named ? ", …" : "");
+        var named = string.Join(", ", missing.Take(Named)) + (missing.Count > Named ? ", …" : "");
         _shell.ShowError(Str.Format("Markdown.Error.AttachmentsNotFoundFormat", missing.Count, named));
     }
 
-    /// <summary>A path made whole — one in a namespace of its own (<c>::id\…</c>, a location) left as it is, which
-    /// <see cref="Path.GetFullPath(string)"/> would mangle.</summary>
-    private static string Full(string path)
-        => path.StartsWith("::", StringComparison.Ordinal) ? path : Path.GetFullPath(path);
-
-    /// <summary>The folder <paramref name="path"/> is in, made whole as <see cref="Full"/> makes it.</summary>
-    private static string FolderOf(string path) => Path.GetDirectoryName(Full(path))!;
-
     /// <summary>Lets go of what follows the workspace's models, and of the folder a Markdown Package was unpacked in, once the document is closed.</summary>
-    [LocalDiskOnly("the folder a Markdown Package was unpacked into, a draft folder of the app's own")]
     public void Release()
     {
         if (_work is { } work)
@@ -443,8 +445,7 @@ public sealed partial class MarkdownViewModel : ObservableObject, IPageViewModel
         TranslationWork?.Dispose();
         _documentModel?.Dispose();
 
-        if (_unpacked is { } unpacked)
-            try { Directory.Delete(unpacked, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        _file.Release();
     }
 
     // ── Links ─────────────────────────────────────────────────────────────
@@ -456,21 +457,20 @@ public sealed partial class MarkdownViewModel : ObservableObject, IPageViewModel
     /// only thing that knows where they go.
     ///
     /// <para>
-    /// A link into another markdown document at a place — a summary's heading leading back to its section, written as the
-    /// file with a saved reference after its <c>#</c> — opens that document, or brings forward the tab showing it, at the
-    /// place: the reference is markdown's own, so it is followed here rather than handed to a shell that cannot read it.
+    /// A link into another markdown document at a place (<see cref="PlaceLink"/>) opens that document, or brings forward the tab showing it,
+    /// at the place: the reference is markdown's own, so it is followed here rather than handed to a shell that cannot read it.
     /// </para>
     /// </summary>
     public bool FollowLink(string url)
     {
         if (string.IsNullOrWhiteSpace(url)) return false;
 
-        if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.IsFile && uri.Fragment.Length > 1 && MarkdownDocuments.Names(uri.LocalPath))
+        if (PlaceLink.Read(url) is { } link)
         {
             _shell.OpenTab(MarkdownTabRegistration.StaticPageKind, new Dictionary<string, string>
             {
-                ["path"] = uri.LocalPath,
-                [MarkdownTabRegistration.PlaceParameter] = Uri.UnescapeDataString(uri.Fragment[1..]),
+                ["path"] = link.Path,
+                [MarkdownTabRegistration.PlaceParameter] = link.Place,
             });
             return true;
         }
@@ -529,7 +529,7 @@ public sealed partial class MarkdownViewModel : ObservableObject, IPageViewModel
         RefreshDocumentWork();
     }
 
-    private void OnWorkChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => RefreshDocumentWork();
+    private void OnWorkChanged(object? sender, PropertyChangedEventArgs e) => RefreshDocumentWork();
 
     partial void OnDraftFolderChanged(string? value) => RefreshDocumentWork();
 
@@ -557,15 +557,10 @@ public sealed partial class MarkdownViewModel : ObservableObject, IPageViewModel
 
     /// <summary>The language to translate into, named in English; the reader's own to start with.</summary>
     [ObservableProperty]
-    private string _translateInto = CultureInfo.GetCultureInfo(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName).EnglishName;
+    private string _translateInto = TranslationLanguages.ReadersOwn();
 
     /// <summary>Languages offered to translate into, named in English as the model is asked them; any other may be typed.</summary>
-    public IReadOnlyList<string> Languages { get; } =
-    [
-        "Arabic", "Chinese (Simplified)", "Chinese (Traditional)", "Dutch", "English", "French", "German", "Greek", "Hebrew",
-        "Hindi", "Italian", "Japanese", "Korean", "Polish", "Portuguese", "Brazilian Portuguese", "Russian", "Spanish",
-        "Swedish", "Turkish", "Ukrainian", "Vietnamese",
-    ];
+    public IReadOnlyList<string> Languages => TranslationLanguages.Offered;
 
     /// <summary>
     /// Summarises the whole document — as it stands, edits not yet saved included — with the workspace's Documents model: a
@@ -610,7 +605,7 @@ public sealed partial class MarkdownViewModel : ObservableObject, IPageViewModel
         catch (InvalidOperationException ex) { _shell.ShowError(ex.Message); }
     }
 
-    // ── Dirty tracking ────────────────────────────────────────────────────
+    // ── Changes ───────────────────────────────────────────────────────────
 
     /// <summary>
     /// The document changed — written in either half, taken back, loaded: counted again from what the change touched, a search under
@@ -618,51 +613,17 @@ public sealed partial class MarkdownViewModel : ObservableObject, IPageViewModel
     /// </summary>
     private void Wrote(ContentSourceChange change)
     {
-        Recounted(change);
+        _counts.Carry(change);
+        WordCount = _counts.Words;
+        LineCount = _counts.Lines;
+
         RefoundInSource();
         OnPropertyChanged(nameof(Markdown));
     }
 
-    /// <summary>
-    /// The word and line counts carried through <paramref name="change"/>. A write changes whether a word starts only at the
-    /// characters it wrote and the one just after them, and the lines only by the line ends it wrote and wrote over — so only those are
-    /// counted again, and a keystroke costs what it touched whatever the document holds. Content loaded whole, or several stretches
-    /// written at once, is counted afresh.
-    /// </summary>
-    private void Recounted(ContentSourceChange change)
-    {
-        if (change.Kind == ContentChangeKind.Loaded || change.Change.Writes is not [var write])
-        {
-            UpdateCounts(Document.ToString());
-            return;
-        }
-
-        var (was, now) = (change.Before.Document, change.After.Document);
-
-        WordCount += WordsStarting(now, write.Start, Math.Min(now.Length, write.Start + write.Text.Length + 1))
-                   - WordsStarting(was, write.Start, Math.Min(was.Length, write.End + 1));
-
-        _newlines += write.Text.Count(c => c == '\n') - was.Slice(write.Start, write.Length).Count(c => c == '\n');
-        LineCount  = Lines(now.Length, _newlines, now.Length > 0 && now[now.Length - 1] == '\n');
-    }
-
-    /// <summary>How many words start among the characters of <paramref name="document"/> from <paramref name="from"/> up to <paramref name="to"/>.</summary>
-    private static int WordsStarting(ContentDocument document, int from, int to)
-    {
-        var words = 0;
-
-        for (var at = from; at < to; at++)
-            if (!char.IsWhiteSpace(document[at]) && (at == 0 || char.IsWhiteSpace(document[at - 1]))) words++;
-
-        return words;
-    }
-
-    /// <summary>Line ends counted, for <see cref="Recounted"/> to carry through a change.</summary>
-    private int _newlines;
-
     // ── AI surface helpers (used by the client tools) ─────────────────────
-    // Mutating tools run off the UI thread; the Markdown/ViewMode properties are two-way bound to WPF
-    // editors, so every write is marshalled through IShellServices.RunOnUiAsync.
+    // Mutating tools run off the UI thread, and the document and the view mode are what the page's surfaces show, so every write is
+    // marshalled through IShellServices.RunOnUiAsync.
 
     /// <summary>Replaces the whole document, as one step the reader can take back.</summary>
     internal Task SetDocumentAsync(string text) => _shell.RunOnUiAsync(() => { Document.Write(ContentChange.Write(0, Document.Current.Length, text)); });
@@ -726,7 +687,7 @@ public sealed partial class MarkdownViewModel : ObservableObject, IPageViewModel
         sb.Append($"Markdown file '{FileName}' at '{FilePath}'{dirty}. ");
         sb.Append($"Showing the {mode} view — {lines} line(s), {src.Length} char(s).");
 
-        var outline = Headings(src);
+        var outline = DocumentHeadings.Indented(src);
         sb.Append(outline.Length > 0 ? $"\nOutline:\n{outline}" : " No headings.");
         sb.Append("\n(Use read_document for the full source.)");
         return sb.ToString();
@@ -756,57 +717,4 @@ public sealed partial class MarkdownViewModel : ObservableObject, IPageViewModel
 
     /// <summary>A rendered, read-only snapshot of the current document for the conversation context panel.</summary>
     public object CreateContextPreview() => new MarkdownContextPreview(Markdown, Pictures);
-
-    // ── Heading outline (ATX headings, code-fence aware) ──────────────────
-
-    /// <summary>
-    /// The document's headings as an indented outline of at most thirty lines — each as its outline titles it, indented by how many
-    /// headings hold it.
-    /// </summary>
-    private static string Headings(string md)
-    {
-        var sb = new StringBuilder();
-        var shown = 0;
-
-        foreach (var (_, _, titles) in ContentOutline.Of(MarkdownParser.Worked(md)).TitlePaths())
-        {
-            if (shown++ == 30) { sb.Append("  …\n"); break; }
-            sb.Append(' ', (titles.Count - 1) * 2).Append(titles[^1]).Append('\n');
-        }
-
-        return sb.ToString().TrimEnd('\n');
-    }
-
-    /// <summary>
-    /// Recomputes the footer's counts. Runs on every keystroke, like the dirty check beside it — both are a
-    /// single pass over the document, which is the same order as the string comparison already there, so the
-    /// footer costs nothing the tab was not already paying.
-    /// </summary>
-    private void UpdateCounts(string text)
-    {
-        var words = 0;
-        var newlines = 0;
-        var inWord = false;
-
-        // Counted here rather than with Split: a split allocates an array per keystroke, and "words" is the
-        // number of whitespace-to-text transitions, which one pass answers directly.
-        foreach (var c in text)
-        {
-            if (c == '\n') newlines++;
-
-            if (char.IsWhiteSpace(c)) inWord = false;
-            else if (!inWord) { inWord = true; words++; }
-        }
-
-        WordCount = words;
-        _newlines = newlines;
-        LineCount = Lines(text.Length, newlines, text.Length > 0 && text[^1] == '\n');
-    }
-
-    /// <summary>
-    /// How many lines a text of <paramref name="length"/> characters holding <paramref name="newlines"/> line ends is. A trailing newline
-    /// ends the last line rather than starting an empty one — the same count File.ReadAllLines gives, and what every editor puts in its
-    /// footer.
-    /// </summary>
-    private static int Lines(int length, int newlines, bool endsWithNewline) => length == 0 ? 0 : newlines + (endsWithNewline ? 0 : 1);
 }
