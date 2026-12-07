@@ -8,7 +8,7 @@ using Nexaflow.Core.Views;
 using Nexaflow.Features.AIChat;
 using Nexaflow.Features.Console;
 using Nexaflow.Features.Images;
-using Nexaflow.Features.Logs;
+
 
 using Nexaflow.Features.Projects;
 using Nexaflow.Features.Scratchpad;

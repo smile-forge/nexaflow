@@ -15,6 +15,8 @@
   "Logs.Toolbar.FollowTip": "Auto-scroll to bottom on new content",
   "Logs.Toolbar.CopyLinesFormat": "📋 Copy {0} line(s)",
   "Logs.Toolbar.CopyLinesTip": "Copy selected lines to clipboard",
+  "Logs.Toolbar.LineNumbersTip": "Show line numbers",
+  "Logs.Toolbar.EncodingTip": "Read the log in another encoding",
   "Logs.Encoding.SystemDefault": "System Default",
   "Logs.Margin.SelectLineTip": "Click to select/deselect line",
   "Logs.Filter.Title": "Filter",

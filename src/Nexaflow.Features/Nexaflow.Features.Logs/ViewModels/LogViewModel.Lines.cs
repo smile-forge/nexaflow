@@ -1,7 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nexaflow.Features.Logs.Model;
 using Nexaflow.Features.Logs.Parsing;
 using Nexaflow.Interaction;
+using Nexaflow.Localization;
 using Nexaflow.Markdown.Editing;
 using System.Text.RegularExpressions;
 
@@ -37,9 +39,15 @@ public sealed partial class LogViewModel
 
     // ── Regex filter ─────────────────────────────────────────────────────────
 
-    [ObservableProperty] private string _filterRegex  = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FilterText))]
+    private string _filterRegex = string.Empty;
+
     [ObservableProperty] private bool   _isFilterActive;
     [ObservableProperty] private Regex? _activeFilter;
+
+    /// <summary>The pattern fading the log, as the status bar says it.</summary>
+    public string FilterText => Str.Format("Logs.Status.FilterFormat", FilterRegex);
 
     // ── Time filter ───────────────────────────────────────────────────────────
 
@@ -61,11 +69,17 @@ public sealed partial class LogViewModel
     // ── Line selection ────────────────────────────────────────────────────────
 
     /// <summary>The lines picked out, numbered as lines of the whole log from one.</summary>
-    private readonly SortedSet<long> _selectedLines = [];
-    [ObservableProperty] private int _selectedLineCount;
+    private readonly PickedLines _picked = new();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CopyLinesText))]
+    private int _selectedLineCount;
 
     /// <summary>The lines picked out, numbered as lines of the whole log from one.</summary>
-    public IReadOnlySet<long> SelectedLineNumbers => _selectedLines;
+    public IReadOnlySet<long> SelectedLineNumbers => _picked.Numbers;
+
+    /// <summary>What the copy button says: how many lines it copies.</summary>
+    public string CopyLinesText => Str.Format("Logs.Toolbar.CopyLinesFormat", SelectedLineCount);
 
     /// <summary>Each line picked out, washed.</summary>
     private readonly LineMarks _selectedMarks = new(ContentMarkKind.LineWash, order: -10);
@@ -202,7 +216,7 @@ public sealed partial class LogViewModel
     {
         if (filter is not null && !filter.IsMatch(text)) return false;
 
-        return line.Timestamp is not { } stamp || ((start is null || stamp >= start) && (end is null || stamp <= end));
+        return line.Timestamp is not { } stamp || LogTimeRange.Holds(stamp, start, end);
     }
 
     [RelayCommand]
@@ -219,22 +233,7 @@ public sealed partial class LogViewModel
     [RelayCommand]
     private async Task ApplyTimeFilter()
     {
-        DateTime? start = null, end = null;
-
-        if (FilterStartDate.HasValue)
-        {
-            var d = FilterStartDate.Value.Date;
-            if (TimeSpan.TryParse(FilterStartTime, out var t)) d = d.Add(t);
-            start = d;
-        }
-
-        if (FilterEndDate.HasValue)
-        {
-            var d = FilterEndDate.Value.Date;
-            if (TimeSpan.TryParse(FilterEndTime, out var t)) d = d.Add(t);
-            else d = d.AddDays(1).AddTicks(-1); // end of day if no time given
-            end = d;
-        }
+        var (start, end) = (LogTimeRange.Start(FilterStartDate, FilterStartTime), LogTimeRange.End(FilterEndDate, FilterEndTime));
 
         FilterStart = start;
         FilterEnd   = end;
@@ -247,7 +246,7 @@ public sealed partial class LogViewModel
     {
         if (start is null && end is null) return;
 
-        var (lines, parser) = (_shown.Lines(), ActiveParser);
+        var (lines, parser) = (Shown.Lines(), ActiveParser);
         using var found = new CancellationTokenSource();
         long? first = null;
 
@@ -255,7 +254,7 @@ public sealed partial class LogViewModel
         {
             await Task.Run(() => lines((line, _, text) =>
             {
-                if (parser.ParseLine(text).Timestamp is not { } stamp || (start is not null && stamp < start) || (end is not null && stamp > end)) return;
+                if (parser.ParseLine(text).Timestamp is not { } stamp || !LogTimeRange.Holds(stamp, start, end)) return;
 
                 first = line;
                 found.Cancel();
@@ -263,7 +262,7 @@ public sealed partial class LogViewModel
         }
         catch (OperationCanceledException) { }
 
-        if (first is { } line && !_disposed) _shown.GoToLine(line, ShownPlace.Top);
+        if (first is { } line && !_disposed) Shown.GoToLine(line, ShownPlace.Top);
     }
 
     [RelayCommand]
@@ -282,7 +281,7 @@ public sealed partial class LogViewModel
     /// <summary>Whether the log is stamped: most of its first lines carry a timestamp the parser reads — and if so, the time it spans.</summary>
     private void DetectTimestamps()
     {
-        var sample = _shown.LineTexts(0, 20);
+        var sample = Shown.LineTexts(0, 20);
 
         // Ask the parser that was just selected, not a fixed pattern — a JSON log carries its timestamp in a field, so a text-shaped probe
         // would decide the file has none and hide the time filter.
@@ -295,7 +294,7 @@ public sealed partial class LogViewModel
     /// <summary>The first and last timestamps the log carries, put in the date and time fields — without applying a filter.</summary>
     private void ScanForTimeRange()
     {
-        var (head, tail) = (_shown.LineTexts(0, TimestampReach), _shown.LineTexts(Math.Max(0, _shown.LineCount - TimestampReach), TimestampReach));
+        var (head, tail) = (Shown.LineTexts(0, TimestampReach), Shown.LineTexts(Math.Max(0, Shown.LineCount - TimestampReach), TimestampReach));
         var (first, last) = (FirstStamp(head), FirstStamp(tail.Reverse()));
         _detectedFirstTimestamp = first;
         _detectedLastTimestamp  = last;
@@ -327,39 +326,33 @@ public sealed partial class LogViewModel
     /// <summary>Picks out line <paramref name="lineNumber"/> of the whole log, counting from one, or lets it go where it was picked out — and copies what is picked out now.</summary>
     public void ToggleLineSelection(long lineNumber)
     {
-        if (!_selectedLines.Remove(lineNumber)) _selectedLines.Add(lineNumber);
-
+        _picked.Toggle(lineNumber);
         Reselected();
 
         // Each click copies what is now selected; the copy lands when the clipboard takes it, and a busy one keeps the last.
-        if (_selectedLines.Count > 0) _ = CopySelectedLinesAsync();
+        if (_picked.Count > 0) _ = CopySelectedLinesAsync();
     }
 
     /// <summary>Whether line <paramref name="lineNumber"/> of the whole log, counting from one, is picked out.</summary>
-    public bool IsLineSelected(long lineNumber) => _selectedLines.Contains(lineNumber);
+    public bool IsLineSelected(long lineNumber) => _picked.Contains(lineNumber);
 
     /// <summary>Moves the lines picked out on by <paramref name="lines"/> — as many as were put before them.</summary>
     private void MoveSelection(long lines)
     {
-        if (lines == 0 || _selectedLines.Count == 0) return;
-
-        var moved = _selectedLines.Select(line => line + lines).ToList();
-        _selectedLines.Clear();
-        _selectedLines.UnionWith(moved);
-        Reselected();
+        if (_picked.Shift(lines)) Reselected();
     }
 
     /// <summary>Says the lines picked out again: their count, their wash, and the copy button.</summary>
     private void Reselected()
     {
-        SelectedLineCount = _selectedLines.Count;
+        SelectedLineCount = _picked.Count;
         OnPropertyChanged(nameof(SelectedLineNumbers));
-        _selectedMarks.Show((line, _) => _selectedLines.Contains(_shown.LinesBefore + line + 1) ? "Log.SelectionLine" : null);
+        _selectedMarks.Show((line, _) => _picked.Contains(Shown.LinesBefore + line + 1) ? "Log.SelectionLine" : null);
     }
 
     /// <summary>What is written on each line picked out, in file order.</summary>
     private IEnumerable<string> SelectedLineTexts() =>
-        _selectedLines.Where(line => line >= 1 && line <= _shown.LineCount).Select(line => _shown.LineText(line - 1)).Where(text => text.Length > 0);
+        _picked.Within(Shown.LineCount).Select(line => Shown.LineText(line - 1)).Where(text => text.Length > 0);
 
     [RelayCommand(CanExecute = nameof(HasSelectedLines))]
     private Task CopySelectedLines() => CopySelectedLinesAsync();
