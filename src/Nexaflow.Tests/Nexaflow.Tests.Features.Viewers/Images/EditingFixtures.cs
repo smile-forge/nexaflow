@@ -152,4 +152,21 @@ internal static class EditingFixtures
         Directory.CreateDirectory(dir);
         return dir;
     }
+
+    /// <summary>The pixel at (<paramref name="x"/>, <paramref name="y"/>) of a picture made for the screen, as it is stored there:
+    /// 8-bit, blue first, alpha premultiplied — which an opaque pixel's colour is not changed by.</summary>
+    public static SKColor ScreenPixel(Avalonia.Media.Imaging.Bitmap picture, int x, int y)
+    {
+        var pixel = new byte[4];
+        var pinned = System.Runtime.InteropServices.GCHandle.Alloc(pixel, System.Runtime.InteropServices.GCHandleType.Pinned);
+        try
+        {
+            picture.CopyPixels(new Avalonia.PixelRect(x, y, 1, 1), pinned.AddrOfPinnedObject(), 4, 4);
+        }
+        finally
+        {
+            pinned.Free();
+        }
+        return new SKColor(pixel[2], pixel[1], pixel[0], pixel[3]);
+    }
 }

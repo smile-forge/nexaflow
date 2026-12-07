@@ -11,7 +11,7 @@ using Nexaflow.Features.Images.Editing.Selection;
 using Nexaflow.Features.Images.Services;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.OpenRaster;
-using Nexaflow.Visuals.Common.Drafts;
+using Nexaflow.Interaction;
 using Nexaflow.Localization;
 using SkiaSharp;
 using System;
@@ -22,7 +22,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Media.Imaging;
+using Avalonia.Media.Imaging;
 
 namespace Nexaflow.Features.Images.ViewModels;
 

@@ -1,0 +1,77 @@
+<!--
+    The picture a viewer features — the carousel's and the explore pane's: fitted to its room or at its own size on the shared pan/zoom
+    surface, with the floating image tools over it and a note while it cannot be shown. Bound to the page's ImageViewModel.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
+             xmlns:viewport="using:Nexaflow.Visuals.Avalonia.Common.Viewport"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Images.Views.FeaturedPicture"
+             x:DataType="vm:ImageViewModel">
+
+    <Panel Name="Host" ClipToBounds="True" Background="Transparent">
+        <!-- Ctrl+wheel and pinch zoom, a drag pans, a double-click fits or shows it at its own size; the zoom chips and the overview
+             show while it is zoomed. -->
+        <viewport:PanZoomSurface Name="Surface" Background="{DynamicResource BgBrush}" MinScale="0.05"
+                                 ShowZoomChrome="{Binding !FitToWindow}"
+                                 AutomationProperties.AutomationId="Image_Surface"/>
+
+        <TextBlock Text="{loc:Str Images.LoadFailed}" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   IsHitTestVisible="False" IsVisible="{Binding Stage.LoadFailed}"/>
+
+        <!-- The floating image tools: a turn or a flip is an edit, remembered with the photo and undone with Ctrl+Z. -->
+        <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,12,12,0" ZIndex="10"
+                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6"
+                BoxShadow="0 0 10 0 #66000000">
+            <StackPanel Orientation="Horizontal" Margin="3">
+                <Button Classes="floating" Command="{Binding Stage.RotateLeftCommand}" ToolTip.Tip="{loc:Str Images.Tools.RotateLeft}"
+                        AutomationProperties.AutomationId="Image_RotateLeft" AutomationProperties.Name="{loc:Str Images.Tools.RotateLeft}">
+                    <Panel Width="15" Height="15">
+                        <Path Data="M 7,1 A 6,6 0 1 0 13,7"/>
+                        <Path Data="M 13,4 L 13,7 L 10,7"/>
+                    </Panel>
+                </Button>
+                <Button Classes="floating" Command="{Binding Stage.RotateRightCommand}" ToolTip.Tip="{loc:Str Images.Tools.RotateRight}"
+                        AutomationProperties.AutomationId="Image_RotateRight" AutomationProperties.Name="{loc:Str Images.Tools.RotateRight}">
+                    <Panel Width="15" Height="15">
+                        <Path Data="M 7,1 A 6,6 0 1 1 1,7"/>
+                        <Path Data="M 1,4 L 1,7 L 4,7"/>
+                    </Panel>
+                </Button>
+                <Button Classes="floating" Command="{Binding Stage.FlipHorizontalCommand}" ToolTip.Tip="{loc:Str Images.Tools.FlipHorizontal}"
+                        AutomationProperties.AutomationId="Image_FlipHorizontal" AutomationProperties.Name="{loc:Str Images.Tools.FlipHorizontal}">
+                    <!-- Two triangles mirrored about a dashed vertical axis. -->
+                    <Panel Width="15" Height="15">
+                        <Path Classes="axis" Data="M 7.5,1 L 7.5,14"/>
+                        <Path Data="M 5.5,3 L 1,11 L 5.5,11 Z" StrokeThickness="1.3"/>
+                        <Path Classes="filled" Data="M 9.5,3 L 14,11 L 9.5,11 Z"/>
+                    </Panel>
+                </Button>
+                <Button Classes="floating" Command="{Binding Stage.FlipVerticalCommand}" ToolTip.Tip="{loc:Str Images.Tools.FlipVertical}"
+                        AutomationProperties.AutomationId="Image_FlipVertical" AutomationProperties.Name="{loc:Str Images.Tools.FlipVertical}">
+                    <!-- The same, mirrored about a horizontal axis. -->
+                    <Panel Width="15" Height="15">
+                        <Path Classes="axis" Data="M 1,7.5 L 14,7.5"/>
+                        <Path Data="M 3,5.5 L 11,1 L 11,5.5 Z" StrokeThickness="1.3"/>
+                        <Path Classes="filled" Data="M 3,9.5 L 11,14 L 11,9.5 Z"/>
+                    </Panel>
+                </Button>
+                <Button Name="FitButton" Classes="floating" Classes.fitted="{Binding FitToWindow}" Command="{Binding ToggleFitCommand}"
+                        ToolTip.Tip="{loc:Str Images.Tools.ToggleFit}"
+                        AutomationProperties.AutomationId="Image_FitMode" AutomationProperties.Name="{loc:Str Images.Tools.ToggleFit}">
+                    <Panel Width="15" Height="15">
+                        <Path Data="M 6.5,1 A 5.5,5.5 0 1 0 6.5,12 A 5.5,5.5 0 1 0 6.5,1  M 10.5,10.5 L 14,14"/>
+                    </Panel>
+                </Button>
+            </StackPanel>
+        </Border>
+    </Panel>
+
+    <UserControl.Styles>
+        <!-- The fit glyph in the accent while the picture is fitted. -->
+        <Style Selector="Button#FitButton.fitted Path">
+            <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+    </UserControl.Styles>
+</UserControl>

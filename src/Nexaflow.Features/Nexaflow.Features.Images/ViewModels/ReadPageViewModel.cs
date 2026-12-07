@@ -82,7 +82,7 @@ public sealed partial class ReadPageViewModel : ObservableObject, IDisposable
     /// or put away; null while nothing waits.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsConversionOffer), nameof(ConversionNotice))]
+    [NotifyPropertyChangedFor(nameof(ShowsConversionOffer), nameof(ConversionNotice), nameof(OffersConversionDownload))]
     private IModelsOffer? _conversionOffer;
 
     /// <summary>The conversion waiting on <see cref="ConversionOffer"/>.</summary>
@@ -90,6 +90,9 @@ public sealed partial class ReadPageViewModel : ObservableObject, IDisposable
 
     /// <summary>A conversion asked for waits on its download, offered above the picture.</summary>
     public bool ShowsConversionOffer => ConversionOffer is not null;
+
+    /// <summary>The offer's models can be fetched from here: the Download button beside its notice.</summary>
+    public bool OffersConversionDownload => ConversionOffer?.CanDownload == true;
 
     /// <summary>What the offer says: what the download costs, how far it has come, or why it stopped.</summary>
     public string? ConversionNotice => ConversionOffer is not { } offer || _waiting is null ? null
@@ -190,7 +193,11 @@ public sealed partial class ReadPageViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void DismissConversionOffer() => DropConversionOffer();
 
-    private void OnConversionOfferChanged(object? sender, PropertyChangedEventArgs e) => OnPropertyChanged(nameof(ConversionNotice));
+    private void OnConversionOfferChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(ConversionNotice));
+        OnPropertyChanged(nameof(OffersConversionDownload));
+    }
 
     private void OnConversionReady(object? sender, EventArgs e)
     {

@@ -1,19 +1,22 @@
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.IO;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Images.Editing.Layers;
 using Nexaflow.Features.Images.Editing.Selection;
-using Nexaflow.Features.Images.Editing.Wpf;
 using Nexaflow.Features.Images.Services;
 using Nexaflow.Localization.Formatting;
 using Nexaflow.Localization;
 using SkiaSharp;
 using Nexaflow.Interaction;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Nexaflow.Features.Images.Editing.Screen;
+using Avalonia;
+using Avalonia.Platform;
+using System.Runtime.InteropServices;
 
 namespace Nexaflow.Features.Images.ViewModels;
 
@@ -160,7 +163,7 @@ public sealed partial class LayersViewModel : ObservableObject
             {
                 if (cts.IsCancellationRequested) return;
                 using var picture = document.ThumbnailOf(layer, ThumbnailSide);
-                var thumbnail = picture is null ? null : SkiaWpf.ToFrozenBitmap(picture);
+                var thumbnail = picture is null ? null : SkiaBitmaps.ToBitmap(picture);
                 var mask = layer.Mask is { } m ? MaskThumbnail(m.Coverage, width, height) : null;
                 // A picture layer not decoded yet has nothing to show: it stays to be drawn once it is (RedrawThumbnails).
                 bool drawn = thumbnail is not null || layer is not PictureLayer;
@@ -181,14 +184,20 @@ public sealed partial class LayersViewModel : ObservableObject
         if (_document is not null) Rebuild();
     }
 
-    private static BitmapSource MaskThumbnail(TiledCoverage coverage, int width, int height)
+    private static Bitmap MaskThumbnail(TiledCoverage coverage, int width, int height)
     {
         double scale = Math.Min(1, (double)ThumbnailSide / Math.Max(width, height));
         int w = Math.Max(1, (int)Math.Round(width * scale)), h = Math.Max(1, (int)Math.Round(height * scale));
         var grey = coverage.Resampled(w, h).ToBytes();
-        var bitmap = BitmapSource.Create(w, h, 96, 96, PixelFormats.Gray8, null, grey, w);
-        bitmap.Freeze();
-        return bitmap;
+        var pinned = GCHandle.Alloc(grey, GCHandleType.Pinned);
+        try
+        {
+            return new Bitmap(PixelFormats.Gray8, AlphaFormat.Opaque, pinned.AddrOfPinnedObject(), new PixelSize(w, h), new Vector(96, 96), w);
+        }
+        finally
+        {
+            pinned.Free();
+        }
     }
 
     // ── The active layer ────────────────────────────────────────────────────

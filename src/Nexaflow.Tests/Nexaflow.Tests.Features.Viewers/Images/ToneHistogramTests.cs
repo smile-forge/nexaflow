@@ -245,7 +245,7 @@ public class ToneHistogramTests
         try
         {
             var photo = CopyOfSample(dir, OrientedPhotoSample.FileName);
-            var vm = new ArtistViewModel(photo, Shell(ui), new ImageEditingServices(VirtualFileSystem.Instance, new ImageRecipeStore(TimeSpan.FromHours(1))));
+            var vm = ui.Invoke(() => new ArtistViewModel(photo, Shell(ui), new ImageEditingServices(VirtualFileSystem.Instance, new ImageRecipeStore(TimeSpan.FromHours(1)))));
             Assert.IsTrue(Until(() => vm.Canvas is not null), "the photo was never presented");
             Assert.IsNull(vm.Tones.Histogram, "hidden, no frame is read");
 
@@ -259,8 +259,8 @@ public class ToneHistogramTests
 
             ui.Invoke(() => vm.Tones.PointsAtHighlights = true);
             Assert.IsTrue(Until(() => ui.Invoke(() => vm.Tones.ShowsHighlights)), "pointed at, what clips is marked on the next frame");
-            var mask = ui.Invoke(() => (vm.Tones.HighlightMask!.PixelWidth, vm.Tones.HighlightMask.PixelHeight));
-            var frame = ui.Invoke(() => (vm.CurrentImage!.PixelWidth, vm.CurrentImage.PixelHeight));
+            var mask = ui.Invoke(() => (vm.Tones.HighlightMask!.PixelSize.Width, vm.Tones.HighlightMask.PixelSize.Height));
+            var frame = ui.Invoke(() => (vm.CurrentImage!.PixelSize.Width, vm.CurrentImage.PixelSize.Height));
             Assert.AreEqual(frame, mask, "the mask is the frame's own size, so it lies on it pixel for pixel");
 
             ui.Invoke(() => vm.Tones.PointsAtHighlights = false);
@@ -287,7 +287,7 @@ public class ToneHistogramTests
             using (var picture = Deep(srgb, Enumerable.Repeat((0.999f, 0.999f, 0.999f), 64).ToArray()))
                 File.WriteAllBytes(path, services.Encoders.Encode(picture, ImageContainer.Tiff, new EncodeOptions(90), MetadataBlocks.None));
 
-            var vm = new ArtistViewModel(path, Shell(ui), services);
+            var vm = ui.Invoke(() => new ArtistViewModel(path, Shell(ui), services));
             Assert.IsTrue(Until(() => vm.Canvas is not null), "the picture was never presented");
             Assert.IsTrue(vm.CurrentSession?.Proxy?.IsHighBitDepth == true, "decoded as the 16-bit picture it is");
 

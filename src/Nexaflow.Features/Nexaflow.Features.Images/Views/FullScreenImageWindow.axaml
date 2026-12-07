@@ -1,0 +1,28 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
+        xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+        x:Class="Nexaflow.Features.Images.Views.FullScreenImageWindow"
+        x:DataType="vm:ImageViewModel"
+        WindowDecorations="None"
+        WindowState="FullScreen"
+        CanResize="False"
+        ShowInTaskbar="False"
+        Topmost="True"
+        Focusable="True"
+        Cursor="Hand"
+        Background="{DynamicResource BgBrush}"
+        AutomationProperties.AutomationId="Image_FullScreen">
+
+    <Panel>
+        <Image Name="Picture" Source="{Binding CurrentImage}" Stretch="Uniform" Margin="24" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+
+        <TextBlock Text="{Binding CurrentFileName}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"
+                   HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0"
+                   TextTrimming="CharacterEllipsis" MaxWidth="600"/>
+
+        <TextBlock Foreground="{DynamicResource TextMutedBrush}" FontSize="12"
+                   HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18"
+                   Text="{loc:Str Images.FullScreen.Hint}"/>
+    </Panel>
+</Window>

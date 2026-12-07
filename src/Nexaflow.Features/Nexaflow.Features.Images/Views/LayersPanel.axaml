@@ -1,0 +1,282 @@
+<!-- The layers panel of a layered picture, bound to its LayersViewModel: the layers top first, the active one's settings,
+     and what is done to layers, masks, the canvas and a selection. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
+             xmlns:views="using:Nexaflow.Features.Images.Views"
+             xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Images.Views.LayersPanel"
+             x:DataType="vm:LayersViewModel"
+             AutomationProperties.AutomationId="Image_LayersPanel">
+
+    <UserControl.Styles>
+        <Style Selector="Border.layerRow">
+            <Setter Property="Padding" Value="2,3"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Border.layerRow.active">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+        </Style>
+        <Style Selector="ListBox#LayerList ListBoxItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding Name}" x:DataType="vm:LayerItem"/>
+        </Style>
+        <Style Selector="Button.floating.layers">
+            <Setter Property="Padding" Value="5"/>
+        </Style>
+    </UserControl.Styles>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="10,6,10,10">
+            <!-- The heading, and what adds, groups, copies, removes and reorders layers — one row of icons, each named by its tooltip. -->
+            <DockPanel Margin="0,4,0,6">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Classes="floating layers"
+                            Command="{Binding $parent[views:ImageEditView].((vm:ArtistViewModel)DataContext).Pictures.AskForLayerCommand}"
+                            IsVisible="{Binding $parent[views:ImageEditView].((vm:ArtistViewModel)DataContext).Pictures.OffersGeneration}"
+                            ToolTip.Tip="{loc:Str Images.Layers.GenerateTip}" AutomationProperties.AutomationId="Image_LayersGenerate" AutomationProperties.Name="{loc:Str Images.Layers.Generate}">
+                        <icons:IconGlyph Icon="fluent:layer_diagonal_sparkle" FontSize="15"/>
+                    </Button>
+                    <Button Classes="floating layers" Command="{Binding AddPixelLayerCommand}"
+                            ToolTip.Tip="{loc:Str Images.Layers.AddPixelTip}" AutomationProperties.AutomationId="Image_LayersAddPixel" AutomationProperties.Name="{loc:Str Images.Layers.AddPixel}">
+                        <icons:IconGlyph Icon="fluent:layer_diagonal_add" FontSize="15"/>
+                    </Button>
+                    <Button Classes="floating layers" Command="{Binding AddMarkupLayerCommand}"
+                            ToolTip.Tip="{loc:Str Images.Layers.AddMarkupTip}" AutomationProperties.AutomationId="Image_LayersAddMarkup" AutomationProperties.Name="{loc:Str Images.Layers.AddMarkup}">
+                        <icons:IconGlyph Icon="fluent:note_add" FontSize="15"/>
+                    </Button>
+                    <Button Classes="floating layers" Command="{Binding GroupCommand}"
+                            ToolTip.Tip="{loc:Str Images.Layers.GroupTip}" AutomationProperties.AutomationId="Image_LayersGroup" AutomationProperties.Name="{loc:Str Images.Layers.Group}">
+                        <icons:IconGlyph Icon="fluent:group" FontSize="15"/>
+                    </Button>
+                    <Button Classes="floating layers" Command="{Binding DuplicateCommand}"
+                            ToolTip.Tip="{loc:Str Images.Layers.DuplicateTip}" AutomationProperties.AutomationId="Image_LayersDuplicate" AutomationProperties.Name="{loc:Str Images.Layers.Duplicate}">
+                        <icons:IconGlyph Icon="fluent:copy_add" FontSize="15"/>
+                    </Button>
+                    <Button Classes="floating layers" Command="{Binding MoveUpCommand}"
+                            ToolTip.Tip="{loc:Str Images.Layers.MoveUpTip}" AutomationProperties.AutomationId="Image_LayersMoveUp" AutomationProperties.Name="{loc:Str Images.Layers.MoveUpTip}">
+                        <icons:IconGlyph Icon="fluent:arrow_up" FontSize="15"/>
+                    </Button>
+                    <Button Classes="floating layers" Command="{Binding MoveDownCommand}"
+                            ToolTip.Tip="{loc:Str Images.Layers.MoveDownTip}" AutomationProperties.AutomationId="Image_LayersMoveDown" AutomationProperties.Name="{loc:Str Images.Layers.MoveDownTip}">
+                        <icons:IconGlyph Icon="fluent:arrow_down" FontSize="15"/>
+                    </Button>
+                    <Button Classes="floating layers" Command="{Binding DeleteCommand}"
+                            ToolTip.Tip="{loc:Str Images.Layers.DeleteTip}" AutomationProperties.AutomationId="Image_LayersDelete" AutomationProperties.Name="{loc:Str Images.Layers.Delete}">
+                        <icons:IconGlyph Icon="fluent:delete" FontSize="15"/>
+                    </Button>
+                </StackPanel>
+                <TextBlock Classes="sectionHeader" Margin="0" VerticalAlignment="Center" Text="{loc:Str Images.Layers.Title}"/>
+            </DockPanel>
+
+            <!-- Generate layer, being set up, and the pictures being generated for the canvas — each a layer once it arrives. -->
+            <views:CanvasPicturesPanel DataContext="{Binding $parent[views:ImageEditView].((vm:ArtistViewModel)DataContext).Pictures}"/>
+
+            <!-- The layers, top first: drag one onto another to move it — onto a group's middle to put it inside. It scrolls on its
+                 own, so it keeps its room however much is open beneath it. -->
+            <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="2">
+                <ListBox Name="LayerList" ItemsSource="{Binding Items}" Background="Transparent" BorderThickness="0" MinHeight="72" MaxHeight="280"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" DragDrop.AllowDrop="True"
+                         AutomationProperties.AutomationId="Image_LayersList" AutomationProperties.Name="{loc:Str Images.Layers.Title}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="vm:LayerItem">
+                            <Border Classes="layerRow" Classes.active="{Binding IsActive}">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Left" Width="{Binding Indent}"/>
+                                    <CheckBox DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,4,0" Classes="eye"
+                                              IsChecked="{Binding Visible, Mode=OneWay}"
+                                              Command="{Binding $parent[ListBox].((vm:LayersViewModel)DataContext).ToggleVisibleCommand}"
+                                              CommandParameter="{Binding}" ToolTip.Tip="{loc:Str Images.Layers.VisibleTip}" AutomationProperties.AutomationId="Image_LayersVisible"
+                                              AutomationProperties.Name="{loc:Str Images.Layers.VisibleTip}"/>
+                                    <Button DockPanel.Dock="Left" Classes="thumb thumbnail" Margin="0,0,3,0" ToolTip.Tip="{loc:Str Images.Layers.ThumbnailTip}"
+                                            AutomationProperties.AutomationId="Image_LayersThumbnail"
+                                            AutomationProperties.Name="{Binding Name}" Background="{DynamicResource SwatchChecker}">
+                                        <Image Source="{Binding Thumbnail}" Width="36" Height="28" Stretch="Uniform"/>
+                                    </Button>
+                                    <Button DockPanel.Dock="Left" Classes="thumb mask" Margin="0,0,4,0" ToolTip.Tip="{loc:Str Images.Layers.MaskThumbnailTip}"
+                                            AutomationProperties.AutomationId="Image_LayersMaskThumbnail"
+                                            AutomationProperties.Name="{loc:Str Images.Layers.Mask}" IsVisible="{Binding HasMask}">
+                                        <Panel>
+                                            <Image Source="{Binding MaskThumbnail}" Width="28" Height="28" Stretch="Uniform"/>
+                                            <Border BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" IsVisible="{Binding IsMaskActive}"/>
+                                        </Panel>
+                                    </Button>
+                                    <icons:IconGlyph DockPanel.Dock="Right" Icon="fluent:lock_closed" FontSize="11" VerticalAlignment="Center" Margin="4,0,2,0"
+                                                     Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding Locked}"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Detail}" Classes="muted" FontSize="10" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+
+            <!-- The active layer's own settings, under the list they belong to: its name, how much and how it shows, and what
+                 is held fixed in it — the last as icon toggles, named by their tooltips. -->
+            <StackPanel Margin="0,8,0,0" IsVisible="{Binding HasActive}">
+                <TextBox Name="ActiveNameBox" Classes="field" Text="{Binding ActiveName, UpdateSourceTrigger=LostFocus}" AutomationProperties.AutomationId="Image_LayersName"
+                         AutomationProperties.Name="{loc:Str Images.Layers.Name}" ToolTip.Tip="{loc:Str Images.Layers.Name}"/>
+                <views:AdjustmentSlider Classes="row" Label="{loc:Str Images.Layers.Opacity}" ValueFormat="0'%'" Margin="0,8,0,2"
+                                        Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" DefaultValue="100"
+                                        Value="{Binding Opacity, Mode=TwoWay}" AutomationProperties.AutomationId="Image_LayersOpacity"/>
+                <DockPanel Margin="0,6,0,0">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="6,0,0,0">
+                        <ToggleButton Classes="tool" Padding="6,4" Margin="0,0,3,0" IsChecked="{Binding ActiveClips, Mode=TwoWay}" ToolTip.Tip="{loc:Str Images.Layers.ClipTip}"
+                                      AutomationProperties.AutomationId="Image_LayersClip" AutomationProperties.Name="{loc:Str Images.Layers.Clip}">
+                            <icons:IconGlyph Icon="fluent:link" FontSize="14"/>
+                        </ToggleButton>
+                        <ToggleButton Classes="tool" Padding="6,4" Margin="0,0,3,0" IsChecked="{Binding ActiveAlphaLocked, Mode=TwoWay}" ToolTip.Tip="{loc:Str Images.Layers.AlphaLockTip}"
+                                      AutomationProperties.AutomationId="Image_LayersAlphaLock" AutomationProperties.Name="{loc:Str Images.Layers.AlphaLock}">
+                            <icons:IconGlyph Icon="fluent:transparency_square" FontSize="14"/>
+                        </ToggleButton>
+                        <ToggleButton Classes="tool" Padding="6,4" Margin="0,0,3,0" IsChecked="{Binding ActiveLocked, Mode=TwoWay}" ToolTip.Tip="{loc:Str Images.Layers.LockTip}"
+                                      AutomationProperties.AutomationId="Image_LayersLock" AutomationProperties.Name="{loc:Str Images.Layers.Lock}">
+                            <icons:IconGlyph Icon="fluent:lock_closed" FontSize="14"/>
+                        </ToggleButton>
+                        <ToggleButton Classes="tool" Padding="6,4" IsChecked="{Binding ActiveIsolated, Mode=TwoWay}" ToolTip.Tip="{loc:Str Images.Layers.IsolatedTip}"
+                                      IsVisible="{Binding ActiveIsGroup}"
+                                      AutomationProperties.AutomationId="Image_LayersIsolated" AutomationProperties.Name="{loc:Str Images.Layers.Isolated}">
+                            <icons:IconGlyph Icon="fluent:layer_diagonal" FontSize="14"/>
+                        </ToggleButton>
+                    </StackPanel>
+                    <ComboBox ItemsSource="{Binding BlendChoices}" SelectedItem="{Binding Blend, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=vm:LayerBlendChoice}" Height="28"
+                              HorizontalAlignment="Stretch"
+                              ToolTip.Tip="{loc:Str Images.Layers.Blend}" AutomationProperties.AutomationId="Image_LayersBlend" AutomationProperties.Name="{loc:Str Images.Layers.Blend}"/>
+                </DockPanel>
+            </StackPanel>
+
+            <!-- Masks, pixels and the canvas: beneath the layer's settings, folded until wanted. What the selection does is Select's. -->
+            <StackPanel Margin="0,10,0,0">
+                <views:FoldingGroup Icon="fluent:eye" Title="{loc:Str Images.Layers.Mask}"
+                                    IsExpanded="{Binding $parent[views:ImageEditView].((vm:ArtistViewModel)DataContext).Folds[LayersMask], Mode=TwoWay}"
+                                    AutomationProperties.AutomationId="Image_LayersMaskSection">
+                    <WrapPanel Margin="0,6,0,0">
+                        <Button Classes="tool" Margin="0,0,4,4" Command="{Binding RevealAllMaskCommand}" ToolTip.Tip="{loc:Str Images.Layers.RevealAllTip}" AutomationProperties.AutomationId="Image_LayersMaskRevealAll"><icons:IconLabel Icon="fluent:eye" Text="{loc:Str Images.Layers.RevealAll}" FontSize="11"/></Button>
+                        <Button Classes="tool" Margin="0,0,4,4" Command="{Binding HideAllMaskCommand}" ToolTip.Tip="{loc:Str Images.Layers.HideAllTip}" AutomationProperties.AutomationId="Image_LayersMaskHideAll"><icons:IconLabel Icon="fluent:eye_off" Text="{loc:Str Images.Layers.HideAll}" FontSize="11"/></Button>
+                        <Button Classes="tool" Margin="0,0,4,4" Command="{Binding MaskFromSelectionCommand}" ToolTip.Tip="{loc:Str Images.Layers.FromSelectionTip}" AutomationProperties.AutomationId="Image_LayersMaskFromSelection"><icons:IconLabel Icon="fluent:select_object" Text="{loc:Str Images.Layers.FromSelection}" FontSize="11"/></Button>
+                        <Button Classes="tool" Margin="0,0,4,4" Command="{Binding MaskHidingSelectionCommand}" ToolTip.Tip="{loc:Str Images.Layers.HideSelectionTip}" AutomationProperties.AutomationId="Image_LayersMaskHideSelection"><icons:IconLabel Icon="fluent:shape_subtract" Text="{loc:Str Images.Layers.HideSelection}" FontSize="11"/></Button>
+                        <Button Classes="tool" Margin="0,0,4,4" Command="{Binding MaskFromTransparencyCommand}" ToolTip.Tip="{loc:Str Images.Layers.FromTransparencyTip}" AutomationProperties.AutomationId="Image_LayersMaskFromTransparency"><icons:IconLabel Icon="fluent:transparency_square" Text="{loc:Str Images.Layers.FromTransparency}" FontSize="11"/></Button>
+                        <Button Classes="tool" Margin="0,0,4,4" Command="{Binding MaskFromCutOutCommand}" ToolTip.Tip="{loc:Str Images.Layers.FromCutOutTip}" AutomationProperties.AutomationId="Image_LayersMaskFromCutOut"><icons:IconLabel Icon="fluent:cut" Text="{loc:Str Images.Layers.FromCutOut}" FontSize="11"/></Button>
+                        <Button Classes="tool" Margin="0,0,4,4" Command="{Binding InvertMaskCommand}" ToolTip.Tip="{loc:Str Images.Layers.InvertMaskTip}" AutomationProperties.AutomationId="Image_LayersMaskInvert"><icons:IconLabel Icon="fluent:arrow_swap" Text="{loc:Str Images.Layers.InvertMask}" FontSize="11"/></Button>
+                        <Button Classes="tool" Margin="0,0,4,4" Command="{Binding ApplyMaskCommand}" ToolTip.Tip="{loc:Str Images.Layers.ApplyMaskTip}" AutomationProperties.AutomationId="Image_LayersMaskApply"><icons:IconLabel Icon="fluent:checkmark" Text="{loc:Str Images.Layers.ApplyMask}" FontSize="11"/></Button>
+                        <Button Classes="tool" Margin="0,0,4,4" Command="{Binding DeleteMaskCommand}" ToolTip.Tip="{loc:Str Images.Layers.DeleteMaskTip}" AutomationProperties.AutomationId="Image_LayersMaskDelete"><icons:IconLabel Icon="fluent:delete" Text="{loc:Str Images.Layers.DeleteMask}" FontSize="11"/></Button>
+                    </WrapPanel>
+                </views:FoldingGroup>
+                <views:FoldingGroup Icon="fluent:image_edit" Title="{loc:Str Images.Layers.Pixels}"
+                                    IsExpanded="{Binding $parent[views:ImageEditView].((vm:ArtistViewModel)DataContext).Folds[LayersPixels], Mode=TwoWay}"
+                                    AutomationProperties.AutomationId="Image_LayersPixelsSection">
+                    <WrapPanel Margin="0,6,0,0">
+                        <Button Classes="tool" Margin="0,0,4,4" Command="{Binding RasterizeCommand}" ToolTip.Tip="{loc:Str Images.Layers.RasterizeTip}" AutomationProperties.AutomationId="Image_LayersRasterize"><icons:IconLabel Icon="fluent:image_edit" Text="{loc:Str Images.Layers.Rasterize}" FontSize="11"/></Button>
+                        <Button Classes="tool" Margin="0,0,4,4" Command="{Binding MergeDownCommand}" ToolTip.Tip="{loc:Str Images.Layers.MergeDownTip}" AutomationProperties.AutomationId="Image_LayersMergeDown"><icons:IconLabel Icon="fluent:merge" Text="{loc:Str Images.Layers.MergeDown}" FontSize="11"/></Button>
+                        <Button Classes="tool" Margin="0,0,4,4" Command="{Binding FlattenCommand}" ToolTip.Tip="{loc:Str Images.Layers.FlattenTip}" AutomationProperties.AutomationId="Image_LayersFlatten"><icons:IconLabel Icon="fluent:layer_diagonal" Text="{loc:Str Images.Layers.Flatten}" FontSize="11"/></Button>
+                    </WrapPanel>
+                </views:FoldingGroup>
+                <views:FoldingGroup Name="CanvasGroup" Icon="fluent:resize" Title="{loc:Str Images.Layers.Canvas}"
+                                    IsExpanded="{Binding $parent[views:ImageEditView].((vm:ArtistViewModel)DataContext).Folds[LayersCanvas], Mode=TwoWay}"
+                                    AutomationProperties.AutomationId="Image_LayersCanvasSection">
+                    <StackPanel Margin="0,6,0,0">
+                        <Grid ColumnDefinitions="*,8,*">
+                            <StackPanel>
+                                <TextBlock Classes="caption" Text="{loc:Str Images.Layers.Width}"/>
+                                <TextBox Classes="field" Text="{Binding CanvasWidth}" AutomationProperties.AutomationId="Image_LayersCanvasWidth"
+                                         AutomationProperties.Name="{loc:Str Images.Layers.Width}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Classes="caption" Text="{loc:Str Images.Layers.Height}"/>
+                                <TextBox Classes="field" Text="{Binding CanvasHeight}" AutomationProperties.AutomationId="Image_LayersCanvasHeight"
+                                         AutomationProperties.Name="{loc:Str Images.Layers.Height}"/>
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Classes="caption" Margin="0,6,0,2" Text="{loc:Str Images.Layers.Anchor}"/>
+                        <!-- Where the picture stays as the canvas grows or shrinks: one of nine, left to right, top to bottom. -->
+                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" ClipToBounds="True" Width="74" Height="74" HorizontalAlignment="Left">
+                            <UniformGrid Columns="3" Rows="3">
+                                <RadioButton GroupName="CanvasAnchor" Classes="seg" Padding="0" AutomationProperties.AutomationId="Image_LayersAnchorTopLeft"
+                                             AutomationProperties.Name="{loc:Str Images.Layers.Anchor.TopLeft}" ToolTip.Tip="{loc:Str Images.Layers.Anchor.TopLeft}"
+                                             IsChecked="{Binding CanvasAnchor, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=TopLeft}"/>
+                                <RadioButton GroupName="CanvasAnchor" Classes="seg" Padding="0" AutomationProperties.AutomationId="Image_LayersAnchorTop"
+                                             AutomationProperties.Name="{loc:Str Images.Layers.Anchor.Top}" ToolTip.Tip="{loc:Str Images.Layers.Anchor.Top}"
+                                             IsChecked="{Binding CanvasAnchor, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Top}"/>
+                                <RadioButton GroupName="CanvasAnchor" Classes="seg" Padding="0" AutomationProperties.AutomationId="Image_LayersAnchorTopRight"
+                                             AutomationProperties.Name="{loc:Str Images.Layers.Anchor.TopRight}" ToolTip.Tip="{loc:Str Images.Layers.Anchor.TopRight}"
+                                             IsChecked="{Binding CanvasAnchor, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=TopRight}"/>
+                                <RadioButton GroupName="CanvasAnchor" Classes="seg" Padding="0" AutomationProperties.AutomationId="Image_LayersAnchorLeft"
+                                             AutomationProperties.Name="{loc:Str Images.Layers.Anchor.Left}" ToolTip.Tip="{loc:Str Images.Layers.Anchor.Left}"
+                                             IsChecked="{Binding CanvasAnchor, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Left}"/>
+                                <RadioButton GroupName="CanvasAnchor" Classes="seg" Padding="0" AutomationProperties.AutomationId="Image_LayersAnchorCentre"
+                                             AutomationProperties.Name="{loc:Str Images.Layers.Anchor.Centre}" ToolTip.Tip="{loc:Str Images.Layers.Anchor.Centre}"
+                                             IsChecked="{Binding CanvasAnchor, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Centre}"/>
+                                <RadioButton GroupName="CanvasAnchor" Classes="seg" Padding="0" AutomationProperties.AutomationId="Image_LayersAnchorRight"
+                                             AutomationProperties.Name="{loc:Str Images.Layers.Anchor.Right}" ToolTip.Tip="{loc:Str Images.Layers.Anchor.Right}"
+                                             IsChecked="{Binding CanvasAnchor, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Right}"/>
+                                <RadioButton GroupName="CanvasAnchor" Classes="seg" Padding="0" AutomationProperties.AutomationId="Image_LayersAnchorBottomLeft"
+                                             AutomationProperties.Name="{loc:Str Images.Layers.Anchor.BottomLeft}" ToolTip.Tip="{loc:Str Images.Layers.Anchor.BottomLeft}"
+                                             IsChecked="{Binding CanvasAnchor, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=BottomLeft}"/>
+                                <RadioButton GroupName="CanvasAnchor" Classes="seg" Padding="0" AutomationProperties.AutomationId="Image_LayersAnchorBottom"
+                                             AutomationProperties.Name="{loc:Str Images.Layers.Anchor.Bottom}" ToolTip.Tip="{loc:Str Images.Layers.Anchor.Bottom}"
+                                             IsChecked="{Binding CanvasAnchor, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Bottom}"/>
+                                <RadioButton GroupName="CanvasAnchor" Classes="seg" Padding="0" AutomationProperties.AutomationId="Image_LayersAnchorBottomRight"
+                                             AutomationProperties.Name="{loc:Str Images.Layers.Anchor.BottomRight}" ToolTip.Tip="{loc:Str Images.Layers.Anchor.BottomRight}"
+                                             IsChecked="{Binding CanvasAnchor, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=BottomRight}"/>
+                            </UniformGrid>
+                        </Border>
+                        <!-- The colour the picture is held in: converted to another mode or depth as one step. -->
+                        <TextBlock Classes="caption" Margin="0,8,0,2" Text="{loc:Str Images.Colour.Mode}"/>
+                        <Grid ColumnDefinitions="*,8,*">
+                            <ComboBox ItemsSource="{Binding ColourModes}" SelectedItem="{Binding ColourMode, Mode=TwoWay}" HorizontalAlignment="Stretch" Height="26"
+                                      DisplayMemberBinding="{Binding Label, x:DataType=vm:ColourModelChoice}"
+                                      AutomationProperties.AutomationId="Image_LayersColourMode" AutomationProperties.Name="{loc:Str Images.Colour.Mode}"/>
+                            <ComboBox Grid.Column="2" ItemsSource="{Binding ColourDepths}" SelectedItem="{Binding ColourDepth, Mode=TwoWay}" HorizontalAlignment="Stretch" Height="26"
+                                      DisplayMemberBinding="{Binding Label, x:DataType=vm:ChannelDepthChoice}"
+                                      AutomationProperties.AutomationId="Image_LayersColourDepth" AutomationProperties.Name="{loc:Str Images.Colour.Depth}"/>
+                        </Grid>
+                        <Button Classes="tool" Margin="0,4,0,0" HorizontalAlignment="Left" Command="{Binding ConvertColourCommand}"
+                                ToolTip.Tip="{loc:Str Images.Layers.ConvertColourTip}" AutomationProperties.AutomationId="Image_LayersConvertColour">
+                            <icons:IconLabel Icon="fluent:color" Text="{loc:Str Images.Layers.ConvertColour}" FontSize="11"/>
+                        </Button>
+                        <StackPanel Margin="0,6,0,0" IsVisible="{Binding ShowsLight}">
+                            <views:AdjustmentSlider Classes="row" Label="{loc:Str Images.Layers.ViewExposure}" ValueFormat="+0.0;−0.0;0"
+                                                    Minimum="-8" Maximum="8" SmallChange="0.1" LargeChange="1" DefaultValue="0"
+                                                    Value="{Binding ViewExposure, Mode=TwoWay}" AutomationProperties.AutomationId="Image_LayersViewExposure"/>
+                        </StackPanel>
+                        <TextBlock Classes="caption" Margin="0,6,0,0" Text="{Binding CanvasMemory}"/>
+                        <TextBlock Classes="caption" Margin="0,2,0,0" Foreground="{DynamicResource WarningBrush}"
+                                   Text="{loc:Str Images.Layers.CanvasTooLarge}" IsVisible="{Binding CanvasTooLarge}"/>
+                        <!-- What the canvas gains, generated by the workspace's Image Editing model rather than left transparent. -->
+                        <StackPanel Margin="0,6,0,0" IsVisible="{Binding $parent[views:ImageEditView].((vm:ArtistViewModel)DataContext).Edits.OffersFill}">
+                            <ToggleButton Classes="switch" Content="{loc:Str Images.Edits.GenerateNewArea}"
+                                          IsChecked="{Binding $parent[views:ImageEditView].((vm:ArtistViewModel)DataContext).Edits.GeneratesCanvasBorder, Mode=TwoWay}"
+                                          ToolTip.Tip="{loc:Str Images.Layers.GenerateCanvasTip}" AutomationProperties.AutomationId="Image_LayersCanvasGenerate"/>
+                            <StackPanel IsVisible="{Binding $parent[views:ImageEditView].((vm:ArtistViewModel)DataContext).Edits.GeneratesCanvasBorder}">
+                                <TextBlock Classes="sliderLabel" Text="{loc:Str Images.Edits.ExpandPromptLabel}"/>
+                                <TextBox Classes="field"
+                                         Text="{Binding $parent[views:ImageEditView].((vm:ArtistViewModel)DataContext).Edits.ExpandPrompt}"
+                                         AutomationProperties.AutomationId="Image_LayersCanvasGeneratePrompt" AutomationProperties.Name="{loc:Str Images.Edits.ExpandPromptLabel}"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <WrapPanel Margin="0,6,0,0">
+                            <Button Classes="tool" Margin="0,0,4,4" Command="{Binding ResizeCanvasCommand}" ToolTip.Tip="{loc:Str Images.Layers.ResizeCanvasTip}"
+                                    IsVisible="{Binding !$parent[views:ImageEditView].((vm:ArtistViewModel)DataContext).Edits.GeneratesCanvasBorder}"
+                                    AutomationProperties.AutomationId="Image_LayersCanvasApply">
+                                <icons:IconLabel Icon="fluent:resize" Text="{loc:Str Images.Layers.ResizeCanvas}" FontSize="11"/>
+                            </Button>
+                            <Button Classes="tool primary" Margin="0,0,4,4" Command="{Binding $parent[views:ImageEditView].((vm:ArtistViewModel)DataContext).Edits.GenerateCanvasCommand}"
+                                    IsVisible="{Binding $parent[views:ImageEditView].((vm:ArtistViewModel)DataContext).Edits.GeneratesCanvasBorder}"
+                                    ToolTip.Tip="{loc:Str Images.Layers.GenerateCanvasTip}" AutomationProperties.AutomationId="Image_LayersCanvasGenerateGo">
+                                <icons:IconLabel Icon="fluent:sparkle" Text="{loc:Str Images.Edits.Generate}" FontSize="11"/>
+                            </Button>
+                            <Button Classes="tool" Margin="0,0,4,4" Command="{Binding CropToSelectionCommand}" ToolTip.Tip="{loc:Str Images.Layers.CropToSelectionTip}" AutomationProperties.AutomationId="Image_LayersCropToSelection"><icons:IconLabel Icon="fluent:crop" Text="{loc:Str Images.Layers.CropToSelection}" FontSize="11"/></Button>
+                        </WrapPanel>
+                    </StackPanel>
+                </views:FoldingGroup>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,71 @@
+<!-- The Move tool's panel, bound to a LayerArranging: Transform, and while one is open its flips, turns, Apply and Cancel;
+     Drop for what floats. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Images.Views.ArrangePanel"
+             x:DataType="vm:LayerArranging"
+             AutomationProperties.AutomationId="Image_ArrangePanel">
+
+    <StackPanel>
+        <!-- What a drag moves now: what is selected, or the layer by its name. -->
+        <TextBlock Classes="sectionHeader" Text="{Binding Moving}" TextTrimming="CharacterEllipsis"
+                   IsVisible="{Binding Moving, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.AutomationId="Image_ArrangeMoving"/>
+
+        <StackPanel IsVisible="{Binding OffersLayer}" Margin="0,8,0,0">
+            <TextBlock Classes="caption" Foreground="{DynamicResource WarningBrush}" Text="{loc:Str Images.Arrange.NoLayers}"/>
+            <Button Classes="tool" Command="{Binding AddLayerCommand}" HorizontalAlignment="Left" Margin="0,6,0,0"
+                    ToolTip.Tip="{loc:Str Images.Edit.AddLayerTip}" AutomationProperties.AutomationId="Image_ArrangeAddLayer">
+                <icons:IconLabel Icon="fluent:layer_diagonal_add" Text="{loc:Str Images.Edit.AddLayer}"/>
+            </Button>
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding !IsTransforming}" Margin="0,10,0,0">
+            <Button Classes="tool" Command="{Binding TransformCommand}" HorizontalAlignment="Left"
+                    ToolTip.Tip="{loc:Str Images.Arrange.TransformTip}" AutomationProperties.AutomationId="Image_ArrangeTransform">
+                <icons:IconLabel Icon="fluent:resize" Text="{loc:Str Images.Arrange.Transform}"/>
+            </Button>
+            <StackPanel IsVisible="{Binding HasFloating}" Margin="0,10,0,0">
+                <TextBlock Classes="caption" Text="{loc:Str Images.Arrange.Floating}"/>
+                <Button Classes="tool" Command="{Binding DropCommand}" HorizontalAlignment="Left" Margin="0,6,0,0"
+                        ToolTip.Tip="{loc:Str Images.Arrange.DropTip}" AutomationProperties.AutomationId="Image_ArrangeDrop">
+                    <icons:IconLabel Icon="fluent:arrow_download" Text="{loc:Str Images.Arrange.Drop}"/>
+                </Button>
+            </StackPanel>
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding IsTransforming}" Margin="0,10,0,0">
+            <TextBlock Classes="caption" Text="{loc:Str Images.Arrange.Transforming}"/>
+            <WrapPanel Margin="0,8,0,0">
+                <Button Classes="tool" Margin="0,0,4,4" Command="{Binding FlipHorizontalCommand}"
+                        ToolTip.Tip="{loc:Str Images.Arrange.FlipHorizontal}" AutomationProperties.AutomationId="Image_ArrangeFlipHorizontal" AutomationProperties.Name="{loc:Str Images.Arrange.FlipHorizontal}">
+                    <icons:IconLabel Icon="fluent:flip_horizontal"/>
+                </Button>
+                <Button Classes="tool" Margin="0,0,4,4" Command="{Binding FlipVerticalCommand}"
+                        ToolTip.Tip="{loc:Str Images.Arrange.FlipVertical}" AutomationProperties.AutomationId="Image_ArrangeFlipVertical" AutomationProperties.Name="{loc:Str Images.Arrange.FlipVertical}">
+                    <icons:IconLabel Icon="fluent:flip_vertical"/>
+                </Button>
+                <Button Classes="tool" Margin="0,0,4,4" Command="{Binding RotateLeftCommand}"
+                        ToolTip.Tip="{loc:Str Images.Arrange.RotateLeft}" AutomationProperties.AutomationId="Image_ArrangeRotateLeft" AutomationProperties.Name="{loc:Str Images.Arrange.RotateLeft}">
+                    <icons:IconLabel Icon="fluent:arrow_rotate_counterclockwise"/>
+                </Button>
+                <Button Classes="tool" Margin="0,0,4,4" Command="{Binding RotateRightCommand}"
+                        ToolTip.Tip="{loc:Str Images.Arrange.RotateRight}" AutomationProperties.AutomationId="Image_ArrangeRotateRight" AutomationProperties.Name="{loc:Str Images.Arrange.RotateRight}">
+                    <icons:IconLabel Icon="fluent:arrow_rotate_clockwise"/>
+                </Button>
+            </WrapPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                <Button Command="{Binding ApplyCommand}" Classes="tool primary" Padding="12,4" Margin="0,0,6,0"
+                        ToolTip.Tip="{loc:Str Images.Arrange.ApplyTip}" AutomationProperties.AutomationId="Image_ArrangeApply">
+                    <icons:IconLabel Icon="fluent:checkmark" Text="{loc:Str Images.Arrange.Apply}"/>
+                </Button>
+                <Button Command="{Binding CancelCommand}" Classes="tool" Padding="12,4"
+                        ToolTip.Tip="{loc:Str Images.Arrange.CancelTip}" AutomationProperties.AutomationId="Image_ArrangeCancel">
+                    <icons:IconLabel Icon="fluent:dismiss" Text="{loc:Str Images.Arrange.Cancel}"/>
+                </Button>
+            </StackPanel>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

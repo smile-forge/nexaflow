@@ -1,3 +1,5 @@
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Nexaflow.Features.Images.Editing;
 using Nexaflow.Features.Images.Editing.Codecs;
 using Nexaflow.Features.Images.Editing.CuttingOut;
@@ -5,13 +7,12 @@ using Nexaflow.Features.Images.Editing.Layers;
 using Nexaflow.Features.Images.Editing.Recipe;
 using Nexaflow.Features.Images.Editing.Rendering;
 using Nexaflow.Features.Images.Editing.SceneDepth;
-using Nexaflow.Features.Images.Editing.Wpf;
+using Nexaflow.Features.Images.Editing.Screen;
 using SkiaSharp;
 using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Media.Imaging;
 
 namespace Nexaflow.Features.Images.ViewModels;
 
@@ -67,14 +68,18 @@ public sealed class ImageDisplay : IDisposable
         {
             if (reading is ToneReading tones) TonesRead?.Invoke(tones);
             if (tag is EditCanvas canvas) Presented?.Invoke(canvas);
+            FrameShown?.Invoke();
         };
     }
 
     /// <summary>The bitmap frames land in is a new one, or none. On the UI thread.</summary>
-    public event Action<BitmapSource?>? ImageChanged;
+    public event Action<Bitmap?>? ImageChanged;
 
     /// <summary>A frame landed, a picture of this. On the UI thread.</summary>
     public event Action<EditCanvas>? Presented;
+
+    /// <summary>A frame was written into the bitmap — the same one, so whatever shows it draws it again. On the UI thread.</summary>
+    public event Action? FrameShown;
 
     /// <summary>A frame landed whose tones were asked for, read from it as rendered. On the UI thread, while what the reading
     /// marked is still that frame's.</summary>
