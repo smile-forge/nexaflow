@@ -5,6 +5,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Hex;
 using Nexaflow.Tests.Fixtures;
 using NSubstitute;
+using Nexaflow.Features.Hex.Models;
 
 namespace Nexaflow.Tests.Features.Hex;
 
@@ -67,22 +68,22 @@ public sealed class HexOffsetTests
     [TestMethod, TestCategory("Unit")]
     public void Offsets_parse_as_decimal_or_hex()
     {
-        Assert.AreEqual(4096,  HexTabRegistration.ParseOffset("4096"));
-        Assert.AreEqual(4096,  HexTabRegistration.ParseOffset("0x1000"));
-        Assert.AreEqual(4096,  HexTabRegistration.ParseOffset("0X1000"));
-        Assert.AreEqual(255,   HexTabRegistration.ParseOffset(" 0xFF "));
-        Assert.AreEqual(0,     HexTabRegistration.ParseOffset("0"));
+        Assert.AreEqual(4096,  ByteOffsets.ParseParameter("4096"));
+        Assert.AreEqual(4096,  ByteOffsets.ParseParameter("0x1000"));
+        Assert.AreEqual(4096,  ByteOffsets.ParseParameter("0X1000"));
+        Assert.AreEqual(255,   ByteOffsets.ParseParameter(" 0xFF "));
+        Assert.AreEqual(0,     ByteOffsets.ParseParameter("0"));
     }
 
     [TestMethod, TestCategory("Unit")]
     public void An_absent_or_unusable_offset_reads_as_none()
     {
         // -1 rather than 0, so "no offset given" is distinguishable from "the start of the file".
-        Assert.AreEqual(-1, HexTabRegistration.ParseOffset(null));
-        Assert.AreEqual(-1, HexTabRegistration.ParseOffset(""));
-        Assert.AreEqual(-1, HexTabRegistration.ParseOffset("   "));
-        Assert.AreEqual(-1, HexTabRegistration.ParseOffset("not-a-number"));
-        Assert.AreEqual(-1, HexTabRegistration.ParseOffset("-5"));
+        Assert.AreEqual(-1, ByteOffsets.ParseParameter(null));
+        Assert.AreEqual(-1, ByteOffsets.ParseParameter(""));
+        Assert.AreEqual(-1, ByteOffsets.ParseParameter("   "));
+        Assert.AreEqual(-1, ByteOffsets.ParseParameter("not-a-number"));
+        Assert.AreEqual(-1, ByteOffsets.ParseParameter("-5"));
     }
 
     [TestMethod, TestCategory("Unit")]

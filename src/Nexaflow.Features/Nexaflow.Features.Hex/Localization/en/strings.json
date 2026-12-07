@@ -28,6 +28,7 @@
   "Hex.Toolbar.SaveAs": "Save As…",
   "Hex.Toolbar.Encoding": "Enc:",
   "Hex.Toolbar.EncodingAuto": "Auto",
+  "Hex.Toolbar.EncodingTip": "How the decoded pane reads the bytes. Auto follows a byte-order mark, else ASCII.",
   "Hex.Toolbar.EvalPaneTip": "Show/hide text evaluation pane",
   "Hex.Status.Size": "Size: ",
   "Hex.Status.SelectionFormat": "Selection: {0:N0} bytes  (0x{1:X} – 0x{2:X})",
@@ -35,5 +36,12 @@
   "Hex.Status.ReadOnly": "READ-ONLY",
   "Hex.Status.Insert": "INSERT",
   "Hex.Status.Overwrite": "OVERWRITE",
-  "Hex.Error.SaveFailedFormat": "Save failed: {0}"
+  "Hex.Status.EncodingTip": "The encoding the decoded pane is reading with",
+  "Hex.Menu.CopyHex": "Copy as hex",
+  "Hex.Menu.CopyText": "Copy as text",
+  "Hex.Menu.CopyOffset": "Copy offset",
+  "Hex.Menu.SelectAll": "Select all",
+  "Hex.Error.SaveFailedFormat": "Save failed: {0}",
+  "Hex.Error.CopyTooLargeFormat": "The selection is {0}; a copy takes at most {1}. Select less and copy again.",
+  "Hex.Error.CopyFailed": "Couldn't copy: another program is holding the clipboard."
 }
