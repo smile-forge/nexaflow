@@ -156,6 +156,34 @@ public sealed class Hdf5ViewModelTests
     }
 
     [TestMethod]
+    [CoversNode("hdf5-windowing")]
+    public async Task RowsWantedFarApart_AreAllRead_AndTheRunLongestUnused_IsLetGo()
+    {
+        using var vm = await OpenAsync(node: "/measurements/counter");
+        var rows = vm.Table!.Rows;
+        Assert.IsTrue(rows.Holds(0, 0), "the first run is read with the table");
+
+        // Each far row the grid asks for is read beside the others rather than in place of them, up to the runs held.
+        foreach (var far in new[] { 400, 800, 1200 }) Assert.IsNull(rows[far], $"row {far} waits to be read");
+        await SettledReads(vm.Table);
+        Assert.IsTrue(new[] { 0, 400, 800, 1200 }.All(r => rows.Holds(r, r)), "every row wanted at once is read");
+
+        // A fifth lets go of the run longest unused: 400's, the others looked at since.
+        foreach (var seen in new[] { 800, 1200, 0 }) Assert.IsNotNull(rows[seen], $"row {seen} is looked at again");
+        Assert.IsNull(rows[1600]);
+        await SettledReads(vm.Table);
+        Assert.AreEqual(Hdf5TableRows.MaxRuns, rows.Held.Count);
+        Assert.IsTrue(new[] { 0, 800, 1200, 1600 }.All(r => rows.Holds(r, r)), "the runs looked at and the newest stay");
+        Assert.IsFalse(rows.Holds(400, 400), "the run longest unused is let go of");
+    }
+
+    private static async Task SettledReads(Hdf5TableViewModel table)
+    {
+        for (int i = 0; i < 500 && table.IsReading; i++) await Task.Delay(10);
+        Assert.IsFalse(table.IsReading, "the reads end");
+    }
+
+    [TestMethod]
     [CoversNode("hdf5-data-table")]
     public async Task ACompound_HasAColumnPerMember()
     {
