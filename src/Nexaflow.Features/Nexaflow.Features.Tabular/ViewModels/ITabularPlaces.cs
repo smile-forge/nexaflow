@@ -20,4 +20,10 @@ internal interface ITabularPlaces
     /// <paramref name="prefix"/>; -1 where none does.
     /// </summary>
     Task<int> FindPlaceAsync(int column, string prefix, int from, CancellationToken ct);
+
+    /// <summary>Orders the rows by <paramref name="column"/>, read as its type, one way or the other — a small file's, which it holds whole.</summary>
+    void SortBy(int column, bool ascending);
+
+    /// <summary>Puts the rows back in the file's own order.</summary>
+    void RestoreFileOrder();
 }

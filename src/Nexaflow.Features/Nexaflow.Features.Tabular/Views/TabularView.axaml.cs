@@ -11,9 +11,9 @@ namespace Nexaflow.Features.Tabular.Views;
 
 /// <summary>
 /// Draws a <see cref="TabularViewModel"/>: the table page. What it holds here is only what the controls alone can say — the grid's columns,
-/// made for the page's columns as they are rebuilt; which places of the grid are in view, so the page reads the window there; a header's
-/// click and the rows selected, handed to the page; a column's menu, asked of the page as it opens; and bringing a place into view when the
-/// page asks.
+/// made for the page's columns as they are rebuilt; which places of the grid are in view, so the page reads the window there; the rows
+/// selected, handed to the page; a column's menu, asked of the page as it opens; and bringing a place into view when the page asks. A
+/// header's click is the grid's, which hands the order to the rows (<see cref="TabularRowList"/>).
 /// <para>
 /// Made once for its page and kept, moved between panes and windows, until the page closes; the view-model is let go of when the shell lets
 /// go of this.
@@ -54,7 +54,7 @@ public partial class TabularView : UserControl, IDisposable
         // Where the view is, wherever the scrolling came from — the wheel, the bar, the keys, a place brought into view — and whenever the
         // rows under it change in number.
         Table.AddHandler(ScrollViewer.ScrollChangedEvent, (_, _) => NotePlaces(), handledEventsToo: true);
-        Table.SortRequested += OnSortRequested;
+
         Table.SelectionChanged += OnTableSelectionChanged;
 
         BuildColumns();
@@ -150,13 +150,6 @@ public partial class TabularView : UserControl, IDisposable
                 foreach (var column in Table.Columns.OfType<TabularGridColumn>()) column.CanSort = _model?.IsSmallMode == true;
                 break;
         }
-    }
-
-    /// <summary>A header asked to order the rows: the page orders them, its own way round — up, down, then back to the file's order.</summary>
-    private void OnSortRequested(object? sender, NexaGridSortEventArgs e)
-    {
-        e.Handled = true;
-        if (_model is not null && e.Column is TabularGridColumn column) _ = _model.SortByAsync(column.Model);
     }
 
     // ── The places in view ────────────────────────────────────────────────────

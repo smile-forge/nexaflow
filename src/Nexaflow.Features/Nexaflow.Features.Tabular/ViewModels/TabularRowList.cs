@@ -17,10 +17,11 @@ namespace Nexaflow.Features.Tabular.ViewModels;
 /// <para>
 /// A grid never walks it, for a walk would read the file: an item's place is found among the rows held, the rows a copy needs are read
 /// from the file a run at a time (<see cref="IWindowedRows"/>), and a typed name is looked for in the file (<see cref="IFindableRows"/>) —
-/// the page doing both, as it knows which rows of the file the places show.
+/// the page doing both, as it knows which rows of the file the places show. A header's sort is the page's too (<see cref="ISortableRows"/>):
+/// only it holds the rows, and it says the new order as a reset.
 /// </para>
 /// </summary>
-public sealed class TabularRowList : IList, INotifyCollectionChanged, IWindowedRows, IFindableRows
+public sealed class TabularRowList : IList, INotifyCollectionChanged, IWindowedRows, IFindableRows, ISortableRows
 {
     private readonly ITabularPlaces _places;
 
@@ -40,6 +41,13 @@ public sealed class TabularRowList : IList, INotifyCollectionChanged, IWindowedR
         => int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var column)
             ? _places.FindPlaceAsync(column, prefix, from, ct)
             : Task.FromResult(-1);
+
+    public void SortBy(string key, bool ascending)
+    {
+        if (int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var column)) _places.SortBy(column, ascending);
+    }
+
+    public void RestoreOwnOrder() => _places.RestoreFileOrder();
 
     public event NotifyCollectionChangedEventHandler? CollectionChanged;
 

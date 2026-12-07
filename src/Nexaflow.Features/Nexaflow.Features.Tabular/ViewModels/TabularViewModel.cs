@@ -889,23 +889,29 @@ public sealed partial class TabularViewModel : ObservableObject, IPageViewModel,
     // ── Ordering ──────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Orders a small file's rows by <paramref name="column"/>: up, then down, then back to the file's order. Ordering moves every row, so
-    /// a search's hits, which name rows by where they stood, are let go of.
+    /// Orders a small file's rows by the column at <paramref name="column"/>, read as its type — a header clicked, which the grid hands the
+    /// rows. The rows shown are said afresh (a reset) before this returns. Ordering moves every row, so a search's hits, which name rows by
+    /// where they stood, are let go of.
     /// </summary>
-    public async Task SortByAsync(TabularColumnViewModel column)
+    void ITabularPlaces.SortBy(int column, bool ascending)
     {
-        if (!IsSmallMode || _file is null) return;
-        var next = column.SortDirection switch
-        {
-            null                         => ListSortDirection.Ascending,
-            ListSortDirection.Ascending  => ListSortDirection.Descending,
-            _                            => (ListSortDirection?)null,
-        };
-        foreach (var c in Columns) c.SortDirection = ReferenceEquals(c, column) ? next : null;
-        _file.Order(column.Index, next, column.DisplayType);
+        if (!IsSmallMode || _file is null || column < 0 || column >= Columns.Count) return;
+        _file.Order(column, ascending ? ListSortDirection.Ascending : ListSortDirection.Descending, Columns[column].DisplayType);
+        Reordered();
+    }
 
+    /// <summary>Puts a small file's rows back in the file's own order — a header clicked a third time.</summary>
+    void ITabularPlaces.RestoreFileOrder()
+    {
+        if (_file is null) return;
+        _file.Order(0, null, CsvDataType.String);
+        Reordered();
+    }
+
+    private void Reordered()
+    {
         ForgetSearch();
-        await ReshowAsync();
+        _ = ReshowAsync();
     }
 
     // ── Header context menu commands ──────────────────────────────────────

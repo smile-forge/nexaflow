@@ -201,6 +201,7 @@
             <tables:NexaGrid x:Name="Table" Grid.Column="0"
                              ItemsSource="{Binding Rows}"
                              RowHeight="24" IsReadOnly="True" CanCopyRows="True" SelectionMode="Extended" ShowsRowLines="False"
+                             CanReturnToOwnOrder="True"
                              AutomationProperties.AutomationId="Tabular_Grid"/>
 
             <!-- The filters of the columns picked out. -->

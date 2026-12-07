@@ -212,15 +212,21 @@
         },
         {
           "type": "code",
-          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/TabularViewModel.cs",
-          "class": "TabularViewModel",
-          "method": "SortByAsync"
-        },
-        {
-          "type": "code",
           "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Models/TypedCellOrder.cs",
           "class": "TypedCellOrder",
           "method": "Compare"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/TabularRowList.cs",
+          "class": "TabularRowList",
+          "method": "SortBy"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/TabularRowList.cs",
+          "class": "TabularRowList",
+          "method": "RestoreOwnOrder"
         }
       ],
       "concerns": {
@@ -362,6 +368,12 @@
           "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/TabularViewModel.cs",
           "class": "TabularViewModel",
           "method": "ShowPlaces"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/TabularRowList.cs",
+          "class": "TabularRowList",
+          "method": "ReadRowsAsync"
         }
       ],
       "concerns": {
@@ -404,6 +416,18 @@
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/TabularViewTests.cs",
             "class": "TabularViewTests",
             "method": "ALargeFile_IsReadAWindowAtATime_WhereverTheViewGoes"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/TabularViewTests.cs",
+            "class": "TabularViewTests",
+            "method": "ALargeFile_IsNeverWalked_ByScrolling_TypingToFind_OrCopying"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Tabular/RowWindowReaderTests.cs",
+            "class": "RowWindowReaderTests",
+            "method": "GetVisible_RunsOneAfterAnother_ReadOn_AndTheFileIsLetGoOnceReadsStop"
           }
         ]
       }

@@ -12,7 +12,7 @@ namespace Nexaflow.Features.Tabular.Views;
 
 /// <summary>
 /// A column of the table's grid, standing for one <see cref="TabularColumnViewModel"/>: headed by the page's header template over it —
-/// glyph, name, filter funnel — ordered the way it says, and drawing each cell's words over a wash that shows while the column is picked
+/// glyph, name, filter funnel — and drawing each cell's words over a wash that shows while the column is picked
 /// out for filtering. Its words are the row's cell in its place (<c>Cells[i]</c>), which is also what a copy, a typed search and a screen
 /// reader read.
 /// </summary>
@@ -31,7 +31,7 @@ internal sealed class TabularGridColumn : NexaGridTextColumn
         CanReorder = false;
         HeaderContextMenu = actions;
         AutomationProperties.SetAutomationId(this, "Tabular_ColumnHeader");
-        Bind(SortDirectionProperty, new ReflectionBinding(nameof(TabularColumnViewModel.SortDirection)) { Source = model });
+
     }
 
     public TabularColumnViewModel Model { get; }

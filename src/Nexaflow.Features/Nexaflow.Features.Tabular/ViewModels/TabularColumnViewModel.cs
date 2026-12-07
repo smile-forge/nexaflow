@@ -7,7 +7,7 @@ namespace Nexaflow.Features.Tabular.ViewModels;
 
 /// <summary>
 /// One column of the grid: its header and the type it is read as (its glyph); whether it is picked out for filtering, which puts its
-/// filter in the side panel and washes its cells; which way the rows are ordered by it; its filter and the editor that sets it; and what the
+/// filter in the side panel and washes its cells; its filter and the editor that sets it; and what the
 /// rows in view hold of it (<see cref="Sample"/>), which its actions are offered from.
 /// </summary>
 public sealed partial class TabularColumnViewModel : ObservableObject
@@ -31,8 +31,7 @@ public sealed partial class TabularColumnViewModel : ObservableObject
     /// <summary>Whether the column is picked out for filtering: its filter shows in the side panel, and its cells are washed.</summary>
     [ObservableProperty] private bool _isSelected;
 
-    /// <summary>Which way the rows are ordered by this column; null while they are not.</summary>
-    [ObservableProperty] private ListSortDirection? _sortDirection;
+
 
     /// <summary>The filter, its kind following <see cref="DisplayType"/>.</summary>
     [ObservableProperty] private ColumnFilter _filter = new StringColumnFilter();

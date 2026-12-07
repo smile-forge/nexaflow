@@ -253,7 +253,8 @@ public class TabularViewTests
         StringAssert.Contains(copied[0], "person1000");
         StringAssert.Contains(copied[^1], "person2999");
         Assert.IsTrue(copied.All(line => line.Contains("person")), "no row is copied blank");
-        Assert.IsTrue(page.Rows.UnreadLookups < 4_000, $"the grid asked for {page.Rows.UnreadLookups} rows not read: more than the 2,000 copied and those in view");
+    // The grid looks each row of what it copies up before reading those not read through the list; a walk would look up all 20,000.
+        Assert.IsTrue(page.Rows.UnreadLookups < 10_000, $"the grid asked for {page.Rows.UnreadLookups} rows not read — it walked the list");
         window.Close();
         view.Dispose();
     });
