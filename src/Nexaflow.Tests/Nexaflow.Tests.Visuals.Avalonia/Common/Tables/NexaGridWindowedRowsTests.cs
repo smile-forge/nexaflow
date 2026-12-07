@@ -279,49 +279,71 @@ public class NexaGridWindowedRowsTests
         });
     }
 
+    /// <summary>How long a test waits on a copy it has answered: far past what one takes, so a lost answer fails rather than hangs.</summary>
+    private static readonly TimeSpan Answered = TimeSpan.FromSeconds(10);
+
+    private static Button StripButton(NexaGridHarness h, string name)
+        => h.Grid.CopyStrip!.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);
+
+    private static TextBlock StripWords(NexaGridHarness h)
+        => h.Grid.CopyStrip!.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PART_CopyWords");
+
+    /// <summary>Waits until the copy's strip asks whether to go on.</summary>
+    private static async Task Asked(NexaGridHarness h)
+    {
+        for (var waited = 0; waited < 200 && !StripButton(h, "PART_CopyGoOn").IsVisible; waited++) await Task.Delay(10);
+        Assert.IsTrue(h.Grid.CopyStrip!.IsVisible && StripButton(h, "PART_CopyGoOn").IsVisible, "past its limit, the copy asks in its strip");
+        h.Settle();   // laid out, as the window draws it before anyone can press it
+    }
+
     [TestMethod]
-    public void ACopyPastItsLimit_AsksWhetherToGoOn_AndToldNo_CopiesNothing()
+    public void ACopyPastItsLimit_AsksInItsStrip_AndStoppedThere_CopiesNothing()
         => NexaGridHarness.RunAsync(NexaGridHarness.Items(1_000), async h =>
         {
             h.Grid.CopyByteLimit = 1_000;
-            var asked = new List<NexaGridCopyLimitEventArgs>();
-            h.Grid.CopyLimitReached += (_, e) =>
-            {
-                asked.Add(e);
-                e.AnswerWith(Task.FromResult(false));
-            };
             h.Grid.SelectAll();
 
-            Assert.IsNull(await h.Grid.SelectionAsTextAsync(), "not the part gathered before the question, which would pass for the whole");
-            Assert.AreEqual(1, asked.Count);
-            Assert.IsTrue(asked[0].Bytes > 1_000);
-            Assert.AreEqual(1_000, asked[0].RowsSelected);
+            var gathering = h.Grid.SelectionAsTextAsync();
+            await Asked(h);
+            StringAssert.Contains(StripWords(h).Text, 1_000.ToString("N0"), "it says how many rows the copy goes down");
+            h.Click(StripButton(h, "PART_CopyStop"));
+
+            Assert.IsNull(await gathering.WaitAsync(Answered), "not the part gathered before the question, which would pass for the whole");
+            Assert.IsFalse(h.Grid.CopyStrip!.IsVisible);
         });
 
     [TestMethod]
-    public void ACopyPastItsLimit_ToldToGoOn_CopiesEveryRow_AskingOnce()
+    public void ACopyPastItsLimit_ToldToCopyAll_CopiesEveryRow()
         => NexaGridHarness.RunAsync(NexaGridHarness.Items(1_000), async h =>
         {
             h.Grid.CopyByteLimit = 1_000;
-            var asked = 0;
-            h.Grid.CopyLimitReached += (_, e) =>
-            {
-                asked++;
-                e.AnswerWith(Task.FromResult(true));
-            };
             h.Grid.SelectAll();
 
-            Assert.AreEqual(1_000, (await h.Grid.SelectionAsTextAsync())!.Split(Environment.NewLine).Length);
-            Assert.AreEqual(1, asked);
+            var gathering = h.Grid.SelectionAsTextAsync();
+            await Asked(h);
+            h.Click(StripButton(h, "PART_CopyGoOn"));
+
+            Assert.AreEqual(1_000, (await gathering.WaitAsync(Answered))!.Split(Environment.NewLine).Length);
+            Assert.IsFalse(StripButton(h, "PART_CopyGoOn").IsVisible, "asked once, and the question put away");
         });
 
     [TestMethod]
-    public void ACopyPastItsLimit_WithNobodyToAsk_CopiesNothing()
+    public void ACopyPastItsLimit_IsAnsweredFromTheKeyboard_EnterGoesOn_EscapeStops()
         => NexaGridHarness.RunAsync(NexaGridHarness.Items(1_000), async h =>
         {
             h.Grid.CopyByteLimit = 1_000;
+            h.Click(h.Row(0));
             h.Grid.SelectAll();
-            Assert.IsNull(await h.Grid.SelectionAsTextAsync());
+
+            var going = h.Grid.SelectionAsTextAsync();
+            await Asked(h);
+            h.Press(Key.Enter);
+            Assert.AreEqual(1_000, (await going.WaitAsync(Answered))!.Split(Environment.NewLine).Length);
+
+            var stopping = h.Grid.SelectionAsTextAsync();
+            await Asked(h);
+            h.Press(Key.Escape);
+            Assert.IsNull(await stopping.WaitAsync(Answered));
         });
 
     [TestMethod]
@@ -342,7 +364,7 @@ public class NexaGridWindowedRowsTests
             Assert.AreEqual(Str.Format("Common.Grid.CopyingFormat", 512L, 10_000L), words.Text);
 
             h.Press(Key.Escape);
-            Assert.IsFalse(await copying, "stopped, nothing reached the clipboard");
+            Assert.IsFalse(await copying.WaitAsync(Answered), "stopped, nothing reached the clipboard");
             Assert.IsFalse(strip.IsVisible);
         });
     }

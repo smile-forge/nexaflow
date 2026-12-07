@@ -230,10 +230,6 @@
   "Shell.Drop.PinToRibbon": "Épingler au ruban",
   "Shell.Drop.FailedFormat": "Le dépôt a échoué : {0}",
   "Shell.Paste.FailedFormat": "Le collage a échoué : {0}",
-  "Shell.Grid.CopyLimit.Title": "Copier une grande sélection ?",
-  "Shell.Grid.CopyLimit.PromptFormat": "La copie dépasse {0} après {1:N0} lignes sur {2:N0}. Tout copier ?",
-  "Shell.Grid.CopyLimit.CopyAll": "Tout copier",
-  "Shell.Grid.CopyLimit.Stop": "Arrêter",
 
   "Shell.Config.WorkspaceIdentity": "Espace de travail",
   "Shell.Config.WorkspaceDefaultTabs": "Onglets par défaut",

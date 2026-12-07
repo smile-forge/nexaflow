@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 
 using Nexaflow.Interaction;
 using Nexaflow.Localization;
-using Nexaflow.Localization.Formatting;
+
 using Nexaflow.Shell.Controls;
 using Nexaflow.Shell.Lifetime;
 using Nexaflow.Shell.Platform;
@@ -19,7 +19,7 @@ using Nexaflow.Shell.Services;
 using Nexaflow.Shell.Themes;
 using Nexaflow.Shell.ViewModels;
 using Nexaflow.Visuals.Avalonia.Common.Dropping;
-using Nexaflow.Visuals.Avalonia.Common.Tables;
+
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
 
 namespace Nexaflow.Shell.Windows;
@@ -118,9 +118,6 @@ public partial class NexaWindow : Window
         // A pinned reply card is put away by a press anywhere but on it or the reply it shows.
         AddHandler(PointerPressedEvent, OnAnyPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
 
-        // A grid's copy that has grown past its limit asks here: every question the user is put is the window's.
-        AddHandler(NexaGrid.CopyLimitReachedEvent, OnGridCopyLimitReached);
-
         SizeChanged += (_, _) => CapAiRowHeight();
         _vm.PropertyChanged += (_, e) =>
         {
@@ -135,20 +132,6 @@ public partial class NexaWindow : Window
             failed: failure => ShellServices.ShowError(Str.Format("Shell.Paste.FailedFormat", failure.Message)),
             targetOf: element => ViewRegistry.ModelOf(element) as IPasteTarget,
             pageTarget: () => _vm.ActivePageView as IPasteTarget ?? _vm.ActivePageViewModel as IPasteTarget);
-    }
-
-    /// <summary>Asks whether a grid's copy, grown past its limit, goes on — the answer is the copy's to wait for.</summary>
-    private void OnGridCopyLimitReached(object? sender, NexaGridCopyLimitEventArgs e)
-    {
-        var answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _vm.ShowConfirmation(
-            Str.Get("Shell.Grid.CopyLimit.Title"),
-            Str.Format("Shell.Grid.CopyLimit.PromptFormat", SizeFormatter.FormatBytes(e.Bytes), e.RowsRead, e.RowsSelected),
-            onConfirm: () => answer.TrySetResult(true),
-            onCancel: () => answer.TrySetResult(false),
-            confirmLabel: Str.Get("Shell.Grid.CopyLimit.CopyAll"),
-            cancelLabel: Str.Get("Shell.Grid.CopyLimit.Stop"));
-        e.AnswerWith(answer.Task);
     }
 
     // ── The AI bar ────────────────────────────────────────────────────────

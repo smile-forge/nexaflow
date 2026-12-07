@@ -203,13 +203,15 @@
                                       VerticalScrollBarVisibility="Auto" BringIntoViewOnFocusChange="False">
                             <g:NexaGridRowsPresenter Name="PART_Rows"/>
                         </ScrollViewer>
-                        <!-- A long copy says how far it has got, with a button to stop it; a copy too large says so. -->
+                        <!-- A long copy says how far it has got, with a button to stop it; past its limit it asks here whether to
+                             go on; a copy too large says so. -->
                         <Border Name="PART_CopyStrip" Grid.Row="3" IsVisible="False" Background="{DynamicResource DeepBgBrush}"
                                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="8,4">
                             <DockPanel>
                                 <Button Name="PART_CopyStop" DockPanel.Dock="Right" Padding="10,2" Margin="8,0,0,0"/>
+                                <Button Name="PART_CopyGoOn" DockPanel.Dock="Right" Padding="10,2" Margin="8,0,0,0" IsVisible="False"/>
                                 <TextBlock Name="PART_CopyWords" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                                           Foreground="{DynamicResource TextMutedBrush}" AutomationProperties.LiveSetting="Polite"/>
                             </DockPanel>
                         </Border>
                     </Grid>

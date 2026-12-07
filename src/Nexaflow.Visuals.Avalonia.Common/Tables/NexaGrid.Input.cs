@@ -232,7 +232,7 @@ public partial class NexaGrid
         }
 
         if (!HearsKeysFrom(e.Source)) return;
-        if (OnMoveKey(e) || TryStopCopy(e) || TryCopy(e))
+        if (OnMoveKey(e) || TryCopyStripKey(e) || TryCopy(e))
         {
             e.Handled = true;
             return;

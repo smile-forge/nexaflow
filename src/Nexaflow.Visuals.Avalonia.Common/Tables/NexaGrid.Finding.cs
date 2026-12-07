@@ -9,6 +9,7 @@ using ComposedPayload = Nexaflow.Interaction.ComposedPayload;
 using Nexaflow.Interaction.Grid;
 using Nexaflow.Localization;
 using Nexaflow.Visuals.Avalonia.Common.Dropping;
+using Nexaflow.Localization.Formatting;
 
 namespace Nexaflow.Visuals.Avalonia.Common.Tables;
 
@@ -20,8 +21,7 @@ public partial class NexaGrid
     public static readonly StyledProperty<long> CopyByteLimitProperty =
         AvaloniaProperty.Register<NexaGrid, long>(nameof(CopyByteLimit), 32L * 1024 * 1024);
 
-    public static readonly RoutedEvent<NexaGridCopyLimitEventArgs> CopyLimitReachedEvent =
-        RoutedEvent.Register<NexaGrid, NexaGridCopyLimitEventArgs>(nameof(CopyLimitReached), RoutingStrategies.Bubble);
+
 
     /// <summary>
     /// Whether the copy keys put the selection on the clipboard as tab-separated text — a row a line, a column a field — which a
@@ -34,8 +34,8 @@ public partial class NexaGrid
     }
 
     /// <summary>
-    /// How much text, in bytes, a copy gathers before it asks whether to go on (<see cref="CopyLimitReached"/>): 32 MB, more
-    /// than any selection a spreadsheet takes in one paste, so only a copy of a whole long table is asked about.
+    /// How much text, in bytes, a copy gathers before it asks, in its strip beneath the rows, whether to go on: 32 MB, more than
+    /// any selection a spreadsheet takes in one paste, so only a copy of a whole long table is asked about.
     /// </summary>
     public long CopyByteLimit
     {
@@ -43,12 +43,7 @@ public partial class NexaGrid
         set => SetValue(CopyByteLimitProperty, value);
     }
 
-    /// <summary>A copy has passed <see cref="CopyByteLimit"/>: whoever takes this asks the user whether to go on.</summary>
-    public event EventHandler<NexaGridCopyLimitEventArgs>? CopyLimitReached
-    {
-        add => AddHandler(CopyLimitReachedEvent, value);
-        remove => RemoveHandler(CopyLimitReachedEvent, value);
-    }
+
 
     // ── Working down the rows without holding the window ───────────────────
 
@@ -208,7 +203,7 @@ public partial class NexaGrid
     /// <para>
     /// Gathered a slice at a time, so a long selection never holds the window. Rows a list holding a window of its rows has not
     /// read are read through it (<see cref="IWindowedRows.ReadRowsAsync"/>), never copied blank. Past
-    /// <see cref="CopyByteLimit"/> it asks whether to go on (<see cref="CopyLimitReached"/>), and stops unless told to. Null
+    /// <see cref="CopyByteLimit"/> it asks in its strip whether to go on, and stops unless told to. Null
     /// when nothing is selected or the copy stopped — asked to, told to, or past what one piece of text can hold.
     /// </para>
     /// </summary>
@@ -278,11 +273,30 @@ public partial class NexaGrid
         }
     }
 
+    /// <summary>
+    /// Asks, in the copy's strip, whether to go on past <see cref="CopyByteLimit"/> — Copy all (or Enter) goes on, Stop (or Esc)
+    /// stops — and waits for the answer. The question is the copy's own, beside the rows it is copying, so no window has to know of
+    /// it. With no strip to ask in, the copy stops: one cut short at the limit would pass for the whole.
+    /// </summary>
     private async Task<bool> AskToCopyOn(long bytes, long read, long of, CancellationToken ct)
     {
-        var asked = new NexaGridCopyLimitEventArgs(CopyLimitReachedEvent, bytes, CopyByteLimit, read, of);
-        RaiseEvent(asked);
-        return asked.Answer is { } answer && await answer.WaitAsync(ct);
+        if (_copyStrip is null || _copyWords is null || _copyGoOn is null) return false;
+        var answer = _copyAnswer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _copyWords.Text = Str.Format("Common.Grid.CopyLimitFormat", SizeFormatter.FormatBytes(bytes), read, of);
+        _copyGoOn.IsVisible = true;
+        if (_copyStop is not null) _copyStop.IsVisible = true;
+        _copyStrip.IsVisible = true;
+        try
+        {
+            return await answer.Task.WaitAsync(ct);
+        }
+        finally
+        {
+            _copyAnswer = null;
+            _copyGoOn.IsVisible = false;
+            if (_showingCopyProgress) SayCopyReached();
+            else _copyStrip.IsVisible = false;   // asked before the copy showed its progress: it shows that when its time comes
+        }
     }
 
     /// <summary>
@@ -333,10 +347,17 @@ public partial class NexaGrid
 
     private async void CopyFromKeyboard() => await CopySelectionAsync();
 
-    /// <summary>Esc while a copy runs stops it.</summary>
-    private bool TryStopCopy(KeyEventArgs e)
+    /// <summary>While a copy runs, Esc stops it; while it asks whether to go on, Enter goes on.</summary>
+    private bool TryCopyStripKey(KeyEventArgs e)
     {
-        if (e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None || _copying is null) return false;
+        if (e.KeyModifiers != KeyModifiers.None) return false;
+        if (e.Key == Key.Enter && _copyAnswer is { } answer)
+        {
+            answer.TrySetResult(true);
+            return true;
+        }
+        if (e.Key != Key.Escape || _copying is null && _copyAnswer is null) return false;
+        _copyAnswer?.TrySetResult(false);
         StopCopy();
         return true;
     }
@@ -350,7 +371,10 @@ public partial class NexaGrid
     // ── The copy's strip ───────────────────────────────────────────────────
 
     private bool _refusingCopy;
+    private bool _showingCopyProgress;
     private (long Read, long Of) _copyReached;
+    private Button? _copyGoOn;
+    private TaskCompletionSource<bool>? _copyAnswer;
 
     /// <summary>How far a copy has got, said to the strip once it shows.</summary>
     private sealed class CopyProgress(NexaGrid grid) : IProgress<(long Read, long Of)>
@@ -358,37 +382,54 @@ public partial class NexaGrid
         public void Report((long Read, long Of) value)
         {
             grid._copyReached = value;
-            if (grid._copyStrip is { IsVisible: true } && !grid._refusingCopy) grid.SayCopyReached();
+            if (grid._showingCopyProgress && grid._copyAnswer is null && !grid._refusingCopy) grid.SayCopyReached();
         }
     }
 
     internal void TakeCopyStrip(INameScope parts)
     {
         if (_copyStop is not null) _copyStop.Click -= OnCopyStopClicked;
+        if (_copyGoOn is not null) _copyGoOn.Click -= OnCopyGoOnClicked;
         _copyStrip = parts.Find<Control>("PART_CopyStrip");
         _copyWords = parts.Find<TextBlock>("PART_CopyWords");
         _copyStop = parts.Find<Button>("PART_CopyStop");
-        if (_copyStop is null) return;
-        _copyStop.Content = Str.Get("Common.Grid.CopyStop");
-        _copyStop.Click += OnCopyStopClicked;
+        _copyGoOn = parts.Find<Button>("PART_CopyGoOn");
+        if (_copyStop is not null)
+        {
+            _copyStop.Content = Str.Get("Common.Grid.CopyStop");
+            _copyStop.Click += OnCopyStopClicked;
+        }
+        if (_copyGoOn is not null)
+        {
+            _copyGoOn.Content = Str.Get("Common.Grid.CopyAll");
+            _copyGoOn.Click += OnCopyGoOnClicked;
+        }
     }
 
     /// <summary>The strip beneath the rows that says how far a copy has got; null where the template has none.</summary>
     internal Control? CopyStrip => _copyStrip;
 
-    private void OnCopyStopClicked(object? sender, RoutedEventArgs e) => StopCopy();
+    private void OnCopyStopClicked(object? sender, RoutedEventArgs e)
+    {
+        _copyAnswer?.TrySetResult(false);
+        StopCopy();
+    }
+
+    private void OnCopyGoOnClicked(object? sender, RoutedEventArgs e) => _copyAnswer?.TrySetResult(true);
 
     private void ShowCopyStripAfter(TimeSpan quiet, CopyProgress progress)
     {
         _copyStripTimer?.Dispose();
         _refusingCopy = false;
+        _showingCopyProgress = false;
         _copyReached = default;
         _copyStripTimer = DispatcherTimer.RunOnce(() =>
         {
             if (_copying is null || _copyStrip is null) return;
+            _showingCopyProgress = true;
             _copyStrip.IsVisible = true;
             if (_copyStop is not null) _copyStop.IsVisible = true;
-            SayCopyReached();
+            if (_copyAnswer is null) SayCopyReached();
         }, quiet);
     }
 
@@ -402,7 +443,9 @@ public partial class NexaGrid
         _copyStripTimer?.Dispose();
         if (_copyStrip is null) return;
         _refusingCopy = true;
+        _showingCopyProgress = false;
         _copyStrip.IsVisible = true;
+        if (_copyGoOn is not null) _copyGoOn.IsVisible = false;
         if (_copyStop is not null) _copyStop.IsVisible = false;
         if (_copyWords is not null) _copyWords.Text = Str.Get("Common.Grid.CopyTooLarge");
         _copyStripTimer = DispatcherTimer.RunOnce(() =>
@@ -416,6 +459,7 @@ public partial class NexaGrid
     {
         _copyStripTimer?.Dispose();
         _copyStripTimer = null;
+        _showingCopyProgress = false;
         if (_copyStrip is not null) _copyStrip.IsVisible = false;
     }
 

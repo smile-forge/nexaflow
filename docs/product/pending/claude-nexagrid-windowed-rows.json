@@ -29,12 +29,6 @@
           "type": "code",
           "doc": "src/Nexaflow.Interaction/Grid/RowExtents.cs",
           "class": "RowExtents"
-        },
-        {
-          "type": "code",
-          "doc": "src/Nexaflow.Shell/Windows/NexaWindow.axaml.cs",
-          "class": "NexaWindow",
-          "method": "OnGridCopyLimitReached"
         }
       ],
       "concerns": {

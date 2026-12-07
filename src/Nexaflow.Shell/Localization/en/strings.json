@@ -264,10 +264,6 @@
   "Shell.Drop.PinToRibbon": "Pin to the ribbon",
   "Shell.Drop.FailedFormat": "The drop didn't work: {0}",
   "Shell.Paste.FailedFormat": "The paste didn't work: {0}",
-  "Shell.Grid.CopyLimit.Title": "Copy a large selection?",
-  "Shell.Grid.CopyLimit.PromptFormat": "The copy has passed {0} after {1:N0} of {2:N0} rows. Copy all of it?",
-  "Shell.Grid.CopyLimit.CopyAll": "Copy all",
-  "Shell.Grid.CopyLimit.Stop": "Stop",
 
   "Shell.Config.WorkspaceIdentity": "Workspace",
   "Shell.Config.WorkspaceDefaultTabs": "Default tabs",
