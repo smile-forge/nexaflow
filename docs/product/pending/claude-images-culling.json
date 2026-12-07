@@ -1,0 +1,48 @@
+{
+  "branch": "claude/images-culling",
+  "nodes": {
+    "images-rating": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Model/PictureRatings.cs",
+          "class": "PictureRatings"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Model/PictureRating.cs",
+          "class": "PictureRating"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Editing/Metadata/XmpRating.cs",
+          "class": "XmpRating"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Editing/Metadata/XmpLocator.cs",
+          "class": "XmpLocator"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Editing/Metadata/TiffXmp.cs",
+          "class": "TiffXmp"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/PictureRatingsTests.cs",
+            "class": "PictureRatingsTests"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 2,
+  "touched_nodes": [
+    "images-rating"
+  ]
+}
