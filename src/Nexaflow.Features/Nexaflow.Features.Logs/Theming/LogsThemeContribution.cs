@@ -11,6 +11,6 @@ public sealed class LogsThemeContribution : IThemeContribution
 {
     public IReadOnlyList<Uri> ResourceDictionaryUris =>
     [
-        new("pack://application:,,,/Nexaflow.Features.Logs;component/Theming/LogsTheme.xaml"),
+        new("avares://Nexaflow.Features.Logs/Theming/LogsTheme.axaml"),
     ];
 }

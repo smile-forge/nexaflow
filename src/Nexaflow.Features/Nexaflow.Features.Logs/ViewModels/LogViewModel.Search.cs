@@ -105,6 +105,30 @@ public sealed partial class LogViewModel : ISearchable
     {
         SearchMatchCount = _find.Count;
         IsSearchActive   = _find.IsShowing;   // true even at zero matches: "no matches for X" is a result to show
+
+        // Stepping through what was found moves no tick: they are worked out again only for other lines found.
+        if (ReferenceEquals(_find.Lines, _ticked)) return;
+        _ticked      = _find.Lines;
+        MiniMapMarks = TicksFor(_ticked);
+    }
+
+    /// <summary>Where each line found stands down the whole log, from nought at its top to one at its end: the ticks beside the page.</summary>
+    public IReadOnlyList<double> MiniMapMarks
+    {
+        get => _miniMapMarks;
+        private set { _miniMapMarks = value; OnPropertyChanged(); }
+    }
+
+    private IReadOnlyList<double> _miniMapMarks = [];
+
+    /// <summary>The lines found the ticks were last worked out for.</summary>
+    private IReadOnlyList<long>? _ticked;
+
+    /// <summary>Where each of <paramref name="lines"/>, lines of the whole log from nought, stands down it.</summary>
+    private IReadOnlyList<double> TicksFor(IReadOnlyList<long> lines)
+    {
+        double total = Math.Max(1, Shown.LineCount);
+        return [.. lines.Select(line => line / total)];
     }
 
     /// <summary>
