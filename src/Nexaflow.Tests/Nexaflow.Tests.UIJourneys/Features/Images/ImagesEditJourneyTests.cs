@@ -57,6 +57,7 @@ public class ImagesEditJourneyTests : ImageEditJourneyBase
 
         RunStep("the image viewer's tools", ViewerControls);
         RunStep("the slideshow's controls", SlideshowControls);
+        RunStep("a picture is rated, in its own file", RatingsInTheFile);
         RunStep("edit mode: every control, ending in a real Save", EditControls);
         RunStep("the histogram says when highlights clip", Histogram);
         RunStep("every tool's groups fold and open, and a typed value is taken", ToolPanels);
@@ -492,6 +493,42 @@ public class ImagesEditJourneyTests : ImageEditJourneyBase
         Check("Carousel view", () => SelectRadio("Image_ViewCarousel") && WaitForFs(() => Exists("Image_Next"), 3));
 
 
+    }
+
+    /// <summary>
+    /// The stars and Reject over a picture, rating copies made for the journey — never the samples — and read back from the files
+    /// themselves, where File Explorer and Lightroom read them too.
+    /// </summary>
+    private void RatingsInTheFile()
+    {
+        var folder = TestTemp.CreateSubdirectory("nexaflow-rating-journey-").FullName;
+        var first = Picture(folder, "first.png", 0x40);
+        Picture(folder, "second.png", 0x90);
+        Assert.IsNotNull(OpenFileVia(folder, "first.png", "ShowImageAction", "ImageView"), "The viewer did not open the picture to rate.");
+
+        CheckDoes("Four stars, written into the picture's own file", "Image_RateStar4", () => WaitForFs(() => RatingIn(first) == 4, 5));
+        CheckInvoke("One star", "Image_RateStar1");
+        CheckInvoke("Two stars", "Image_RateStar2");
+        CheckInvoke("Three stars", "Image_RateStar3");
+        CheckDoes("Five stars", "Image_RateStar5", () => WaitForFs(() => RatingIn(first) == 5, 5));
+        CheckDoes("Five again takes the rating away", "Image_RateStar5", () => WaitForFs(() => RatingIn(first) == 0, 5));
+        CheckDoes("Reject marks it rejected, as Lightroom does", "Image_RateReject", () => WaitForFs(() => RatingIn(first) == -1, 5));
+        CheckDoes("Reject again takes it back", "Image_RateReject", () => WaitForFs(() => RatingIn(first) == 0, 5));
+    }
+
+    /// <summary>The rating a picture's XMP says — what xmp:Rating holds; 0 where it says none.</summary>
+    private static int RatingIn(string path)
+    {
+        try
+        {
+            var text = System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(path));
+            var found = System.Text.RegularExpressions.Regex.Match(text, "xmp:Rating=\"(-?\\d)\"");
+            return found.Success ? int.Parse(found.Groups[1].Value) : 0;
+        }
+        catch (IOException)
+        {
+            return int.MinValue;   // being replaced: asked again
+        }
     }
 
     private string? Status(string markId) => FindInAppWindows(markId)?.Properties.ItemStatus.ValueOrDefault;

@@ -64,7 +64,7 @@
     <UserControl.DataTemplates>
         <!-- The shared thumbnail card (album and explore): its picture over its name, the accent when it is pointed at or selected. -->
         <DataTemplate DataType="vm:ImageThumbItem">
-            <Border Classes="card" Classes.selected="{Binding IsSelected}" ToolTip.Tip="{Binding FileName}">
+            <Border Classes="card" Classes.selected="{Binding IsSelected}" Classes.rejected="{Binding IsRejected}" ToolTip.Tip="{Binding FileName}">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Bottom" Text="{Binding FileName}" Classes="muted" FontSize="11" TextAlignment="Center"
                                TextTrimming="CharacterEllipsis" Margin="6,4"/>
@@ -72,6 +72,9 @@
                         <TextBlock Text="🖼" FontSize="36" HorizontalAlignment="Center" VerticalAlignment="Center" Classes="muted"
                                    IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNull}}"/>
                         <Image Source="{Binding Thumbnail}" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                        <Border Classes="ratingBadge" Classes.rejected="{Binding IsRejected}" IsVisible="{Binding HasRating}">
+                            <TextBlock Text="{Binding RatingMark}"/>
+                        </Border>
                     </Panel>
                 </DockPanel>
             </Border>
@@ -375,13 +378,16 @@
                         <!-- Collage card: thinner border, no name section (name shows on hover via the tooltip); it hugs the picture — a
                              square placeholder until it loads, then the picture at its own proportions. -->
                         <DataTemplate DataType="vm:ImageThumbItem">
-                            <Border Classes="card collage" Classes.selected="{Binding IsSelected}" ToolTip.Tip="{Binding FileName}">
+                            <Border Classes="card collage" Classes.selected="{Binding IsSelected}" Classes.rejected="{Binding IsRejected}" ToolTip.Tip="{Binding FileName}">
                                 <Panel>
                                     <Border Width="150" Height="150" Background="{DynamicResource Surface2Brush}"
                                             IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNull}}">
                                         <TextBlock Text="🖼" FontSize="32" HorizontalAlignment="Center" VerticalAlignment="Center" Classes="muted"/>
                                     </Border>
                                     <Image Source="{Binding Thumbnail}" Height="150" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                    <Border Classes="ratingBadge" Classes.rejected="{Binding IsRejected}" IsVisible="{Binding HasRating}">
+                                        <TextBlock Text="{Binding RatingMark}"/>
+                                    </Border>
                                 </Panel>
                             </Border>
                         </DataTemplate>

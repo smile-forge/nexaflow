@@ -27,6 +27,17 @@
           "type": "code",
           "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Editing/Metadata/TiffXmp.cs",
           "class": "TiffXmp"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Model/RatingWrites.cs",
+          "class": "RatingWrites"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ImageViewModel.cs",
+          "class": "ImageViewModel",
+          "method": "Judge"
         }
       ],
       "concerns": {
@@ -35,6 +46,12 @@
             "type": "code",
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/PictureRatingsTests.cs",
             "class": "PictureRatingsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImagesViewModelTests.cs",
+            "class": "ImagesViewModelTests",
+            "method": "AKey_RatesThePictureOnShow_AtOnce_AndIntoItsFile_OnceTheReaderSettles"
           }
         ]
       }

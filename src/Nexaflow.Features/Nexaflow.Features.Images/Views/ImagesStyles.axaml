@@ -639,6 +639,38 @@
     <Style Selector="Border.card:pointerover, Border.card.selected">
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
     </Style>
+    <!-- A picture rejected stays in its place, dimmed, so the set still reads in order. -->
+    <Style Selector="Border.card.rejected">
+        <Setter Property="Opacity" Value="0.45"/>
+    </Style>
+    <!-- A card's rating, over the corner of its picture. -->
+    <Style Selector="Border.ratingBadge">
+        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+        <Setter Property="CornerRadius" Value="4"/>
+        <Setter Property="Padding" Value="4,0"/>
+        <Setter Property="Margin" Value="4"/>
+        <Setter Property="HorizontalAlignment" Value="Right"/>
+        <Setter Property="VerticalAlignment" Value="Bottom"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+    </Style>
+    <Style Selector="Border.ratingBadge TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource Swatch.Amber}"/>
+        <Setter Property="FontSize" Value="11"/>
+    </Style>
+    <Style Selector="Border.ratingBadge.rejected TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource Swatch.Red}"/>
+    </Style>
+    <!-- The stars over a picture: muted until lit, the lit ones in amber; Reject in red once it is. -->
+    <Style Selector="Button.star TextBlock, Button.reject TextBlock">
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+    </Style>
+    <Style Selector="Button.star.lit TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource Swatch.Amber}"/>
+    </Style>
+    <Style Selector="Button.reject.lit TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource Swatch.Red}"/>
+    </Style>
     <Style Selector="Border.card.collage">
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="3"/>

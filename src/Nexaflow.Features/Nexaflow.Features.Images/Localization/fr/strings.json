@@ -40,6 +40,17 @@
 
   "Images.Menu.Copy": "Copier",
   "Images.Menu.Delete": "Supprimer",
+
+  "Images.Rating.OneTip": "1 étoile (1)",
+  "Images.Rating.TwoTip": "2 étoiles (2)",
+  "Images.Rating.ThreeTip": "3 étoiles (3)",
+  "Images.Rating.FourTip": "4 étoiles (4)",
+  "Images.Rating.FiveTip": "5 étoiles (5)",
+  "Images.Rating.RejectTip": "Rejeter (X)",
+  "Images.Rating.CannotFormatFormat": "Un fichier {0} n'a pas de place pour une note.",
+  "Images.Rating.CannotHere": "Une image dans une archive ou sur un emplacement ne peut pas être notée sur place.",
+  "Images.Rating.CannotReadOnly": "Le fichier de cette image est en lecture seule : elle ne peut pas être notée.",
+  "Images.Rating.WriteFailedFormat": "La note n'a pas pu être écrite dans {0}.",
   "Images.Copy.Done": "Image copiée dans le presse-papiers.",
   "Images.Copy.FailedFormat": "Impossible de copier « {0} ».",
   "Images.Delete.ConfirmTitle": "Supprimer l'image",

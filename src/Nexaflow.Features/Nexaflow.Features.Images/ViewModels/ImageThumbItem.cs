@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Nexaflow.Features.Images.Editing.Screen;
+using Nexaflow.Features.Images.Model;
 
 namespace Nexaflow.Features.Images.ViewModels;
 
@@ -21,6 +22,18 @@ public partial class ImageThumbItem : ObservableObject
 
     /// <summary>True for the item matching the viewer's current index (highlighted in the Explore strip).</summary>
     [ObservableProperty] private bool _isSelected;
+
+    /// <summary>How the reader has judged the picture, as its file keeps it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RatingMark), nameof(IsRejected), nameof(HasRating))]
+    private PictureRating _rating;
+
+    /// <summary>The rating as the card shows it: its stars, or ✕ for a picture rejected.</summary>
+    public string RatingMark => Rating.IsRejected ? "✕" : new string('★', Math.Max(0, Rating.Stars));
+
+    public bool IsRejected => Rating.IsRejected;
+
+    public bool HasRating => Rating != PictureRating.None;
 
     // ── Collage layout (scattered canvas placement; set once by the view-model) ──
     [ObservableProperty] private double _collageX;

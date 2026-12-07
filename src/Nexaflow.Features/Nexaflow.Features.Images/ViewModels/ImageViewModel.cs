@@ -66,6 +66,18 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     /// <summary>The picture a quick look stands in for, until its first frame is drawn.</summary>
     private ImageEditSession? _previewFor;
 
+    /// <summary>How long a rating waits for the reader to settle before it is written: 3 then 4 writes one rating.</summary>
+    private static readonly TimeSpan RatingPause = TimeSpan.FromMilliseconds(350);
+
+    /// <summary>Ratings on their way into the pictures' files.</summary>
+    private readonly RatingWrites _ratingWrites;
+
+    /// <summary>The pictures rated in this viewer, whose ratings a read of the files begun before is not to overwrite.</summary>
+    private readonly HashSet<string> _ratedHere = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The read of the set's ratings under way, stopped when the set changes.</summary>
+    private CancellationTokenSource? _ratingsRead;
+
     /// <summary>
     /// A quick look at the picture coming, while it has no pixels of its own yet — Windows' thumbnail of it, which it keeps for
     /// File Explorer, so a jump across the set or the first picture opened shows something at once; it gives way to the picture
@@ -487,7 +499,11 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         Details = new ImageDetailsViewModel(new PhotoDetailsReader(_editing.Metadata, _editing.FileSystem), runOnUi);
         Printing = new PicturePrinting(Stage, _editing, shell, printing);
 
+        _ratingWrites = new RatingWrites(_editing.Ratings, RatingPause);
+        _ratingWrites.Failed += OnRatingNotWritten;
+
         AddPictureItems();
+        ReadRatings();
 
         _autoTimer = shell.CreateUiTimer(_autoIntervals[Math.Clamp(AutoSpeed, 0, 2)], Advance);
 
@@ -550,6 +566,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         Dots.Clear();
         Thumbnails.Clear();
         AddPictureItems();
+        ReadRatings();
         _dotBlock        = -1;      // the dot window is rebuilt for the larger set
         _collageComputed = false;   // and the collage scattered afresh
         _thumbsRequested = false;   // with thumbnails for every picture, once a grid shows them
@@ -565,6 +582,111 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
             finally { _joiningFolder = false; }
         }
         WarmNeighbours(at);
+    }
+
+    // ── Ratings: stars and Reject, kept in each picture's own file ───────────
+
+    /// <summary>How the reader has judged the picture on show.</summary>
+    public PictureRating CurrentRating => CurrentThumb?.Rating ?? PictureRating.None;
+
+    /// <summary>The picture on show's rating as shown beside it: its stars, ✕ rejected, nothing unrated.</summary>
+    public string CurrentRatingMark => CurrentThumb?.RatingMark ?? string.Empty;
+
+    /// <summary>The picture on show can hold a rating, so its stars and Reject are offered over it.</summary>
+    public bool CanRateCurrent => CurrentPath is { } path && _editing.Ratings.WhyNotRateable(path) == RatingRefusal.None;
+
+    private ImageThumbItem? CurrentThumb => CurrentIndex >= 0 && CurrentIndex < Thumbnails.Count ? Thumbnails[CurrentIndex] : null;
+
+    /// <summary>The picture on show given <paramref name="stars"/> — 1 to 5, or 0 to take its rating away: the keys 0 to 5.</summary>
+    [RelayCommand]
+    private void Rate(int stars) => Judge(PictureRating.FromStars(stars));
+
+    /// <summary>A star over the picture: its rating, or — pressed again — none.</summary>
+    [RelayCommand]
+    private void ToggleStars(int stars) => Judge(CurrentRating.Stars == stars ? PictureRating.None : PictureRating.FromStars(stars));
+
+    /// <summary>Reject, or take a rejection back: the key X, and the ✕ over the picture.</summary>
+    [RelayCommand]
+    private void ToggleReject() => Judge(CurrentRating.IsRejected ? PictureRating.None : PictureRating.Rejected);
+
+    /// <summary>
+    /// The picture on show judged: shown so at once, and written into its file once the reader settles on it. A picture that cannot
+    /// hold a rating says why instead.
+    /// </summary>
+    private void Judge(PictureRating rating)
+    {
+        if (CurrentThumb is not { } item || _shell is not { } shell) return;
+        var refusal = _editing.Ratings.WhyNotRateable(item.FilePath);
+        if (refusal != RatingRefusal.None)
+        {
+            shell.ShowNotification(WhyNotRateable(refusal, item.FilePath));
+            return;
+        }
+        if (item.Rating == rating) return;
+
+        item.Rating = rating;
+        _ratedHere.Add(item.FilePath);
+        _ratingWrites.Ask(item.FilePath, rating);
+        ShowCurrentRating();
+    }
+
+    private static string WhyNotRateable(RatingRefusal refusal, string path) => refusal switch
+    {
+        RatingRefusal.Format        => Str.Format("Images.Rating.CannotFormatFormat", Path.GetExtension(path).TrimStart('.').ToUpperInvariant()),
+        RatingRefusal.NotOnThisDisk => Str.Get("Images.Rating.CannotHere"),
+        _                           => Str.Get("Images.Rating.CannotReadOnly"),
+    };
+
+    /// <summary>A rating could not be written: the picture shows what its file still says, and the reader is told.</summary>
+    private void OnRatingNotWritten(string path, PictureRating held) => _ = _shell?.RunOnUiAsync(() =>
+    {
+        if (Thumbnails.FirstOrDefault(t => string.Equals(t.FilePath, path, StringComparison.OrdinalIgnoreCase)) is { } item) item.Rating = held;
+        ShowCurrentRating();
+        _shell.ShowError(Str.Format("Images.Rating.WriteFailedFormat", Path.GetFileName(path)));
+    });
+
+    private void ShowCurrentRating()
+    {
+        OnPropertyChanged(nameof(CurrentRating));
+        OnPropertyChanged(nameof(CurrentRatingMark));
+        OnPropertyChanged(nameof(CanRateCurrent));
+    }
+
+    /// <summary>
+    /// The ratings the set's files hold, read off the UI thread by seeking to each file's metadata, and shown as they come. A
+    /// picture rated here meanwhile keeps the rating given it.
+    /// </summary>
+    private void ReadRatings()
+    {
+        _ratingsRead?.Cancel();
+        if (_shell is not { } shell) return;
+        var read = _ratingsRead = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+        var token = read.Token;
+        var items = Thumbnails.ToList();
+        var ratings = _editing.Ratings;
+
+        _ = Task.Run(async () =>
+        {
+            var found = new List<(ImageThumbItem Item, PictureRating Rating)>();
+            foreach (var item in items)
+            {
+                if (token.IsCancellationRequested) return;
+                var rating = ratings.Read(item.FilePath);
+                if (rating != PictureRating.None) found.Add((item, rating));
+                if (found.Count < 64) continue;
+                await Shown(found);
+                found = [];
+            }
+            if (found.Count > 0) await Shown(found);
+        }, token);
+
+        Task Shown(List<(ImageThumbItem Item, PictureRating Rating)> batch) => shell.RunOnUiAsync(() =>
+        {
+            if (token.IsCancellationRequested) return;
+            foreach (var (item, rating) in batch)
+                if (!_ratedHere.Contains(item.FilePath)) item.Rating = rating;
+            ShowCurrentRating();
+        });
     }
 
     /// <summary>Print: the picture on show, as edited, laid on paper.</summary>
@@ -722,6 +844,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
         PreviousCommand.NotifyCanExecuteChanged();
         NextCommand.NotifyCanExecuteChanged();
+        ShowCurrentRating();
 
         if (_walksFolder && Host is { } page)
         {
@@ -1015,6 +1138,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     {
         _autoTimer.Dispose();
         _thumbRefresh.Dispose();
+        _ratingWrites.Dispose();   // what is waiting is written now, not dropped
         _cts.Cancel();
         Stage.Show(null);
         _sessions.Dispose();

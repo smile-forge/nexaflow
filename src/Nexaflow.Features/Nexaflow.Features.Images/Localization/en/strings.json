@@ -103,6 +103,17 @@
 
   "Images.Menu.Copy": "Copy",
   "Images.Menu.Delete": "Delete",
+
+  "Images.Rating.OneTip": "1 star (1)",
+  "Images.Rating.TwoTip": "2 stars (2)",
+  "Images.Rating.ThreeTip": "3 stars (3)",
+  "Images.Rating.FourTip": "4 stars (4)",
+  "Images.Rating.FiveTip": "5 stars (5)",
+  "Images.Rating.RejectTip": "Reject (X)",
+  "Images.Rating.CannotFormatFormat": "A {0} file has no place for a rating.",
+  "Images.Rating.CannotHere": "A picture in an archive or on a location can't be rated in place.",
+  "Images.Rating.CannotReadOnly": "This picture's file is read-only, so it can't be rated.",
+  "Images.Rating.WriteFailedFormat": "The rating couldn't be written into {0}.",
   "Images.Copy.Done": "Image copied to the clipboard.",
   "Images.Copy.FailedFormat": "Couldn't copy '{0}'.",
   "Images.Delete.ConfirmTitle": "Delete image",

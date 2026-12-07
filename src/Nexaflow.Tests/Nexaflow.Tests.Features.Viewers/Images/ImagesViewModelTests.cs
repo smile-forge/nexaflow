@@ -7,6 +7,7 @@ using Nexaflow.Features.Images.Editing.Recipe;
 using Nexaflow.Features.Images.Editing;
 using Nexaflow.IO.Common;
 using System.IO;
+using Nexaflow.Features.Images.Model;
 
 namespace Nexaflow.Tests.Features.Images;
 
@@ -299,6 +300,86 @@ public class ImagesViewModelTests
 
             vm.StepNext();
             Assert.IsNotNull(vm.CurrentSession!.Proxy, "so a step shows its picture at once, with no decode to wait for");
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    // ── Ratings ─────────────────────────────────────────────────────────────
+
+    private static string[] Photos(string dir, int count)
+    {
+        var paths = Enumerable.Range(0, count).Select(i => Path.Combine(dir, $"p{i}.jpg")).ToArray();
+        foreach (var path in paths)
+        {
+            using var bitmap = EditingFixtures.Flat(48, 32, new SkiaSharp.SKColor(40, 120, 200));
+            using var data = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 90);
+            File.WriteAllBytes(path, data.ToArray());
+        }
+        return paths;
+    }
+
+    private static IShellServices InlineShell()
+    {
+        var shell = Substitute.For<IShellServices>();
+        shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => { call.Arg<Action>()(); return Task.CompletedTask; });
+        return shell;
+    }
+
+    private static bool Within(Func<bool> done)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (!done() && clock.Elapsed < TimeSpan.FromSeconds(10)) Thread.Sleep(10);
+        return done();
+    }
+
+    [TestMethod]
+    [CoversNode("images-rating")]
+    public void AKey_RatesThePictureOnShow_AtOnce_AndIntoItsFile_OnceTheReaderSettles()
+    {
+        var dir = TestTemp.CreateSubdirectory("nexaflow-rate-").FullName;
+        try
+        {
+            var paths = Photos(dir, 2);
+            var editing = new ImageEditingServices(VirtualFileSystem.Instance);
+            using var vm = new ImageViewModel(paths, InlineShell(), ImageViewMode.Carousel, editing);
+
+            vm.RateCommand.Execute(3);
+            vm.RateCommand.Execute(4);
+            Assert.AreEqual(PictureRating.FromStars(4), vm.CurrentRating, "shown at once");
+            Assert.AreEqual("★★★★", vm.Thumbnails[0].RatingMark, "and on its card");
+            Assert.IsTrue(Within(() => editing.Ratings.Read(paths[0]) == PictureRating.FromStars(4)), "the last asked for written into its file");
+
+            vm.ToggleStarsCommand.Execute(4);
+            Assert.AreEqual(PictureRating.None, vm.CurrentRating, "a star pressed again takes the rating away");
+            vm.ToggleRejectCommand.Execute(null);
+            Assert.IsTrue(vm.Thumbnails[0].IsRejected, "X rejects it");
+            Assert.IsTrue(Within(() => editing.Ratings.Read(paths[0]) == PictureRating.Rejected));
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    [TestMethod]
+    [CoversNode("images-rating")]
+    public void TheRatingsTheFilesHold_AreShownOnOpening_AndAPictureThatCannotHoldOneSaysWhy()
+    {
+        var dir = TestTemp.CreateSubdirectory("nexaflow-rated-").FullName;
+        try
+        {
+            var paths = Photos(dir, 2);
+            var editing = new ImageEditingServices(VirtualFileSystem.Instance);
+            editing.Ratings.WriteAsync(paths[1], PictureRating.FromStars(5)).GetAwaiter().GetResult();
+            var gif = Path.Combine(dir, "anim.gif");
+            File.WriteAllBytes(gif, [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]);
+
+            var shell = InlineShell();
+            using var vm = new ImageViewModel([paths[0], paths[1], gif], shell, ImageViewMode.Carousel, editing);
+            Assert.IsTrue(Within(() => vm.Thumbnails[1].Rating == PictureRating.FromStars(5)), "a rating Explorer or Lightroom gave shows on opening");
+
+            vm.GoToIndexCommand.Execute(2);
+            Assert.IsFalse(vm.CanRateCurrent, "a GIF has no place for one, so no stars are offered");
+            vm.RateCommand.Execute(3);
+            shell.Received().ShowNotification(Arg.Is<string>(s => s.Contains("GIF")));
+            Assert.AreEqual(PictureRating.None, vm.CurrentRating);
         }
         finally { Directory.Delete(dir, recursive: true); }
     }
