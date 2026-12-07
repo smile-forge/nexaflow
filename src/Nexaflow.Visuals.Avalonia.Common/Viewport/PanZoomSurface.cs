@@ -43,6 +43,11 @@ public sealed class PanZoomViewChangedEventArgs(RoutedEvent routedEvent, PanZoom
 /// once — there is nothing else it could mean.
 /// </para>
 /// <para>
+/// A zoom the reader asks for by a step — the wheel, a chip, Fit, 1:1 — glides there over <see cref="GlideDuration"/>, so the
+/// eye follows where it went; one that follows the hand — a pinch, a drag, the overview — and a view a host restores land at once.
+/// <see cref="View"/> is where the view is going from the moment it is asked, so nothing reckoning with it waits on the glide.
+/// </para>
+/// <para>
 /// The view the surface picks for itself — the fit on first layout, or once its content arrives — is not reported; one the reader
 /// or the host moves it to raises <see cref="ViewChanged"/>, so a host remembering where its reader was does not mistake the
 /// default for a choice and "restore" it instead of fitting the next thing it is shown.
@@ -118,6 +123,13 @@ public class PanZoomSurface : ContentControl
     public static readonly StyledProperty<bool> ShowZoomChromeProperty =
         AvaloniaProperty.Register<PanZoomSurface, bool>(nameof(ShowZoomChrome), true);
 
+    /// <summary>
+    /// How long a stepped zoom glides to where it was asked to go. Zero lands every view at once — for a host whose content must
+    /// stand still under a gesture of its own.
+    /// </summary>
+    public static readonly StyledProperty<TimeSpan> GlideDurationProperty =
+        AvaloniaProperty.Register<PanZoomSurface, TimeSpan>(nameof(GlideDuration), TimeSpan.FromMilliseconds(180));
+
     /// <summary>Which corner the overview sits in.</summary>
     public static readonly StyledProperty<MiniMapCorner> MiniMapCornerProperty =
         AvaloniaProperty.Register<PanZoomSurface, MiniMapCorner>(nameof(MiniMapCorner));
@@ -171,6 +183,13 @@ public class PanZoomSurface : ContentControl
     private bool _panned;
     private double _pinchWas;
 
+    // The view as drawn, which trails View while a glide is under way, and the glide drawing it there.
+    private PanZoomView _drawn = new(1, 0, 0);
+    private PanZoomView _glideFrom;
+    private TimeSpan? _glideStarted;
+    private bool _gliding;
+    private bool _frameAsked;
+
     static PanZoomSurface() => FocusableProperty.OverrideDefaultValue<PanZoomSurface>(false);
 
     public PanZoomSurface()
@@ -221,6 +240,12 @@ public class PanZoomSurface : ContentControl
     {
         get => GetValue(ShowZoomChromeProperty);
         set => SetValue(ShowZoomChromeProperty, value);
+    }
+
+    public TimeSpan GlideDuration
+    {
+        get => GetValue(GlideDurationProperty);
+        set => SetValue(GlideDurationProperty, value);
     }
 
     public MiniMapCorner MiniMapCorner
@@ -280,19 +305,21 @@ public class PanZoomSurface : ContentControl
     // ── The view ──────────────────────────────────────────────────────────────
 
     /// <summary>The content scaled to sit wholly inside the viewport, centred — never larger than <see cref="FitUpTo"/> allows.</summary>
-    public void FitToContent() => Fit(automatic: false);
+    /// <param name="glide">False lands it at once: a host showing something new, rather than the reader asking for a fit.</param>
+    public void FitToContent(bool glide = true) => Fit(automatic: false, glide);
 
     /// <summary>The content at its own size (<see cref="NaturalScale"/>), centred across and a little below the top.</summary>
-    public void ActualSize()
+    /// <param name="glide">False lands it at once: a host showing something new, rather than the reader asking for 1:1.</param>
+    public void ActualSize(bool glide = true)
     {
         if (CurrentExtent is not { } extent) return;
         var scale = NaturalScale;
-        Show(new PanZoomView(scale, (Bounds.Width - extent.Width * scale) / 2 - extent.MinX * scale, ActualSizeTop - extent.MinY * scale));
+        Show(new PanZoomView(scale, (Bounds.Width - extent.Width * scale) / 2 - extent.MinX * scale, ActualSizeTop - extent.MinY * scale), glide: glide);
         _fitPending = false;
     }
 
     /// <summary>Zooms about the middle of the viewport, as the −/+ chips do.</summary>
-    public void ZoomBy(double factor) => ZoomAt(factor, new Point(Bounds.Width / 2, Bounds.Height / 2));
+    public void ZoomBy(double factor) => ZoomAt(factor, new Point(Bounds.Width / 2, Bounds.Height / 2), glide: true);
 
     /// <summary>Zooms to an exact scale about the middle of the viewport — what a preset picker asks for. The middle stays put,
     /// so picking 150% magnifies what the reader was already looking at rather than sending them somewhere else at 150%.</summary>
@@ -334,32 +361,85 @@ public class PanZoomSurface : ContentControl
 
     /// <summary>
     /// <paramref name="automatic"/> marks a fit the surface decided on itself — on first layout, or once its content arrived —
-    /// which is not reported as a view change.
+    /// which is not reported as a view change, and lands at once.
     /// </summary>
-    private void Fit(bool automatic)
+    private void Fit(bool automatic, bool glide = false)
     {
         if (Bounds.Width <= 0 || Bounds.Height <= 0 || CurrentExtent is not { Width: > 0, Height: > 0 } extent) return;
 
         var fitted = PanZoomGeometry.Fit(extent, Bounds.Width, Bounds.Height, MinScale, Math.Min(FitUpTo, MaxScale));
         if (fitted.Scale <= 0) return;
 
-        Show(fitted, report: !automatic);
+        Show(fitted, report: !automatic, glide: glide && !automatic);
         _fitPending = false;   // only after a real fit, so an unmeasured first pass tries again
     }
 
-    private void ZoomAt(double factor, Point anchor)
+    private void ZoomAt(double factor, Point anchor, bool glide)
     {
-        Show(PanZoomGeometry.ZoomAt(_view, anchor.X, anchor.Y, factor, MinScale, MaxScale));
+        Show(PanZoomGeometry.ZoomAt(_view, anchor.X, anchor.Y, factor, MinScale, MaxScale), glide: glide);
         _fitPending = false;
     }
 
-    private void Show(PanZoomView view, bool report = true)
+    /// <summary>
+    /// The view is <paramref name="view"/> from now on; it is drawn there at once, or — <paramref name="glide"/> — over
+    /// <see cref="GlideDuration"/> from wherever it is drawn now, a glide under way included, so a run of wheel notches is one
+    /// unbroken movement.
+    /// </summary>
+    private void Show(PanZoomView view, bool report = true, bool glide = false)
     {
         View = view;
-        _transform.Matrix = new Matrix(view.Scale, 0, 0, view.Scale, view.X, view.Y);
         ZoomPercent = view.Scale / NaturalScale * 100;
         SyncOverview();
+
+        if (glide && GlideDuration > TimeSpan.Zero && _drawn != view && TopLevel.GetTopLevel(this) is { } top)
+        {
+            _glideFrom = _drawn;
+            _glideStarted = null;
+            _gliding = true;
+            AskForGlideFrame(top);
+        }
+        else
+        {
+            _gliding = false;
+            Draw(view);
+        }
+
         if (report) RaiseEvent(new PanZoomViewChangedEventArgs(ViewChangedEvent, view));
+    }
+
+    private void Draw(PanZoomView view)
+    {
+        _drawn = view;
+        _transform.Matrix = new Matrix(view.Scale, 0, 0, view.Scale, view.X, view.Y);
+    }
+
+    private void AskForGlideFrame(TopLevel top)
+    {
+        if (_frameAsked) return;
+        _frameAsked = true;
+        top.RequestAnimationFrame(OnGlideFrame);
+    }
+
+    /// <summary>One frame of the glide: eased out, so it sets off at once and settles gently where it was asked to go.</summary>
+    private void OnGlideFrame(TimeSpan now)
+    {
+        _frameAsked = false;
+        if (!_gliding) return;
+
+        _glideStarted ??= now;
+        var progress = Math.Clamp((now - _glideStarted.Value).TotalMilliseconds / Math.Max(1, GlideDuration.TotalMilliseconds), 0, 1);
+        var eased = 1 - Math.Pow(1 - progress, 3);
+        Draw(PanZoomGeometry.Glide(_glideFrom, _view, eased));
+
+        if (progress < 1 && TopLevel.GetTopLevel(this) is { } top) AskForGlideFrame(top);
+        else LandGlide();
+    }
+
+    /// <summary>Any glide under way is over: the view is drawn where it was going.</summary>
+    private void LandGlide()
+    {
+        _gliding = false;
+        if (_drawn != _view) Draw(_view);
     }
 
     // ── Template, properties, lifetime ────────────────────────────────────────
@@ -397,8 +477,8 @@ public class PanZoomSurface : ContentControl
 
         Chip(ZoomOutPart, () => ZoomBy(1 / ChipStep));
         Chip(ZoomInPart, () => ZoomBy(ChipStep));
-        Chip(FitPart, FitToContent);
-        Chip(ActualSizePart, ActualSize);
+        Chip(FitPart, () => FitToContent());
+        Chip(ActualSizePart, () => ActualSize());
 
         ShowCorner();
         SyncOverview();
@@ -419,6 +499,12 @@ public class PanZoomSurface : ContentControl
     {
         base.OnLoaded(e);
         Refresh();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        LandGlide();   // off screen, no frame will come to finish it
+        base.OnDetachedFromVisualTree(e);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -449,7 +535,7 @@ public class PanZoomSurface : ContentControl
         if (e.Delta.Y == 0) return;
         if (!ZoomOnPlainWheel && (e.KeyModifiers & KeyModifiers.Control) == 0) return;
 
-        ZoomAt(e.Delta.Y > 0 ? WheelStep : 1 / WheelStep, e.GetPosition(this));
+        ZoomAt(e.Delta.Y > 0 ? WheelStep : 1 / WheelStep, e.GetPosition(this), glide: true);
         e.Handled = true;
     }
 
@@ -460,14 +546,14 @@ public class PanZoomSurface : ContentControl
         var factor = _pinchWas > 0 ? e.Scale / _pinchWas : e.Scale;
         _pinchWas = e.Scale;
 
-        ZoomAt(factor, e.ScaleOrigin);
+        ZoomAt(factor, e.ScaleOrigin, glide: false);
         e.Handled = true;
     }
 
     private void OnMagnify(object? sender, PointerDeltaEventArgs e)
     {
         if (e.Delta.X <= -1) return;
-        ZoomAt(1 + e.Delta.X, e.GetPosition(this));
+        ZoomAt(1 + e.Delta.X, e.GetPosition(this), glide: false);
         e.Handled = true;
     }
 
@@ -477,6 +563,9 @@ public class PanZoomSurface : ContentControl
     {
         base.OnPointerPressed(e);
         if (e.Handled) return;   // something on the content already claimed this press
+
+        // A hand on the surface takes it where it is going: a drag starts from the view, not from a glide on its way there.
+        LandGlide();
 
         var point  = e.GetCurrentPoint(this);
         var middle = point.Properties.IsMiddleButtonPressed;
