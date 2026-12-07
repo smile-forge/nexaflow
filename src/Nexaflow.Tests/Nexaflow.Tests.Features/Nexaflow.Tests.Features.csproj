@@ -24,6 +24,9 @@
     <PackageReference Include="NSubstitute" Version="6.2.0" />
     <PackageReference Include="FlaUI.Core" Version="5.0.0" />
     <PackageReference Include="FlaUI.UIA3" Version="5.0.0" />
+    <!-- The Solver reads a formula in Avalonia's text medium: a headless platform with Skia's fonts, started once for the suite (FeaturesAvalonia). -->
+    <PackageReference Include="Avalonia.Headless" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
   </ItemGroup>
 
   <ItemGroup>

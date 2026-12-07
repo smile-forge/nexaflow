@@ -9,11 +9,17 @@ using Nexaflow.Features.Solver.Solving;
 using Nexaflow.Interaction;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Localization;
+using Nexaflow.Features.Solver.Model;
 
 namespace Nexaflow.Features.Solver.ViewModels;
 
 /// <summary>
 /// The Solver page: a definition, the chips that recognise it, and the answers they produce.
+/// <para>
+/// It stands over the page's models — the symbol navigator's place in the LaTeX tree (<see cref="SymbolNavigation"/>), the
+/// recently-used strip (<see cref="RecentSymbolStrip"/>) and the solvers (<see cref="SolverRegistry"/>) — and holds what the view
+/// shows of them: which editor is up, what each tab holds, the chips on offer and the answers so far.
+/// </para>
 /// </summary>
 public sealed partial class SolverViewModel : ObservableObject, IPageViewModel, IDisposable
 {
@@ -36,14 +42,21 @@ public sealed partial class SolverViewModel : ObservableObject, IPageViewModel, 
     /// <summary>One gate for each solver that needs a model, shared by its chips as they come and go.</summary>
     private readonly Dictionary<string, IAiAbilityGate> _gates = [];
 
+    /// <summary>Where the symbol navigator stands in the LaTeX tree.</summary>
+    private readonly SymbolNavigation _navigation =
+        new(LatexPalette.Categories, LatexPalette.Slots, static () => Str.Get("Solver.Latex.Symbols"));
+
+    /// <summary>The symbols used most recently, held where they were first put.</summary>
+    private readonly RecentSymbolStrip _recent = new(RecentCapacity);
+
     /// <summary>
     /// What each tab holds, kept apart, so switching editors never destroys what is in the other two.
     /// <para>
     /// Each is shown by its own editor and by nothing else, which is what makes the tabs independent. Swapping one editor's text on
-    /// the way past used to be how this worked, and it cannot be made to work: an editor that holds the keyboard refuses a document
-    /// push (rebuilding mid-word would destroy what is being typed), so a switch made while the caret was in the editor left it
-    /// showing the tab you had just left. The Calc tab is a field and holds a string; the other two are documents their editors
-    /// write in, which say themselves when they change.
+    /// the way past cannot be made to work: an editor that holds the keyboard refuses a document push (rebuilding mid-word would
+    /// destroy what is being typed), so a switch made while the caret was in the editor would leave it showing the tab you had just
+    /// left. The Calc tab is a field and holds a string; the other two are documents their editors write in, which say themselves
+    /// when they change.
     /// </para>
     /// </summary>
     private string _calcText = string.Empty;
@@ -75,8 +88,7 @@ public sealed partial class SolverViewModel : ObservableObject, IPageViewModel, 
         _angleUnit = config.GetAngleUnit();
         _isPaletteOpen = config.ShowPalette;
         _calcPage = CalcPalette.Main;
-        RestoreRecent();
-        RaiseNavigatorChanged();
+        _recent.Restore(config.RecentSymbols, LatexPalette.LeafGroups().SelectMany(g => g.Keys));
 
         // The engine's first parse loads a generated grammar. Doing it here, off the UI thread,
         // means the cost lands while the tab is still being painted rather than under the first
@@ -264,9 +276,6 @@ public sealed partial class SolverViewModel : ObservableObject, IPageViewModel, 
     [ObservableProperty]
     private bool _isPaletteOpen;
 
-    /// <summary>What the navigator's centre reads at the top of the tree.</summary>
-    private static string TopLabel => Str.Get("Solver.Latex.Symbols");
-
     /// <summary>
     /// How many symbols the recently-used strip remembers. Two columns of five: the first fills, and
     /// the second only appears once there is a sixth.
@@ -282,28 +291,10 @@ public sealed partial class SolverViewModel : ObservableObject, IPageViewModel, 
     /// back to that level. A trail you can only read is half a trail: the centre steps up one at a
     /// time, so without this getting back to the top of a three-deep tree is three clicks.
     /// </summary>
-    public IReadOnlyList<PaletteCrumb> LatexCrumbs { get; private set; } = [];
+    public IReadOnlyList<PaletteCrumb> LatexCrumbs => _navigation.Crumbs;
 
-    /// <summary>
-    /// The path down from the categories to whatever the navigator is showing. Holding the path
-    /// rather than a parent pointer is what makes the centre-to-go-up trivial and exact. Empty means
-    /// the top ring — the categories themselves.
-    /// </summary>
-    private readonly List<PaletteGroup> _latexPath = [];
-
-    /// <summary>
-    /// The symbols used most recently, in the order they were first reached.
-    /// <para>
-    /// Deliberately not most-recent-first. A strip beside the navigator is a click target, and a
-    /// target that reorders itself every time you hit it cannot be learned; positions are held and
-    /// only eviction moves anything. Recency decides <i>what</i> is dropped, never <i>where</i>
-    /// something sits.
-    /// </para>
-    /// </summary>
-    public ObservableCollection<PaletteKey> RecentKeys { get; } = [];
-
-    /// <summary>When each remembered symbol was last used — the eviction order, not the display order.</summary>
-    private readonly Dictionary<PaletteKey, DateTimeOffset> _lastUsed = [];
+    /// <summary>The symbols used most recently, in the order they were first reached — see <see cref="RecentSymbolStrip"/>.</summary>
+    public ObservableCollection<PaletteKey> RecentKeys => _recent.Keys;
 
     /// <summary>Whether the recently-used strip has anything to show.</summary>
     public bool HasRecentKeys => RecentKeys.Count > 0;
@@ -312,24 +303,13 @@ public sealed partial class SolverViewModel : ObservableObject, IPageViewModel, 
     /// The eight positions the navigator draws: the categories at the top, a category's groups one
     /// level in, and the symbols themselves at the bottom.
     /// </summary>
-    public IReadOnlyList<PaletteTile> LatexTiles
-    {
-        get
-        {
-            if (_latexPath.Count == 0) return Fill([.. LatexPalette.Categories.Select(Tile)]);
-
-            var here = _latexPath[^1];
-            return here.Children.Count > 0
-                ? Fill([.. here.Children.Select(Tile)])
-                : Fill([.. here.Keys.Select((key, i) => Tile(here.Id, key, i))]);
-        }
-    }
+    public IReadOnlyList<PaletteTile> LatexTiles => _navigation.Tiles;
 
     /// <summary>What the navigator's centre reads.</summary>
-    public string LatexCentreLabel => _latexPath.Count > 0 ? _latexPath[^1].Label : TopLabel;
+    public string LatexCentreLabel => _navigation.CentreLabel;
 
     /// <summary>Whether the centre can step back up.</summary>
-    public bool CanGoUpLatex => _latexPath.Count > 0;
+    public bool CanGoUpLatex => _navigation.CanGoUp;
 
     /// <summary>The keys the calculator keypad should draw right now. LaTeX has no grid — see the navigator.</summary>
     public IReadOnlyList<PaletteKey> PaletteKeys => CalcPage.Keys;
@@ -366,6 +346,13 @@ public sealed partial class SolverViewModel : ObservableObject, IPageViewModel, 
         OnPropertyChanged(nameof(HasResults));
     }
 
+    /// <summary>
+    /// Takes up the first chip on offer — what Ctrl+Enter does, so a sum typed on the keyboard is answered without reaching for
+    /// the mouse. The first chip is the solvers' best reading of the definition: <c>=</c> for arithmetic.
+    /// </summary>
+    [RelayCommand]
+    private Task RunFirstChipAsync() => Chips.Count > 0 ? RunChipAsync(Chips[0].Chip) : Task.CompletedTask;
+
     /// <summary>Handles a palette key: either a command, or text to insert.</summary>
     [RelayCommand]
     private void PressKey(PaletteKey? key)
@@ -395,149 +382,46 @@ public sealed partial class SolverViewModel : ObservableObject, IPageViewModel, 
     {
         if (string.IsNullOrEmpty(id)) return;
 
-        var mark = id.IndexOf('#');
-        if (mark < 0)
-        {
-            if (LatexPalette.Find(id) is not { } group) return;
-            _latexPath.Add(group);
-            RaiseNavigatorChanged();
-            return;
-        }
-
-        if (LatexPalette.Find(id[..mark]) is not { } owner) return;
-        if (!int.TryParse(id[(mark + 1)..], out var slot)) return;
-        if (slot < 0 || slot >= owner.Keys.Count) return;
-
-        PressKey(owner.Keys[slot]);
+        if (_navigation.Open(id)) RaiseNavigatorChanged();
+        else if (_navigation.SymbolAt(id) is { } key) PressKey(key);
     }
 
     /// <summary>Steps the navigator back up a level.</summary>
     [RelayCommand]
     private void LatexNavigateUp()
     {
-        if (_latexPath.Count == 0) return;
-        _latexPath.RemoveAt(_latexPath.Count - 1);
-        RaiseNavigatorChanged();
+        if (_navigation.Up()) RaiseNavigatorChanged();
     }
 
     /// <summary>Jumps straight to a level of the breadcrumb, however deep the navigator has gone.</summary>
     [RelayCommand]
     private void NavigateToCrumb(int depth)
     {
-        if (depth < 0 || depth >= _latexPath.Count) return;   // nonsense, or already there
-        _latexPath.RemoveRange(depth, _latexPath.Count - depth);
-        RaiseNavigatorChanged();
+        if (_navigation.GoTo(depth)) RaiseNavigatorChanged();
     }
 
     /// <summary>
-    /// Records a symbol as recently used.
-    /// <para>
-    /// A symbol already in the strip keeps its position — see <see cref="RecentKeys"/> — and a new one
-    /// <i>takes over</i> the position of the least recently used rather than being appended after it
-    /// was removed. Appending would slide every symbol after the evicted one along by a place, which
-    /// is the same disruption reordering would cause, just rarer and therefore more surprising.
-    /// </para>
+    /// Records a symbol as recently used, and keeps the strip for next time when what it holds changed. Re-using a symbol only
+    /// moves its time, so that is flushed on close rather than written through: the strip is meant to be pressed, and a whole
+    /// config file per press is a disk write for something nobody would miss if a crash lost it.
     /// </summary>
     private void Remember(PaletteKey key)
     {
-        var known = RecentKeys.Contains(key);
-        _lastUsed[key] = NextStamp();
+        if (!_recent.Use(key)) return;
 
-        // Re-using a symbol only moves its timestamp, so it is flushed on close rather than written
-        // through: the strip is meant to be pressed, and a whole config file per press is a disk
-        // write on the UI thread for something nobody would miss if a crash lost it.
-        if (known) return;
-
-        if (RecentKeys.Count < RecentCapacity)
-        {
-            RecentKeys.Add(key);
-            OnPropertyChanged(nameof(HasRecentKeys));
-        }
-        else
-        {
-            var stalest = StalestSlot();
-            _lastUsed.Remove(RecentKeys[stalest]);
-            RecentKeys[stalest] = key;
-        }
-
+        OnPropertyChanged(nameof(HasRecentKeys));
         SaveRecent();
-    }
-
-    /// <summary>Which position holds the symbol that has gone longest without being used.</summary>
-    private int StalestSlot()
-    {
-        var stalest = 0;
-        for (var i = 1; i < RecentKeys.Count; i++)
-            if (When(RecentKeys[i]) < When(RecentKeys[stalest])) stalest = i;
-        return stalest;
-    }
-
-    private DateTimeOffset When(PaletteKey key) => _lastUsed.GetValueOrDefault(key);
-
-    /// <summary>
-    /// Now, but never earlier than the last stamp handed out. A real time is what makes the eviction
-    /// order survive a restart; forcing it forward is what stops two presses inside one clock tick
-    /// from being indistinguishable.
-    /// </summary>
-    private DateTimeOffset NextStamp()
-    {
-        var now = DateTimeOffset.UtcNow;
-        if (_lastUsed.Count == 0) return now;
-
-        var latest = _lastUsed.Values.Max();
-        return now > latest ? now : latest.AddTicks(1);
-    }
-
-    /// <summary>Restores the strip from the last session, keeping both its order and its recency.</summary>
-    private void RestoreRecent()
-    {
-        foreach (var remembered in _config.RecentSymbols.Take(RecentCapacity))
-        {
-            // Resolved by what it types, so a symbol that has moved in the tree is still found and
-            // one that has been dropped from it simply does not come back.
-            var key = LatexPalette.LeafGroups()
-                .SelectMany(g => g.Keys)
-                .FirstOrDefault(k => !k.IsBlank && k.Insert == remembered.Insert);
-
-            if (key is null || RecentKeys.Contains(key)) continue;
-
-            RecentKeys.Add(key);
-            _lastUsed[key] = remembered.LastUsed;
-        }
     }
 
     private void SaveRecent()
     {
-        _config.RecentSymbols =
-            [.. RecentKeys.Select(k => new RecentSymbol { Insert = k.Insert, LastUsed = When(k) })];
+        _config.RecentSymbols = _recent.Snapshot();
 
         try { _shell.SaveFeatureConfig(_config); } catch { /* best-effort persistence */ }
     }
 
-    /// <summary>Holds the ring's spare positions open. See <see cref="LatexPalette"/>.</summary>
-    private static IReadOnlyList<PaletteTile> Fill(List<PaletteTile> tiles)
-    {
-        while (tiles.Count < LatexPalette.Slots) tiles.Add(PaletteTile.Gap);
-        return tiles;
-    }
-
-    private static PaletteTile Tile(PaletteGroup group)
-        => new(group.Id, group.Label, group.Label, true, null);
-
-    private static PaletteTile Tile(string ownerId, PaletteKey key, int slot)
-        => key.IsBlank ? PaletteTile.Gap : new PaletteTile($"{ownerId}#{slot}", key.Label, key.Tooltip, false, key);
-
     private void RaiseNavigatorChanged()
     {
-        var crumbs = new List<PaletteCrumb>(_latexPath.Count + 1)
-        {
-            new(TopLabel, 0, _latexPath.Count == 0),
-        };
-        for (var i = 0; i < _latexPath.Count; i++)
-            crumbs.Add(new PaletteCrumb(_latexPath[i].Label, i + 1, i == _latexPath.Count - 1));
-
-        LatexCrumbs = crumbs;
-
         OnPropertyChanged(nameof(LatexTiles));
         OnPropertyChanged(nameof(LatexCentreLabel));
         OnPropertyChanged(nameof(CanGoUpLatex));
@@ -700,19 +584,11 @@ public sealed partial class SolverViewModel : ObservableObject, IPageViewModel, 
         OnPropertyChanged(nameof(HasResults));
     }
 
-    /// <summary>
-    /// Puts an answer back in the definition area. The markdown fences come off first — what goes
-    /// back has to be something the editor and the solvers can read, not a rendered block.
-    /// </summary>
+    /// <summary>Puts an answer back in the definition area, as LaTeX — see <see cref="SolverAnswer.AsNextDefinition"/>.</summary>
     private void UseAsDefinition(string markdown)
     {
-        var text = StripMathFences(markdown);
+        var text = SolverAnswer.AsNextDefinition(markdown);
         if (text.Length == 0) return;
-
-        // Only the right-hand side is worth carrying forward: an answer reads "input = result",
-        // and feeding the whole equation back would ask the next chip to solve what was just solved.
-        var at = text.LastIndexOf('=');
-        if (at >= 0 && at < text.Length - 1) text = text[(at + 1)..].Trim();
 
         Mode = DefinitionMode.Latex;
         DefinitionText = text;
@@ -723,18 +599,6 @@ public sealed partial class SolverViewModel : ObservableObject, IPageViewModel, 
     {
         // Another application can hold the clipboard for a moment; losing a copy is not worth an error dialog.
         if (await _shell.Clipboard.WriteAsync(ComposedPayload.OfText(text))) _shell.ShowNotification(Str.Get("Solver.Result.Copied"));
-    }
-
-    /// <summary>Pulls the LaTeX body out of a <c>$$…$$</c> block.</summary>
-    private static string StripMathFences(string markdown)
-    {
-        var text = markdown.Trim();
-        if (!text.StartsWith("$$", StringComparison.Ordinal)) return text;
-
-        text = text[2..];
-        var end = text.IndexOf("$$", StringComparison.Ordinal);
-        if (end >= 0) text = text[..end];
-        return text.Trim();
     }
 
     // ── AI surface ──────────────────────────────────────────────────────────
