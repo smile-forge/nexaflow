@@ -89,10 +89,7 @@ Dicom_Tool_Rect
 # src/Nexaflow.Features/Nexaflow.Features.Dotnet/Viewlets/DotnetViewletView.xaml
 Dotnet_TargetButton
 
-# src/Nexaflow.Features/Nexaflow.Features.Email/Views/EmailView.xaml
-Email_AttachmentTile
-Email_HeaderRow
-Email_OpenInBrowser
+
 
 # src/Nexaflow.Features/Nexaflow.Features.Executable/Views/ExecutableView.xaml
 Executable_DependencyDetail

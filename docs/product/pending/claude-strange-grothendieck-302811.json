@@ -1,0 +1,324 @@
+{
+  "branch": "claude/strange-grothendieck-302811",
+  "nodes": {
+    "email-envelope": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/Views/EmailView.axaml"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/ViewModels/EmailViewModel.cs",
+          "class": "EmailViewModel",
+          "method": "LoadAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailSurfaceTests.cs",
+            "class": "EmailSurfaceTests",
+            "method": "TheEnvelopeCarriesTheFieldsTheMessageDeclared"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailSurfaceTests.cs",
+            "class": "EmailSurfaceTests",
+            "method": "AMessageWithNoCcDoesNotShowAnEmptyCcField"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/EmailViewTests.cs",
+            "class": "EmailViewTests",
+            "method": "AFieldTheMessageLacks_IsNotShown_AndTheOnesItHasCanBeSelected"
+          }
+        ]
+      }
+    },
+    "email-raw-headers": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/Views/EmailView.axaml"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/ViewModels/EmailViewModel.cs",
+          "class": "EmailViewModel",
+          "method": "ToggleHeaders"
+        }
+      ]
+    },
+    "email-body-modes": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/ViewModels/EmailViewModel.cs",
+          "class": "EmailViewModel",
+          "method": "ShowRendered"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/Views/EmailView.axaml"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailSurfaceTests.cs",
+            "class": "EmailSurfaceTests",
+            "method": "AMessageOpensOnTheRenderedView"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailSurfaceTests.cs",
+            "class": "EmailSurfaceTests",
+            "method": "TheThreeViewsAreMutuallyExclusive"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailSurfaceTests.cs",
+            "class": "EmailSurfaceTests",
+            "method": "TheToolbarOnlyOffersTheFormsThisMessageActuallyHas"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/EmailViewTests.cs",
+            "class": "EmailViewTests",
+            "method": "EachBodyView_IsDrawnOnASurfaceOfItsOwn_AndItsButtonTakesTheAccent"
+          }
+        ]
+      }
+    },
+    "email-body": {
+      "links": [
+        {
+          "type": "node",
+          "target": "markdown-from-html"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/ViewModels/EmailViewModel.cs",
+          "class": "EmailViewModel",
+          "method": "LoadAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Prose/HtmlToMarkdown.cs",
+          "class": "HtmlToMarkdown"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/Views/EmailView.axaml"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/Model/EmailMessage.cs",
+          "class": "EmailMessage"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailSurfaceTests.cs",
+            "class": "EmailSurfaceTests",
+            "method": "ThereIsAlwaysSomethingInTheRenderedPane_WhicheverBodyPartsExist"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailSurfaceTests.cs",
+            "class": "EmailSurfaceTests",
+            "method": "AnInlineImageIsRewrittenToSomethingTheRendererCanActuallyShow"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailRichTextTests.cs",
+            "class": "EmailRichTextTests"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailMessageTests.cs",
+            "class": "EmailMessageTests",
+            "method": "AnHtmlMessage_IsRenderedFromItsHtml_AndReadAsItsPlainText"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/EmailViewTests.cs",
+            "class": "EmailViewTests",
+            "method": "TheZoom_SizesEveryFormOfTheBody"
+          }
+        ]
+      }
+    },
+    "email-error": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/ViewModels/EmailViewModel.cs",
+          "class": "EmailViewModel",
+          "method": "LoadAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/Views/EmailView.axaml"
+        }
+      ]
+    },
+    "email-attachment-strip": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/ViewModels/EmailViewModel.cs",
+          "class": "EmailViewModel",
+          "method": "OpenAttachment"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/Views/EmailView.axaml"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailSurfaceTests.cs",
+            "class": "EmailSurfaceTests",
+            "method": "OpeningAnAttachmentGoesThroughTheOrdinaryFileOpenPath"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailSurfaceTests.cs",
+            "class": "EmailSurfaceTests",
+            "method": "AnAttachmentThatCannotBeOpenedSaysSo"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Email/EmailSurfaceTests.cs",
+            "class": "EmailSurfaceTests",
+            "method": "OnlyRealAttachmentsGetAButton_InlineImagesAreCountedInstead"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/EmailViewTests.cs",
+            "class": "EmailViewTests",
+            "method": "ATileASearchMatched_IsFramed_AndPressingOneOpensItsAttachment"
+          }
+        ]
+      }
+    },
+    "email-ai-act-read-attachment": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/ViewModels/EmailViewModel.cs",
+          "class": "EmailViewModel",
+          "method": "GetClientTools"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/Reading/EmailMimeTypes.cs",
+          "class": "EmailMimeTypes",
+          "method": "IsText"
+        }
+      ]
+    },
+    "email-find": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/ViewModels/EmailViewModel.Search.cs",
+          "class": "EmailViewModel"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/Model/EmailAttachment.cs",
+          "class": "EmailAttachment",
+          "method": "Mentions"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Search/EmailSearchableTests.cs",
+            "class": "EmailSearchableTests"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/EmailViewTests.cs",
+            "class": "EmailViewTests",
+            "method": "ASearch_MarksTheBodyOnScreen_AndFollowsTheReaderToAnotherView"
+          }
+        ]
+      }
+    },
+    "email": {
+      "links": [
+        {
+          "type": "code",
+          "status": "should",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/EmailTabRegistration.cs",
+          "class": "EmailTabRegistration"
+        },
+        {
+          "type": "code",
+          "status": "should",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/ViewModels/EmailViewModel.cs",
+          "class": "EmailViewModel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/Nexaflow.Features.Email.csproj"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/Views/EmailView.axaml"
+        }
+      ]
+    },
+    "email-ai-act-read-email": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/ViewModels/EmailViewModel.cs",
+          "class": "EmailViewModel",
+          "method": "GetClientTools"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Email/Model/EmailMessage.cs",
+          "class": "EmailMessage",
+          "method": "FullText"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 15,
+  "touched_nodes": [
+    "email",
+    "email-ai-act-read-attachment",
+    "email-ai-act-read-email",
+    "email-attachment-strip",
+    "email-body",
+    "email-body-modes",
+    "email-envelope",
+    "email-error",
+    "email-find",
+    "email-raw-headers"
+  ]
+}

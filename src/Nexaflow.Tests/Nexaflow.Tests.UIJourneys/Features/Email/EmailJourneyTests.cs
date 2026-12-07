@@ -6,8 +6,8 @@ namespace Nexaflow.Tests.Features.Email.UI;
 
 /// <summary>
 /// One-pass UI journey for the Email viewer: opens the sample message via the explicit <b>"OpenAsEmailAction"</b>
-/// ActionStrip button, then walks the body-view toolbar and the raw-header expander, soft-asserting each so
-/// one gap doesn't hide the rest.
+/// ActionStrip button, then walks the body-view toolbar, the raw-header expander and the zoom, and opens the
+/// attachment, soft-asserting each so one gap doesn't hide the rest.
 /// <para>
 /// "Open in browser" is deliberately not invoked: it writes a temp file and hands it to the shell's WebView2
 /// tab, which is a second live surface this journey has no business spawning. That it is offered only for a
@@ -53,14 +53,25 @@ public class EmailJourneyTests : UiJourneyTestBase
         var view = OpenFileVia(TestSampleData.Path("email"), "simple.eml", "OpenAsEmailAction", "EmailView");
         Assert.IsNotNull(view, "EmailView did not open via the 'As Email' action.");
 
-        // The envelope is up before anything is clicked.
+        // The envelope and the rendered body are up before anything is clicked; an HTML body earns the browser copy.
         CheckPresent("All headers expander", "Email_AllHeaders");
+        CheckPresent("Rendered body", "Email_RenderedBody");
+        CheckPresent("Open in browser", "Email_OpenInBrowser");
 
-        // Body views — simple.eml is multipart/alternative, so all three buttons are earned.
-        CheckInvoke("Plain text view", "Email_PlainText");
-        CheckInvoke("HTML source view", "Email_HtmlSource");
-        CheckInvoke("Rendered view", "Email_Rendered");
+        // Body views — simple.eml is multipart/alternative, so all three buttons are earned, and each brings up its own surface.
+        CheckDoes("Plain text view", "Email_PlainText", () => WaitForId("Email_PlainTextBody", 3) is not null);
+        CheckDoes("HTML source view", "Email_HtmlSource", () => WaitForId("Email_HtmlSourceBody", 3) is not null);
+        CheckDoes("Rendered view", "Email_Rendered", () => WaitForId("Email_RenderedBody", 3) is not null);
 
-        CheckInvoke("Expand all headers", "Email_AllHeaders");
+        CheckDoes("Expand all headers", "Email_AllHeaders", () => WaitForId("Email_HeaderRow", 3) is not null);
+
+        // The body's zoom: a preset picked from the chip has to land, then the default is put back.
+        CheckInvoke("Zoom label (opens the preset popup)", "Email_ZoomLabel");
+        CheckDoes("Zoom 120% applies", "Email_Zoom120", () => ZoomLabelReads("Email", "120%"));
+        CheckInvoke("Zoom label (reopen)", "Email_ZoomLabel");
+        CheckDoes("Zoom 100% restores the default", "Email_Zoom100", () => ZoomLabelReads("Email", "100%"));
+
+        // Last, because it leaves the message: the attachment's tile opens notes.txt, inside the message, in its own viewer.
+        CheckDoes("Attachment tile opens its attachment", "Email_AttachmentTile", () => WaitForId("TextView", 10) is not null);
     }
 }

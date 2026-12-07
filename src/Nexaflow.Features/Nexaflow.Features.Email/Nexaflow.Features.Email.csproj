@@ -1,12 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    The Email viewer: a saved .eml or Outlook .msg read once into its model (Model/: the message, its body in each form it was sent in,
+    and its attachments, each searchable inside), its parts reachable as files inside the message through the VFS (Vfs/), and the page's
+    view-model over it, drawn by an Avalonia view (Views/, [ViewFor]) on the shared text surface, so the feature ships with the Avalonia
+    shell, which finds it in its catalog.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
@@ -16,18 +22,22 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Text\Nexaflow.Visuals.Text.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
-    <!-- The pictures a document shows, read through the file system (DocumentPictures). -->
+    <!-- The pictures the rendered body shows, read through the file system (DocumentPictures), and what its text is copied to the
+         clipboard as (ContentClipboard). -->
     <ProjectReference Include="..\..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
     <!-- A .msg is a compound file; this reads it, and writes an embedded message out as a .msg of its own. -->
     <ProjectReference Include="..\..\Nexaflow.IO.CompoundFile\Nexaflow.IO.CompoundFile.csproj" />
+    <!-- [ViewFor], {loc:Str}, the search and zoom chips, the zoom itself and the window's clipboard. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <!-- The text surface each form of the body is drawn on. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Text\Nexaflow.Visuals.Avalonia.Text.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
     <InternalsVisibleTo Include="Nexaflow.Tests.Features.WindowsOS" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
 
 </Project>

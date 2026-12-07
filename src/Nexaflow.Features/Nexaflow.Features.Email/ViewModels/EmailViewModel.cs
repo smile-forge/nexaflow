@@ -1,4 +1,3 @@
-using System;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
@@ -8,17 +7,11 @@ using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Email.Model;
-using Nexaflow.Features.Email.Reading;
-using Nexaflow.Features.Email.Services;
 using Nexaflow.IO.Common;
-using Nexaflow.IO.Common.Locations;
-using Nexaflow.Markdown.Rtf;
-using Nexaflow.Localization.Formatting;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Markdown.Prose;
+using Nexaflow.Localization.Formatting;
 using Nexaflow.Markdown.Engine;
-using Nexaflow.IO.Documents;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
 
 namespace Nexaflow.Features.Email.ViewModels;
 
@@ -26,11 +19,9 @@ namespace Nexaflow.Features.Email.ViewModels;
 internal enum EmailBodyView { Rendered, PlainText, HtmlSource }
 
 /// <summary>
-/// The Email viewer page: an envelope header (essential fields always visible, the full raw header list
-/// behind an expander), the body (HTML rendered via <see cref="HtmlToMarkdown"/> into a markdown view, or
-/// plain text, or the raw HTML source), and the attachment strip. Reads the file through the VFS so a
-/// <c>.eml</c> inside an archive opens too; attachments open in their own viewer via
-/// <see cref="IShellServices.HandleObject"/>.
+/// The Email viewer page: an envelope header (essential fields always visible, the full raw header list behind an expander), the body —
+/// rendered, as plain text, or as its HTML source — and the attachment strip, over the <see cref="EmailMessage"/> it reads through the VFS,
+/// so a <c>.eml</c> inside an archive opens too. Attachments open in their own viewer via <see cref="IShellServices.HandleObject"/>.
 /// </summary>
 internal sealed partial class EmailViewModel : ObservableObject, IPageViewModel, IDisposable
 {
@@ -39,30 +30,48 @@ internal sealed partial class EmailViewModel : ObservableObject, IPageViewModel,
 
     /// <summary>The runtime's file system the message is read through — on disk, in an archive or on a location.</summary>
     private readonly IVirtualFileSystem _vfs;
-    private HtmlBodyExporter? _exporter;
-    private EmailDocument? _doc;
 
-    /// <summary>Largest attachment (bytes) <c>read_attachment</c> will return inline before refusing.</summary>
-    private const long MaxReadableAttachmentBytes = 256 * 1024;
+    private EmailMessage? _message;
+    private bool _disposed;
 
     [ObservableProperty] private string? _from;
     [ObservableProperty] private string? _to;
-    [ObservableProperty] private string? _cc;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCc))]
+    private string? _cc;
+
     [ObservableProperty] private string? _subject;
     [ObservableProperty] private string? _dateText;
-    [ObservableProperty] private string? _errorMessage;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasError))]
+    private string? _errorMessage;
+
+    /// <summary>The pictures the rendered body shows: its inline parts, written out beside it, read through the file system.</summary>
+    [ObservableProperty] private IContentPictures? _markdownPictures;
+
+    /// <summary>What the rendered body is drawn from: markdown, or the language <see cref="RenderedLanguage"/> names.</summary>
     [ObservableProperty] private string _renderedMarkdown = string.Empty;
 
     /// <summary>
-    /// What <see cref="RenderedMarkdown"/> is written in where it is not markdown — RTF, for a message kept as rich text —
-    /// or null for markdown.
+    /// What <see cref="RenderedMarkdown"/> is written in where it is not markdown — RTF, for a message kept as rich text — or null for markdown.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRichText))]
     private string? _renderedLanguage;
-    [ObservableProperty] private string _plainText = string.Empty;
-    [ObservableProperty] private string _htmlSource = string.Empty;
-    [ObservableProperty] private int _inlineImageCount;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPlainText))]
+    private string _plainText = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasHtmlBody))]
+    private string _htmlSource = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasInlineImages))]
+    private int _inlineImageCount;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRenderedView))]
@@ -75,18 +84,18 @@ internal sealed partial class EmailViewModel : ObservableObject, IPageViewModel,
     public ObservableCollection<EmailHeaderItem> AllHeaders { get; } = [];
     public ObservableCollection<EmailAttachmentItem> Attachments { get; } = [];
 
-    /// <summary>The pictures the rendered body shows: its inline parts, written out beside it, read through the file system.</summary>
-    public IContentPictures? MarkdownPictures { get; private set; }
+    /// <summary>This tab's zoom over the shell's text size, which the body is drawn at.</summary>
+    public TextZoom Zoom { get; } = new();
 
     public bool IsRenderedView   => BodyView == EmailBodyView.Rendered;
     public bool IsPlainTextView  => BodyView == EmailBodyView.PlainText;
     public bool IsHtmlSourceView => BodyView == EmailBodyView.HtmlSource;
 
-    public bool HasHtmlBody   => _exporter?.HasHtmlBody ?? false;
-    public bool HasPlainText  => PlainText.Length > 0;
-    public bool HasAttachments => Attachments.Count > 0;
-    public bool HasCc         => !string.IsNullOrEmpty(Cc);
-    public bool HasError      => ErrorMessage is not null;
+    public bool HasHtmlBody     => HtmlSource.Length > 0;
+    public bool HasPlainText    => PlainText.Length > 0;
+    public bool HasAttachments  => Attachments.Count > 0;
+    public bool HasCc           => !string.IsNullOrEmpty(Cc);
+    public bool HasError        => ErrorMessage is not null;
     public bool HasInlineImages => InlineImageCount > 0;
 
     /// <summary>Whether the body is drawn as the rich text it was written as, rather than as markdown made from HTML or plain text.</summary>
@@ -108,60 +117,39 @@ internal sealed partial class EmailViewModel : ObservableObject, IPageViewModel,
     {
         try
         {
-            await using var stream = await _vfs.OpenReadAsync(_path, ReadIntent.Whole);
-            var doc = EmailDocumentReader.Instance.Read(stream, Path.GetFileName(_path));
-            _doc = doc;
-            _exporter = new HtmlBodyExporter(doc);
-
-            From = doc.From;
-            To = doc.To;
-            Cc = doc.Cc;
-            Subject = doc.Subject;
-            DateText = doc.Date?.LocalDateTime.ToString("f");
-            // A rich-text message that kept no plain text of its own reads as the words its RTF draws.
-            PlainText = doc.TextBody ?? (doc.RtfBody is { } words ? RtfParser.Text(words) : string.Empty);
-            HtmlSource = doc.HtmlBody ?? string.Empty;
-
-            foreach (var h in doc.Headers) AllHeaders.Add(new EmailHeaderItem(h.Field, h.Value));
-
-            if (!string.IsNullOrEmpty(doc.HtmlBody))
+            var message = await EmailMessage.ReadAsync(_vfs, _path);
+            if (_disposed)
             {
-                RenderedMarkdown = HtmlToMarkdown.Convert(_exporter.RewriteCidToLocal(doc.HtmlBody));
-                MarkdownPictures = new DocumentPictures(_vfs, _exporter.InlineBaseDirectory);
-                BodyView = EmailBodyView.Rendered;
-            }
-            else if (!string.IsNullOrEmpty(doc.RtfBody))
-            {
-                // Drawn as the RTF it is, by the same surface — not turned into anything else first.
-                RenderedLanguage = RtfParser.Language;
-                RenderedMarkdown = doc.RtfBody;
-                BodyView = EmailBodyView.Rendered;
-            }
-            else if (!string.IsNullOrEmpty(doc.TextBody))
-            {
-                // Plain text renders acceptably as markdown text; keep the same rendered pane.
-                RenderedMarkdown = doc.TextBody!;
-                BodyView = EmailBodyView.Rendered;
+                // The tab closed while the message was read: what it wrote out goes with it.
+                message.Dispose();
+                return;
             }
 
-            var inline = 0;
-            foreach (var a in doc.Attachments)
-            {
-                if (a.IsInline) { inline++; continue; }
-                Attachments.Add(new EmailAttachmentItem(a));
-            }
-            InlineImageCount = inline;
+            _message = message;
+            var document = message.Document;
 
-            OnPropertyChanged(nameof(HasHtmlBody));
-            OnPropertyChanged(nameof(HasPlainText));
+            From = document.From;
+            To = document.To;
+            Cc = document.Cc;
+            Subject = document.Subject;
+            DateText = message.DateText;
+            PlainText = message.PlainText;
+            HtmlSource = message.HtmlSource;
+
+            foreach (var header in document.Headers) AllHeaders.Add(new EmailHeaderItem(header.Field, header.Value));
+
+            // The pictures before the text: the rendered body lays out as its text arrives, and its inline pictures are read from them.
+            MarkdownPictures = message.Pictures;
+            RenderedLanguage = message.RenderedLanguage;
+            RenderedMarkdown = message.RenderedText;
+
+            foreach (var attachment in message.Attachments) Attachments.Add(new EmailAttachmentItem(attachment));
+            InlineImageCount = message.InlineImageCount;
             OnPropertyChanged(nameof(HasAttachments));
-            OnPropertyChanged(nameof(HasCc));
-            OnPropertyChanged(nameof(HasInlineImages));
         }
         catch (Exception ex)
         {
             ErrorMessage = Str.Format("Email.Status.OpenFailedFormat", ex.Message);
-            OnPropertyChanged(nameof(HasError));
         }
     }
 
@@ -179,18 +167,18 @@ internal sealed partial class EmailViewModel : ObservableObject, IPageViewModel,
     }
 
     /// <summary>Full-fidelity view: writes the HTML body (with inline images) to a temp file and opens it in
-    /// the shell's WebView2 browser tab.</summary>
+    /// the shell's browser tab.</summary>
     [RelayCommand]
     private void OpenInBrowser()
     {
-        if (_exporter is null) return;
-        try { _shell.HandleObject(_exporter.ExportBrowserHtml()); }
+        if (_message is null) return;
+        try { _shell.HandleObject(_message.ExportForBrowser()); }
         catch (Exception ex) { _shell.ShowError(Str.Format("Email.Error.OpenInBrowserFailedFormat", ex.Message)); }
     }
 
-    [RelayCommand] private void ShowRendered()   => BodyView = EmailBodyView.Rendered;
-    [RelayCommand] private void ShowPlainText()  => BodyView = EmailBodyView.PlainText;
-    [RelayCommand] private void ShowHtmlSource() => BodyView = EmailBodyView.HtmlSource;
+    [RelayCommand] private void ShowRendered()   => ShowBody(EmailBodyView.Rendered);
+    [RelayCommand] private void ShowPlainText()  => ShowBody(EmailBodyView.PlainText);
+    [RelayCommand] private void ShowHtmlSource() => ShowBody(EmailBodyView.HtmlSource);
     [RelayCommand] private void ToggleHeaders()  => HeadersExpanded = !HeadersExpanded;
 
     // ── IPageViewModel ─────────────────────────────────────────────────────────
@@ -207,7 +195,7 @@ internal sealed partial class EmailViewModel : ObservableObject, IPageViewModel,
         if (Attachments.Count > 0)
             sb.AppendLine($"Attachments ({Attachments.Count}): {string.Join(", ", Attachments.Select(a => a.DisplayName))}");
 
-        var body = HasPlainText ? PlainText : RenderedMarkdown;
+        var body = _message?.ReadableBody ?? string.Empty;
         if (body.Length > 0)
         {
             sb.AppendLine("Body:");
@@ -238,16 +226,9 @@ internal sealed partial class EmailViewModel : ObservableObject, IPageViewModel,
           + "ambient context applies. Use this to read the whole message.",
             [],
             ToolSafety.SafeOperation,
-            (_, _) =>
-            {
-                if (_doc is null) return Task.FromResult(ToolResult.Error("No email is loaded."));
-                var sb = new StringBuilder();
-                foreach (var h in AllHeaders) sb.AppendLine($"{h.Field}: {h.Value}");
-                sb.AppendLine();
-                var body = HasPlainText ? PlainText : RenderedMarkdown;
-                sb.Append(body.Length > 0 ? body : "(this message has no text body)");
-                return Task.FromResult(ToolResult.Ok($"read '{Subject ?? Path.GetFileName(_path)}'", sb.ToString()));
-            }),
+            (_, _) => Task.FromResult(_message is { } message
+                ? ToolResult.Ok($"read '{message.Title}'", message.FullText())
+                : ToolResult.Error("No email is loaded."))),
 
         new DelegateClientTool(
             "list_attachments",
@@ -257,15 +238,10 @@ internal sealed partial class EmailViewModel : ObservableObject, IPageViewModel,
             ToolSafety.SafeOperation,
             (_, _) =>
             {
-                if (_doc is null) return Task.FromResult(ToolResult.Error("No email is loaded."));
-                if (Attachments.Count == 0 && InlineImageCount == 0)
+                if (_message is not { } message) return Task.FromResult(ToolResult.Error("No email is loaded."));
+                if (message.Attachments.Count == 0 && message.InlineImageCount == 0)
                     return Task.FromResult(ToolResult.Ok("no attachments", "This email has no attachments."));
-                var sb = new StringBuilder();
-                foreach (var a in Attachments)
-                    sb.AppendLine($"- {a.DisplayName} ({a.ContentType}, {a.SizeText})");
-                if (InlineImageCount > 0)
-                    sb.AppendLine($"({InlineImageCount} inline image(s) embedded in the body.)");
-                return Task.FromResult(ToolResult.Ok($"{Attachments.Count} attachment(s)", sb.ToString()));
+                return Task.FromResult(ToolResult.Ok($"{message.Attachments.Count} attachment(s)", message.AttachmentListing()));
             }),
 
         new DelegateClientTool(
@@ -275,46 +251,29 @@ internal sealed partial class EmailViewModel : ObservableObject, IPageViewModel,
           + "their own viewer instead.",
             [new ClientToolParameter("name", "The attachment's file name, e.g. \"notes.txt\".")],
             ToolSafety.SafeOperation,
-            (args, _) =>
-            {
-                if (_doc is null) return Task.FromResult(ToolResult.Error("No email is loaded."));
-                var name = ToolArgs.Str(args, "name", "file", "filename", "attachment");
-                if (string.IsNullOrEmpty(name))
-                    return Task.FromResult(ToolResult.Error("No attachment 'name' provided."));
-
-                var att = _doc.Attachments.FirstOrDefault(a => !a.IsInline &&
-                    (string.Equals(a.DisplayName, name, StringComparison.OrdinalIgnoreCase)
-                  || string.Equals(a.EntryName,   name, StringComparison.OrdinalIgnoreCase)));
-                if (att is null)
-                    return Task.FromResult(ToolResult.Error($"No attachment named '{name}'."));
-
-                if (!IsTextContentType(att.ContentType))
-                    return Task.FromResult(ToolResult.Error(
-                        $"'{att.DisplayName}' is {att.ContentType} — not text. Open it in its own viewer instead."));
-                if (att.Size > MaxReadableAttachmentBytes)
-                    return Task.FromResult(ToolResult.Error(
-                        $"'{att.DisplayName}' is {SizeFormatter.FormatBytes(att.Size)} — too large to read inline "
-                      + $"(limit {SizeFormatter.FormatBytes(MaxReadableAttachmentBytes)})."));
-
-                var text = Encoding.UTF8.GetString(att.Content);
-                return Task.FromResult(ToolResult.Ok($"read '{att.DisplayName}'", text));
-            })
+            (args, _) => Task.FromResult(ReadAttachment(ToolArgs.Str(args, "name", "file", "filename", "attachment")))),
     ];
 
-    /// <summary>True for a content type whose bytes are readable as text (so <c>read_attachment</c> may
-    /// decode them). Covers <c>text/*</c>, structured <c>+xml</c>/<c>+json</c> types, a short list of known
-    /// textual application types, and embedded messages (<c>message/rfc822</c>).</summary>
-    private static bool IsTextContentType(string? contentType)
+    /// <summary>A text attachment's contents for the assistant, or why it is not given them.</summary>
+    private ToolResult ReadAttachment(string? name)
     {
-        if (string.IsNullOrWhiteSpace(contentType)) return false;
-        var ct = contentType.Split(';')[0].Trim().ToLowerInvariant();
-        if (ct.StartsWith("text/", StringComparison.Ordinal)) return true;
-        if (ct.EndsWith("+xml", StringComparison.Ordinal) || ct.EndsWith("+json", StringComparison.Ordinal)) return true;
-        return ct is "application/json" or "application/xml" or "application/xhtml+xml"
-                  or "application/javascript" or "application/ecmascript"
-                  or "application/x-yaml" or "application/yaml" or "application/x-sh"
-                  or "message/rfc822";
+        if (_message is not { } message) return ToolResult.Error("No email is loaded.");
+        if (string.IsNullOrEmpty(name)) return ToolResult.Error("No attachment 'name' provided.");
+        if (message.Attachment(name) is not { } attachment) return ToolResult.Error($"No attachment named '{name}'.");
+
+        if (!attachment.IsText)
+            return ToolResult.Error($"'{attachment.DisplayName}' is {attachment.ContentType} — not text. Open it in its own viewer instead.");
+        if (attachment.Size > EmailMessage.MaxReadableAttachmentBytes)
+            return ToolResult.Error($"'{attachment.DisplayName}' is {SizeFormatter.FormatBytes(attachment.Size)} — too large to read inline "
+                                  + $"(limit {SizeFormatter.FormatBytes(EmailMessage.MaxReadableAttachmentBytes)}).");
+
+        return ToolResult.Ok($"read '{attachment.DisplayName}'", attachment.Text);
     }
 
-    public void Dispose() => _exporter?.Dispose();
+    public void Dispose()
+    {
+        _disposed = true;
+        _message?.Dispose();
+        _message = null;
+    }
 }
