@@ -48,6 +48,7 @@ public class Hdf5JourneyTests : UiJourneyTestBase
 
         // Details drawer — open to begin with.
         Check("A 1-D dataset opens", () => SelectInTree(tree, "measurements", "temperature"));
+        Check("Typing an index goes to its row, read as it comes into view", () => TypeRowIndex("Hdf5_Table", "480"));
         CheckExists("Object details", "Hdf5_ObjectDetails");
         CheckExists("Storage details", "Hdf5_StorageDetails");
         CheckExists("Attribute list", "Hdf5_Attributes");
@@ -75,6 +76,19 @@ public class Hdf5JourneyTests : UiJourneyTestBase
 
         var slider = MainWindow.FindFirstDescendant(cf => cf.ByAutomationId(sliderId));
         return slider is not null && WaitForFs(() => slider.Patterns.RangeValue.Pattern.Value.Value == index, 3);
+    }
+
+    /// <summary>
+    /// Types a row's index into the table, as the keyboard does, and waits for the row of that index — named by it — to be in the grid:
+    /// past the first window, so the grid found it without a walk and the rows there were read.
+    /// </summary>
+    private bool TypeRowIndex(string gridId, string index)
+    {
+        if (WaitFor(() => MainWindow.FindFirstDescendant(cf => cf.ByAutomationId(gridId)), 5) is not { } grid) return false;
+        grid.Focus();
+        Keyboard.Type(index);
+        Wait.UntilInputIsProcessed();
+        return WaitForFs(() => grid.FindFirstDescendant(cf => cf.ByName(index).And(cf.ByControlType(ControlType.DataItem))) is not null, 5);
     }
 
     /// <summary>Expands each named row down the tree and selects the last, through the rows' own patterns.</summary>
