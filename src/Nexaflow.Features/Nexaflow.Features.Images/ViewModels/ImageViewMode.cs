@@ -6,9 +6,7 @@ using Nexaflow.Features.Images.Editing;
 using Nexaflow.Features.Images.Editing.Codecs;
 using Nexaflow.Features.Images.Editing.Recipe;
 using Nexaflow.Features.Images.Editing.Rendering;
-using Nexaflow.Features.Images.Editing.Wpf;
 using Nexaflow.Features.Images.Services;
-using Nexaflow.Features.Images.Views;
 using Nexaflow.Localization.Formatting;
 using Nexaflow.Localization;
 using SkiaSharp;
@@ -18,8 +16,9 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Controls;
-using System.Windows.Media.Imaging;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Nexaflow.Features.Images.Editing.Screen;
 
 namespace Nexaflow.Features.Images.ViewModels;
 

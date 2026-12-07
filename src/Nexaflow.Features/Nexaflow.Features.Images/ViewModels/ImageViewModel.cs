@@ -8,9 +8,7 @@ using Nexaflow.Features.Images.Editing.Codecs;
 using Nexaflow.Features.Images.Editing.Kept;
 using Nexaflow.Features.Images.Editing.Recipe;
 using Nexaflow.Features.Images.Editing.Rendering;
-using Nexaflow.Features.Images.Editing.Wpf;
 using Nexaflow.Features.Images.Services;
-using Nexaflow.Features.Images.Views;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
 using Nexaflow.Localization.Formatting;
@@ -24,9 +22,11 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Controls;
-using System.Windows.Media.Imaging;
 using Nexaflow.Markdown.Layout.Printing;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Nexaflow.Features.Images.Editing.Screen;
+using Nexaflow.Features.Images.Model;
 
 namespace Nexaflow.Features.Images.ViewModels;
 
@@ -113,7 +113,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     public ImageEditSession? CurrentSession => Stage.CurrentSession;
 
     /// <summary>The frame presented, as the screen shows it.</summary>
-    public BitmapSource? CurrentImage => Stage.CurrentImage;
+    public Bitmap? CurrentImage => Stage.CurrentImage;
 
     /// <summary>The current photo carries edits — what the "edited" badge says.</summary>
     public bool IsEdited => Stage.IsEdited;
@@ -326,7 +326,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
         var path     = _paths[index];
         var files    = _editing.FileSystem;
-        bool forGood = files.IsOnLocation(path);
+        bool forGood = PictureRemoval.IsForGood(files, path);
         var name     = forGood ? files.GetDisplayName(path) : Path.GetFileName(path);
         var asked    = forGood ? "Images.Delete.ConfirmForGoodFormat" : "Images.Delete.ConfirmMessageFormat";
         if (!await _shell.ConfirmAsync(Str.Get("Images.Delete.ConfirmTitle"), Str.Format(asked, name)))
@@ -334,39 +334,13 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
         // Closed first: closing writes any pending edit, which must land before the sidecar goes with the photo.
         CloseSession(path);
-        if (!(forGood ? await DeleteForGoodAsync(files, path) : Recycle(path)))
+        if (!await PictureRemoval.RemoveAsync(files, path))
         {
             _shell.ShowError(Str.Format("Images.Delete.FailedFormat", name));
             if (index == CurrentIndex) LoadImage(index);
             return;
         }
         RemoveAt(index);
-    }
-
-    /// <summary>The picture and its edits to the Recycle Bin, which only a file on this disk goes to.</summary>
-    [LocalDiskOnly("the Recycle Bin takes only a file on this disk, with the recipe sidecar beside it")]
-    private static bool Recycle(string path)
-    {
-        if (!RecycleBin.TryRecycle(path)) return false;
-        var sidecar = ImageRecipeStore.SidecarPath(path);
-        if (File.Exists(sidecar)) RecycleBin.TryRecycle(sidecar);
-        return true;
-    }
-
-    /// <summary>The picture and its edits deleted where they are, through the file system.</summary>
-    private static async Task<bool> DeleteForGoodAsync(IVirtualFileSystem files, string path)
-    {
-        try
-        {
-            await files.DeleteAsync(path, recursive: false);
-            var sidecar = ImageRecipeStore.SidecarPath(path);
-            if (await files.ExistsAsync(sidecar)) await files.DeleteAsync(sidecar, recursive: false);
-            return true;
-        }
-        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or Nexaflow.IO.Common.Locations.LocationException)
-        {
-            return false;
-        }
     }
 
     /// <summary>
@@ -553,7 +527,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         {
             using var picture = session.Snapshot(recipe, new RenderRequest(RenderFrame.Output, scale));
             if (picture is null) return;
-            var bitmap = SkiaWpf.ToFrozenBitmap(picture);
+            var bitmap = SkiaBitmaps.ToBitmap(picture);
             _ = (_shell?.RunOnUiAsync(() => item.Thumbnail = bitmap) ?? RunHere(() => item.Thumbnail = bitmap));
         });
     }
@@ -565,18 +539,13 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         if (_collageComputed || Thumbnails.Count == 0) return;
         _collageComputed = true;
 
-        // Card size lives in the collage template (≈170×150); spacing is smaller so cards overlap.
-        const double spacingX = 135, spacingY = 120;
-        int cols = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(Thumbnails.Count)));
-        var rng = new Random(2027);                     // fixed seed → stable scatter
-
+        var cards = CollageGeometry.Scatter(Thumbnails.Count);
         for (int i = 0; i < Thumbnails.Count; i++)
         {
-            int row = i / cols, col = i % cols;
-            var t = Thumbnails[i];
-            t.CollageX        = col * spacingX + (rng.NextDouble() - 0.5) * 60;
-            t.CollageY        = row * spacingY + (rng.NextDouble() - 0.5) * 60;
-            t.CollageRotation = (rng.NextDouble() - 0.5) * 26;   // ±13°
+            var (thumb, card) = (Thumbnails[i], cards[i]);
+            thumb.CollageX        = card.X;
+            thumb.CollageY        = card.Y;
+            thumb.CollageRotation = card.Tilt;
         }
     }
 

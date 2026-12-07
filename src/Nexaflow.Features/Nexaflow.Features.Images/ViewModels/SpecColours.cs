@@ -1,5 +1,5 @@
-using System.Windows.Media;
-using Nexaflow.Visuals.Common.Theming;
+using Avalonia.Media;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
 
 namespace Nexaflow.Features.Images.ViewModels;
 

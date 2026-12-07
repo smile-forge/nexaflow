@@ -2,11 +2,10 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Images.Editing;
 using Nexaflow.Features.Images.ViewModels;
 using Nexaflow.IO.Common;
-using Nexaflow.Visuals.Common.Drafts;
+using Nexaflow.Interaction;
 using Nexaflow.Localization;
 using System.Collections.Generic;
 using System.IO;
-using Nexaflow.Interaction;
 using Nexaflow.Markdown.Layout.Printing;
 
 namespace Nexaflow.Features.Images;

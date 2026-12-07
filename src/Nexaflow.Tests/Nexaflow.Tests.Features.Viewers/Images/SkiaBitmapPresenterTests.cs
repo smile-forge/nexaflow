@@ -1,6 +1,6 @@
 
 using Nexaflow.Features.Images.Editing.Rendering;
-using Nexaflow.Features.Images.Editing.Wpf;
+using Nexaflow.Features.Images.Editing.Screen;
 using Nexaflow.Tests.Fixtures;
 using SkiaSharp;
 
@@ -40,8 +40,9 @@ public class SkiaBitmapPresenterTests
 
     private SKColor At(SkiaBitmapPresenter presenter, int x, int y) => _ui.Invoke(() =>
     {
+        using var held = presenter.Bitmap!.Lock();
         var pixel = new byte[4];
-        presenter.Bitmap!.CopyPixels(new System.Windows.Int32Rect(x, y, 1, 1), pixel, 4, 0);
+        System.Runtime.InteropServices.Marshal.Copy(held.Address + y * held.RowBytes + x * 4, pixel, 0, 4);
         return new SKColor(pixel[2], pixel[1], pixel[0], pixel[3]);
     });
 

@@ -1,7 +1,7 @@
 using System.IO;
 using System.IO.Compression;
 using System.Text;
-using System.Windows.Media;
+using Avalonia.Media;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Images;
 using Nexaflow.Features.Images.Editing;
@@ -14,7 +14,7 @@ using Nexaflow.Features.Images.Editing.Selection;
 using Nexaflow.Features.Images.ViewModels;
 using Nexaflow.IO.Common;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Common.Theming;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
 using NSubstitute;
 using SkiaSharp;
 using static Nexaflow.Tests.Features.Images.EditingFixtures;
@@ -75,7 +75,7 @@ public class ImageLayeredDocumentTests
     /// <summary>The editor open on <paramref name="path"/>: a photo shown, or a layered picture read.</summary>
     private ArtistViewModel Editing(string path, IShellServices? shell = null)
     {
-        var vm = new ArtistViewModel(path, shell ?? Shell(), _services, config: new ImagesConfig());
+        var vm = _ui.Invoke(() => new ArtistViewModel(path, shell ?? Shell(), _services, config: new ImagesConfig()));
         Until(() => vm.CurrentDocument is not null || vm.Canvas is not null && path.EndsWith(".png", StringComparison.OrdinalIgnoreCase));
         return vm;
     }

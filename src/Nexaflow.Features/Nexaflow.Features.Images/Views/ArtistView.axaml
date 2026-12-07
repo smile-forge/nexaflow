@@ -1,0 +1,162 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
+             xmlns:views="using:Nexaflow.Features.Images.Views"
+             xmlns:drafts="using:Nexaflow.Visuals.Avalonia.Common.Drafts"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Images.Views.ArtistView"
+             x:DataType="vm:ArtistViewModel"
+             AutomationProperties.AutomationId="ArtistView"
+             Focusable="True"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.Images/Views/ImagesStyles.axaml"/>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,Auto,*">
+
+        <!-- ══ Top toolbar: a picture's, so not there on the start screen ══ -->
+        <Border Grid.Row="0" Height="42" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
+                IsVisible="{Binding IsEditing}">
+            <Grid Margin="12,0">
+                <!-- Print (Ctrl+P): the picture as edited, or the canvas -->
+                <views:PicturePrintView DataContext="{Binding Printing}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+
+                <!-- The picture's history, layers made from it, and saving it -->
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <!-- A photo's first layer, which makes it a layered picture kept apart from it; a layered one adds its layers in its own panel. -->
+                    <Button Classes="tool" Command="{Binding AddLayerCommand}" ToolTip.Tip="{loc:Str Images.Edit.AddLayerTip}" Margin="0,0,4,0"
+                            IsVisible="{Binding !IsLayered}" AutomationProperties.AutomationId="Image_EditAddLayer">
+                        <icons:IconLabel Icon="fluent:layer_diagonal_add" Text="{loc:Str Images.Edit.AddLayer}"/>
+                    </Button>
+                    <Button Classes="tool" Command="{Binding PasteAsLayerCommand}" ToolTip.Tip="{loc:Str Images.Edit.PasteLayerTip}" Margin="0,0,10,0"
+                            AutomationProperties.AutomationId="Image_EditPasteLayer">
+                        <icons:IconLabel Icon="fluent:clipboard_paste" Text="{loc:Str Images.Edit.PasteLayer}"/>
+                    </Button>
+                    <ToggleButton Classes="tool" IsChecked="{Binding ShowsLayersPanel, Mode=TwoWay}" ToolTip.Tip="{loc:Str Images.Edit.ShowLayersTip}" Margin="0,0,10,0"
+                                  IsVisible="{Binding IsLayered}" AutomationProperties.AutomationId="Image_EditShowLayers">
+                        <icons:IconLabel Icon="fluent:layer_diagonal" Text="{loc:Str Images.Edit.ShowLayers}"/>
+                    </ToggleButton>
+                    <Button Classes="tool" Command="{Binding UndoEditCommand}" ToolTip.Tip="{loc:Str Images.Edit.UndoTip}" Margin="0,0,4,0"
+                            AutomationProperties.AutomationId="Image_EditUndo" AutomationProperties.Name="{loc:Str Images.Edit.UndoTip}">
+                        <icons:IconLabel Icon="fluent:arrow_undo"/>
+                    </Button>
+                    <Button Classes="tool" Command="{Binding RedoEditCommand}" ToolTip.Tip="{loc:Str Images.Edit.RedoTip}" Margin="0,0,10,0"
+                            AutomationProperties.AutomationId="Image_EditRedo" AutomationProperties.Name="{loc:Str Images.Edit.RedoTip}">
+                        <icons:IconLabel Icon="fluent:arrow_redo"/>
+                    </Button>
+                    <ToggleButton Classes="tool" IsChecked="{Binding Editor.ShowOriginal, Mode=TwoWay}" ToolTip.Tip="{loc:Str Images.Edit.CompareTip}" Margin="0,0,4,0"
+                                  IsVisible="{Binding !IsLayered}" AutomationProperties.AutomationId="Image_EditCompare">
+                        <icons:IconLabel Icon="fluent:split_vertical" Text="{loc:Str Images.Edit.Compare}"/>
+                    </ToggleButton>
+                    <Button Classes="tool" Command="{Binding Stage.RevertEditsCommand}" ToolTip.Tip="{loc:Str Images.Edit.RevertTip}" Margin="0,0,10,0"
+                            AutomationProperties.AutomationId="Image_EditRevert">
+                        <icons:IconLabel Icon="fluent:arrow_reset" Text="{loc:Str Images.Edit.Revert}"/>
+                    </Button>
+                    <Button Classes="tool primary" Command="{Binding Editor.SaveCommand}" ToolTip.Tip="{loc:Str Images.Edit.SaveTip}" Margin="0,0,4,0"
+                            AutomationProperties.AutomationId="Image_EditSave">
+                        <icons:IconLabel Icon="fluent:save" Text="{loc:Str Images.Edit.Save}"/>
+                    </Button>
+                    <Button Classes="tool" Command="{Binding Editor.SaveCopyCommand}" ToolTip.Tip="{loc:Str Images.Edit.SaveCopyTip}" Margin="0,0,4,0"
+                            AutomationProperties.AutomationId="Image_EditSaveCopy">
+                        <icons:IconLabel Icon="fluent:save_copy" Text="{loc:Str Images.Edit.SaveCopy}"/>
+                    </Button>
+                    <!-- Save options: what a save keeps and the quality it writes — decided where saving is, not among the tools -->
+                    <Panel>
+                        <Button Name="SaveOptionsButton" Classes="tool" Command="{Binding Editor.OpenSaveOptionsCommand}" ToolTip.Tip="{loc:Str Images.Edit.SaveOptions.Tip}"
+                                AutomationProperties.AutomationId="Image_EditSaveOptions" AutomationProperties.Name="{loc:Str Images.Edit.SaveOptions.Title}">
+                            <Panel>
+                                <icons:IconGlyph Icon="fluent:settings" FontSize="14"/>
+                                <!-- What Save will not do is said inside: marked here so it is not missed. -->
+                                <Ellipse Width="6" Height="6" Fill="{DynamicResource WarningBrush}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-3,-5,0"
+                                         IsVisible="{Binding Editor.SaveNote, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                            </Panel>
+                        </Button>
+                        <Popup IsOpen="{Binding Editor.IsSaveOptionsOpen, Mode=TwoWay}" IsLightDismissEnabled="True"
+                               PlacementTarget="{Binding #SaveOptionsButton}" Placement="BottomEdgeAlignedRight">
+                            <Border Name="SaveOptionsPanel" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="1" CornerRadius="6" Margin="0,6,0,0" Padding="14,0,14,14" Width="320">
+                                <StackPanel>
+                                    <TextBlock Classes="panelTitle" Text="{loc:Str Images.Edit.SaveOptions.Title}"/>
+                                    <TextBlock Classes="caption" Text="{loc:Str Images.Edit.Export.Hint}"/>
+
+                                    <ToggleButton Classes="switch" Margin="0,12,0,0" Content="{loc:Str Images.Edit.Export.Strip}" IsChecked="{Binding Editor.StripMetadata, Mode=TwoWay}"
+                                                  AutomationProperties.AutomationId="Image_EditStripMetadata"/>
+                                    <TextBlock Classes="caption" Margin="0,4,0,0" Text="{loc:Str Images.Edit.Export.StripHint}"/>
+
+                                    <views:AdjustmentSlider Classes="row" Label="{loc:Str Images.Edit.Export.Quality}" Margin="0,12,0,2"
+                                                            Minimum="50" Maximum="100" SmallChange="1" LargeChange="5" DefaultValue="92" IsSnapToTickEnabled="True" TickFrequency="1"
+                                                            Value="{Binding Editor.Quality, Mode=TwoWay}" AutomationProperties.AutomationId="Image_EditQuality"/>
+                                    <TextBlock Classes="caption" Margin="0,4,0,0" Text="{loc:Str Images.Edit.Export.QualityHint}"/>
+
+                                    <TextBlock Classes="caption" Margin="0,14,0,0" Foreground="{DynamicResource WarningBrush}"
+                                               Text="{Binding Editor.SaveNote}" IsVisible="{Binding Editor.SaveNote, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                    </Panel>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ══ Notices ══ -->
+        <StackPanel Grid.Row="1">
+            <!-- A picture made for the user and not saved yet; Save asks where it goes, so the strip carries no Save as of its own. -->
+            <Panel IsVisible="{Binding Draft, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <drafts:DraftBanner DataContext="{Binding Draft}" OffersSaveAs="False"/>
+            </Panel>
+            <views:PictureNotices DataContext="{Binding Stage}"/>
+            <!-- The file the picture was opened from is no longer there — deleted, moved, or the document it came from saved or closed:
+                 Save cannot write it back, so the edits are kept by saving a copy, offered here. -->
+            <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="0,0,0,1" Padding="12,6"
+                    IsVisible="{Binding Stage.ShowsSourceGoneNotice}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Classes="tool" Command="{Binding Editor.SaveCopyCommand}"
+                            ToolTip.Tip="{loc:Str Images.Edit.SaveCopyTip}" AutomationProperties.AutomationId="Image_SourceGoneSaveCopy">
+                        <icons:IconLabel Icon="fluent:save" Text="{loc:Str Images.Edit.SaveCopy}"/>
+                    </Button>
+                    <TextBlock Text="{loc:Str Images.Edit.Notice.SourceGone}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                </DockPanel>
+            </Border>
+            <!-- A layered picture opened on the look the application that wrote it saved: which layers cannot be drawn, and the two ways on. -->
+            <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="12,6"
+                    IsVisible="{Binding ShowsSavedLookBar}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Classes="tool" Command="{Binding UseSavedLookCommand}" Margin="0,0,6,0"
+                                ToolTip.Tip="{loc:Str Images.Layers.UseSavedLookTip}" AutomationProperties.AutomationId="Image_SavedLookUse">
+                            <icons:IconLabel Icon="fluent:image" Text="{loc:Str Images.Layers.UseSavedLook}"/>
+                        </Button>
+                        <Button Classes="tool" Command="{Binding EditTheLayersCommand}"
+                                ToolTip.Tip="{loc:Str Images.Layers.EditTheLayersTip}" AutomationProperties.AutomationId="Image_SavedLookEditLayers">
+                            <icons:IconLabel Icon="fluent:layer_diagonal" Text="{loc:Str Images.Layers.EditTheLayers}"/>
+                        </Button>
+                    </StackPanel>
+                    <TextBlock Text="{Binding SavedLookNotice}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                </DockPanel>
+            </Border>
+            <!-- The open panel waits on AI picture editing's models: all of them, offered once, as one. -->
+            <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="12,5"
+                    IsVisible="{Binding Editor.ShowsModelsOffer}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Classes="tool" Command="{Binding Editor.Models.DownloadCommand}"
+                            IsVisible="{Binding Editor.Models.CanDownload}"
+                            AutomationProperties.AutomationId="Image_PictureModelsDownload" AutomationProperties.Name="{loc:Str Images.Models.Download}">
+                        <icons:IconLabel Icon="fluent:arrow_download" Text="{loc:Str Images.Models.Download}"/>
+                    </Button>
+                    <TextBlock Text="{Binding Editor.Models.Notice}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                </DockPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- ══ The picture on the editing canvas, with the tools beside it ══ -->
+        <views:ImageEditView Name="EditSurface" Grid.Row="2" IsVisible="{Binding IsEditing}"/>
+
+        <!-- ══ The start screen: the tab holds no picture ══ -->
+        <Panel Grid.Row="1" Grid.RowSpan="2" IsVisible="{Binding IsStarting}">
+            <views:ImageStartView DataContext="{Binding Start}"/>
+        </Panel>
+    </Grid>
+</UserControl>

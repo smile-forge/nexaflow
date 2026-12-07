@@ -1,0 +1,99 @@
+<!-- What the picture on show says about its edits, as the viewer and Artist both show it. DataContext: PictureStage. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Images.Views.PictureNotices"
+             x:DataType="vm:PictureStage">
+
+    <UserControl.Styles>
+        <Style Selector="Border.notice">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="Padding" Value="12,6"/>
+        </Style>
+        <Style Selector="Border.notice TextBlock.says">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel>
+        <!-- The photo changed since its edits were made. -->
+        <Border Classes="notice" BorderBrush="{DynamicResource WarningBrush}" IsVisible="{Binding HasChangedSourceNotice}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Command="{Binding KeepChangedEditsCommand}" Classes="tool" Margin="0,0,6,0"
+                            AutomationProperties.AutomationId="Image_EditKeepChanged">
+                        <TextBlock Text="{loc:Str Images.Edit.Notice.Keep}"/>
+                    </Button>
+                    <Button Command="{Binding DiscardChangedEditsCommand}" Classes="tool"
+                            AutomationProperties.AutomationId="Image_EditDiscardChanged">
+                        <TextBlock Text="{loc:Str Images.Edit.Notice.Discard}"/>
+                    </Button>
+                </StackPanel>
+                <TextBlock Classes="says" Text="{loc:Str Images.Edit.Notice.SourceChanged}"/>
+            </DockPanel>
+        </Border>
+        <!-- Edits that last only for the session. -->
+        <Border Classes="notice" IsVisible="{Binding ShowsSessionOnlyNotice}">
+            <TextBlock Text="{Binding SessionOnlyNotice}" Classes="muted" TextWrapping="Wrap"/>
+        </Border>
+        <!-- The photo's AI enhance: being made, waiting on the picture tools, or why it shows as it was. -->
+        <Border Classes="notice" IsVisible="{Binding Restorer.HasNotice}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Command="{Binding Restorer.ActCommand}" Classes="tool"
+                        IsVisible="{Binding Restorer.HasAction}"
+                        AutomationProperties.AutomationId="Image_RestoreAction" AutomationProperties.Name="{Binding Restorer.ActionLabel}">
+                    <TextBlock Text="{Binding Restorer.ActionLabel}"/>
+                </Button>
+                <TextBlock Classes="says" Text="{Binding Restorer.Notice}"/>
+            </DockPanel>
+        </Border>
+        <!-- The photo's erasing: being made, waiting on a tool, or why the photo shows as it is. -->
+        <Border Classes="notice" IsVisible="{Binding Eraser.HasNotice}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Command="{Binding Eraser.ActCommand}" Classes="tool"
+                        IsVisible="{Binding Eraser.HasAction}"
+                        AutomationProperties.AutomationId="Image_EraseAction" AutomationProperties.Name="{Binding Eraser.ActionLabel}">
+                    <TextBlock Text="{Binding Eraser.ActionLabel}"/>
+                </Button>
+                <TextBlock Classes="says" Text="{Binding Eraser.Notice}"/>
+            </DockPanel>
+        </Border>
+        <!-- The photo's scene depth, for its lens blur and haze: being estimated, waiting on the model, or why it shows without them. -->
+        <Border Classes="notice" IsVisible="{Binding SceneDepth.HasNotice}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Command="{Binding SceneDepth.ActCommand}" Classes="tool"
+                        IsVisible="{Binding SceneDepth.HasAction}"
+                        AutomationProperties.AutomationId="Image_SceneDepthAction" AutomationProperties.Name="{Binding SceneDepth.ActionLabel}">
+                    <TextBlock Text="{Binding SceneDepth.ActionLabel}"/>
+                </Button>
+                <TextBlock Classes="says" Text="{Binding SceneDepth.Notice}"/>
+            </DockPanel>
+        </Border>
+        <!-- The outline of what the lens blur is focused on: being made, or why the blur's edge is drawn from the depth alone. -->
+        <Border Classes="notice" IsVisible="{Binding ShowsSubjectNotice}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Command="{Binding FocusedSubject.ActCommand}" Classes="tool"
+                        IsVisible="{Binding FocusedSubject.HasAction}"
+                        AutomationProperties.AutomationId="Image_FocusedSubjectAction" AutomationProperties.Name="{Binding FocusedSubject.ActionLabel}">
+                    <TextBlock Text="{Binding FocusedSubject.ActionLabel}"/>
+                </Button>
+                <TextBlock Classes="says" Text="{Binding FocusedSubject.Notice}"/>
+            </DockPanel>
+        </Border>
+        <!-- The photo's removed background: being made, waiting on picture selection, or why it shows whole. -->
+        <Border Classes="notice" IsVisible="{Binding Remover.HasNotice}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Command="{Binding Remover.ActCommand}" Classes="tool"
+                        IsVisible="{Binding Remover.HasAction}"
+                        AutomationProperties.AutomationId="Image_RemoveBackgroundAction" AutomationProperties.Name="{Binding Remover.ActionLabel}">
+                    <TextBlock Text="{Binding Remover.ActionLabel}"/>
+                </Button>
+                <TextBlock Classes="says" Text="{Binding Remover.Notice}"/>
+            </DockPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

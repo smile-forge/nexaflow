@@ -1,0 +1,63 @@
+<!-- Read-only preview of the Image page for the conversation context panel: every image the tab holds,
+     one per row, with the current one (the image capture_image hands the AI) outlined in the accent.
+     Built fresh each time the chip is selected; it binds to the page's thumbnails but owns none of them.
+     Brushes are DynamicResource so the control also builds off-screen, where no theme is merged. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
+             x:Class="Nexaflow.Features.Images.Views.ImageContextPreview"
+             x:DataType="vm:ImageViewModel"
+             AutomationProperties.AutomationId="ImageContextPreview">
+
+    <UserControl.Styles>
+        <Style Selector="Border.previewCard">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1.5"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Margin" Value="12,0,12,10"/>
+            <Setter Property="Padding" Value="6"/>
+        </Style>
+        <Style Selector="Border.previewCard.selected">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*">
+        <TextBlock Grid.Row="0" Text="{Binding ImageCountText}" Margin="12,0,12,8" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+
+        <!-- Virtualized, so a folder of a thousand images builds only the cards in view. -->
+        <ListBox Name="Cards" Grid.Row="1" ItemsSource="{Binding Thumbnails}" Background="Transparent" BorderThickness="0"
+                 SelectionMode="Single" IsHitTestVisible="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.Styles>
+                <Style Selector="ListBoxItem">
+                    <Setter Property="Padding" Value="0"/>
+                    <Setter Property="Background" Value="Transparent"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                </Style>
+                <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                    <Setter Property="Background" Value="Transparent"/>
+                </Style>
+            </ListBox.Styles>
+            <ListBox.ItemTemplate>
+                <DataTemplate DataType="vm:ImageThumbItem">
+                    <Border Classes="previewCard" Classes.selected="{Binding IsSelected}" ToolTip.Tip="{Binding FileName}">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Bottom" Text="{Binding FileName}" Margin="0,6,0,0" FontSize="11"
+                                       TextAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextMutedBrush}"/>
+                            <Panel>
+                                <!-- Placeholder until the shell yields the thumbnail -->
+                                <Border Height="120" IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNull}}">
+                                    <TextBlock Text="🖼" FontSize="32" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                </Border>
+                                <!-- DownOnly: a shell thumbnail is ~200 px, and stretching it to the panel's width would only blur it. -->
+                                <Image Source="{Binding Thumbnail}" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Center"
+                                       RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                            </Panel>
+                        </DockPanel>
+                    </Border>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </Grid>
+</UserControl>

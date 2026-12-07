@@ -4,8 +4,8 @@ using System.IO.Compression;
 namespace Nexaflow.Media.Png;
 
 /// <summary>
-/// Writes 8-bit RGB pixels as a PNG, with no imaging library: for code that makes pictures but has no UI stack, such
-/// as the provider that keeps the pixels the AI host draws. Each row is filtered the way that is likeliest to compress best — the filter whose output has the
+/// Writes pixels as a PNG, with no imaging library: 8-bit RGB for code that makes pictures but has no UI stack, such as the
+/// provider that keeps the pixels the AI host draws, and 16-bit colour or grey, written exactly, for a picture deeper than 8 bits. Each row is filtered the way that is likeliest to compress best — the filter whose output has the
 /// smallest sum of absolute values, as libpng chooses — then the rows are deflated into one IDAT chunk.
 /// </summary>
 public static class PngEncoder
@@ -13,6 +13,8 @@ public static class PngEncoder
     private static ReadOnlySpan<byte> Signature => [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A];
 
     private const int Channels = 3;
+
+    private const byte Greyscale = 0, Truecolour = 2, TruecolourWithAlpha = 6;
 
     /// <summary>The picture <paramref name="rgb"/> holds, row by row, three bytes a pixel.</summary>
     public static byte[] EncodeRgb(ReadOnlySpan<byte> rgb, int width, int height)
@@ -22,15 +24,52 @@ public static class PngEncoder
         int stride = width * Channels;
         if (rgb.Length != stride * height)
             throw new ArgumentException($"{width}x{height} RGB takes {stride * height} bytes, not {rgb.Length}.", nameof(rgb));
+        return Encode(rgb, width, height, bitDepth: 8, colourType: Truecolour, bytesPerPixel: Channels);
+    }
 
+    /// <summary>
+    /// The picture <paramref name="rgba"/> holds, row by row, as sixteen-bit red, green, blue and alpha, the alpha not multiplied in:
+    /// a PNG of 16 bits a channel, every value kept exactly.
+    /// </summary>
+    public static byte[] EncodeRgba16(ReadOnlySpan<ushort> rgba, int width, int height)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        if (rgba.Length != width * height * 4)
+            throw new ArgumentException($"{width}x{height} RGBA takes {width * height * 4} samples, not {rgba.Length}.", nameof(rgba));
+        return Encode(BigEndian(rgba), width, height, bitDepth: 16, colourType: TruecolourWithAlpha, bytesPerPixel: 8);
+    }
+
+    /// <summary>The picture <paramref name="greys"/> holds, row by row, one sixteen-bit grey a pixel: a 16-bit grey PNG.</summary>
+    public static byte[] EncodeGrey16(ReadOnlySpan<ushort> greys, int width, int height)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        if (greys.Length != width * height)
+            throw new ArgumentException($"{width}x{height} grey takes {width * height} samples, not {greys.Length}.", nameof(greys));
+        return Encode(BigEndian(greys), width, height, bitDepth: 16, colourType: Greyscale, bytesPerPixel: 2);
+    }
+
+    /// <summary>Sixteen-bit samples as PNG stores them, most significant byte first.</summary>
+    private static byte[] BigEndian(ReadOnlySpan<ushort> samples)
+    {
+        var bytes = new byte[samples.Length * 2];
+        for (int i = 0; i < samples.Length; i++) BinaryPrimitives.WriteUInt16BigEndian(bytes.AsSpan(i * 2), samples[i]);
+        return bytes;
+    }
+
+    /// <summary>Rows of packed samples, <paramref name="bytesPerPixel"/> bytes a pixel, as a PNG of the given depth and colour type.</summary>
+    private static byte[] Encode(ReadOnlySpan<byte> pixels, int width, int height, byte bitDepth, byte colourType, int bytesPerPixel)
+    {
+        int stride = width * bytesPerPixel;
         using var output = new MemoryStream();
         output.Write(Signature);
 
         Span<byte> header = stackalloc byte[13];
         BinaryPrimitives.WriteInt32BigEndian(header, width);
         BinaryPrimitives.WriteInt32BigEndian(header[4..], height);
-        header[8] = 8;   // bits per channel
-        header[9] = 2;   // truecolour
+        header[8] = bitDepth;
+        header[9] = colourType;
         header[10] = 0;  // deflate
         header[11] = 0;  // adaptive filtering
         header[12] = 0;  // no interlace
@@ -44,12 +83,12 @@ public static class PngEncoder
                 var trial = new byte[stride];
                 for (int y = 0; y < height; y++)
                 {
-                    var current = rgb.Slice(y * stride, stride);
-                    var above = y == 0 ? ReadOnlySpan<byte>.Empty : rgb.Slice((y - 1) * stride, stride);
+                    var current = pixels.Slice(y * stride, stride);
+                    var above = y == 0 ? ReadOnlySpan<byte>.Empty : pixels.Slice((y - 1) * stride, stride);
                     long best = long.MaxValue;
                     for (byte filter = 0; filter <= 4; filter++)
                     {
-                        long cost = Filter(filter, current, above, trial);
+                        long cost = Filter(filter, current, above, trial, bytesPerPixel);
                         if (cost >= best) continue;
                         best = cost;
                         row[0] = filter;
@@ -65,16 +104,16 @@ public static class PngEncoder
         return output.ToArray();
     }
 
-    /// <summary>Applies <paramref name="filter"/> to a row into <paramref name="into"/>; returns how well it is likely
-    /// to compress, the sum of the filtered bytes read as signed.</summary>
-    private static long Filter(byte filter, ReadOnlySpan<byte> row, ReadOnlySpan<byte> above, Span<byte> into)
+    /// <summary>Applies <paramref name="filter"/> to a row into <paramref name="into"/>, each byte predicted from the same byte of the pixel
+    /// <paramref name="bytesPerPixel"/> to its left; returns how well it is likely to compress, the sum of the filtered bytes read as signed.</summary>
+    private static long Filter(byte filter, ReadOnlySpan<byte> row, ReadOnlySpan<byte> above, Span<byte> into, int bytesPerPixel)
     {
         long cost = 0;
         for (int i = 0; i < row.Length; i++)
         {
-            int left = i >= Channels ? row[i - Channels] : 0;
+            int left = i >= bytesPerPixel ? row[i - bytesPerPixel] : 0;
             int up = above.IsEmpty ? 0 : above[i];
-            int upLeft = i >= Channels && !above.IsEmpty ? above[i - Channels] : 0;
+            int upLeft = i >= bytesPerPixel && !above.IsEmpty ? above[i - bytesPerPixel] : 0;
             int predicted = filter switch
             {
                 0 => 0,

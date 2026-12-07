@@ -1,0 +1,126 @@
+<!-- The selection made by hand, as Select and Retouch both take it: how near a colour clicked reaches, how a shape or
+     colour meets what is selected, and the refinements. Bound to the editor; the shape drawn is a way of selecting of
+     its own, chosen with the others. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
+             xmlns:views="using:Nexaflow.Features.Images.Views"
+             xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Images.Views.RegionMarkingPanel"
+             x:DataType="vm:ImageEditorViewModel">
+
+    <StackPanel>
+        <!-- By colour: how near it reaches, joined to the click or anywhere, and — layered — what it reads. -->
+        <StackPanel Margin="0,0,0,8" IsVisible="{Binding SelectsByColour}">
+            <views:AdjustmentSlider Classes="row" Label="{loc:Str Images.Paint.Tolerance}"
+                                    Minimum="0" Maximum="255" SmallChange="1" LargeChange="16" DefaultValue="32"
+                                    Value="{Binding RegionMarks.ColourTolerance, Mode=TwoWay}" AutomationProperties.AutomationId="Image_RegionTolerance"/>
+            <ToggleButton Classes="switch" Content="{loc:Str Images.Paint.Contiguous}" IsChecked="{Binding RegionMarks.ColourJoined, Mode=TwoWay}"
+                          AutomationProperties.AutomationId="Image_RegionJoined"/>
+            <ToggleButton Classes="switch" Content="{loc:Str Images.Paint.SampleMerged}" IsChecked="{Binding RegionMarks.ColourEveryLayer, Mode=TwoWay}"
+                          IsVisible="{Binding EditsLayeredPicture}"
+                          AutomationProperties.AutomationId="Image_RegionEveryLayer"/>
+        </StackPanel>
+
+        <!-- By distance: the span of the picture's depth selected, near to far, and how softly it fades past its ends. Chosen with
+             nothing selected, the span is selected at once; moving its ends selects it as the mode says. -->
+        <StackPanel Margin="0,0,0,8" IsVisible="{Binding SelectsByDistance}">
+            <Panel Height="24" ToolTip.Tip="{loc:Str Images.Region.DistanceSpanTip}">
+                <views:DepthStrip Margin="4,0" Shares="{Binding RegionMarks.DistanceShares}" Background="{DynamicResource Surface2Brush}" Fill="{DynamicResource TextMutedBrush}"/>
+                <vcc:RangeSlider Height="24" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10"
+                                 LowerValue="{Binding RegionMarks.DistanceNear, Mode=TwoWay}" UpperValue="{Binding RegionMarks.DistanceFar, Mode=TwoWay}"
+                                 AutomationProperties.Name="{loc:Str Images.Region.DistanceSpan}" AutomationProperties.AutomationId="Image_RegionDistanceSpan"/>
+            </Panel>
+            <Panel Margin="0,2,0,4">
+                <TextBlock Classes="caption" Text="{loc:Str Images.SceneDepth.Near}" HorizontalAlignment="Left"/>
+                <TextBlock Classes="caption" Text="{loc:Str Images.SceneDepth.Far}" HorizontalAlignment="Right"/>
+            </Panel>
+            <views:AdjustmentSlider Classes="row" Label="{loc:Str Images.Region.DistanceSoftness}"
+                                    Minimum="0" Maximum="50" SmallChange="1" LargeChange="5" DefaultValue="5"
+                                    Value="{Binding RegionMarks.DistanceSoftness, Mode=TwoWay}"
+                                    AutomationProperties.AutomationId="Image_RegionDistanceSoftness" AutomationProperties.Name="{loc:Str Images.Region.DistanceSoftness}"/>
+        </StackPanel>
+
+        <!-- How a shape or a colour meets what is selected: as set here, or as a key held as it is begun says. -->
+        <views:FoldingGroup Icon="fluent:shape_union" Title="{loc:Str Images.Region.Mode}"
+                            IsExpanded="{Binding $parent[views:ImageEditView].((vm:ArtistViewModel)DataContext).Folds[SelectCombine], Mode=TwoWay}"
+                            IsVisible="{Binding ShowsRegionMode}"
+                            AutomationProperties.AutomationId="Image_GroupSelectCombine">
+            <Border Classes="segGroup">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton GroupName="RegionMode" Classes="seg" AutomationProperties.AutomationId="Image_RegionModeReplace" AutomationProperties.Name="{loc:Str Images.Region.Replace}"
+                                 ToolTip.Tip="{loc:Str Images.Region.ReplaceTip}"
+                                 IsChecked="{Binding RegionMarks.Mode, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Replace}">
+                        <icons:IconGlyph Icon="fluent:square" FontSize="15"/>
+                    </RadioButton>
+                    <RadioButton GroupName="RegionMode" Classes="seg" AutomationProperties.AutomationId="Image_RegionModeAdd" AutomationProperties.Name="{loc:Str Images.Region.Add}"
+                                 ToolTip.Tip="{loc:Str Images.Region.AddTip}"
+                                 IsChecked="{Binding RegionMarks.Mode, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Add}">
+                        <icons:IconGlyph Icon="fluent:shape_union" FontSize="15"/>
+                    </RadioButton>
+                    <RadioButton GroupName="RegionMode" Classes="seg" AutomationProperties.AutomationId="Image_RegionModeSubtract" AutomationProperties.Name="{loc:Str Images.Region.Subtract}"
+                                 ToolTip.Tip="{loc:Str Images.Region.SubtractTip}"
+                                 IsChecked="{Binding RegionMarks.Mode, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Subtract}">
+                        <icons:IconGlyph Icon="fluent:shape_subtract" FontSize="15"/>
+                    </RadioButton>
+                    <RadioButton GroupName="RegionMode" Classes="seg" AutomationProperties.AutomationId="Image_RegionModeIntersect" AutomationProperties.Name="{loc:Str Images.Region.Intersect}"
+                                 ToolTip.Tip="{loc:Str Images.Region.IntersectTip}"
+                                 IsChecked="{Binding RegionMarks.Mode, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Intersect}">
+                        <icons:IconGlyph Icon="fluent:shape_intersect" FontSize="15"/>
+                    </RadioButton>
+                </StackPanel>
+            </Border>
+        </views:FoldingGroup>
+
+        <!-- The whole selection: started again, let go, turned over, or refined. -->
+        <views:FoldingGroup Icon="fluent:select_object" Title="{loc:Str Images.Region.Selection}"
+                            IsExpanded="{Binding $parent[views:ImageEditView].((vm:ArtistViewModel)DataContext).Folds[SelectSelection], Mode=TwoWay}"
+                            AutomationProperties.AutomationId="Image_GroupSelectSelection">
+            <StackPanel>
+                <WrapPanel>
+                    <Button Classes="tool" Margin="0,0,6,6" Command="{Binding RegionMarks.SelectAllCommand}"
+                            ToolTip.Tip="{loc:Str Images.Region.SelectAllTip}" AutomationProperties.AutomationId="Image_RegionSelectAll">
+                        <TextBlock Text="{loc:Str Images.Region.SelectAll}" FontSize="11"/>
+                    </Button>
+                    <Button Classes="tool" Margin="0,0,6,6" Command="{Binding RegionMarks.DeselectCommand}"
+                            ToolTip.Tip="{loc:Str Images.Region.DeselectTip}" AutomationProperties.AutomationId="Image_RegionDeselect">
+                        <TextBlock Text="{loc:Str Images.Region.Deselect}" FontSize="11"/>
+                    </Button>
+                    <Button Classes="tool" Margin="0,0,6,6" Command="{Binding RegionMarks.InvertCommand}"
+                            ToolTip.Tip="{loc:Str Images.Region.InvertTip}" AutomationProperties.AutomationId="Image_RegionInvert">
+                        <TextBlock Text="{loc:Str Images.Region.Invert}" FontSize="11"/>
+                    </Button>
+                    <Button Classes="tool" Margin="0,0,6,6" Command="{Binding RegionMarks.SelectSubjectCommand}"
+                            ToolTip.Tip="{Binding PickingModels.DisabledReason, TargetNullValue={loc:Str Images.Region.SelectSubjectTip}}" ToolTip.ShowOnDisabled="True"
+                            AutomationProperties.AutomationId="Image_RegionSelectSubject">
+                        <TextBlock Text="{loc:Str Images.Region.SelectSubject}" FontSize="11"/>
+                    </Button>
+                </WrapPanel>
+                <views:AdjustmentSlider Classes="row" Label="{loc:Str Images.Region.RefineBy}" ValueFormat="0' px'"
+                                        Minimum="1" Maximum="250" SmallChange="1" LargeChange="10" DefaultValue="8"
+                                        Value="{Binding RegionMarks.RefineBy, Mode=TwoWay}" AutomationProperties.AutomationId="Image_RegionRefineBy"/>
+                <WrapPanel>
+                    <Button Classes="tool" Margin="0,0,6,6" Command="{Binding RegionMarks.FeatherCommand}"
+                            ToolTip.Tip="{loc:Str Images.Region.FeatherTip}" AutomationProperties.AutomationId="Image_RegionFeather">
+                        <TextBlock Text="{loc:Str Images.Region.Feather}" FontSize="11"/>
+                    </Button>
+                    <Button Classes="tool" Margin="0,0,6,6" Command="{Binding RegionMarks.GrowCommand}"
+                            ToolTip.Tip="{loc:Str Images.Region.GrowTip}" AutomationProperties.AutomationId="Image_RegionGrow">
+                        <TextBlock Text="{loc:Str Images.Region.Grow}" FontSize="11"/>
+                    </Button>
+                    <Button Classes="tool" Margin="0,0,6,6" Command="{Binding RegionMarks.ShrinkCommand}"
+                            ToolTip.Tip="{loc:Str Images.Region.ShrinkTip}" AutomationProperties.AutomationId="Image_RegionShrink">
+                        <TextBlock Text="{loc:Str Images.Region.Shrink}" FontSize="11"/>
+                    </Button>
+                    <Button Classes="tool" Margin="0,0,6,6" Command="{Binding RegionMarks.SmoothCommand}"
+                            ToolTip.Tip="{loc:Str Images.Region.SmoothTip}" AutomationProperties.AutomationId="Image_RegionSmooth">
+                        <TextBlock Text="{loc:Str Images.Region.Smooth}" FontSize="11"/>
+                    </Button>
+                </WrapPanel>
+            </StackPanel>
+        </views:FoldingGroup>
+    </StackPanel>
+</UserControl>

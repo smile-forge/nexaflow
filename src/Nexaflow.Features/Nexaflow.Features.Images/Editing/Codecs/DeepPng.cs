@@ -1,15 +1,16 @@
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+
+using Nexaflow.Media.Pictures;
+using Nexaflow.Media.Png;
 
 namespace Nexaflow.Features.Images.Editing.Codecs;
 
 /// <summary>
-/// PNGs of 16 bits a channel, read and written exactly through Windows Imaging Component: Skia writes a 16-bit colour PNG but
-/// reads one back only as half floats, which hold fewer values, and writes no 16-bit grey at all.
+/// PNGs of 16 bits a channel, read exactly through Windows Imaging Component (<see cref="WindowsPictures"/>) and written by
+/// <see cref="PngEncoder"/>: Skia writes a 16-bit colour PNG but reads one back only as half floats, which hold fewer values, and
+/// writes no 16-bit grey at all.
 /// </summary>
-/// <remarks>WIC objects belong to the thread that made them; everything here is made and finished on the caller's.</remarks>
 public static class DeepPng
 {
     private static ReadOnlySpan<byte> Signature => [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A];
@@ -30,20 +31,10 @@ public static class DeepPng
     /// <exception cref="InvalidDataException">It is not a PNG Windows reads.</exception>
     public static (ushort[] Rgba, int Width, int Height) Read(byte[] png)
     {
-        using var stream = new MemoryStream(png, writable: false);
-        BitmapFrame frame;
-        try
-        {
-            frame = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.OnLoad).Frames[0];
-        }
-        catch (Exception ex) when (ex is NotSupportedException or FileFormatException or IOException or ArgumentException)
-        {
-            throw new InvalidDataException($"A layer's pixels are not a picture: {ex.Message}");
-        }
-        int width = frame.PixelWidth, height = frame.PixelHeight;
-        var rgba = new ushort[width * height * 4];
-        new FormatConvertedBitmap(frame, PixelFormats.Rgba64, null, 0).CopyPixels(rgba, width * 8, 0);
-        return (rgba, width, height);
+        var frame = WindowsPictures.DeepFrame(png) ?? throw new InvalidDataException("A layer's pixels are not a picture.");
+        var rgba = new ushort[frame.Width * frame.Height * 4];
+        Buffer.BlockCopy(frame.Pixels, 0, rgba, 0, frame.Pixels.Length);
+        return (rgba, frame.Width, frame.Height);
     }
 
     /// <summary>
@@ -52,22 +43,10 @@ public static class DeepPng
     /// </summary>
     public static byte[] Write(ReadOnlySpan<ushort> rgba, int width, int height, bool grey)
     {
-        BitmapSource source;
-        if (grey && Opaque(rgba))
-        {
-            var greys = new ushort[width * height];
-            for (int i = 0; i < greys.Length; i++) greys[i] = rgba[i * 4];
-            source = BitmapSource.Create(width, height, 96, 96, PixelFormats.Gray16, null, greys, width * 2);
-        }
-        else
-        {
-            source = BitmapSource.Create(width, height, 96, 96, PixelFormats.Rgba64, null, rgba.ToArray(), width * 8);
-        }
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(source));
-        using var stream = new MemoryStream();
-        encoder.Save(stream);
-        return stream.ToArray();
+        if (!grey || !Opaque(rgba)) return PngEncoder.EncodeRgba16(rgba, width, height);
+        var greys = new ushort[width * height];
+        for (int i = 0; i < greys.Length; i++) greys[i] = rgba[i * 4];
+        return PngEncoder.EncodeGrey16(greys, width, height);
     }
 
     private static bool Opaque(ReadOnlySpan<ushort> rgba)

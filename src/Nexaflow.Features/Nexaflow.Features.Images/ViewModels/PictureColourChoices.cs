@@ -14,6 +14,9 @@ public sealed record ColourModelChoice(ColourModel Model, string Label)
     ];
 
     public static ColourModelChoice Of(ColourModel model) => All.First(c => c.Model == model);
+
+    /// <summary>The label: what a list shows for the choice, and what assistive technology reads out for it — not the record's own dump.</summary>
+    public override string ToString() => Label;
 }
 
 /// <summary>A depth offered for a layered picture's channels, with its name.</summary>
@@ -28,4 +31,7 @@ public sealed record ChannelDepthChoice(ChannelDepth Depth, string Label)
     ];
 
     public static ChannelDepthChoice Of(ChannelDepth depth) => All.First(c => c.Depth == depth);
+
+    /// <summary>The label: what a list shows for the choice, and what assistive technology reads out for it — not the record's own dump.</summary>
+    public override string ToString() => Label;
 }
