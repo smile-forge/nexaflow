@@ -1,0 +1,371 @@
+<!--
+    The hex editor page: a toolbar — the edit mode, Go To, undo and redo, the Save split, the encoding and the decoded pane's toggle —
+    over the address and hex columns and the decoded pane beside them, a splitter between, one scroll bar for both; and a status bar
+    under them saying the size, where the cursor is or what is selected, the zoom, the encoding in use and the mode. A right-click on
+    the bytes offers to copy them. Every colour is a theme token, reached dynamically, so a theme change repaints the page.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Hex.ViewModels"
+             xmlns:ctl="using:Nexaflow.Features.Hex.Controls"
+             xmlns:controls="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Hex.Views.HexView"
+             x:DataType="vm:HexViewModel"
+             AutomationProperties.AutomationId="HexView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Resources>
+        <FontFamily x:Key="HexMono">Cascadia Mono, Consolas, Courier New</FontFamily>
+
+        <!-- An edit mode: one of three, so a radio button — pressing the one that is on leaves it on — dressed as the toolbar's toggles. -->
+        <ControlTheme x:Key="HexModeButton" TargetType="RadioButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="Margin" Value="2,0"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontFamily" Value="{StaticResource HexMono}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Name="PART_ContentPresenter"
+                                      Background="{TemplateBinding Background}"
+                                      BorderBrush="{TemplateBinding BorderBrush}"
+                                      BorderThickness="{TemplateBinding BorderThickness}"
+                                      CornerRadius="{TemplateBinding CornerRadius}"
+                                      Padding="{TemplateBinding Padding}"
+                                      Foreground="{TemplateBinding Foreground}"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      VerticalContentAlignment="Center"/>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+            <Style Selector="^:checked /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+            </Style>
+        </ControlTheme>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <!-- The toolbar's look: flat buttons and toggles framed in the border colour, the surface colour under the pointer, the accent
+             while a toggle is on; a thin rule between groups; the box and the drop-down in the page's tokens. -->
+        <Style Selector="Button.tool, ToggleButton.tool">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="Margin" Value="2,0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+            </Style>
+            <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+                <Setter Property="Opacity" Value="0.35"/>
+            </Style>
+        </Style>
+        <Style Selector="ToggleButton.tool:checked /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.tool:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+        </Style>
+        <!-- The Save split: the two halves meet, so the drop half has no gap or inner rounding of its own. -->
+        <Style Selector="Button.tool.split-main">
+            <Setter Property="Margin" Value="2,0,0,0"/>
+            <Setter Property="CornerRadius" Value="4,0,0,4"/>
+        </Style>
+        <Style Selector="Button.tool.split-drop">
+            <Setter Property="Margin" Value="0,0,2,0"/>
+            <Setter Property="Padding" Value="5,4"/>
+            <Setter Property="BorderThickness" Value="0,1,1,1"/>
+            <Setter Property="CornerRadius" Value="0,4,4,0"/>
+        </Style>
+        <!-- An arrow drawn as a glyph in the text's colour: the symbol face, since the emoji face would paint it as a coloured tile. -->
+        <Style Selector="Button.symbol">
+            <Setter Property="FontFamily" Value="Segoe UI Symbol"/>
+        </Style>
+        <Style Selector="Border.rule">
+            <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="Width" Value="1"/>
+            <Setter Property="Margin" Value="6,10"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+        </Style>
+        <Style Selector="TextBlock.label">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,0,4,0"/>
+        </Style>
+        <Style Selector="TextBox.tool, ComboBox.tool">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="MinHeight" Value="24"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBox.tool">
+            <Setter Property="Padding" Value="5,3"/>
+            <Setter Property="FontFamily" Value="{StaticResource HexMono}"/>
+        </Style>
+        <Style Selector="ComboBox.tool">
+            <Setter Property="Padding" Value="8,2"/>
+        </Style>
+        <!-- The status bar's words: small; the values in the mono face. -->
+        <Style Selector="Border.status TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="Border.status TextBlock.muted">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="Border.status TextBlock.value">
+            <Setter Property="FontFamily" Value="{StaticResource HexMono}"/>
+        </Style>
+        <Style Selector="Border.status TextBlock.mode">
+            <Setter Property="FontFamily" Value="{StaticResource HexMono}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style Selector="Border.status TextBlock.mode.idle">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <!-- Both panes draw in the theme's tokens. -->
+        <Style Selector="ctl|HexRenderPanel, ctl|EvalRenderPanel">
+            <Setter Property="Background" Value="{DynamicResource BgBrush}"/>
+            <Setter Property="TextBrush" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="MutedBrush" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="AccentBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="EditedBrush" Value="{DynamicResource WarningBrush}"/>
+            <Setter Property="RuleBrush" Value="{DynamicResource BorderBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Ctrl+Z" Command="{Binding UndoCommand}"/>
+        <KeyBinding Gesture="Ctrl+Y" Command="{Binding RedoCommand}"/>
+        <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}"/>
+        <KeyBinding Gesture="Ctrl+D0" Command="{Binding Zoom.ResetZoomCommand}"/>
+        <KeyBinding Gesture="Ctrl+NumPad0" Command="{Binding Zoom.ResetZoomCommand}"/>
+        <KeyBinding Gesture="Ctrl+OemPlus" Command="{Binding Zoom.ZoomInCommand}"/>
+        <KeyBinding Gesture="Ctrl+Add" Command="{Binding Zoom.ZoomInCommand}"/>
+        <KeyBinding Gesture="Ctrl+OemMinus" Command="{Binding Zoom.ZoomOutCommand}"/>
+        <KeyBinding Gesture="Ctrl+Subtract" Command="{Binding Zoom.ZoomOutCommand}"/>
+    </UserControl.KeyBindings>
+
+    <Grid RowDefinitions="42,*,28">
+
+        <!-- ═══ Toolbar ═══ -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="*,Auto" Margin="10,0">
+
+                <!-- Left: mode, Go To, undo and redo, Save -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <RadioButton Theme="{StaticResource HexModeButton}" GroupName="HexMode"
+                                 AutomationProperties.AutomationId="Hex_ModeReadOnly"
+                                 IsChecked="{Binding IsReadOnly, Mode=OneWay}"
+                                 Command="{Binding SetModeReadOnlyCommand}"
+                                 ToolTip.Tip="{loc:Str Hex.Toolbar.ReadOnlyTip}"
+                                 Content="{loc:Str Hex.Toolbar.ReadOnly}"/>
+                    <RadioButton Theme="{StaticResource HexModeButton}" GroupName="HexMode"
+                                 AutomationProperties.AutomationId="Hex_EditMode"
+                                 IsChecked="{Binding IsInsert, Mode=OneWay}"
+                                 Command="{Binding SetModeInsertCommand}"
+                                 ToolTip.Tip="{loc:Str Hex.Toolbar.InsertTip}"
+                                 Content="{loc:Str Hex.Toolbar.Insert}"/>
+                    <RadioButton Theme="{StaticResource HexModeButton}" GroupName="HexMode"
+                                 AutomationProperties.AutomationId="Hex_ModeOverwrite"
+                                 IsChecked="{Binding IsOverwrite, Mode=OneWay}"
+                                 Command="{Binding SetModeOverwriteCommand}"
+                                 ToolTip.Tip="{loc:Str Hex.Toolbar.OverwriteTip}"
+                                 Content="{loc:Str Hex.Toolbar.Overwrite}"/>
+
+                    <Border Classes="rule"/>
+
+                    <TextBlock Classes="label" Text="{loc:Str Hex.Toolbar.GoTo}"/>
+                    <TextBox x:Name="GotoBox" Classes="tool" Width="110"
+                             AutomationProperties.AutomationId="Hex_Goto"
+                             Text="{Binding GotoText}"
+                             ToolTip.Tip="{loc:Str Hex.Toolbar.GoToTip}">
+                        <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding GotoOffsetCommand}"/>
+                        </TextBox.KeyBindings>
+                    </TextBox>
+                    <Button Classes="tool"
+                            AutomationProperties.AutomationId="Hex_GotoGo"
+                            Command="{Binding GotoOffsetCommand}"
+                            ToolTip.Tip="{loc:Str Hex.Toolbar.JumpTip}"
+                            FontSize="12" Content="↵"/>
+
+                    <Border Classes="rule"/>
+
+                    <Button Classes="tool symbol"
+                            AutomationProperties.AutomationId="Hex_Undo"
+                            Command="{Binding UndoCommand}"
+                            ToolTip.Tip="{loc:Str Hex.Toolbar.UndoTip}"
+                            FontSize="13" Content="↩"/>
+                    <Button Classes="tool symbol"
+                            AutomationProperties.AutomationId="Hex_Redo"
+                            Command="{Binding RedoCommand}"
+                            ToolTip.Tip="{loc:Str Hex.Toolbar.RedoTip}"
+                            FontSize="13" Content="↪"/>
+
+                    <Border Classes="rule"/>
+
+                    <!-- Save, and beside it the menu that also offers Save As -->
+                    <Button Classes="tool split-main"
+                            AutomationProperties.AutomationId="Hex_Save"
+                            Command="{Binding SaveCommand}"
+                            ToolTip.Tip="{loc:Str Hex.Toolbar.SaveTip}">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <TextBlock Text="💾" FontSize="11"/>
+                            <TextBlock Text="{loc:Str Hex.Toolbar.Save}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="tool split-drop"
+                            AutomationProperties.AutomationId="Hex_SaveOptions"
+                            IsEnabled="{Binding IsModified}"
+                            ToolTip.Tip="{loc:Str Hex.Toolbar.SaveOptionsTip}"
+                            FontSize="9" Content="▾">
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                <MenuItem AutomationProperties.AutomationId="Hex_SaveMenuSave"
+                                          Header="{loc:Str Hex.Toolbar.Save}"
+                                          InputGesture="Ctrl+S"
+                                          Command="{Binding SaveCommand}"/>
+                                <MenuItem AutomationProperties.AutomationId="Hex_SaveMenuSaveAs"
+                                          Header="{loc:Str Hex.Toolbar.SaveAs}"
+                                          Command="{Binding SaveAsCommand}"/>
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
+
+                <!-- Right: the encoding, and the decoded pane's toggle -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Classes="label" Text="{loc:Str Hex.Toolbar.Encoding}"/>
+                    <ComboBox Classes="tool" Width="104"
+                              AutomationProperties.AutomationId="Hex_Encoding"
+                              ToolTip.Tip="{loc:Str Hex.Toolbar.EncodingTip}"
+                              ItemsSource="{Binding EncodingOptions}"
+                              SelectedItem="{Binding SelectedEncodingOption}"/>
+
+                    <Border Classes="rule"/>
+
+                    <ToggleButton Classes="tool"
+                                  AutomationProperties.AutomationId="Hex_EvalPane"
+                                  IsChecked="{Binding ShowEvaluatePane, Mode=OneWay}"
+                                  Command="{Binding ToggleEvaluatePaneCommand}"
+                                  ToolTip.Tip="{loc:Str Hex.Toolbar.EvalPaneTip}"
+                                  FontSize="13" Content="¶"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ═══ The bytes ═══ -->
+        <Grid x:Name="ContentGrid" Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="300"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="200" MinWidth="80"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Grid.ContextMenu>
+                <ContextMenu>
+                    <MenuItem AutomationProperties.AutomationId="Hex_CopyHex"
+                              Header="{loc:Str Hex.Menu.CopyHex}" InputGesture="Ctrl+C"
+                              Command="{Binding CopyHexCommand}"/>
+                    <MenuItem AutomationProperties.AutomationId="Hex_CopyText"
+                              Header="{loc:Str Hex.Menu.CopyText}"
+                              Command="{Binding CopyTextCommand}"/>
+                    <MenuItem AutomationProperties.AutomationId="Hex_CopyOffset"
+                              Header="{loc:Str Hex.Menu.CopyOffset}"
+                              Command="{Binding CopyOffsetCommand}"/>
+                    <Separator/>
+                    <MenuItem AutomationProperties.AutomationId="Hex_SelectAll"
+                              Header="{loc:Str Hex.Menu.SelectAll}" InputGesture="Ctrl+A"
+                              Command="{Binding SelectAllCommand}"/>
+                </ContextMenu>
+            </Grid.ContextMenu>
+
+            <ctl:HexRenderPanel x:Name="HexPanel" Grid.Column="0"
+                                AutomationProperties.AutomationId="Hex_Bytes"
+                                TextSize="{Binding Zoom.FontSize}"/>
+
+            <GridSplitter Grid.Column="1" Width="4" ResizeDirection="Columns"
+                          Background="{DynamicResource BorderBrush}"
+                          IsVisible="{Binding ShowEvaluatePane}"/>
+
+            <ctl:EvalRenderPanel x:Name="EvalPanel" Grid.Column="2"
+                                 AutomationProperties.AutomationId="Hex_Text"
+                                 TextSize="{Binding Zoom.FontSize}"
+                                 IsVisible="{Binding ShowEvaluatePane}"/>
+
+            <ScrollBar Grid.Column="3" Orientation="Vertical"
+                       AutomationProperties.AutomationId="Hex_Scroll"
+                       AllowAutoHide="False"
+                       Minimum="0" SmallChange="1"
+                       Maximum="{Binding ScrollMaximum}"
+                       ViewportSize="{Binding ScrollViewport}"
+                       LargeChange="{Binding ScrollViewport}"
+                       Value="{Binding ScrollPosition, Mode=TwoWay}"/>
+        </Grid>
+
+        <!-- ═══ Status bar ═══ -->
+        <Border Grid.Row="2" Classes="status"
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,1,0,0">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="12,0">
+                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                    <TextBlock Classes="muted" Text="{loc:Str Hex.Status.Size}"/>
+                    <TextBlock Classes="value" Text="{Binding FileSizeText}"/>
+                    <TextBlock Classes="muted" Text="  |  "
+                               IsVisible="{Binding SelectionText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <TextBlock Classes="value" Text="{Binding SelectionText}"/>
+                </StackPanel>
+
+                <!-- Zoom: a preset from the chip, or Ctrl+wheel / Ctrl+± over the bytes -->
+                <controls:ZoomChip Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0"
+                                   PagePrefix="Hex" Zoom="{Binding Zoom}"/>
+
+                <TextBlock Grid.Column="2" Classes="value" Margin="0,0,16,0"
+                           AutomationProperties.AutomationId="Hex_EncodingStatus"
+                           ToolTip.Tip="{loc:Str Hex.Status.EncodingTip}"
+                           Text="{Binding EncodingStatusText}"/>
+
+                <Panel Grid.Column="3">
+                    <TextBlock Classes="mode idle" Text="{loc:Str Hex.Status.ReadOnly}" IsVisible="{Binding IsReadOnly}"/>
+                    <TextBlock Classes="mode" Text="{loc:Str Hex.Status.Insert}" IsVisible="{Binding IsInsert}"/>
+                    <TextBlock Classes="mode" Text="{loc:Str Hex.Status.Overwrite}" IsVisible="{Binding IsOverwrite}"/>
+                </Panel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

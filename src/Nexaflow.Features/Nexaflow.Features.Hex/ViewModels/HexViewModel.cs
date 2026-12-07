@@ -3,21 +3,29 @@ using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Hex.Buffer;
+using Nexaflow.Features.Hex.Models;
+using Nexaflow.Interaction;
+using Nexaflow.IO.Common;
+using Nexaflow.Localization;
 using Nexaflow.Localization.Formatting;
-using System.Globalization;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
 using System.IO;
 using System.Text;
-using Nexaflow.Visuals.Common.Theming;
-using Nexaflow.Localization;
-using Nexaflow.IO.Common;
 
 namespace Nexaflow.Features.Hex.ViewModels;
 
-public enum HexEditMode   { ReadOnly, Insert, Overwrite }
-public enum HexEncoding   { Auto, Ascii, Utf8, Utf16LE, Utf16BE }
-
+/// <summary>
+/// The hex editor page: one file's bytes, held by a <see cref="HexBuffer"/>, and everything its view asks of them — which rows are in
+/// sight and where the scroll bar stands, the cursor and the selection, the edit mode and a byte typed half-way, the encoding the decoded
+/// pane reads with, undo, save and copy, and the assistant's tools over the same state. What bytes and offsets <em>mean</em> — an offset
+/// typed or linked, a search pattern, a dump, a decoding — is the model's (<see cref="Models"/>); how they are drawn is the view's.
+/// </summary>
 public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDisposable
 {
+    /// <summary>The most bytes one copy places on the clipboard — four MiB, twelve as hex text. A selection past it says so rather than
+    /// filling the clipboard with what no program pasted into would want.</summary>
+    internal const int CopyLimit = 4 * 1024 * 1024;
+
     private readonly IShellServices _shell;
 
     // ── Buffer ────────────────────────────────────────────────────────────────
@@ -28,15 +36,24 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
     [ObservableProperty] private string _fileSizeText = string.Empty;
 
     // ── Scroll ────────────────────────────────────────────────────────────────
-    [ObservableProperty] private long _topRow;
-    [ObservableProperty] private long _totalRows;
-    [ObservableProperty] private int  _visibleRowCount = 20;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ScrollPosition))]
+    private long _topRow;
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ScrollMaximum))]
+    private long _totalRows;
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ScrollMaximum), nameof(ScrollViewport))]
+    private int  _visibleRowCount = 20;
 
     // ── Cursor / Selection ────────────────────────────────────────────────────
     [ObservableProperty] private long _cursorOffset   = -1;
     [ObservableProperty] private long _selectionStart = -1;
     [ObservableProperty] private long _selectionLength;
     [ObservableProperty] private string _selectionText = string.Empty;
+
+    /// <summary>The first hex digit of a byte being typed, or -1: the byte is written when its second digit comes, and drawn as
+    /// "digit_" at the cursor until then.</summary>
+    [ObservableProperty] private int _pendingNibble = -1;
 
     // ── Edit mode ─────────────────────────────────────────────────────────────
     [ObservableProperty] private HexEditMode _editMode = HexEditMode.ReadOnly;
@@ -46,10 +63,25 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
     [ObservableProperty] private bool _isModified;
 
     // ── Encoding ──────────────────────────────────────────────────────────────
-    [ObservableProperty] private HexEncoding _encoding = HexEncoding.Auto;
-    [ObservableProperty] private HexEncoding _resolvedEncoding = HexEncoding.Ascii;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(SelectedEncodingOption))]
+    private HexEncoding _encoding = HexEncoding.Auto;
 
-    public string[] EncodingNames { get; } = ["Auto", "ASCII", "UTF-8", "UTF-16"];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(EncodingStatusText))]
+    private HexEncoding _resolvedEncoding = HexEncoding.Ascii;
+
+    /// <summary>What the encoding selector offers.</summary>
+    public IReadOnlyList<HexEncodingOption> EncodingOptions => HexEncodingOption.All;
+
+    /// <summary>The selector's choice — <see cref="Encoding"/> as one of <see cref="EncodingOptions"/>, both ways, so a change the
+    /// assistant makes shows in the selector too.</summary>
+    public HexEncodingOption SelectedEncodingOption
+    {
+        get => HexEncodingOption.For(Encoding);
+        set { if (value is not null) Encoding = value.Encoding; }
+    }
+
+    /// <summary>What the decoded pane is reading with, named — under Auto, what the sniff settled on.</summary>
+    public string EncodingStatusText => HexEncodingOption.NameOf(ResolvedEncoding);
 
     // ── UI toggles ────────────────────────────────────────────────────────────
     [ObservableProperty] private bool _showEvaluatePane = true;
@@ -148,15 +180,21 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
         CheckReadable();
     }
 
+    /// <summary>Fewer rows — an edit took bytes out — may leave the view scrolled past the end; it is brought back to the last row.</summary>
+    partial void OnTotalRowsChanged(long value) => ScrollToRow(TopRow);
+
     partial void OnVisibleRowCountChanged(int value)
     {
         Buffer.EnsureWindow(TopRow, value);
+        ScrollToRow(TopRow);
         InvalidateView?.Invoke();
         CheckReadable();
 
         // A reveal requested before the view had measured itself could not scroll anywhere; now it may.
         RevealPending();
     }
+
+    partial void OnPendingNibbleChanged(int value) => InvalidateView?.Invoke();
 
     /// <summary>Makes a reveal held by <see cref="RevealRange"/> once both the view's size and the file are known.</summary>
     private void RevealPending()
@@ -166,6 +204,21 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
         _pendingRevealOffset = -1;
         RevealRange(offset, length);
     }
+
+    // ── Scroll bar ────────────────────────────────────────────────────────────
+
+    /// <summary>The scroll bar's value: the top row, set through <see cref="ScrollToRow"/> so a drag is clamped the way a scroll is.</summary>
+    public double ScrollPosition
+    {
+        get => TopRow;
+        set => ScrollToRow((long)Math.Round(value));
+    }
+
+    /// <summary>The scroll bar's end: the top row that shows the last row at the bottom.</summary>
+    public double ScrollMaximum => Math.Max(0, TotalRows - VisibleRowCount);
+
+    /// <summary>The scroll bar's page: the rows in sight, which also sizes its thumb.</summary>
+    public double ScrollViewport => VisibleRowCount;
 
     // ── Reveal a range ────────────────────────────────────────────────────────
 
@@ -207,10 +260,10 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
     /// </summary>
     public void Reinitialize(Dictionary<string, string> pageParams)
     {
-        long offset = HexTabRegistration.ParseOffset(pageParams.GetValueOrDefault("offset"));
+        long offset = ByteOffsets.ParseParameter(pageParams.GetValueOrDefault("offset"));
         if (offset < 0) return;
 
-        long length = HexTabRegistration.ParseOffset(pageParams.GetValueOrDefault("length"));
+        long length = ByteOffsets.ParseParameter(pageParams.GetValueOrDefault("length"));
         RevealRange(offset, Math.Max(0, length));
         RangeRevealed?.Invoke();
     }
@@ -283,6 +336,30 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
         UpdateSelectionText();
     }
 
+    /// <summary>Whether <paramref name="offset"/> is one of the selected bytes.</summary>
+    public bool IsSelected(long offset)
+        => SelectionLength > 0 && offset >= SelectionStart && offset < SelectionStart + SelectionLength;
+
+    /// <summary>
+    /// Moves the cursor to <paramref name="offset"/> — a key, a click — or, with <paramref name="extend"/>, stretches the selection to it;
+    /// drops a byte typed half-way, and scrolls the cursor into view.
+    /// </summary>
+    public void MoveCursor(long offset, bool extend)
+    {
+        PendingNibble = -1;
+        offset = Math.Clamp(offset, 0, Math.Max(0, Buffer.VirtualLength - 1));
+        if (extend) ExtendSelection(offset);
+        else        SetCursor(offset);
+        EnsureCursorVisible();
+    }
+
+    [RelayCommand]
+    private void SelectAll()
+    {
+        PendingNibble = -1;
+        if (Buffer.VirtualLength > 0) SetSelection(0, Buffer.VirtualLength);
+    }
+
     // ── Edit mode commands ────────────────────────────────────────────────────
 
     [RelayCommand]
@@ -290,6 +367,7 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
     {
         EditMode   = HexEditMode.ReadOnly;
         IsReadOnly = true; IsInsert = false; IsOverwrite = false;
+        PendingNibble = -1;
     }
 
     [RelayCommand]
@@ -297,6 +375,7 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
     {
         EditMode   = HexEditMode.Insert;
         IsReadOnly = false; IsInsert = true; IsOverwrite = false;
+        PendingNibble = -1;
     }
 
     [RelayCommand]
@@ -304,6 +383,7 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
     {
         EditMode   = HexEditMode.Overwrite;
         IsReadOnly = false; IsInsert = false; IsOverwrite = true;
+        PendingNibble = -1;
     }
 
     // ── Encoding commands ─────────────────────────────────────────────────────
@@ -324,22 +404,13 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
     [RelayCommand]
     private void GotoOffset()
     {
-        string text = GotoText.Trim().TrimStart('0', 'x', 'X');
-        if (!long.TryParse(
-                string.IsNullOrEmpty(text) ? "0" : text,
-                NumberStyles.HexNumber,
-                CultureInfo.InvariantCulture,
-                out long offset))
-        {
-            // Try decimal
-            if (!long.TryParse(GotoText.Trim(), out offset)) return;
-        }
+        if (!ByteOffsets.TryParseTyped(GotoText, out long offset)) return;
 
         offset = Math.Clamp(offset, 0, Math.Max(0, Buffer.VirtualLength - 1));
-        long row = offset / 16;
+        PendingNibble = -1;
         CursorOffset = offset;
         SelectionStart = offset; SelectionLength = 0;
-        ScrollToRow(row);
+        ScrollToRow(offset / 16);
     }
 
     // ── Undo / Redo ───────────────────────────────────────────────────────────
@@ -372,7 +443,7 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
         InvalidateView?.Invoke();
     }
 
-    // ── Write byte (called by panels on key input) ────────────────────────────
+    // ── Typing ────────────────────────────────────────────────────────────────
 
     public void WriteByte(long virtualOffset, byte value)
     {
@@ -393,6 +464,60 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
         SyncBufferState();
     }
 
+    /// <summary>
+    /// A hex digit typed over the bytes. The first of a pair is held (<see cref="PendingNibble"/>); the second writes the byte at the
+    /// cursor — over it or before it, by the mode — and moves on to the next. False when the character is not a hex digit or the page is
+    /// read-only, so the keystroke goes on to whatever else wants it.
+    /// </summary>
+    public bool TypeHexDigit(char typed)
+    {
+        if (EditMode == HexEditMode.ReadOnly) return false;
+        int digit = HexDigitValue(typed);
+        if (digit < 0) return false;
+
+        if (PendingNibble < 0)
+        {
+            PendingNibble = digit;
+            return true;
+        }
+
+        long cursor = Math.Max(0, CursorOffset);
+        byte value  = (byte)((PendingNibble << 4) | digit);
+        PendingNibble = -1;
+        WriteByte(cursor, value);
+        SetCursor(Math.Min(cursor + 1, Buffer.VirtualLength - 1));
+        EnsureCursorVisible();
+        return true;
+    }
+
+    /// <summary>Delete: takes out the byte under the cursor. False on a read-only page.</summary>
+    public bool DeleteAtCursor()
+    {
+        if (EditMode == HexEditMode.ReadOnly) return false;
+        PendingNibble = -1;
+        DeleteByte(Math.Max(0, CursorOffset));
+        return true;
+    }
+
+    /// <summary>Backspace: takes out the byte before the cursor and steps back onto where it was. False on a read-only page or at the start.</summary>
+    public bool DeleteBeforeCursor()
+    {
+        long cursor = Math.Max(0, CursorOffset);
+        if (EditMode == HexEditMode.ReadOnly || cursor == 0) return false;
+        PendingNibble = -1;
+        DeleteByte(cursor - 1);
+        SetCursor(cursor - 1);
+        return true;
+    }
+
+    private static int HexDigitValue(char c) => c switch
+    {
+        >= '0' and <= '9' => c - '0',
+        >= 'a' and <= 'f' => c - 'a' + 10,
+        >= 'A' and <= 'F' => c - 'A' + 10,
+        _                 => -1,
+    };
+
     // ── Save ──────────────────────────────────────────────────────────────────
 
     [RelayCommand(CanExecute = nameof(CanSave))]
@@ -406,6 +531,8 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
             FileSizeText = FormatSize(Buffer.FileLength);
             SaveCommand.NotifyCanExecuteChanged();
             SaveAsCommand.NotifyCanExecuteChanged();
+            UndoCommand.NotifyCanExecuteChanged();
+            RedoCommand.NotifyCanExecuteChanged();
         }
         catch (Exception ex)
         {
@@ -432,6 +559,8 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
             FileSizeText = FormatSize(Buffer.FileLength);
             SaveCommand.NotifyCanExecuteChanged();
             SaveAsCommand.NotifyCanExecuteChanged();
+            UndoCommand.NotifyCanExecuteChanged();
+            RedoCommand.NotifyCanExecuteChanged();
         }
         catch (Exception ex)
         {
@@ -440,6 +569,42 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
     }
 
     private bool CanSave() => IsModified;
+
+    // ── Copy ──────────────────────────────────────────────────────────────────
+
+    /// <summary>Copies the selected bytes — or the byte under the cursor — as hex pairs ("DE AD BE EF").</summary>
+    [RelayCommand]
+    private Task CopyHex() => CopyBytesAsync(bytes => ByteDump.Pairs(bytes));
+
+    /// <summary>Copies the selected bytes — or the byte under the cursor — as the decoded pane reads them.</summary>
+    [RelayCommand]
+    private Task CopyText() => CopyBytesAsync(bytes => ByteDecoding.Text(bytes, ResolvedEncoding));
+
+    /// <summary>Copies the cursor's offset as 0x-prefixed hex, the form the Go To box, a link and the assistant all take back.</summary>
+    [RelayCommand]
+    private Task CopyOffset() => CursorOffset < 0 ? Task.CompletedTask : PlaceAsync($"0x{CursorOffset:X}");
+
+    private Task CopyBytesAsync(Func<byte[], string> write)
+    {
+        var (start, length) = SelectionLength > 0
+            ? (SelectionStart, SelectionLength)
+            : (Math.Max(0, CursorOffset), Buffer.VirtualLength > 0 ? 1L : 0L);
+        if (length <= 0) return Task.CompletedTask;
+
+        if (length > CopyLimit)
+        {
+            _shell.ShowError(Str.Format("Hex.Error.CopyTooLargeFormat", SizeFormatter.FormatBytes(length), SizeFormatter.FormatBytes(CopyLimit)));
+            return Task.CompletedTask;
+        }
+
+        return PlaceAsync(write(Buffer.ReadRange(start, (int)length)));
+    }
+
+    private async Task PlaceAsync(string text)
+    {
+        if (!await _shell.Clipboard.WriteAsync(ComposedPayload.OfText(text)))
+            _shell.ShowError(Str.Get("Hex.Error.CopyFailed"));
+    }
 
     // ── Scroll helpers ────────────────────────────────────────────────────────
 
@@ -461,18 +626,7 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
     // ── Encoding detection ────────────────────────────────────────────────────
 
     private void DetectEncoding()
-    {
-        if (Buffer.VirtualLength < 2) { ResolvedEncoding = HexEncoding.Ascii; return; }
-        var bom = Buffer.ReadRange(0, 4);
-        if (bom[0] == 0xEF && bom[1] == 0xBB && bom[2] == 0xBF)
-            ResolvedEncoding = HexEncoding.Utf8;
-        else if (bom[0] == 0xFF && bom[1] == 0xFE)
-            ResolvedEncoding = HexEncoding.Utf16LE;
-        else if (bom[0] == 0xFE && bom[1] == 0xFF)
-            ResolvedEncoding = HexEncoding.Utf16BE;
-        else
-            ResolvedEncoding = HexEncoding.Ascii;
-    }
+        => ResolvedEncoding = ByteDecoding.Sniff(Buffer.ReadRange(0, (int)Math.Min(4, Buffer.VirtualLength)), Buffer.VirtualLength);
 
     // ── IPageViewModel ────────────────────────────────────────────────────────
 
@@ -523,7 +677,7 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
             {
                 long vlen = Buffer.VirtualLength;
                 if (vlen == 0) return Task.FromResult(ToolResult.Error("The file is empty."));
-                if (!TryParseOffset(ToolArgs.Str(args, "offset", "at", "position"), out long offset))
+                if (!ByteOffsets.TryParseArgument(ToolArgs.Str(args, "offset", "at", "position"), out long offset))
                     return Task.FromResult(ToolResult.Error("Missing or invalid 'offset'."));
                 if (offset < 0 || offset >= vlen)
                     return Task.FromResult(ToolResult.Error($"Offset 0x{offset:X} is outside the file (0..0x{vlen - 1:X})."));
@@ -531,7 +685,7 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
                 length = (int)Math.Min(length, vlen - offset);
                 var bytes = Buffer.ReadRange(offset, length);
                 return Task.FromResult(ToolResult.Ok(
-                    $"read {length} byte(s) at 0x{offset:X}", HexDump(offset, bytes, length)));
+                    $"read {length} byte(s) at 0x{offset:X}", ByteDump.Format(offset, bytes)));
             }),
 
         new DelegateClientTool(
@@ -551,12 +705,12 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
                 if (vlen == 0) return Task.FromResult(ToolResult.Error("The file is empty."));
                 var pattern = ToolArgs.Str(args, "pattern", "needle", "query");
                 if (string.IsNullOrEmpty(pattern)) return Task.FromResult(ToolResult.Error("No 'pattern' provided."));
-                var needle = PatternToBytes(pattern, ToolArgs.Str(args, "type", "mode"));
+                var needle = BytePattern.Parse(pattern, ToolArgs.Str(args, "type", "mode"));
                 if (needle is null || needle.Length == 0)
                     return Task.FromResult(ToolResult.Error("Invalid pattern (a hex pattern needs an even number of hex digits)."));
-                TryParseOffset(ToolArgs.Str(args, "start", "from", "offset"), out long start);
+                ByteOffsets.TryParseArgument(ToolArgs.Str(args, "start", "from", "offset"), out long start);
                 int max = Math.Clamp(ToolArgs.Int(args, "max", 20), 1, 200);
-                var (hits, scannedToEnd) = FindPattern(needle, Math.Max(0, start), max);
+                var (hits, scannedToEnd) = BytePattern.FindIn(Buffer, needle, Math.Max(0, start), max);
                 if (hits.Count == 0)
                     return Task.FromResult(ToolResult.Ok("no match", scannedToEnd
                         ? "No occurrences found." : "No occurrences found in the scanned region."));
@@ -579,7 +733,7 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
                 {
                     sb.Append($" Selection: 0x{SelectionStart:X}-0x{SelectionStart + SelectionLength - 1:X} ({SelectionLength:N0} bytes).\n");
                     int take = (int)Math.Min(SelectionLength, 256);
-                    sb.Append(HexDump(SelectionStart, Buffer.ReadRange(SelectionStart, take), take));
+                    sb.Append(ByteDump.Format(SelectionStart, Buffer.ReadRange(SelectionStart, take)));
                     if (SelectionLength > take) sb.Append($"(showing the first {take} of {SelectionLength:N0} selected bytes.)");
                 }
                 else sb.Append(" No selection.");
@@ -596,7 +750,7 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
             {
                 long vlen = Buffer.VirtualLength;
                 if (vlen == 0) return ToolResult.Error("The file is empty.");
-                if (!TryParseOffset(ToolArgs.Str(args, "offset", "at", "position"), out long offset))
+                if (!ByteOffsets.TryParseArgument(ToolArgs.Str(args, "offset", "at", "position"), out long offset))
                     return ToolResult.Error("Missing or invalid 'offset'.");
                 offset = Math.Clamp(offset, 0, vlen - 1);
                 await _shell.RunOnUiAsync(() => { SetCursor(offset); ScrollToRow(offset / 16); });
@@ -615,7 +769,7 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
             {
                 long vlen = Buffer.VirtualLength;
                 if (vlen == 0) return ToolResult.Error("The file is empty.");
-                if (!TryParseOffset(ToolArgs.Str(args, "offset", "at", "start"), out long offset))
+                if (!ByteOffsets.TryParseArgument(ToolArgs.Str(args, "offset", "at", "start"), out long offset))
                     return ToolResult.Error("Missing or invalid 'offset'.");
                 int length = ToolArgs.Int(args, "length", 0);
                 if (length <= 0) return ToolResult.Error("'length' must be a positive number of bytes.");
@@ -664,9 +818,9 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
             {
                 long vlen = Buffer.VirtualLength;
                 if (vlen == 0) return ToolResult.Error("The file is empty.");
-                if (!TryParseOffset(ToolArgs.Str(args, "offset", "at", "position"), out long offset))
+                if (!ByteOffsets.TryParseArgument(ToolArgs.Str(args, "offset", "at", "position"), out long offset))
                     return ToolResult.Error("Missing or invalid 'offset'.");
-                var data = PatternToBytes(ToolArgs.Str(args, "bytes", "hex", "value") ?? string.Empty, "hex");
+                var data = BytePattern.Parse(ToolArgs.Str(args, "bytes", "hex", "value") ?? string.Empty, "hex");
                 if (data is null || data.Length == 0)
                     return ToolResult.Error("'bytes' must be a non-empty hex string with an even number of digits.");
                 if (offset < 0 || offset + data.Length > vlen)
@@ -700,91 +854,6 @@ public sealed partial class HexViewModel : ObservableObject, IPageViewModel, IDi
     ];
 
     // ── Helpers ───────────────────────────────────────────────────────────────
-
-    /// <summary>Parses a byte offset: "0x"-prefixed hex, otherwise decimal, otherwise bare hex.</summary>
-    private static bool TryParseOffset(string? text, out long offset)
-    {
-        offset = 0;
-        if (string.IsNullOrWhiteSpace(text)) return false;
-        text = text.Trim();
-        if (text.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
-            return long.TryParse(text.AsSpan(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out offset);
-        if (long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out offset)) return true;
-        return long.TryParse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out offset);
-    }
-
-    /// <summary>Turns a search pattern into bytes: a hex byte string, or literal text (UTF-8).</summary>
-    private static byte[]? PatternToBytes(string pattern, string? type)
-    {
-        bool hex = type is not null
-            ? type.StartsWith("hex", StringComparison.OrdinalIgnoreCase)
-            : LooksLikeHex(pattern);
-        if (!hex) return System.Text.Encoding.UTF8.GetBytes(pattern);
-
-        var cleaned = new string(pattern.Where(c => !char.IsWhiteSpace(c)).ToArray());
-        if (cleaned.Length == 0 || cleaned.Length % 2 != 0) return null;
-        var bytes = new byte[cleaned.Length / 2];
-        for (int i = 0; i < bytes.Length; i++)
-            if (!byte.TryParse(cleaned.AsSpan(i * 2, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out bytes[i]))
-                return null;
-        return bytes;
-    }
-
-    private static bool LooksLikeHex(string s)
-    {
-        var stripped = s.Where(c => !char.IsWhiteSpace(c)).ToArray();
-        return stripped.Length > 0 && stripped.Length % 2 == 0 && stripped.All(Uri.IsHexDigit);
-    }
-
-    // Linear scan for a byte pattern. Bounded by MaxScanBytes so a huge file can't hang the tool;
-    // returns whether the scan reached the end of the file.
-    private (List<long> hits, bool scannedToEnd) FindPattern(byte[] needle, long start, int max)
-    {
-        const long MaxScanBytes = 64L * 1024 * 1024;
-        var hits = new List<long>();
-        long vlen = Buffer.VirtualLength;
-        if (needle.Length == 0 || needle.Length > vlen || start >= vlen) return (hits, true);
-
-        long scanEnd    = Math.Min(vlen, start + MaxScanBytes);
-        long lastStart  = scanEnd - needle.Length;
-        for (long i = start; i <= lastStart; i++)
-        {
-            bool match = true;
-            for (int j = 0; j < needle.Length; j++)
-                if (Buffer.ReadByte(i + j) != needle[j]) { match = false; break; }
-            if (match)
-            {
-                hits.Add(i);
-                if (hits.Count >= max) return (hits, false);
-                i += needle.Length - 1;   // non-overlapping
-            }
-        }
-        return (hits, scanEnd >= vlen);
-    }
-
-    /// <summary>Classic offset / hex / ASCII dump of <paramref name="count"/> bytes from <paramref name="baseOffset"/>.</summary>
-    private static string HexDump(long baseOffset, byte[] bytes, int count)
-    {
-        var sb = new StringBuilder();
-        for (int i = 0; i < count; i += 16)
-        {
-            sb.Append($"{baseOffset + i:X8}  ");
-            int rowLen = Math.Min(16, count - i);
-            for (int j = 0; j < 16; j++)
-            {
-                sb.Append(j < rowLen ? $"{bytes[i + j]:X2} " : "   ");
-                if (j == 7) sb.Append(' ');
-            }
-            sb.Append(' ');
-            for (int j = 0; j < rowLen; j++)
-            {
-                byte b = bytes[i + j];
-                sb.Append(b >= 0x20 && b < 0x7F ? (char)b : '.');
-            }
-            sb.Append('\n');
-        }
-        return sb.ToString();
-    }
 
     private static string FormatSize(long bytes) => SizeFormatter.FormatBytes(bytes);
 

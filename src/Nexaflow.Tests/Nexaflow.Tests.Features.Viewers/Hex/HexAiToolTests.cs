@@ -10,6 +10,7 @@ using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Hex.ViewModels;
 using Nexaflow.Tests.Fixtures;
 using NSubstitute;
+using Nexaflow.Features.Hex.Models;
 
 namespace Nexaflow.Tests.Features.Hex;
 

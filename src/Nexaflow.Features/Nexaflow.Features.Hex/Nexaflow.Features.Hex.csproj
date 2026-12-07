@@ -1,22 +1,35 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    The hex editor: any file as bytes, in a piece table over a sliding read window (Buffer/), so memory stays bounded whatever the file's
+    size; what bytes and offsets mean — an offset typed or linked, a search pattern, a dump, a decoding — is its model (Models/); the page's
+    view-model stands over both, drawn by an Avalonia view (Views/, [ViewFor]) with the two custom-drawn panes (Controls/), so the feature
+    ships with the Avalonia shell, which finds it in its catalog. The As Hex file action (FileActions/) and the byte-range handler open it.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
+    <!-- The VFS: a path may be a mount, a location or an archive entry, read and written through it. -->
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- [ViewFor], {loc:Str}, the zoom chip and the zoom it drives. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
 
 </Project>
