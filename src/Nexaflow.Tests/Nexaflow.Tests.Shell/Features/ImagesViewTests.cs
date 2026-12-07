@@ -242,4 +242,29 @@ public class ImagesViewTests
 
         view.Dispose();
     });
+
+    [TestMethod]
+    [CoversNode("images-start")]
+    public void AChoiceAListShowsByItsLabel_IsNamedByIt() => HeadlessShell.Run(() =>
+    {
+        var setup = new CanvasSetup();
+        var view = new CanvasSetupView { DataContext = setup };
+        var holder = new ContentControl { Content = view };
+        holder.Styles.Add(new Avalonia.Markup.Xaml.Styling.StyleInclude(new Uri("avares://Nexaflow.Features.Images/Views/"))
+        {
+            Source = new Uri("ImagesStyles.axaml", UriKind.Relative),
+        });
+        var window = Show(holder);
+        var units = Named<ComboBox>(view, "Images_CanvasUnit");
+
+        units.IsDropDownOpen = true;
+        Settle(window);
+        var names = Enumerable.Range(0, setup.Units.Count)
+                              .Select(i => ControlAutomationPeer.CreatePeerForElement((Control)units.ContainerFromIndex(i)!).GetName())
+                              .ToArray();
+
+        CollectionAssert.AreEqual(setup.Units.Select(u => u.Label).ToArray(), names,
+            "a screen reader reads each unit, and a journey finds it, by what the list shows");
+        units.IsDropDownOpen = false;
+    });
 }

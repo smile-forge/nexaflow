@@ -554,6 +554,11 @@
             </ControlTemplate>
         </Setter>
     </Style>
+    <!-- A choice a list shows by its label is named by it too, so a screen reader reads the choice and a journey can find it:
+         Avalonia names a list's item by its content only when that is text. -->
+    <Style Selector="ComboBox.labelled ComboBoxItem">
+        <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Label}"/>
+    </Style>
     <!-- A plain slider in the Images views: the adjustment slider's rail and knob. -->
     <Style Selector="Slider.plain">
         <Setter Property="Height" Value="22"/>

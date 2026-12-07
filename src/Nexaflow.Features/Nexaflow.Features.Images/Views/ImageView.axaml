@@ -173,7 +173,7 @@
                                     <Grid Margin="0,10,0,0" ColumnDefinitions="Auto,*">
                                         <StackPanel>
                                             <TextBlock Text="{loc:Str Images.MakeVideo.Length}" FontSize="11" Margin="0,0,0,4" Classes="muted"/>
-                                            <ComboBox ItemsSource="{Binding MakeVideo.Lengths}" SelectedItem="{Binding MakeVideo.Length, Mode=TwoWay}"
+                                            <ComboBox Classes="labelled" ItemsSource="{Binding MakeVideo.Lengths}" SelectedItem="{Binding MakeVideo.Length, Mode=TwoWay}"
                                                       DisplayMemberBinding="{Binding Label, x:DataType=vm:ClipLength}" MinWidth="110"
                                                       AutomationProperties.AutomationId="Image_MakeVideoLength"
                                                       AutomationProperties.Name="{loc:Str Images.MakeVideo.Length}"/>
@@ -265,7 +265,7 @@
                         <TextBlock Text="✕" FontSize="11"/>
                     </Button>
                     <Button DockPanel.Dock="Right" Classes="tool" Command="{Binding ReadPage.DownloadForConversionCommand}" Margin="12,0,0,0"
-                            IsVisible="{Binding ReadPage.ConversionOffer.CanDownload, FallbackValue=False}"
+                            IsVisible="{Binding ReadPage.OffersConversionDownload}"
                             AutomationProperties.AutomationId="Image_ConversionDownload">
                         <TextBlock Text="{loc:Str Images.Convert.Download}"/>
                     </Button>

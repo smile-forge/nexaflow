@@ -824,6 +824,48 @@
                             </views:FoldingGroup>
                         </StackPanel>
 
+                        <!-- ── Retouch: what fills where the marks and the selection were, and erasing them ── -->
+                        <StackPanel IsVisible="{Binding Editor.IsRetouchTool}">
+                            <views:FoldingGroup Icon="fluent:paint_brush_sparkle" Title="{loc:Str Images.Erase.Fill}" IsExpanded="{Binding Folds[RetouchFill], Mode=TwoWay}"
+                                                AutomationProperties.AutomationId="Image_GroupRetouchFill">
+                                <StackPanel>
+                                    <Border Classes="segGroup">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton GroupName="EraseFill" Classes="seg" AutomationProperties.AutomationId="Image_EraseFillAi"
+                                                         ToolTip.Tip="{Binding Editor.ErasingModels.DisabledReason, TargetNullValue={loc:Str Images.Erase.AiTip}}"
+                                                         IsEnabled="{Binding Editor.ErasingModels.IsReady}" ToolTip.ShowOnDisabled="True"
+                                                         IsChecked="{Binding Editor.EraseMarks.Fill, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Ai}">
+                                                <TextBlock Text="{loc:Str Images.Erase.Ai}" FontSize="11"/>
+                                            </RadioButton>
+                                            <RadioButton GroupName="EraseFill" Classes="seg" AutomationProperties.AutomationId="Image_EraseFillContentAware"
+                                                         ToolTip.Tip="{loc:Str Images.Erase.ContentAwareTip}"
+                                                         IsChecked="{Binding Editor.EraseMarks.Fill, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=ContentAware}">
+                                                <TextBlock Text="{loc:Str Images.Erase.ContentAware}" FontSize="11"/>
+                                            </RadioButton>
+                                            <RadioButton GroupName="EraseFill" Classes="seg" AutomationProperties.AutomationId="Image_EraseFillHeal"
+                                                         ToolTip.Tip="{loc:Str Images.Erase.HealTip}"
+                                                         IsChecked="{Binding Editor.EraseMarks.Fill, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Heal}">
+                                                <TextBlock Text="{loc:Str Images.Erase.Heal}" FontSize="11"/>
+                                            </RadioButton>
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBlock Classes="caption" Margin="0,6,0,0" Text="{loc:Str Images.Erase.HealHint}"
+                                               IsVisible="{Binding Editor.EraseMarks.NeedsHealSource}"/>
+                                </StackPanel>
+                            </views:FoldingGroup>
+
+                            <WrapPanel Margin="0,12,0,0">
+                                <Button Classes="tool" Margin="0,0,6,6" Command="{Binding Editor.EraseCommand}"
+                                        ToolTip.Tip="{loc:Str Images.Erase.ApplyTip}" AutomationProperties.AutomationId="Image_EraseApply">
+                                    <TextBlock Text="{loc:Str Images.Erase.Apply}" FontSize="11"/>
+                                </Button>
+                                <Button Classes="tool" Margin="0,0,6,6" Command="{Binding Editor.ClearMarksCommand}"
+                                        ToolTip.Tip="{loc:Str Images.Erase.ClearTip}" AutomationProperties.AutomationId="Image_EraseClear">
+                                    <TextBlock Text="{loc:Str Images.Erase.Clear}" FontSize="11"/>
+                                </Button>
+                            </WrapPanel>
+                        </StackPanel>
+
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>

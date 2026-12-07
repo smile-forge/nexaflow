@@ -20,7 +20,7 @@
 
     <StackPanel Margin="0,4,0,0">
         <TextBlock Text="{loc:Str Images.Canvas.Size}" Classes="optionLabel" Margin="0,0,0,4"/>
-        <ComboBox ItemsSource="{Binding Presets}" SelectedItem="{Binding Preset, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=vm:CanvasPreset}"
+        <ComboBox Classes="labelled" ItemsSource="{Binding Presets}" SelectedItem="{Binding Preset, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=vm:CanvasPreset}"
                   HorizontalAlignment="Left" MinWidth="200" Height="28"
                   AutomationProperties.AutomationId="Images_CanvasPreset"
                   AutomationProperties.Name="{loc:Str Images.Canvas.Size}"/>
@@ -41,7 +41,7 @@
             <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding HeightText}" Classes="field"
                      AutomationProperties.AutomationId="Images_CanvasHeight"
                      AutomationProperties.Name="{loc:Str Images.Canvas.Height}"/>
-            <ComboBox Grid.Row="1" Grid.Column="3" ItemsSource="{Binding Units}" SelectedItem="{Binding Unit, Mode=TwoWay}"
+            <ComboBox Classes="labelled" Grid.Row="1" Grid.Column="3" ItemsSource="{Binding Units}" SelectedItem="{Binding Unit, Mode=TwoWay}"
                       DisplayMemberBinding="{Binding Label, x:DataType=vm:CanvasUnitChoice}"
                       Width="64" Height="28" Margin="8,0,0,0"
                       AutomationProperties.AutomationId="Images_CanvasUnit"
@@ -60,10 +60,10 @@
         <!-- What the pixels hold: colour or grey, and how deep each channel is. -->
         <TextBlock Text="{loc:Str Images.Colour.Mode}" Classes="optionLabel"/>
         <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-            <ComboBox ItemsSource="{Binding Models}" SelectedItem="{Binding Model, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=vm:ColourModelChoice}"
+            <ComboBox Classes="labelled" ItemsSource="{Binding Models}" SelectedItem="{Binding Model, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=vm:ColourModelChoice}"
                       MinWidth="120" Height="28"
                       AutomationProperties.AutomationId="Images_CanvasMode" AutomationProperties.Name="{loc:Str Images.Colour.Mode}"/>
-            <ComboBox ItemsSource="{Binding Depths}" SelectedItem="{Binding Depth, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=vm:ChannelDepthChoice}"
+            <ComboBox Classes="labelled" ItemsSource="{Binding Depths}" SelectedItem="{Binding Depth, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=vm:ChannelDepthChoice}"
                       MinWidth="150" Height="28" Margin="8,0,0,0"
                       AutomationProperties.AutomationId="Images_CanvasDepth" AutomationProperties.Name="{loc:Str Images.Colour.Depth}"/>
         </StackPanel>
