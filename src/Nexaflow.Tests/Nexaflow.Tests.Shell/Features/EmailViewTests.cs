@@ -69,6 +69,21 @@ public class EmailViewTests
         window.UpdateLayout();
     }
 
+    /// <summary>
+    /// Turns the dispatcher until <paramref name="done"/> holds — so many turns of it, not so much time — for what lands a few frames on, as the
+    /// expander's content does once it has opened.
+    /// </summary>
+    private static async Task Until(Window window, Func<bool> done, string because)
+    {
+        for (var turn = 0; turn < 50 && !done(); turn++)
+        {
+            await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
+            Settle(window);
+        }
+
+        Assert.IsTrue(done(), because);
+    }
+
     private static T Named<T>(Control root, string automationId) where T : Control =>
         root.GetVisualDescendants().OfType<T>().First(c => AutomationProperties.GetAutomationId(c) == automationId);
 
@@ -99,8 +114,7 @@ public class EmailViewTests
         Assert.IsFalse(Ids(view).Contains("Email_HeaderRow"), "the raw headers start folded away");
 
         page.HeadersExpanded = true;
-        Settle(window);
-        Assert.IsTrue(Ids(view).Contains("Email_HeaderRow"), "and are listed once the expander opens");
+        await Until(window, () => Ids(view).Contains("Email_HeaderRow"), "and are listed once the expander opens");
 
         view.Dispose();
         window.Close();
@@ -216,7 +230,7 @@ public class EmailViewTests
         var window = Show(view);
 
         page.HeadersExpanded = true;
-        Settle(window);
+        await Until(window, () => Ids(view).Contains("Email_HeaderRow"), "the expander opens onto its rows");
         await Search(page, "simple-001");
         Settle(window);
 
