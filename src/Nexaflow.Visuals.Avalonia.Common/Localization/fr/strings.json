@@ -1,6 +1,11 @@
 {
   "Common.Search.Placeholder": "Rechercher",
   "Common.List.Copy": "Copier",
+  "Common.Grid.CopyingFormat": "Copie des lignes : {0:N0} sur {1:N0}",
+  "Common.Grid.CopyStop": "Arrêter",
+  "Common.Grid.CopyAll": "Tout copier",
+  "Common.Grid.CopyLimitFormat": "Cette copie dépasse {0} ({1:N0} lignes sur {2:N0}). Tout copier ?",
+  "Common.Grid.CopyTooLarge": "Cette sélection est trop grande pour être copiée.",
   "Common.View.CouldNotShowFormat": "Impossible d'afficher ceci : {0}",
 
   "Common.ColorPicker.ThemeDefault": "Défaut du thème",

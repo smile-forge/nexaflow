@@ -108,6 +108,16 @@ public sealed class NexaGridRowsPresenter : Panel
     /// <summary>The rows in view, top first.</summary>
     internal IEnumerable<NexaGridRow> RowsInOrder() => _realized.OrderBy(pair => pair.Key).Select(pair => pair.Value);
 
+    /// <summary>
+    /// The grid's columns changed: every row lets go of the cells of columns that went — the rows waiting to be used again as
+    /// well as those in use, or a row coming back would draw a gone column's cells over the new ones.
+    /// </summary>
+    internal void OnColumnsChanged()
+    {
+        foreach (var row in _realized.Values) row.OnColumnsChanged();
+        foreach (var row in _spare) row.OnColumnsChanged();
+    }
+
     /// <summary>Scrolls so the row at <paramref name="index"/> is in view — made or not.</summary>
     internal void BringRowIntoView(int index, double left = 0, double width = 1)
     {

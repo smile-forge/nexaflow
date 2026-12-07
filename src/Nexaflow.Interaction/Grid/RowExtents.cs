@@ -4,8 +4,9 @@ namespace Nexaflow.Interaction.Grid;
 /// Where each row of a virtualizing list stands and how far the list reaches, when only the rows on screen have ever been
 /// measured. Rows of one fixed height are exact arithmetic. Rows that size to their content are reckoned at
 /// <see cref="Estimate"/> until measured, each measured row correcting the reckoning by how far it differs, so a row's top is
-/// <c>index × Estimate</c> plus the corrections before it — summed in a Fenwick tree, so a top, or the row at an offset, costs
-/// a logarithm of the list rather than a walk down it.
+/// <c>index × Estimate</c> plus the corrections before it — summed in a Fenwick tree that keeps only the nodes a measured row
+/// touches, so a top, or the row at an offset, costs a logarithm of the list rather than a walk down it, and a list two billion
+/// rows long costs what has been measured of it, not a slot for every row.
 /// <para>
 /// The estimate is fixed by the first row measured and never revised: revising it would move every unmeasured row, and the
 /// scroll position with them, each time a taller row came into view.
@@ -15,7 +16,7 @@ public sealed class RowExtents
 {
     private readonly double _fixedHeight;
     private readonly Dictionary<int, double> _corrections = [];
-    private double[] _tree = [];
+    private readonly Dictionary<int, double> _tree = [];   // the Fenwick tree's nodes a correction has reached, by node
     private bool _treeStale = true;
 
     /// <param name="fixedHeight">Every row's height, or NaN for rows that size to their content.</param>
@@ -160,26 +161,21 @@ public sealed class RowExtents
         if (_treeStale) Rebuild();
 
         double sum = 0;
-        for (var i = index; i > 0; i -= i & -i) sum += _tree[i];
+        for (var i = index; i > 0; i -= i & -i) sum += _tree.GetValueOrDefault(i);
         return sum;
     }
 
+    // Node numbers run to Count, which may be int.MaxValue: stepped in a long, so the step past the last cannot wrap.
     private void Add(int index, double delta)
     {
-        for (var i = index + 1; i < _tree.Length; i += i & -i) _tree[i] += delta;
+        for (long i = index + 1L; i <= Count; i += i & -i)
+            _tree[(int)i] = _tree.GetValueOrDefault((int)i) + delta;
     }
 
     private void Rebuild()
     {
-        if (_tree.Length != Count + 1) _tree = new double[Count + 1];
-        else Array.Clear(_tree);
-
-        foreach (var (index, correction) in _corrections) _tree[index + 1] += correction;
-        for (var i = 1; i < _tree.Length; i++)
-        {
-            var parent = i + (i & -i);
-            if (parent < _tree.Length) _tree[parent] += _tree[i];
-        }
+        _tree.Clear();
         _treeStale = false;
+        foreach (var (index, correction) in _corrections) Add(index, correction);
     }
 }

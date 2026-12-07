@@ -207,30 +207,30 @@ public class NexaGridDelightTests
     // ── Copying ──────────────────────────────────────────────────────────────
 
     [TestMethod]
-    public void TheSelection_CopiesAsTabSeparatedText_ARowALine() => NexaGridHarness.Run(NexaGridHarness.Items(10), h =>
+    public void TheSelection_CopiesAsTabSeparatedText_ARowALine() => NexaGridHarness.RunAsync(NexaGridHarness.Items(10), async h =>
     {
         h.Grid.Selection.Select(new GridCell(2, 0));
         h.Grid.Selection.ExtendTo(new GridCell(3, 0));
-        Assert.AreEqual($"row0002\t2{Environment.NewLine}row0003\t3", h.Grid.SelectionAsText());
+        Assert.AreEqual($"row0002\t2{Environment.NewLine}row0003\t3", await h.Grid.SelectionAsTextAsync());
     });
 
     [TestMethod]
-    public void SelectedCells_CopyTheBlockTheySpan_AnUnpickedCellLeftEmpty() => NexaGridHarness.Run(NexaGridHarness.Items(10), h =>
+    public void SelectedCells_CopyTheBlockTheySpan_AnUnpickedCellLeftEmpty() => NexaGridHarness.RunAsync(NexaGridHarness.Items(10), async h =>
     {
         h.Grid.SelectionUnit = GridSelectionUnit.Cell;
         h.Grid.Selection.Select(new GridCell(1, 0));
         h.Grid.Selection.Toggle(new GridCell(2, 1));
-        Assert.AreEqual($"row0001\t{Environment.NewLine}\t2", h.Grid.SelectionAsText());
+        Assert.AreEqual($"row0001\t{Environment.NewLine}\t2", await h.Grid.SelectionAsTextAsync());
     });
 
     [TestMethod]
     public void AValueWithATabOrALineBreak_StaysOneField()
     {
-        var items = new ObservableCollection<GridItem> { new("two\tparts\nand lines", 1) };
-        NexaGridHarness.Run(items, h =>
+        var items = new ObservableCollection<GridItem> { new("two\tparts\r\nand lines", 1) };
+        NexaGridHarness.RunAsync(items, async h =>
         {
             h.Grid.SelectedIndex = 0;
-            Assert.AreEqual("two parts and lines\t1", h.Grid.SelectionAsText());
+            Assert.AreEqual("two parts and lines\t1", await h.Grid.SelectionAsTextAsync());
         });
     }
 
