@@ -146,7 +146,7 @@
                             <icons:IconGlyph Icon="fluent:layer_diagonal" FontSize="14"/>
                         </ToggleButton>
                     </StackPanel>
-                    <ComboBox Classes="labelled" ItemsSource="{Binding BlendChoices}" SelectedItem="{Binding Blend, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=vm:LayerBlendChoice}" Height="28"
+                    <ComboBox ItemsSource="{Binding BlendChoices}" SelectedItem="{Binding Blend, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=vm:LayerBlendChoice}" Height="28"
                               HorizontalAlignment="Stretch"
                               ToolTip.Tip="{loc:Str Images.Layers.Blend}" AutomationProperties.AutomationId="Image_LayersBlend" AutomationProperties.Name="{loc:Str Images.Layers.Blend}"/>
                 </DockPanel>
@@ -230,10 +230,10 @@
                         <!-- The colour the picture is held in: converted to another mode or depth as one step. -->
                         <TextBlock Classes="caption" Margin="0,8,0,2" Text="{loc:Str Images.Colour.Mode}"/>
                         <Grid ColumnDefinitions="*,8,*">
-                            <ComboBox Classes="labelled" ItemsSource="{Binding ColourModes}" SelectedItem="{Binding ColourMode, Mode=TwoWay}" HorizontalAlignment="Stretch" Height="26"
+                            <ComboBox ItemsSource="{Binding ColourModes}" SelectedItem="{Binding ColourMode, Mode=TwoWay}" HorizontalAlignment="Stretch" Height="26"
                                       DisplayMemberBinding="{Binding Label, x:DataType=vm:ColourModelChoice}"
                                       AutomationProperties.AutomationId="Image_LayersColourMode" AutomationProperties.Name="{loc:Str Images.Colour.Mode}"/>
-                            <ComboBox Classes="labelled" Grid.Column="2" ItemsSource="{Binding ColourDepths}" SelectedItem="{Binding ColourDepth, Mode=TwoWay}" HorizontalAlignment="Stretch" Height="26"
+                            <ComboBox Grid.Column="2" ItemsSource="{Binding ColourDepths}" SelectedItem="{Binding ColourDepth, Mode=TwoWay}" HorizontalAlignment="Stretch" Height="26"
                                       DisplayMemberBinding="{Binding Label, x:DataType=vm:ChannelDepthChoice}"
                                       AutomationProperties.AutomationId="Image_LayersColourDepth" AutomationProperties.Name="{loc:Str Images.Colour.Depth}"/>
                         </Grid>

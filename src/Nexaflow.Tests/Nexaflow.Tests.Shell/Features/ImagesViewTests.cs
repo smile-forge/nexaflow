@@ -245,26 +245,25 @@ public class ImagesViewTests
 
     [TestMethod]
     [CoversNode("images-start")]
-    public void AChoiceAListShowsByItsLabel_IsNamedByIt() => HeadlessShell.Run(() =>
+    public void AChoiceAListShowsByItsLabel_IsNamedByIt_OpenOrClosed() => HeadlessShell.Run(() =>
     {
         var setup = new CanvasSetup();
         var view = new CanvasSetupView { DataContext = setup };
-        var holder = new ContentControl { Content = view };
-        holder.Styles.Add(new Avalonia.Markup.Xaml.Styling.StyleInclude(new Uri("avares://Nexaflow.Features.Images/Views/"))
-        {
-            Source = new Uri("ImagesStyles.axaml", UriKind.Relative),
-        });
-        var window = Show(holder);
+        var window = Show(view);
         var units = Named<ComboBox>(view, "Images_CanvasUnit");
+        string NameOf(int index) => ControlAutomationPeer.CreatePeerForElement((Control)units.ContainerFromIndex(index)!).GetName();
 
         units.IsDropDownOpen = true;
         Settle(window);
-        var names = Enumerable.Range(0, setup.Units.Count)
-                              .Select(i => ControlAutomationPeer.CreatePeerForElement((Control)units.ContainerFromIndex(i)!).GetName())
-                              .ToArray();
-
-        CollectionAssert.AreEqual(setup.Units.Select(u => u.Label).ToArray(), names,
+        CollectionAssert.AreEqual(setup.Units.Select(u => u.Label).ToArray(), Enumerable.Range(0, setup.Units.Count).Select(NameOf).ToArray(),
             "a screen reader reads each unit, and a journey finds it, by what the list shows");
+
+        // Picked through UI Automation as a journey picks it, and read back from the closed list as a journey reads it.
+        ((ISelectionItemProvider)ControlAutomationPeer.CreatePeerForElement((Control)units.ContainerFromIndex(1)!)).Select();
         units.IsDropDownOpen = false;
+        Settle(window);
+        var selected = ((Avalonia.Automation.Provider.ISelectionProvider)ControlAutomationPeer.CreatePeerForElement(units)).GetSelection();
+        Assert.AreEqual(1, selected.Count, "the closed list still says what is chosen");
+        Assert.AreEqual(setup.Units[1].Label, selected[0].GetName(), "by the name it had while the list was open");
     });
 }

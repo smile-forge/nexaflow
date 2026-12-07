@@ -78,4 +78,8 @@ public enum CanvasAnchor
 }
 
 /// <summary>A blend the active layer can take, with what it is called.</summary>
-public sealed record LayerBlendChoice(LayerBlend Blend, string Label);
+public sealed record LayerBlendChoice(LayerBlend Blend, string Label)
+{
+    /// <summary>The label: what a list shows for the choice, and what assistive technology reads out for it — not the record's own dump.</summary>
+    public override string ToString() => Label;
+}

@@ -39,25 +39,25 @@
             <UniformGrid Columns="2">
                 <StackPanel Margin="0,0,8,0" IsVisible="{Binding Qualities.Count, Converter={x:Static cv:CountConverters.IsPositive}}">
                     <TextBlock Text="{loc:Str Images.Generate.Quality}" Classes="optionLabel"/>
-                    <ComboBox Classes="labelled" ItemsSource="{Binding Qualities}" SelectedItem="{Binding Quality, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=media:GenerationChoice}"
+                    <ComboBox ItemsSource="{Binding Qualities}" SelectedItem="{Binding Quality, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=media:GenerationChoice}"
                               AutomationProperties.AutomationId="Images_GenerateQuality"
                               AutomationProperties.Name="{loc:Str Images.Generate.Quality}"/>
                 </StackPanel>
                 <StackPanel Margin="0,0,8,0">
                     <TextBlock Text="{loc:Str Images.Generate.Shape}" Classes="optionLabel"/>
-                    <ComboBox Classes="labelled" ItemsSource="{Binding Aspects}" SelectedItem="{Binding Aspect, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=media:GenerationChoice}"
+                    <ComboBox ItemsSource="{Binding Aspects}" SelectedItem="{Binding Aspect, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=media:GenerationChoice}"
                               AutomationProperties.AutomationId="Images_GenerateShape"
                               AutomationProperties.Name="{loc:Str Images.Generate.Shape}"/>
                 </StackPanel>
                 <StackPanel Margin="0,0,8,0" IsVisible="{Binding Resolutions.Count, Converter={x:Static cv:CountConverters.IsPositive}}">
                     <TextBlock Text="{loc:Str Images.Generate.Size}" Classes="optionLabel"/>
-                    <ComboBox Classes="labelled" ItemsSource="{Binding Resolutions}" SelectedItem="{Binding Resolution, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=media:GenerationChoice}"
+                    <ComboBox ItemsSource="{Binding Resolutions}" SelectedItem="{Binding Resolution, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=media:GenerationChoice}"
                               AutomationProperties.AutomationId="Images_GenerateSize"
                               AutomationProperties.Name="{loc:Str Images.Generate.Size}"/>
                 </StackPanel>
                 <StackPanel Margin="0,0,8,0" IsVisible="{Binding Details.Count, Converter={x:Static cv:CountConverters.IsPositive}}">
                     <TextBlock Text="{loc:Str Images.Generate.Detail}" Classes="optionLabel"/>
-                    <ComboBox Classes="labelled" ItemsSource="{Binding Details}" SelectedItem="{Binding Detail, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=media:GenerationChoice}"
+                    <ComboBox ItemsSource="{Binding Details}" SelectedItem="{Binding Detail, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=media:GenerationChoice}"
                               AutomationProperties.AutomationId="Images_GenerateDetail"
                               AutomationProperties.Name="{loc:Str Images.Generate.Detail}"/>
                 </StackPanel>
@@ -73,7 +73,7 @@
 
             <StackPanel IsVisible="{Binding Loras.Count, Converter={x:Static cv:CountConverters.IsPositive}}">
                 <TextBlock Text="{loc:Str Images.Generate.Lora}" Classes="optionLabel"/>
-                <ComboBox Classes="labelled" ItemsSource="{Binding Loras}" SelectedItem="{Binding Lora, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=media:GenerationChoice}"
+                <ComboBox ItemsSource="{Binding Loras}" SelectedItem="{Binding Lora, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=media:GenerationChoice}"
                           HorizontalAlignment="Left" MinWidth="200"
                           ToolTip.Tip="{loc:Str Images.Generate.LoraTip}"
                           AutomationProperties.AutomationId="Images_GenerateLora"

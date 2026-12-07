@@ -173,7 +173,7 @@
                                     <Grid Margin="0,10,0,0" ColumnDefinitions="Auto,*">
                                         <StackPanel>
                                             <TextBlock Text="{loc:Str Images.MakeVideo.Length}" FontSize="11" Margin="0,0,0,4" Classes="muted"/>
-                                            <ComboBox Classes="labelled" ItemsSource="{Binding MakeVideo.Lengths}" SelectedItem="{Binding MakeVideo.Length, Mode=TwoWay}"
+                                            <ComboBox ItemsSource="{Binding MakeVideo.Lengths}" SelectedItem="{Binding MakeVideo.Length, Mode=TwoWay}"
                                                       DisplayMemberBinding="{Binding Label, x:DataType=vm:ClipLength}" MinWidth="110"
                                                       AutomationProperties.AutomationId="Image_MakeVideoLength"
                                                       AutomationProperties.Name="{loc:Str Images.MakeVideo.Length}"/>
