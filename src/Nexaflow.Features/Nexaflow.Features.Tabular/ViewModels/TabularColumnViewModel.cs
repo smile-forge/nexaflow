@@ -1,45 +1,66 @@
-using System.Collections.Generic;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nexaflow.Features.Tabular.Detection;
-using Nexaflow.Visuals.Tables;
+using Nexaflow.Features.Tabular.Models;
 
 namespace Nexaflow.Features.Tabular.ViewModels;
 
-public sealed partial class TabularColumnViewModel : VirtualizedColumn
+/// <summary>
+/// One column of the grid: its header and the type it is read as (its glyph); whether it is picked out for filtering, which puts its
+/// filter in the side panel and washes its cells; its filter and the editor that sets it; and what the
+/// rows in view hold of it (<see cref="Sample"/>), which its actions are offered from.
+/// </summary>
+public sealed partial class TabularColumnViewModel : ObservableObject
 {
-    [ObservableProperty] private CsvDataType   _detectedType  = CsvDataType.String;
-    [ObservableProperty] private CsvDataType   _displayType   = CsvDataType.String;
-    /// <summary>True iff the user explicitly set the type (via Evaluate As). When false,
-    /// the orchestrator re-classifies from sample data after every window refresh.</summary>
-    [ObservableProperty] private bool          _isTypeExplicit;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Title))]
+    private string _header = string.Empty;
 
-    /// <summary>0-based index in the current effective column layout (updated after morphs).</summary>
+    [ObservableProperty] private CsvDataType _detectedType = CsvDataType.String;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Glyph), nameof(Title), nameof(TypeName))]
+    private CsvDataType _displayType = CsvDataType.String;
+
+    /// <summary>True iff the person set the type (Evaluate as). Otherwise the type widens from the rows in view as they are read.</summary>
+    [ObservableProperty] private bool _isTypeExplicit;
+
+    /// <summary>0-based index in the current effective column layout.</summary>
     [ObservableProperty] private int _index;
 
-    /// <summary>Filter object — its concrete type depends on <see cref="DisplayType"/>.</summary>
+    /// <summary>Whether the column is picked out for filtering: its filter shows in the side panel, and its cells are washed.</summary>
+    [ObservableProperty] private bool _isSelected;
+
+
+
+    /// <summary>The filter, its kind following <see cref="DisplayType"/>.</summary>
     [ObservableProperty] private ColumnFilter _filter = new StringColumnFilter();
 
-    /// <summary>
-    /// Per-column sample values gathered from the initial 150-row window. Drives the
-    /// dynamic header context menu — only show "Split by &lt;sep&gt;" for separators that
-    /// actually appear in this column's data, and "Evaluate as &lt;type&gt;" for types
-    /// that successfully parse this column's data.
-    /// </summary>
-    public List<string> SampleValues { get; } = new();
+    /// <summary>The editor the filter panel shows for <see cref="Filter"/>.</summary>
+    [ObservableProperty] private ColumnFilterEditor _filterEditor;
 
-    public string TypeIcon => CsvDataTypeIcons.Glyph(DisplayType);
+    public TabularColumnViewModel() => _filterEditor = ColumnFilterEditor.For(this);
 
-    public TabularColumnViewModel() => Glyph = TypeIcon;
+    /// <summary>What the rows in view hold of the column.</summary>
+    public SampledColumn Sample { get; } = new();
 
-    /// <summary>Forces a Filter-changed notification when only inner state of the existing
-    /// filter object changed (the auto-generated setter short-circuits on reference equality).</summary>
+    /// <summary>The type's glyph, drawn before the header.</summary>
+    public string Glyph => CsvDataTypeIcons.Glyph(DisplayType);
+
+    /// <summary>The type in the person's words.</summary>
+    public string TypeName => TabularDisplayText.TypeName(DisplayType);
+
+    /// <summary>The glyph and the header, as the filter panel heads the column's editor.</summary>
+    public string Title => $"{Glyph}  {Header}";
+
+    /// <summary>Forces a Filter-changed notification when only inner state of the existing filter object changed.</summary>
     public void NotifyFilterChanged() => OnPropertyChanged(nameof(Filter));
 
-    partial void OnDisplayTypeChanged(CsvDataType value)
-    {
-        OnPropertyChanged(nameof(TypeIcon));
-        Glyph = TypeIcon;
-        // Reset filter to a type-appropriate instance when the type changes.
-        Filter = ColumnFilter.ForType(value);
-    }
+    // A type of another kind is filtered by a filter of its kind.
+    partial void OnDisplayTypeChanged(CsvDataType value) => Filter = ColumnFilter.ForType(value);
+
+    partial void OnFilterChanged(ColumnFilter value) => FilterEditor = ColumnFilterEditor.For(this);
+
+    /// <summary>The header — what the column's header reads as to UI Automation.</summary>
+    public override string ToString() => Header;
 }

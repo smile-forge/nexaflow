@@ -1,0 +1,481 @@
+{
+  "branch": "claude/tabular-avalonia-16bd20",
+  "nodes": {
+    "tabular-grid": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Views/TabularView.axaml.cs",
+          "class": "TabularView"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/TabularRowList.cs",
+          "class": "TabularRowList"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Views/TabularGridColumn.cs",
+          "class": "TabularGridColumn"
+        }
+      ]
+    },
+    "tabular-footer": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Views/TabularView.axaml"
+        }
+      ]
+    },
+    "tabular-template-name": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/TabularViewModel.cs",
+          "class": "TabularViewModel",
+          "method": "CanSaveTemplate"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Views/TabularView.axaml"
+        }
+      ]
+    },
+    "tabular-template-scope": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/TabularViewModel.cs",
+          "class": "TabularViewModel",
+          "method": "CanSaveTemplate"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Templates/TemplateMatcher.cs",
+          "class": "TemplateMatcher",
+          "method": "ScopeMatches"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Views/TabularView.axaml"
+        }
+      ]
+    },
+    "tabular-template-cancel": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/TabularViewModel.cs",
+          "class": "TabularViewModel",
+          "method": "CancelTemplateThis"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Views/TabularView.axaml"
+        }
+      ]
+    },
+    "tabular-template-editor": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Controls/TabularTemplatesEditorControl.axaml.cs",
+          "class": "TabularTemplatesEditorControl"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Templates/TabularTemplatesConfig.cs",
+          "class": "TabularTemplatesConfig"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/TabularTemplatesEditorViewModel.cs",
+          "class": "TabularTemplatesEditorViewModel"
+        }
+      ]
+    },
+    "tabular-filter-string": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Models/ColumnFilter.cs",
+          "class": "StringColumnFilter",
+          "method": "Matches"
+        }
+      ]
+    },
+    "tabular-filter-numeric": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Models/ColumnFilter.cs",
+          "class": "NumericColumnFilter",
+          "method": "Matches"
+        }
+      ]
+    },
+    "tabular-filter-date": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Models/ColumnFilter.cs",
+          "class": "DateColumnFilter",
+          "method": "Matches"
+        }
+      ]
+    },
+    "tabular-filter-boolean": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Models/ColumnFilter.cs",
+          "class": "BooleanColumnFilter",
+          "method": "Matches"
+        }
+      ]
+    },
+    "tabular-coltype-detection": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Detection/ColumnTypeInferrer.cs",
+          "class": "ColumnTypeInferrer",
+          "method": "ClassifyCell"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/TabularViewModel.cs",
+          "class": "TabularViewModel",
+          "method": "WidenColumnTypes"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Models/SampledColumn.cs",
+          "class": "SampledColumn",
+          "method": "Widen"
+        }
+      ]
+    },
+    "tabular-row-count": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Streaming/RowCounter.cs",
+          "class": "RowCounter",
+          "method": "CountAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/TabularViewModel.cs",
+          "class": "TabularViewModel",
+          "method": "OnRowCountChanged"
+        }
+      ]
+    },
+    "tabular-row-select": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/TabularViewModel.cs",
+          "class": "TabularViewModel",
+          "method": "SelectPlaces"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Tabular/TabularSurfaceTests.cs",
+            "class": "TabularSurfaceTests",
+            "method": "SelectedPlaces_AreTheRowsTheyShow"
+          }
+        ]
+      }
+    },
+    "tabular-sort": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Streaming/SmallFileLoader.cs",
+          "class": "SmallFileLoader",
+          "method": "SortByHydratedColumn"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Models/TypedCellOrder.cs",
+          "class": "TypedCellOrder",
+          "method": "Compare"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/TabularRowList.cs",
+          "class": "TabularRowList",
+          "method": "SortBy"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/TabularRowList.cs",
+          "class": "TabularRowList",
+          "method": "RestoreOwnOrder"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Tabular/SmallFileLoaderTests.cs",
+            "class": "SmallFileLoaderTests",
+            "method": "Sort_RewritesUnderlyingRowOrder"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/TabularViewTests.cs",
+            "class": "TabularViewTests",
+            "method": "AHeaderClick_OrdersASmallFile_UpThenDownThenBack"
+          }
+        ]
+      }
+    },
+    "tabular-column-actions": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Detection/DataShape.cs",
+          "class": "DataShape",
+          "method": "EffectiveColumns"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/TabularViewModel.cs",
+          "class": "TabularViewModel",
+          "method": "ActionsFor"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Models/SampledColumn.cs",
+          "class": "SampledColumn"
+        }
+      ]
+    },
+    "tabular-filter": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/TabularViewModel.cs",
+          "class": "TabularViewModel",
+          "method": "BuildColumnFilter"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/ColumnFilterEditors.cs",
+          "class": "ColumnFilterEditor"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/TabularViewModel.cs",
+          "class": "TabularViewModel",
+          "method": "ReshowAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Models/ShownRows.cs",
+          "class": "ShownRows"
+        }
+      ]
+    },
+    "tabular-column-select": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/TabularColumnViewModel.cs",
+          "class": "TabularColumnViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Tabular/TabularViewModelTests.cs",
+            "class": "TabularViewModelTests",
+            "method": "FilterPanelOpen_TracksColumnSelection"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/TabularViewTests.cs",
+            "class": "TabularViewTests",
+            "method": "AFunnel_PicksItsColumnOut_AndTheFilterItOpens_NarrowsTheRows"
+          }
+        ]
+      }
+    },
+    "tabular-hscroll": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGridRowsPresenter.cs",
+          "class": "NexaGridRowsPresenter"
+        }
+      ]
+    },
+    "tabular-column-resize": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGridColumnHeader.cs",
+          "class": "NexaGridColumnHeader"
+        }
+      ]
+    },
+    "tabular-windowed-load": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/Streaming/RowWindowReader.cs",
+          "class": "RowWindowReader",
+          "method": "ScanForVisibleAsync"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/TabularViewModel.cs",
+          "class": "TabularViewModel",
+          "method": "RefreshWindowAsync"
+        },
+        {
+          "type": "markdown",
+          "status": "done",
+          "doc": "docs/testing.md",
+          "title_path": [
+            "Testing",
+            "Sample files (\u0060test-samples/\u0060)"
+          ]
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/TabularViewModel.cs",
+          "class": "TabularViewModel",
+          "method": "ShowPlaces"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/TabularRowList.cs",
+          "class": "TabularRowList",
+          "method": "ReadRowsAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Tabular/SmallFileLoaderTests.cs",
+            "class": "SmallFileLoaderTests"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Tabular/SampleFileDetectionTests.cs",
+            "class": "SampleFileDetectionTests",
+            "method": "CommaLong_WindowReader_ReadsDeepRange"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Tabular/SampleFileDetectionTests.cs",
+            "class": "SampleFileDetectionTests",
+            "method": "CommaHeader_SmallLoader_ReturnsBodyRows"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Tabular/SampleFileDetectionTests.cs",
+            "class": "SampleFileDetectionTests",
+            "method": "AllSamples_ProbeAndLoadFirstWindow_DoNotThrow"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Tabular/RowWindowReaderTests.cs",
+            "class": "RowWindowReaderTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/TabularViewTests.cs",
+            "class": "TabularViewTests",
+            "method": "ALargeFile_IsReadAWindowAtATime_WhereverTheViewGoes"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/TabularViewTests.cs",
+            "class": "TabularViewTests",
+            "method": "ALargeFile_IsNeverWalked_ByScrolling_TypingToFind_OrCopying"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Tabular/RowWindowReaderTests.cs",
+            "class": "RowWindowReaderTests",
+            "method": "GetVisible_RunsOneAfterAnother_ReadOn_AndTheFileIsLetGoOnceReadsStop"
+          }
+        ]
+      }
+    },
+    "tabular-shown-count": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Tabular/ViewModels/TabularViewModel.cs",
+          "class": "TabularViewModel",
+          "method": "NoteShown"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/TabularViewTests.cs",
+            "class": "TabularViewTests",
+            "method": "AFunnel_PicksItsColumnOut_AndTheFilterItOpens_NarrowsTheRows"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 26,
+  "touched_nodes": [
+    "tabular-coltype-detection",
+    "tabular-column-actions",
+    "tabular-column-resize",
+    "tabular-column-select",
+    "tabular-filter",
+    "tabular-filter-boolean",
+    "tabular-filter-date",
+    "tabular-filter-numeric",
+    "tabular-filter-string",
+    "tabular-footer",
+    "tabular-grid",
+    "tabular-hscroll",
+    "tabular-row-count",
+    "tabular-row-select",
+    "tabular-shown-count",
+    "tabular-sort",
+    "tabular-template-cancel",
+    "tabular-template-editor",
+    "tabular-template-name",
+    "tabular-template-scope",
+    "tabular-windowed-load"
+  ]
+}

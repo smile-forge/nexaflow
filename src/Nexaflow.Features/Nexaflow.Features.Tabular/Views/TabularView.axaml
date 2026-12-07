@@ -1,0 +1,307 @@
+<!--
+    The table page: the toolbar — how the file was read, what is going on, the "?" search chip, and the template actions — the grid of the
+    rows shown, numbered in its "#" column, with the filter panel of the columns picked out and the templates panel beside it, and the
+    status bar. Every colour is a theme token, reached dynamically, so a theme change repaints the page.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Tabular.ViewModels"
+             xmlns:views="using:Nexaflow.Features.Tabular.Views"
+             xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
+             xmlns:conv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             xmlns:vc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Tabular.Views.TabularView"
+             x:DataType="vm:TabularViewModel"
+             AutomationProperties.AutomationId="TabularView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.Tabular/Views/TabularStyles.axaml"/>
+
+        <!-- The rows: every other one shaded, the "?" search's wash on the rows it found; the grid's own selection wash outranks both.
+             Reflection bindings: a row the grid hands on to another item passes through a placeholder's null item on the way, after which
+             a compiled binding in a style setter no longer follows it (Avalonia 12), and the marks would stick at their first values. -->
+        <Style Selector="tables|NexaGrid#Table tables|NexaGridRow" x:DataType="vm:TabularRowViewModel">
+            <Setter Property="views:TabularRowMarks.IsAlternate" Value="{ReflectionBinding IsAlternate}"/>
+            <Setter Property="views:TabularRowMarks.IsSearchHit" Value="{ReflectionBinding IsSearchHit}"/>
+        </Style>
+        <Style Selector="tables|NexaGrid#Table tables|NexaGridRow[(views|TabularRowMarks.IsAlternate)=True]">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+        </Style>
+        <Style Selector="tables|NexaGrid#Table tables|NexaGridRow[(views|TabularRowMarks.IsSearchHit)=True]">
+            <Setter Property="Background" Value="{DynamicResource Search.RowWash}"/>
+        </Style>
+
+        <!-- A column's header menu, from the page's entries for it: words, what each does, whether it can be done now, its submenu. -->
+        <Style Selector="ContextMenu.columnActions MenuItem" x:DataType="vm:ColumnActionItem">
+            <Setter Property="Header" Value="{Binding Header}"/>
+            <Setter Property="Command" Value="{Binding Command}"/>
+            <Setter Property="IsEnabled" Value="{Binding IsEnabled}"/>
+            <Setter Property="ItemsSource" Value="{Binding Items}"/>
+            <Setter Property="ToolTip.Tip" Value="{Binding ToolTip}"/>
+            <!-- Words as they are: an underscore in an entry ("Underscore (_)") is a character, not an access key's mark. -->
+            <Setter Property="HeaderTemplate">
+                <DataTemplate x:DataType="x:String">
+                    <TextBlock Text="{Binding}"/>
+                </DataTemplate>
+            </Setter>
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.Resources>
+        <!-- A column's header: its type's glyph, its name, and the funnel that picks it out for filtering. -->
+        <DataTemplate x:Key="ColumnHeader" x:DataType="vm:TabularColumnViewModel">
+            <Grid Classes="columnHeader" Classes.picked="{Binding IsSelected}" ColumnDefinitions="Auto,*,Auto" Background="Transparent"
+                  AutomationProperties.Name="{Binding Header}">
+                <TextBlock Classes="headerGlyph" Text="{Binding Glyph}" ToolTip.Tip="{Binding TypeName}"/>
+                <TextBlock Grid.Column="1" Classes="headerName" Text="{Binding Header}" ToolTip.Tip="{Binding Header}"/>
+                <ToggleButton Grid.Column="2" Classes="funnel" IsChecked="{Binding IsSelected}"
+                              ToolTip.Tip="{loc:Str Tabular.Column.FilterTip}"
+                              AutomationProperties.Name="{loc:Str Tabular.Column.FilterTip}"
+                              AutomationProperties.AutomationId="Tabular_ColumnFilter">
+                    <Path/>
+                </ToggleButton>
+            </Grid>
+        </DataTemplate>
+
+        <!-- The "#" column's header: "#", or ⓘ when the file began with comment lines, which its tooltip shows as they were. -->
+        <DataTemplate x:Key="RowNumberHeader" x:DataType="vm:TabularViewModel">
+            <Panel AutomationProperties.Name="#">
+                <TextBlock Classes="rowNumberHeader" Text="#" IsVisible="{Binding !HasComments}"/>
+                <TextBlock Classes="rowNumberHeader comments" Text="ⓘ" IsVisible="{Binding HasComments}"
+                           ToolTip.ShowDelay="200">
+                    <ToolTip.Tip>
+                        <TextBlock Classes="commentLines" Text="{Binding CommentTooltip}"/>
+                    </ToolTip.Tip>
+                </TextBlock>
+            </Panel>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <UserControl.DataTemplates>
+        <!-- A picked column's filter, by its kind. -->
+        <DataTemplate DataType="vm:TextFilterEditor">
+            <TextBox Text="{Binding Text}" Padding="6,4" AutomationProperties.AutomationId="Tabular_FilterText"/>
+        </DataTemplate>
+
+        <DataTemplate DataType="vm:NumberFilterEditor">
+            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto">
+                <TextBlock Classes="fieldLabel" Text="{loc:Str Tabular.Filter.Min}"/>
+                <TextBlock Grid.Column="1" Classes="fieldLabel" Margin="6,4,0,2" Text="{loc:Str Tabular.Filter.Max}"/>
+                <TextBox Grid.Row="1" Text="{Binding MinText}" Padding="6,4" Margin="0,0,4,0"
+                         AutomationProperties.AutomationId="Tabular_FilterMin"/>
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding MaxText}" Padding="6,4" Margin="4,0,0,0"
+                         AutomationProperties.AutomationId="Tabular_FilterMax"/>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate DataType="vm:DateFilterEditor">
+            <StackPanel>
+                <TextBlock Classes="fieldLabel" Text="{loc:Str Tabular.Filter.From}"/>
+                <CalendarDatePicker SelectedDate="{Binding FromDate}" HorizontalAlignment="Stretch"
+                                    AutomationProperties.AutomationId="Tabular_FilterFrom"/>
+                <TextBox Text="{Binding FromTime}" Padding="6,4" Margin="0,4,0,0" PlaceholderText="HH:mm:ss"
+                         ToolTip.Tip="{loc:Str Tabular.Filter.TimeOfDayTip}"
+                         AutomationProperties.AutomationId="Tabular_FilterFromTime"/>
+                <TextBlock Classes="fieldLabel" Text="{loc:Str Tabular.Filter.To}"/>
+                <CalendarDatePicker SelectedDate="{Binding ToDate}" HorizontalAlignment="Stretch"
+                                    AutomationProperties.AutomationId="Tabular_FilterTo"/>
+                <TextBox Text="{Binding ToTime}" Padding="6,4" Margin="0,4,0,0" PlaceholderText="HH:mm:ss"
+                         ToolTip.Tip="{loc:Str Tabular.Filter.TimeOfDayTip}"
+                         AutomationProperties.AutomationId="Tabular_FilterToTime"/>
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate DataType="vm:TruthFilterEditor">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <CheckBox Content="{loc:Str Tabular.Filter.True}" IsChecked="{Binding ShowTrue}"
+                          AutomationProperties.AutomationId="Tabular_FilterTrue"/>
+                <CheckBox Content="{loc:Str Tabular.Filter.False}" IsChecked="{Binding ShowFalse}"
+                          AutomationProperties.AutomationId="Tabular_FilterFalse"/>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <!-- ══ Toolbar: how the file was read on the left; the search chip and the template actions on the right ══ -->
+        <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+            <Grid Margin="8,5" ColumnDefinitions="*,Auto">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Classes="hint" Text="{Binding DetectedShapeLabel}" Margin="2,0,12,0"
+                               AutomationProperties.Name="{Binding DetectedShapeLabel}"
+                               AutomationProperties.AutomationId="Tabular_ShapeLabel"/>
+                    <TextBlock Classes="hint" Text="{loc:Str Tabular.Toolbar.Hint}"/>
+                    <TextBlock Classes="hint warning" Text="{Binding StatusMessage}"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- What a "?" search found. SuffixText marks a count that is a floor, not a total. -->
+                    <vc:SearchStatusChip PagePrefix="Tabular" VerticalAlignment="Center" Margin="0,0,8,0"
+                                         SuffixText="{Binding SearchCountSuffix}"/>
+                    <Button x:Name="TemplateThisButton" Classes="tool" Content="{loc:Str Tabular.Toolbar.TemplateThis}"
+                            Command="{Binding OpenTemplateThisCommand}"
+                            ToolTip.Tip="{loc:Str Tabular.Toolbar.TemplateThisTip}"
+                            AutomationProperties.AutomationId="Tabular_TemplateThis"/>
+                    <Button Classes="tool" Content="{loc:Str Tabular.Toolbar.ApplyTemplate}"
+                            Command="{Binding OpenTemplatePanelCommand}"
+                            ToolTip.Tip="{loc:Str Tabular.Toolbar.ApplyTemplateTip}"
+                            AutomationProperties.AutomationId="Tabular_ApplyTemplate"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ══ Template This: the layout saved as a template, under the name and for the files given ══ -->
+        <Popup Grid.Row="0" PlacementTarget="{Binding #TemplateThisButton}" Placement="BottomEdgeAlignedRight" VerticalOffset="2"
+               IsLightDismissEnabled="True" IsOpen="{Binding IsTemplatePopupOpen, Mode=TwoWay}">
+            <Border Classes="popup" Padding="14" MaxWidth="360">
+                <StackPanel>
+                    <TextBlock Classes="panelTitle" FontSize="13" Margin="0,0,0,10" Text="{loc:Str Tabular.TemplateThis.Title}"/>
+
+                    <TextBlock Classes="muted" Text="{loc:Str Tabular.TemplateThis.Name}"/>
+                    <TextBox Text="{Binding TemplateName}" Margin="0,2,0,12" AutomationProperties.AutomationId="Tabular_TemplateName"/>
+
+                    <RadioButton GroupName="TemplateScope" Content="{loc:Str Tabular.TemplateThis.ScopeFolder}"
+                                 IsChecked="{Binding SelectedScope, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter=Folder}"
+                                 AutomationProperties.AutomationId="Tabular_ScopeFolder"/>
+                    <TextBlock Classes="muted" FontSize="10" Margin="28,0,0,8" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                               Text="{Binding TemplateFolderPath}"/>
+
+                    <RadioButton GroupName="TemplateScope" Content="{loc:Str Tabular.TemplateThis.ScopeGlob}"
+                                 IsChecked="{Binding SelectedScope, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter=Glob}"
+                                 AutomationProperties.AutomationId="Tabular_ScopeGlob"/>
+                    <TextBox Text="{Binding GlobPattern}" Margin="28,2,0,8"
+                             IsEnabled="{Binding SelectedScope, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter=Glob}"
+                             ToolTip.Tip="{loc:Str Tabular.TemplateThis.GlobTip}"
+                             AutomationProperties.AutomationId="Tabular_GlobPattern"/>
+
+                    <RadioButton GroupName="TemplateScope" Margin="0,0,0,12" Content="{loc:Str Tabular.TemplateThis.ScopeManual}"
+                                 IsChecked="{Binding SelectedScope, Converter={x:Static conv:EnumToBoolConverter.Instance}, ConverterParameter=Manual}"
+                                 AutomationProperties.AutomationId="Tabular_ScopeManual"/>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+                        <Button Classes="tool" MinWidth="64" Content="{loc:Str Tabular.TemplateThis.Cancel}"
+                                Command="{Binding CancelTemplateThisCommand}"
+                                AutomationProperties.AutomationId="Tabular_TemplateCancel"/>
+                        <Button Classes="tool" MinWidth="64" Content="{loc:Str Tabular.TemplateThis.Save}"
+                                Command="{Binding SaveTemplateCommand}" IsDefault="True"
+                                AutomationProperties.AutomationId="Tabular_TemplateSave"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Popup>
+
+        <!-- ══ The grid, and the panels beside it ══ -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto">
+
+            <!-- The rows shown: only those in view are made, and only the window around them read; a place not read yet is a
+                 placeholder. A header click orders a small file by its column; its funnel picks it out for filtering; a right-click
+                 offers the column's actions. Ctrl and Shift add to the rows selected, which Ctrl+C copies. -->
+            <tables:NexaGrid x:Name="Table" Grid.Column="0"
+                             ItemsSource="{Binding Rows}"
+                             RowHeight="24" IsReadOnly="True" CanCopyRows="True" SelectionMode="Extended" ShowsRowLines="False"
+                             CanReturnToOwnOrder="True"
+                             AutomationProperties.AutomationId="Tabular_Grid"/>
+
+            <!-- The filters of the columns picked out. -->
+            <Border Grid.Column="1" Classes="sidePanel" Width="280" IsVisible="{Binding IsFilterPanelOpen}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="10,12">
+                        <TextBlock Classes="panelTitle" Margin="0,0,0,8" Text="{loc:Str Tabular.Filter.Title}"/>
+                        <ItemsControl ItemsSource="{Binding PickedColumns}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TabularColumnViewModel">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
+                                        <ContentControl Content="{Binding FilterEditor}"/>
+                                        <Rectangle Classes="rule"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
+            <!-- The saved templates: one applies, ✕ deletes. -->
+            <Border Grid.Column="2" Classes="sidePanel" Width="300" IsVisible="{Binding IsTemplatePanelOpen}">
+                <DockPanel Margin="10,12">
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,8" ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="panelTitle" Text="{loc:Str Tabular.TemplatePanel.Title}"/>
+                        <Button Grid.Column="1" Classes="tool" Content="✕"
+                                Command="{Binding CloseTemplatePanelCommand}"
+                                ToolTip.Tip="{loc:Str Tabular.TemplatePanel.Close}"
+                                AutomationProperties.Name="{loc:Str Tabular.TemplatePanel.Close}"
+                                AutomationProperties.AutomationId="Tabular_TemplatePanelClose"/>
+                    </Grid>
+
+                    <ToggleSwitch DockPanel.Dock="Top" Margin="0,0,0,8" FontSize="12"
+                                  OnContent="{x:Null}" OffContent="{x:Null}"
+                                  Content="{loc:Str Tabular.TemplatePanel.ShowOnlyCompatible}"
+                                  ToolTip.Tip="{loc:Str Tabular.TemplatePanel.ShowOnlyCompatibleTip}"
+                                  IsChecked="{Binding ShowOnlyCompatible}" IsVisible="{Binding !IsChooseMode}"
+                                  AutomationProperties.AutomationId="Tabular_ShowOnlyCompatible"/>
+
+                    <TextBlock DockPanel.Dock="Top" Classes="warning" Margin="0,0,0,8"
+                               Text="{loc:Str Tabular.TemplatePanel.ChooseOne}" IsVisible="{Binding IsChooseMode}"/>
+
+                    <TextBlock DockPanel.Dock="Top" Classes="muted"
+                               Text="{loc:Str Tabular.TemplatePanel.Empty}"
+                               IsVisible="{Binding PanelTemplates.Count, Converter={x:Static conv:CountConverters.IsZero}}"/>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding PanelTemplates}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TemplateItemViewModel">
+                                    <Border Classes="templateRow">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <Button Classes="templateApply"
+                                                    Command="{Binding $parent[UserControl].((vm:TabularViewModel)DataContext).ApplyTemplateCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    ToolTip.Tip="{loc:Str Tabular.TemplatePanel.ApplyTip}"
+                                                    AutomationProperties.Name="{Binding Name}"
+                                                    AutomationProperties.AutomationId="Tabular_TemplateApply">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Name}" FontSize="12" Foreground="{DynamicResource TextBrush}"/>
+                                                    <TextBlock Text="{Binding ScopeSummary}" FontSize="10" Margin="0,1,0,0"
+                                                               Foreground="{DynamicResource TextMutedBrush}"/>
+                                                    <TextBlock Text="{Binding CompatibilityNote}" FontSize="10" Margin="0,1,0,0"
+                                                               Foreground="{DynamicResource WarningBrush}"
+                                                               IsVisible="{Binding !IsCompatible}"/>
+                                                </StackPanel>
+                                            </Button>
+                                            <Button Grid.Column="1" Classes="templateDelete" Content="✕"
+                                                    Command="{Binding $parent[UserControl].((vm:TabularViewModel)DataContext).DeleteTemplateCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    ToolTip.Tip="{loc:Str Tabular.TemplatePanel.DeleteTip}"
+                                                    AutomationProperties.Name="{loc:Str Tabular.TemplatePanel.DeleteTip}"
+                                                    AutomationProperties.AutomationId="Tabular_TemplateDelete"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- ══ Status bar ══ -->
+        <Border Grid.Row="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal" Margin="8,4">
+                <TextBlock Classes="status" Text="{Binding FileName}"/>
+                <TextBlock Classes="status" Text="{Binding RowCountLabel}"
+                           AutomationProperties.Name="{Binding RowCountLabel}"
+                           AutomationProperties.AutomationId="Tabular_RowCount"/>
+                <TextBlock Classes="status" Text="{Binding ShownRowsLabel}" IsVisible="{Binding IsNarrowed}"
+                           AutomationProperties.Name="{Binding ShownRowsLabel}"
+                           AutomationProperties.AutomationId="Tabular_ShownRows"/>
+                <TextBlock Classes="status" Text="{Binding EncodingName, StringFormat={loc:Str Tabular.Footer.EncodingFormat}}"/>
+                <TextBlock Classes="status" Text="{loc:Str Tabular.Footer.SmallMode}" IsVisible="{Binding IsSmallMode}"/>
+                <TextBlock Classes="status flag" Text="{loc:Str Tabular.Footer.CountingRows}" IsVisible="{Binding IsCountingRows}"/>
+                <TextBlock Classes="status flag" Text="{loc:Str Tabular.Footer.Filtering}" IsVisible="{Binding IsFiltering}"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>
