@@ -1,7 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using Nexaflow.IO.Common;
 
 namespace Nexaflow.Features.Notebook.Models;
 
@@ -10,23 +15,86 @@ namespace Nexaflow.Features.Notebook.Models;
 public enum NotebookCellKind { Code, Markdown, Raw }
 
 /// <summary>What a stored code-cell output is: console <see cref="Stream"/> text, a <see cref="Text"/>
-/// (execute-result / display-data text/plain) payload, a rendered <see cref="Image"/> (noted by MIME type
-/// only — the pixels aren't surfaced to text tools), or an <see cref="Error"/> (exception + traceback).</summary>
+/// (execute-result / display-data text/plain) payload, an <see cref="Image"/>, or an <see cref="Error"/>
+/// (exception + traceback).</summary>
 public enum NotebookOutputKind { Stream, Text, Image, Error }
 
-/// <summary>One decoded code-cell output. <see cref="Text"/> is the human-readable payload; for an
-/// <see cref="NotebookOutputKind.Image"/> output it is a short note of the image's MIME type.</summary>
-public sealed record NotebookOutput(NotebookOutputKind Kind, string Text);
+/// <summary>
+/// One decoded code-cell output. <see cref="Text"/> is the human-readable payload, with the terminal's colour codes taken out; for an
+/// <see cref="NotebookOutputKind.Image"/> output it is the image's MIME type.
+/// </summary>
+public sealed record NotebookOutput(NotebookOutputKind Kind, string Text)
+{
+    /// <summary>The stream a <see cref="NotebookOutputKind.Stream"/> output was written to — <c>stdout</c>, <c>stderr</c> — or null.</summary>
+    public string? Stream { get; init; }
+
+    /// <summary>An image output's bytes, where it is a picture the page can draw (PNG, JPEG, GIF, BMP, WebP); null for anything else.</summary>
+    public byte[]? Picture { get; init; }
+
+    /// <summary>
+    /// Whether this is the plain text a picture in the same result stands in for — Jupyter's <c>&lt;Figure size 640x480&gt;</c>. Kept for a
+    /// reader of text, which has no picture; not drawn beside the picture it describes.
+    /// </summary>
+    public bool StandsInForPicture { get; init; }
+
+    /// <summary>The text as the page shows it: without the line break a printed line ends on, which would only leave a blank row under it.</summary>
+    public string ShownText => Text.TrimEnd('\r', '\n');
+
+    public bool HasPicture => Picture is not null;
+
+    /// <summary>Text the kernel wrote — printed, a result, an error — rather than a picture.</summary>
+    public bool IsPrinted => Kind != NotebookOutputKind.Image;
+
+    /// <summary>A picture the page cannot draw — an SVG, say — which it can only name by its type.</summary>
+    public bool IsPictureOnlyNamed => Kind == NotebookOutputKind.Image && Picture is null;
+
+    public bool IsError => Kind == NotebookOutputKind.Error;
+
+    /// <summary>Written to the error stream: warnings and progress, mostly — set apart from what the code printed.</summary>
+    public bool IsStandardError => Kind == NotebookOutputKind.Stream && string.Equals(Stream, "stderr", StringComparison.Ordinal);
+}
 
 /// <summary>One parsed cell: its kind, its (decoded, joined) source, a code cell's execution count, and any
 /// stored outputs (empty for markdown/raw cells and un-run code cells).</summary>
 public sealed record NotebookCell(
-    NotebookCellKind Kind, string Source, int? ExecutionCount, IReadOnlyList<NotebookOutput> Outputs);
+    NotebookCellKind Kind, string Source, int? ExecutionCount, IReadOnlyList<NotebookOutput> Outputs)
+{
+    private static readonly IReadOnlyDictionary<string, byte[]> NoAttachments = new Dictionary<string, byte[]>();
+
+    /// <summary>
+    /// The pictures the cell carries inside the notebook (nbformat <c>attachments</c>), by the name its markdown gives them after
+    /// <c>attachment:</c> — a picture pasted into a markdown cell lives here rather than beside the file.
+    /// </summary>
+    public IReadOnlyDictionary<string, byte[]> Attachments { get; init; } = NoAttachments;
+}
 
 /// <summary>A parsed notebook: the kernel's tree-sitter grammar id (e.g. "python") and its cells in order.</summary>
-public sealed record NotebookDocument(string GrammarId, IReadOnlyList<NotebookCell> Cells)
+public sealed partial record NotebookDocument(string GrammarId, IReadOnlyList<NotebookCell> Cells)
 {
     public static readonly NotebookDocument Empty = new("python", []);
+
+    /// <summary>Picture types an output can carry that the page draws.</summary>
+    private static readonly HashSet<string> Drawn = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "image/png", "image/jpeg", "image/gif", "image/bmp", "image/webp",
+    };
+
+    public int CodeCellCount => Cells.Count(cell => cell.Kind == NotebookCellKind.Code);
+
+    public int MarkdownCellCount => Cells.Count(cell => cell.Kind == NotebookCellKind.Markdown);
+
+    /// <summary>
+    /// Reads the notebook at <paramref name="path"/> through the runtime's file system — on disk, in an archive or on a location — and parses
+    /// it, both away from the thread that asked: a notebook of plots is megabytes of encoded pictures. Null where it cannot be read.
+    /// </summary>
+    public static async Task<NotebookDocument?> ReadAsync(IVirtualFileSystem files, string path, CancellationToken ct = default)
+    {
+        string json;
+        try { json = await files.ReadAllTextAsync(path, ct: ct).ConfigureAwait(false); }
+        catch (Exception e) when (e is not OperationCanceledException) { return null; }
+
+        return await Task.Run(() => Parse(json), ct).ConfigureAwait(false);
+    }
 
     /// <summary>Parses an <c>.ipynb</c> (nbformat JSON). Cell <c>source</c> (a string or array of line-strings)
     /// is decoded — JSON escapes resolved, lines joined — so the real multi-line source is recovered. Never
@@ -48,7 +116,10 @@ public sealed record NotebookDocument(string GrammarId, IReadOnlyList<NotebookCe
                     if (cell.ValueKind != JsonValueKind.Object) continue;
                     int? exec = cell.TryGetProperty("execution_count", out var ec) && ec.ValueKind == JsonValueKind.Number
                         ? ec.GetInt32() : null;
-                    cells.Add(new NotebookCell(CellKind(cell), DecodeSource(cell), exec, DecodeOutputs(cell)));
+                    cells.Add(new NotebookCell(CellKind(cell), DecodeSource(cell), exec, DecodeOutputs(cell))
+                    {
+                        Attachments = DecodeAttachments(cell),
+                    });
                 }
             return new NotebookDocument(grammar, cells);
         }
@@ -77,9 +148,14 @@ public sealed record NotebookDocument(string GrammarId, IReadOnlyList<NotebookCe
         return sb.ToString();
     }
 
-    /// <summary>Decodes a code cell's <c>outputs</c> array (nbformat 4): stream text, execute-result /
-    /// display-data text (image mimetypes noted by name), and errors (ename/evalue + traceback). Non-code
-    /// cells and un-run cells have no <c>outputs</c> and yield an empty list.</summary>
+    /// <summary>What a kernel wrote, as text: joined, with the terminal colour codes a traceback is written in taken out.</summary>
+    private static string Printed(JsonElement el) => TerminalColours().Replace(JoinStringOrArray(el), string.Empty);
+
+    /// <summary>
+    /// Decodes a code cell's <c>outputs</c> array (nbformat 4): stream text, execute-result / display-data text and pictures, and errors
+    /// (ename/evalue + traceback). A result drawn as a picture keeps its text as the picture's stand-in, and the first picture the page can
+    /// draw is decoded; any other picture is noted by its type. Non-code cells and un-run cells have no <c>outputs</c> and yield an empty list.
+    /// </summary>
     private static IReadOnlyList<NotebookOutput> DecodeOutputs(JsonElement cell)
     {
         if (!cell.TryGetProperty("outputs", out var outs) || outs.ValueKind != JsonValueKind.Array)
@@ -97,28 +173,21 @@ public sealed record NotebookDocument(string GrammarId, IReadOnlyList<NotebookCe
                 {
                     var name = o.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String
                         ? n.GetString() : null;
-                    var text = o.TryGetProperty("text", out var t) ? JoinStringOrArray(t) : "";
-                    list.Add(new NotebookOutput(NotebookOutputKind.Stream,
-                        string.IsNullOrEmpty(name) ? text : $"[{name}] {text}"));
+                    var text = o.TryGetProperty("text", out var t) ? Printed(t) : "";
+                    list.Add(new NotebookOutput(NotebookOutputKind.Stream, text) { Stream = string.IsNullOrEmpty(name) ? null : name });
                     break;
                 }
                 case "execute_result":
                 case "display_data":
                     if (o.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object)
-                    {
-                        if (data.TryGetProperty("text/plain", out var tp))
-                            list.Add(new NotebookOutput(NotebookOutputKind.Text, JoinStringOrArray(tp)));
-                        foreach (var prop in data.EnumerateObject())
-                            if (prop.Name.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
-                                list.Add(new NotebookOutput(NotebookOutputKind.Image, prop.Name));
-                    }
+                        DecodeData(data, list);
                     break;
                 case "error":
                 {
                     var ename  = o.TryGetProperty("ename",  out var en) && en.ValueKind == JsonValueKind.String ? en.GetString() : "";
                     var evalue = o.TryGetProperty("evalue", out var ev) && ev.ValueKind == JsonValueKind.String ? ev.GetString() : "";
                     var header = $"{ename}: {evalue}".Trim(':', ' ');
-                    var trace  = o.TryGetProperty("traceback", out var tb) ? JoinStringOrArray(tb) : "";
+                    var trace  = o.TryGetProperty("traceback", out var tb) ? Printed(tb) : "";
                     list.Add(new NotebookOutput(NotebookOutputKind.Error,
                         string.IsNullOrEmpty(trace) ? header : $"{header}\n{trace}"));
                     break;
@@ -126,6 +195,54 @@ public sealed record NotebookDocument(string GrammarId, IReadOnlyList<NotebookCe
             }
         }
         return list;
+    }
+
+    /// <summary>One result's representations: its text, then each picture — the first the page can draw decoded, the rest noted by type.</summary>
+    private static void DecodeData(JsonElement data, List<NotebookOutput> list)
+    {
+        var pictures = new List<NotebookOutput>();
+        byte[]? drawn = null;
+        foreach (var prop in data.EnumerateObject())
+        {
+            if (!prop.Name.StartsWith("image/", StringComparison.OrdinalIgnoreCase)) continue;
+
+            var picture = drawn is null && Drawn.Contains(prop.Name) ? Decoded(prop.Value) : null;
+            drawn ??= picture;
+            pictures.Add(new NotebookOutput(NotebookOutputKind.Image, prop.Name) { Picture = picture });
+        }
+
+        if (data.TryGetProperty("text/plain", out var plain))
+            list.Add(new NotebookOutput(NotebookOutputKind.Text, Printed(plain)) { StandsInForPicture = drawn is not null });
+        list.AddRange(pictures);
+    }
+
+    /// <summary>Base64 an nbformat value carries — a string, or one split over lines — as bytes; null where it is not base64.</summary>
+    private static byte[]? Decoded(JsonElement el)
+    {
+        var encoded = JoinStringOrArray(el);
+        if (encoded.Length == 0) return null;
+        try { return Convert.FromBase64String(encoded); }
+        catch (FormatException) { return null; }
+    }
+
+    /// <summary>A markdown cell's <c>attachments</c>: each name, and the first picture under it the page can draw.</summary>
+    private static IReadOnlyDictionary<string, byte[]> DecodeAttachments(JsonElement cell)
+    {
+        if (!cell.TryGetProperty("attachments", out var attachments) || attachments.ValueKind != JsonValueKind.Object)
+            return new Dictionary<string, byte[]>();
+
+        var named = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        foreach (var attachment in attachments.EnumerateObject())
+        {
+            if (attachment.Value.ValueKind != JsonValueKind.Object) continue;
+            foreach (var bundle in attachment.Value.EnumerateObject())
+                if (Drawn.Contains(bundle.Name) && Decoded(bundle.Value) is { } bytes)
+                {
+                    named[attachment.Name] = bytes;
+                    break;
+                }
+        }
+        return named;
     }
 
     /// <summary>The kernel language (<c>metadata.kernelspec.language</c> / <c>language_info.name</c>) mapped to
@@ -158,4 +275,8 @@ public sealed record NotebookDocument(string GrammarId, IReadOnlyList<NotebookCe
             _                      => "python",
         };
     }
+
+    /// <summary>A terminal's control sequences (ESC [ … letter): the colours IPython writes a traceback in.</summary>
+    [GeneratedRegex(@"\x1B\[[0-?]*[ -/]*[@-~]")]
+    private static partial Regex TerminalColours();
 }

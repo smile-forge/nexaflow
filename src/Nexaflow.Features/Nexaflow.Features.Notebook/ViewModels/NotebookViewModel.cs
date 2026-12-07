@@ -1,29 +1,36 @@
+using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.IO;
-using System.Text;
+using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Notebook.Models;
 using Nexaflow.IO.Common;
-using Nexaflow.Syntax;
-using Nexaflow.Localization;
+using Nexaflow.IO.Documents;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
 
 namespace Nexaflow.Features.Notebook.ViewModels;
 
 /// <summary>
-/// The Notebook page's view-model: parses an <c>.ipynb</c> into ordered cells (markdown + code) and builds a
-/// per-cell outline of the code structure. A notebook is a structured cell document, not a flat source file —
-/// it gets its own feature rather than riding the code editor.
+/// The Notebook page's view-model: the notebook read (<see cref="NotebookDocument"/>) shown as its cells in order, the outline of what its
+/// code declares beside them, the zoom its text is drawn at, and the assistant's reads of it. A notebook is a structured cell document, not a
+/// flat source file — it gets its own feature rather than riding the code editor.
 /// </summary>
 public sealed partial class NotebookViewModel : ObservableObject, IPageViewModel
 {
-    private readonly CodeStructureExtractor _extractor = new();
     private readonly IShellServices _shell;
-    private string _grammarId = "python";
-    private int _codeCells, _markdownCells;
+
+    /// <summary>The runtime's file system the notebook is read through — on disk, in an archive or on a location.</summary>
+    private readonly IVirtualFileSystem _vfs;
+
+    /// <summary>The notebook as read, which the assistant's reads answer from; empty until it has been.</summary>
+    private NotebookDocument _notebook = NotebookDocument.Empty;
+
+    /// <summary>The one read of the file, however many times the page asks for it.</summary>
+    private Task? _loading;
 
     public NotebookViewModel(string filePath, IShellServices shell, IVirtualFileSystem vfs)
     {
@@ -32,71 +39,62 @@ public sealed partial class NotebookViewModel : ObservableObject, IPageViewModel
         _vfs     = vfs;
     }
 
-    /// <summary>The runtime's file system the notebook is read through — on disk, in an archive or on a location.</summary>
-    private readonly IVirtualFileSystem _vfs;
-
     public string FilePath { get; }
     public string FileName => _vfs.GetDisplayName(FilePath);
 
-    public ObservableCollection<NotebookCellViewModel> Cells { get; } = [];
+    /// <summary>The cells in notebook order, made once the file is read.</summary>
+    [ObservableProperty] private IReadOnlyList<NotebookCellViewModel> _cells = [];
+
+    /// <summary>What the code cells declare, each line going to its cell (<see cref="NotebookOutline"/>).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOutline))]
+    private IReadOnlyList<NotebookOutlineEntry> _outline = [];
+
+    /// <summary>Whether there is an outline to show — a notebook that declares nothing gets no empty column.</summary>
+    public bool HasOutline => Outline.Count > 0;
 
     [ObservableProperty] private bool _isLoaded;
-    [ObservableProperty] private string _outlineMarkdown = string.Empty;
-    [ObservableProperty] private bool _hasOutline;
 
-    /// <summary>Reads + parses the notebook off the UI thread, then populates the cells + outline. Safe to call
-    /// from the view's Loaded handler (the continuation runs on the UI thread).</summary>
-    public async Task LoadAsync()
+    /// <summary>This tab's zoom over the shell's text size, which every cell is drawn at.</summary>
+    public TextZoom Zoom { get; } = new();
+
+    /// <summary>A cell is to be brought to the top of the page — one the outline went to. The 0-based index of the cell.</summary>
+    public event Action<int>? CellShowRequested;
+
+    /// <summary>
+    /// Reads and parses the notebook away from the page's thread, then shows its cells and outline. Asked as often as the page likes — the
+    /// file is read once.
+    /// </summary>
+    public Task LoadAsync() => _loading ??= ReadAsync();
+
+    private async Task ReadAsync()
     {
-        string text;
         // Read through the runtime's file system, so an .ipynb inside a disk image, an archive or on a location resolves.
-        try { text = await _vfs.ReadAllTextAsync(FilePath).ConfigureAwait(true); }
-        catch { IsLoaded = true; return; }
+        var notebook = await NotebookDocument.ReadAsync(_vfs, FilePath).ConfigureAwait(true);
+        if (notebook is null)
+        {
+            IsLoaded = true;
+            return;
+        }
 
-        var notebook = NotebookDocument.Parse(text);
-        _grammarId = notebook.GrammarId;
+        var outline = await Task.Run(() => NotebookOutline.Of(notebook)).ConfigureAwait(true);
 
-        // Hits are cell positions, so re-parsing invalidates every one of them.
+        // Hits are cell positions, so new cells invalidate every one of them.
         ClearSearch();
 
-        Cells.Clear();
-        _codeCells = _markdownCells = 0;
-        foreach (var cell in notebook.Cells)
-        {
-            Cells.Add(new NotebookCellViewModel(cell, notebook.GrammarId));
-            if (cell.Kind == NotebookCellKind.Code) _codeCells++;
-            else if (cell.Kind == NotebookCellKind.Markdown) _markdownCells++;
-        }
-
-        BuildOutline(notebook);
-        IsLoaded = true;
+        var beside = new DocumentPictures(_vfs, Path.GetDirectoryName(FilePath));
+        _notebook = notebook;
+        Cells     = [.. notebook.Cells.Select(cell => NotebookCellViewModel.For(cell, notebook.GrammarId, beside))];
+        Outline   = outline;
+        IsLoaded  = true;
     }
 
-    /// <summary>A markdown outline of the notebook's code structure — each code cell's declared types and
-    /// top-level functions — extracted from the decoded cell source.</summary>
-    private void BuildOutline(NotebookDocument notebook)
+    /// <summary>Goes to the cell an outline line names: the cell brought to the top of the page.</summary>
+    [RelayCommand]
+    private void ShowOutlineEntry(NotebookOutlineEntry? entry)
     {
-        var sb = new StringBuilder();
-        int cellNo = 0;
-        foreach (var cell in notebook.Cells)
-        {
-            cellNo++;
-            if (cell.Kind != NotebookCellKind.Code) continue;
-            var outline = _extractor.Extract(notebook.GrammarId, cell.Source);
-            if (!outline.HasContent) continue;
-
-            sb.Append("**").Append(Str.Format("Notebook.Outline.CellFormat", cellNo)).AppendLine("**").AppendLine();
-            foreach (var t in outline.Types)
-            {
-                sb.Append("- `").Append(t.Name).AppendLine("`");
-                foreach (var m in t.Members) sb.Append("  - `").Append(m.Signature).AppendLine("`");
-            }
-            foreach (var m in outline.TopLevel) sb.Append("- `").Append(m.Signature).AppendLine("`");
-            sb.AppendLine();
-        }
-
-        OutlineMarkdown = sb.ToString();
-        HasOutline = sb.Length > 0;
+        if (entry is null || entry.CellIndex < 0 || entry.CellIndex >= Cells.Count) return;
+        CellShowRequested?.Invoke(entry.CellIndex);
     }
 
     // ── IPageViewModel: AI surface ────────────────────────────────────────
@@ -108,25 +106,7 @@ public sealed partial class NotebookViewModel : ObservableObject, IPageViewModel
     /// </summary>
     public bool IsContextReady => IsLoaded;
 
-    public string GetContext()
-    {
-        var sb = new StringBuilder();
-        sb.Append($"Jupyter notebook \"{FileName}\" ({_grammarId} kernel): "
-                + $"{_codeCells} code cell(s), {_markdownCells} markdown cell(s).");
-
-        if (Cells.Count > 0)
-        {
-            const int Preview = 15;
-            sb.Append("\nCells:");
-            for (int i = 0; i < Cells.Count && i < Preview; i++)
-                sb.Append($"\n  [{i + 1}] {KindName(Cells[i].Kind)}: {FirstLine(Cells[i].Source)}");
-            if (Cells.Count > Preview)
-                sb.Append($"\n  … (+{Cells.Count - Preview} more cell(s))");
-        }
-
-        sb.Append("\nUse read_notebook to read every cell's full source + outputs, or read_cell for one cell.");
-        return sb.ToString();
-    }
+    public string GetContext() => NotebookTranscript.Account(FileName, _notebook);
 
     /// <summary>The notebook file is this page's scope boundary — required now the page exposes tools.</summary>
     public string? GetSecurityContext() => FilePath;
@@ -140,7 +120,7 @@ public sealed partial class NotebookViewModel : ObservableObject, IPageViewModel
 
     public IReadOnlyList<IClientTool> GetClientTools() =>
     [
-        // Pure reads over the already-parsed in-memory cells — no UI mutation, so no dispatcher marshaling.
+        // Pure reads over the notebook as read — an immutable record, so no dispatcher marshaling.
         new DelegateClientTool(
             "read_notebook",
             "Read the entire notebook as text: every cell in order with its 1-based index, kind "
@@ -150,11 +130,10 @@ public sealed partial class NotebookViewModel : ObservableObject, IPageViewModel
             ToolSafety.SafeOperation,
             (arguments, ct) =>
             {
-                if (Cells.Count == 0)
+                var notebook = _notebook;
+                if (notebook.Cells.Count == 0)
                     return Task.FromResult(ToolResult.Error("The notebook is empty or not loaded."));
-                var sb = new StringBuilder();
-                for (int i = 0; i < Cells.Count; i++) AppendCell(sb, i + 1, Cells[i]);
-                return Task.FromResult(ToolResult.Ok($"read {Cells.Count} cell(s)", sb.ToString().TrimEnd()));
+                return Task.FromResult(ToolResult.Ok($"read {notebook.Cells.Count} cell(s)", NotebookTranscript.Whole(notebook)));
             }),
         new DelegateClientTool(
             "read_cell",
@@ -163,55 +142,12 @@ public sealed partial class NotebookViewModel : ObservableObject, IPageViewModel
             ToolSafety.SafeOperation,
             (arguments, ct) =>
             {
+                var cells = _notebook.Cells;
                 int index = ToolArgs.Int(arguments, "index", 0);
-                if (index < 1 || index > Cells.Count)
+                if (index < 1 || index > cells.Count)
                     return Task.FromResult(ToolResult.Error(
-                        $"Cell {index} is out of range — the notebook has {Cells.Count} cell(s)."));
-                var sb = new StringBuilder();
-                AppendCell(sb, index, Cells[index - 1]);
-                return Task.FromResult(ToolResult.Ok($"read cell {index}", sb.ToString().TrimEnd()));
+                        $"Cell {index} is out of range — the notebook has {cells.Count} cell(s)."));
+                return Task.FromResult(ToolResult.Ok($"read cell {index}", NotebookTranscript.Cell(index, cells[index - 1])));
             }),
     ];
-
-    private static string KindName(NotebookCellKind kind) => kind switch
-    {
-        NotebookCellKind.Code     => "code",
-        NotebookCellKind.Markdown => "markdown",
-        _                         => "raw",
-    };
-
-    /// <summary>First non-empty line of a cell's source, trimmed to one short line for the context digest.</summary>
-    private static string FirstLine(string source, int max = 80)
-    {
-        foreach (var raw in source.Split('\n'))
-        {
-            var line = raw.Trim();
-            if (line.Length == 0) continue;
-            return line.Length > max ? line[..max] + "…" : line;
-        }
-        return "(empty)";
-    }
-
-    /// <summary>Renders one cell — header, source, then each stored output — for the read tools.</summary>
-    private static void AppendCell(StringBuilder sb, int index, NotebookCellViewModel cell)
-    {
-        sb.Append("── Cell ").Append(index).Append(" (").Append(KindName(cell.Kind)).Append(") ──\n");
-        sb.Append(cell.Source).Append('\n');
-        if (cell.Outputs.Count > 0)
-        {
-            sb.Append("Outputs:\n");
-            foreach (var o in cell.Outputs)
-                sb.Append("  [").Append(OutputLabel(o.Kind)).Append("] ").Append(o.Text.Trim()).Append('\n');
-        }
-        sb.Append('\n');
-    }
-
-    private static string OutputLabel(NotebookOutputKind kind) => kind switch
-    {
-        NotebookOutputKind.Stream => "stream",
-        NotebookOutputKind.Text   => "result",
-        NotebookOutputKind.Image  => "image",
-        NotebookOutputKind.Error  => "error",
-        _                         => "output",
-    };
 }

@@ -9,6 +9,7 @@ using Nexaflow.Features.Notebook.ViewModels;
 using Nexaflow.Search;
 using Nexaflow.Tests.Fixtures;
 using NSubstitute;
+using System.Collections.Generic;
 
 namespace Nexaflow.Tests.Features.Search;
 
@@ -88,7 +89,7 @@ public class NotebookSearchableTests : SearchableContentConformanceTests
     protected override string Snapshot(ISearchable page)
     {
         var vm = (NotebookViewModel)page;
-        return $"{vm.IsSearchActive}|{vm.SearchMatchCount}|{vm.CurrentSearchTerm}|{vm.ScrollToCellIndex}|" +
+        return $"{vm.IsSearchActive}|{vm.SearchMatchCount}|{vm.CurrentSearchTerm}|{vm.CurrentHitIndex}|" +
                string.Join(",", vm.Cells.Select((c, i) => c.IsSearchHit ? i.ToString() : "").Where(s => s.Length > 0));
     }
 
@@ -135,11 +136,12 @@ public class NotebookSearchableTests : SearchableContentConformanceTests
 
         Assert.AreEqual(3, vm.Cells.Count, "a notebook is read in order — cells build on the ones above them");
         CollectionAssert.AreEqual(new[] { true, false, true }, vm.Cells.Select(c => c.IsSearchHit).ToArray());
-        Assert.AreEqual(0, vm.ScrollToCellIndex, "and the page moves to the first hit");
+        Assert.AreEqual(0, vm.CurrentHitIndex, "and the page stands on the first hit");
+        Assert.IsTrue(vm.Cells[0].IsCurrentHit);
     });
 
     [TestMethod]
-    public void ACodeCellCarriesTheSpansSoTheWordsThemselvesArePainted() => WithPage(async page =>
+    public void EveryHitCellCarriesTheSpansSoTheWordsThemselvesAreMarked() => WithPage(async page =>
     {
         var vm = (NotebookViewModel)page;
 
@@ -149,9 +151,27 @@ public class NotebookSearchableTests : SearchableContentConformanceTests
         Assert.AreEqual(2, code.SearchSpans.Count, "both occurrences in the cell's source");
         foreach (var (offset, length) in code.SearchSpans)
             Assert.AreEqual("alpha42", code.Source.Substring(offset, length),
-                "a span that does not sit on the word would paint the wrong characters");
+                "a span that does not sit on the word would mark the wrong characters");
+
+        var markdown = vm.Cells[0];
+        Assert.AreEqual("alpha42", markdown.Source.Substring(markdown.SearchSpans.Single().Offset, 7),
+            "prose is drawn from its source too, so a markdown cell's words are marked as a code cell's are");
 
         Assert.AreEqual(0, vm.Cells[1].SearchSpans.Count, "a cell that missed carries nothing");
+    });
+
+    [TestMethod]
+    public void EveryStep_AsksThePageToShowTheHit_TheSameCellAgainIncluded() => WithPage(async page =>
+    {
+        var vm = (NotebookViewModel)page;
+        var shown = new List<int>();
+        vm.HitShowRequested += shown.Add;
+
+        await vm.SearchAsync(Query("print"), display: true, default);
+        vm.FindNextMatchCommand.Execute(null);
+
+        CollectionAssert.AreEqual(new[] { 2, 2 }, shown,
+            "one hit, stepped onto twice: the reader may have scrolled away, so it is brought back each time");
     });
 
     [TestMethod]
@@ -161,10 +181,12 @@ public class NotebookSearchableTests : SearchableContentConformanceTests
         await vm.SearchAsync(Query("alpha42"), display: true, default);
 
         vm.FindNextMatchCommand.Execute(null);
-        Assert.AreEqual(2, vm.ScrollToCellIndex);
+        Assert.AreEqual(2, vm.CurrentHitIndex);
+        CollectionAssert.AreEqual(new[] { false, false, true }, vm.Cells.Select(c => c.IsCurrentHit).ToArray(),
+            "only the cell the search stands on has its match picked out");
 
         vm.FindNextMatchCommand.Execute(null);
-        Assert.AreEqual(0, vm.ScrollToCellIndex, "then wraps back to the first");
+        Assert.AreEqual(0, vm.CurrentHitIndex, "then wraps back to the first");
     });
 
     [TestMethod]
@@ -179,7 +201,8 @@ public class NotebookSearchableTests : SearchableContentConformanceTests
         Assert.AreEqual(0, vm.SearchMatchCount);
         Assert.IsFalse(vm.Cells.Any(c => c.IsSearchHit));
         Assert.IsFalse(vm.Cells.Any(c => c.SearchSpans.Count > 0));
-        Assert.AreEqual(-1, vm.ScrollToCellIndex);
+        Assert.IsFalse(vm.Cells.Any(c => c.IsCurrentHit));
+        Assert.AreEqual(-1, vm.CurrentHitIndex);
     });
 
     [TestMethod]
@@ -193,7 +216,7 @@ public class NotebookSearchableTests : SearchableContentConformanceTests
 
         Assert.IsTrue(marked);
         CollectionAssert.AreEqual(new[] { false, false, true }, vm.Cells.Select(c => c.IsSearchHit).ToArray());
-        Assert.AreEqual(2, vm.Cells[2].SearchSpans.Count, "…and it is still painted where it matched");
+        Assert.AreEqual(2, vm.Cells[2].SearchSpans.Count, "…and it is still marked where it matched");
     });
 
 }

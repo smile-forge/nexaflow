@@ -1,0 +1,304 @@
+{
+  "branch": "claude/notebook-avalonia-821247",
+  "nodes": {
+    "notebook": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Notebook/NotebookJourneyTests.cs",
+            "class": "NotebookJourneyTests"
+          }
+        ]
+      }
+    },
+    "notebook-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Notebook/NotebookJourneyTests.cs",
+            "class": "NotebookJourneyTests",
+            "method": "Notebook_Controls_RespondInOnePass"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/NotebookViewTests.cs",
+            "class": "NotebookViewTests"
+          }
+        ]
+      }
+    },
+    "notebook-cells": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/Models/Notebook.cs",
+          "class": "NotebookDocument",
+          "method": "Parse"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/ViewModels/NotebookCellViewModel.cs",
+          "class": "NotebookCellViewModel",
+          "method": "For"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/Views/NotebookView.axaml"
+        }
+      ]
+    },
+    "notebook-markdown-cell": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/ViewModels/NotebookCellViewModel.cs",
+          "class": "MarkdownCellViewModel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/Models/NotebookPictures.cs",
+          "class": "NotebookPictures"
+        }
+      ]
+    },
+    "notebook-code-cell": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/ViewModels/NotebookCellViewModel.cs",
+          "class": "SourceCellViewModel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/Views/NotebookView.axaml"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Notebook/NotebookSurfaceTests.cs",
+            "class": "NotebookSurfaceTests",
+            "method": "EachCellExposesOnlyWhatItsOwnTemplateNeeds"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Notebook/NotebookSurfaceTests.cs",
+            "class": "NotebookSurfaceTests",
+            "method": "TheExecutionLabelSaysWhetherTheCellHasBeenRun"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/NotebookViewTests.cs",
+            "class": "NotebookViewTests",
+            "method": "EachCellIsDrawnByItsOwnTemplate"
+          }
+        ]
+      }
+    },
+    "notebook-outputs": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/Models/Notebook.cs",
+          "class": "NotebookOutput"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/Views/OutputPicture.cs",
+          "class": "OutputPicture"
+        }
+      ],
+      "concerns": {
+        "theming": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/Views/NotebookView.axaml"
+          }
+        ],
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/NotebookViewTests.cs",
+            "class": "NotebookViewTests",
+            "method": "ACodeCellsOutputsAreDrawnBeneathIt"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Notebook/NotebookOutputsTests.cs",
+            "class": "NotebookOutputsTests"
+          }
+        ]
+      }
+    },
+    "notebook-search": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/ViewModels/NotebookViewModel.Search.cs",
+          "class": "NotebookViewModel",
+          "method": "SearchAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/Views/CellMarks.cs",
+          "class": "CellMarks"
+        }
+      ],
+      "concerns": {
+        "theming": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/Views/NotebookView.axaml"
+          }
+        ],
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Search/NotebookSearchableTests.cs",
+            "class": "NotebookSearchableTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/NotebookViewTests.cs",
+            "class": "NotebookViewTests",
+            "method": "ASearch_MarksTheMatchedWordsInEveryCellItHit_AndBringsTheFirstIntoView"
+          }
+        ]
+      }
+    },
+    "notebook-outline": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/Models/NotebookOutline.cs",
+          "class": "NotebookOutline"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/Views/NotebookView.axaml"
+        }
+      ]
+    },
+    "notebook-outline-entries": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/Models/NotebookOutline.cs",
+          "class": "NotebookOutlineEntry"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/ViewModels/NotebookViewModel.cs",
+          "class": "NotebookViewModel",
+          "method": "ShowOutlineEntry"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Notebook/NotebookSurfaceTests.cs",
+            "class": "NotebookSurfaceTests",
+            "method": "TheOutlineColumnIsHidden_WhenTheNotebookDeclaresNothing"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Notebook/NotebookSurfaceTests.cs",
+            "class": "NotebookSurfaceTests",
+            "method": "TheOutlineListsWhatTheCodeCellsDeclare"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Notebook/NotebookSurfaceTests.cs",
+            "class": "NotebookSurfaceTests",
+            "method": "AnOutlineLine_GoesToItsCell"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/NotebookViewTests.cs",
+            "class": "NotebookViewTests",
+            "method": "AnOutlineLine_BringsItsCellToTheTop"
+          }
+        ]
+      }
+    },
+    "notebook-structure": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/Models/NotebookOutline.cs",
+          "class": "NotebookOutline",
+          "method": "Of"
+        }
+      ]
+    },
+    "notebook-ai-act-read-notebook": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/ViewModels/NotebookViewModel.cs",
+          "class": "NotebookViewModel",
+          "method": "GetClientTools"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/Models/NotebookTranscript.cs",
+          "class": "NotebookTranscript",
+          "method": "Whole"
+        }
+      ]
+    },
+    "notebook-ai-act-read-cell": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/ViewModels/NotebookViewModel.cs",
+          "class": "NotebookViewModel",
+          "method": "GetClientTools"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/Models/NotebookTranscript.cs",
+          "class": "NotebookTranscript",
+          "method": "Cell"
+        }
+      ]
+    },
+    "notebook-ai-context": {
+      "links": [
+        {
+          "type": "code",
+          "status": "should",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/ViewModels/NotebookViewModel.cs"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Notebook/Models/NotebookTranscript.cs",
+          "class": "NotebookTranscript",
+          "method": "Account"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 19,
+  "touched_nodes": [
+    "notebook",
+    "notebook-ai-act-read-cell",
+    "notebook-ai-act-read-notebook",
+    "notebook-ai-context",
+    "notebook-cells",
+    "notebook-code-cell",
+    "notebook-markdown-cell",
+    "notebook-outline",
+    "notebook-outline-entries",
+    "notebook-outputs",
+    "notebook-search",
+    "notebook-structure",
+    "notebook-ui"
+  ]
+}
