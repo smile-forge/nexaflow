@@ -45,7 +45,8 @@ public sealed class PanZoomViewChangedEventArgs(RoutedEvent routedEvent, PanZoom
 /// <para>
 /// A zoom the reader asks for by a step — the wheel, a chip, Fit, 1:1 — glides there over <see cref="GlideDuration"/>, so the
 /// eye follows where it went; one that follows the hand — a pinch, a drag, the overview — and a view a host restores land at once.
-/// <see cref="View"/> is where the view is going from the moment it is asked, so nothing reckoning with it waits on the glide.
+/// <see cref="View"/> is where the view is going from the moment it is asked, so nothing reckoning with it waits on the glide;
+/// <see cref="ShownView"/> is where it is drawn, frame by frame, for whatever is drawn over the content to stay on it.
 /// </para>
 /// <para>
 /// The view the surface picks for itself — the fit on first layout, or once its content arrives — is not reported; one the reader
@@ -157,6 +158,15 @@ public class PanZoomSurface : ContentControl
     /// <summary>Where the view stands.</summary>
     public static readonly DirectProperty<PanZoomSurface, PanZoomView> ViewProperty =
         AvaloniaProperty.RegisterDirect<PanZoomSurface, PanZoomView>(nameof(View), surface => surface.View);
+
+    /// <summary>
+    /// Where the view is drawn: <see cref="View"/> itself, except while a stepped zoom glides there, when it is the view of the frame
+    /// on screen — raised for each frame. What a host draws over the content in screen space (a measurement, a handle's size) follows
+    /// this, so it stays on the content the whole way; what is reckoned from where the reader is going (the resolution to render at,
+    /// a remembered view) follows <see cref="View"/>.
+    /// </summary>
+    public static readonly DirectProperty<PanZoomSurface, PanZoomView> ShownViewProperty =
+        AvaloniaProperty.RegisterDirect<PanZoomSurface, PanZoomView>(nameof(ShownView), surface => surface.ShownView);
 
     /// <summary>The zoom against the content's own size (<see cref="NaturalScale"/>), as a percentage: what the readout says.</summary>
     public static readonly DirectProperty<PanZoomSurface, double> ZoomPercentProperty =
@@ -284,6 +294,12 @@ public class PanZoomSurface : ContentControl
         private set => SetAndRaise(ViewProperty, ref _view, value);
     }
 
+    public PanZoomView ShownView
+    {
+        get => _drawn;
+        private set => SetAndRaise(ShownViewProperty, ref _drawn, value);
+    }
+
     public double ZoomPercent
     {
         get => _zoomPercent;
@@ -409,7 +425,7 @@ public class PanZoomSurface : ContentControl
 
     private void Draw(PanZoomView view)
     {
-        _drawn = view;
+        ShownView = view;
         _transform.Matrix = new Matrix(view.Scale, 0, 0, view.Scale, view.X, view.Y);
     }
 

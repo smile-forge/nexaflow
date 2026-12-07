@@ -276,9 +276,14 @@ public class PanZoomSurfaceTests
             Assert.AreEqual(was.Scale * 1.15, surface.View.Scale, Tol, "where the view is going is its view from the moment it is asked");
             var drawn = Drawn(surface);
             Assert.IsTrue(drawn.Scale >= was.Scale && drawn.Scale < surface.View.Scale, "the drawing sets off from where it was, and is still on its way");
+            Assert.AreEqual(drawn, surface.ShownView, "what is drawn over the content can follow the drawing, not the destination");
 
+            var shown = new List<PanZoomView>();
+            surface.PropertyChanged += (_, e) => { if (e.Property == PanZoomSurface.ShownViewProperty) shown.Add(surface.ShownView); };
             Frames(window);
             Assert.AreEqual(surface.View, Drawn(surface), "and lands where the view went");
+            Assert.AreEqual(surface.View, surface.ShownView);
+            Assert.IsTrue(shown.Count > 1, "told of the drawn view frame by frame, not once at the end");
         });
     });
 
