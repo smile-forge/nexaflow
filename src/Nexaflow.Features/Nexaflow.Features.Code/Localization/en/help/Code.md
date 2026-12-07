@@ -25,7 +25,7 @@ Shows a source file with syntax colouring and an outline of its structure, and l
 
 ## Editing and saving
 - Save with Ctrl+S, or from the toolbar, where the encoding and line-ending controls sit beside it. [Show me](locate:Editor_Encoding,Editor_Eol,Editor_Save)
-- The encoding is detected when the file opens. Change it and the file is re-read, after asking if you have unsaved edits.
+- The encoding is detected when the file opens. Change it and the file is re-read in it, after asking if you have unsaved edits; a reload or a change on disk keeps the one you chose.
 - Save keeps the line endings the file had, or writes LF, CRLF or CR throughout. The footer names the current ones, including Mixed.
 - A source file opened from inside a ZIP saves back into the archive, not out to a copy.
 - Undo back to the state you saved and the unsaved marker clears.
@@ -33,7 +33,8 @@ Shows a source file with syntax colouring and an outline of its structure, and l
 - MD5 or SHA-256 of the whole file or of the selection is copied to the clipboard and shown to you. Commands that need a selection appear only when there is one.
 - Base64 encodes or decodes the selection in place, and tells you when the selection is not valid Base64.
 - Line operations are on [the line counter in the footer](locate:Editor_LineCommands): convert line endings for any file, and for prose and data remove empty lines, drop duplicates, or sort A→Z or Z→A. They are hidden for code and markup.
-- Turn line numbers on or off with [one toggle](locate:Editor_LineNumbers). The footer also shows the file size and line count.
+- Turn line numbers on or off with [one toggle](locate:Editor_LineNumbers), and show spaces, tabs and line ends with [the one beside it](locate:Editor_Whitespace). The footer also shows the file size and line count.
+- Zoom the text with Ctrl+wheel, Ctrl+plus and Ctrl+minus, or pick a size from [the percentage in the footer](locate:Code_ZoomLabel); Ctrl+0 puts it back. It scales the text size set in Options, for this tab alone.
 
 ## Finding text
 - Type `?` and a term in the AI bar to search this file.
