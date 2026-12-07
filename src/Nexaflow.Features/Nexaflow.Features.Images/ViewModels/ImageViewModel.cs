@@ -462,6 +462,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         OnPropertyChanged(nameof(IsEmpty));
         _collageComputed = false;   // re-scatter the smaller set when the collage is next shown
         _dotBlock        = -1;      // force the dot window to rebuild
+        if (ShowsBursts) FindBursts();   // a burst may have lost a shot, or its sharpest
 
         if (_paths.Count == 0)
         {
@@ -617,6 +618,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         Thumbnails.Clear();
         AddPictureItems();
         ReadRatings();
+        if (ShowsBursts) FindBursts();
         _dotBlock        = -1;      // the dot window is rebuilt for the larger set
         _collageComputed = false;   // and the collage scattered afresh
         _thumbsRequested = false;   // with thumbnails for every picture, once a grid shows them
@@ -781,6 +783,114 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         if (IsAlbum || IsExplore || IsCollage) EnsureThumbnailsRequested();
         if (IsCollage) EnsureCollageLayout();
     }
+
+    // ── Bursts: runs of near-identical shots, and the sharpest of each ───────
+
+    /// <summary>What the set's shots were read to look like, kept while the viewer is open.</summary>
+    private ShotLooks? _shotLooks;
+
+    private CancellationTokenSource? _burstsFound;
+
+    /// <summary>The bursts marked on the cards: each one's shots in the set's order, and its sharpest.</summary>
+    private IReadOnlyList<(ImageThumbItem[] Shots, ImageThumbItem Sharpest)> _bursts = [];
+
+    /// <summary>Bursts found and marked on the cards: the toggle at the top.</summary>
+    [ObservableProperty] private bool _showsBursts;
+
+    /// <summary>The set's shots still being read for bursts.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(KeepSharpestCommand))]
+    private bool _isFindingBursts;
+
+    /// <summary>What was found, beside the toggle: still looking, how many bursts, or none.</summary>
+    [ObservableProperty] private string _burstsNote = string.Empty;
+
+    partial void OnShowsBurstsChanged(bool value)
+    {
+        if (value)
+        {
+            FindBursts();
+            return;
+        }
+        _burstsFound?.Cancel();
+        IsFindingBursts = false;
+        MarkBursts([]);
+    }
+
+    /// <summary>
+    /// The set's bursts found off the UI thread — see <see cref="ShotLooks"/> — and marked on its cards once every shot is read.
+    /// Found afresh whenever the set changes; what was read before is not read again.
+    /// </summary>
+    private void FindBursts()
+    {
+        _burstsFound?.Cancel();
+        if (_shell is not { } shell) return;
+        var found = _burstsFound = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+        var token = found.Token;
+        var items = _all.ToList();
+        var looks = _shotLooks ??= new ShotLooks(_editing);
+        IsFindingBursts = true;
+        BurstsNote = Str.Get("Images.Bursts.Finding");
+
+        _ = Task.Run(async () =>
+        {
+            IReadOnlyList<Burst> bursts;
+            try { bursts = await looks.FindBurstsAsync([.. items.Select(i => i.FilePath)], token); }
+            catch (OperationCanceledException) { return; }
+            await shell.RunOnUiAsync(() =>
+            {
+                if (token.IsCancellationRequested) return;
+                IsFindingBursts = false;
+                MarkBursts([.. bursts.Select(b => (b.Shots.Select(i => items[i]).ToArray(), items[b.Sharpest]))]);
+            });
+        }, token);
+    }
+
+    /// <summary>The cards of <paramref name="bursts"/> marked with where each lies in its burst, and the sharpest of each; the marks before taken off.</summary>
+    private void MarkBursts(IReadOnlyList<(ImageThumbItem[] Shots, ImageThumbItem Sharpest)> bursts)
+    {
+        foreach (var (shots, _) in _bursts)
+            foreach (var shot in shots)
+            {
+                shot.BurstMark = null;
+                shot.IsSharpest = false;
+            }
+        _bursts = bursts;
+        foreach (var (shots, sharpest) in bursts)
+        {
+            for (int i = 0; i < shots.Length; i++) shots[i].BurstMark = Str.Format("Images.Bursts.MarkFormat", i + 1, shots.Length);
+            sharpest.IsSharpest = true;
+        }
+        BurstsNote = !ShowsBursts ? string.Empty
+                   : bursts.Count == 0 ? Str.Get("Images.Bursts.None")
+                   : bursts.Count == 1 ? Str.Get("Images.Bursts.FoundOne")
+                   : Str.Format("Images.Bursts.FoundFormat", bursts.Count);
+        KeepSharpestCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>
+    /// In every burst, all but the sharpest shot rejected once the reader agrees; a shot already rated, or one whose file cannot hold a
+    /// rating, is left as it is.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanKeepSharpest))]
+    private async Task KeepSharpestAsync()
+    {
+        if (_shell is not { } shell) return;
+        var rejected = _bursts.SelectMany(b => b.Shots.Where(shot => shot != b.Sharpest && shot.Rating == PictureRating.None
+                                                                     && _editing.Ratings.WhyNotRateable(shot.FilePath) == RatingRefusal.None))
+                              .ToList();
+        if (rejected.Count == 0)
+        {
+            shell.ShowNotification(Str.Get("Images.Bursts.NothingToReject"));
+            return;
+        }
+        if (!await shell.ConfirmAsync(Str.Get("Images.Bursts.KeepSharpestTitle"), Str.Format("Images.Bursts.KeepSharpestMessageFormat", rejected.Count)))
+            return;
+        foreach (var shot in rejected.Where(_all.Contains))   // a picture deleted while the reader was asked is left out
+            Judge(shot, PictureRating.Rejected);
+    }
+
+    private bool CanKeepSharpest() => !IsFindingBursts && _bursts.Count > 0;
 
     // ── Compare: the pictures picked, side by side, zoomed together ──────────
 

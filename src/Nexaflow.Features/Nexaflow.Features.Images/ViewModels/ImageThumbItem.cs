@@ -38,6 +38,16 @@ public partial class ImageThumbItem : ObservableObject
 
     public bool HasRating => Rating != PictureRating.None;
 
+    /// <summary>Where the picture lies in a burst of near-identical shots, as its card shows it ("2 / 5"); null outside one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(InBurst))]
+    private string? _burstMark;
+
+    public bool InBurst => BurstMark is not null;
+
+    /// <summary>The sharpest shot of its burst: the one most likely kept.</summary>
+    [ObservableProperty] private bool _isSharpest;
+
     // ── Collage layout (scattered canvas placement; set once by the view-model) ──
     [ObservableProperty] private double _collageX;
     [ObservableProperty] private double _collageY;

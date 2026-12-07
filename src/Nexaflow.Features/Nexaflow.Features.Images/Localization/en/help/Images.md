@@ -45,6 +45,12 @@ When a tab holds more than one image, pick a view from the switch at the top lef
 - Narrow the set with **Show** at the top: all pictures, those not rejected, those with at least so many stars, the unrated, or only the rejected. The picture on show stays where it passes, else the next one that does. A picture you rate out of the filter stays until you change the filter, so nothing moves under your hand. [Show me](locate:Image_RatingFilter)
 - JPEG, PNG, WebP and TIFF can hold a rating. A GIF, BMP or icon has no place for one, nor can a picture inside an archive or a read-only file be rated in place; pressing a rating key on one says so.
 
+## Bursts
+
+- **Bursts** at the top marks runs of near-identical shots, as a camera's burst mode or a held shutter leaves them: neighbours taken within two seconds of each other, of one size and alike to look at. Each card in a burst shows where it lies in it, and the sharpest shot of each — the one with the crispest edges, so the one in focus and not shaken — is marked **Sharpest**. [Show me](locate:Image_Bursts,Image_BurstsNote)
+- Only pictures whose camera wrote when it took them can be in a burst, and only those taken close to a neighbour are looked at, so a folder without bursts is checked quickly.
+- **Keep the sharpest** rejects every other shot of each burst once you agree. A shot you have already rated keeps its rating, and X takes a rejection back. [Show me](locate:Image_KeepSharpest)
+
 ## Details
 
 - **Details** at the top left, or I, opens a panel beside the picture with what its file says about it: its name, type, size and dimensions; the camera and lens; the exposure — aperture, shutter speed, ISO, focal length and flash; when it was taken, by the camera's clock; where, from its GPS position; its description, author and copyright; and its colour profile. [Show me](locate:Image_Details)

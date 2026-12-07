@@ -528,6 +528,12 @@ public class ImagesEditJourneyTests : ImageEditJourneyBase
         Check("Both pictures picked with Ctrl+click", () => PickCard("first.png") && PickCard("second.png") && WaitForFs(() => Exists("Image_Compare"), 3));
         CheckDoes("Compared side by side", "Image_Compare", () => WaitForFs(() => CountOf("Image_Surface") == 2, 5));
         CheckDoes("Done goes back to the album", "Image_CompareClose", () => WaitForFs(() => !Exists("Image_CompareClose") && Exists("Image_Compare"), 3));
+
+        // Bursts: two pictures that do not say when they were taken are no burst, so there is no shot to reject.
+        Check("Bursts looked for, and none found", () => SetToggle("Image_Bursts", true)
+              && WaitForFs(() => WaitForId("Image_BurstsNote", 1)?.Name == "No bursts", 10));
+        Check("So Keep the sharpest has nothing to do", () => WaitForId("Image_KeepSharpest", 3) is { IsEnabled: false });
+        Check("The marks put away", () => SetToggle("Image_Bursts", false) && WaitForFs(() => !Exists("Image_KeepSharpest"), 3));
     }
 
     /// <summary>A card picked with Ctrl+click, found by its picture's name.</summary>

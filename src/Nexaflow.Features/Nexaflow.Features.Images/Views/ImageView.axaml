@@ -78,6 +78,12 @@
                         <Border Classes="pickedBadge" IsVisible="{Binding IsPicked}">
                             <TextBlock Text="✓"/>
                         </Border>
+                        <Border Classes="burstBadge" Classes.sharpest="{Binding IsSharpest}" IsVisible="{Binding InBurst}">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <TextBlock Text="{Binding BurstMark}"/>
+                                <TextBlock Text="{loc:Str Images.Bursts.Sharpest}" IsVisible="{Binding IsSharpest}"/>
+                            </StackPanel>
+                        </Border>
                     </Panel>
                 </DockPanel>
             </Border>
@@ -145,13 +151,25 @@
                     <!-- Which pictures show, by how they are rated: all, the keepers, the rejects -->
                     <ComboBox ItemsSource="{Binding RatingFilters}" SelectedItem="{Binding RatingFilter, Mode=TwoWay}" IsVisible="{Binding ShowsRatingFilter}"
                               MinWidth="150" Height="28" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip.Tip="{loc:Str Images.Filter.Tip}"
-                                        AutomationProperties.AutomationId="Image_RatingFilter" AutomationProperties.Name="{loc:Str Images.Filter.Label}"/>
+                              AutomationProperties.AutomationId="Image_RatingFilter" AutomationProperties.Name="{loc:Str Images.Filter.Label}"/>
 
-                              <!-- The pictures picked with Ctrl+click, side by side -->
-                              <Button Classes="tool" Margin="8,0,0,0" Command="{Binding CompareCommand}" IsVisible="{Binding ShowsCompare}"
-                                      ToolTip.Tip="{loc:Str Images.Compare.Tip}" AutomationProperties.AutomationId="Image_Compare">
-                                  <icons:IconLabel Icon="fluent:image_multiple" Text="{Binding CompareText}"/>
-                              </Button>
+                    <!-- The pictures picked with Ctrl+click, side by side -->
+                    <Button Classes="tool" Margin="8,0,0,0" Command="{Binding CompareCommand}" IsVisible="{Binding ShowsCompare}"
+                            ToolTip.Tip="{loc:Str Images.Compare.Tip}" AutomationProperties.AutomationId="Image_Compare">
+                        <icons:IconLabel Icon="fluent:image_multiple" Text="{Binding CompareText}"/>
+                    </Button>
+
+                    <!-- Runs of near-identical shots marked on the cards, and every shot but the sharpest of each rejected -->
+                    <ToggleButton Classes="tool" Margin="8,0,0,0" IsChecked="{Binding ShowsBursts, Mode=TwoWay}" IsVisible="{Binding ShowsRatingFilter}"
+                                  ToolTip.Tip="{loc:Str Images.Bursts.Tip}" AutomationProperties.AutomationId="Image_Bursts">
+                        <icons:IconLabel Icon="fluent:image_copy" Text="{loc:Str Images.Bursts.Label}"/>
+                    </ToggleButton>
+                    <TextBlock Text="{Binding BurstsNote}" IsVisible="{Binding ShowsBursts}" Classes="muted" FontSize="11" Margin="6,0,0,0" VerticalAlignment="Center"
+                               AutomationProperties.AutomationId="Image_BurstsNote"/>
+                    <Button Classes="tool" Margin="6,0,0,0" Command="{Binding KeepSharpestCommand}" IsVisible="{Binding ShowsBursts}"
+                            ToolTip.Tip="{loc:Str Images.Bursts.KeepSharpestTip}" AutomationProperties.AutomationId="Image_KeepSharpest">
+                        <icons:IconLabel Icon="fluent:target" Text="{loc:Str Images.Bursts.KeepSharpest}"/>
+                    </Button>
                 </StackPanel>
 
                 <!-- A mark when the shown photo carries edits; its name is the tab's and the breadcrumb's -->
