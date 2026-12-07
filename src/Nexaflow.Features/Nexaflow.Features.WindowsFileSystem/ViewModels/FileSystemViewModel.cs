@@ -598,6 +598,30 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
         return realized.Length == 0 ? [] : [.. Companions.WithCompanions(realized)];
     }
 
+    /// <summary>
+    /// Whether <paramref name="entry"/>'s name can be typed over where the list shows it: a file or folder of a folder — not one of
+    /// This PC's places, nor an entry inside an archive — and not while the folder left behind stands in for the next.
+    /// </summary>
+    public bool CanRenameInPlace(FileSystemEntry entry) => !entry.IsThisPcItem && !entry.InContainer && !HoldsPreviousFolder;
+
+    /// <summary>
+    /// Gives <paramref name="entry"/> the name typed over it in the list, as the Rename action would. False where the file system
+    /// cannot take that name — it is said why — so the name stays open to be put right.
+    /// </summary>
+    public bool RenameInPlace(FileSystemEntry entry, string newName)
+    {
+        if (Renaming.Refusal(entry.FullPath, newName) is { } refused)
+        {
+            _shell.ShowError(refused);
+            return false;
+        }
+
+        _ = Renaming.RenameAsync(entry.FullPath, newName);   // the rename says its own failure, and refreshes
+        return true;
+    }
+
+    private EntryRenaming Renaming => field ??= new EntryRenaming(_shell, Vfs, Companions);
+
     /// <summary>The right-drag question about a drop captured as <paramref name="plan"/>.</summary>
     public DropChoiceViewModel AskAbout(DropPlan plan) => new(DropTarget, plan);
 

@@ -10,7 +10,8 @@ namespace Nexaflow.Features.WindowsRegistry.Views;
 
 /// <summary>
 /// Draws a <see cref="RegistryViewModel"/>: the registry browser. What it holds here is only what the grid and the tree
-/// can't bind — which row a pointer is over, and keeping a key or value the page went to on screen.
+/// can't bind — which row a right-click is over, and keeping a key or value the page went to on screen. A value is modified by
+/// opening its row — a double-click or Enter — which the grid hands to the page's command.
 /// </summary>
 [ViewFor(typeof(RegistryViewModel))]
 public partial class RegistryView : UserControl
@@ -32,7 +33,7 @@ public partial class RegistryView : UserControl
     private void OnValueSelected(object? sender, SelectionChangedEventArgs e)
     {
         if (ValueList.SelectedItem is { } value)
-            ValueList.ScrollIntoView(value, null);
+            ValueList.ScrollIntoView(value);
     }
 
     /// <summary>A right-click acts on the row under it, as regedit's does: the row is selected before the menu opens.</summary>
@@ -42,15 +43,5 @@ public partial class RegistryView : UserControl
             ValueList.SelectedItem = value;
     }
 
-    /// <summary>Double-clicking a value modifies it; a double-click on a header or below the rows does nothing.</summary>
-    private void OnValueDoubleTapped(object? sender, TappedEventArgs e)
-    {
-        if (RowUnder(e.Source) is { } value && Model?.EditValueCommand is { } edit && edit.CanExecute(value))
-            edit.Execute(value);
-    }
-
-    private RegistryValue? RowUnder(object? source) =>
-        source is StyledElement hit && PointerMenus.ItemUnder<DataGridRow>(hit, ValueList) is { DataContext: RegistryValue value }
-            ? value
-            : null;
+    private RegistryValue? RowUnder(object? source) => ValueList.RowUnder(source)?.Item as RegistryValue;
 }

@@ -8,6 +8,7 @@
              xmlns:vm="using:Nexaflow.Features.SystemInfo.ViewModels"
              xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
              x:Class="Nexaflow.Features.SystemInfo.Views.ServicesView"
              x:DataType="vm:ServicesViewModel"
              AutomationProperties.AutomationId="ServicesView"
@@ -41,44 +42,43 @@
         <!-- ── The services ── -->
         <Border Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6"
                 Background="{DynamicResource SurfaceBrush}" ClipToBounds="True">
-            <DataGrid ItemsSource="{Binding VisibleServices}" AutoGenerateColumns="False" IsReadOnly="True"
-                      CanUserReorderColumns="False" RowHeight="34" FontSize="12">
-                <DataGrid.Columns>
-                    <DataGridTemplateColumn Header="{loc:Str SystemInfo.Services.Column.Service}" Width="2*" SortMemberPath="DisplayName">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="vm:ServiceItemViewModel">
-                                <StackPanel Margin="8,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding DisplayName}" Foreground="{DynamicResource TextBrush}"
-                                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Description}"/>
-                                    <TextBlock Text="{Binding Name}" Classes="muted" FontSize="10" TextTrimming="CharacterEllipsis"/>
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+            <tables:NexaGrid ItemsSource="{Binding VisibleServices}" RowHeight="34" FontSize="12" CanCopyRows="True"
+                             AutomationProperties.AutomationId="Services_List">
+                <tables:NexaGridTemplateColumn x:DataType="vm:ServiceItemViewModel" Header="{loc:Str SystemInfo.Services.Column.Service}"
+                                               Width="2*" SortKey="DisplayName" Text="{Binding DisplayName}" NamesRow="True"
+                                               AutomationProperties.AutomationId="Services_Column_Service">
+                    <DataTemplate x:DataType="vm:ServiceItemViewModel">
+                        <StackPanel Margin="8,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding DisplayName}" Foreground="{DynamicResource TextBrush}"
+                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Description}"/>
+                            <TextBlock Text="{Binding Name}" Classes="muted" FontSize="10" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
 
-                    <DataGridTemplateColumn Header="{loc:Str SystemInfo.Services.Column.Status}" Width="120" SortMemberPath="Status">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="vm:ServiceItemViewModel">
-                                <TextBlock Text="{Binding StatusLabel}" Margin="8,0" VerticalAlignment="Center" FontWeight="SemiBold"
-                                           Classes="verdict" Classes.good="{Binding IsRunning}"
-                                           Classes.warning="{Binding IsInTransition}" Classes.quiet="{Binding IsStopped}"/>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+                <tables:NexaGridTemplateColumn x:DataType="vm:ServiceItemViewModel" Header="{loc:Str SystemInfo.Services.Column.Status}"
+                                               Width="120" SortKey="Status" Text="{Binding StatusLabel}"
+                                               AutomationProperties.AutomationId="Services_Column_Status">
+                    <DataTemplate x:DataType="vm:ServiceItemViewModel">
+                        <TextBlock Text="{Binding StatusLabel}" Margin="8,0" VerticalAlignment="Center" FontWeight="SemiBold"
+                                   Classes="verdict" Classes.good="{Binding IsRunning}"
+                                   Classes.warning="{Binding IsInTransition}" Classes.quiet="{Binding IsStopped}"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
 
-                    <DataGridTemplateColumn Header="{loc:Str SystemInfo.Services.Column.StartupType}" Width="170" SortMemberPath="StartModeValue">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="vm:ServiceItemViewModel">
-                                <ComboBox Margin="6,4" FontSize="11" Padding="8,2" HorizontalAlignment="Stretch" VerticalAlignment="Center"
-                                          ItemsSource="{Binding StartModes}" SelectedItem="{Binding StartMode}"/>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+                <tables:NexaGridTemplateColumn x:DataType="vm:ServiceItemViewModel" Header="{loc:Str SystemInfo.Services.Column.StartupType}"
+                                               Width="170" SortKey="StartModeValue"
+                                               AutomationProperties.AutomationId="Services_Column_StartupType">
+                    <DataTemplate x:DataType="vm:ServiceItemViewModel">
+                        <ComboBox Margin="6,4" FontSize="11" Padding="8,2" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                                  ItemsSource="{Binding StartModes}" SelectedItem="{Binding StartMode}"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
 
-                    <DataGridTemplateColumn Header="{loc:Str SystemInfo.Services.Column.Actions}" Width="2*" MinWidth="280" CanUserSort="False">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="vm:ServiceItemViewModel">
-                                <StackPanel Orientation="Horizontal" Margin="8,0" VerticalAlignment="Center">
+                <tables:NexaGridTemplateColumn x:DataType="vm:ServiceItemViewModel" Header="{loc:Str SystemInfo.Services.Column.Actions}"
+                                               Width="2*" MinWidth="280" CanSort="False">
+                    <DataTemplate x:DataType="vm:ServiceItemViewModel">
+                        <StackPanel Orientation="Horizontal" Margin="8,0" VerticalAlignment="Center">
                                     <Button Classes="row small" Content="{loc:Str SystemInfo.Services.Start}" Command="{Binding StartCommand}"
                                             AutomationProperties.AutomationId="Services_Start"/>
                                     <Button Classes="row small" Content="{loc:Str SystemInfo.Services.Stop}" Command="{Binding StopCommand}"
@@ -89,12 +89,10 @@
                                             AutomationProperties.AutomationId="Services_Pause"/>
                                     <Button Classes="row small" Content="{loc:Str SystemInfo.Services.Resume}" Command="{Binding ResumeCommand}"
                                             AutomationProperties.AutomationId="Services_Resume"/>
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                </DataGrid.Columns>
-            </DataGrid>
+                        </StackPanel>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+            </tables:NexaGrid>
         </Border>
     </Grid>
 </UserControl>

@@ -18,6 +18,7 @@ using Nexaflow.Plugins;
 using Nexaflow.Session;
 using Nexaflow.Shell.Themes;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Visuals.Avalonia.Common.Tables;
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
 
 using NSubstitute;
@@ -165,13 +166,13 @@ public class NetworkViewTests
         page.Devices.Add(Device("printer"));
         page.Devices.Add(Device("router"));
         var window = Show(new NetworkView(page));
-        var grid = Named<DataGrid>((Control)window.Content!, "Net_Devices");
+        var grid = Named<NexaGrid>((Control)window.Content!, "Net_Devices");
 
         grid.SelectedItem = page.Devices[1];
         Settle(window);
         Assert.AreSame(page.Devices[1], page.Selected);
 
-        var row = grid.GetVisualDescendants().OfType<DataGridRow>().Single(r => ReferenceEquals(r.DataContext, page.Devices[1]));
+        var row = grid.GetVisualDescendants().OfType<NexaGridRow>().Single(r => ReferenceEquals(r.DataContext, page.Devices[1]));
         var at = row.TranslatePoint(new Point(40, row.Bounds.Height / 2), window)!.Value;
         window.MouseDown(at, MouseButton.Left);
         window.MouseUp(at, MouseButton.Left);
@@ -189,7 +190,7 @@ public class NetworkViewTests
         var page = Page();
         page.Devices.Add(Device("printer"));
         var window = Show(new NetworkView(page));
-        var shown = Named<DataGrid>((Control)window.Content!, "Net_Devices")
+        var shown = Named<NexaGrid>((Control)window.Content!, "Net_Devices")
             .GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
 
         CollectionAssert.IsSubsetOf(new[] { "192.168.1.20", "192.168.1.21", "fe80::1", "aa:bb:cc:dd:ee:01" }, shown);
@@ -271,7 +272,7 @@ public class NetworkViewTests
         var second = Show(view);
 
         Assert.AreSame(page.Devices[0], page.Selected, "the panel stays on the device it was on");
-        Assert.AreSame(page.Devices[0], Named<DataGrid>(view, "Net_Devices").SelectedItem);
+        Assert.AreSame(page.Devices[0], Named<NexaGrid>(view, "Net_Devices").SelectedItem);
         Assert.IsTrue(Panel(second).IsEffectivelyVisible);
         first.Close();
         second.Close();

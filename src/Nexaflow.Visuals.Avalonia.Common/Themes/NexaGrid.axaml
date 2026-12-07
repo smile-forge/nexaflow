@@ -1,0 +1,214 @@
+<!--
+    NexaGrid and its parts in the shell's tokens: a deep header band in muted semibold with a rule beneath it, rows that keep the
+    surface they sit on, a wash under the pointer and a deeper one while selected, and an optional rule under each row in the
+    border tone. A row or cell with the keyboard on it is outlined in the accent colour, so focus can always be seen. Cells
+    where cells are selected take the wash themselves, and the keyboard's cell is outlined.
+
+    Merged by Generic.axaml, so an app that merges that draws every page's grid alike. A page sets only what is its own — its
+    columns, its row height, whether rules show.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:g="using:Nexaflow.Visuals.Avalonia.Common.Tables">
+
+    <!-- Which way a sorted column runs: a small chevron beside its header's words, pointing up, turned over for the other way. -->
+    <StreamGeometry x:Key="NexaGrid.SortGlyph">M0,5 L4.5,0 L9,5 Z</StreamGeometry>
+
+
+    <!-- The grip on a header's right edge: nothing to see, the cursor says it resizes. -->
+    <ControlTheme x:Key="NexaGrid.ResizeGrip" TargetType="Thumb">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"/>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- ══ Column header ══ Muted semibold words on the band, a chevron while the column is sorted. -->
+    <ControlTheme x:Key="{x:Type g:NexaGridColumnHeader}" TargetType="g:NexaGridColumnHeader">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Padding" Value="8,0"/>
+        <Setter Property="MinHeight" Value="32"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel Background="{TemplateBinding Background}">
+                    <Grid Margin="{TemplateBinding Padding}" ColumnDefinitions="*,Auto">
+                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        <Path Name="SortIcon" Grid.Column="1" IsVisible="False" Width="9" Height="5" Margin="6,0,0,0"
+                              VerticalAlignment="Center" Fill="{TemplateBinding Foreground}" Stretch="Uniform"
+                              Data="{StaticResource NexaGrid.SortGlyph}"/>
+                    </Grid>
+                    <Thumb Name="PART_Resize" Width="6" HorizontalAlignment="Right" Cursor="SizeWestEast"
+                           Theme="{StaticResource NexaGrid.ResizeGrip}"/>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="^:selected">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+        </Style>
+        <Style Selector="^:sortascending /template/ Path#SortIcon">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="^:sortdescending /template/ Path#SortIcon">
+            <Setter Property="IsVisible" Value="True"/>
+            <Setter Property="RenderTransform" Value="rotate(180deg)"/>
+        </Style>
+        <!-- Lifted while dragged to another place; the others slide aside for it. -->
+        <Style Selector="^:dragging">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Opacity" Value="0.9"/>
+        </Style>
+        <Style Selector="^:motion:not(:dragging)">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" Easing="CubicEaseOut"/>
+                    <BrushTransition Property="Background" Duration="0:0:0.12"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:motion /template/ Path#SortIcon">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" Easing="CubicEaseOut"/>
+                </Transitions>
+            </Setter>
+        </Style>
+    </ControlTheme>
+
+    <!-- ══ Cell ══ Its content alone where rows are selected; the wash and the keyboard's outline where cells are. -->
+    <ControlTheme x:Key="{x:Type g:NexaGridCell}" TargetType="g:NexaGridCell">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+        <Setter Property="Focusable" Value="True"/>
+        <Setter Property="KeyboardNavigation.IsTabStop" Value="False"/>
+        <Setter Property="FocusAdorner" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="Frame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}">
+                    <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                      Padding="{TemplateBinding Padding}"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:selected">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+        </Style>
+        <Style Selector="^:current">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style Selector="^:editing">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style Selector="^:motion">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.12"/>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" Easing="CubicEaseOut"/>
+                </Transitions>
+            </Setter>
+        </Style>
+    </ControlTheme>
+
+    <!-- ══ Row ══ The surface it sits on; Surface under the pointer, Surface2 while selected; outlined while it has the keyboard. -->
+    <ControlTheme x:Key="{x:Type g:NexaGridRow}" TargetType="g:NexaGridRow">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="Focusable" Value="True"/>
+        <Setter Property="KeyboardNavigation.IsTabStop" Value="False"/>
+        <Setter Property="FocusAdorner" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Border Name="Wash" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1"/>
+                    <g:NexaGridCellsPresenter Name="PART_Cells"/>
+                    <!-- A row whose item is not read yet: a quiet bar where its words will be, rather than nothing. -->
+                    <Border Name="Placeholder" IsVisible="False" Margin="8,7" CornerRadius="3" Opacity="0.6"
+                            Background="{DynamicResource SurfaceBrush}"/>
+                    <Rectangle Name="Line" Height="1" VerticalAlignment="Bottom" IsVisible="False"
+                               Fill="{DynamicResource BorderBrush}" IsHitTestVisible="False"/>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:lined /template/ Rectangle#Line">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="^:pointerover /template/ Border#Wash">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+        </Style>
+        <Style Selector="^:selected /template/ Border#Wash">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+        </Style>
+        <Style Selector="^:focus /template/ Border#Wash">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <!-- Where motion is on (MotionPolicy) the wash fades in and out rather than snapping. -->
+        <Style Selector="^:motion /template/ Border#Wash">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.12"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <!-- Dimmed while dragged to another place; a line in the accent colour says where it would land. -->
+        <Style Selector="^:dragging">
+            <Setter Property="Opacity" Value="0.55"/>
+        </Style>
+        <Style Selector="^:pending /template/ g|NexaGridCellsPresenter#PART_Cells">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="^:pending /template/ Border#Placeholder">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+    </ControlTheme>
+
+    <!-- ══ Grid ══ Headers above a rule, rows beneath in the shell's scroll viewer. -->
+    <ControlTheme x:Key="{x:Type g:NexaGrid}" TargetType="g:NexaGrid">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="FocusAdorner" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <Grid RowDefinitions="Auto,Auto,*" ClipToBounds="True">
+                        <g:NexaGridHeadersPresenter Name="PART_Headers" Background="{DynamicResource DeepBgBrush}"/>
+                        <Rectangle Grid.Row="1" Height="1" Fill="{DynamicResource BorderBrush}"/>
+                        <ScrollViewer Name="PART_Scroller" Grid.Row="2" HorizontalScrollBarVisibility="Auto"
+                                      VerticalScrollBarVisibility="Auto" BringIntoViewOnFocusChange="False">
+                            <g:NexaGridRowsPresenter Name="PART_Rows"/>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:disabled">
+            <Setter Property="Opacity" Value="0.5"/>
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

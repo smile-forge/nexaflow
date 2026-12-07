@@ -1,0 +1,326 @@
+{
+  "branch": "claude/confident-sinoussi-f514a1",
+  "nodes": {
+    "nexa-grid": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGrid.cs",
+          "class": "NexaGrid"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGridColumn.cs",
+          "class": "NexaGridColumn"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGridRowsPresenter.cs",
+          "class": "NexaGridRowsPresenter"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGridRow.cs",
+          "class": "NexaGridRow"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGridColumnHeader.cs",
+          "class": "NexaGridColumnHeader"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGridBand.cs",
+          "class": "NexaGridBand"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/Automation/NexaGridAutomationPeers.cs",
+          "class": "NexaGridAutomationPeer"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/Grid/GridSelection.cs",
+          "class": "GridSelection"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/Grid/RowExtents.cs",
+          "class": "RowExtents"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/Grid/RowProjection.cs",
+          "class": "RowProjection"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/Grid/ColumnWidths.cs",
+          "class": "ColumnWidths"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/Grid/GridNavigation.cs",
+          "class": "GridNavigation"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGrid.Reordering.cs",
+          "class": "NexaGrid",
+          "method": "MoveColumn"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGrid.Reordering.cs",
+          "class": "NexaGrid",
+          "method": "RequestRowMove"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGrid.Finding.cs",
+          "class": "NexaGrid",
+          "method": "FindByTyping"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGrid.Finding.cs",
+          "class": "NexaGrid",
+          "method": "SelectionAsText"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGrid.Finding.cs",
+          "class": "NexaGrid",
+          "method": "AutoFit"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/Grid/GridRowSources.cs",
+          "class": "ISortableRows"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/Grid/MemberPath.cs",
+          "class": "MemberPath"
+        }
+      ],
+      "concerns": {
+        "theming": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Visuals.Avalonia.Common/Themes/NexaGrid.axaml"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Visuals.Avalonia.Common/Theming/MotionPolicy.cs",
+            "class": "MotionPolicy"
+          }
+        ],
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Common/Tables/GridModelTests.cs",
+            "class": "GridModelTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Common/Tables/NexaGridTests.cs",
+            "class": "NexaGridTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Common/Tables/NexaGridAutomationTests.cs",
+            "class": "NexaGridAutomationTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Common/Tables/NexaGridThemeTests.cs",
+            "class": "NexaGridThemeTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Common/Tables/NexaGridDelightTests.cs",
+            "class": "NexaGridDelightTests"
+          }
+        ]
+      }
+    },
+    "winfs-marquee-select": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGridBand.cs",
+          "class": "NexaGridBand"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/Grid/MarqueeRange.cs",
+          "class": "MarqueeRange"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/WindowsFileSystem/FileSystemJourneyTests.cs",
+            "class": "FileSystemJourneyTests",
+            "method": "BandSelectUpwards"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Common/Tables/NexaGridTests.cs",
+            "class": "NexaGridTests",
+            "method": "ABandDraggedUpFromBelowTheRows_SelectsWhatItCrosses"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Common/Tables/GridModelTests.cs",
+            "class": "GridModelTests",
+            "method": "ABandBelowTheRows_StartsOnePastTheEnd_AndCoversTheTailDraggedUp"
+          }
+        ]
+      }
+    },
+    "winfs-drag-drop": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/FileSystemDropTarget.cs",
+          "class": "FileSystemDropTarget"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Operations/FileOperationDestinations.cs",
+          "class": "FileOperationDestinations"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Views/FileSystemView.axaml.cs",
+          "class": "FileSystemView",
+          "method": "ScheduleTreeReveal"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Behaviors/DragArming.cs",
+          "class": "DragArming"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Views/FileSystemView.axaml.cs",
+          "class": "FileSystemView",
+          "method": "AcceptDropAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FileSystemSurfaceTests.cs",
+            "class": "FileSystemSurfaceTests",
+            "method": "DroppingCopiesTheFileIn_AndMovingTakesTheOriginal"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FileSystemSurfaceTests.cs",
+            "class": "FileSystemSurfaceTests",
+            "method": "TheDropTooltipSaysWhichWayItWillGo_AndWhere"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FileSystemSurfaceTests.cs",
+            "class": "FileSystemSurfaceTests",
+            "method": "ASourceThatVanishedBetweenDragAndDropIsSkipped_NotReportedAsAFailure"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FileOperationQueueTests.cs",
+            "class": "FileOperationQueueTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FileOperationDestinationsTests.cs",
+            "class": "FileOperationDestinationsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FileSystemSurfaceTests.cs",
+            "class": "FileSystemSurfaceTests",
+            "method": "ADropOntoTheThingBeingDraggedIsRefusedBeforeItHappens"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Common/Behaviors/DragArmingTests.cs",
+            "class": "DragArmingTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/LocationPasteTests.cs",
+            "class": "LocationPasteTests"
+          }
+        ]
+      }
+    },
+    "winfs-rename-in-place": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Views/FileSystemView.axaml.cs",
+          "class": "FileSystemView",
+          "method": "OnRenameEnding"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/ViewModels/FileSystemViewModel.cs",
+          "class": "FileSystemViewModel",
+          "method": "RenameInPlace"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Services/EntryRenaming.cs",
+          "class": "EntryRenaming"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/WindowsFileSystem/FileSystemJourneyTests.cs",
+            "class": "FileSystemJourneyTests",
+            "method": "RunListingPass"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Common/Tables/NexaGridTests.cs",
+            "class": "NexaGridTests",
+            "method": "ASlowSecondClickOnTheSelectedRowsName_OpensIt"
+          }
+        ]
+      }
+    },
+    "winfs-act-rename": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/FileActions/RenameFile.cs",
+          "class": "RenameFile"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Services/EntryRenaming.cs",
+          "class": "EntryRenaming"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 10,
+  "touched_nodes": [
+    "nexa-grid",
+    "winfs-act-rename",
+    "winfs-drag-drop",
+    "winfs-marquee-select",
+    "winfs-rename-in-place"
+  ]
+}

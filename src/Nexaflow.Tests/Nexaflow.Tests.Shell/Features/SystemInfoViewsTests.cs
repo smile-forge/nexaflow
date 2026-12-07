@@ -15,6 +15,7 @@ using Nexaflow.Session;
 using Nexaflow.Shell.Themes;
 using Nexaflow.Tests.Fixtures;
 
+using Nexaflow.Visuals.Avalonia.Common.Tables;
 using NSubstitute;
 
 namespace Nexaflow.Tests.Shell.Features;
@@ -164,7 +165,7 @@ public class SystemInfoViewsTests
             var window = Show(new ServicesView(vm));
             var view = (Control)window.Content!;
 
-            Assert.IsTrue(view.GetVisualDescendants().OfType<DataGridRow>().Any(), "every Windows machine has services");
+            Assert.IsTrue(view.GetVisualDescendants().OfType<NexaGridRow>().Any(r => r.IsVisible), "every Windows machine has services");
             CollectionAssert.IsSubsetOf(
                 new[] { "ServicesView", "Services_Refresh", "Services_Start", "Services_Stop", "Services_Restart", "Services_Pause", "Services_Resume" },
                 Ids(view).ToArray());

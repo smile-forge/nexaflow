@@ -18,6 +18,8 @@ using Nexaflow.Visuals.Avalonia.Common.Viewing;
 using HeldKeys = Avalonia.Input.KeyModifiers;
 using KeyModifiers = Nexaflow.Interaction.KeyModifiers;
 using Nexaflow.Features.Common;
+using Nexaflow.Visuals.Avalonia.Common.Tables;
+using Nexaflow.Visuals.Avalonia.Common.Behaviors;
 
 namespace Nexaflow.Features.WindowsFileSystem.Views;
 
@@ -33,10 +35,7 @@ public partial class FileSystemView : UserControl, IDropTarget, IKeyboardHandler
     private readonly IKeyboardHandler? _actionKeys;   // shortcut keys → the strip's actions
 
     /// <summary>The file list's columns in the order the markup declares them, those a folder does not show included.</summary>
-    private readonly IReadOnlyList<DataGridColumn> _declaredColumns = [];
-
-    // The open folder's rows as the list shows them: the listing's own order, filtered by the footer's counts.
-    private DataGridCollectionView? _fileRows;
+    private readonly IReadOnlyList<NexaGridColumn> _declaredColumns = [];
 
     // ── Gestures in flight ──
     // A press that may become a drag (DragArming, not a bare bool: arming that outlived its own gesture is what let a press
@@ -45,11 +44,11 @@ public partial class FileSystemView : UserControl, IDropTarget, IKeyboardHandler
     private FileActionViewModel? _tileDragAction;
 
     // Clicking the one selected row deselects it — on release, so the press can still begin a drag.
-    private DataGrid? _deselectOnRelease;
+    private NexaGrid? _deselectOnRelease;
 
     // A right-press opens its menu on release — opening it on the press would swallow the press a right-drag needs, and
     // release is where Explorer opens its own. The list it is about and the rows it is about.
-    private DataGrid? _menuOnRelease;
+    private NexaGrid? _menuOnRelease;
     private IReadOnlyList<FileSystemEntry> _menuTargets = [];
 
     // ── Drops ──
@@ -69,7 +68,6 @@ public partial class FileSystemView : UserControl, IDropTarget, IKeyboardHandler
         _actionKeys = new FileSystemKeyboardHandler(model);
         DataContext = model;
 
-        _fileRows = new DataGridCollectionView(model.Entries);
         _declaredColumns = [.. FileListView.Columns];
         ShowRows();
         ApplyRowFilter();
@@ -77,17 +75,23 @@ public partial class FileSystemView : UserControl, IDropTarget, IKeyboardHandler
         PlacePosixColumns();
         model.PropertyChanged += OnModelChanged;
 
-        foreach (var list in (DataGrid[])[FileListView, DriveListView])
+        // Heard on the page, as it tunnels down, so the folder left behind refuses keys before a list acts on any.
+        AddHandler(KeyDownEvent, OnListKeyDown, RoutingStrategies.Tunnel);
+
+        foreach (var list in (NexaGrid[])[FileListView, DriveListView])
         {
             list.AddHandler(PointerPressedEvent, OnListPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
             list.AddHandler(PointerMovedEvent, OnListMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
             list.AddHandler(PointerReleasedEvent, OnListReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
-            list.AddHandler(KeyDownEvent, OnListKeyDown, RoutingStrategies.Tunnel);
-            list.DoubleTapped      += OnListDoubleTapped;
+            list.RowActivated      += OnListRowActivated;
             list.SelectionChanged  += OnListSelectionChanged;
-            list.Sorting           += OnListSorting;
+            list.SortRequested     += OnListSortRequested;
             list.ContextRequested  += OnListContextRequested;
         }
+
+        FileListView.CellEditStarting += OnRenameStarting;
+        FileListView.CellEditStarted  += OnRenameStarted;
+        FileListView.CellEditEnding   += OnRenameEnding;
 
         DirectoryTree.AddHandler(PointerPressedEvent, OnTreePressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         DirectoryTree.ContextRequested += OnTreeContextRequested;
@@ -139,12 +143,11 @@ public partial class FileSystemView : UserControl, IDropTarget, IKeyboardHandler
             case nameof(FileSystemViewModel.RowFilter):         ApplyRowFilter();    break;
             case nameof(FileSystemViewModel.ShowsCloudStatus):  PlaceStatusColumn(); break;
             case nameof(FileSystemViewModel.ShowsPosixColumns): PlacePosixColumns(); break;
-            // The folder left behind stands until the new one's rows replace it: what was selected in it is not now, and
-            // nothing is current — else the rows' view, losing its current row in the replace, makes the new folder's first
-            // row current, and the grid selects it.
+            // The folder left behind stands until the new one's rows replace it: what was selected in it is not now, and a
+            // name being typed over in it is let go.
             case nameof(FileSystemViewModel.HoldsPreviousFolder) when _model?.HoldsPreviousFolder == true:
+                FileListView.CancelEdit();
                 FileListView.SelectedItems.Clear();
-                _fileRows?.MoveCurrentToPosition(-1);
                 break;
             case nameof(FileSystemViewModel.CreateOverlayVisible) when _model?.CreateOverlayVisible == true:
                 // Once the card is laid out: a box still hidden cannot take the focus.
@@ -167,19 +170,18 @@ public partial class FileSystemView : UserControl, IDropTarget, IKeyboardHandler
     private void ShowRows()
     {
         if (_model is null) return;
-        var (shown, hidden, rows) = _model.IsThisPcMode
-            ? (DriveListView, FileListView, (System.Collections.IEnumerable)_model.Entries)
-            : (FileListView, DriveListView, _fileRows!);
+        var (shown, hidden) = _model.IsThisPcMode ? (DriveListView, FileListView) : (FileListView, DriveListView);
 
         hidden.ItemsSource = null;
-        if (!ReferenceEquals(shown.ItemsSource, rows)) shown.ItemsSource = rows;
+        if (!ReferenceEquals(shown.ItemsSource, _model.Entries)) shown.ItemsSource = _model.Entries;
     }
 
+    /// <summary>The footer's counts filter the folder's rows: the list shows only those its filter lets through.</summary>
     private void ApplyRowFilter()
     {
-        if (_fileRows is null || _model is null) return;
+        if (_model is null) return;
         var shows = _model.RowFilter;
-        _fileRows.Filter = shows is null ? null : row => row is FileSystemEntry entry && shows(entry);
+        FileListView.RowFilter = shows is null ? null : row => row is FileSystemEntry entry && shows(entry);
     }
 
     /// <summary>The Status column leads the list in a folder a cloud sync provider keeps, and is not there anywhere else.</summary>
@@ -209,7 +211,7 @@ public partial class FileSystemView : UserControl, IDropTarget, IKeyboardHandler
     /// <summary>Only the list on screen speaks for the page.</summary>
     private void OnListSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (sender is not DataGrid { IsVisible: true } list || _model is null) return;
+        if (sender is not NexaGrid { IsVisible: true } list || _model is null) return;
         _model.OnSelectionChanged([.. list.SelectedItems.OfType<FileSystemEntry>()]);
     }
 
@@ -217,10 +219,10 @@ public partial class FileSystemView : UserControl, IDropTarget, IKeyboardHandler
     /// A header click sorts by the listing's own rules — folders first — so the grid is not left to sort what it shows. The
     /// rows are rebuilt by the sort, so the selection is carried across it.
     /// </summary>
-    private void OnListSorting(object? sender, DataGridColumnEventArgs e)
+    private void OnListSortRequested(object? sender, NexaGridSortEventArgs e)
     {
         e.Handled = true;
-        if (sender is not DataGrid list || _model is null || e.Column.SortMemberPath is not { Length: > 0 } key) return;
+        if (sender is not NexaGrid list || _model is null || e.Column.SortKey is not { Length: > 0 } key) return;
 
         var selected = list.SelectedItems.OfType<FileSystemEntry>().ToList();
         _model.SortByCommand.Execute(key);
@@ -230,28 +232,45 @@ public partial class FileSystemView : UserControl, IDropTarget, IKeyboardHandler
         foreach (var entry in selected) list.SelectedItems.Add(entry);
     }
 
-    private void OnListDoubleTapped(object? sender, TappedEventArgs e)
+    /// <summary>A row opened — a double-click, Enter, or UI Automation's Invoke — opens what it is.</summary>
+    private void OnListRowActivated(object? sender, NexaGridRowEventArgs e)
     {
-        if (sender is DataGrid list && RowUnder(e.Source, list) is { DataContext: FileSystemEntry entry })
-            _model?.OpenEntryCommand.Execute(entry);
-    }
-
-    /// <summary>Enter opens the one selected row, as a double-click would.</summary>
-    private void OnListKeyDown(object? sender, KeyEventArgs e)
-    {
-        // The folder left behind is standing in until the new one's rows arrive: no key acts on it.
-        if (_model?.HoldsPreviousFolder == true) { e.Handled = true; return; }
-        if (e.Key != Key.Enter || e.KeyModifiers != HeldKeys.None || sender is not DataGrid list) return;
-        if (list.SelectedItems is not [FileSystemEntry entry]) return;
+        if (e.Item is not FileSystemEntry entry || e.Modifiers != HeldKeys.None) return;
         _model?.OpenEntryCommand.Execute(entry);
         e.Handled = true;
     }
 
-    private static DataGridRow? RowUnder(object? source, DataGrid list) => Under<DataGridRow>(source, list);
+    /// <summary>The folder left behind is standing in until the new one's rows arrive: no key acts on either list.</summary>
+    private void OnListKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (_model?.HoldsPreviousFolder == true && (Inside(e.Source, FileListView) || Inside(e.Source, DriveListView))) e.Handled = true;
+    }
 
-    /// <summary>True where a press already means something else: a column header or a scroll bar.</summary>
-    private static bool OnChrome(object? source, DataGrid list)
-        => Under<DataGridColumnHeader>(source, list) is not null || Under<ScrollBar>(source, list) is not null;
+    // ── Renaming in place ─────────────────────────────────────────────────
+
+    /// <summary>Only a file or folder of a folder opens for its name to be typed over — not a place, not an archive's entry.</summary>
+    private void OnRenameStarting(object? sender, NexaGridEditStartingEventArgs e)
+    {
+        if (_model is null || e.Item is not FileSystemEntry entry || !_model.CanRenameInPlace(entry)) e.Cancel = true;
+    }
+
+    /// <summary>The name is selected without its extension, as Explorer's is, so typing replaces just the name.</summary>
+    private void OnRenameStarted(object? sender, NexaGridEditStartedEventArgs e)
+    {
+        if (e.Editor is TextBox box && e.Item is FileSystemEntry { IsDirectory: false }) SelectBaseName(box);
+    }
+
+    /// <summary>
+    /// A name typed over is given as the Rename action gives it. One the file system cannot take is said, and the name stays
+    /// open to be put right; Escape lets it go.
+    /// </summary>
+    private void OnRenameEnding(object? sender, NexaGridEditEndingEventArgs e)
+    {
+        e.Handled = true;   // a name is the file system's to change, never the row's to write
+        if (e.IsCancel || _model is null || e.Item is not FileSystemEntry entry || e.Text is not { } typed) return;
+
+        if (!_model.RenameInPlace(entry, typed)) e.Cancel = true;
+    }
 
     /// <summary>
     /// The nearest <typeparamref name="T"/> that is <paramref name="source"/> or holds it on screen, looking no further out
@@ -275,16 +294,16 @@ public partial class FileSystemView : UserControl, IDropTarget, IKeyboardHandler
 
     private void OnListPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (sender is not DataGrid list || _model is null) return;
+        if (sender is not NexaGrid list || _model is null) return;
         _pressed  = e;
         var point = e.GetCurrentPoint(this);
-        var row   = RowUnder(e.Source, list);
+        var row   = list.RowUnder(e.Source);
 
         if (point.Properties.IsRightButtonPressed)
         {
             _menuOnRelease = null;
             _listRightDrag.Disarm();
-            if (OnChrome(e.Source, list)) return;
+            if (list.IsOnChrome(e.Source)) return;
 
             if (row is { DataContext: FileSystemEntry clicked })
             {
@@ -307,15 +326,17 @@ public partial class FileSystemView : UserControl, IDropTarget, IKeyboardHandler
         {
             // The empty space below the rows clears the selection; a header or a scroll bar is left alone, so sorting keeps it.
             _listDrag.Disarm();
-            if (!OnChrome(e.Source, list) && e.KeyModifiers == HeldKeys.None && list.SelectedItems.Count > 0) list.SelectedItems.Clear();
+            if (!list.IsOnChrome(e.Source) && e.KeyModifiers == HeldKeys.None && list.SelectedItems.Count > 0) list.SelectedItems.Clear();
             return;
         }
 
         if (e.ClickCount > 1) { _listDrag.Disarm(); return; }   // a double-click is an open, never a drag
         if (list == FileListView) _listDrag.Arm(point.Position);
 
-        // The one selected row clicked again is deselected — on release, so this press can still drag it.
-        if (e.KeyModifiers == HeldKeys.None && list.SelectedItems.Count == 1 && ReferenceEquals(list.SelectedItem, entry))
+        // The one selected row clicked again is deselected — on release, so this press can still drag it. Its name clicked
+        // again is the grid's: a slow second click there types over it, as Explorer's does.
+        if (e.KeyModifiers == HeldKeys.None && list.SelectedItems.Count == 1 && ReferenceEquals(list.SelectedItem, entry)
+            && list.CellUnder(e.Source)?.Column.IsEditable != true)
             _deselectOnRelease = list;
     }
 
@@ -363,7 +384,7 @@ public partial class FileSystemView : UserControl, IDropTarget, IKeyboardHandler
     /// <summary>The menu key, or Shift+F10: the menu for the selection, or for the folder when nothing is selected.</summary>
     private void OnListContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (sender is not DataGrid list || _model is null) return;
+        if (sender is not NexaGrid list || _model is null) return;
         e.Handled = true;
         if (e.TryGetPosition(list, out _)) return;   // the pointer's: its menu opened on the release, which a right-drag may take
         ShowMenu(_model.BuildEntryMenu([.. list.SelectedItems.OfType<FileSystemEntry>()]), list);
@@ -579,7 +600,7 @@ public partial class FileSystemView : UserControl, IDropTarget, IKeyboardHandler
         }
 
         if ((Inside(hit, FileListView) ? FileListView : Inside(hit, DriveListView) ? DriveListView : null) is { } list)
-            return Under<DataGridRow>(hit, list) is { DataContext: FileSystemEntry { IsDirectory: true } folder } row
+            return list.RowUnder(hit) is { DataContext: FileSystemEntry { IsDirectory: true } folder } row
                 ? new DropPlace(folder.FullPath, folder.Name, row, null)
                 : new DropPlace(_model.CurrentPath, null, null, null);
 

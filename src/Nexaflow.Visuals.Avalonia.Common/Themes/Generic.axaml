@@ -12,9 +12,9 @@
                                         xmlns:v="using:Nexaflow.Visuals.Avalonia.Common.Viewport"
                                         xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization">
 
-    <!-- The DataGrid's parts, in the shell's tokens: merged here so an app that merges this draws every grid alike. -->
+    <!-- NexaGrid's parts, in the shell's tokens: merged here so an app that merges this draws every grid alike. -->
     <ResourceDictionary.MergedDictionaries>
-        <ResourceInclude Source="avares://Nexaflow.Visuals.Avalonia.Common/Themes/DataGrid.axaml"/>
+        <ResourceInclude Source="avares://Nexaflow.Visuals.Avalonia.Common/Themes/NexaGrid.axaml"/>
     </ResourceDictionary.MergedDictionaries>
 
     <!-- ThemedRegion: scene (bottom) → backdrop veil (middle) → content (top).

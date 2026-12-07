@@ -52,6 +52,11 @@ public class RegistryJourneyTests : UiJourneyTestBase
         CheckPresent("Key tree", "Registry_KeyTree");
         CheckPresent("Value list", "Registry_ValueList");
 
+        // The values sort by each header, invoked as a screen reader invokes it; names tell the values apart.
+        CheckSortsBy("Values sort by name", "Registry_ValueList", "Registry_Column_Name", reorders: true);
+        CheckSortsBy("Values sort by type", "Registry_ValueList", "Registry_Column_Type");
+        CheckSortsBy("Values sort by data", "Registry_ValueList", "Registry_Column_Data");
+
         // Present, never pressed: both raise a modal file picker, and Import writes the .reg into the registry.
         CheckPresent("Export toolbar button", "Registry_Export");
         CheckPresent("Import toolbar button", "Registry_Import");

@@ -16,6 +16,7 @@
              xmlns:viewing="using:Nexaflow.Visuals.Avalonia.Common.Viewing"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
              xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
                           xmlns:common="using:Nexaflow.Features.Common"
              x:Class="Nexaflow.Features.WindowsFileSystem.Views.FileSystemView"
              x:DataType="vm:FileSystemViewModel"
@@ -268,179 +269,160 @@
             </Border>
 
             <!-- This PC's places. -->
-            <DataGrid Grid.Row="1" x:Name="DriveListView" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended"
-                      CanUserReorderColumns="False" CanUserSortColumns="True" GridLinesVisibility="None" RowHeight="30" FontSize="13"
-                      Background="{DynamicResource BgBrush}" BorderThickness="0" Padding="4"
-                      beh:MarqueeSelect.IsEnabled="True"
-                      AutomationProperties.AutomationId="DriveListView">
-                <DataGrid.IsVisible>
+            <tables:NexaGrid Grid.Row="1" x:Name="DriveListView" SelectionMode="Extended" ShowsRowLines="False" RowHeight="30" FontSize="13"
+                             Background="{DynamicResource BgBrush}" BorderThickness="0" Padding="4" CanSelectByBand="True"
+                             AutomationProperties.AutomationId="DriveListView">
+                <tables:NexaGrid.IsVisible>
                     <MultiBinding Converter="{x:Static BoolConverters.And}">
                         <Binding Path="IsThisPcMode"/>
                         <Binding Path="Viewlets.ShowsFiles"/>
                     </MultiBinding>
-                </DataGrid.IsVisible>
-                <DataGrid.Columns>
-                    <DataGridTemplateColumn Width="300" SortMemberPath="Name">
-                        <DataGridTemplateColumn.Header>
-                            <controls:SortHeader Label="{loc:Str WindowsFileSystem.Columns.Name}" Key="Name"
-                                                 ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
-                        </DataGridTemplateColumn.Header>
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="model:FileSystemEntry">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0">
-                                    <controls:DriveGlyph Kind="{Binding DriveIconType}" Status="{Binding DriveStatus}" Margin="0,0,6,0"/>
-                                    <TextBlock Text="{Binding Name}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                               Foreground="{DynamicResource TextBrush}"/>
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="90" SortMemberPath="TypeLabel">
-                        <DataGridTemplateColumn.Header>
-                            <controls:SortHeader Label="{loc:Str WindowsFileSystem.Columns.Type}" Key="TypeLabel"
-                                                 ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
-                        </DataGridTemplateColumn.Header>
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="model:FileSystemEntry">
-                                <TextBlock Classes="cell" Text="{Binding TypeLabel}"/>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="75" CanUserSort="False" Header="{loc:Str WindowsFileSystem.Columns.Filesystem}">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="model:FileSystemEntry">
-                                <TextBlock Classes="cell" Text="{Binding FileSystem}"/>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="160" SortMemberPath="SizeBytes">
-                        <DataGridTemplateColumn.Header>
-                            <controls:SortHeader Label="{loc:Str WindowsFileSystem.Columns.Size}" Key="SizeBytes"
-                                                 ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
-                        </DataGridTemplateColumn.Header>
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="model:FileSystemEntry">
-                                <TextBlock Classes="cell" Text="{Binding SizeLabel}"/>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                </DataGrid.Columns>
-            </DataGrid>
+                </tables:NexaGrid.IsVisible>
+                <tables:NexaGridTemplateColumn x:DataType="model:FileSystemEntry" Width="300" SortKey="Name" Text="{Binding Name}"
+                                               NamesRow="True" AutomationProperties.AutomationId="DriveList_Column_Name">
+                    <tables:NexaGridTemplateColumn.Header>
+                        <controls:SortHeader x:DataType="vm:FileSystemViewModel" Label="{loc:Str WindowsFileSystem.Columns.Name}" Key="Name"
+                                             ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
+                    </tables:NexaGridTemplateColumn.Header>
+                    <DataTemplate x:DataType="model:FileSystemEntry">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0">
+                            <controls:DriveGlyph Kind="{Binding DriveIconType}" Status="{Binding DriveStatus}" Margin="0,0,6,0"/>
+                            <TextBlock Text="{Binding Name}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource TextBrush}"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+                <tables:NexaGridTemplateColumn x:DataType="model:FileSystemEntry" Width="90" SortKey="TypeLabel" Text="{Binding TypeLabel}"
+                                               AutomationProperties.AutomationId="DriveList_Column_Type">
+                    <tables:NexaGridTemplateColumn.Header>
+                        <controls:SortHeader x:DataType="vm:FileSystemViewModel" Label="{loc:Str WindowsFileSystem.Columns.Type}" Key="TypeLabel"
+                                             ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
+                    </tables:NexaGridTemplateColumn.Header>
+                    <DataTemplate x:DataType="model:FileSystemEntry">
+                        <TextBlock Classes="cell" Text="{Binding TypeLabel}"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+                <tables:NexaGridTemplateColumn x:DataType="model:FileSystemEntry" Width="75" CanSort="False" Text="{Binding FileSystem}"
+                                               Header="{loc:Str WindowsFileSystem.Columns.Filesystem}">
+                    <DataTemplate x:DataType="model:FileSystemEntry">
+                        <TextBlock Classes="cell" Text="{Binding FileSystem}"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+                <tables:NexaGridTemplateColumn x:DataType="model:FileSystemEntry" Width="160" SortKey="SizeBytes" Text="{Binding SizeLabel}"
+                                               AutomationProperties.AutomationId="DriveList_Column_Size">
+                    <tables:NexaGridTemplateColumn.Header>
+                        <controls:SortHeader x:DataType="vm:FileSystemViewModel" Label="{loc:Str WindowsFileSystem.Columns.Size}" Key="SizeBytes"
+                                             ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
+                    </tables:NexaGridTemplateColumn.Header>
+                    <DataTemplate x:DataType="model:FileSystemEntry">
+                        <TextBlock Classes="cell" Text="{Binding SizeLabel}"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+            </tables:NexaGrid>
 
-            <!-- What is in the folder. -->
-            <DataGrid Grid.Row="1" x:Name="FileListView" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended"
-                      CanUserReorderColumns="False" CanUserSortColumns="True" GridLinesVisibility="None" RowHeight="28" FontSize="13"
-                      Background="{DynamicResource BgBrush}" BorderThickness="0" Padding="4"
-                      beh:MarqueeSelect.IsEnabled="True" IsHitTestVisible="{Binding !HoldsPreviousFolder}"
-                      AutomationProperties.AutomationId="FileListView">
-                <DataGrid.IsVisible>
+            <!-- What is in the folder. A name is typed over in place — F2, or a slow second click on it — as Explorer's is. -->
+            <tables:NexaGrid Grid.Row="1" x:Name="FileListView" SelectionMode="Extended" ShowsRowLines="False" RowHeight="28" FontSize="13"
+                             Background="{DynamicResource BgBrush}" BorderThickness="0" Padding="4" CanSelectByBand="True"
+                             CanReorderColumns="True"
+                             IsHitTestVisible="{Binding !HoldsPreviousFolder}"
+                             AutomationProperties.AutomationId="FileListView">
+                <tables:NexaGrid.IsVisible>
                     <MultiBinding Converter="{x:Static BoolConverters.And}">
                         <Binding Path="!IsThisPcMode"/>
                         <Binding Path="Viewlets.ShowsFiles"/>
                     </MultiBinding>
-                </DataGrid.IsVisible>
-                <DataGrid.Columns>
-                    <!-- Where each file stands with its cloud sync provider: led with, in a synced folder only. -->
-                    <DataGridTemplateColumn Tag="StatusColumn" Width="56" CanUserSort="False" Header="{loc:Str WindowsFileSystem.Columns.Status}">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="model:FileSystemEntry">
-                                <icons:CloudStatusIcon Path="{Binding FullPath}" Listed="{Binding CloudState}" Revision="{Binding StatusRevision}"
-                                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="300" SortMemberPath="Name">
-                        <DataGridTemplateColumn.Header>
-                            <controls:SortHeader Label="{loc:Str WindowsFileSystem.Columns.Name}" Key="Name"
-                                                 ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
-                        </DataGridTemplateColumn.Header>
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="model:FileSystemEntry">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0">
-                                    <!-- The shell's icon for the row, as Explorer draws it; a link carries an arrow in its corner. -->
-                                    <Panel Width="20" Height="20" Margin="0,0,6,0" VerticalAlignment="Center">
-                                        <icons:FileIcon Path="{Binding FullPath}" IsFolder="{Binding IsDirectory}" NameOnly="{Binding InContainer}"
-                                                        Stamp="{Binding Modified}"/>
-                                        <Border Width="10" Height="10" CornerRadius="5" HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                                                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1"
-                                                IsVisible="{Binding IsLink}">
-                                            <Path Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.2" StrokeLineCap="Round" StrokeJoin="Round"
-                                                  HorizontalAlignment="Center" VerticalAlignment="Center" Data="M0,5 L5,0 M1.8,0 L5,0 L5,3.2"/>
-                                        </Border>
-                                    </Panel>
-                                    <TextBlock Text="{Binding ShownName}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                               Foreground="{DynamicResource TextBrush}"/>
-                                    <!-- A link's target, after its name as ls -l shows it. -->
-                                    <TextBlock Text="{Binding LinkTargetLabel}" ToolTip.Tip="{Binding SymlinkTarget}" FontSize="12" Margin="6,0,0,0"
-                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextMutedBrush}"
-                                               IsVisible="{Binding IsLink}"/>
-                                    <!-- A companion's badge: the file has one beside it (an edited photo's recipe). -->
-                                    <TextBlock DataContext="{Binding Companion}" x:DataType="common:FileCompanionKind"
-                                               Text="{Binding Badge}" ToolTip.Tip="{Binding BadgeTooltip}"
-                                               FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}"
-                                               IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}"/>
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="150" SortMemberPath="TypeLabel">
-                        <DataGridTemplateColumn.Header>
-                            <controls:SortHeader Label="{loc:Str WindowsFileSystem.Columns.Type}" Key="TypeLabel"
-                                                 ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
-                        </DataGridTemplateColumn.Header>
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="model:FileSystemEntry">
-                                <TextBlock Classes="cell" Text="{Binding TypeLabel}"/>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="80" SortMemberPath="SizeBytes">
-                        <DataGridTemplateColumn.Header>
-                            <controls:SortHeader Label="{loc:Str WindowsFileSystem.Columns.Size}" Key="SizeBytes"
-                                                 ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
-                        </DataGridTemplateColumn.Header>
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="model:FileSystemEntry">
-                                <TextBlock Classes="cell" Text="{Binding SizeLabel}"/>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="150" SortMemberPath="Modified">
-                        <DataGridTemplateColumn.Header>
-                            <controls:SortHeader Label="{loc:Str WindowsFileSystem.Columns.Modified}" Key="Modified"
-                                                 ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
-                        </DataGridTemplateColumn.Header>
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="model:FileSystemEntry">
-                                <TextBlock Classes="cell" Text="{Binding ModifiedLabel}"/>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <!-- A location's permissions, owner and group: after the others, on a location that reports them only. -->
-                    <DataGridTemplateColumn Tag="PosixColumn" Width="96" CanUserSort="False" Header="{loc:Str WindowsFileSystem.Columns.Permissions}">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="model:FileSystemEntry">
-                                <TextBlock Classes="cell" Text="{Binding PermissionsLabel}" FontFamily="Consolas"/>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Tag="PosixColumn" Width="90" CanUserSort="False" Header="{loc:Str WindowsFileSystem.Columns.Owner}">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="model:FileSystemEntry">
-                                <TextBlock Classes="cell" Text="{Binding Owner}"/>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Tag="PosixColumn" Width="90" CanUserSort="False" Header="{loc:Str WindowsFileSystem.Columns.Group}">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="model:FileSystemEntry">
-                                <TextBlock Classes="cell" Text="{Binding Group}"/>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                </DataGrid.Columns>
-            </DataGrid>
-
+                </tables:NexaGrid.IsVisible>
+                <!-- Where each file stands with its cloud sync provider: led with, in a synced folder only. -->
+                <tables:NexaGridTemplateColumn x:DataType="model:FileSystemEntry" Tag="StatusColumn" Width="56" CanSort="False"
+                                               Header="{loc:Str WindowsFileSystem.Columns.Status}">
+                    <DataTemplate x:DataType="model:FileSystemEntry">
+                        <icons:CloudStatusIcon Path="{Binding FullPath}" Listed="{Binding CloudState}" Revision="{Binding StatusRevision}"
+                                               HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+                <tables:NexaGridTemplateColumn x:DataType="model:FileSystemEntry" Width="300" SortKey="Name" Text="{Binding ShownName}"
+                                               NamesRow="True" IsEditable="True" AutomationProperties.AutomationId="FileList_Column_Name">
+                    <tables:NexaGridTemplateColumn.Header>
+                        <controls:SortHeader x:DataType="vm:FileSystemViewModel" Label="{loc:Str WindowsFileSystem.Columns.Name}" Key="Name"
+                                             ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
+                    </tables:NexaGridTemplateColumn.Header>
+                    <DataTemplate x:DataType="model:FileSystemEntry">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0">
+                            <!-- The shell's icon for the row, as Explorer draws it; a link carries an arrow in its corner. -->
+                            <Panel Width="20" Height="20" Margin="0,0,6,0" VerticalAlignment="Center">
+                                <icons:FileIcon Path="{Binding FullPath}" IsFolder="{Binding IsDirectory}" NameOnly="{Binding InContainer}"
+                                                Stamp="{Binding Modified}"/>
+                                <Border Width="10" Height="10" CornerRadius="5" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                        Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1"
+                                        IsVisible="{Binding IsLink}">
+                                    <Path Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.2" StrokeLineCap="Round" StrokeJoin="Round"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" Data="M0,5 L5,0 M1.8,0 L5,0 L5,3.2"/>
+                                </Border>
+                            </Panel>
+                            <TextBlock Text="{Binding ShownName}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource TextBrush}"/>
+                            <!-- A link's target, after its name as ls -l shows it. -->
+                            <TextBlock Text="{Binding LinkTargetLabel}" ToolTip.Tip="{Binding SymlinkTarget}" FontSize="12" Margin="6,0,0,0"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextMutedBrush}"
+                                       IsVisible="{Binding IsLink}"/>
+                            <!-- A companion's badge: the file has one beside it (an edited photo's recipe). -->
+                            <TextBlock DataContext="{Binding Companion}" x:DataType="common:FileCompanionKind"
+                                       Text="{Binding Badge}" ToolTip.Tip="{Binding BadgeTooltip}"
+                                       FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}"
+                                       IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+                <tables:NexaGridTemplateColumn x:DataType="model:FileSystemEntry" Width="150" SortKey="TypeLabel" Text="{Binding TypeLabel}"
+                                               AutomationProperties.AutomationId="FileList_Column_Type">
+                    <tables:NexaGridTemplateColumn.Header>
+                        <controls:SortHeader x:DataType="vm:FileSystemViewModel" Label="{loc:Str WindowsFileSystem.Columns.Type}" Key="TypeLabel"
+                                             ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
+                    </tables:NexaGridTemplateColumn.Header>
+                    <DataTemplate x:DataType="model:FileSystemEntry">
+                        <TextBlock Classes="cell" Text="{Binding TypeLabel}"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+                <tables:NexaGridTemplateColumn x:DataType="model:FileSystemEntry" Width="80" SortKey="SizeBytes" Text="{Binding SizeLabel}"
+                                               AutomationProperties.AutomationId="FileList_Column_Size">
+                    <tables:NexaGridTemplateColumn.Header>
+                        <controls:SortHeader x:DataType="vm:FileSystemViewModel" Label="{loc:Str WindowsFileSystem.Columns.Size}" Key="SizeBytes"
+                                             ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
+                    </tables:NexaGridTemplateColumn.Header>
+                    <DataTemplate x:DataType="model:FileSystemEntry">
+                        <TextBlock Classes="cell" Text="{Binding SizeLabel}"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+                <tables:NexaGridTemplateColumn x:DataType="model:FileSystemEntry" Width="150" SortKey="Modified" Text="{Binding ModifiedLabel}"
+                                               AutomationProperties.AutomationId="FileList_Column_Modified">
+                    <tables:NexaGridTemplateColumn.Header>
+                        <controls:SortHeader x:DataType="vm:FileSystemViewModel" Label="{loc:Str WindowsFileSystem.Columns.Modified}" Key="Modified"
+                                             ActiveKey="{Binding SortColumn}" Ascending="{Binding SortAscending}"/>
+                    </tables:NexaGridTemplateColumn.Header>
+                    <DataTemplate x:DataType="model:FileSystemEntry">
+                        <TextBlock Classes="cell" Text="{Binding ModifiedLabel}"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+                <!-- A location's permissions, owner and group: after the others, on a location that reports them only. -->
+                <tables:NexaGridTemplateColumn x:DataType="model:FileSystemEntry" Tag="PosixColumn" Width="96" CanSort="False"
+                                               Text="{Binding PermissionsLabel}" Header="{loc:Str WindowsFileSystem.Columns.Permissions}">
+                    <DataTemplate x:DataType="model:FileSystemEntry">
+                        <TextBlock Classes="cell" Text="{Binding PermissionsLabel}" FontFamily="Consolas"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+                <tables:NexaGridTemplateColumn x:DataType="model:FileSystemEntry" Tag="PosixColumn" Width="90" CanSort="False"
+                                               Text="{Binding Owner}" Header="{loc:Str WindowsFileSystem.Columns.Owner}">
+                    <DataTemplate x:DataType="model:FileSystemEntry">
+                        <TextBlock Classes="cell" Text="{Binding Owner}"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+                <tables:NexaGridTemplateColumn x:DataType="model:FileSystemEntry" Tag="PosixColumn" Width="90" CanSort="False"
+                                               Text="{Binding Group}" Header="{loc:Str WindowsFileSystem.Columns.Group}">
+                    <DataTemplate x:DataType="model:FileSystemEntry">
+                        <TextBlock Classes="cell" Text="{Binding Group}"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+            </tables:NexaGrid>
             <!-- A folder still being read, off the UI thread: up while rows stream in, so a large folder says there is more. -->
             <Border Grid.Row="1" ZIndex="4" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
                     Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"

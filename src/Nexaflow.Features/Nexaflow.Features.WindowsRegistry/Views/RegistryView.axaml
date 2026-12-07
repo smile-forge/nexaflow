@@ -11,6 +11,7 @@
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
              xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
              xmlns:interaction="using:Nexaflow.Interaction"
+             xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
              x:Class="Nexaflow.Features.WindowsRegistry.Views.RegistryView"
              x:DataType="vm:RegistryViewModel"
              AutomationProperties.AutomationId="RegistryView"
@@ -186,38 +187,35 @@
 
             <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}"/>
 
-            <!-- The values: sortable by any column. A right-click selects the row under it; a double-click modifies it. -->
-            <DataGrid Grid.Column="2" x:Name="ValueList" ItemsSource="{Binding Values}"
-                      SelectedItem="{Binding SelectedValue, Mode=TwoWay}" SelectionMode="Single"
-                      AutoGenerateColumns="False" IsReadOnly="True" CanUserReorderColumns="False" RowHeight="28" FontSize="13"
-                      Background="{DynamicResource BgBrush}" BorderThickness="0"
-                      ContextRequested="OnValueContextRequested" DoubleTapped="OnValueDoubleTapped"
-                      SelectionChanged="OnValueSelected"
-                      AutomationProperties.AutomationId="Registry_ValueList">
-                <DataGrid.Columns>
-                    <DataGridTemplateColumn Header="{loc:Str WindowsRegistry.Values.Name}" Width="240" SortMemberPath="DisplayName">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="vm:RegistryValue">
-                                <TextBlock Classes="cell" Text="{Binding DisplayName}"/>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Header="{loc:Str WindowsRegistry.Values.Type}" Width="120" SortMemberPath="TypeLabel">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="vm:RegistryValue">
-                                <TextBlock Classes="cell muted" Text="{Binding TypeLabel}"/>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Header="{loc:Str WindowsRegistry.Values.Data}" Width="*" MinWidth="160" SortMemberPath="DisplayData">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="vm:RegistryValue">
-                                <TextBlock Classes="cell" Text="{Binding DisplayData}"/>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                </DataGrid.Columns>
-                <DataGrid.ContextMenu>
+            <!-- The values: sortable by any column. A right-click selects the row under it; a double-click or Enter modifies it. -->
+            <tables:NexaGrid Grid.Column="2" x:Name="ValueList" ItemsSource="{Binding Values}"
+                             SelectedItem="{Binding SelectedValue, Mode=TwoWay}" RowHeight="28" FontSize="13" CanCopyRows="True"
+                             Background="{DynamicResource BgBrush}" BorderThickness="0"
+                             ContextRequested="OnValueContextRequested" RowActivatedCommand="{Binding EditValueCommand}"
+                             SelectionChanged="OnValueSelected"
+                             AutomationProperties.AutomationId="Registry_ValueList">
+                <tables:NexaGridTemplateColumn x:DataType="vm:RegistryValue" Header="{loc:Str WindowsRegistry.Values.Name}" Width="240"
+                                               SortKey="DisplayName" Text="{Binding DisplayName}" NamesRow="True"
+                                               AutomationProperties.AutomationId="Registry_Column_Name">
+                    <DataTemplate x:DataType="vm:RegistryValue">
+                        <TextBlock Classes="cell" Text="{Binding DisplayName}"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+                <tables:NexaGridTemplateColumn x:DataType="vm:RegistryValue" Header="{loc:Str WindowsRegistry.Values.Type}" Width="120"
+                                               SortKey="TypeLabel" Text="{Binding TypeLabel}"
+                                               AutomationProperties.AutomationId="Registry_Column_Type">
+                    <DataTemplate x:DataType="vm:RegistryValue">
+                        <TextBlock Classes="cell muted" Text="{Binding TypeLabel}"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+                <tables:NexaGridTemplateColumn x:DataType="vm:RegistryValue" Header="{loc:Str WindowsRegistry.Values.Data}" Width="*" MinWidth="160"
+                                               SortKey="DisplayData" Text="{Binding DisplayData}"
+                                               AutomationProperties.AutomationId="Registry_Column_Data">
+                    <DataTemplate x:DataType="vm:RegistryValue">
+                        <TextBlock Classes="cell" Text="{Binding DisplayData}"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+                <tables:NexaGrid.ContextMenu>
                     <ContextMenu>
                         <MenuItem Header="{loc:Str WindowsRegistry.ValueMenu.Modify}" Command="{Binding EditValueCommand}"
                                   CommandParameter="{Binding SelectedValue}"
@@ -241,8 +239,8 @@
                                   CommandParameter="{Binding SelectedValue}"
                                   AutomationProperties.AutomationId="Registry_DeleteValue"/>
                     </ContextMenu>
-                </DataGrid.ContextMenu>
-            </DataGrid>
+                </tables:NexaGrid.ContextMenu>
+            </tables:NexaGrid>
         </Grid>
 
         <!-- ── The prompt — in-tab: REG_MULTI_SZ data needs line breaks the shell's prompt can't take. Enter is OK, except

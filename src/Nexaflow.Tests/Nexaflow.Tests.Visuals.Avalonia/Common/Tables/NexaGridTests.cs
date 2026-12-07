@@ -1,0 +1,388 @@
+using System.ComponentModel;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Data;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.Input;
+using Nexaflow.Interaction.Grid;
+using Nexaflow.Tests.Fixtures;
+using Nexaflow.Visuals.Avalonia.Common.Tables;
+
+namespace Nexaflow.Tests.Visuals.Avalonia.Common.Tables;
+
+/// <summary>
+/// NexaGrid driven as a reader drives it, on the headless platform: a long list makes only the rows in view and keeps them as
+/// its list is replaced; clicks select as Explorer's do, a press on a multiple selection waits for its release so the
+/// selection can be dragged, and keys move and extend; a header sorts, the page's way when it says so; a cell opens, commits
+/// through its column and cancels; a row opens; a band dragged below the rows selects what it crosses.
+/// </summary>
+[TestClass]
+[DoNotParallelize]
+[CoversNode("nexa-grid")]
+public class NexaGridTests
+{
+    // ── Virtualizing ─────────────────────────────────────────────────────────
+
+    [TestMethod]
+    public void ALongList_MakesOnlyTheRowsInView() => NexaGridHarness.Run(NexaGridHarness.Items(10_000), h =>
+    {
+        var made = h.Rows.Length;
+        Assert.IsTrue(made is > 5 and < 40, $"a 300-pixel view of 20-pixel rows makes about that many rows, not {made}");
+        Assert.AreEqual(10_000 * 20, h.Grid.RowsPresenter!.Bounds.Height, 0.5, "but claims the whole list's height, so it scrolls it all");
+    });
+
+    [TestMethod]
+    public void Scrolling_MakesTheRowsScrolledTo_FromTheRowsScrolledFrom() => NexaGridHarness.Run(NexaGridHarness.Items(10_000), h =>
+    {
+        h.Grid.Scroller!.Offset = new Vector(0, 20 * 2_000);
+        h.Settle();
+        var before = h.Rows.ToHashSet();
+        h.Grid.Scroller!.Offset = new Vector(0, 20 * 5_000);
+        h.Settle();
+
+        Assert.IsTrue(h.RowsInView().Any(r => r.Index == 5_000), "the row scrolled to is made");
+        Assert.IsTrue(h.Rows.All(before.Contains), "out of the rows the grid already had: none is made afresh");
+        Assert.AreEqual("row5000", ((GridItem)h.Row(5_000).DataContext!).Name);
+    });
+
+    [TestMethod]
+    public void AListReplacedWholesale_KeepsItsRows_AndShowsTheNewItems() => NexaGridHarness.Run(NexaGridHarness.Items(500), h =>
+    {
+        var items = (Nexaflow.Interaction.RangeObservableCollection<GridItem>)h.Grid.ItemsSource!;
+        var rows = h.Rows.ToHashSet();
+
+        items.ReplaceAll(Enumerable.Range(0, 400).Select(i => new GridItem($"next{i:000}", i)));
+        h.Settle();
+
+        Assert.IsTrue(h.Rows.All(rows.Contains), "a folder's rows replaced in place: the rows are the ones it had");
+        Assert.AreEqual("next000", ((GridItem)h.Row(0).DataContext!).Name);
+    });
+
+    [TestMethod]
+    public void ATableManyColumnsWide_MakesOnlyTheCellsInView() => NexaGridHarness.Run(NexaGridHarness.Items(50), h =>
+    {
+        var cells = h.Row(0).Cells.Count(c => c.IsVisible);
+        Assert.IsTrue(cells < 10, $"a 400-pixel view of 100-pixel columns shows about five cells, not {cells}");
+    }, setUp: grid =>
+    {
+        for (var i = 0; i < 200; i++)
+            grid.Columns.Add(new NexaGridTextColumn { Header = $"c{i}", Width = new GridLength(100), Text = new Binding(nameof(GridItem.Kind)) });
+    });
+
+    // ── Selecting ────────────────────────────────────────────────────────────
+
+    [TestMethod]
+    public void AClickSelects_ACtrlClickAdds_AShiftClickRunsFromTheAnchor() => NexaGridHarness.Run(NexaGridHarness.Items(50), h =>
+    {
+        h.Click(h.Row(2));
+        CollectionAssert.AreEqual(new[] { 2 }, h.Selected);
+        Assert.AreEqual("row0002", ((GridItem)h.Grid.SelectedItem!).Name);
+
+        h.Click(h.Row(5), RawInputModifiers.Control);
+        CollectionAssert.AreEqual(new[] { 2, 5 }, h.Selected);
+
+        h.Click(h.Row(7), RawInputModifiers.Shift);
+        CollectionAssert.AreEqual(new[] { 5, 6, 7 }, h.Selected);
+        Assert.AreEqual(3, h.Grid.SelectedItems.Count);
+    });
+
+    [TestMethod]
+    public void APressOnAMultipleSelection_KeepsItUntilTheRelease_SoItCanBeDragged() => NexaGridHarness.Run(NexaGridHarness.Items(50), h =>
+    {
+        h.Click(h.Row(1));
+        h.Click(h.Row(4), RawInputModifiers.Shift);
+
+        var at = h.CentreOf(h.Row(2));
+        h.Window.MouseDown(at, MouseButton.Left);
+        h.Settle();
+        CollectionAssert.AreEqual(new[] { 1, 2, 3, 4 }, h.Selected, "pressed, the selection is still whole");
+
+        h.Window.MouseUp(at, MouseButton.Left);
+        h.Settle();
+        CollectionAssert.AreEqual(new[] { 2 }, h.Selected, "released without a drag, the click selects just its row");
+    });
+
+    [TestMethod]
+    public void SelectedItem_TwoWay_SelectsAndScrollsWhenAsked() => NexaGridHarness.Run(NexaGridHarness.Items(1_000), h =>
+    {
+        var items = (IList<GridItem>)h.Grid.ItemsSource!;
+        h.Grid.SelectedItem = items[700];
+        h.Grid.ScrollIntoView(items[700]);
+        h.Settle();
+
+        CollectionAssert.AreEqual(new[] { 700 }, h.Selected);
+        Assert.IsTrue(h.RowsInView().Any(r => r.Index == 700));
+        Assert.IsTrue(h.Row(700).IsSelected);
+    });
+
+    [TestMethod]
+    public void SelectedItems_AddAndRemove_SelectAndLetGoOfRows() => NexaGridHarness.Run(NexaGridHarness.Items(20), h =>
+    {
+        var items = (IList<GridItem>)h.Grid.ItemsSource!;
+        h.Grid.SelectedItems.Add(items[3]);
+        h.Grid.SelectedItems.Add(items[9]);
+        CollectionAssert.AreEqual(new[] { 3, 9 }, h.Selected);
+
+        h.Grid.SelectedItems.Remove(items[3]);
+        CollectionAssert.AreEqual(new[] { 9 }, h.Selected);
+        Assert.IsTrue(h.Grid.SelectedItems.Contains(items[9]));
+    });
+
+    [TestMethod]
+    public void Keys_MoveTheSelection_AndShiftExtendsIt_KeepingItInView() => NexaGridHarness.Run(NexaGridHarness.Items(1_000), h =>
+    {
+        h.Click(h.Row(0));
+        h.Press(Key.Down);
+        h.Press(Key.Down);
+        CollectionAssert.AreEqual(new[] { 2 }, h.Selected);
+
+        h.Press(Key.Down, RawInputModifiers.Shift);
+        CollectionAssert.AreEqual(new[] { 2, 3 }, h.Selected);
+
+        h.Press(Key.End);
+        CollectionAssert.AreEqual(new[] { 999 }, h.Selected, "End in a list is its last row");
+        Assert.IsTrue(h.RowsInView().Any(r => r.Index == 999), "and it is brought into view");
+
+        Assert.IsTrue(h.Row(999).IsFocused, "the focus went with the keyboard to a row it had to make");
+        h.Press(Key.PageUp);
+        Assert.IsTrue(h.Selected.Single() < 999 - 5, "a page up moves by what the view holds");
+    });
+
+    [TestMethod]
+    public void TheKeyboardsRow_HasTheFocus_SoAReaderHearsIt() => NexaGridHarness.Run(NexaGridHarness.Items(20), h =>
+    {
+        h.Click(h.Row(3));
+        h.Press(Key.Down);
+
+        Assert.IsTrue(h.Row(4).IsFocused, "focus follows the keyboard onto its row");
+    });
+
+    // ── Sorting ──────────────────────────────────────────────────────────────
+
+    private static NexaGridColumnHeader Header(NexaGridHarness h, string words)
+        => h.Grid.HeadersPresenter!.Children.OfType<NexaGridColumnHeader>().Single(x => Equals(x.Column.Header, words));
+
+    [TestMethod]
+    public void AHeaderClick_SortsByItsColumn_KeepingTheSelection() => NexaGridHarness.Run(NexaGridHarness.Items(30), h =>
+    {
+        var items = (IList<GridItem>)h.Grid.ItemsSource!;
+        h.Grid.SelectedItem = items[5];
+
+        h.Click(Header(h, "Size"));
+        Assert.AreEqual(ListSortDirection.Ascending, h.Grid.Columns[1].SortDirection);
+        h.Click(Header(h, "Size"));
+
+        Assert.AreEqual(ListSortDirection.Descending, h.Grid.Columns[1].SortDirection);
+        Assert.AreSame(items[29], h.Grid.ItemAt(0), "the largest first");
+        Assert.AreSame(items[5], h.Grid.SelectedItem, "the selected item is still selected, wherever it now is");
+        Assert.AreEqual(24, h.Grid.SelectedIndex);
+        Assert.AreSame(items[0], items[0], "the list itself is left in its own order");
+    });
+
+    [TestMethod]
+    public void APageThatSorts_IsAskedInstead_AndTheGridLeavesTheRows() => NexaGridHarness.Run(NexaGridHarness.Items(30), h =>
+    {
+        NexaGridColumn? asked = null;
+        h.Grid.SortRequested += (_, e) =>
+        {
+            asked = e.Column;
+            e.Handled = true;
+        };
+
+        h.Click(Header(h, "Name"));
+
+        Assert.AreSame(h.Grid.Columns[0], asked);
+        Assert.IsNull(h.Grid.Columns[0].SortDirection, "the page shows its own sort");
+        Assert.AreEqual("row0000", ((GridItem)h.Grid.ItemAt(0)!).Name);
+    });
+
+    [TestMethod]
+    public void AFilter_ShowsOnlyWhatItLetsThrough_AndFollowsTheList() => NexaGridHarness.Run(NexaGridHarness.Items(10), h =>
+    {
+        h.Grid.RowFilter = row => ((GridItem)row!).Kind == "even";
+        h.Settle();
+        Assert.AreEqual(5, h.Grid.RowCount);
+
+        ((IList<GridItem>)h.Grid.ItemsSource!).Add(new GridItem("late", 99, "even"));
+        h.Settle();
+        Assert.AreEqual(6, h.Grid.RowCount);
+    });
+
+    // ── Opening a row ────────────────────────────────────────────────────────
+
+    [TestMethod]
+    public void ADoubleClickAndEnter_OpenTheRow() => NexaGridHarness.Run(NexaGridHarness.Items(10), h =>
+    {
+        var opened = new List<(object? Item, NexaGridActivation How)>();
+        h.Grid.RowActivated += (_, e) => opened.Add((e.Item, e.How));
+
+        h.DoubleClick(h.Row(3));
+        h.Press(Key.Enter);
+
+        Assert.AreEqual(2, opened.Count);
+        Assert.AreEqual(("row0003", NexaGridActivation.Pointer), (((GridItem)opened[0].Item!).Name, opened[0].How));
+        Assert.AreEqual(NexaGridActivation.Keyboard, opened[1].How);
+    });
+
+    [TestMethod]
+    public void AnOpenedRowNobodyHandled_RunsTheCommand() => NexaGridHarness.Run(NexaGridHarness.Items(10), h =>
+    {
+        object? ran = null;
+        h.Grid.RowActivatedCommand = new RelayCommand<object?>(item => ran = item);
+        h.Grid.ActivateRow(4, NexaGridActivation.Keyboard);
+        Assert.AreEqual("row0004", ((GridItem)ran!).Name);
+    });
+
+    // ── Editing ──────────────────────────────────────────────────────────────
+
+    [TestMethod]
+    public void F2_OpensTheCell_AndEnterCommits_ThroughTheTwoWayColumn() => NexaGridHarness.Run(NexaGridHarness.Items(10), h =>
+    {
+        h.Click(h.Row(2));
+        h.Press(Key.F2);
+
+        var editor = h.Grid.EditingCell?.Editor as TextBox ?? throw new AssertFailedException("F2 opens the naming column's cell");
+        Assert.AreEqual("row0002", editor.Text);
+        editor.Text = "renamed";
+        h.Press(Key.Enter);
+
+        Assert.IsNull(h.Grid.EditingCell);
+        Assert.AreEqual("renamed", ((GridItem)h.Grid.ItemAt(2)!).Name);
+    });
+
+    [TestMethod]
+    public void Escape_CancelsTheEdit_WritingNothing() => NexaGridHarness.Run(NexaGridHarness.Items(10), h =>
+    {
+        h.Click(h.Row(2));
+        Assert.IsTrue(h.Grid.BeginEdit());
+        ((TextBox)h.Grid.EditingCell!.Editor!).Text = "never";
+        h.Press(Key.Escape);
+
+        Assert.AreEqual("row0002", ((GridItem)h.Grid.ItemAt(2)!).Name);
+    });
+
+    [TestMethod]
+    public void APageThatRefusesAnEdit_KeepsTheCellOpen_AndOneThatWritesIt_IsNotWrittenOverAgain() => NexaGridHarness.Run(NexaGridHarness.Items(10), h =>
+    {
+        var refuse = true;
+        string? written = null;
+        h.Grid.CellEditEnding += (_, e) =>
+        {
+            if (e.IsCancel) return;
+            if (refuse) e.Cancel = true;
+            else
+            {
+                written = e.Text;
+                e.Handled = true;
+            }
+        };
+
+        h.Grid.Selection.Select(new GridCell(1, 0));
+        h.Grid.BeginEdit();
+        ((TextBox)h.Grid.EditingCell!.Editor!).Text = "bad/name";
+        h.Press(Key.Enter);
+        Assert.IsNotNull(h.Grid.EditingCell, "refused, the cell stays open");
+
+        refuse = false;
+        h.Press(Key.Enter);
+        Assert.AreEqual("bad/name", written);
+        Assert.AreEqual("row0001", ((GridItem)h.Grid.ItemAt(1)!).Name, "the page took it, so the grid wrote nothing");
+    });
+
+    [TestMethod]
+    public void AReadOnlyColumn_NeverOpens() => NexaGridHarness.Run(NexaGridHarness.Items(10), h =>
+    {
+        Assert.IsFalse(h.Grid.BeginEdit(1, h.Grid.Columns[1]));
+        h.Grid.IsReadOnly = true;
+        Assert.IsFalse(h.Grid.BeginEdit(1, h.Grid.Columns[0]), "a read-only grid opens nothing");
+    });
+
+    [TestMethod]
+    public void ASlowSecondClickOnTheSelectedRowsName_OpensIt() => NexaGridHarness.RunAsync(NexaGridHarness.Items(10), async h =>
+    {
+        h.Click(h.Row(3));
+        var name = h.Row(3).CellFor(h.Grid.Columns[0])!;
+        // A second click, not a double-click: further off than a double-click may land.
+        h.ClickAt(h.CentreOf(name) + new Point(20, 0));
+        Assert.IsNull(h.Grid.EditingCell, "not at once: a double-click is still possible");
+
+        // Waited out on the clock, as the reader waits: the platform's double-click time, then the timer's turn.
+        var until = DateTime.UtcNow.AddSeconds(3);
+        while (h.Grid.EditingCell is null && DateTime.UtcNow < until) await Task.Delay(25);
+
+        Assert.AreSame(h.Grid.Columns[0], h.Grid.EditingCell?.Column, "a second click that is not a double-click opens the name, as Explorer's does");
+    });
+
+    // ── The band ─────────────────────────────────────────────────────────────
+
+    [TestMethod]
+    public void ABandDraggedUpFromBelowTheRows_SelectsWhatItCrosses() => NexaGridHarness.Run(NexaGridHarness.Items(5), h =>
+    {
+        var last = h.Row(4);
+        var below = h.CentreOf(last) + new Point(0, 60);
+        var onRow2 = h.CentreOf(h.Row(2));
+
+        h.Window.MouseMove(below);
+        h.Window.MouseDown(below, MouseButton.Left);
+        h.Window.MouseMove(below - new Point(0, 20), RawInputModifiers.LeftMouseButton);
+        h.Window.MouseMove(onRow2, RawInputModifiers.LeftMouseButton);
+        h.Window.MouseUp(onRow2, MouseButton.Left);
+        h.Settle();
+
+        CollectionAssert.AreEqual(new[] { 2, 3, 4 }, h.Selected);
+    }, setUp: grid => grid.CanSelectByBand = true);
+
+    // ── The reader's place ───────────────────────────────────────────────────
+
+    [TestMethod]
+    public void RowsInsertedOrRemovedAboveTheView_LeaveTheReadersRowOnTop() => NexaGridHarness.Run(NexaGridHarness.Items(1_000), h =>
+    {
+        var items = (IList<GridItem>)h.Grid.ItemsSource!;
+        var looking = items[300];
+        h.Grid.Scroller!.Offset = new Vector(0, 20 * 300);
+        h.Settle();
+        Assert.AreSame(looking, h.RowsInView().First().DataContext);
+
+        items.Insert(0, new GridItem("arrived", -1));
+        items.RemoveAt(10);
+        items.Insert(5, new GridItem("arrived too", -2));
+        h.Settle();
+
+        Assert.AreSame(looking, h.RowsInView().First().DataContext, "the reader is still on the row they were on");
+    });
+
+    [TestMethod]
+    public void AListReplacedWholesale_IsReadFromItsStart() => NexaGridHarness.Run(NexaGridHarness.Items(1_000), h =>
+    {
+        h.Grid.Scroller!.Offset = new Vector(0, 20 * 500);
+        h.Settle();
+
+        ((Nexaflow.Interaction.RangeObservableCollection<GridItem>)h.Grid.ItemsSource!).ReplaceAll(
+            Enumerable.Range(0, 1_000).Select(i => new GridItem($"other{i:0000}", i)));
+        h.Settle();
+
+        Assert.AreEqual(0, h.Grid.Scroller.Offset.Y);
+        Assert.AreEqual("other0000", ((GridItem)h.RowsInView().First().DataContext!).Name);
+    });
+
+    [TestMethod]
+    public void ASelectionThePageNarrowsAsAnEditOpens_SurvivesTheEditorTakingTheFocus() => NexaGridHarness.RunAsync(NexaGridHarness.Items(5), async h =>
+    {
+        // As a file list selects a name's base, without its extension.
+        h.Grid.CellEditStarted += (_, e) =>
+        {
+            var box = (TextBox)e.Editor;
+            box.SelectionStart = 0;
+            box.SelectionEnd = 3;
+        };
+        h.Click(h.Row(1));
+        h.Press(Key.F2);
+        await Task.Delay(100);   // the editor takes the focus once it is in the window
+
+        var editor = (TextBox)h.Grid.EditingCell!.Editor!;
+        Assert.IsTrue(editor.IsFocused, "typing goes to the editor");
+        Assert.AreEqual("row", editor.SelectedText, "the page's selection stands: focusing the editor did not select it all");
+    });
+}

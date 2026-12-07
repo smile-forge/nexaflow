@@ -9,6 +9,7 @@
              xmlns:vm="using:Nexaflow.Features.Network.ViewModels"
              xmlns:v="using:Nexaflow.Features.Network.Views"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
              x:Class="Nexaflow.Features.Network.Views.NetworkView"
              x:DataType="vm:NetworkViewModel"
              AutomationProperties.AutomationId="NetworkView"
@@ -73,86 +74,79 @@
             </Grid.ColumnDefinitions>
 
             <!-- Clicking the row already selected lets it go, and the panel with it: see the code-behind. -->
-            <DataGrid Grid.Column="0" x:Name="DeviceList" ItemsSource="{Binding Devices}"
-                      SelectedItem="{Binding Selected, Mode=TwoWay}"
-                      AutoGenerateColumns="False" IsReadOnly="True" CanUserReorderColumns="False" FontSize="13"
-                      Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                      AutomationProperties.AutomationId="Net_Devices">
-                <DataGrid.Columns>
-                    <DataGridTemplateColumn Header="{loc:Str Network.Column.Device}" Width="210" SortMemberPath="Name">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="vm:DeviceRow">
-                                <StackPanel Orientation="Horizontal" Margin="8,4">
-                                    <!-- Already fetched, through the guard, during discovery. Binding a device-supplied URL
-                                         here would have the image fetch it directly, which is the one thing this feature
-                                         promises does not happen. -->
-                                    <Image Source="{Binding Icon, Converter={StaticResource DeviceIcon}}"
-                                           Width="20" Height="20" Margin="0,0,8,0" VerticalAlignment="Center"
-                                           RenderOptions.BitmapInterpolationMode="HighQuality"/>
-                                    <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}"
-                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+            <!-- Rows size to their content: a device with several addresses is taller, and its detail wraps. -->
+            <tables:NexaGrid Grid.Column="0" x:Name="DeviceList" ItemsSource="{Binding Devices}"
+                             SelectedItem="{Binding Selected, Mode=TwoWay}" FontSize="13" CanCopyRows="True"
+                             Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                             AutomationProperties.AutomationId="Net_Devices">
+                <tables:NexaGridTemplateColumn x:DataType="vm:DeviceRow" Header="{loc:Str Network.Column.Device}" Width="210"
+                                               SortKey="Name" Text="{Binding Name}" NamesRow="True"
+                                               AutomationProperties.AutomationId="Net_Column_Device">
+                    <DataTemplate x:DataType="vm:DeviceRow">
+                        <StackPanel Orientation="Horizontal" Margin="8,4">
+                            <!-- Already fetched, through the guard, during discovery. Binding a device-supplied URL
+                                 here would have the image fetch it directly, which is the one thing this feature
+                                 promises does not happen. -->
+                            <Image Source="{Binding Icon, Converter={StaticResource DeviceIcon}}"
+                                   Width="20" Height="20" Margin="0,0,8,0" VerticalAlignment="Center"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                            <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}"
+                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
 
-                    <!-- One cell may hold several addresses, one per line. A device with three IPv6 addresses is ordinary,
-                         and comma-joining them makes a column nothing can be read out of. -->
-                    <DataGridTemplateColumn Header="IPv4" Width="130" CanUserSort="False">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="vm:DeviceRow">
-                                <ItemsControl ItemsSource="{Binding IPv4}" Margin="8,4" VerticalAlignment="Center">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="x:String">
-                                            <TextBlock Classes="address" Text="{Binding}" Foreground="{DynamicResource TextBrush}"/>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+                <!-- One cell may hold several addresses, one per line. A device with three IPv6 addresses is ordinary,
+                     and comma-joining them makes a column nothing can be read out of. -->
+                <tables:NexaGridTemplateColumn x:DataType="vm:DeviceRow" Header="IPv4" Width="130" CanSort="False">
+                    <DataTemplate x:DataType="vm:DeviceRow">
+                        <ItemsControl ItemsSource="{Binding IPv4}" Margin="8,4" VerticalAlignment="Center">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <TextBlock Classes="address" Text="{Binding}" Foreground="{DynamicResource TextBrush}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
 
-                    <DataGridTemplateColumn Header="IPv6" Width="250" CanUserSort="False">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="vm:DeviceRow">
-                                <ItemsControl ItemsSource="{Binding IPv6}" Margin="8,4" VerticalAlignment="Center">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="x:String">
-                                            <TextBlock Classes="address" Text="{Binding}" Foreground="{DynamicResource TextBrush}"/>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+                <tables:NexaGridTemplateColumn x:DataType="vm:DeviceRow" Header="IPv6" Width="250" CanSort="False">
+                    <DataTemplate x:DataType="vm:DeviceRow">
+                        <ItemsControl ItemsSource="{Binding IPv6}" Margin="8,4" VerticalAlignment="Center">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <TextBlock Classes="address" Text="{Binding}" Foreground="{DynamicResource TextBrush}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
 
-                    <DataGridTemplateColumn Header="MAC" Width="150" SortMemberPath="Mac">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="vm:DeviceRow">
-                                <TextBlock Classes="cell muted address" Text="{Binding Mac}"/>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+                <tables:NexaGridTemplateColumn x:DataType="vm:DeviceRow" Header="MAC" Width="150" SortKey="Mac" Text="{Binding Mac}"
+                                               AutomationProperties.AutomationId="Net_Column_Mac">
+                    <DataTemplate x:DataType="vm:DeviceRow">
+                        <TextBlock Classes="cell muted address" Text="{Binding Mac}"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
 
-                    <DataGridTemplateColumn Header="{loc:Str Network.Column.FoundBy}" Width="160" SortMemberPath="FoundBy">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="vm:DeviceRow">
-                                <TextBlock Classes="cell muted" Text="{Binding FoundBy}"/>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+                <tables:NexaGridTemplateColumn x:DataType="vm:DeviceRow" Header="{loc:Str Network.Column.FoundBy}" Width="160"
+                                               SortKey="FoundBy" Text="{Binding FoundBy}"
+                                               AutomationProperties.AutomationId="Net_Column_FoundBy">
+                    <DataTemplate x:DataType="vm:DeviceRow">
+                        <TextBlock Classes="cell muted" Text="{Binding FoundBy}"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
 
-                    <DataGridTemplateColumn Header="{loc:Str Network.Column.Detail}" Width="300" SortMemberPath="Detail">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="vm:DeviceRow">
-                                <!-- A SERVER banner names an OS, a UPnP version and a product; trimming it to one line hides
-                                     the half that says what the device is. -->
-                                <TextBlock Classes="cell muted" Text="{Binding Detail}" TextWrapping="Wrap"/>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                </DataGrid.Columns>
-            </DataGrid>
+                <tables:NexaGridTemplateColumn x:DataType="vm:DeviceRow" Header="{loc:Str Network.Column.Detail}" Width="300"
+                                               SortKey="Detail" Text="{Binding Detail}"
+                                               AutomationProperties.AutomationId="Net_Column_Detail">
+                    <DataTemplate x:DataType="vm:DeviceRow">
+                        <!-- A SERVER banner names an OS, a UPnP version and a product; trimming it to one line hides
+                             the half that says what the device is. -->
+                        <TextBlock Classes="cell muted" Text="{Binding Detail}" TextWrapping="Wrap"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+            </tables:NexaGrid>
 
             <GridSplitter Grid.Column="1" Width="6" ResizeDirection="Columns" Background="Transparent"
                           IsVisible="{Binding IsPanelOpen}"/>

@@ -35,7 +35,7 @@
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
     <!-- [ViewFor], ModelHost, ModalCard, {loc:Str}, the drop and clipboard routing, the menus at the pointer and the
-         DataGrid with its theme. -->
+         grid (NexaGrid) with its theme. -->
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
     <!-- The shell's file and folder icons, cloud sync marks, and the actions' glyphs. -->
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
