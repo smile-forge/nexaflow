@@ -1,0 +1,24 @@
+<!--
+    The SVG viewer's colour tokens, shipped as an IThemeContribution so they merge BELOW the active theme: every theme gets these canvas
+    defaults, and any theme may retune an Svg.* key by name without the shell or the feature naming the other. The canvas reads CanvasBg
+    (the plain backdrop) and CheckerBrush (the transparency checkerboard behind transparent art); CheckerLight and CheckerDark are its two
+    tile colours, exposed so a theme author can retune them.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <SolidColorBrush x:Key="Svg.CanvasBg"     Color="#1B1F2A"/>
+    <SolidColorBrush x:Key="Svg.CheckerLight" Color="#3A3F4B"/>
+    <SolidColorBrush x:Key="Svg.CheckerDark"  Color="#2A2E38"/>
+
+    <!-- 12px squares, tiled over the canvas rather than drawn on the art, so they keep their size at any zoom. -->
+    <DrawingBrush x:Key="Svg.CheckerBrush" TileMode="Tile" DestinationRect="0,0,24,24">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource Svg.CheckerLight}" Geometry="M0,0 H24 V24 H0 Z"/>
+                <GeometryDrawing Brush="{StaticResource Svg.CheckerDark}" Geometry="M0,0 H12 V12 H0 Z M12,12 H24 V24 H12 Z"/>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+
+</ResourceDictionary>

@@ -1,9 +1,5 @@
-using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Svg.ViewModels;
@@ -11,10 +7,8 @@ using Nexaflow.Features.Svg.ViewModels;
 namespace Nexaflow.Features.Svg.ClientTools;
 
 /// <summary>
-/// The AI tools the SVG viewer exposes. Both are read-only (they only read the loaded drawing), so they
-/// auto-run. <c>render_svg_image</c> rasterizes the frozen drawing to a PNG so the model can actually see
-/// the vector art — no live control needed, and tool invocations run on the UI sync context so
-/// <see cref="RenderTargetBitmap"/> is safe to use here.
+/// The AI tools the SVG viewer exposes. Both only read the loaded artwork, so they auto-run. <c>render_svg_image</c> rasterizes it to a
+/// PNG — off the UI thread, straight from the recorded picture — so the model can actually see the vector art.
 /// </summary>
 internal static class SvgTools
 {
@@ -27,7 +21,7 @@ internal static class SvgTools
             "Render this SVG to a raster image and return it so you can see the artwork.",
             [],
             ToolSafety.SafeOperation,
-            (_, ct) => Render(vm, ct),
+            (_, ct) => RenderAsync(vm, ct),
             exemptFromRepeatGuard: true) { Needs = [AiAbility.ImageRecognition] },
 
         new DelegateClientTool(
@@ -40,55 +34,16 @@ internal static class SvgTools
             parallelizable: true),
     ];
 
-    private static Task<ToolResult> Render(SvgViewModel vm, CancellationToken ct)
+    private static async Task<ToolResult> RenderAsync(SvgViewModel vm, CancellationToken ct)
     {
-        if (vm.Artifact is null)
-            return Task.FromResult(ToolResult.Error("The SVG isn't loaded yet."));
+        if (vm.Artwork is null)
+            return ToolResult.Error("The SVG isn't loaded yet.");
 
-        var png = RasterizeToPng(vm.Artifact);
+        var png = await vm.File.RenderPngAsync(MaxDimension).WaitAsync(ct);
         if (png is not { Length: > 0 })
-            return Task.FromResult(ToolResult.Error("Couldn't render the SVG."));
+            return ToolResult.Error("Couldn't render the SVG.");
 
-        return Task.FromResult(ToolResult.Ok(
-                $"Rendered {vm.FileName}.", "A raster render of the SVG is attached for you to look at.")
-            with { Images = [new ContextImage(png, "image/png", vm.FileName)] });
-    }
-
-    /// <summary>Rasterizes the frozen drawing onto a white background (so transparent art is visible),
-    /// scaled so its long side is at most <see cref="MaxDimension"/>px.</summary>
-    private static byte[]? RasterizeToPng(DrawingImage image)
-    {
-        try
-        {
-            var drawing = image.Drawing;
-            if (drawing is null) return null;
-
-            var bounds = drawing.Bounds;
-            if (bounds.IsEmpty || bounds.Width <= 0 || bounds.Height <= 0) return null;
-
-            double scale = MaxDimension / Math.Max(bounds.Width, bounds.Height);
-            int pw = Math.Max(1, (int)Math.Ceiling(bounds.Width * scale));
-            int ph = Math.Max(1, (int)Math.Ceiling(bounds.Height * scale));
-
-            var visual = new DrawingVisual();
-            using (var dc = visual.RenderOpen())
-            {
-                dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, pw, ph));
-                dc.DrawImage(image, new Rect(0, 0, pw, ph)); // DrawingImage maps its bounds into the rect
-            }
-
-            var rtb = new RenderTargetBitmap(pw, ph, 96, 96, PixelFormats.Pbgra32);
-            rtb.Render(visual);
-
-            var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(rtb));
-            using var ms = new MemoryStream();
-            encoder.Save(ms);
-            return ms.ToArray();
-        }
-        catch
-        {
-            return null;
-        }
+        return ToolResult.Ok($"Rendered {vm.FileName}.", "A raster render of the SVG is attached for you to look at.")
+            with { Images = [new ContextImage(png, "image/png", vm.FileName)] };
     }
 }
