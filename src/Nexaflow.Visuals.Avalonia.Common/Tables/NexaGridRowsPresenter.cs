@@ -192,7 +192,9 @@ public sealed class NexaGridRowsPresenter : Panel
         if (_spare.TryPop(out var spare)) row = spare;
         else
         {
-            row = new NexaGridRow(_grid!) { HorizontalAlignment = HorizontalAlignment.Left };
+            // Given its item before it joins the tree: a row stands for its item, so it never takes the grid's own data context
+            // for it, even for the moment before the item arrives — a style or binding on the row would read the wrong object.
+            row = new NexaGridRow(_grid!) { HorizontalAlignment = HorizontalAlignment.Left, Index = index, DataContext = _grid!.ItemAt(index) };
             Children.Add(row);
         }
 

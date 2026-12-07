@@ -185,16 +185,15 @@ public class AdvertisedShortcutTests
     [TestMethod]
     public void Json_view_binds_Ctrl_S_to_save()
     {
-        var view = Path.Combine(Repo, "src", "Nexaflow.Features", "Nexaflow.Features.Json", "Views", "JsonView.xaml");
+        var view = Path.Combine(Repo, "src", "Nexaflow.Features", "Nexaflow.Features.Json", "Views", "JsonView.axaml");
         var xaml = File.ReadAllText(view);
 
         var save = XamlKeyBinding.Matches(xaml)
             .Select(b => Attribute.Matches(b.Value)
                                   .ToDictionary(a => a.Groups["name"].Value, a => a.Groups["value"].Value))
-            .SingleOrDefault(a => a.GetValueOrDefault("Key") == "S");
+            .SingleOrDefault(a => a.GetValueOrDefault("Gesture") == "Ctrl+S");
 
-        Assert.IsNotNull(save, "JsonView.xaml declares no Ctrl+S KeyBinding, but its Save button advertises one.");
-        Assert.AreEqual("Control", save.GetValueOrDefault("Modifiers"));
+        Assert.IsNotNull(save, "JsonView.axaml declares no Ctrl+S KeyBinding, but its Save button advertises one.");
         Assert.AreEqual("{Binding SaveCommand}", save.GetValueOrDefault("Command"));
     }
 }

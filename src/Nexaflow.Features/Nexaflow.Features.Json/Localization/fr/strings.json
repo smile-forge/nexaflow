@@ -11,6 +11,8 @@
   "Json.Tree.PropertiesFormat": "{0} propriétés",
   "Json.Tree.ItemsFormat": "{0} éléments",
   "Json.Tree.Loading": "Chargement…",
+  "Json.Row.TextOf": "{0} en texte JSON",
+  "Json.Row.TableOf": "{0} en tableau",
   "Json.Status.NodesFormat": "{0} nœuds",
   "Json.Status.Streaming": "Chargement progressif",
   "Json.Status.Modified": "Modifié",

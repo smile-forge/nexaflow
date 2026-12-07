@@ -1,0 +1,328 @@
+<!--
+    The JSON page: the toolbar — how the selected node is drawn, the search chip, Format, and Save once something changed — the selected
+    node's path as crumbs under it, the document as a flat, virtualizing list of rows, and the status bar. A node's text opens in an editor
+    beneath its row, a nested array of objects as a table there; the root array tabled is a grid in the list's place, its header standing
+    while its rows stream in. Every colour is a theme token, reached dynamically, so a theme change repaints the page.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Json.ViewModels"
+             xmlns:views="using:Nexaflow.Features.Json.Views"
+             xmlns:surface="using:Nexaflow.Visuals.Avalonia.Text.Surface"
+             xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
+             xmlns:conv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             xmlns:vc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Json.Views.JsonView"
+             x:DataType="vm:JsonViewModel"
+             AutomationProperties.AutomationId="JsonView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.Json/Views/JsonToolbar.axaml"/>
+
+        <!-- ── The rows: compact, the "?" search's wash under the pointer's and the selection's, as in every list of the shell ── -->
+        <Style Selector="ListBox#DisplayList ListBoxItem" x:DataType="vm:JsonDisplayItem">
+            <Setter Property="Padding" Value="2,1"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="views:JsonRowMarks.IsSearchHit" Value="{Binding IsSearchHit}"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}"/>
+        </Style>
+        <Style Selector="ListBox#DisplayList ListBoxItem[(views|JsonRowMarks.IsSearchHit)=True]">
+            <Setter Property="Background" Value="{DynamicResource Search.RowWash}"/>
+        </Style>
+        <Style Selector="ListBox#DisplayList ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="ListBox#DisplayList ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="tables|NexaGrid#RootTable tables|NexaGridRow" x:DataType="vm:JsonDisplayItem">
+            <Setter Property="views:JsonRowMarks.IsSearchHit" Value="{Binding IsSearchHit}"/>
+        </Style>
+        <Style Selector="tables|NexaGrid#RootTable tables|NexaGridRow[(views|JsonRowMarks.IsSearchHit)=True]">
+            <Setter Property="Background" Value="{DynamicResource Search.RowWash}"/>
+        </Style>
+
+        <!-- A row's expander: a thin chevron, muted while shut, turned down while open. -->
+        <Style Selector="Button.expander">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Width" Value="18"/>
+            <Setter Property="Height" Value="18"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.expander:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Button.expander Path.chevron">
+            <Setter Property="Data" Value="M 3 1 L 7 5 L 3 9"/>
+            <Setter Property="Stroke" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="StrokeThickness" Value="1.5"/>
+            <Setter Property="StrokeJoin" Value="Round"/>
+        </Style>
+        <Style Selector="Button.expander.open Path.chevron">
+            <Setter Property="Data" Value="M 1 3 L 5 7 L 9 3"/>
+            <Setter Property="Stroke" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="Button.expander:pointerover Path.chevron">
+            <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+
+        <!-- A row's words: the key in the accent; a container's size muted; a value in the colour of its kind. -->
+        <Style Selector="TextBlock.key">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.type">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.type.number">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.type.string">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.type.boolean">
+            <Setter Property="Foreground" Value="{DynamicResource Swatch.Orange}"/>
+        </Style>
+
+        <!-- A crumb: a link in the accent, underlined under the pointer. -->
+        <Style Selector="Button.crumb">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="2,0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.crumb:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Button.crumb TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style Selector="Button.crumb:pointerover TextBlock">
+            <Setter Property="TextDecorations" Value="Underline"/>
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.KeyBindings>
+        <!-- Ctrl+S saves, as in every other editor surface. -->
+        <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}"/>
+    </UserControl.KeyBindings>
+
+    <Grid RowDefinitions="42,28,*,28">
+
+        <!-- ══ Toolbar: how the selected node is drawn on the left; the search chip, Format and Save on the right ══ -->
+        <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+            <Grid Margin="10,0" ColumnDefinitions="*,Auto">
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <ToggleButton Classes="tool" IsChecked="{Binding IsTreeModeActive}"
+                                  ToolTip.Tip="{loc:Str Json.Toolbar.TreeModeTip}"
+                                  AutomationProperties.Name="{loc:Str Json.Toolbar.TreeModeTip}"
+                                  AutomationProperties.AutomationId="Json_TreeMode">
+                        <TextBlock Text="⊞" FontSize="12"/>
+                    </ToggleButton>
+                    <ToggleButton Classes="tool" IsChecked="{Binding IsTextModeActive}"
+                                  ToolTip.Tip="{loc:Str Json.Toolbar.TextModeTip}"
+                                  AutomationProperties.Name="{loc:Str Json.Toolbar.TextModeTip}"
+                                  AutomationProperties.AutomationId="Json_TextMode">
+                        <TextBlock Text="{}{  }" FontSize="11"/>
+                    </ToggleButton>
+                    <ToggleButton Classes="tool" IsChecked="{Binding IsTableModeActive}" IsEnabled="{Binding IsTableModeAvailable}"
+                                  ToolTip.Tip="{loc:Str Json.Toolbar.TableModeTip}"
+                                  AutomationProperties.Name="{loc:Str Json.Toolbar.TableModeTip}"
+                                  AutomationProperties.AutomationId="Json_TableMode">
+                        <TextBlock Text="⊟" FontSize="12"/>
+                    </ToggleButton>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- What a "?" search found. SuffixText marks a count that is a floor, not a total. -->
+                    <vc:SearchStatusChip PagePrefix="Json" VerticalAlignment="Center" Margin="0,0,8,0"
+                                         SuffixText="{Binding SearchCountSuffix}"/>
+                    <Button Classes="tool" Command="{Binding FormatJsonCommand}"
+                            ToolTip.Tip="{loc:Str Json.Toolbar.FormatTip}"
+                            AutomationProperties.Name="{loc:Str Json.Toolbar.FormatTip}"
+                            AutomationProperties.AutomationId="Json_Format">
+                        <TextBlock Text="{}{ }" FontSize="11"/>
+                    </Button>
+                    <Border Classes="rule" IsVisible="{Binding IsModified}"/>
+                    <Button Classes="tool" Command="{Binding SaveCommand}" IsVisible="{Binding IsModified}"
+                            ToolTip.Tip="{loc:Str Json.Toolbar.SaveTip}"
+                            AutomationProperties.Name="{loc:Str Json.Toolbar.SaveTip}"
+                            AutomationProperties.AutomationId="Json_Save">
+                        <TextBlock Text="💾" FontSize="11"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ══ The selected node's path, "$" down: a crumb selects its node ══ -->
+        <Border Grid.Row="1" Background="{DynamicResource DeepBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Margin="10,0">
+                <ItemsControl ItemsSource="{Binding SelectedNodeBreadcrumbs}" VerticalAlignment="Center">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:JsonBreadcrumbItem">
+                            <StackPanel Orientation="Horizontal">
+                                <Button Classes="crumb" Command="{Binding NavigateCommand}"
+                                        AutomationProperties.Name="{Binding Label}"
+                                        AutomationProperties.AutomationId="Json_Breadcrumb">
+                                    <TextBlock Text="{Binding Label}"/>
+                                </Button>
+                                <TextBlock Text="/" FontSize="11" Margin="4,0" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding HasNext}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+
+        <!-- ══ The document ══ -->
+        <Panel Grid.Row="2">
+
+            <!-- The rows: only those in view are made. A row is dragged among its siblings, or moved with Alt+Up / Alt+Down;
+                 Right and Left open and close the selected one. -->
+            <ListBox x:Name="DisplayList"
+                     ItemsSource="{Binding DisplayItems}"
+                     SelectedItem="{Binding SelectedDisplayItem, Mode=TwoWay}"
+                     IsVisible="{Binding !IsRootTableShown}"
+                     Background="{DynamicResource BgBrush}" BorderThickness="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                     AutomationProperties.AutomationId="Json_DisplayList">
+                <ListBox.DataTemplates>
+
+                    <!-- A node: its expander, its key, and its type or value. -->
+                    <DataTemplate DataType="vm:JsonTreeDisplayItem">
+                        <Grid ColumnDefinitions="18,*" Background="Transparent"
+                              Margin="{Binding Depth, Converter={x:Static conv:DepthToMarginConverter.Instance}}">
+                            <Button Grid.Column="0" Classes="expander" Classes.open="{Binding IsExpanded}"
+                                    IsVisible="{Binding HasChildren}"
+                                    Command="{Binding $parent[ListBox].((vm:JsonViewModel)DataContext).ToggleExpandCommand}"
+                                    CommandParameter="{Binding Node}"
+                                    ToolTip.Tip="{loc:Str Json.Tree.ExpandTip}"
+                                    AutomationProperties.Name="{loc:Str Json.Tree.ExpandTip}"
+                                    AutomationProperties.AutomationId="Json_RowExpand">
+                                <Path Classes="chevron" Width="10" Height="10"/>
+                            </Button>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <TextBlock Classes="key" Text="{Binding KeyLabel}" IsVisible="{Binding HasKeyLabel}"/>
+                                <TextBlock Classes="type"
+                                           Classes.number="{Binding IsNumberValue}"
+                                           Classes.string="{Binding IsStringValue}"
+                                           Classes.boolean="{Binding IsBooleanValue}"
+                                           Text="{Binding TypeLabel}"/>
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+
+                    <!-- A node's JSON as it is written, coloured by its grammar and numbered by line, beneath its row. What is written
+                         is taken into the document when the editor lets go of the keyboard. -->
+                    <DataTemplate DataType="vm:JsonInlineTextDisplayItem">
+                        <Border BorderThickness="2,0,0,0" BorderBrush="{DynamicResource AccentBrush}" Padding="6,2,0,2"
+                                Margin="{Binding Depth, Converter={x:Static conv:DepthToMarginConverter.Instance}}">
+                            <surface:NexaTextSurface WrittenIn="json" IsReadOnly="False"
+                                                     Document="{Binding Document}"
+                                                     MaxHeight="250" BaseFontSize="13"
+                                                     Background="{DynamicResource BgBrush}"
+                                                     VerticalScrollBarVisibility="Auto"
+                                                     LostFocus="OnInlineEditorLostFocus"
+                                                     AutomationProperties.AutomationId="Json_InlineEditor">
+                                <surface:NexaTextSurface.LeadingMargins>
+                                    <surface:LineNumberMargin/>
+                                </surface:NexaTextSurface.LeadingMargins>
+                            </surface:NexaTextSurface>
+                        </Border>
+                    </DataTemplate>
+
+                    <!-- A nested array of objects as a table beneath its row: a column per key; a header click sorts it. -->
+                    <DataTemplate DataType="vm:JsonInlineTableDisplayItem">
+                        <tables:NexaGrid MaxHeight="400" RowHeight="26" IsReadOnly="True" CanCopyRows="True" SelectionMode="Extended"
+                                         Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                         Margin="{Binding Depth, Converter={x:Static conv:DepthToMarginConverter.Instance}}"
+                                         ItemsSource="{Binding Rows}"
+                                         views:JsonGridColumns.Sortable="True"
+                                         views:JsonGridColumns.Keys="{Binding Columns}"
+                                         AutomationProperties.AutomationId="Json_InlineTable"/>
+                    </DataTemplate>
+
+                    <!-- An item a windowed file has not read yet. -->
+                    <DataTemplate DataType="vm:JsonVirtualDisplayItem">
+                        <StackPanel Orientation="Horizontal"
+                                    Margin="{Binding Depth, Converter={x:Static conv:DepthToMarginConverter.Instance}}">
+                            <TextBlock Text="⟳" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" Margin="18,0,4,0"/>
+                            <TextBlock Text="{loc:Str Json.Tree.Loading}" Foreground="{DynamicResource TextMutedBrush}"
+                                       FontSize="12" FontStyle="Italic"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.DataTemplates>
+            </ListBox>
+
+            <!-- Where a dragged row would land: a line in the accent at the edge of the sibling it is over. -->
+            <Canvas x:Name="DropLayer" IsHitTestVisible="False" ClipToBounds="True">
+                <Border x:Name="DropLine" Height="2" IsVisible="False" CornerRadius="1" Background="{DynamicResource AccentBrush}"/>
+            </Canvas>
+
+            <!-- The root array as a table, in the list's place: its header stands as its rows scroll, and a row not read yet waits as
+                 a placeholder until its batch arrives. -->
+            <tables:NexaGrid x:Name="RootTable"
+                             IsVisible="{Binding IsRootTableShown}"
+                             ItemsSource="{Binding RootTable}"
+                             views:JsonGridColumns.Keys="{Binding TableColumns}"
+                             RowHeight="26" IsReadOnly="True" CanCopyRows="True" SelectionMode="Extended"
+                             Background="{DynamicResource BgBrush}"
+                             SelectionChanged="OnTableSelectionChanged"
+                             AutomationProperties.AutomationId="Json_RootTable"/>
+
+            <!-- Why there is no document to show. -->
+            <Border Background="{DynamicResource DeepBgBrush}" IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <SelectableTextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource DangerBrush}" FontSize="13"
+                                     TextWrapping="Wrap" MaxWidth="560" Margin="20"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+
+            <!-- Reading the file: a quiet card over where the rows will be, rather than a veil over the page. -->
+            <Border IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Padding="16,10" CornerRadius="6" BorderThickness="1"
+                    Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="{loc:Str Json.Page.Loading}" Foreground="{DynamicResource TextBrush}" FontSize="13"
+                               HorizontalAlignment="Center"/>
+                    <ProgressBar IsIndeterminate="True" Width="160" Height="3" MinHeight="3"/>
+                </StackPanel>
+            </Border>
+        </Panel>
+
+        <!-- ══ Status bar: the file's size, its node count, and whether it streams and has changed ══ -->
+        <Border Grid.Row="3" Background="{DynamicResource DeepBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0">
+                <TextBlock Classes="status" Text="{Binding FileSizeText}"/>
+                <TextBlock Classes="status" Text="{Binding NodeCount, StringFormat={loc:Str Json.Status.NodesFormat}}"/>
+                <TextBlock Classes="status flag" Text="{loc:Str Json.Status.Streaming}" IsVisible="{Binding IsLargeFile}"/>
+                <TextBlock Classes="status flag" Text="{loc:Str Json.Status.Modified}" IsVisible="{Binding IsModified}"
+                           AutomationProperties.AutomationId="Json_Modified"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

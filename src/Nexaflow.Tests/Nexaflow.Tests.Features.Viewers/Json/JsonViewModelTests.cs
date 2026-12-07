@@ -115,7 +115,7 @@ public class JsonViewModelTests
 
             Assert.IsTrue(vm.IsTextModeActive);
             Assert.IsFalse(vm.IsTreeModeActive);
-            var inline = vm.DisplayItems.OfType<JsonInlineContentDisplayItem>().SingleOrDefault();
+            var inline = vm.DisplayItems.OfType<JsonInlineTextDisplayItem>().SingleOrDefault();
             Assert.IsNotNull(inline);
             Assert.AreEqual(NodeViewMode.Text, inline!.ViewMode);
             Assert.IsFalse(string.IsNullOrEmpty(inline.RawJson));
@@ -133,7 +133,7 @@ public class JsonViewModelTests
             vm.SelectedDisplayItem = vm.DisplayItems.OfType<JsonTreeDisplayItem>().First(i => i.Node == obj);
             vm.SetTextModeCommand.Execute(null);
 
-            var inline = vm.DisplayItems.OfType<JsonInlineContentDisplayItem>().Single();
+            var inline = vm.DisplayItems.OfType<JsonInlineTextDisplayItem>().Single();
 
             Assert.AreEqual(inline.RawJson, inline.Document.ToString());
             Assert.IsFalse(inline.Document.IsDirty);
@@ -253,5 +253,260 @@ public class JsonViewModelTests
             Assert.IsNotNull(vm.Root);
         }
         finally { File.Delete(path); }
+    }
+
+    // ── Tables ───────────────────────────────────────────────────────────────
+
+    [TestMethod]
+    [CoversNode("json-table-mode")]
+    public async Task TableMode_OnANestedArray_OpensItsTableBeneathItsRow()
+    {
+        var (vm, path) = await LoadVmAsync("""{ "rows": [ { "id": 1, "name": "a" }, { "id": 2 } ] }""");
+        try
+        {
+            var rows = ((JsonObjectNodeModel)vm.Root!).Children[0];
+            var row  = vm.DisplayItems.OfType<JsonTreeDisplayItem>().First(i => i.Node == rows);
+            vm.SelectedDisplayItem = row;
+
+            vm.SetTableModeCommand.Execute(null);
+
+            Assert.IsTrue(vm.IsTableModeActive);
+            Assert.IsFalse(vm.IsRootTableShown, "a nested array tables beneath its row, not in the list's place");
+            var table = vm.DisplayItems.OfType<JsonInlineTableDisplayItem>().Single();
+            Assert.AreEqual(vm.DisplayItems.IndexOf(row) + 1, vm.DisplayItems.IndexOf(table));
+            CollectionAssert.AreEqual(new[] { "id", "name" }, table.Columns.ToArray());
+            Assert.AreEqual(2, table.Rows.Count);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [TestMethod]
+    [CoversNode("json-table-mode")]
+    public async Task TableMode_OnTheRootArray_ShowsTheWholeDocumentAsATable_AndTreeModeBringsTheTreeBack()
+    {
+        var (vm, path) = await LoadVmAsync("""[ { "id": 1 }, { "id": 2, "tag": "x" }, { "id": 3 } ]""");
+        try
+        {
+            vm.SelectedDisplayItem = vm.DisplayItems[0];
+            vm.SetTableModeCommand.Execute(null);
+
+            Assert.IsTrue(vm.IsRootTableShown);
+            Assert.IsTrue(vm.IsTableModeActive);
+            CollectionAssert.AreEqual(new[] { "id", "tag" }, vm.TableColumns.ToArray());
+            Assert.AreEqual(3, vm.RootTable!.Count, "a row per item, the root's own row above them");
+            var second = (JsonTableRowDisplayItem)vm.RootTable[1]!;
+            CollectionAssert.AreEqual(new[] { "2", "\"x\"" }, second.Cells.ToArray());
+
+            vm.SetTreeModeCommand.Execute(null);
+
+            Assert.IsFalse(vm.IsRootTableShown);
+            Assert.IsNull(vm.RootTable);
+            Assert.AreEqual(3, vm.DisplayItems.OfType<JsonTreeDisplayItem>().Count(i => i.Depth == 1), "the tree's rows are back");
+            Assert.IsFalse(vm.DisplayItems.OfType<JsonTableRowDisplayItem>().Any());
+        }
+        finally { File.Delete(path); }
+    }
+
+    [TestMethod]
+    [CoversNode("json-table-mode")]
+    public async Task TheRootTable_FollowsTheList_AndShowsAnUnreadItemAsNoRowYet()
+    {
+        var (vm, path) = await LoadVmAsync("""[ { "id": 1 }, { "id": 2 } ]""");
+        try
+        {
+            vm.SelectedDisplayItem = vm.DisplayItems[0];
+            vm.SetTableModeCommand.Execute(null);
+            var table = vm.RootTable!;
+            var heard = new System.Collections.Generic.List<System.Collections.Specialized.NotifyCollectionChangedEventArgs>();
+            table.CollectionChanged += (_, e) => heard.Add(e);
+
+            // A placeholder taking an item's place, as a window unloading it does.
+            vm.DisplayItems[2] = new JsonVirtualDisplayItem { Depth = 1, RootChildIndex = 1 };
+
+            Assert.AreEqual(1, heard.Count);
+            Assert.AreEqual(System.Collections.Specialized.NotifyCollectionChangedAction.Replace, heard[0].Action);
+            Assert.AreEqual(1, heard[0].NewStartingIndex, "the list's index, shifted past the root's row");
+            Assert.IsNull(table[1], "an item not read yet is no row yet — a grid draws it waiting");
+            Assert.AreEqual(0, table.IndexOf(table[0]));
+        }
+        finally { File.Delete(path); }
+    }
+
+    // ── The keyboard ─────────────────────────────────────────────────────────
+
+    [TestMethod]
+    [CoversNode("json-expand-collapse")]
+    public async Task RightOpensARow_ThenStepsIntoIt_AndLeftStepsOut_ThenClosesIt()
+    {
+        var (vm, path) = await LoadVmAsync("""{ "outer": { "x": 1 } }""");
+        try
+        {
+            var outer = vm.DisplayItems.OfType<JsonTreeDisplayItem>().First(i => i.Node.Key == "outer");
+            vm.SelectedDisplayItem = outer;
+
+            vm.ExpandSelectedCommand.Execute(null);
+            Assert.IsTrue(outer.IsExpanded, "Right opens it");
+            vm.ExpandSelectedCommand.Execute(null);
+            Assert.AreEqual("x", vm.SelectedNode!.Key, "then steps into it");
+
+            vm.CollapseSelectedCommand.Execute(null);
+            Assert.AreSame(outer, vm.SelectedDisplayItem, "Left on a closed row steps out to its parent");
+            vm.CollapseSelectedCommand.Execute(null);
+            Assert.IsFalse(outer.IsExpanded, "then closes it");
+        }
+        finally { File.Delete(path); }
+    }
+
+    [TestMethod]
+    [CoversNode("json-edit-save")]
+    public async Task AltUpAndDown_SwapTheSelectedNodeWithItsSibling_AndKeepItSelected()
+    {
+        var (vm, path) = await LoadVmAsync("""{ "first": 1, "second": 2, "third": 3 }""");
+        try
+        {
+            var root = (JsonObjectNodeModel)vm.Root!;
+            vm.SelectedDisplayItem = vm.DisplayItems.OfType<JsonTreeDisplayItem>().First(i => i.Node.Key == "second");
+            Assert.IsTrue(vm.MoveSelectedUpCommand.CanExecute(null));
+
+            vm.MoveSelectedUpCommand.Execute(null);
+
+            CollectionAssert.AreEqual(new[] { "second", "first", "third" }, root.Children.Select(c => c.Key).ToArray());
+            Assert.AreEqual("second", vm.SelectedNode!.Key, "the moved row stays selected where it lands");
+            Assert.IsFalse(vm.MoveSelectedUpCommand.CanExecute(null), "first among its siblings, it can go no higher");
+            Assert.IsTrue(vm.IsModified);
+
+            vm.MoveSelectedDownCommand.Execute(null);
+            CollectionAssert.AreEqual(new[] { "first", "second", "third" }, root.Children.Select(c => c.Key).ToArray());
+        }
+        finally { File.Delete(path); }
+    }
+
+    [TestMethod]
+    [CoversNode("json-breadcrumb")]
+    public async Task EachCrumbButTheLast_IsFollowedByASeparator()
+    {
+        var (vm, path) = await LoadVmAsync("""{ "a": { "b": 1 } }""");
+        try
+        {
+            var a = ((JsonObjectNodeModel)vm.Root!).Children[0];
+            vm.ToggleExpandCommand.Execute(a);
+            vm.SelectedDisplayItem = vm.DisplayItems.OfType<JsonTreeDisplayItem>().First(i => i.Node.Key == "b");
+
+            CollectionAssert.AreEqual(new[] { true, true, false }, vm.SelectedNodeBreadcrumbs.Select(c => c.HasNext).ToArray());
+        }
+        finally { File.Delete(path); }
+    }
+
+    [TestMethod]
+    [CoversNode("json-windowing")]
+    public async Task ReadingTowardTheEndOfAStreamedFile_KeepsEveryRowInFileOrder_AndTheWindowBounded()
+    {
+        var sb = new System.Text.StringBuilder("[\n");
+        for (var i = 0; i < 30000; i++)
+            sb.Append($"  {{ \"id\": {i}, \"name\": \"item_{i}\", \"tags\": [\"a\", \"b\"] }}").Append(i < 29999 ? ",\n" : "\n");
+        sb.Append("]\n");
+        var path = WriteTempJson(sb.ToString());
+
+        // The page chains its reads through the UI thread; here that is a queue turned by hand, as the dispatcher would.
+        var queue = new System.Collections.Generic.Queue<Action>();
+        var shell = Substitute.For<IShellServices>();
+        shell.RunOnUiAsync(Arg.Any<Action>()).Returns(ci => { queue.Enqueue(ci.Arg<Action>()); return Task.CompletedTask; });
+        var vm = new JsonViewModel(path, VirtualFileSystem.Instance, new JsonPathEvaluator(), shell);
+        try
+        {
+            await vm.LoadAsync(CancellationToken.None);
+            await vm.Prepopulation;
+
+            var furthest = 0;
+            for (var step = 0; step < 300; step++)
+            {
+                // The view at the end of the list, as End leaves it.
+                var count = vm.DisplayItems.Count;
+                vm.SetVisibleRange(count - 30, count - 1);
+                vm.TriggerVirtualLoads();
+                for (var wait = 0; wait < 200 && queue.Count == 0; wait++) await Task.Delay(5);
+                while (queue.Count > 0) queue.Dequeue()();
+
+                var rows  = vm.DisplayItems.Skip(1).ToList();
+                var order = rows.Select(r => r is JsonVirtualDisplayItem v ? v.RootChildIndex : r.Node.Index ?? -1).ToList();
+                for (var k = 0; k < order.Count; k++)
+                    Assert.AreEqual(k, order[k], $"after {step + 1} read(s), row {k} stands for item {order[k]}: every row keeps its place in the file");
+
+                var held = rows.OfType<JsonTreeDisplayItem>().ToList();
+                Assert.IsTrue(held.Count <= 350, $"the window holds {held.Count} items: it lets go of those furthest from the view");
+                if (held.Count > 0) furthest = Math.Max(furthest, held.Max(r => r.Node.Index ?? 0));
+            }
+
+            Assert.IsTrue(furthest >= 9_970, $"reading went on toward the view, as far as item {furthest}");
+            Assert.IsTrue(((JsonArrayNodeModel)vm.Root!).Children.OfType<VirtualJsonNodeModel>().Any(),
+                "what was let go and what was never read are still marked unread, so a save is refused");
+        }
+        finally
+        {
+            vm.Dispose();
+            File.Delete(path);
+        }
+    }
+
+    [TestMethod]
+    [CoversNode("json-edit-save")]
+    public async Task AStreamedFilesTopLevelItems_CannotBeReordered_OrRewrittenAsText()
+    {
+        var sb = new System.Text.StringBuilder("[\n");
+        for (var i = 0; i < 30000; i++)
+            sb.Append($"  {{ \"id\": {i}, \"name\": \"item_{i}\" }}").Append(i < 29999 ? ",\n" : "\n");
+        sb.Append("]\n");
+        var path = WriteTempJson(sb.ToString());
+        var vm = new JsonViewModel(path, VirtualFileSystem.Instance, new JsonPathEvaluator(), Substitute.For<IShellServices>());
+        try
+        {
+            await vm.LoadAsync(CancellationToken.None);
+            await vm.Prepopulation;
+            var root  = (JsonArrayNodeModel)vm.Root!;
+            var first = root.Children[0];
+
+            vm.SelectedDisplayItem = vm.DisplayItems.OfType<JsonTreeDisplayItem>().First(r => r.Node == root.Children[1]);
+            Assert.IsFalse(vm.MoveSelectedUpCommand.CanExecute(null), "an item's place among unread ones would be a guess");
+            vm.MoveNode(root.Children[1], first, insertBefore: true);
+            Assert.AreSame(first, root.Children[0], "nothing moved");
+
+            vm.CommitRawJson(root, "[1, 2, 3]");
+            Assert.IsTrue(root.Children.Count > 3, "the read part's text is not the whole array, so it does not replace it");
+            Assert.IsFalse(vm.IsModified);
+        }
+        finally
+        {
+            vm.Dispose();
+            File.Delete(path);
+        }
+    }
+
+    [TestMethod]
+    [CoversNode("json-windowing")]
+    public async Task APickedPlaceholder_StaysPicked_AsTheItemItStoodFor()
+    {
+        var sb = new System.Text.StringBuilder("[\n");
+        for (var i = 0; i < 30000; i++)
+            sb.Append($"  {{ \"id\": {i}, \"name\": \"item_{i}\" }}").Append(i < 29999 ? ",\n" : "\n");
+        sb.Append("]\n");
+        var path = WriteTempJson(sb.ToString());
+        var vm = new JsonViewModel(path, VirtualFileSystem.Instance, new JsonPathEvaluator(), Substitute.For<IShellServices>());
+        try
+        {
+            await vm.LoadAsync(CancellationToken.None);
+            await vm.Prepopulation;
+
+            // The first placeholder past what was read, picked as a click or End picks one; picking it reads it in.
+            vm.SelectedDisplayItem = vm.DisplayItems.OfType<JsonVirtualDisplayItem>().First();
+            for (var wait = 0; wait < 200 && vm.SelectedDisplayItem is JsonVirtualDisplayItem; wait++) await Task.Delay(10);
+
+            Assert.IsInstanceOfType<JsonTreeDisplayItem>(vm.SelectedDisplayItem, "the item it stood for is picked once it arrives");
+            Assert.AreEqual(50, vm.SelectedNode!.Index);
+        }
+        finally
+        {
+            vm.Dispose();
+            File.Delete(path);
+        }
     }
 }

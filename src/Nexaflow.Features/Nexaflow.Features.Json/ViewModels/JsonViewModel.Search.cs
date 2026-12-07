@@ -72,17 +72,17 @@ internal sealed partial class JsonViewModel : ISearchable
         List<JsonTextScanner.ItemMatch> matches;
         if (IsLargeFile)
         {
-            if (_fileSize > MaxScanBytes)
+            if (_document.FileSize > MaxScanBytes)
                 return SearchOutcome.Unsupported(
                     $"'{FileName}' is {FileSizeText} — too large to search in one pass. " +
                     "Narrow it with a JSONPath ($) query first.");
 
             // The file offset of the first depth-1 item — the loader records it as index 0 of the
             // sparse byte-offset index on load.
-            var (_, startOffset) = GetBestOffsetWithIndex(0);
+            var (_, startOffset) = _offsets.Nearest(0);
 
             var scan = await _scanner.ScanAsync(
-                FilePath, startOffset, _fileSize, Root is JsonArrayNodeModel,
+                FilePath, startOffset, _document.FileSize, Root is JsonArrayNodeModel,
                 matcher!, SearchHitCap, ct);
             matches = scan.Matches;
 
@@ -121,7 +121,7 @@ internal sealed partial class JsonViewModel : ISearchable
     private List<JsonTextScanner.ItemMatch> ScanLoadedTree(TextSearchMatcher matcher, CancellationToken ct)
     {
         var found    = new List<JsonTextScanner.ItemMatch>();
-        var children = GetChildren(Root);
+        var children = JsonFileModel.ChildrenOf(Root);
         if (children is null) return found;
 
         for (var i = 0; i < children.Count && found.Count < SearchHitCap; i++)
@@ -193,24 +193,11 @@ internal sealed partial class JsonViewModel : ISearchable
         }
     }
 
-    /// <summary>A depth-1 row's file-order index — see <see cref="Depth1ItemAt"/> for why an array element
-    /// is answered from the node itself rather than from its position.</summary>
+    /// <summary>A depth-1 row's file-order index: a placeholder's own, or where the window holds the row's item.</summary>
     private int Depth1IndexOf(JsonDisplayItem item)
     {
         if (item is JsonVirtualDisplayItem { RootChildIndex: >= 0 } v) return v.RootChildIndex;
-        if (item.Node is null) return -1;
-        if (item.Node is VirtualJsonNodeModel virt) return virt.Index ?? -1;
-        if (Root is JsonArrayNodeModel) return item.Node.Index ?? -1;
-        if (IsLargeFile && _loadWindowStart != 0) return -1;
-
-        var seen = 0;
-        foreach (var d in DisplayItems)
-        {
-            if (d.Depth != 1 || d.Node is null or VirtualJsonNodeModel) continue;
-            if (ReferenceEquals(d, item)) return seen;
-            seen++;
-        }
-        return -1;
+        return item.Node is null ? -1 : GetRootChildIndex(item.Node);
     }
 
     /// <summary>
@@ -230,10 +217,10 @@ internal sealed partial class JsonViewModel : ISearchable
         if (_loadInProgress) return false;
 
         // Teach the loader where this item actually lives before asking for it. Without the seed,
-        // GetBestOffsetWithIndex falls back to the nearest earlier offset it happens to know — which for a
+        // the offset index falls back to the nearest earlier offset it happens to know — which for a
         // hit thousands of items out is the front batch, so the load would land nowhere near it.
         if (_matchSeeds.TryGetValue(rootChildIndex, out var seed))
-            _byteOffsetIndex[seed.FirstIndex] = seed.Offset;
+            _offsets.Record(seed.FirstIndex, seed.Offset);
 
         await LoadFromIndexAsync(rootChildIndex);
         MarkSearchHits();
@@ -245,38 +232,16 @@ internal sealed partial class JsonViewModel : ISearchable
         var item = Depth1ItemAt(rootChildIndex);
         if (item is null) return false;
 
-        SelectedDisplayItem = item;
-        ScrollToItemRequested?.Invoke(this, item);
+        Select(item);
         return true;
     }
 
     /// <summary>
-    /// The realised depth-1 row at a file-order index, or null when it is not currently loaded.
-    /// <para>Deliberately NOT computed as "position minus <c>_loadWindowStart</c>": revealing a hit loads a
-    /// batch that can sit far from the existing run, leaving the loaded set non-contiguous with a sentinel
-    /// in the gap — so position stops tracking file order. An array element carries its own file index, so
-    /// use that. An object's keys carry none, so fall back to position, which is exact only while the
-    /// window still starts at the top of the file.</para>
+    /// The row of the top-level item at a file-order index, or null when the window does not hold it. Asked of the window, which knows
+    /// each item it holds by its place in the file — an object's entry as well as an array's item — however far apart its batches lie.
     /// </summary>
     private JsonDisplayItem? Depth1ItemAt(int rootChildIndex)
-    {
-        if (rootChildIndex < 0) return null;
-
-        if (Root is JsonArrayNodeModel)
-            return DisplayItems.FirstOrDefault(
-                d => d.Depth == 1 && d.Node is not (null or VirtualJsonNodeModel)
-                                  && d.Node.Index == rootChildIndex);
-
-        if (IsLargeFile && _loadWindowStart != 0) return null;
-
-        var seen = 0;
-        foreach (var d in DisplayItems)
-        {
-            if (d.Depth != 1 || d.Node is null or VirtualJsonNodeModel) continue;
-            if (seen++ == rootChildIndex) return d;
-        }
-        return null;
-    }
+        => _window.TryGetValue(rootChildIndex, out var node) ? Depth1RowOf(node) : null;
 
     // ── Navigation / dismissal (the toolbar chip) ─────────────────────────────
 
