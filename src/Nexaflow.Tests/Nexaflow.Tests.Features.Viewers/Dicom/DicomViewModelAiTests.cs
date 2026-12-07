@@ -136,6 +136,25 @@ public class DicomViewModelAiTests
         finally { vm.Dispose(); }
     }
 
+    [TestMethod]
+    [CoversNode("dicom-ai-act-capture")]
+    public void CaptureTool_AttachesTheFrameOnScreen_AsAPng()
+    {
+        var vm = LoadedVm();
+        try
+        {
+            Assert.IsTrue(SpinWait.SpinUntil(() => vm.CurrentBitmap is not null, 5000), "the first frame did not draw in time");
+
+            var r = Run(vm.GetClientTools().First(t => t.Name == "dicom_capture_image"), new JsonObject());
+
+            Assert.IsTrue(r.Success, r.ModelText);
+            var png = r.Images!.Single();
+            Assert.AreEqual("image/png", png.MimeType);
+            CollectionAssert.AreEqual(new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G' }, png.Bytes.Take(4).ToArray(), "a PNG, signature and all");
+        }
+        finally { vm.Dispose(); }
+    }
+
     private static ToolResult Run(IClientTool tool, JsonObject args)
         => tool.InvokeAsync(args, CancellationToken.None).GetAwaiter().GetResult();
 

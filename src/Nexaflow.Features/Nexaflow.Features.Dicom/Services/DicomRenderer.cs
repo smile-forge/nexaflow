@@ -1,16 +1,14 @@
-using System.IO;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using FellowOakDicom;
 using FellowOakDicom.Imaging;
+using Nexaflow.Features.Dicom.Models;
 
 namespace Nexaflow.Features.Dicom.Services;
 
 /// <summary>
-/// Wraps a fo-dicom <see cref="DicomImage"/> for one image SOP instance and renders frames to a WPF
-/// <see cref="WriteableBitmap"/>. fo-dicom's core <see cref="RawImageManager"/> yields a BGRA32 buffer
-/// (via <c>IImage.As&lt;byte[]&gt;()</c>), which maps directly to <see cref="PixelFormats.Bgra32"/> — so we
-/// never touch System.Drawing. Window/level and invert are set on the underlying image, then re-rendered.
+/// Wraps a fo-dicom <see cref="DicomImage"/> for one image SOP instance and draws its frames. fo-dicom's core
+/// <see cref="RawImageManager"/> yields a BGRA32 buffer (via <c>IImage.As&lt;byte[]&gt;()</c>), handed back as a
+/// <see cref="DicomFrame"/> — no toolkit, and never System.Drawing. Window/level are set on the underlying image, then drawn
+/// again. Not thread-safe: one frame is drawn at a time.
 /// </summary>
 internal sealed class DicomRenderer
 {
@@ -52,19 +50,16 @@ internal sealed class DicomRenderer
         set => _image.WindowCenter = value;
     }
 
-    /// <summary>Photographic-negative of the windowed output. We invert the rendered BGRA ourselves rather
+    /// <summary>Photographic-negative of the windowed output. We invert the drawn BGRA ourselves rather
     /// than toggle <see cref="DicomImage.Invert"/> — toggling that flag on a reused image corrupts its
     /// pipeline (it washes the frame to solid white instead of inverting).</summary>
     public bool Invert { get; set; }
 
-    /// <summary>Renders <paramref name="frame"/> at the current window/level as a frozen BGRA32 bitmap
-    /// (frozen so it can cross threads to the UI safely).</summary>
-    public BitmapSource Render(int frame)
+    /// <summary>Draws <paramref name="frame"/> at the current window/level, and inverted when <see cref="Invert"/> is set.</summary>
+    public DicomFrame Render(int frame)
     {
         using var img = _image.RenderImage(frame);
         var bytes = img.As<byte[]>();
-        var w = img.Width;
-        var h = img.Height;
 
         if (Invert)
             for (var i = 0; i + 3 < bytes.Length; i += 4)   // BGRA — invert colour channels, keep alpha
@@ -74,9 +69,6 @@ internal sealed class DicomRenderer
                 bytes[i + 2] = (byte)(255 - bytes[i + 2]);
             }
 
-        var bmp = new WriteableBitmap(w, h, 96, 96, PixelFormats.Bgra32, null);
-        bmp.WritePixels(new System.Windows.Int32Rect(0, 0, w, h), bytes, w * 4, 0);
-        bmp.Freeze();
-        return bmp;
+        return new DicomFrame(img.Width, img.Height, bytes);
     }
 }
