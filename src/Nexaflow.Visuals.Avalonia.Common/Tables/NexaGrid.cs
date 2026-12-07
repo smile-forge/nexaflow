@@ -264,7 +264,11 @@ public partial class NexaGrid : TemplatedControl
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
-        if (_scroller is not null) _scroller.ScrollChanged -= OnScrollChanged;
+        if (_scroller is not null)
+        {
+            _scroller.ScrollChanged -= OnScrollChanged;
+            _scroller.PropertyChanged -= OnScrollerPropertyChanged;
+        }
 
         _headers = e.NameScope.Find<NexaGridHeadersPresenter>("PART_Headers");
         _scroller = e.NameScope.Find<ScrollViewer>("PART_Scroller");
@@ -272,7 +276,11 @@ public partial class NexaGrid : TemplatedControl
 
         _headers?.Attach(this);
         _rowsPresenter?.Attach(this);
-        if (_scroller is not null) _scroller.ScrollChanged += OnScrollChanged;
+        if (_scroller is not null)
+        {
+            _scroller.ScrollChanged += OnScrollChanged;
+            _scroller.PropertyChanged += OnScrollerPropertyChanged;
+        }
     }
 
     internal ScrollViewer? Scroller => _scroller;
@@ -287,6 +295,20 @@ public partial class NexaGrid : TemplatedControl
         _headers?.ScrollAcross(_scroller.Offset.X);
         if (_columnDrag is not null) EndColumnDrag(commit: false);   // a drag measured against a view that moved under it
     }
+
+    /// <summary>
+    /// The view moved: the rows for where it now is are made in the same layout pass that moves it — not the one after, as a
+    /// viewport-changed event would have them — so a screen reader that scrolls and then reads finds the rows it scrolled to.
+    /// </summary>
+    private void OnScrollerPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == ScrollViewer.OffsetProperty || e.Property == ScrollViewer.ViewportProperty) _rowsPresenter?.InvalidateMeasure();
+    }
+
+    /// <summary>The part of the rows in view, read from the scroll viewer itself; null before it has been laid out.</summary>
+    internal Rect? ScrollView => _scroller is { Viewport.Height: > 0 } scroller
+        ? new Rect(new Point(scroller.Offset.X, scroller.Offset.Y), scroller.Viewport)
+        : null;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {

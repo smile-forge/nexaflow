@@ -129,9 +129,11 @@ public sealed class NexaGridRowsPresenter : Panel
             return new Size(width, 0);
         }
 
-        // Before the first layout the view is not known yet: what the scroll viewer offers stands in for it.
-        var top = _viewport.Height > 0 ? _viewport.Top : 0;
-        var height = _viewport.Height > 0 ? _viewport.Height : double.IsFinite(availableSize.Height) ? availableSize.Height : 600;
+        // Where the view is, from the scroll viewer — current the moment it scrolls; before its first layout, what it offers
+        // stands in for the view.
+        var view = _grid.ScrollView ?? _viewport;
+        var top = view.Height > 0 ? view.Top : 0;
+        var height = view.Height > 0 ? view.Height : double.IsFinite(availableSize.Height) ? availableSize.Height : 600;
 
         var first = Math.Max(0, extents.IndexAt(top) - RowsBeyondView);
         var last = extents.IndexAt(top + height) + RowsBeyondView;

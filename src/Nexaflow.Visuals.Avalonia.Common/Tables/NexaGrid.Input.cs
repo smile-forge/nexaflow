@@ -91,6 +91,7 @@ public partial class NexaGrid
             _selection.MoveCurrent(at);
         }
         else ApplyGesture(at, keys);
+        ScrollIntoView(at.Row, SelectionUnit == GridSelectionUnit.Cell ? cell?.Column : null);   // a row pressed half out of view comes in whole
 
         if (keys == KeyModifiers.None && wasSoleSelection && cell is not null && CanEdit(cell.Column))
             _editOnRelease = cell;
@@ -394,6 +395,8 @@ public partial class NexaGrid
         Control target = SelectionUnit == GridSelectionUnit.Cell && ColumnAt(current.Column) is { } column && row.CellFor(column) is { } cell
             ? cell
             : row;
+        // Focus moving within the grid never scrolls it (its scroller is told not to): the grid brings rows into view itself, where
+        // a key, a press, an edit or UI Automation asks for one — so a jump made while focus is on its way to a row stays made.
         if (!target.IsFocused) target.Focus(NavigationMethod.Directional);
     }
 

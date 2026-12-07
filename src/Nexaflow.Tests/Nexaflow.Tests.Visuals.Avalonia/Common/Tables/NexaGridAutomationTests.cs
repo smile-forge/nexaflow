@@ -176,4 +176,104 @@ public class NexaGridAutomationTests
         Walk(Peer(h.Grid));
         Assert.IsTrue(checkedCount > 50, "the walk reached the rows and their cells");
     });
+
+    /// <summary>
+    /// A list scrolled to its end, put away and shown again — its tab left and come back to — scrolls back to its top when UI
+    /// Automation asks, as a search for a name near the top does; and leaves the other direction alone when it says -1.
+    /// </summary>
+    [TestMethod]
+    public void AListShownAgain_ScrollsBackToItsTop_WhenAsked() => NexaGridHarness.Run(NexaGridHarness.Items(1_000), h =>
+    {
+        var scroll = Peer(h.Grid).GetProvider<IScrollProvider>()!;
+        scroll.SetScrollPercent(-1, 100);
+        h.Settle();
+        Assert.IsTrue(h.RowsInView().Any(r => r.Index == 999));
+
+        // As the sweep leaves it: the last file opened selected, so its row is the keyboard's and stays made.
+        RowPeers(h.Grid).Single(p => p.GetName() == "row0995").GetProvider<ISelectionItemProvider>()!.Select();
+        h.Settle();
+
+        // The tab left and come back to: the page taken out of the window and put back.
+        var grid = h.Grid;
+        h.Window.Content = null;
+        h.Settle();
+        h.Window.Content = grid;
+        h.Settle();
+
+        // The tab shown again gives the page the focus, which goes on to the keyboard's row, as a reader would want.
+        grid.Focus();
+        h.Settle();
+        Assert.IsTrue(h.Row(995).IsFocused, "the focus came back to the keyboard's row");
+
+        scroll.SetScrollPercent(-1, 0);
+        h.Settle();
+        Assert.AreEqual(0, scroll.VerticalScrollPercent, 0.5, $"the view went back to the top; it is at {scroll.VerticalScrollPercent}");
+        Assert.IsTrue(RowPeers(h.Grid).Any(p => p.GetName() == "row0001"), "and the rows there are in the tree");
+    });
+
+    /// <summary>
+    /// The rows scrolled to are in the tree the moment the scroll returns — as a screen reader, or a search, scrolls and reads
+    /// straight after, with no layout pass between.
+    /// </summary>
+    [TestMethod]
+    public void TheRowsScrolledTo_AreInTheTree_TheMomentTheScrollReturns() => NexaGridHarness.Run(NexaGridHarness.Items(1_000), h =>
+    {
+        var scroll = Peer(h.Grid).GetProvider<IScrollProvider>()!;
+        scroll.SetScrollPercent(-1, 100);
+        Assert.IsTrue(RowPeers(h.Grid).Any(p => p.GetName() == "row0999"), "at the end, at once");
+
+        scroll.SetScrollPercent(-1, 0);
+        Assert.IsTrue(RowPeers(h.Grid).Any(p => p.GetName() == "row0001"), "back at the top, at once");
+
+        scroll.Scroll(ScrollAmount.NoAmount, ScrollAmount.LargeIncrement);
+        var view = h.Grid.Scroller!.Viewport.Height;
+        var firstOnNextPage = (int)(view / 20) + 1;
+        Assert.IsTrue(RowPeers(h.Grid).Any(p => p.GetName() == $"row{firstOnNextPage:0000}"), "a page down, at once");
+    });
+
+    /// <summary>
+    /// A jump to the top lands at the top. The rows the jump hands on to other items are not taken for anchors while they still
+    /// stand where they were, which would have the scroll viewer shift the view back to keep one of them still.
+    /// </summary>
+    [TestMethod]
+    public void AJumpToTheTop_LandsAtTheTop_FromPartWayDown() => NexaGridHarness.Run(NexaGridHarness.Items(45), h =>
+    {
+        var scroll = Peer(h.Grid).GetProvider<IScrollProvider>()!;
+        foreach (var from in new[] { 12.0, 4.0, 60.0, 100.0 })
+        {
+            scroll.SetScrollPercent(-1, from);
+            h.Settle();
+
+            // As the sample sweep leaves it: the row it opened last selected through UI Automation, and focused.
+            var opened = RowPeers(h.Grid)[RowPeers(h.Grid).Length / 2];
+            opened.GetProvider<ISelectionItemProvider>()!.Select();
+            opened.SetFocus();
+            h.Settle();
+
+            scroll.SetScrollPercent(-1, 0);
+            Assert.AreEqual(0, scroll.VerticalScrollPercent, 0.01, $"from {from}%, at once");
+            h.Settle();
+            Assert.AreEqual(0, scroll.VerticalScrollPercent, 0.01, $"from {from}%, and still there once laid out");
+            Assert.IsTrue(RowPeers(h.Grid).Any(p => p.GetName() == "row0000"));
+        }
+    }, setUp: grid => grid.RowHeight = 28, height: 690);
+
+    [TestMethod]
+    public void AJumpToTheTop_StaysThere_WhenTheGridTakesFocusAsItJumps() => NexaGridHarness.Run(NexaGridHarness.Items(45), h =>
+    {
+        var scroll = Peer(h.Grid).GetProvider<IScrollProvider>()!;
+        scroll.SetScrollPercent(-1, 100);
+        h.Settle();
+        var opened = RowPeers(h.Grid).Single(p => p.GetName() == "row0040");   // well below where the top of the list leaves the view
+        opened.GetProvider<ISelectionItemProvider>()!.Select();
+        h.Settle();
+
+        // A page shown again hands its focus back to the grid, and is told to jump before the grid has passed it on to its row.
+        h.Grid.Focus();
+        scroll.SetScrollPercent(-1, 0);
+        h.Settle();
+
+        Assert.AreEqual(0, scroll.VerticalScrollPercent, 0.01, "the focus going on to the current row pulled the view back to it");
+        Assert.IsTrue(h.Grid.IsKeyboardFocusWithin, "the grid kept the keyboard");
+    }, setUp: grid => grid.RowHeight = 28, height: 690);
 }
