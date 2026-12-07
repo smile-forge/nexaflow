@@ -17,16 +17,17 @@ Opens an HDF5 file (`.h5`, `.hdf5` or `.he5`) and shows what is in it: groups, d
 
 ## Reading a dataset
 
-- [The table](locate:Hdf5_Table) shows the selected dataset, reading only the rows on screen, so a dataset of any size opens at once. Row numbers start at 0, as indices do in HDF5.
+- [The table](locate:Hdf5_Table) shows the selected dataset, reading only the rows on screen, so a dataset of any size opens at once. A row not read yet shows as a placeholder until it arrives. The first column is the row's index, starting at 0 as indices do in HDF5.
+- Click a cell to select it, and Shift-click or drag to select more; *Ctrl+C* copies them as tab-separated text that pastes into a spreadsheet. Drag a column's edge to resize it.
 - A dataset of records shows each field as a column. A dataset of one dimension shows one column of values.
-- Data with two or more dimensions lies on the table as rows and columns. Choose which dimension runs down [the rows](locate:Hdf5_SliceRowAxis) and which runs across [the columns](locate:Hdf5_SliceColAxis). Each other dimension gets a slider that holds it at one index.
+- Data with two or more dimensions lies on the table as rows and columns. Choose which dimension runs down [the rows](locate:Hdf5_SliceRowAxis) and which runs across [the columns](locate:Hdf5_SliceColAxis). Each other dimension gets a slider that holds it at one index, and a box beside it where you can type the index exactly.
 - Data wider than the table can lay out shows a window of columns; move it across with [the column slider](locate:Hdf5_ColumnOffset).
 - If the elements cannot be read, for example because they use a compression filter or a byte order the reader does not support, the table says so. The dataset's details and attributes still show.
 
 ## Details and attributes
 
 - [The Details button](locate:Hdf5_DetailsToggle) opens and closes the drawer on the right.
-- [Object](locate:Hdf5_ObjectDetails) gives the path, kind, type, shape and maximum shape, where an infinity sign marks a dimension that can still grow. [Storage](locate:Hdf5_StorageDetails) gives the layout, the chunk shape and the fill value.
+- [Object](locate:Hdf5_ObjectDetails) gives the path, kind, type, shape and maximum shape, where an infinity sign marks a dimension that can still grow. [Storage](locate:Hdf5_StorageDetails) gives the layout, the chunk shape and the fill value. Any value there can be selected and copied, as can the selected object's path above the table.
 - [The attributes](locate:Hdf5_Attributes) list each name with its type and value. A long array value shows its first entries and says how many there are. Right-click an attribute to copy its value, its name or the whole row, and narrow the list with [the attribute filter](locate:Hdf5_AttributeFilter).
 
 ## Asking the assistant

@@ -8,7 +8,7 @@ namespace Nexaflow.Tests.Features.Hdf5.UI;
 
 /// <summary>
 /// One-pass UI journey for the HDF5 viewer: opens the sample through the <b>"ShowHdf5Action"</b> action, filters
-/// the tree, then selects a 3-D dataset (table and slice bar), a wide one (column window), a group (member
+/// the tree, then selects a 3-D dataset (table, and slice bar with a typed index), a wide one (column window), a group (member
 /// summary) and a 1-D one (storage details), and closes the details drawer — soft-asserting each so one gap
 /// does not hide the rest. What each control does to the data is asserted against the view-model in
 /// <see cref="Hdf5ViewModelTests"/>.
@@ -35,6 +35,7 @@ public class Hdf5JourneyTests : UiJourneyTestBase
         CheckPresent("Rows dimension", "Hdf5_SliceRowAxis");
         CheckPresent("Columns dimension", "Hdf5_SliceColAxis");
         CheckExists("Index slider for the held dimension", "Hdf5_SliceIndex0");
+        Check("Index box takes an exact index", () => TypeInto("Hdf5_SliceIndexBox0", "2"));
 
         // Wider than the table lays out: the column window appears.
         Check("A wide dataset opens", () => SelectInTree(tree, "measurements", "matrix"));
