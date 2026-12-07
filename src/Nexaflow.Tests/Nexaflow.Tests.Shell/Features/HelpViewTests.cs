@@ -69,7 +69,8 @@ public class HelpViewTests
         window.UpdateLayout();
     }
 
-    /// <summary>Turns the dispatcher until <paramref name="done"/> holds — so many turns of it, not so much time.</summary>
+    /// <summary>Turns the dispatcher until <paramref name="done"/> holds — so many turns of it, not so much time. Only for what the UI thread
+    /// does itself (layout, input, focus); work that leaves it, as the other pages' search does, is awaited on its own task.</summary>
     private static async Task Until(Window window, Func<bool> done, string because)
     {
         for (var turn = 0; turn < 50 && !done(); turn++)
@@ -97,7 +98,11 @@ public class HelpViewTests
         Named<TextBox>(view, "Help_SearchBox").Text = text;
         Settle(window);
         typing.Pause();
-        await Until(window, () => page.IsSearchActive && page.HasOtherResults, "the search runs once typing pauses, and finds the other pages");
+        Assert.IsTrue(page.IsSearchActive, "the search runs once typing pauses");
+
+        await page.OtherResultsListed;
+        Settle(window);
+        Assert.IsTrue(page.HasOtherResults, "and finds the other pages");
     }
 
     [TestMethod]
