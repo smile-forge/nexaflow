@@ -295,7 +295,7 @@ public class ImageSelectionTests
 
     private ArtistViewModel Editing(EditTool tool, IPictureSelection? selection = null, IShellServices? shell = null)
     {
-        var vm = new ArtistViewModel(_photo, shell ?? Shell(), _services, selection: selection);
+        var vm = _ui.Invoke(() => new ArtistViewModel(_photo, shell ?? Shell(), _services, selection: selection));
         Until(() => vm.Canvas is not null);
         Assert.IsNotNull(vm.Canvas, "the photo was never decoded and presented");
         OnUi(() => vm.Editor.Tool = tool);

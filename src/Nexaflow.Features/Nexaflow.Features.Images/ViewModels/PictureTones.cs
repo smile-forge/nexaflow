@@ -1,8 +1,9 @@
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nexaflow.Features.Images.Editing.Rendering;
-using Nexaflow.Features.Images.Editing.Wpf;
+using Nexaflow.Features.Images.Editing.Screen;
 using Nexaflow.Localization;
-using System.Windows.Media.Imaging;
 
 namespace Nexaflow.Features.Images.ViewModels;
 
@@ -74,10 +75,10 @@ public sealed partial class PictureTones : ObservableObject
     public ClipMaskBitmaps Masks { get; } = new();
 
     /// <summary>Opaque where the shadows clip, in the frame on screen.</summary>
-    public BitmapSource? ShadowMask => Masks.Shadows;
+    public Bitmap? ShadowMask => Masks.Shadows;
 
     /// <summary>Opaque where the highlights clip, in the frame on screen.</summary>
-    public BitmapSource? HighlightMask => Masks.Highlights;
+    public Bitmap? HighlightMask => Masks.Highlights;
 
     /// <summary>The shadows' clipping is tinted on the picture: asked for, and marked in the frame on screen.</summary>
     public bool ShowsShadows => Marked.HasFlag(ClipEnds.Shadows) && _masked.HasFlag(ClipEnds.Shadows);

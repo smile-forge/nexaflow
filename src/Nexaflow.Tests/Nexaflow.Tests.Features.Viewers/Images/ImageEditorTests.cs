@@ -9,7 +9,7 @@ using Nexaflow.Features.Images.Editing.Rendering;
 using Nexaflow.Features.Images.FileActions;
 using Nexaflow.Features.Images.ViewModels;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Common.Theming;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
 using NSubstitute;
 using SkiaSharp;
 using static Nexaflow.Tests.Features.Images.EditingFixtures;
@@ -66,7 +66,7 @@ public class ImageEditorTests
     /// <summary>The viewer in edit mode over the copied photo, once a frame of it is on screen.</summary>
     private ArtistViewModel Editing(IShellServices? shell = null)
     {
-        var vm = new ArtistViewModel(_photo, shell ?? Shell(), new ImageEditingServices(VirtualFileSystem.Instance, new ImageRecipeStore(TimeSpan.FromHours(1))));
+        var vm = _ui.Invoke(() => new ArtistViewModel(_photo, shell ?? Shell(), new ImageEditingServices(VirtualFileSystem.Instance, new ImageRecipeStore(TimeSpan.FromHours(1)))));
         Settle(vm);
         Assert.IsNotNull(vm.Canvas, "the photo was never decoded and presented");
         return vm;
@@ -86,6 +86,9 @@ public class ImageEditorTests
             Thread.Sleep(10);
         }
     }
+
+    /// <summary>Runs a gesture on the UI thread, where the editor reads the ink it draws with, and waits for it.</summary>
+    private void OnUi(Action gesture) => _ui.Run(gesture).GetAwaiter().GetResult();
 
     private static int Steps(ArtistViewModel vm)
     {
@@ -234,14 +237,17 @@ public class ImageEditorTests
         var editor = vm.Editor;
         editor.Tool = EditTool.Markup;
 
-        foreach (var tool in new[] { MarkupTool.Arrow, MarkupTool.Box, MarkupTool.Pen, MarkupTool.Highlighter })
+        OnUi(() =>
         {
-            editor.MarkupTool = tool;
-            editor.MarkupPress(new SKPoint(4, 4), 1);
-            editor.MarkupDrag(new SKPoint(14, 20), 0.5f);
-            editor.MarkupDrag(new SKPoint(24, 40), 0.5f);
-            editor.MarkupRelease();
-        }
+            foreach (var tool in new[] { MarkupTool.Arrow, MarkupTool.Box, MarkupTool.Pen, MarkupTool.Highlighter })
+            {
+                editor.MarkupTool = tool;
+                editor.MarkupPress(new SKPoint(4, 4), 1);
+                editor.MarkupDrag(new SKPoint(14, 20), 0.5f);
+                editor.MarkupDrag(new SKPoint(24, 40), 0.5f);
+                editor.MarkupRelease();
+            }
+        });
         CollectionAssert.AreEqual(new[] { typeof(MarkupArrow), typeof(MarkupBox), typeof(MarkupStroke), typeof(MarkupStroke) },
                                   Notes(vm).Select(m => m.GetType()).ToArray(), "drawn on a markup layer made for them");
         Assert.AreEqual(2, vm.CurrentDocument!.Picture.Layers.Length, "the photo became a layered picture, the markup layer above it");
@@ -249,9 +255,12 @@ public class ImageEditorTests
         Assert.AreEqual(3, ((MarkupStroke)Notes(vm)[2]).Points.Length);
         Assert.AreEqual(4, Steps(vm), "one step per annotation, the first with the layer it made");
 
-        editor.MarkupTool = MarkupTool.Arrow;
-        editor.MarkupPress(new SKPoint(4, 4), 1);
-        editor.MarkupRelease();
+        OnUi(() =>
+        {
+            editor.MarkupTool = MarkupTool.Arrow;
+            editor.MarkupPress(new SKPoint(4, 4), 1);
+            editor.MarkupRelease();
+        });
         Assert.AreEqual(4, Notes(vm).Length, "a click is not an arrow");
     }
 
@@ -266,17 +275,23 @@ public class ImageEditorTests
         bool asked = false;
         editor.TextEditRequested += () => asked = true;
 
-        editor.MarkupPress(new SKPoint(5, 5), 1);
+        OnUi(() => editor.MarkupPress(new SKPoint(5, 5), 1));
         Assert.IsTrue(asked, "the view is asked to focus the text box");
-        editor.SelectedText = "H";
-        editor.SelectedText = "Hi";
-        editor.EndTextEdit();
+        OnUi(() =>
+        {
+            editor.SelectedText = "H";
+            editor.SelectedText = "Hi";
+            editor.EndTextEdit();
+        });
 
         Assert.AreEqual("Hi", ((MarkupText)Notes(vm).Single()).Text);
         Assert.AreEqual(1, Steps(vm), "placing and typing are one step");
 
-        editor.MarkupPress(new SKPoint(9, 9), 1);
-        editor.EndTextEdit();
+        OnUi(() =>
+        {
+            editor.MarkupPress(new SKPoint(9, 9), 1);
+            editor.EndTextEdit();
+        });
         Assert.AreEqual(1, Notes(vm).Length, "nothing typed, nothing kept");
     }
 
@@ -296,7 +311,8 @@ public class ImageEditorTests
         editor.MarkupDrag(new SKPoint(7, 10), 0.5f);
         editor.MarkupRelease();
         Assert.AreEqual(new MarkupPoint(7, 2), ((MarkupBox)Notes(vm)[0]).Corner, "moved where it was, on the layer placed as the photo draws");
-        Assert.IsNotNull(editor.SelectedOutline, "the selection is drawn around it");
+        Settle(vm, () => editor.SelectedOutline is not null);
+        Assert.IsNotNull(editor.SelectedOutline, "the selection is drawn around it, once the picture with it moved is shown");
 
         editor.DeleteSelectedCommand.Execute(null);
         Assert.AreEqual(0, Notes(vm).Length);
@@ -318,7 +334,7 @@ public class ImageEditorTests
         editor.MarkupPress(new SKPoint(2, 10), 2);
         editor.MarkupRelease();
 
-        editor.InkColour = ColorSpec.Custom(System.Windows.Media.Color.FromRgb(0x12, 0x34, 0x56));
+        editor.InkColour = ColorSpec.Custom(Avalonia.Media.Color.FromRgb(0x12, 0x34, 0x56));
         editor.Weight = 20;
         editor.FillBoxes = true;
 
@@ -345,7 +361,7 @@ public class ImageEditorTests
         colours.ChooseCommand.Execute(swatch);
         Assert.AreEqual(swatch.Colour, vm.Editor.InkColour, "chosen from the palette, it is what is drawn with");
 
-        var mine = ColorSpec.Custom(System.Windows.Media.Color.FromRgb(0x12, 0x34, 0x56));
+        var mine = ColorSpec.Custom(Avalonia.Media.Color.FromRgb(0x12, 0x34, 0x56));
         vm.Editor.InkColour = mine;
         int count = colours.Palette.Count;
         colours.AddCommand.Execute(null);
@@ -526,7 +542,7 @@ public class ImageEditorTests
         vm.Stage.RotateRightCommand.Execute(null);
         Settle(vm.Stage, () => vm.CurrentImage is not null);
 
-        var (width, height) = _ui.Invoke(() => (vm.CurrentImage!.PixelWidth, vm.CurrentImage.PixelHeight));
+        var (width, height) = _ui.Invoke(() => (vm.CurrentImage!.PixelSize.Width, vm.CurrentImage.PixelSize.Height));
         Assert.AreEqual(16, Math.Max(width, height), "fitted to the 16 px viewport");
         Assert.IsTrue(width > height, "and turned: the upright portrait is landscape now");
     }

@@ -19,7 +19,7 @@ using Nexaflow.Tests.Fixtures;
 using NSubstitute;
 using SkiaSharp;
 using static Nexaflow.Tests.Features.Images.EditingFixtures;
-using Nexaflow.Visuals.Common.Theming;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
 
 namespace Nexaflow.Tests.Features.Images;
 
@@ -82,7 +82,7 @@ public class ImageSceneDepthTests
 
     private ArtistViewModel Editing(IPictureSelection? selection = null)
     {
-        var vm = new ArtistViewModel(_photo, Shell(), _services, selection: selection);
+        var vm = _ui.Invoke(() => new ArtistViewModel(_photo, Shell(), _services, selection: selection));
         Until(() => vm.Canvas is not null);
         Assert.IsNotNull(vm.Canvas, "the photo was never decoded and presented");
         OnUi(() => vm.Editor.Tool = EditTool.Adjust);
@@ -446,7 +446,7 @@ public class ImageSceneDepthTests
         OnUi(() => vm.Depth.HazeTakesInk = true);
         Assert.IsTrue(_ui.Invoke(() => vm.Colours.IsShown), "hazing in the current colour, it shows beside the picture");
 
-        var chosen = System.Windows.Media.Color.FromRgb(0x20, 0x60, 0xA0);
+        var chosen = Avalonia.Media.Color.FromRgb(0x20, 0x60, 0xA0);
         OnUi(() => vm.Colours.Current = ColorSpec.Custom(chosen));
         Assert.AreEqual(0xFF2060A0u, vm.CurrentSession!.Recipe.DepthHaze!.Colour, "the haze takes the colour chosen again");
     }

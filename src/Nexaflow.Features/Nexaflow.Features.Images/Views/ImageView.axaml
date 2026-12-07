@@ -1,0 +1,397 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
+             xmlns:views="using:Nexaflow.Features.Images.Views"
+             xmlns:conversion="using:Nexaflow.Features.Common.Conversion"
+             xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:viewport="using:Nexaflow.Visuals.Avalonia.Common.Viewport"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Images.Views.ImageView"
+             x:DataType="vm:ImageViewModel"
+             AutomationProperties.AutomationId="ImageView"
+             Focusable="True"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.Images/Views/ImagesStyles.axaml"/>
+
+        <!-- The album's cards and the explore strip's, sized by their lists; a collage card hugs its picture. -->
+        <Style Selector="ItemsControl#Album > ContentPresenter">
+            <Setter Property="Width" Value="190"/>
+            <Setter Property="Height" Value="200"/>
+            <Setter Property="Margin" Value="6"/>
+        </Style>
+        <Style Selector="ItemsControl#ExploreStrip > ContentPresenter">
+            <Setter Property="Width" Value="116"/>
+            <Setter Property="Height" Value="116"/>
+            <Setter Property="Margin" Value="5"/>
+        </Style>
+        <Style Selector="ItemsControl#CollageItems > ContentPresenter" x:DataType="vm:ImageThumbItem">
+            <Setter Property="Canvas.Left" Value="{Binding CollageX}"/>
+            <Setter Property="Canvas.Top" Value="{Binding CollageY}"/>
+            <Setter Property="RenderTransform" Value="{Binding CollageRotation, Converter={x:Static views:CollageTilt.Turn}}"/>
+        </Style>
+
+        <!-- The position dots: a filled dot each, the current one a ring in the accent. -->
+        <Style Selector="Button.dot">
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="Height" Value="10"/>
+            <Setter Property="Margin" Value="4,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Background="Transparent">
+                        <Ellipse Name="Dot" Width="8" Height="8" Fill="{DynamicResource TextMutedBrush}"/>
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.dot.current /template/ Ellipse#Dot">
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="Height" Value="10"/>
+            <Setter Property="Fill" Value="Transparent"/>
+            <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="StrokeThickness" Value="1.5"/>
+        </Style>
+        <Style Selector="Button.dot:pointerover:not(.current) /template/ Ellipse#Dot">
+            <Setter Property="Fill" Value="{DynamicResource TextBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.DataTemplates>
+        <!-- The shared thumbnail card (album and explore): its picture over its name, the accent when it is pointed at or selected. -->
+        <DataTemplate DataType="vm:ImageThumbItem">
+            <Border Classes="card" Classes.selected="{Binding IsSelected}" ToolTip.Tip="{Binding FileName}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Bottom" Text="{Binding FileName}" Classes="muted" FontSize="11" TextAlignment="Center"
+                               TextTrimming="CharacterEllipsis" Margin="6,4"/>
+                    <Panel Margin="6,6,6,2">
+                        <TextBlock Text="🖼" FontSize="36" HorizontalAlignment="Center" VerticalAlignment="Center" Classes="muted"
+                                   IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNull}}"/>
+                        <Image Source="{Binding Thumbnail}" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                    </Panel>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <Grid RowDefinitions="42,Auto,*">
+
+        <!-- ══ Top toolbar ══ -->
+        <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+            <Grid Margin="12,0">
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <!-- Details: what the picture's file says about it, in a panel on the left (I) -->
+                    <ToggleButton Classes="tool" IsChecked="{Binding Details.IsOpen, Mode=TwoWay}" ToolTip.Tip="{loc:Str Images.Details.Tip}" Margin="0,0,8,0"
+                                  IsVisible="{Binding !IsEmpty}"
+                                  AutomationProperties.AutomationId="Image_Details" AutomationProperties.Name="{loc:Str Images.Details.Title}">
+                        <icons:IconLabel Icon="fluent:info" Text="{loc:Str Images.Details.Title}"/>
+                    </ToggleButton>
+
+                    <!-- Print (Ctrl+P): the picture as edited -->
+                    <views:PicturePrintView DataContext="{Binding Printing}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+
+                    <!-- Sub-view selector: several pictures -->
+                    <Border Classes="segGroup" VerticalAlignment="Center" IsVisible="{Binding ShowsSubViewSelector}">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton GroupName="ImageSubView" Classes="seg" ToolTip.Tip="{loc:Str Images.Toolbar.CarouselTip}"
+                                         AutomationProperties.AutomationId="Image_ViewCarousel"
+                                         IsChecked="{Binding ViewMode, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Carousel}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="▣" FontSize="13" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{loc:Str Images.Toolbar.Carousel}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </RadioButton>
+                            <Border Classes="segDivider"/>
+                            <RadioButton GroupName="ImageSubView" Classes="seg" ToolTip.Tip="{loc:Str Images.Toolbar.AlbumTip}"
+                                         AutomationProperties.AutomationId="Image_ViewAlbum"
+                                         IsChecked="{Binding ViewMode, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Album}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="▦" FontSize="13" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{loc:Str Images.Toolbar.Album}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </RadioButton>
+                            <Border Classes="segDivider"/>
+                            <RadioButton GroupName="ImageSubView" Classes="seg" ToolTip.Tip="{loc:Str Images.Toolbar.ExploreTip}"
+                                         AutomationProperties.AutomationId="Image_ViewExplore"
+                                         IsChecked="{Binding ViewMode, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Explore}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="◫" FontSize="13" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{loc:Str Images.Toolbar.Explore}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </RadioButton>
+                            <Border Classes="segDivider"/>
+                            <RadioButton GroupName="ImageSubView" Classes="seg" ToolTip.Tip="{loc:Str Images.Toolbar.CollageTip}"
+                                         AutomationProperties.AutomationId="Image_ViewCollage"
+                                         IsChecked="{Binding ViewMode, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Collage}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="❖" FontSize="13" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{loc:Str Images.Toolbar.Collage}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </RadioButton>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- A mark when the shown photo carries edits; its name is the tab's and the breadcrumb's -->
+                <Border Padding="6,1" CornerRadius="8" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{DynamicResource Surface2Brush}"
+                        ToolTip.Tip="{loc:Str Images.Edit.EditedTip}" IsVisible="{Binding ShowsEditedMark}">
+                    <TextBlock Text="{loc:Str Images.Edit.Edited}" Foreground="{DynamicResource AccentBrush}" FontSize="11"/>
+                </Border>
+
+                <!-- Edit in Artist, then the playback controls -->
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" IsVisible="{Binding !IsEmpty}">
+                    <Button Classes="tool" Command="{Binding OpenInArtistCommand}" ToolTip.Tip="{loc:Str Images.Toolbar.EditTip}" Margin="0,0,8,0"
+                            AutomationProperties.AutomationId="Image_Edit">
+                        <icons:IconLabel Icon="fluent:paint_brush" Text="{loc:Str Images.Toolbar.Edit}"/>
+                    </Button>
+                    <!-- Make a video from this picture: enabled where the workspace has a model that carries a picture on, and saying how to
+                         enable it where it has none -->
+                    <Panel Margin="0,0,8,0">
+                        <Button Name="MakeVideoButton" Classes="tool" Command="{Binding MakeVideo.OpenCommand}" ToolTip.Tip="{loc:Str Images.Toolbar.VideoTip}"
+                                vcc:AiAbilityGating.Gate="{Binding MakeVideo}" AutomationProperties.AutomationId="Image_MakeVideo">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="🎬" FontSize="12" VerticalAlignment="Center"/>
+                                <TextBlock Text="{loc:Str Images.Toolbar.Video}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Popup IsOpen="{Binding MakeVideo.IsOpen, Mode=TwoWay}" IsLightDismissEnabled="True"
+                               PlacementTarget="{Binding #MakeVideoButton}" Placement="BottomEdgeAlignedRight">
+                            <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="1" CornerRadius="6" Margin="0,6,0,0" Padding="14,12" Width="340">
+                                <StackPanel>
+                                    <TextBlock Text="{loc:Str Images.MakeVideo.Heading}" FontSize="13" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{loc:Str Images.MakeVideo.WhatHappens}" FontSize="11" Margin="0,10,0,4" Classes="muted"/>
+                                    <TextBox Text="{Binding MakeVideo.Description}" AcceptsReturn="True" TextWrapping="Wrap" Height="64"
+                                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                             AutomationProperties.AutomationId="Image_MakeVideoDescription"
+                                             AutomationProperties.Name="{loc:Str Images.MakeVideo.WhatHappens}"/>
+                                    <Grid Margin="0,10,0,0" ColumnDefinitions="Auto,*">
+                                        <StackPanel>
+                                            <TextBlock Text="{loc:Str Images.MakeVideo.Length}" FontSize="11" Margin="0,0,0,4" Classes="muted"/>
+                                            <ComboBox ItemsSource="{Binding MakeVideo.Lengths}" SelectedItem="{Binding MakeVideo.Length, Mode=TwoWay}"
+                                                      DisplayMemberBinding="{Binding Label, x:DataType=vm:ClipLength}" MinWidth="110"
+                                                      AutomationProperties.AutomationId="Image_MakeVideoLength"
+                                                      AutomationProperties.Name="{loc:Str Images.MakeVideo.Length}"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Margin="16,0,0,0">
+                                            <TextBlock Text="{loc:Str Images.MakeVideo.Shape}" FontSize="11" Margin="0,0,0,4" Classes="muted"/>
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton Content="{loc:Str Images.MakeVideo.Landscape}" IsChecked="{Binding MakeVideo.Landscape, Mode=TwoWay}"
+                                                             GroupName="MakeVideoShape" VerticalAlignment="Center"
+                                                             AutomationProperties.AutomationId="Image_MakeVideoLandscape"/>
+                                                <RadioButton Content="{loc:Str Images.MakeVideo.Portrait}" IsChecked="{Binding MakeVideo.Portrait, Mode=TwoWay}"
+                                                             GroupName="MakeVideoShape" VerticalAlignment="Center" Margin="12,0,0,0"
+                                                             AutomationProperties.AutomationId="Image_MakeVideoPortrait"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock Text="{loc:Str Images.MakeVideo.Note}" FontSize="11" Margin="0,12,0,0" TextWrapping="Wrap" Classes="muted"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                                        <Button Classes="tool" Content="{loc:Str Images.MakeVideo.Cancel}" Command="{Binding MakeVideo.CancelCommand}"
+                                                AutomationProperties.AutomationId="Image_MakeVideoCancel"/>
+                                        <Button Classes="tool" Content="{loc:Str Images.MakeVideo.Make}" Command="{Binding MakeVideo.MakeCommand}" Margin="8,0,0,0"
+                                                AutomationProperties.AutomationId="Image_MakeVideoStart"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                    </Panel>
+                    <!-- Convert the picture, as a page of writing, into what pages convert into here: shown where it is a page, or before page
+                         reading is here to tell -->
+                    <Panel Margin="0,0,8,0" IsVisible="{Binding ReadPage.CanRead}">
+                        <Button Name="ConvertButton" Classes="tool" Command="{Binding ReadPage.OpenConvertCommand}" ToolTip.Tip="{loc:Str Images.Toolbar.ConvertTip}"
+                                AutomationProperties.AutomationId="Image_Convert">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="¶" FontSize="12" VerticalAlignment="Center"/>
+                                <TextBlock Text="{loc:Str Images.Toolbar.Convert}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Popup IsOpen="{Binding ReadPage.IsConvertOpen, Mode=TwoWay}" IsLightDismissEnabled="True" PlacementTarget="{Binding #ConvertButton}"
+                               Placement="BottomEdgeAlignedLeft">
+                            <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="4">
+                                <StackPanel>
+                                    <TextBlock Text="{loc:Str Images.Convert.To}" Classes="muted" FontSize="11" Margin="8,4"/>
+                                    <ItemsControl ItemsSource="{Binding ReadPage.Conversions}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="conversion:IContentConversion">
+                                                <Button Classes="tool" Content="{Binding Title}" AutomationProperties.AutomationId="Image_ConvertTo" AutomationProperties.Name="{Binding Title}"
+                                                        Command="{Binding $parent[ItemsControl].((vm:ImageViewModel)DataContext).ReadPage.ConvertCommand}"
+                                                        CommandParameter="{Binding}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                    </Panel>
+                    <ToggleButton Classes="tool" IsChecked="{Binding IsAuto, Mode=TwoWay}" ToolTip.Tip="{loc:Str Images.Toolbar.AutoTip}" IsVisible="{Binding HasMultiple}"
+                                  AutomationProperties.AutomationId="Image_AutoAdvance">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="▶" FontSize="11" VerticalAlignment="Center"/>
+                            <TextBlock Text="{loc:Str Images.Toolbar.Auto}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,8,0" IsVisible="{Binding HasMultiple}">
+                        <Slider Classes="plain" Width="92" Minimum="0" Maximum="2" Value="{Binding AutoSpeed, Mode=TwoWay}"
+                                IsSnapToTickEnabled="True" TickFrequency="1" SmallChange="1" LargeChange="1"
+                                AutomationProperties.AutomationId="Image_AutoSpeed" ToolTip.Tip="{loc:Str Images.Toolbar.SpeedTip}"/>
+                        <TextBlock Text="{Binding AutoSpeedLabel}" Classes="muted" FontSize="11" Width="46" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <Button Classes="tool" Command="{Binding EnterFullScreenCommand}" ToolTip.Tip="{loc:Str Images.Toolbar.FullScreenTip}"
+                            AutomationProperties.AutomationId="Image_FullScreen" AutomationProperties.Name="{loc:Str Images.Toolbar.FullScreenTip}">
+                        <!-- Distinct from the fit glyph: two diagonal arrows expanding outward. -->
+                        <Path Width="15" Height="15" Data="M 6,2 L 2,2 L 2,6  M 2,2 L 7,7  M 9,13 L 13,13 L 13,9  M 13,13 L 8,8"
+                              Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.5" StrokeJoin="Round" StrokeLineCap="Round"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ══ Notices ══ -->
+        <StackPanel Grid.Row="1">
+            <views:PictureNotices DataContext="{Binding Stage}"/>
+            <!-- A conversion asked for that waits on its download: that download. The conversion itself is the workspace's, in the AI bar's pill. -->
+            <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
+                    Padding="12,6" IsVisible="{Binding ReadPage.ShowsConversionOffer}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Classes="tool" Command="{Binding ReadPage.DismissConversionOfferCommand}" Margin="8,0,0,0"
+                            ToolTip.Tip="{loc:Str Images.Convert.DismissTip}" AutomationProperties.Name="{loc:Str Images.Convert.DismissTip}"
+                            AutomationProperties.AutomationId="Image_ConversionOfferDismiss">
+                        <TextBlock Text="✕" FontSize="11"/>
+                    </Button>
+                    <Button DockPanel.Dock="Right" Classes="tool" Command="{Binding ReadPage.DownloadForConversionCommand}" Margin="12,0,0,0"
+                            IsVisible="{Binding ReadPage.OffersConversionDownload}"
+                            AutomationProperties.AutomationId="Image_ConversionDownload">
+                        <TextBlock Text="{loc:Str Images.Convert.Download}"/>
+                    </Button>
+                    <TextBlock Text="{Binding ReadPage.ConversionNotice}" TextWrapping="Wrap" VerticalAlignment="Center"
+                               AutomationProperties.AutomationId="Image_ConversionNotice" AutomationProperties.Name="{Binding ReadPage.ConversionNotice}"/>
+                </DockPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- ══ Content: the Details panel on the left when it is open, and exactly one sub-view beside it ══ -->
+        <Grid Grid.Row="2" ColumnDefinitions="Auto,*">
+
+            <Panel IsVisible="{Binding Details.IsOpen}">
+                <views:ImageDetailsPanel DataContext="{Binding Details}"/>
+            </Panel>
+
+            <!-- ── Carousel ── -->
+            <Grid Name="CarouselSurface" Grid.Column="1" RowDefinitions="*,Auto" IsVisible="{Binding IsCarousel}">
+                <Panel Name="CarouselImageHost" Grid.Row="0">
+                    <views:FeaturedPicture Name="CarouselPicture"/>
+
+                    <!-- Prev / Next -->
+                    <Button Classes="nav" Command="{Binding PreviousCommand}" ToolTip.Tip="{loc:Str Images.Nav.Previous}" HorizontalAlignment="Left" VerticalAlignment="Center"
+                            Margin="10,0" IsVisible="{Binding HasMultiple}"
+                            AutomationProperties.AutomationId="Image_Previous" AutomationProperties.Name="{loc:Str Images.Nav.Previous}">
+                        <Path Data="M 10 4 L 4 10 L 10 16" Stroke="{DynamicResource TextBrush}" StrokeThickness="2" StrokeJoin="Round" StrokeLineCap="Round"/>
+                    </Button>
+                    <Button Classes="nav" Command="{Binding NextCommand}" ToolTip.Tip="{loc:Str Images.Nav.Next}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                            Margin="10,0" IsVisible="{Binding HasMultiple}"
+                            AutomationProperties.AutomationId="Image_Next" AutomationProperties.Name="{loc:Str Images.Nav.Next}">
+                        <Path Data="M 4 4 L 10 10 L 4 16" Stroke="{DynamicResource TextBrush}" StrokeThickness="2" StrokeJoin="Round" StrokeLineCap="Round"/>
+                    </Button>
+                </Panel>
+
+                <!-- Position indicator: a window of ≤20 dots, paged by arrows when there are more -->
+                <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,14" IsVisible="{Binding HasMultiple}">
+                    <Button Classes="tool" Command="{Binding PageDotsLeftCommand}" Padding="5,1" Margin="0,0,8,0" Focusable="False"
+                            ToolTip.Tip="{loc:Str Images.Nav.PreviousPage}" AutomationProperties.AutomationId="Image_DotsPageLeft"
+                            IsVisible="{Binding CanPageDotsLeft}">
+                        <TextBlock Text="‹" FontSize="13"/>
+                    </Button>
+                    <ItemsControl ItemsSource="{Binding VisibleDots}" VerticalAlignment="Center">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:ImageDotItem">
+                                <Button Classes="dot" Classes.current="{Binding IsCurrent}" AutomationProperties.AutomationId="Image_DotJump"
+                                        Command="{Binding $parent[ItemsControl].((vm:ImageViewModel)DataContext).GoToIndexCommand}"
+                                        CommandParameter="{Binding Index}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Classes="tool" Command="{Binding PageDotsRightCommand}" Padding="5,1" Margin="8,0,0,0" Focusable="False"
+                            ToolTip.Tip="{loc:Str Images.Nav.NextPage}" AutomationProperties.AutomationId="Image_DotsPageRight"
+                            IsVisible="{Binding CanPageDotsRight}">
+                        <TextBlock Text="›" FontSize="13"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- ── Album ── -->
+            <ScrollViewer Name="AlbumSurface" Grid.Column="1" IsVisible="{Binding IsAlbum}"
+                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="{DynamicResource BgBrush}">
+                <ItemsControl Name="Album" ItemsSource="{Binding Thumbnails}" Margin="8">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- ── Explore: thumbnail strip (left) + selected image (right) ── -->
+            <Grid Name="ExploreSurface" Grid.Column="1" ColumnDefinitions="300,4,*" IsVisible="{Binding IsExplore}">
+                <!-- Card size leaves room for the vertical scrollbar so two columns always fit. -->
+                <ScrollViewer Grid.Column="0" MinWidth="160" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              Background="{DynamicResource SurfaceBrush}">
+                    <ItemsControl Name="ExploreStrip" ItemsSource="{Binding Thumbnails}" Margin="6">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}"/>
+
+                <views:FeaturedPicture Name="ExplorePicture" Grid.Column="2" StepsOnWheel="True"/>
+            </Grid>
+
+            <!-- ── Collage: scattered, tilted thumbnails on the shared pan/zoom surface — drag to pan, wheel to zoom about the cursor,
+                 zoom chips and a bottom-right overview. ── -->
+            <viewport:PanZoomSurface Name="CollageSurface" Grid.Column="1" IsVisible="{Binding IsCollage}"
+                                     Background="{DynamicResource BgBrush}" Focusable="True" ZoomOnPlainWheel="True" MinScale="0.2" MaxScale="5"
+                                     AutomationProperties.AutomationId="Image_Collage">
+                <ItemsControl Name="CollageItems" ItemsSource="{Binding Thumbnails}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <Canvas/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <!-- Collage card: thinner border, no name section (name shows on hover via the tooltip); it hugs the picture — a
+                             square placeholder until it loads, then the picture at its own proportions. -->
+                        <DataTemplate DataType="vm:ImageThumbItem">
+                            <Border Classes="card collage" Classes.selected="{Binding IsSelected}" ToolTip.Tip="{Binding FileName}">
+                                <Panel>
+                                    <Border Width="150" Height="150" Background="{DynamicResource Surface2Brush}"
+                                            IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNull}}">
+                                        <TextBlock Text="🖼" FontSize="32" HorizontalAlignment="Center" VerticalAlignment="Center" Classes="muted"/>
+                                    </Border>
+                                    <Image Source="{Binding Thumbnail}" Height="150" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                </Panel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </viewport:PanZoomSurface>
+        </Grid>
+
+        <!-- ── Every picture deleted: the tab says so ── -->
+        <TextBlock Grid.Row="1" Grid.RowSpan="2" Text="{loc:Str Images.Empty}" Classes="muted"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsEmpty}"/>
+    </Grid>
+</UserControl>

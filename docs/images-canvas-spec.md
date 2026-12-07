@@ -287,7 +287,7 @@ for a recipe that uses no region, and a cut-out with no region is filed under th
 Small and deliberate: enough to touch up, mask, sketch and arrange.
 
 - **Brush** (B): round, size, hardness, opacity, flow, spacing; colour from the colour choice markup already has
-  (`PullStyleFrom`'s palette and picker). Pen pressure from WPF stylus points drives size and opacity, each switchable.
+  (`PullStyleFrom`'s palette and picker). Pen pressure from the pen's pointer points drives size and opacity, each switchable.
   Dabs are stamped along the stroke at the spacing into the active pixel layer's tiles; a stroke is one history step.
 - **Eraser** (E): the brush with `DstOut`.
 - **Eyedropper** (I, or Alt with the brush): the composite's or the active layer's colour.

@@ -1,13 +1,15 @@
 using System.ComponentModel;
 using System.IO;
-using System.Windows;
+
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Images.Editing;
 using Nexaflow.Features.Images.Editing.Layers;
 using Nexaflow.Features.Images.Editing.Rendering;
-using Nexaflow.Features.Images.Editing.Wpf;
+using Nexaflow.Features.Images.Editing.Screen;
 using Nexaflow.Features.Images.Services.Printing;
 using Nexaflow.Localization;
 using Nexaflow.Markdown.Layout.Printing;

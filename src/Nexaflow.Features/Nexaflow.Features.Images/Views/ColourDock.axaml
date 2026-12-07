@@ -1,0 +1,82 @@
+<!-- The colour Markup, Paint and Haze share, and the palette kept beside it, bound to a PictureColours: down the canvas's
+     left edge, the current colour on top — a click opens the picker over the canvas — the palette beneath, and + to add; a
+     right-click on a colour of the palette takes it off. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
+             xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Images.Views.ColourDock"
+             x:DataType="vm:PictureColours"
+             AutomationProperties.AutomationId="Image_ColourDock">
+
+    <UserControl.Styles>
+        <Style Selector="Button.paletteChip, ToggleButton.currentChip">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Ring" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                            CornerRadius="{TemplateBinding CornerRadius}"/>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#Ring, ^:focus-visible /template/ Border#Ring">
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                <Setter Property="BorderThickness" Value="2"/>
+            </Style>
+        </Style>
+        <Style Selector="Button.paletteChip">
+            <Setter Property="Width" Value="24"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+            <Setter Property="CornerRadius" Value="5"/>
+        </Style>
+        <Style Selector="ToggleButton.currentChip">
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="CornerRadius" Value="7"/>
+        </Style>
+        <Style Selector="ToggleButton.currentChip:checked /template/ Border#Ring">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderThickness" Value="2"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="6">
+        <StackPanel>
+            <Panel>
+                <ToggleButton Name="CurrentChip" Classes="currentChip" Background="{Binding CurrentBrush}"
+                              IsChecked="{Binding IsPickerOpen, Mode=TwoWay}" IsHitTestVisible="{Binding !IsPickerOpen}"
+                              ToolTip.Tip="{loc:Str Images.Colour.CurrentTip}" AutomationProperties.Name="{loc:Str Images.Colour.Current}"
+                              AutomationProperties.AutomationId="Image_ColourCurrent"/>
+                <Popup IsOpen="{Binding IsPickerOpen, Mode=TwoWay}" IsLightDismissEnabled="True" PlacementTarget="{Binding #CurrentChip}"
+                       Placement="RightEdgeAlignedTop" HorizontalOffset="10">
+                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6"
+                            Padding="12" Width="280">
+                        <vcc:ColorPicker AutomationPrefix="Image_Colour" AllowDefault="False" AllowScreenSample="False" Value="{Binding Current, Mode=TwoWay}"/>
+                    </Border>
+                </Popup>
+            </Panel>
+
+            <Border Height="1" Margin="2,6" Background="{DynamicResource BorderBrush}"/>
+
+            <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <ItemsControl Name="PaletteList" ItemsSource="{Binding Palette}" Focusable="False" HorizontalAlignment="Center">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:PaletteColour">
+                            <Button Classes="paletteChip" Background="{Binding Brush}" ToolTip.Tip="{Binding Tip}"
+                                    Command="{Binding $parent[ItemsControl].((vm:PictureColours)DataContext).ChooseCommand}" CommandParameter="{Binding}"
+                                    AutomationProperties.AutomationId="Image_ColourSwatch" AutomationProperties.Name="{Binding Name}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <Button Classes="tool" HorizontalAlignment="Center" Command="{Binding AddCommand}"
+                    ToolTip.Tip="{loc:Str Images.Colour.AddTip}" AutomationProperties.Name="{loc:Str Images.Colour.Add}"
+                    AutomationProperties.AutomationId="Image_ColourAdd">
+                <icons:IconGlyph Icon="fluent:add" FontSize="14"/>
+            </Button>
+        </StackPanel>
+    </Border>
+</UserControl>

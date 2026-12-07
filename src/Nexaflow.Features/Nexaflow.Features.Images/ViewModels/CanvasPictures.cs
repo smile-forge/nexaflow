@@ -7,7 +7,7 @@ using Nexaflow.Features.Images.Editing;
 using Nexaflow.Features.Images.Editing.Layers;
 using Nexaflow.Features.Images.Editing.Selection;
 using Nexaflow.IO.Common;
-using Nexaflow.Visuals.Common.Drafts;
+using Nexaflow.Interaction;
 using Nexaflow.Localization;
 using SkiaSharp;
 

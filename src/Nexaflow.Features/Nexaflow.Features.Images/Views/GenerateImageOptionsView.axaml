@@ -1,0 +1,99 @@
+<!-- What Gen Image in the New picker draws: shown between the kinds and the name while it is chosen. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
+             xmlns:media="using:Nexaflow.Media"
+             xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Images.Views.GenerateImageOptionsView"
+             x:DataType="vm:GenerateImageOptions"
+             AutomationProperties.AutomationId="Images_GenerateOptions">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.optionLabel">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="0,8,0,4"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Margin="0,8,0,0">
+        <!-- No model draws yet: why, and the download of one of Nexaflow's own where one waits on it. -->
+        <StackPanel IsVisible="{Binding !IsReady}">
+            <TextBlock Text="{loc:Str Images.Generate.NoModel}" FontSize="11" TextWrapping="Wrap" Classes="muted"/>
+            <Button Content="{loc:Str Images.Generate.Download}" Command="{Binding DownloadCommand}" Classes="row" HorizontalAlignment="Left" Margin="0,8,0,0"
+                    Padding="10,4" IsVisible="{Binding IsWaiting}"
+                    AutomationProperties.AutomationId="Images_GenerateDownload"/>
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding IsReady}">
+            <TextBlock Text="{loc:Str Images.Generate.WhatToDraw}" Classes="optionLabel" Margin="0,0,0,4"/>
+            <TextBox Text="{Binding Prompt}" AcceptsReturn="True" TextWrapping="Wrap" Height="64"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     AutomationProperties.AutomationId="Images_GeneratePrompt"
+                     AutomationProperties.Name="{loc:Str Images.Generate.WhatToDraw}"/>
+
+            <UniformGrid Columns="2">
+                <StackPanel Margin="0,0,8,0" IsVisible="{Binding Qualities.Count, Converter={x:Static cv:CountConverters.IsPositive}}">
+                    <TextBlock Text="{loc:Str Images.Generate.Quality}" Classes="optionLabel"/>
+                    <ComboBox ItemsSource="{Binding Qualities}" SelectedItem="{Binding Quality, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=media:GenerationChoice}"
+                              AutomationProperties.AutomationId="Images_GenerateQuality"
+                              AutomationProperties.Name="{loc:Str Images.Generate.Quality}"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,8,0">
+                    <TextBlock Text="{loc:Str Images.Generate.Shape}" Classes="optionLabel"/>
+                    <ComboBox ItemsSource="{Binding Aspects}" SelectedItem="{Binding Aspect, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=media:GenerationChoice}"
+                              AutomationProperties.AutomationId="Images_GenerateShape"
+                              AutomationProperties.Name="{loc:Str Images.Generate.Shape}"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,8,0" IsVisible="{Binding Resolutions.Count, Converter={x:Static cv:CountConverters.IsPositive}}">
+                    <TextBlock Text="{loc:Str Images.Generate.Size}" Classes="optionLabel"/>
+                    <ComboBox ItemsSource="{Binding Resolutions}" SelectedItem="{Binding Resolution, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=media:GenerationChoice}"
+                              AutomationProperties.AutomationId="Images_GenerateSize"
+                              AutomationProperties.Name="{loc:Str Images.Generate.Size}"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,8,0" IsVisible="{Binding Details.Count, Converter={x:Static cv:CountConverters.IsPositive}}">
+                    <TextBlock Text="{loc:Str Images.Generate.Detail}" Classes="optionLabel"/>
+                    <ComboBox ItemsSource="{Binding Details}" SelectedItem="{Binding Detail, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=media:GenerationChoice}"
+                              AutomationProperties.AutomationId="Images_GenerateDetail"
+                              AutomationProperties.Name="{loc:Str Images.Generate.Detail}"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,8,0" IsVisible="{Binding Seeds}">
+                    <TextBlock Text="{loc:Str Images.Generate.Seed}" Classes="optionLabel"/>
+                    <TextBox Text="{Binding Seed}" ToolTip.Tip="{loc:Str Images.Generate.SeedTip}"
+                             AutomationProperties.AutomationId="Images_GenerateSeed"
+                             AutomationProperties.Name="{loc:Str Images.Generate.Seed}"/>
+                </StackPanel>
+            </UniformGrid>
+            <TextBlock Text="{loc:Str Images.Generate.SeedInvalid}" FontSize="11" Margin="0,4,0,0" Foreground="{DynamicResource WarningBrush}"
+                       IsVisible="{Binding !SeedIsValid}"/>
+
+            <StackPanel IsVisible="{Binding Loras.Count, Converter={x:Static cv:CountConverters.IsPositive}}">
+                <TextBlock Text="{loc:Str Images.Generate.Lora}" Classes="optionLabel"/>
+                <ComboBox ItemsSource="{Binding Loras}" SelectedItem="{Binding Lora, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=media:GenerationChoice}"
+                          HorizontalAlignment="Left" MinWidth="200"
+                          ToolTip.Tip="{loc:Str Images.Generate.LoraTip}"
+                          AutomationProperties.AutomationId="Images_GenerateLora"
+                          AutomationProperties.Name="{loc:Str Images.Generate.Lora}"/>
+                <TextBlock Text="{Binding LoraNote}" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap" Classes="muted"/>
+            </StackPanel>
+
+            <StackPanel IsVisible="{Binding NegativePrompts}">
+                <TextBlock Text="{loc:Str Images.Generate.KeepOut}" Classes="optionLabel"/>
+                <TextBox Text="{Binding NegativePrompt}"
+                         AutomationProperties.AutomationId="Images_GenerateKeepOut"
+                         AutomationProperties.Name="{loc:Str Images.Generate.KeepOut}"/>
+            </StackPanel>
+
+            <CheckBox Content="{loc:Str Images.Generate.Transparent}" IsChecked="{Binding TransparentBackground, Mode=TwoWay}"
+                      Margin="0,10,0,0"
+                      IsVisible="{Binding TransparentBackgrounds}"
+                      AutomationProperties.AutomationId="Images_GenerateTransparent"/>
+
+            <TextBlock Text="{loc:Str Images.Generate.Note}" FontSize="11" Margin="0,10,0,0" TextWrapping="Wrap" Classes="muted"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

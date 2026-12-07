@@ -1,6 +1,6 @@
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Images.Editing.Layers;
@@ -8,7 +8,7 @@ using Nexaflow.Features.Images.Editing.Painting;
 using Nexaflow.Features.Images.Editing.Recipe;
 using Nexaflow.Features.Images.Editing.Selection;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Common.Theming;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
 using SkiaSharp;
 
 namespace Nexaflow.Features.Images.ViewModels;

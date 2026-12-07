@@ -1,0 +1,102 @@
+<!-- New picture: what an Artist tab holding no picture shows, bound to an ImageStartViewModel. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
+             xmlns:views="using:Nexaflow.Features.Images.Views"
+             xmlns:viewing="using:Nexaflow.Visuals.Avalonia.Common.Viewing"
+             xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Images.Views.ImageStartView"
+             x:DataType="vm:ImageStartViewModel"
+             AutomationProperties.AutomationId="Images_Start">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.startHeading">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
+        <Style Selector="Border.startCard">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="16"/>
+        </Style>
+    </UserControl.Styles>
+
+    <ScrollViewer Background="{DynamicResource BgBrush}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel MaxWidth="980" Margin="24">
+            <TextBlock Text="{loc:Str Images.Start.Title}" FontSize="20" Margin="0,0,0,16"/>
+
+            <Grid ColumnDefinitions="*,16,*">
+                <!-- A blank canvas: its size and background, made as a draft and opened for editing. -->
+                <Border Grid.Column="0" Classes="startCard">
+                    <StackPanel>
+                        <TextBlock Text="{loc:Str Images.Start.Canvas}" Classes="startHeading"/>
+                        <views:CanvasSetupView DataContext="{Binding Setup}"/>
+                        <Button Command="{Binding CreateCommand}" Classes="tool primary" HorizontalAlignment="Left" Margin="0,14,0,0" Padding="16,5"
+                                ToolTip.Tip="{loc:Str Images.Start.CreateTip}" AutomationProperties.AutomationId="Images_StartCreate">
+                            <icons:IconLabel Icon="fluent:add" Text="{loc:Str Images.Start.Create}"/>
+                        </Button>
+                    </StackPanel>
+                </Border>
+
+                <!-- A picture drawn into such a canvas, its proportions the canvas's nearest. -->
+                <Border Grid.Column="2" Classes="startCard">
+                    <StackPanel>
+                        <TextBlock Text="{loc:Str Images.Start.Generate}" Classes="startHeading"/>
+                        <StackPanel IsVisible="{Binding OffersGeneration}">
+                            <viewing:ModelHost Model="{Binding Generation}" Focusable="False"/>
+                            <Button Command="{Binding GenerateCommand}" Classes="tool primary" HorizontalAlignment="Left" Margin="0,14,0,0" Padding="16,5"
+                                    IsVisible="{Binding Generation.IsReady}"
+                                    ToolTip.Tip="{loc:Str Images.Start.GenerateTip}" AutomationProperties.AutomationId="Images_StartGenerate">
+                                <icons:IconLabel Icon="fluent:sparkle" Text="{loc:Str Images.Start.GenerateGo}"/>
+                            </Button>
+                        </StackPanel>
+                        <StackPanel IsVisible="{Binding !OffersGeneration}">
+                            <TextBlock Text="{loc:Str Images.Start.NoModel}" FontSize="11" TextWrapping="Wrap" Classes="muted"/>
+                            <Button Command="{Binding OpenAiSettingsCommand}" Classes="tool" HorizontalAlignment="Left" Margin="0,8,0,0" Padding="10,4"
+                                    AutomationProperties.AutomationId="Images_StartAiSettings">
+                                <icons:IconLabel Icon="fluent:settings" Text="{loc:Str Images.Start.AiSettings}"/>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                <Button Command="{Binding PasteCommand}" Classes="tool" Padding="12,5" Margin="0,0,8,0"
+                        IsVisible="{Binding ClipboardHoldsPicture}"
+                        ToolTip.Tip="{loc:Str Images.Start.PasteTip}" AutomationProperties.AutomationId="Images_StartPaste">
+                    <icons:IconLabel Icon="fluent:clipboard_paste" Text="{loc:Str Images.Start.Paste}"/>
+                </Button>
+                <Button Command="{Binding OpenPictureCommand}" Classes="tool" Padding="12,5"
+                        ToolTip.Tip="{loc:Str Images.Start.OpenTip}" AutomationProperties.AutomationId="Images_StartOpen">
+                    <icons:IconLabel Icon="fluent:folder_open" Text="{loc:Str Images.Start.Open}"/>
+                </Button>
+            </StackPanel>
+
+            <!-- The canvases opened here lately: the last .ora files, and drafts not saved yet. -->
+            <TextBlock Text="{loc:Str Images.Start.Recent}" Classes="startHeading" Margin="0,20,0,6"/>
+            <TextBlock Text="{loc:Str Images.Start.NoRecent}" FontSize="11" Classes="muted"
+                       IsVisible="{Binding Recent.Count, Converter={x:Static cv:CountConverters.IsZero}}"/>
+            <ItemsControl ItemsSource="{Binding Recent}" AutomationProperties.AutomationId="Images_StartRecentList">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:RecentCanvas">
+                        <Button Command="{Binding $parent[ItemsControl].((vm:ImageStartViewModel)DataContext).OpenRecentCommand}" CommandParameter="{Binding}"
+                                Classes="tool" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,5" Margin="0,0,0,4"
+                                Background="{DynamicResource SurfaceBrush}" ToolTip.Tip="{Binding Path}"
+                                AutomationProperties.AutomationId="Images_StartRecent" AutomationProperties.Name="{Binding Name}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Name}"/>
+                                <TextBlock Text="{Binding Where}" FontSize="11" Classes="muted" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

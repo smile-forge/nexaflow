@@ -11,7 +11,7 @@ using Nexaflow.Features.Images.Editing.Selection;
 using Nexaflow.Features.Images.Services;
 using Nexaflow.Interaction;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Common.Theming;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
 using SkiaSharp;
 using System;
 using System.Collections.Generic;
@@ -19,7 +19,7 @@ using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Windows.Media;
+using Avalonia.Media;
 
 namespace Nexaflow.Features.Images.ViewModels;
 
@@ -943,9 +943,9 @@ public partial class ImageEditorViewModel : ObservableObject
     /// <summary>The font controls apply: text is being placed, or is selected.</summary>
     public bool IsTextStyle => MarkupTool == MarkupTool.Text || IsTextSelected;
 
-    /// <summary>The installed font families, by name.</summary>
+    /// <summary>The installed font families, by name, as the markup's renderer finds them.</summary>
     public IReadOnlyList<string> FontFamilies { get; } =
-        [.. Fonts.SystemFontFamilies.Select(f => f.Source).Order(StringComparer.CurrentCultureIgnoreCase)];
+        [.. SKFontManager.Default.FontFamilies.Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase)];
 
     /// <summary>The selected text annotation's words; typing into it edits the annotation.</summary>
     public string SelectedText

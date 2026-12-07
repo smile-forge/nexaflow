@@ -1,11 +1,11 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
-using System.Windows.Media;
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Images.Editing.Layers;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Common.Theming;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
 using SkiaSharp;
 
 namespace Nexaflow.Features.Images.ViewModels;
@@ -21,10 +21,17 @@ public enum CanvasBackgroundKind { Transparent, White, Colour }
 public sealed record CanvasPreset(string Label, int Width, int Height, double Dpi)
 {
     public bool IsCustom => Width == 0;
+
+    /// <summary>The label: what a list shows for the choice, and what assistive technology reads out for it — not the record's own dump.</summary>
+    public override string ToString() => Label;
 }
 
 /// <summary>A unit offered for the width and height, with its short name.</summary>
-public sealed record CanvasUnitChoice(CanvasUnit Unit, string Label);
+public sealed record CanvasUnitChoice(CanvasUnit Unit, string Label)
+{
+    /// <summary>The label: what a list shows for the choice, and what assistive technology reads out for it — not the record's own dump.</summary>
+    public override string ToString() => Label;
+}
 
 /// <summary>
 /// A new canvas as it is set up before it is made: a size — named, or typed as a width and height in pixels, millimetres

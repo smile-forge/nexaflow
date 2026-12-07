@@ -1,5 +1,5 @@
 using System.IO;
-using System.Windows.Media;
+using Avalonia.Media;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Compressed.Handlers;
 using Nexaflow.Features.Images;
@@ -15,7 +15,7 @@ using Nexaflow.Features.Images.Services.Printing;
 using Nexaflow.Features.Images.ViewModels;
 using Nexaflow.IO.Common;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Common.Theming;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
 using NSubstitute;
 using SkiaSharp;
 using static Nexaflow.Tests.Features.Images.EditingFixtures;

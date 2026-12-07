@@ -16,11 +16,36 @@ public static class AvaloniaPlatform
     /// <summary>
     /// Starts Avalonia for the process, as the app does: its services are the process's, so a page painted on a thread of its own — the
     /// document's paper thread — finds them, which a headless test session, whose services hold only inside what it dispatches, would not.
+    /// Its UI thread is a thread of its own that runs the dispatcher's loop, as the app's does, so a view-model driven from a test
+    /// (<see cref="Images.ViewerUiThread"/>) is made and changed on the thread that owns the theme and the brushes it reads, while
+    /// the test waits on it from another.
     /// </summary>
     public static void Start()
     {
         if (Application.Current is not null) return;
-        ViewersAvaloniaApp.BuildAvaloniaApp().SetupWithoutStarting();
+        using var started = new ManualResetEventSlim();
+        Exception? failure = null;
+        var ui = new Thread(() =>
+        {
+            try
+            {
+                ViewersAvaloniaApp.BuildAvaloniaApp().SetupWithoutStarting();
+            }
+            catch (Exception e)
+            {
+                failure = e;
+                return;
+            }
+            finally
+            {
+                started.Set();
+            }
+            Avalonia.Threading.Dispatcher.UIThread.MainLoop(CancellationToken.None);
+        }) { IsBackground = true, Name = "Avalonia UI" };
+        ui.SetApartmentState(ApartmentState.STA);
+        ui.Start();
+        started.Wait();
+        if (failure is not null) throw new InvalidOperationException("Avalonia could not be started for the suite.", failure);
     }
 
     /// <summary>
