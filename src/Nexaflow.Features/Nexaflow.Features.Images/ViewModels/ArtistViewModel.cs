@@ -15,7 +15,6 @@ using Nexaflow.Features.Images.Services;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.OpenRaster;
-using Nexaflow.Visuals.Common.Drafts;
 using Nexaflow.Localization;
 using SkiaSharp;
 using System;
@@ -26,8 +25,10 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Media.Imaging;
 using Nexaflow.Markdown.Layout.Printing;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Nexaflow.Features.Images.Editing.Screen;
 
 namespace Nexaflow.Features.Images.ViewModels;
 
@@ -199,7 +200,7 @@ public sealed partial class ArtistViewModel : ObservableObject, IPageViewModel, 
 
     public LayeredSession? CurrentDocument => Stage.CurrentDocument;
 
-    public BitmapSource? CurrentImage => Stage.CurrentImage;
+    public Bitmap? CurrentImage => Stage.CurrentImage;
 
     public EditCanvas? Canvas => Stage.Canvas;
 

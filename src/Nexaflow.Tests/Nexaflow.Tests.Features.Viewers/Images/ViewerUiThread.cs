@@ -1,51 +1,25 @@
-using System.IO;
-using System.Text.Json.Nodes;
+using Avalonia.Threading;
 using Nexaflow.Features.Common;
-using Nexaflow.Features.Images.Editing;
-using Nexaflow.Features.Images.Editing.Codecs;
-using Nexaflow.Features.Images.Editing.Recipe;
-using Nexaflow.Features.Images.Editing.Rendering;
-using Nexaflow.Features.Images.FileActions;
-using Nexaflow.Features.Images.ViewModels;
-using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Common.Theming;
 using NSubstitute;
-using SkiaSharp;
-using static Nexaflow.Tests.Features.Images.EditingFixtures;
 
 namespace Nexaflow.Tests.Features.Images;
 
 /// <summary>
-/// One thread standing in for the app's UI thread: whatever the viewer marshals runs there, in order, as it does on
-/// the dispatcher — so the bitmaps it presents are made and written on one thread. An await begun there comes back
-/// there, as it comes back to the dispatcher, so a view-model's own async work never runs beside the test driving it.
+/// The app's UI thread, for a test driving the viewer: Avalonia's own, which the suite runs on a thread of its own
+/// (<see cref="AvaloniaPlatform"/>) — so whatever the viewer marshals runs there, in order, as it does in the app, and the brushes,
+/// bitmaps and theme it reads are read on the thread that owns them. An await begun there comes back there, as it does in the app,
+/// so a view-model's own async work never runs beside the test driving it.
 /// </summary>
 internal sealed class ViewerUiThread : IDisposable
 {
-    private readonly System.Collections.Concurrent.BlockingCollection<Action> _work = new();
-    private readonly Thread _thread;
-
-    public ViewerUiThread()
-    {
-        _thread = new Thread(() =>
-        {
-            SynchronizationContext.SetSynchronizationContext(new ThreadQueueContext(this));
-            foreach (var action in _work.GetConsumingEnumerable()) action();
-        }) { IsBackground = true };
-        _thread.SetApartmentState(ApartmentState.STA);
-        _thread.Start();
-    }
+    private bool _disposed;
 
     public Task Run(Action action)
     {
-        if (Thread.CurrentThread == _thread) { action(); return Task.CompletedTask; }
-        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _work.Add(() =>
-        {
-            try { action(); done.SetResult(); }
-            catch (Exception ex) { done.SetException(ex); }
-        });
-        return done.Task;
+        if (Dispatcher.UIThread.CheckAccess()) { action(); return Task.CompletedTask; }
+        // A frame asked for after the test is done is dropped, as a page's work is once its tab has closed.
+        if (_disposed) return Task.CompletedTask;
+        return Dispatcher.UIThread.InvokeAsync(action).GetTask();
     }
 
     public T Invoke<T>(Func<T> read)
@@ -53,23 +27,6 @@ internal sealed class ViewerUiThread : IDisposable
         T value = default!;
         Run(() => value = read()).GetAwaiter().GetResult();
         return value;
-    }
-
-    /// <summary>Queues an await's continuation; one coming back after the thread is done is dropped, as a shut-down dispatcher drops it.</summary>
-    private void Post(Action continuation)
-    {
-        try { _work.Add(continuation); }
-        catch (InvalidOperationException) when (_work.IsAddingCompleted) { }
-    }
-
-    /// <summary>The thread's context: what an await posts to it joins the thread's queue.</summary>
-    private sealed class ThreadQueueContext(ViewerUiThread ui) : SynchronizationContext
-    {
-        public override void Post(SendOrPostCallback callback, object? state) => ui.Post(() => callback(state));
-
-        public override void Send(SendOrPostCallback callback, object? state) => ui.Run(() => callback(state)).GetAwaiter().GetResult();
-
-        public override SynchronizationContext CreateCopy() => this;
     }
 
     /// <summary>
@@ -86,5 +43,5 @@ internal sealed class ViewerUiThread : IDisposable
                  call.Arg<Action<bool>?>()?.Invoke(true);
              });
 
-    public void Dispose() => _work.CompleteAdding();
+    public void Dispose() => _disposed = true;
 }

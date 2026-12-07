@@ -1,0 +1,72 @@
+<!-- Print (Ctrl+P): the picture as shown, or the canvas, laid on paper as its options set. DataContext: PicturePrinting. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
+             xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Images.Views.PicturePrintView"
+             x:DataType="vm:PicturePrinting">
+
+    <Panel>
+        <!-- Not hit while its options are open: a press there closes them as a press anywhere else does, rather than reopening them. -->
+        <ToggleButton Name="Toggle" Classes="tool" IsChecked="{Binding IsOpen, Mode=TwoWay}" IsEnabled="{Binding CanPrint}"
+                      IsHitTestVisible="{Binding !IsOpen}"
+                      ToolTip.Tip="{loc:Str Images.Print.ButtonTip}"
+                      AutomationProperties.AutomationId="Image_Print" AutomationProperties.Name="{loc:Str Images.Print.Button}">
+            <icons:IconLabel Icon="fluent:print" Text="{loc:Str Images.Print.Button}"/>
+        </ToggleButton>
+        <Popup IsOpen="{Binding IsOpen, Mode=TwoWay}" PlacementTarget="{Binding #Toggle}" Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="True">
+            <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6"
+                    Padding="12" Width="300">
+                <StackPanel>
+                    <TextBlock Classes="sectionHeader" Text="{loc:Str Images.Print.Size}" Margin="0,0,0,6"/>
+                    <Border Classes="segGroup" HorizontalAlignment="Stretch">
+                        <UniformGrid Columns="4">
+                            <RadioButton GroupName="PrintSize" Classes="seg" Content="{loc:Str Images.Print.Size.Fit}"
+                                         IsChecked="{Binding Size, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Fit}" AutomationProperties.AutomationId="Image_PrintFit"/>
+                            <RadioButton GroupName="PrintSize" Classes="seg" Content="{loc:Str Images.Print.Size.Fill}"
+                                         IsChecked="{Binding Size, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Fill}" AutomationProperties.AutomationId="Image_PrintFill"/>
+                            <RadioButton GroupName="PrintSize" Classes="seg" Content="{loc:Str Images.Print.Size.Actual}"
+                                         IsChecked="{Binding Size, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Actual}" AutomationProperties.AutomationId="Image_PrintActual"/>
+                            <RadioButton GroupName="PrintSize" Classes="seg" Content="{loc:Str Images.Print.Size.Width}"
+                                         IsChecked="{Binding Size, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Width}" AutomationProperties.AutomationId="Image_PrintWidth"/>
+                        </UniformGrid>
+                    </Border>
+                    <TextBlock Classes="caption" Margin="0,6,0,0" Text="{Binding ActualNote}" IsVisible="{Binding IsActual}"/>
+                    <StackPanel IsVisible="{Binding SetsWidth}" Margin="0,6,0,0">
+                        <TextBlock Classes="sliderLabel" Text="{loc:Str Images.Print.WidthMillimetres}"/>
+                        <TextBox Classes="field" Text="{Binding WidthMillimetres}"
+                                 AutomationProperties.AutomationId="Image_PrintWidthMillimetres" AutomationProperties.Name="{loc:Str Images.Print.WidthMillimetres}"/>
+                    </StackPanel>
+                    <TextBlock Classes="sectionHeader" Text="{loc:Str Images.Print.Orientation}"/>
+                    <Border Classes="segGroup" HorizontalAlignment="Stretch">
+                        <UniformGrid Columns="3">
+                            <RadioButton GroupName="PrintOrientation" Classes="seg" Content="{loc:Str Images.Print.Orientation.Auto}"
+                                         IsChecked="{Binding Orientation, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Auto}" AutomationProperties.AutomationId="Image_PrintAuto"/>
+                            <RadioButton GroupName="PrintOrientation" Classes="seg" Content="{loc:Str Images.Print.Orientation.Portrait}"
+                                         IsChecked="{Binding Orientation, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Portrait}" AutomationProperties.AutomationId="Image_PrintPortrait"/>
+                            <RadioButton GroupName="PrintOrientation" Classes="seg" Content="{loc:Str Images.Print.Orientation.Landscape}"
+                                         IsChecked="{Binding Orientation, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Landscape}" AutomationProperties.AutomationId="Image_PrintLandscape"/>
+                        </UniformGrid>
+                    </Border>
+                    <TextBlock Classes="sliderLabel" Text="{loc:Str Images.Print.Margins}" Margin="0,8,0,0"/>
+                    <TextBox Classes="field" Text="{Binding MarginMillimetres}"
+                             AutomationProperties.AutomationId="Image_PrintMargins" AutomationProperties.Name="{loc:Str Images.Print.Margins}"/>
+                    <CheckBox Margin="0,8,0,0" IsChecked="{Binding Centre, Mode=TwoWay}"
+                              Content="{loc:Str Images.Print.Centre}" AutomationProperties.AutomationId="Image_PrintCentre"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <Button Command="{Binding PrintCommand}" Classes="tool primary" Padding="12,4" Margin="0,0,6,0"
+                                ToolTip.Tip="{loc:Str Images.Print.GoTip}" AutomationProperties.AutomationId="Image_PrintGo">
+                            <icons:IconLabel Icon="fluent:print" Text="{loc:Str Images.Print.Go}"/>
+                        </Button>
+                        <Button Command="{Binding CloseCommand}" Classes="tool" Padding="12,4"
+                                AutomationProperties.AutomationId="Image_PrintClose">
+                            <icons:IconLabel Icon="fluent:dismiss" Text="{loc:Str Images.Print.Cancel}"/>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Popup>
+    </Panel>
+</UserControl>

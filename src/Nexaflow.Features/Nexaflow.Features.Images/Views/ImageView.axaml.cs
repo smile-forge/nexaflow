@@ -1,0 +1,190 @@
+using System.ComponentModel;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using Nexaflow.Features.Common;
+using Nexaflow.Features.Images.Services;
+using Nexaflow.Features.Images.ViewModels;
+using Nexaflow.Localization;
+using Nexaflow.Visuals.Avalonia.Common.Viewing;
+
+using KeyModifiers = Nexaflow.Interaction.KeyModifiers;
+
+namespace Nexaflow.Features.Images.Views;
+
+/// <summary>
+/// The image viewer: one picture large in the carousel, a grid of them in the album, a strip and one large in explore, or a scattered
+/// collage on a board to pan and zoom. A picture's menu — on a card, or on the picture shown — copies or deletes it. Made once for its
+/// page and kept until the page closes, when it lets go of the view-model.
+/// </summary>
+[ViewFor(typeof(ImageViewModel))]
+public partial class ImageView : UserControl, IKeyboardHandler, IDisposable
+{
+    private FullScreenImageWindow? _fullScreen;
+    private CollageOverview? _overview;
+    private bool _collageCentred;
+
+    public ImageView() => InitializeComponent();
+
+    public ImageView(ImageViewModel viewModel) : this()
+    {
+        ViewModel   = viewModel;
+        DataContext = viewModel;
+
+        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+
+        foreach (var list in new[] { Album, ExploreStrip, CollageItems })
+        {
+            list.Tapped += (_, e) => { if (ThumbAt(e.Source) is { } item) ViewModel.Select(item.Index); };
+            list.DoubleTapped += (_, e) =>
+            {
+                if (ReferenceEquals(list, ExploreStrip) || ThumbAt(e.Source) is not { } item) return;
+                ViewModel.OpenInCarousel(item.Index);
+                e.Handled = true;
+            };
+            list.ContextRequested += (_, e) => { if (ThumbAt(e.Source) is { } item) ShowPictureMenu(list, item.Index, e); };
+        }
+        foreach (var picture in new Control[] { CarouselImageHost, ExplorePicture })
+            picture.ContextRequested += (_, e) => ShowPictureMenu(picture, ViewModel.CurrentIndex, e);
+
+        _overview = new CollageOverview(CollageSurface, ViewModel.Thumbnails);
+        CollageSurface.Overview = _overview;
+        CollageSurface.SizeChanged += (_, _) => CentreCollage();
+    }
+
+    public ImageViewModel ViewModel { get; } = null!;
+
+    // The page is on screen while its view is in the window: the shell hosts only the shown pages.
+    protected override void OnLoaded(RoutedEventArgs e)
+    {
+        base.OnLoaded(e);
+        ViewModel.OnActivated();
+        Focus();
+    }
+
+    protected override void OnUnloaded(RoutedEventArgs e)
+    {
+        ViewModel.OnDeactivated();
+        CloseFullScreen();
+        base.OnUnloaded(e);
+    }
+
+    // ── IKeyboardHandler: carousel navigation, the turns' history, Edit and Print; Esc exits full-screen ──
+    // The shell hands the active page its keys from the window, and skips it while a text box has the keyboard.
+
+    public bool CanProcessKey(ConsoleKey key, KeyModifiers modifiers) => ActionFor(key, modifiers) is not null;
+
+    public bool ProcessKey(ConsoleKey key, KeyModifiers modifiers)
+    {
+        if (ActionFor(key, modifiers) is not { } action) return false;
+        action();
+        return true;
+    }
+
+    private Action? ActionFor(ConsoleKey key, KeyModifiers modifiers)
+    {
+        bool ctrl = modifiers.HasFlag(KeyModifiers.Control), shift = modifiers.HasFlag(KeyModifiers.Shift), bare = modifiers == KeyModifiers.None;
+        bool featured = ViewModel.IsCarousel || ViewModel.IsExplore;
+        return key switch
+        {
+            ConsoleKey.Z when ctrl && shift && featured => () => ViewModel.RedoEditCommand.Execute(null),
+            ConsoleKey.Y when ctrl && featured => () => ViewModel.RedoEditCommand.Execute(null),
+            ConsoleKey.Z when ctrl && featured => () => ViewModel.UndoEditCommand.Execute(null),
+            ConsoleKey.P when ctrl && !shift && ViewModel.Printing.CanPrint => () => ViewModel.Printing.IsOpen = true,
+            ConsoleKey.E when bare && featured => () => ViewModel.OpenInArtistCommand.Execute(null),
+            ConsoleKey.I when bare => () => ViewModel.Details.IsOpen = !ViewModel.Details.IsOpen,
+            ConsoleKey.Escape when ViewModel.IsFullScreen => ViewModel.ExitFullScreen,
+            ConsoleKey.Spacebar or ConsoleKey.RightArrow when bare && ViewModel.IsCarousel => ViewModel.StepNext,
+            ConsoleKey.LeftArrow when bare && ViewModel.IsCarousel => ViewModel.StepPrevious,
+            _ => null,
+        };
+    }
+
+    // ── A picture's menu ──────────────────────────────────────────────────
+
+    /// <summary>Copy and Delete for the picture at <paramref name="index"/>, opened where it was asked for.</summary>
+    private void ShowPictureMenu(Control on, int index, ContextRequestedEventArgs e)
+    {
+        if (index < 0 || ViewModel.IsEmpty) return;
+        var menu = new ContextMenu
+        {
+            ItemsSource = new object[]
+            {
+                new MenuItem { Header = Str.Get("Images.Menu.Copy"), Command = ViewModel.CopyPictureCommand, CommandParameter = index },
+                new Separator(),
+                new MenuItem { Header = Str.Get("Images.Menu.Delete"), Command = ViewModel.DeleteCommand, CommandParameter = index },
+            },
+        };
+        menu.Open(on);
+        e.Handled = true;
+    }
+
+    private static ImageThumbItem? ThumbAt(object? source) =>
+        (source as StyledElement)?.DataContext as ImageThumbItem
+        ?? (source as Visual)?.GetVisualAncestors().OfType<StyledElement>().Select(a => a.DataContext).OfType<ImageThumbItem>().FirstOrDefault();
+
+    // ── Collage ───────────────────────────────────────────────────────────
+    //
+    // The gesture, the transform and the overview are the shared pan/zoom surface's. What is the collage's own is what it is a window
+    // onto: cards of a fixed footprint scattered across an unbounded canvas, whose extent is wherever the layout happened to put them.
+
+    /// <summary>
+    /// The collage opens centred at natural size rather than fitted: these are photographs, and a big pile of them scaled down to fit
+    /// is a pile of thumbnails of thumbnails.
+    /// </summary>
+    private void CentreCollage()
+    {
+        if (_collageCentred || CollageSurface.Bounds.Width <= 0) return;
+        if (CollageGeometry.ContentBounds(ViewModel.Thumbnails.Select(t => (t.CollageX, t.CollageY))) is not { } bounds) return;
+        CollageSurface.RestoreView(CollageGeometry.CentreOn(bounds, CollageSurface.Bounds.Width, CollageSurface.Bounds.Height));
+        _collageCentred = true;
+    }
+
+    // ── Full-screen window lifecycle (a view concern, driven by the view-model's flag) ──
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(ImageViewModel.IsFullScreen):
+                if (ViewModel.IsFullScreen) OpenFullScreen();
+                else CloseFullScreen();
+                break;
+            case nameof(ImageViewModel.IsCollage) when ViewModel.IsCollage:
+                CentreCollage();
+                break;
+        }
+    }
+
+    private void OpenFullScreen()
+    {
+        if (_fullScreen is not null || TopLevel.GetTopLevel(this) is not Window owner) return;
+
+        _fullScreen = new FullScreenImageWindow(ViewModel);
+        _fullScreen.Closed += (_, _) =>
+        {
+            _fullScreen = null;
+            if (ViewModel.IsFullScreen) ViewModel.ExitFullScreen();   // closed via Alt+F4 etc.
+        };
+        _fullScreen.Show(owner);
+    }
+
+    private void CloseFullScreen()
+    {
+        if (_fullScreen is null) return;
+        var window = _fullScreen;
+        _fullScreen = null;
+        window.Close();
+    }
+
+    public void Dispose()
+    {
+        CloseFullScreen();
+        ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        _overview?.Dispose();
+        _overview = null;
+        ViewModel.Dispose();
+    }
+}

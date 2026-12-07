@@ -1,3 +1,5 @@
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
@@ -7,6 +9,7 @@ using Nexaflow.Features.Images.Editing.Kept;
 using Nexaflow.Features.Images.Editing.Layers;
 using Nexaflow.Features.Images.Editing.Recipe;
 using Nexaflow.Features.Images.Editing.Rendering;
+using Nexaflow.Features.Images.Editing.Screen;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.Localization;
 using System;
@@ -15,7 +18,6 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Media.Imaging;
 
 namespace Nexaflow.Features.Images.ViewModels;
 
@@ -61,6 +63,7 @@ public sealed partial class PictureStage : ObservableObject, IDisposable
         _display = new ImageDisplay(editing, RunOnUi, lifetime);
         _display.ImageChanged += image => CurrentImage = image;
         _display.Presented    += canvas => Canvas = canvas;
+        _display.FrameShown   += () => FrameShown?.Invoke();
         _display.TonesRead    += reading => TonesRead?.Invoke(reading);
         _display.Decoded      += OnDecoded;
         _display.DecodeFailed += rendering => { if (ReferenceEquals(CurrentSession, rendering)) LoadFailed = true; };
@@ -147,7 +150,7 @@ public sealed partial class PictureStage : ObservableObject, IDisposable
     public bool IsEditor { get; init; }
 
     /// <summary>The frame presented, as the screen shows it.</summary>
-    [ObservableProperty] private BitmapSource? _currentImage;
+    [ObservableProperty] private Bitmap? _currentImage;
 
     /// <summary>What the presented frame is a picture of; drawn over by the edit canvas.</summary>
     [ObservableProperty] private EditCanvas? _canvas;
@@ -220,6 +223,9 @@ public sealed partial class PictureStage : ObservableObject, IDisposable
 
     /// <summary>A frame landed whose tones were asked for. On the UI thread, while what the reading marked is still that frame's.</summary>
     public event Action<ToneReading>? TonesRead;
+
+    /// <summary>A frame was written into <see cref="CurrentImage"/> in place: whatever shows it draws it again. On the UI thread.</summary>
+    public event Action? FrameShown;
 
     /// <summary>A picture on show has pixels — its first decode, a sharper one, or what a tool made — before it is rendered again.</summary>
     public event Action<PictureRendering>? Decoded;

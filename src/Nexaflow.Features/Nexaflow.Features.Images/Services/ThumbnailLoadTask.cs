@@ -1,3 +1,5 @@
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Images.Editing;
 using Nexaflow.Features.Images.Editing.Codecs;
@@ -6,7 +8,7 @@ using Nexaflow.Features.Images.Editing.Kept;
 using Nexaflow.Features.Images.Editing.Recipe;
 using Nexaflow.Features.Images.Editing.Rendering;
 using Nexaflow.Features.Images.Editing.SceneDepth;
-using Nexaflow.Features.Images.Editing.Wpf;
+using Nexaflow.Features.Images.Editing.Screen;
 using Nexaflow.Features.Images.ViewModels;
 using Nexaflow.IO.Common;
 using Nexaflow.Localization;
@@ -14,7 +16,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Media.Imaging;
 
 namespace Nexaflow.Features.Images.Services;
 
@@ -62,7 +63,7 @@ public sealed class ThumbnailLoadTask : IBackgroundTask
 
     public async Task RunAsync(CancellationToken ct)
     {
-        var batch  = new List<(ImageThumbItem Item, BitmapSource Bmp)>(BatchSize);
+        var batch  = new List<(ImageThumbItem Item, Bitmap Bmp)>(BatchSize);
         int loaded = 0;
 
         foreach (var item in _items)
@@ -83,7 +84,7 @@ public sealed class ThumbnailLoadTask : IBackgroundTask
 
     /// <summary>The photo drawn with its edits, or null when it has none (or they cannot be applied).</summary>
     [LocalDiskOnly("an edited thumbnail is drawn only for a photo with a recipe sidecar beside it, which is a file on this disk")]
-    private async Task<BitmapSource?> EditedThumbnailAsync(string path)
+    private async Task<Bitmap?> EditedThumbnailAsync(string path)
     {
         if (!File.Exists(ImageRecipeStore.SidecarPath(path))) return null;
         var load = _editing.Recipes.Load(path);
@@ -105,7 +106,7 @@ public sealed class ThumbnailLoadTask : IBackgroundTask
             var depth = recipe.AsksSceneDepth && made.SceneDepth is { } depthFile ? SceneDepthMaps.Read(depthFile) : null;
             using var subject = recipe.LensBlur?.Subject is not null && made.Subject is { } outline ? CutOutMasks.Decode(outline) : null;
             using var pipeline = _editing.Pipeline(erased ?? decoded, cache: false, restored, mask, depth, subject);
-            return SkiaWpf.ToFrozenBitmap(pipeline.Render(recipe, new RenderRequest(RenderFrame.Output, scale)));
+            return SkiaBitmaps.ToBitmap(pipeline.Render(recipe, new RenderRequest(RenderFrame.Output, scale)));
         }
         catch (Exception ex) when (ex is ImageDecodeException or IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException)
         {
@@ -113,7 +114,7 @@ public sealed class ThumbnailLoadTask : IBackgroundTask
         }
     }
 
-    private async Task FlushAsync(List<(ImageThumbItem Item, BitmapSource Bmp)> batch)
+    private async Task FlushAsync(List<(ImageThumbItem Item, Bitmap Bmp)> batch)
     {
         var apply = batch.ToArray();
         batch.Clear();

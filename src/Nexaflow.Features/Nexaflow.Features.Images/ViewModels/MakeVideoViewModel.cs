@@ -10,6 +10,9 @@ namespace Nexaflow.Features.Images.ViewModels;
 public sealed record ClipLength(int Seconds)
 {
     public string Label => Str.Format("Images.MakeVideo.SecondsFormat", Seconds);
+
+    /// <summary>The label: what a list shows for the choice, and what assistive technology reads out for it — not the record's own dump.</summary>
+    public override string ToString() => Label;
 }
 
 /// <summary>

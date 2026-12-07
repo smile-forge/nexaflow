@@ -1,5 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using System.Windows.Media.Imaging;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Nexaflow.Features.Images.Editing.Screen;
 
 namespace Nexaflow.Features.Images.ViewModels;
 
@@ -15,7 +17,7 @@ public partial class ImageThumbItem : ObservableObject
     public string FilePath { get; init; } = string.Empty;
     public string FileName { get; init; } = string.Empty;
 
-    [ObservableProperty] private BitmapSource? _thumbnail;
+    [ObservableProperty] private Bitmap? _thumbnail;
 
     /// <summary>True for the item matching the viewer's current index (highlighted in the Explore strip).</summary>
     [ObservableProperty] private bool _isSelected;

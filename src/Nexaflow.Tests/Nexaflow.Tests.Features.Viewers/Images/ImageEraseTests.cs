@@ -75,7 +75,7 @@ public class ImageEraseTests
 
     private ArtistViewModel Editing(IPictureErasing? erasing = null, IPictureSelection? selection = null, IPictureTools? pictures = null)
     {
-        var vm = new ArtistViewModel(_photo, Shell(), _services, pictures: pictures, selection: selection, erasing: erasing);
+        var vm = _ui.Invoke(() => new ArtistViewModel(_photo, Shell(), _services, pictures: pictures, selection: selection, erasing: erasing));
         Until(() => vm.Canvas is not null);
         Assert.IsNotNull(vm.Canvas, "the photo was never decoded and presented");
         OnUi(() => vm.Editor.Tool = EditTool.Retouch);
@@ -272,10 +272,7 @@ public class ImageEraseTests
         await new ThumbnailLoadTask([item], 32, Shell(), _services, (_, _) => new MadeByTools(Erased: erased)).RunAsync(CancellationToken.None);
         Until(() => item.Thumbnail is not null);
 
-        var thumb = new System.Windows.Media.Imaging.FormatConvertedBitmap(item.Thumbnail!, System.Windows.Media.PixelFormats.Bgra32, null, 0);
-        var pixel = new byte[4];
-        thumb.CopyPixels(new System.Windows.Int32Rect(16, 12, 1, 1), pixel, 4, 0);
-        AssertNear(Ground, new SKColor(pixel[2], pixel[1], pixel[0]), because: "the square is erased in the thumbnail");
+        AssertNear(Ground, ScreenPixel(item.Thumbnail!, 16, 12).WithAlpha(255), because: "the square is erased in the thumbnail");
     }
 
     private static Task<ToolResult> EraseInPicture(ArtistViewModel vm, string? what = null, string? box = null, string? fill = null)

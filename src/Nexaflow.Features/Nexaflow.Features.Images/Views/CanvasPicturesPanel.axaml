@@ -1,0 +1,53 @@
+<!-- In the layers panel, beneath its heading: Generate layer being set up, and the pictures being generated for the canvas
+     — every generative edit's — with their progress and Stop. Bound to a CanvasPictures. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
+             xmlns:viewing="using:Nexaflow.Visuals.Avalonia.Common.Viewing"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Images.Views.CanvasPicturesPanel"
+             x:DataType="vm:CanvasPictures"
+             AutomationProperties.AutomationId="Image_LayersPictures">
+
+    <StackPanel>
+        <!-- Generate layer, being set up: what the model offers, the proportions the canvas's nearest. Its button is in the
+             layers panel's heading. -->
+        <StackPanel Margin="0,0,0,6" IsVisible="{Binding IsAsking}">
+            <viewing:ModelHost Model="{Binding Options}" Focusable="False"/>
+            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                <Button Command="{Binding GenerateLayerCommand}" Classes="tool primary" Margin="0,0,4,0"
+                        AutomationProperties.AutomationId="Image_LayersGenerateGo">
+                    <icons:IconLabel Icon="fluent:sparkle" Text="{loc:Str Images.Layers.GenerateGo}" FontSize="11"/>
+                </Button>
+                <Button Command="{Binding CancelAskingCommand}" Classes="tool"
+                        AutomationProperties.AutomationId="Image_LayersGenerateCancel">
+                    <icons:IconLabel Icon="fluent:dismiss" Text="{loc:Str Images.Layers.GenerateCancel}" FontSize="11"/>
+                </Button>
+            </StackPanel>
+        </StackPanel>
+
+        <!-- The pictures being drawn: each a layer once it arrives. -->
+        <ItemsControl ItemsSource="{Binding Pending}" Margin="0,6,0,0">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:PendingPicture">
+                    <Border Margin="0,0,0,4" Padding="6" Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Classes="tool" Command="{Binding StopCommand}" VerticalAlignment="Center"
+                                    ToolTip.Tip="{loc:Str Images.Layers.PendingStopTip}" AutomationProperties.AutomationId="Image_LayersPendingStop"
+                                    AutomationProperties.Name="{loc:Str Images.Layers.PendingStopTip}">
+                                <icons:IconLabel Icon="fluent:stop"/>
+                            </Button>
+                            <StackPanel Margin="0,0,6,0">
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding Job.Progress, TargetNullValue={loc:Str Images.Layers.Drawing}}" FontSize="11"
+                                           Classes="muted" TextTrimming="CharacterEllipsis"/>
+                                <ProgressBar IsIndeterminate="True" Height="3" MinHeight="3" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

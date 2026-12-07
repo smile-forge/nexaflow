@@ -1,0 +1,97 @@
+<!-- A new canvas's size and background: bound to a CanvasSetup, wherever a blank canvas is made. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
+             xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Images.Views.CanvasSetupView"
+             x:DataType="vm:CanvasSetup"
+             AutomationProperties.AutomationId="Images_CanvasSetup">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.optionLabel">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="0,10,0,4"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Margin="0,4,0,0">
+        <TextBlock Text="{loc:Str Images.Canvas.Size}" Classes="optionLabel" Margin="0,0,0,4"/>
+        <ComboBox ItemsSource="{Binding Presets}" SelectedItem="{Binding Preset, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=vm:CanvasPreset}"
+                  HorizontalAlignment="Left" MinWidth="200" Height="28"
+                  AutomationProperties.AutomationId="Images_CanvasPreset"
+                  AutomationProperties.Name="{loc:Str Images.Canvas.Size}"/>
+
+        <!-- Width ⇄ Height, in the unit beside them; the resolution after, what millimetres and inches are counted in. -->
+        <Grid Margin="0,10,0,0" ColumnDefinitions="88,Auto,88,Auto,Auto" RowDefinitions="Auto,Auto">
+            <TextBlock Grid.Column="0" Text="{loc:Str Images.Canvas.Width}" Classes="optionLabel" Margin="0,0,0,4"/>
+            <TextBox Grid.Row="1" Grid.Column="0" Text="{Binding WidthText}" Classes="field"
+                     AutomationProperties.AutomationId="Images_CanvasWidth"
+                     AutomationProperties.Name="{loc:Str Images.Canvas.Width}"/>
+            <Button Grid.Row="1" Grid.Column="1" Command="{Binding SwapOrientationCommand}" Classes="floating" Margin="2,0"
+                    ToolTip.Tip="{loc:Str Images.Canvas.SwapTip}"
+                    AutomationProperties.AutomationId="Images_CanvasSwap"
+                    AutomationProperties.Name="{loc:Str Images.Canvas.SwapTip}">
+                <icons:IconGlyph Icon="fluent:arrow_swap" FontSize="14"/>
+            </Button>
+            <TextBlock Grid.Column="2" Text="{loc:Str Images.Canvas.Height}" Classes="optionLabel" Margin="0,0,0,4"/>
+            <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding HeightText}" Classes="field"
+                     AutomationProperties.AutomationId="Images_CanvasHeight"
+                     AutomationProperties.Name="{loc:Str Images.Canvas.Height}"/>
+            <ComboBox Grid.Row="1" Grid.Column="3" ItemsSource="{Binding Units}" SelectedItem="{Binding Unit, Mode=TwoWay}"
+                      DisplayMemberBinding="{Binding Label, x:DataType=vm:CanvasUnitChoice}"
+                      Width="64" Height="28" Margin="8,0,0,0"
+                      AutomationProperties.AutomationId="Images_CanvasUnit"
+                      AutomationProperties.Name="{loc:Str Images.Canvas.Unit}"/>
+            <TextBlock Grid.Column="4" Text="{loc:Str Images.Canvas.Dpi}" Classes="optionLabel" Margin="16,0,0,4"/>
+            <StackPanel Grid.Row="1" Grid.Column="4" Orientation="Horizontal" Margin="16,0,0,0">
+                <TextBox Text="{Binding DpiText}" Classes="field" Width="56"
+                         AutomationProperties.AutomationId="Images_CanvasDpi"
+                         AutomationProperties.Name="{loc:Str Images.Canvas.Dpi}"/>
+                <TextBlock Text="{loc:Str Images.Canvas.DpiUnit}" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center" Classes="muted"/>
+            </StackPanel>
+        </Grid>
+        <TextBlock Text="{Binding SizeNote}" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" Classes="muted"
+                   IsVisible="{Binding SizeNote, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+
+        <!-- What the pixels hold: colour or grey, and how deep each channel is. -->
+        <TextBlock Text="{loc:Str Images.Colour.Mode}" Classes="optionLabel"/>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+            <ComboBox ItemsSource="{Binding Models}" SelectedItem="{Binding Model, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=vm:ColourModelChoice}"
+                      MinWidth="120" Height="28"
+                      AutomationProperties.AutomationId="Images_CanvasMode" AutomationProperties.Name="{loc:Str Images.Colour.Mode}"/>
+            <ComboBox ItemsSource="{Binding Depths}" SelectedItem="{Binding Depth, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=vm:ChannelDepthChoice}"
+                      MinWidth="150" Height="28" Margin="8,0,0,0"
+                      AutomationProperties.AutomationId="Images_CanvasDepth" AutomationProperties.Name="{loc:Str Images.Colour.Depth}"/>
+        </StackPanel>
+
+        <!-- The background, shown rather than named: see-through, white, or a colour of its own. -->
+        <TextBlock Text="{loc:Str Images.Canvas.Background}" Classes="optionLabel"/>
+        <StackPanel Orientation="Horizontal">
+            <RadioButton GroupName="CanvasBackground" Classes="swatch"
+                         ToolTip.Tip="{loc:Str Images.Canvas.Background.Transparent}" AutomationProperties.Name="{loc:Str Images.Canvas.Background.Transparent}"
+                         IsChecked="{Binding Background, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Transparent}"
+                         AutomationProperties.AutomationId="Images_CanvasBackgroundTransparent">
+                <Rectangle Fill="{DynamicResource SwatchChecker}"/>
+            </RadioButton>
+            <RadioButton GroupName="CanvasBackground" Classes="swatch"
+                         ToolTip.Tip="{loc:Str Images.Canvas.Background.White}" AutomationProperties.Name="{loc:Str Images.Canvas.Background.White}"
+                         IsChecked="{Binding Background, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=White}"
+                         AutomationProperties.AutomationId="Images_CanvasBackgroundWhite">
+                <Rectangle Fill="{Binding WhiteSwatch, Converter={x:Static cv:ColorSpecToBrushConverter.Instance}}"/>
+            </RadioButton>
+            <RadioButton GroupName="CanvasBackground" Classes="swatch"
+                         ToolTip.Tip="{loc:Str Images.Canvas.Background.Colour}" AutomationProperties.Name="{loc:Str Images.Canvas.Background.Colour}"
+                         IsChecked="{Binding Background, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Colour}"
+                         AutomationProperties.AutomationId="Images_CanvasBackgroundColour">
+                <Rectangle Fill="{Binding BackgroundColour, Converter={x:Static cv:ColorSpecToBrushConverter.Instance}}"/>
+            </RadioButton>
+        </StackPanel>
+        <vcc:ColorPicker AutomationPrefix="Images_CanvasColour" AllowDefault="False" Margin="0,8,0,0"
+                         Value="{Binding BackgroundColour, Mode=TwoWay}"
+                         IsVisible="{Binding TakesColour}"/>
+    </StackPanel>
+</UserControl>

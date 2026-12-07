@@ -1,16 +1,25 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    Images: the image viewer (carousel, album, explore, collage) and Artist, the picture editor. The editing engine — codecs, the
+    non-destructive recipe, layers, the render pipeline, the AI tools' edits — is toolkit-free (Editing/, Details/, Services/); the
+    view-models stand over it and hand their views Avalonia bitmaps the engine renders into, drawn by Avalonia views (Views/,
+    [ViewFor]) on the shared pan/zoom surface, so the feature ships with the Avalonia shell, which finds it in its catalog.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- Frames written into the screen's bitmaps a row at a time, straight from Skia's pixels. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
     <!-- SkiaSharp: the editing engine — decode, render (geometry, the SkSL adjustment filter, markup) and encode.
          x64 natives resolve because the solution is x64-pinned (Directory.Build.props). HarfBuzz shapes markup text. -->
     <PackageReference Include="SkiaSharp" Version="4.155.0" />
@@ -20,13 +29,17 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Viewport\Nexaflow.Visuals.Viewport.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- The printer contract (IPrinting) and the laid-out sheet a picture is printed on. -->
+    <ProjectReference Include="..\..\Nexaflow.Markdown\Nexaflow.Markdown.csproj" />
+    <!-- Windows' imaging for what Skia does not read or write — TIFF, 16-bit PNG, BMP and GIF (WindowsPictures, PngEncoder) — and
+         the Photoshop reader and writer. -->
     <ProjectReference Include="..\..\Nexaflow.Media\Nexaflow.Media.csproj" />
-    <!-- A picture of a page read into Markdown, in the panel page reading shares with the PDF viewer. -->
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Text\Nexaflow.Visuals.Text.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Icons\Nexaflow.Visuals.Icons.csproj" />
+    <!-- [ViewFor], {loc:Str}, the pan/zoom surface the picture is shown and edited on, the colour picker, the range slider, the draft
+         strip, the AI-ability gate and the theme's colour specs. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <!-- IconGlyph and IconLabel: the toolbars' icons, tinted in the text colour as the shell draws every icon. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
   </ItemGroup>
 
 </Project>
