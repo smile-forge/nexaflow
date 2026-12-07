@@ -83,6 +83,7 @@
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Compressed\Nexaflow.Features.Compressed.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Code\Nexaflow.Features.Code.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Svg\Nexaflow.Features.Svg.csproj" />
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Font\Nexaflow.Features.Font.csproj" />
     <!-- The archive page's codec backends: subfeatures with no view, shipped beside the page whose file system reads through them. -->
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Compressed.SharpCompress\Nexaflow.Features.Compressed.SharpCompress.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Compressed.Modern\Nexaflow.Features.Compressed.Modern.csproj" />

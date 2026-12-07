@@ -7,16 +7,14 @@ using NSubstitute;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Font.ViewModels;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Features.Font.Models;
 
 namespace Nexaflow.Tests.Features.Font;
 
 /// <summary>
-/// Covers the Font viewer's AI-integration surface (headless — no WPF glyph rendering): the security
-/// scope that keeps two pinned font pages distinguishable in the conversation hub, the honest page
-/// context, and the read-only <c>get_font_details</c> act tool driven exactly as the hub drives it.
-/// The <c>render_font_preview</c> tool encodes a WPF <c>RenderTargetBitmap</c> via <c>PngBitmapEncoder</c>,
-/// which isn't reliable off an STA/interactive desktop (mirrors the images <c>capture_image</c> decision)
-/// — it's exercised via the UI journey, not here.
+/// Covers the Font viewer's AI-integration surface, headless: the security scope that keeps two pinned
+/// font pages distinguishable in the conversation hub, the honest page context, and the read-only
+/// <c>get_font_details</c> and <c>render_font_preview</c> act tools driven exactly as the hub drives them.
 /// </summary>
 [TestClass]
 public class FontAiTests
@@ -26,7 +24,7 @@ public class FontAiTests
 
     private static async Task<FontViewModel> VmAsync(params string[] paths)
     {
-        var vm = new FontViewModel(paths, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
+        var vm = new FontViewModel(paths, Substitute.For<IShellServices>(), VirtualFileSystem.Instance, new InstalledFonts());
         await vm.Loaded;
         return vm;
     }
@@ -83,6 +81,26 @@ public class FontAiTests
 
         // an unresolvable reference is a clean error the model can recover from (not an exception)
         var missing = await details.InvokeAsync(new JsonObject { ["font"] = "no-such-font-xyz" }, CancellationToken.None);
+        Assert.IsTrue(missing.IsError);
+    }
+
+    [TestMethod]
+    [TestCategory("Unit")]
+    [CoversNode("font-ai-act-render-font-preview")]
+    public async Task RenderFontPreview_AttachesAPicture_OfTheTextInThatFont()
+    {
+        var vm = await VmAsync(WoffSample());
+        var render = vm.GetClientTools().Single(t => t.Name == "render_font_preview");
+
+        var result = await render.InvokeAsync(new JsonObject { ["font"] = "1", ["text"] = "ABC xyz", ["size"] = "500" }, CancellationToken.None);
+
+        Assert.IsFalse(result.IsError, result.ModelText);
+        var image = result.Images!.Single();
+        Assert.AreEqual("image/png", image.MimeType);
+        CollectionAssert.AreEqual(new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G' }, image.Bytes.Take(4).ToArray());
+        StringAssert.Contains(result.ModelText, "200pt", "the size is clamped to what a picture can hold");
+
+        var missing = await render.InvokeAsync(new JsonObject { ["font"] = "no-such-font-xyz" }, CancellationToken.None);
         Assert.IsTrue(missing.IsError);
     }
 }

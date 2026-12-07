@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -69,6 +70,13 @@ public partial class NexaWindow : Window
 
         // Everything in the window draws a model with the app's views: a page's preview, a folder viewlet.
         ViewRegistry.SetRegistry(this, views.Registry);
+
+        // A feature's overlay (IShellServices.ShowOverlay) is drawn by the view marked as drawing it, as a page is; the built-in
+        // panels, which no feature view draws, fall through to the window's own templates. The host's content template, not one of
+        // its data templates: those would be asked about everything inside the overlay too, down to its lists' rows.
+        OverlayHost.ContentTemplate = new FuncDataTemplate<object?>(
+            overlay => overlay is not null && views.Registry.Draws(overlay.GetType()),
+            (overlay, _) => views.Registry.Create(overlay!));
 
         _placement = platform.Placement(this);
         _cloak     = platform.Cloak(this);

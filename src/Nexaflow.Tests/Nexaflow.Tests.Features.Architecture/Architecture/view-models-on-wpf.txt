@@ -12,11 +12,7 @@ src/Nexaflow.Features/Nexaflow.Features.Audio/ViewModels/TagEditorViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.Dicom/ViewModels/DicomViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.Dicom/ViewModels/MeasurementViewModel.cs
 
-src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontFaceViewModel.cs
-src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontItemViewModel.cs
-src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontNames.cs
-src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontPickerViewModel.cs
-src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontViewModel.cs
+
 
 
 

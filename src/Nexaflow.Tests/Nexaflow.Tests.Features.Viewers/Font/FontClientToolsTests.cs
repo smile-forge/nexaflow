@@ -9,13 +9,13 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Font.ClientTools;
 using Nexaflow.Features.Font.ViewModels;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Features.Font.Models;
 
 namespace Nexaflow.Tests.Features.Font;
 
 /// <summary>
-/// Covers the Font viewer's AI surface (headless — no WPF rendering): the page context string, the two
-/// exposed client tools, font reference resolution, and the details tool. The image-rendering tool needs
-/// an STA/visual host, so it's exercised manually / via the UI, not here.
+/// Covers the Font viewer's AI surface, headless: the page context string, the two exposed client tools,
+/// font reference resolution, and the details tool. The image-rendering tool is <c>FontAiTests</c>'.
 /// </summary>
 [TestClass]
 [CoversNode("font")]
@@ -24,7 +24,7 @@ public class FontClientToolsTests
     private static async Task<FontViewModel> LoadedVmAsync()
     {
         var ttf = TestSampleData.Files("font").Single(p => p.EndsWith(".ttf"));
-        var vm = new FontViewModel(new[] { ttf }, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
+        var vm = new FontViewModel(new[] { ttf }, Substitute.For<IShellServices>(), VirtualFileSystem.Instance, new InstalledFonts());
         await vm.Loaded;
         return vm;
     }
@@ -66,12 +66,11 @@ public class FontClientToolsTests
     [TestCategory("Unit")]
     public async Task SystemFontFile_LoadsOnlyThatFont_NotTheWholeFontsFolder()
     {
-        // WPF's Fonts.GetFontFamilies(fileUri) returns EVERY font in the file's directory — so opening one
-        // file in C:\Windows\Fonts once loaded ~200 families. Guard that the file-scoped loader returns one.
+        // Opening one file in C:\Windows\Fonts must read that file, not every font beside it in the folder.
         var arial = Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.Fonts), "arial.ttf");
         if (!File.Exists(arial)) { Assert.Inconclusive("arial.ttf not present on this machine."); return; }
 
-        var vm = new FontViewModel(new[] { arial }, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
+        var vm = new FontViewModel(new[] { arial }, Substitute.For<IShellServices>(), VirtualFileSystem.Instance, new InstalledFonts());
         await vm.Loaded;
         Assert.AreEqual(1, vm.Fonts.Count,
             "a single system font file must load ONE family, not the whole C:\\Windows\\Fonts directory.");

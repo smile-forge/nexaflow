@@ -92,8 +92,7 @@ Dotnet_TargetButton
 
 
 
-# src/Nexaflow.Features/Nexaflow.Features.Font/Views/FontContextPreview.xaml
-FontContextPreview
+
 
 # src/Nexaflow.Features/Nexaflow.Features.Images/Views/ImageContextPreview.xaml
 ImageContextPreview

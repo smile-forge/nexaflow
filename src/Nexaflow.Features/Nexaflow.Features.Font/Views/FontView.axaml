@@ -1,0 +1,345 @@
+<!--
+    The Font viewer page: a top bar with the preview text and its size; the compare list, one row per font — its name, the preview
+    text set in its chosen face, a specimen line beneath — with Add font under it; and, beside a splitter, the selected font's
+    details: its name and source, the copy actions, its face chips, the grouped detail rows and the paged glyph map. Every colour is
+    a theme token, reached dynamically, so a theme change repaints the page; the fonts themselves are set by FontLooks.Look.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Font.ViewModels"
+             xmlns:model="using:Nexaflow.Features.Font.Models"
+             xmlns:views="using:Nexaflow.Features.Font.Views"
+             xmlns:controls="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Font.Views.FontView"
+             x:DataType="vm:FontViewModel"
+             AutomationProperties.AutomationId="FontView"
+             Focusable="True"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Resources>
+        <!-- A glyph cell: the character in the face, framed, lighter under the pointer; a press copies it. -->
+        <ControlTheme x:Key="GlyphCell" TargetType="Button">
+            <Setter Property="Width" Value="34"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Margin" Value="2"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1" CornerRadius="4">
+                        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover">
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+            <Style Selector="^:pressed">
+                <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+            </Style>
+        </ControlTheme>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <!-- ── Words ── -->
+        <Style Selector="TextBlock.muted">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style Selector="TextBlock.groupHeading">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Margin" Value="0,12,0,4"/>
+        </Style>
+
+        <!-- ── The page's buttons: flat, framed in the border colour, the surface colour under the pointer ── -->
+        <Style Selector="Button.tool">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderLightBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+            </Style>
+            <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+                <Setter Property="Opacity" Value="0.4"/>
+            </Style>
+        </Style>
+
+        <!-- Add font: a full-width tile under the list, the accent on its frame under the pointer. -->
+        <Style Selector="Button.addFont">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+        </Style>
+
+        <!-- A face chip: a pill, the accent while it is the face its row is set in. -->
+        <Style Selector="Button.chip">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="10,3"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderLightBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+        </Style>
+        <Style Selector="Button.chip.selected, Button.chip.selected:pointerover">
+            <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+            </Style>
+        </Style>
+
+        <!-- ── The compare list: rows the full width, the "?" match washed as a band ── -->
+        <Style Selector="ListBox.fonts">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <Style Selector="ListBox.fonts ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Padding" Value="4,2"/>
+        </Style>
+        <Style Selector="Grid.fontRow.hit">
+            <Setter Property="Background" Value="{DynamicResource Search.RowWash}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- ── Top bar: preview text + size ── -->
+        <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" Padding="16,12"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBox AutomationProperties.AutomationId="FontPreviewInput" FontSize="14" Margin="0,0,16,0"
+                         VerticalContentAlignment="Center" Text="{Binding Options.PreviewText}"/>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <controls:SearchStatusChip PagePrefix="Font" Margin="0,0,12,0"/>
+                    <TextBlock Classes="muted" Text="{loc:Str Font.Toolbar.Size}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <Slider Width="150" Minimum="8" Maximum="120" VerticalAlignment="Center"
+                            AutomationProperties.AutomationId="FontSizeSlider"
+                            TickFrequency="1" IsSnapToTickEnabled="True"
+                            Value="{Binding Options.PreviewSizePt}"/>
+                    <TextBlock Text="{Binding Options.PreviewSizePt, StringFormat='{}{0:0} pt'}" FontSize="12"
+                               Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="8,0,0,0" MinWidth="34"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ── Body: compare list + resizable details panel ── -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="7*" MinWidth="320"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="3*" MinWidth="240"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Compare list -->
+            <DockPanel Grid.Column="0">
+                <Button DockPanel.Dock="Bottom" Classes="addFont" Height="46" Margin="10"
+                        AutomationProperties.AutomationId="FontAddButton"
+                        Content="{loc:Str Font.List.Add}" Command="{Binding AddFontCommand}"/>
+
+                <Panel>
+                    <ListBox x:Name="FontList" Classes="fonts" AutomationProperties.AutomationId="FontList"
+                             ItemsSource="{Binding Fonts}" SelectedItem="{Binding SelectedFont}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" KeyDown="FontList_KeyDown">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FontItemViewModel">
+                                <!-- The list scrolls only down, so a row is as wide as the list: a large preview wraps rather than
+                                     pushing the ✕ off the edge. -->
+                                <Grid Classes="fontRow" Classes.hit="{Binding IsSearchHit}" RowDefinitions="Auto,Auto,Auto" Margin="2,6">
+                                    <Grid Margin="0,0,0,2">
+                                        <TextBlock Classes="muted" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" Margin="0,0,26,0"/>
+                                        <Button Classes="icon" HorizontalAlignment="Right" VerticalAlignment="Top" Width="22" Height="22"
+                                                AutomationProperties.AutomationId="FontRemoveButton"
+                                                ToolTip.Tip="{loc:Str Font.List.RemoveTip}"
+                                                Command="{Binding $parent[ListBox].((vm:FontViewModel)DataContext).RemoveFontCommand}"
+                                                CommandParameter="{Binding}">
+                                            <TextBlock Text="✕" FontSize="11"/>
+                                        </Button>
+                                    </Grid>
+
+                                    <!-- The preview text, in the chosen face; or why the file could not be read. -->
+                                    <TextBlock Grid.Row="1" Text="{Binding Options.PreviewText}" views:FontLooks.Look="{Binding Look}"
+                                               FontSize="{Binding Options.PreviewSizeDip}" Foreground="{DynamicResource TextBrush}"
+                                               TextWrapping="Wrap" IsVisible="{Binding CanRender}"/>
+                                    <TextBlock Grid.Row="1" Text="{Binding LoadError}" Foreground="{DynamicResource DangerBrush}"
+                                               FontSize="12" TextWrapping="Wrap" IsVisible="{Binding !CanRender}"/>
+
+                                    <!-- The specimen: alphabet, digits and symbols, small, to the right. -->
+                                    <TextBlock Grid.Row="2" Text="{Binding Options.SpecimenText}" views:FontLooks.Look="{Binding SpecimenLook}"
+                                               FontSize="{Binding Options.SpecimenSizeDip}" Foreground="{DynamicResource TextMutedBrush}"
+                                               TextWrapping="Wrap" HorizontalAlignment="Right" TextAlignment="Right" Margin="0,4,0,0"
+                                               IsVisible="{Binding CanRender}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <!-- Empty state -->
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                                IsVisible="{Binding !HasFonts}">
+                        <TextBlock Text="🔤" FontSize="40" HorizontalAlignment="Center" Opacity="0.5"/>
+                        <TextBlock Text="{loc:Str Font.Empty.Title}" Foreground="{DynamicResource TextBrush}" FontSize="15"
+                                   HorizontalAlignment="Center" Margin="0,8,0,2"/>
+                        <TextBlock Classes="muted" Text="{loc:Str Font.Empty.Hint}" HorizontalAlignment="Center"
+                                   TextAlignment="Center" MaxWidth="260" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Panel>
+            </DockPanel>
+
+            <!-- Drag to resize the details panel. -->
+            <GridSplitter Grid.Column="1" Width="5" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}"/>
+
+            <!-- Details panel -->
+            <Border Grid.Column="2" Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
+                <Panel>
+                    <TextBlock Classes="muted" Text="{loc:Str Font.Details.Placeholder}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               IsVisible="{Binding SelectedFont, Converter={x:Static ObjectConverters.IsNull}}"/>
+
+                    <!-- The selected font: a scrolling top section, and the glyph map with its own scroll bar. -->
+                    <Panel DataContext="{Binding SelectedFont}"
+                           IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <Grid x:DataType="vm:FontItemViewModel" RowDefinitions="*,Auto">
+                            <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                          Padding="16,14" AutomationProperties.AutomationId="FontDetailsPanel">
+                                <StackPanel>
+                                    <SelectableTextBlock Text="{Binding DisplayName}" Foreground="{DynamicResource TextBrush}"
+                                                         FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    <SelectableTextBlock Text="{Binding SourceLabel}" Foreground="{DynamicResource TextMutedBrush}"
+                                                         FontSize="11" TextWrapping="Wrap" Margin="0,2,0,10"/>
+
+                                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,4">
+                                        <Button Classes="tool" Height="26" Content="{loc:Str Font.Details.CopyName}"
+                                                AutomationProperties.AutomationId="FontCopyName"
+                                                Command="{Binding $parent[UserControl].((vm:FontViewModel)DataContext).CopyNameCommand}"/>
+                                        <Button Classes="tool" Height="26" Content="{loc:Str Font.Details.CopyPath}"
+                                                AutomationProperties.AutomationId="FontCopyPath"
+                                                Command="{Binding $parent[UserControl].((vm:FontViewModel)DataContext).CopyPathCommand}"
+                                                IsVisible="{Binding SourcePath, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                                    </StackPanel>
+
+                                    <!-- Face chips: wrapping, so every face stays in reach. Picking one sets the row, the rows below
+                                         and the glyph map in it. -->
+                                    <ItemsControl ItemsSource="{Binding Faces}" Margin="0,8,0,0">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:FontFaceViewModel">
+                                                <Button Classes="chip" Classes.selected="{Binding IsSelected}" Content="{Binding ChipLabel}"
+                                                        AutomationProperties.AutomationId="FontFaceChip"
+                                                        Command="{Binding $parent[ItemsControl].((vm:FontItemViewModel)DataContext).SelectFaceCommand}"
+                                                        CommandParameter="{Binding}"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <!-- The detail rows: a group heading, or a label and its value, which selects and copies. -->
+                                    <ItemsControl ItemsSource="{Binding Details}" Margin="0,4,0,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="model:DetailRow">
+                                                <Panel>
+                                                    <TextBlock Classes="groupHeading" Text="{Binding Label}" IsVisible="{Binding IsHeader}"/>
+                                                    <Grid ColumnDefinitions="130,*" Margin="0,2" IsVisible="{Binding !IsHeader}">
+                                                        <TextBlock Classes="muted" Text="{Binding Label}" TextWrapping="Wrap"/>
+                                                        <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" FontSize="12"
+                                                                             Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap"/>
+                                                    </Grid>
+                                                </Panel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </ScrollViewer>
+
+                            <!-- Glyph map: its own scroll bar, a three-row minimum height, and paging. -->
+                            <Expander Grid.Row="1" Header="{loc:Str Font.Glyphs.Title}" Margin="16,4,16,14" HorizontalAlignment="Stretch"
+                                      AutomationProperties.AutomationId="FontGlyphMap">
+                                <StackPanel Margin="0,8,0,0">
+                                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+                                        <TextBlock Classes="muted" Text="{Binding GlyphPageLabel}" FontSize="11"
+                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasGlyphPages}">
+                                            <Button Classes="tool" Height="24" Content="{loc:Str Font.Glyphs.Prev}"
+                                                    AutomationProperties.AutomationId="FontGlyphPrevPage"
+                                                    Command="{Binding PrevGlyphPageCommand}"/>
+                                            <Button Classes="tool" Height="24" Content="{loc:Str Font.Glyphs.Next}"
+                                                    AutomationProperties.AutomationId="FontGlyphNextPage"
+                                                    Command="{Binding NextGlyphPageCommand}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                                  MinHeight="120" MaxHeight="300">
+                                        <ItemsControl x:Name="GlyphGrid" ItemsSource="{Binding GlyphSamples}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:GlyphCell">
+                                                    <Button Theme="{StaticResource GlyphCell}"
+                                                            AutomationProperties.AutomationId="FontGlyphCell"
+                                                            AutomationProperties.Name="{Binding Label}"
+                                                            ToolTip.Tip="{Binding Tip}"
+                                                            Command="{Binding $parent[UserControl].((vm:FontViewModel)DataContext).CopyGlyphCommand}"
+                                                            CommandParameter="{Binding Text}">
+                                                        <TextBlock Text="{Binding Text}" FontSize="18"
+                                                                   views:FontLooks.Look="{Binding $parent[ItemsControl].((vm:FontItemViewModel)DataContext).Look}"/>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </StackPanel>
+                            </Expander>
+                        </Grid>
+                    </Panel>
+                </Panel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

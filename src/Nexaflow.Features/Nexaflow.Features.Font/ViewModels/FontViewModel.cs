@@ -1,40 +1,32 @@
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.IO;
-using System.Linq;
 using System.Text;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Font.ClientTools;
-using Nexaflow.Features.Font.Decoding;
-using Nexaflow.Features.Font.Views;
+using Nexaflow.Features.Font.Models;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
-using Nexaflow.Localization;
 
 namespace Nexaflow.Features.Font.ViewModels;
 
 /// <summary>
-/// The Font viewer page: an editable preview string rendered simultaneously across a list of chosen
-/// fonts (compare mode) plus a details panel for the selected font. Opens blank (standalone compare) or
-/// with one-or-more fonts preloaded + the first preselected (the "As Font" action). Fonts come from the
-/// installed set (picker overlay) or files; WOFF is decoded through <see cref="FontSourceResolver"/>.
+/// The Font viewer page: an editable preview string set at once in every font on a compare list, and a details panel for the
+/// selected one. Opens blank (a standalone compare) or with one or more font files read in and the first selected (the "As Font"
+/// action). Fonts come from the installed set (the picker overlay), from files (the picker, a drop, a re-open), read by
+/// <see cref="FontFileReader"/>. Owns the families on its list, and lets them go when it is disposed.
 /// </summary>
 public sealed partial class FontViewModel : ObservableObject, IPageViewModel, IContextPreview, IDisposable
 {
     private readonly IShellServices _shell;
-    private readonly FontSourceResolver _resolver = new();
+    private readonly InstalledFonts _installed;
+    private readonly FontFileReader _reader = new();
 
     /// <summary>The runtime's file system the font files are read through — on disk, in an archive or on a location.</summary>
     private readonly IVirtualFileSystem _vfs;
 
-    /// <summary>Shared preview settings (text, size, bold/italic/underline) attached to every compare item.</summary>
+    /// <summary>Shared preview settings (text and size) attached to every compare item.</summary>
     public FontPreviewOptions Options { get; } = new();
 
     public ObservableCollection<FontItemViewModel> Fonts { get; } = [];
@@ -44,16 +36,16 @@ public sealed partial class FontViewModel : ObservableObject, IPageViewModel, IC
 
     [ObservableProperty] private FontItemViewModel? _selectedFont;
 
-    public FontViewModel(IEnumerable<string>? paths, IShellServices shell, IVirtualFileSystem vfs)
+    public FontViewModel(IEnumerable<string>? paths, IShellServices shell, IVirtualFileSystem vfs, InstalledFonts installed)
     {
         _shell = shell;
-        _vfs   = vfs;
+        _vfs = vfs;
+        _installed = installed;
         Fonts.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(HasFonts));
-            // Search hits are list positions, so adding or removing a font invalidates them. Dropping the
-            // search is the honest response — silently renumbering would step "next match" onto a row that
-            // never matched.
+            // Search hits are list positions, so adding or removing a font invalidates them. Dropping the search is the honest
+            // response — silently renumbering would step "next match" onto a row that never matched.
             ClearSearch();
         };
 
@@ -61,8 +53,8 @@ public sealed partial class FontViewModel : ObservableObject, IPageViewModel, IC
         Loaded = LoadAllAsync(list);
     }
 
-    /// <summary>The fonts the page opened on, read in — each one, or why it could not be. Started by the constructor,
-    /// because a file may be on a location, where reading it is a round trip nothing should wait for.</summary>
+    /// <summary>The fonts the page opened on, read in — each one, or why it could not be. Started by the constructor, because a
+    /// file may be on a location, where reading it is a round trip nothing should wait for.</summary>
     public Task Loaded { get; }
 
     private async Task LoadAllAsync(IReadOnlyList<string> paths)
@@ -70,21 +62,23 @@ public sealed partial class FontViewModel : ObservableObject, IPageViewModel, IC
         foreach (var p in paths) await LoadFontsFromFileAsync(p, preselect: SelectedFont is null);
     }
 
-    partial void OnSelectedFontChanged(FontItemViewModel? value) => value?.EnsureFacesLoaded();
+    /// <summary>The selection's faces are read (an installed family's, the first time) and its representative face picked.</summary>
+    partial void OnSelectedFontChanged(FontItemViewModel? value) => _ = value?.LoadFacesAsync();
 
     // ── Commands ─────────────────────────────────────────────────────────────
 
     [RelayCommand]
     private void AddFont() =>
-        _shell.ShowOverlay(new FontPickerViewModel(_shell, OnPickInstalled, OnPickFile));
+        _shell.ShowOverlay(new FontPickerViewModel(_shell, _installed, OnPickInstalled, OnPickFile));
 
-    private void OnPickInstalled(FontItemViewModel item) => AddItem(item, select: true);
+    private void OnPickInstalled(string family) =>
+        AddItem(new FontItemViewModel(LoadedFont.Installed(family, _installed)), select: true);
 
     private async void OnPickFile(string path) => await LoadFontsFromFileAsync(path, preselect: true);
 
     private void AddItem(FontItemViewModel item, bool select)
     {
-        item.AttachOptions(Options);   // so the header toggles + this item's face both drive its preview
+        item.AttachOptions(Options);
         Fonts.Add(item);
         if (select) SelectedFont = item;
     }
@@ -93,30 +87,37 @@ public sealed partial class FontViewModel : ObservableObject, IPageViewModel, IC
     private void RemoveFont(FontItemViewModel? item)
     {
         if (item is null) return;
-        int idx = Fonts.IndexOf(item);
-        Fonts.Remove(item);
-        if (SelectedFont == item)
-            SelectedFont = Fonts.Count == 0 ? null : Fonts[Math.Min(idx, Fonts.Count - 1)];
+        var index = Fonts.IndexOf(item);
+        if (index < 0) return;
+
+        // Decided before the removal: a list showing the selection clears it as the row goes, which would read as "not selected".
+        var wasSelected = SelectedFont == item;
+        Fonts.RemoveAt(index);
+        if (wasSelected)
+            SelectedFont = Fonts.Count == 0 ? null : Fonts[Math.Min(index, Fonts.Count - 1)];
+        item.Dispose();
     }
 
     [RelayCommand]
     private async Task CopyName()
     {
-        if (SelectedFont is { } f) await TrySetClipboardAsync(f.DisplayName);
+        if (SelectedFont is { } f) await SetClipboardAsync(f.DisplayName);
     }
 
     [RelayCommand]
     private async Task CopyPath()
     {
-        if (SelectedFont?.SourcePath is { } p) await TrySetClipboardAsync(p);
+        if (SelectedFont?.SourcePath is { } p) await SetClipboardAsync(p);
     }
 
     /// <summary>Copies one cell of the selected face's glyph map; an empty cell has nothing to copy.</summary>
     [RelayCommand]
     private async Task CopyGlyph(string? glyph)
     {
-        if (!string.IsNullOrEmpty(glyph)) await TrySetClipboardAsync(glyph);
+        if (!string.IsNullOrEmpty(glyph)) await SetClipboardAsync(glyph);
     }
+
+    private Task SetClipboardAsync(string text) => _shell.Clipboard.WriteAsync(ComposedPayload.OfText(text));
 
     // ── Loading ──────────────────────────────────────────────────────────────
 
@@ -127,73 +128,40 @@ public sealed partial class FontViewModel : ObservableObject, IPageViewModel, IC
             _ = OpenFilesAsync(paths.Split('|', StringSplitOptions.RemoveEmptyEntries));
     }
 
-    /// <summary>
-    /// Loads the fonts at <paramref name="paths"/> into the compare list (deduping by path) and selects
-    /// the first. Called from the view's <c>Reinitialize</c> when the shell re-routes this tab a font set.
-    /// </summary>
+    /// <summary>Loads the fonts at <paramref name="paths"/> into the compare list (one already listed is not read again) and
+    /// selects the first.</summary>
     public async Task OpenFilesAsync(IEnumerable<string> paths)
     {
         FontItemViewModel? first = null;
         foreach (var path in paths.Where(p => !string.IsNullOrWhiteSpace(p)))
         {
-            var existing = Fonts.FirstOrDefault(f =>
-                string.Equals(f.SourcePath, path, StringComparison.OrdinalIgnoreCase));
+            var existing = Fonts.FirstOrDefault(f => string.Equals(f.SourcePath, path, StringComparison.OrdinalIgnoreCase));
             first ??= existing ?? await LoadFontsFromFileAsync(path, preselect: false);
         }
         if (first is not null) SelectedFont = first;
     }
 
-    /// <summary>Loads one file (which may yield several families / an error item); returns the first added.</summary>
+    /// <summary>Loads one file (which may yield several families, or one that says why it could not be read); returns the first.</summary>
     private async Task<FontItemViewModel?> LoadFontsFromFileAsync(string path, bool preselect)
     {
         FontItemViewModel? first = null;
-        try
+        foreach (var font in await _reader.ReadAsync(_vfs, path))
         {
-            var uri = await _resolver.ResolveRenderableUriAsync(_vfs, path);
-            if (uri is null)
-            {
-                var ext = Path.GetExtension(path);
-                first = AddFailed(path, Str.Format("Font.Error.UnsupportedFormat", ext));
-            }
-            else
-            {
-                bool decoded = !string.Equals(Path.GetExtension(path), Path.GetExtension(uri.LocalPath),
-                    StringComparison.OrdinalIgnoreCase);
-                var families = FontFileLoader.LoadFamilies(uri);
-                if (families.Count == 0)
-                    first = AddFailed(path, Str.Get("Font.Error.NoFamilies"));
-                foreach (var family in families)
-                {
-                    var item = FontItemViewModel.FromFile(family, path, decoded);
-                    AddItem(item, select: false);
-                    first ??= item;
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            first = AddFailed(path, ex.Message);
+            var item = new FontItemViewModel(font);
+            AddItem(item, select: false);
+            first ??= item;
         }
 
         if (preselect && first is not null) SelectedFont = first;
         return first;
     }
 
-    private FontItemViewModel AddFailed(string path, string error)
-    {
-        var item = FontItemViewModel.Failed(path, error);
-        AddItem(item, select: false);
-        return item;
-    }
-
-    private Task TrySetClipboardAsync(string text) => _shell.Clipboard.WriteAsync(ComposedPayload.OfText(text));
-
     // ── AI resolution ────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Resolves a client-tool font reference to a list item: a 1-based index (matching
-    /// <see cref="GetContext"/>'s numbering), an exact name, then a name substring — or the selected /
-    /// first renderable font when the reference is blank. Null if nothing matches.
+    /// Resolves a client-tool font reference to a list item: a 1-based index (matching <see cref="GetContext"/>'s numbering), an
+    /// exact name, then a name substring — or the selected / first renderable font when the reference is blank. Null if nothing
+    /// matches.
     /// </summary>
     public FontItemViewModel? ResolveFont(string? reference)
     {
@@ -212,8 +180,8 @@ public sealed partial class FontViewModel : ObservableObject, IPageViewModel, IC
 
     public string GetContext()
     {
-        // No style qualifier: the page has no bold/italic/underline toggles, so each row renders in its
-        // own selected face and saying "regular" would misdescribe a face that is itself bold or italic.
+        // No style qualifier: the page has no bold/italic/underline toggles, so each row renders in its own selected face and
+        // saying "regular" would misdescribe a face that is itself bold or italic.
         if (Fonts.Count == 0)
             return "Font viewer, empty (blank compare mode) — no fonts added yet. The user would render " +
                    $"the preview text \"{Options.PreviewText}\" at {Options.PreviewSizePt:0}pt.";
@@ -221,7 +189,7 @@ public sealed partial class FontViewModel : ObservableObject, IPageViewModel, IC
         var sb = new StringBuilder();
         sb.Append($"Font viewer comparing {Fonts.Count} font(s), each rendering the same sample text so the " +
                   "user can compare them. Fonts:");
-        for (int i = 0; i < Fonts.Count; i++)
+        for (var i = 0; i < Fonts.Count; i++)
         {
             var f = Fonts[i];
             var mark = f == SelectedFont ? " (selected)" : "";
@@ -238,22 +206,20 @@ public sealed partial class FontViewModel : ObservableObject, IPageViewModel, IC
     // ── IContextPreview ──────────────────────────────────────────────────────
 
     /// <summary>
-    /// A scrollable, read-only list of the compared fonts for the conversation context panel: each font's
-    /// Identity rows above an "abcde" specimen set in that font, so the panel shows what the page shows
-    /// without re-hosting the live compare list (an element cannot have two parents).
+    /// A scrollable, read-only list of the compared fonts for the conversation context panel: each font's Identity rows above an
+    /// "abcde" specimen set in that font, so the panel shows what the page shows without re-hosting the live compare list.
     /// </summary>
     /// <remarks>
-    /// A fresh control every time the chip is selected, per the contract — it binds to the page's
-    /// <see cref="Fonts"/> items but owns none of them, and is discarded on deselect.
+    /// A fresh model every time the chip is selected, per the contract — its view binds to the page's <see cref="Fonts"/> items but
+    /// owns none of them, and is discarded on deselect.
     /// </remarks>
     public object CreateContextPreview() => new PagePreview<FontViewModel>(this);
 
     /// <summary>
-    /// The scope this page's tools act within — a signature of the compared font set, so two font pages
-    /// pinned together don't collapse first-wins in the conversation hub. There's no single backing file
-    /// (fonts are installed or loaded from files), so the scope is each font's source path — or its
-    /// display name when installed (no path) — joined in list order, with a constant for the empty
-    /// compare list. Deterministic for a given set.
+    /// The scope this page's tools act within — a signature of the compared font set, so two font pages pinned together don't
+    /// collapse first-wins in the conversation hub. There's no single backing file (fonts are installed or loaded from files), so
+    /// the scope is each font's source path — or its display name when installed (no path) — joined in list order, with a constant
+    /// for the empty compare list. Deterministic for a given set.
     /// </summary>
     public string? GetSecurityContext() =>
         Fonts.Count == 0
@@ -272,5 +238,9 @@ public sealed partial class FontViewModel : ObservableObject, IPageViewModel, IC
         "listed font rendered as an image (you cannot otherwise see glyph shapes). Reference a font by its " +
         "index or name.";
 
-    public void Dispose() => _resolver.Dispose();
+    /// <summary>The page closed: every family on its list is let go, and with them whatever drew their faces.</summary>
+    public void Dispose()
+    {
+        foreach (var font in Fonts) font.Dispose();
+    }
 }

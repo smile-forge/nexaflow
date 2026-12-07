@@ -1,53 +1,43 @@
 using Nexaflow.IO.Common;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Windows.Media;
 using NSubstitute;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Font.Models;
 using Nexaflow.Features.Font.ViewModels;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Localization;
 using Nexaflow.Interaction;
+using System.IO;
 
 namespace Nexaflow.Tests.Features.Font;
 
 /// <summary>
-/// Per-control state and commands behind the Font tab, driven through the view-models rather than the UI.
-/// The integrated interaction is covered once by <c>FontViewerJourneyTests</c>; these are the per-leaf
-/// assertions for the top bar, the compare list, the details panel and the glyph map.
+/// Per-control state and commands behind the Font tab, driven through the view-models rather than the UI. The integrated
+/// interaction is covered once by <c>FontViewerJourneyTests</c>, and the view itself by <c>FontViewTests</c> in Tests.Shell; these
+/// are the per-leaf assertions for the top bar, the compare list, the details panel and the glyph map.
 /// <para>
-/// Fonts here come from the <b>installed</b> set rather than the generated .ttf fixture: an installed family
-/// is always loadable, which keeps these tests independent of the sample-font corpus.
+/// Fonts here come from the <b>installed</b> set rather than the generated .ttf fixture where a real family's faces matter: an
+/// installed family has several faces and a full character map, which the one-face fixture does not.
 /// </para>
 /// </summary>
 [TestClass]
-// Serialised: every case builds real WPF font objects (Fonts.SystemFontFamilies, then a GlyphTypeface per
-// face), which go through WPF's shared font cache. Under method-level parallelism that cache is contended
-// and a build can transiently come back with no code points — GlyphGrid_IsPaged_… was seen to fail exactly
-// once in a full run and never in twenty runs on its own. The production code already allows for it
-// (FontItemViewModel.AllCodePoints refuses to cache an empty build), which is the same symptom from the
-// other side. Mitigation rather than a proven fix: a one-in-many flake is not something a test run can
-// confirm, but this is how the WPF-touching classes in Tests.Core are handled for the same reason.
-[DoNotParallelize]
 public class FontViewModelTests
 {
-    /// <summary>An installed family that is certain to exist on Windows, with a usable fallback.</summary>
-    private static FontFamily InstalledFamily() =>
-        Fonts.SystemFontFamilies.FirstOrDefault(f => f.Source == "Segoe UI")
-        ?? Fonts.SystemFontFamilies.First();
+    private static readonly InstalledFonts Installed = new();
+
+    /// <summary>An installed family that is certain to exist on Windows and has several faces.</summary>
+    private const string Family = "Segoe UI";
 
     private static FontViewModel Vm(out IShellServices shell)
     {
         shell = Substitute.For<IShellServices>();
-        return new FontViewModel(null, shell, VirtualFileSystem.Instance);
+        return new FontViewModel(null, shell, VirtualFileSystem.Instance, Installed);
     }
 
-    private static FontItemViewModel Item(FontPreviewOptions? options = null)
+    private static async Task<FontItemViewModel> ItemAsync(FontPreviewOptions? options = null)
     {
-        var item = FontItemViewModel.Installed(InstalledFamily());
+        var item = new FontItemViewModel(LoadedFont.Installed(Family, Installed));
         item.AttachOptions(options ?? new FontPreviewOptions());
-        item.EnsureFacesLoaded();
+        await item.LoadFacesAsync();
         return item;
     }
 
@@ -56,15 +46,15 @@ public class FontViewModelTests
     [TestMethod]
     [TestCategory("Unit")]
     [CoversNode("font-text-display")]
-    public void PreviewText_HasAPangramByDefault_AndIsSharedByEveryRow()
+    public async Task PreviewText_HasAPangramByDefault_AndIsSharedByEveryRow()
     {
         var vm = Vm(out _);
 
         StringAssert.Contains(vm.Options.PreviewText, "quick brown fox");
 
         // One options object is attached to every item, so editing the box restyles all rows at once.
-        var a = Item(vm.Options);
-        var b = Item(vm.Options);
+        var a = await ItemAsync(vm.Options);
+        var b = await ItemAsync(vm.Options);
         vm.Options.PreviewText = "Hamburgefonstiv";
 
         Assert.AreEqual("Hamburgefonstiv", a.Options!.PreviewText);
@@ -95,7 +85,7 @@ public class FontViewModelTests
         options.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
 
         Assert.AreEqual(16, options.PreviewSizePt, "the default preview size");
-        Assert.AreEqual(16 * 4.0 / 3.0, options.PreviewSizeDip, 0.001, "WPF renders in DIPs (pt x 4/3)");
+        Assert.AreEqual(16 * 4.0 / 3.0, options.PreviewSizeDip, 0.001, "text is sized in DIPs (pt x 4/3)");
 
         options.PreviewSizePt = 72;
         Assert.AreEqual(96, options.PreviewSizeDip, 0.001);
@@ -130,12 +120,40 @@ public class FontViewModelTests
 
     [TestMethod]
     [TestCategory("Unit")]
+    [CoversNode("font-picker")]
+    public async Task Picker_ListsTheInstalledFamilies_NarrowsAsANameIsTyped_AndAddsThePickedOne()
+    {
+        var vm = Vm(out var shell);
+        FontPickerViewModel? picker = null;
+        shell.When(s => s.ShowOverlay(Arg.Any<object>())).Do(call => picker = call.Arg<object>() as FontPickerViewModel);
+
+        vm.AddFontCommand.Execute(null);
+        Assert.IsNotNull(picker);
+        await picker.Loaded;
+
+        Assert.IsFalse(picker.IsLoading);
+        Assert.IsTrue(picker.Fonts.Count > 10, "every installed family is offered");
+        Assert.IsTrue(picker.Fonts.Any(f => f.DisplayName == Family));
+
+        picker.SearchText = "segoe u";
+        Assert.IsTrue(picker.Fonts.Count > 0 && picker.Fonts.All(f => f.DisplayName.Contains("Segoe U", StringComparison.OrdinalIgnoreCase)),
+            "typing narrows the list to the families whose name holds it");
+
+        picker.SearchText = Family;
+        picker.PickFirstCommand.Execute(null);   // Enter in the search box
+        Assert.AreEqual(Family, vm.SelectedFont?.DisplayName, "the first match joins the comparison, selected");
+        Assert.IsTrue(vm.SelectedFont!.IsInstalled);
+        shell.Received(1).CloseOverlay();
+    }
+
+    [TestMethod]
+    [TestCategory("Unit")]
     [CoversNode("remove-font")]
-    public void RemoveFont_DropsTheRow_AndReselectsSoTheDetailsPanelIsNeverOrphaned()
+    public async Task RemoveFont_DropsTheRow_AndReselectsSoTheDetailsPanelIsNeverOrphaned()
     {
         var vm = Vm(out _);
-        var first = Item(vm.Options);
-        var second = Item(vm.Options);
+        var first = await ItemAsync(vm.Options);
+        var second = await ItemAsync(vm.Options);
         vm.Fonts.Add(first);
         vm.Fonts.Add(second);
         vm.SelectedFont = first;
@@ -145,6 +163,7 @@ public class FontViewModelTests
         CollectionAssert.DoesNotContain(vm.Fonts, first);
         Assert.AreSame(second, vm.SelectedFont, "removing the selected font selects a neighbour, not nothing");
         Assert.IsTrue(vm.HasFonts);
+        Assert.IsTrue(first.Font.Lifetime.IsCancellationRequested, "a font removed from the list is let go");
 
         vm.RemoveFontCommand.Execute(second);
         Assert.IsFalse(vm.HasFonts, "the empty-state hint returns once the last font goes");
@@ -154,20 +173,40 @@ public class FontViewModelTests
     [TestMethod]
     [TestCategory("Unit")]
     [CoversNode("remove-font")]
-    public void RemoveFont_WithNothingPassed_IsASafeNoOp()
+    public async Task RemoveFont_WithNothingPassed_IsASafeNoOp()
     {
         var vm = Vm(out _);
-        vm.Fonts.Add(Item(vm.Options));
+        vm.Fonts.Add(await ItemAsync(vm.Options));
 
         vm.RemoveFontCommand.Execute(null);
 
         Assert.AreEqual(1, vm.Fonts.Count);
     }
 
+    // ── Drop (drop-font) ──────────────────────────────────────────────────
+
+    [TestMethod]
+    [TestCategory("Unit")]
+    [CoversNode("drop-font")]
+    public async Task DroppedFontFiles_JoinTheComparison_AndOtherFilesAreNotOffered()
+    {
+        var vm = Vm(out _);
+        var ttf = TestSampleData.Files("font").Single(p => p.EndsWith(".ttf"));
+        var fonts = ComposedPayload.OfFiles([ttf], cut: false);
+        var text = ComposedPayload.OfFiles([Path.Combine(TestTemp.Root, "notes.txt")], cut: false);
+
+        Assert.IsNotNull(vm.OfferDrop(new DropRequest(fonts, default)), "a font file can be dropped");
+        Assert.IsNull(vm.OfferDrop(new DropRequest(text, default)), "a file that is no font is not taken");
+
+        await vm.AcceptDropAsync(new DropRequest(fonts, default));
+        Assert.AreEqual(1, vm.Fonts.Count);
+        Assert.AreEqual("Nexaflow Test", vm.SelectedFont?.DisplayName, "the dropped font is selected");
+
+        await vm.AcceptDropAsync(new DropRequest(fonts, default));
+        Assert.AreEqual(1, vm.Fonts.Count, "a font already on the list is selected, not read again");
+    }
+
     // ── Copy name / path (copy-name, copy-path) ───────────────────────────
-    // The clipboard write itself is a one-line WPF call guarded by try/catch (the clipboard can be locked
-    // by another process) and needs an interactive desktop — the UI journey covers that. What is asserted
-    // here is the guard: with nothing selected, or a font that has no file, the commands do nothing.
 
     [TestMethod]
     [TestCategory("Unit")]
@@ -175,20 +214,22 @@ public class FontViewModelTests
     [CoversNode("copy-path")]
     public void CopyNameAndPath_WithNoSelection_DoNothingRatherThanThrow()
     {
-        var vm = Vm(out _);
+        var vm = Vm(out var shell);
         Assert.IsNull(vm.SelectedFont);
 
         vm.CopyNameCommand.Execute(null);
         vm.CopyPathCommand.Execute(null);
+        shell.Clipboard.DidNotReceiveWithAnyArgs().WriteAsync(default!, default);
     }
 
     [TestMethod]
     [TestCategory("Unit")]
+    [CoversNode("copy-name")]
     [CoversNode("copy-path")]
-    public void CopyPath_ForAnInstalledFont_HasNoPathToCopy()
+    public async Task CopyName_CopiesTheFamily_AndCopyPath_HasNothingToCopyForAnInstalledFont()
     {
-        var vm = Vm(out _);
-        var installed = Item(vm.Options);
+        var vm = Vm(out var shell);
+        var installed = await ItemAsync(vm.Options);
         vm.Fonts.Add(installed);
         vm.SelectedFont = installed;
 
@@ -196,6 +237,10 @@ public class FontViewModelTests
         Assert.IsNull(installed.SourcePath, "an installed family has no source file of its own");
 
         vm.CopyPathCommand.Execute(null);   // guarded — nothing to copy, and no throw
+        _ = shell.Clipboard.DidNotReceiveWithAnyArgs().WriteAsync(default!, default);
+
+        vm.CopyNameCommand.Execute(null);
+        await shell.Clipboard.Received(1).WriteAsync(Arg.Is<IDragPayload>(p => p.Text() == Family), Arg.Any<CancellationToken>());
     }
 
     // ── Face variant chips (select-font-style) ────────────────────────────
@@ -203,39 +248,23 @@ public class FontViewModelTests
     [TestMethod]
     [TestCategory("Unit")]
     [CoversNode("select-font-style")]
-    public void SelectFace_MovesTheSelectionMark_AndRestylesThePreview()
+    public async Task SelectFace_MovesTheSelectionMark_AndRestylesThePreview()
     {
-        var item = Item();
+        var item = await ItemAsync();
         var faces = item.Faces;
-        Assert.IsTrue(faces.Count > 0, "an installed family exposes at least one face");
+        Assert.IsTrue(faces.Count > 1, "an installed Segoe UI has several faces");
+        Assert.AreSame(item.Representative, item.SelectedFace, "the regular face is picked first");
+        Assert.AreEqual(400, item.Look!.Weight);
 
-        var first = faces[0];
-        item.SelectFaceCommand.Execute(first);
-        Assert.AreSame(first, item.SelectedFace);
-        Assert.IsTrue(first.IsSelected);
+        var bold = faces.First(f => f.Face.Weight == 700 && f.Face.Slant == FontSlant.Upright);
+        item.SelectFaceCommand.Execute(bold);
 
-        var other = faces.FirstOrDefault(f => !ReferenceEquals(f, first));
-        if (other is null) return;   // a single-face family has no second chip to click
-
-        item.SelectFaceCommand.Execute(other);
-        Assert.AreSame(other, item.SelectedFace);
-        Assert.IsTrue(other.IsSelected);
-        Assert.IsFalse(first.IsSelected, "only one chip stays lit");
-    }
-
-    [TestMethod]
-    [TestCategory("Unit")]
-    [CoversNode("font-compare")]
-    public void EffectiveStyle_ComesFromTheSelectedFace()
-    {
-        var item = Item();
-        item.SelectFaceCommand.Execute(item.Faces[0]);
-
-        // The page has no style overrides at all, so a preview renders a face exactly as designed —
-        // picking a different chip is the only way to change weight or slant.
-        Assert.AreEqual(item.SelectedFace!.Weight, item.EffectiveWeight);
-        Assert.AreEqual(item.SelectedFace!.Style, item.EffectiveStyle);
-        Assert.AreEqual(item.SelectedFace!.Stretch, item.EffectiveStretch);
+        Assert.AreSame(bold, item.SelectedFace);
+        Assert.IsTrue(bold.IsSelected);
+        Assert.AreEqual(1, faces.Count(f => f.IsSelected), "only one chip stays lit");
+        Assert.AreEqual(700, item.Look.Weight, "the row is set in the face picked");
+        Assert.AreEqual(Family, item.Look.InstalledFamily, "an installed face is drawn from the installed family, by its style");
+        Assert.AreEqual(400, item.SpecimenLook!.Weight, "the specimen line stays in the family's regular face");
     }
 
     // ── Metadata rows (font-details-2) ────────────────────────────────────
@@ -243,14 +272,26 @@ public class FontViewModelTests
     [TestMethod]
     [TestCategory("Unit")]
     [CoversNode("font-details-2")]
-    public void Details_GroupsIdentityAndTechnicalRows_ForALoadableFont()
+    public async Task Details_GroupIdentityMetricsLegalAndTechnical_ForALoadableFont()
     {
-        var item = Item();
-        item.SelectFaceCommand.Execute(item.Faces[0]);
+        var item = await ItemAsync();
 
         var rows = item.Details;
-        Assert.IsTrue(rows.Count > 0);
-        Assert.IsTrue(rows.Any(r => r.IsHeader), "rows are grouped under headers");
+        var headings = rows.Where(r => r.IsHeader).Select(r => r.Label).ToArray();
+        CollectionAssert.AreEqual(
+            new[] { "Identity", "Style & metrics", "Legal & licensing", "Technical" }.Select(h => Str.Get(Key(h))).ToArray(),
+            headings, "rows are grouped under the four headings, in order");
+        Assert.IsTrue(rows.Any(r => r.Label == Str.Get("Font.Detail.Copyright") && r.Value.Contains("Microsoft")));
+        Assert.IsTrue(rows.Any(r => r.Label == Str.Get("Font.Detail.FontFile") && r.Value.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase)),
+            "an installed face names its file in the font store");
+
+        static string Key(string heading) => heading switch
+        {
+            "Identity" => "Font.Detail.Header.Identity",
+            "Style & metrics" => "Font.Detail.Header.StyleMetrics",
+            "Legal & licensing" => "Font.Detail.Header.Legal",
+            _ => "Font.Detail.Header.Technical",
+        };
     }
 
     [TestMethod]
@@ -258,11 +299,11 @@ public class FontViewModelTests
     [CoversNode("font-details-2")]
     public void Details_ForAFontThatFailedToLoad_ReportTheErrorInsteadOfMetadata()
     {
-        var failed = FontItemViewModel.Failed(@"C:\fonts\broken.ttf", "Not a font file.");
+        var failed = new FontItemViewModel(LoadedFont.Failed(@"C:\fonts\broken.ttf", "Not a font file."));
 
         Assert.IsFalse(failed.CanRender);
-        var rows = failed.Details;
-        Assert.IsTrue(rows.Any(r => r.Value == "Not a font file."),
+        Assert.IsNull(failed.Look, "nothing to set the row in");
+        Assert.IsTrue(failed.Details.Any(r => r.Value == "Not a font file."),
             "a font that won't load explains itself in the details panel rather than showing nothing");
     }
 
@@ -271,23 +312,20 @@ public class FontViewModelTests
     [TestMethod]
     [TestCategory("Unit")]
     [CoversNode("view-glyph")]
-    public void GlyphGrid_IsPaged_AndTheLabelAndPagingFlagsAgree()
+    public async Task GlyphGrid_IsPaged_AndTheLabelAndPagingFlagsAgree()
     {
-        var item = Item();
-        item.SelectFaceCommand.Execute(item.Faces[0]);
+        var item = await ItemAsync();
 
         Assert.IsFalse(item.CanPrevGlyphPage, "starts on the first page");
-        Assert.IsTrue(item.GlyphSamples.Count > 0, "a real font maps at least one character");
-        Assert.IsFalse(string.IsNullOrWhiteSpace(item.GlyphPageLabel));
-
-        if (!item.HasGlyphPages)
-        {
-            Assert.IsFalse(item.CanNextGlyphPage, "a small font fits on one page");
-            return;
-        }
+        Assert.IsFalse(item.PrevGlyphPageCommand.CanExecute(null));
+        Assert.AreEqual(500, item.GlyphSamples.Count, "Segoe UI maps well over one page");
+        Assert.IsTrue(item.HasGlyphPages);
+        StringAssert.Contains(item.GlyphPageLabel, "500", "the label names the page's range");
+        Assert.AreEqual("U+0020", item.GlyphSamples[0].Label, "the first showable character is the space");
 
         item.NextGlyphPageCommand.Execute(null);
         Assert.IsTrue(item.CanPrevGlyphPage);
+        Assert.IsTrue(item.PrevGlyphPageCommand.CanExecute(null), "Prev comes alive off the first page");
 
         item.PrevGlyphPageCommand.Execute(null);
         Assert.IsFalse(item.CanPrevGlyphPage, "paging back returns to the first page");
@@ -296,30 +334,29 @@ public class FontViewModelTests
     [TestMethod]
     [TestCategory("Unit")]
     [CoversNode("view-glyph")]
-    public void GlyphPaging_StopsAtBothEnds()
+    public async Task GlyphMap_ListsNoControlCodes_AndFollowsTheChosenFace()
     {
-        var item = Item();
-        item.SelectFaceCommand.Execute(item.Faces[0]);
+        var item = await ItemAsync();
+        Assert.IsFalse(item.GlyphSamples.Any(c => c.CodePoint < 0x20 || c.CodePoint is >= 0x7F and <= 0x9F));
 
-        item.PrevGlyphPageCommand.Execute(null);   // already at the start
-        Assert.IsFalse(item.CanPrevGlyphPage);
-        Assert.IsTrue(item.GlyphSamples.Count > 0, "paging off the end must not empty the grid");
+        item.NextGlyphPageCommand.Execute(null);
+        item.SelectFaceCommand.Execute(item.Faces.First(f => !ReferenceEquals(f, item.SelectedFace)));
+        Assert.AreEqual(0, item.GlyphPage, "a new face starts its map at the beginning");
     }
 
     [TestMethod]
     [TestCategory("Unit")]
     [CoversNode("copy-glyph")]
-    public void CopyGlyph_PutsTheCellOnTheClipboard_AndIgnoresAnEmptyOne()
+    public async Task CopyGlyph_PutsTheCellOnTheClipboard_AndIgnoresAnEmptyOne()
     {
-        var shell = Substitute.For<IShellServices>();
-        var vm = new FontViewModel([], shell, VirtualFileSystem.Instance);
+        var vm = Vm(out var shell);
 
         vm.CopyGlyphCommand.Execute(null);
         vm.CopyGlyphCommand.Execute(string.Empty);
-        shell.Clipboard.DidNotReceiveWithAnyArgs().WriteAsync(default!, default);
+        _ = shell.Clipboard.DidNotReceiveWithAnyArgs().WriteAsync(default!, default);
 
         vm.CopyGlyphCommand.Execute("\u00C4");
-        shell.Clipboard.Received(1).WriteAsync(Arg.Is<IDragPayload>(p => p.Text() == "\u00C4"), Arg.Any<CancellationToken>());
+        await shell.Clipboard.Received(1).WriteAsync(Arg.Is<IDragPayload>(p => p.Text() == "\u00C4"), Arg.Any<CancellationToken>());
     }
 
     // ── Context preview (font-ai-preview) ─────────────────────────────────
@@ -327,14 +364,13 @@ public class FontViewModelTests
     [TestMethod]
     [TestCategory("Unit")]
     [CoversNode("font-ai-preview")]
-    public void IdentityRows_AreTheDetailsPanelsIdentityGroup_WithoutItsHeading()
+    public async Task IdentityRows_AreTheDetailsPanelsIdentityGroup_WithoutItsHeading()
     {
-        var item = Item();
-        item.SelectFaceCommand.Execute(item.Faces[0]);
+        var item = await ItemAsync();
 
         var identity = item.IdentityRows;
         Assert.IsFalse(identity.Any(r => r.IsHeader), "the preview supplies its own layout, not a heading row");
-        CollectionAssert.Contains(identity.Select(r => r.Label).ToArray(), "Family");
+        CollectionAssert.Contains(identity.Select(r => r.Label).ToArray(), Str.Get("Font.Detail.Family"));
 
         // Whatever the identity group shows in the details panel is what the preview shows — same source.
         var fromDetails = item.Details
@@ -350,7 +386,7 @@ public class FontViewModelTests
     [CoversNode("font-ai-preview")]
     public void IdentityRows_ForAnUnreadableFont_ExplainWhyInsteadOfBeingEmpty()
     {
-        var rows = FontItemViewModel.Failed(@"C:\fonts\broken.ttf", "Not a font file.").IdentityRows;
+        var rows = new FontItemViewModel(LoadedFont.Failed(@"C:\fonts\broken.ttf", "Not a font file.")).IdentityRows;
 
         Assert.AreEqual(1, rows.Count);
         Assert.AreEqual("Not a font file.", rows[0].Value);
@@ -359,12 +395,9 @@ public class FontViewModelTests
     [TestMethod]
     [TestCategory("Unit")]
     [CoversNode("font-ai-preview")]
-    public void ThePageOffersAContextPreview()
+    public void ThePageOffersAContextPreview_ForItself()
     {
-        // Only the contract is asserted here, matching TextViewModelTests / MarkdownAiTests: constructing
-        // the returned UserControl needs an STA thread, so the control itself is exercised by the UI journey.
-        // What it renders — the identity rows and the per-font specimen — is data, covered by the two tests
-        // above and by FontContextPreview.xaml binding to them.
-        Assert.IsInstanceOfType(Vm(out _), typeof(IContextPreview));
+        var vm = Vm(out _);
+        Assert.AreSame(vm, ((PagePreview<FontViewModel>)vm.CreateContextPreview()).Page);
     }
 }
