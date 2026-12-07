@@ -592,7 +592,7 @@ public partial class NexaGrid : TemplatedControl
 
         _selection.ColumnsReset(_columns.Count);
         _headers?.OnColumnsChanged();
-        foreach (var row in RealizedRows) row.OnColumnsChanged();
+        _rowsPresenter?.OnColumnsChanged();
         LayOutColumns();
         _peer?.OnRowsChanged();
     }

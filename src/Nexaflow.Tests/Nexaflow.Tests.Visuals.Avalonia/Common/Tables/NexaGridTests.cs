@@ -5,6 +5,7 @@ using Avalonia.Data;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Interaction.Grid;
 using Nexaflow.Tests.Fixtures;
@@ -69,6 +70,27 @@ public class NexaGridTests
     {
         for (var i = 0; i < 200; i++)
             grid.Columns.Add(new NexaGridTextColumn { Header = $"c{i}", Width = new GridLength(100), Text = new Binding(nameof(GridItem.Kind)) });
+    });
+
+    /// <summary>
+    /// A table rebuilt — its rows handed in afresh, then its columns replaced before the grid lays out again, as Tabular does
+    /// after a rename or a merge — shows only the new columns' cells: rows waiting to be used again let go of the old columns'
+    /// cells too, rather than drawing them over the new ones when they come back.
+    /// </summary>
+    [TestMethod]
+    public void ColumnsReplaced_WhileRowsWaitToBeUsedAgain_LeaveNoCellsOfTheOldOnes() => NexaGridHarness.Run(NexaGridHarness.Items(20), h =>
+    {
+        h.Grid.ItemsSource = NexaGridHarness.Items(20);
+        h.Grid.Columns.Clear();
+        h.Grid.Columns.Add(new NexaGridTextColumn { Header = "Kind", Width = new GridLength(120), Text = new Binding(nameof(GridItem.Kind)) });
+        h.Settle();
+
+        foreach (var row in h.Rows)
+        {
+            var drawn = row.GetVisualDescendants().OfType<NexaGridCell>().ToList();
+            Assert.IsTrue(drawn.All(cell => cell.Column.Grid == h.Grid), $"row {row.Index} still draws a cell of a column the grid let go");
+            Assert.AreEqual(1, drawn.Count, $"row {row.Index} draws only the one column");
+        }
     });
 
     // ── Selecting ────────────────────────────────────────────────────────────
