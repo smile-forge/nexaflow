@@ -7,8 +7,7 @@ using System.Threading.Tasks;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Svg.FileActions;
 using Nexaflow.Features.Svg.ViewModels;
-using Nexaflow.Features.Svg.Views;
-using Nexaflow.Tests.Features.Infrastructure;
+
 using Nexaflow.Tests.Fixtures;
 using NSubstitute;
 
@@ -47,6 +46,7 @@ public class SvgSurfaceTests
         Assert.IsTrue(vm.HasViewBox);
         Assert.AreEqual("0 0 120 120", vm.ViewBoxText);
         Assert.AreEqual(3, vm.ElementCount, "rect + circle + path");
+        Assert.AreEqual("3 elements", vm.ElementCountText, "the count as the footer says it");
         Assert.IsFalse(string.IsNullOrEmpty(vm.FileSizeText));
     }
 
@@ -99,7 +99,7 @@ public class SvgSurfaceTests
 
         Assert.IsTrue(vm.HasError);
         Assert.IsFalse(string.IsNullOrWhiteSpace(vm.ErrorMessage));
-        Assert.IsNull(vm.Artifact);
+        Assert.IsNull(vm.Artwork);
     }
 
     [TestMethod]
@@ -149,40 +149,14 @@ public class SvgSurfaceTests
     public async Task LoadingTwiceIsANoOp()
     {
         var vm = await LoadedAsync();
-        var first = vm.Artifact;
+        var first = vm.Artwork;
 
         await vm.LoadAsync();
 
-        Assert.AreSame(first, vm.Artifact, "re-entering the view must not re-parse and re-render the file");
+        Assert.AreSame(first, vm.Artwork, "re-entering the view must not re-parse and re-render the file");
     }
 
-    [TestMethod]
-    [TestCategory("Unit")]
-    [CoversNode("svg-ai-preview")]
-    public async Task ThePreview_RemindsOfTheArtwork_AndIsFreshEachTime()
-    {
-        var loading = new SvgViewModel(Sample("sample.svg"), VirtualFileSystem.Instance);
-        var loaded  = await LoadedAsync();
-
-        UiThread.Run(() =>
-        {
-            var first  = ContextPreviewProbe.Draw(loaded.CreateContextPreview());
-            var second = ContextPreviewProbe.Draw(loaded.CreateContextPreview());
-
-            Assert.IsInstanceOfType(first, typeof(SvgContextPreview));
-            Assert.AreSame(loaded, first.DataContext, "the preview binds to the page's own frozen drawing");
-            Assert.AreNotSame(first, second, "a fresh control per selection; the last one was discarded");
-
-            var shown = ContextPreviewProbe.VisibleTexts(first).ToList();
-            CollectionAssert.Contains(shown, loaded.DimensionsText, "the artwork's size");
-            CollectionAssert.DoesNotContain(shown, "sample.svg", "the panel's header names the file");
-            CollectionAssert.DoesNotContain(shown, "🖼", "the art can be transparent, so the placeholder steps aside for it");
-
-            CollectionAssert.Contains(ContextPreviewProbe.VisibleTexts(loading.CreateContextPreview()).ToList(), "🖼",
-                "with no art yet, the placeholder holds its place");
-        });
     }
-}
 
 /// <summary>
 /// "As SVG" — the file action that opens a vector file in the viewer.

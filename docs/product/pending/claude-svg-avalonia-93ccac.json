@@ -1,0 +1,357 @@
+{
+  "branch": "claude/svg-avalonia-93ccac",
+  "nodes": {
+    "svg-checkerboard": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Svg/Views/SvgView.axaml"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Svg/ViewModels/SvgViewModel.cs",
+          "class": "SvgViewModel",
+          "method": "LoadAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Svg/SvgSurfaceTests.cs",
+            "class": "SvgSurfaceTests",
+            "method": "TheCheckerboardIsOnByDefault_AndCanBeTurnedOff"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/SvgViewTests.cs",
+            "class": "SvgViewTests",
+            "method": "TheCheckerboard_ShowsUntilTurnedOff_AndBackOn"
+          }
+        ]
+      }
+    },
+    "svg-error-overlay": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Svg/Views/SvgView.axaml"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Svg/Models/SvgFile.cs",
+          "class": "SvgFile",
+          "method": "ReadAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Svg/SvgSurfaceTests.cs",
+            "class": "SvgSurfaceTests",
+            "method": "AFileThatCannotBeReadShowsWhy_RatherThanAnEmptyCanvas"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Svg/SvgSurfaceTests.cs",
+            "class": "SvgSurfaceTests",
+            "method": "AFileThatParsesButDrawsNothingIsAlsoAnError"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/SvgViewTests.cs",
+            "class": "SvgViewTests",
+            "method": "AFileThatCannotBeRead_SaysWhy_InPlaceOfTheDrawing"
+          }
+        ]
+      }
+    },
+    "svg-footer": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Svg/Views/SvgView.axaml"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Svg/ViewModels/SvgViewModel.cs",
+          "class": "SvgViewModel",
+          "method": "LoadAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Svg/SvgSurfaceTests.cs",
+            "class": "SvgSurfaceTests",
+            "method": "TheFooterReportsTheDeclaredSize_TheViewBoxAndTheElementCount"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Svg/SvgSurfaceTests.cs",
+            "class": "SvgSurfaceTests",
+            "method": "AFileWithoutAViewBoxHidesThatPartOfTheFooter"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/SvgViewTests.cs",
+            "class": "SvgViewTests",
+            "method": "TheFooter_SaysWhatTheFileDeclares"
+          }
+        ]
+      }
+    },
+    "svg-ai-preview": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Svg/ViewModels/SvgViewModel.cs",
+          "class": "SvgViewModel",
+          "method": "CreateContextPreview"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Svg/Views/SvgContextPreview.axaml",
+          "class": "SvgContextPreview"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/SvgViewTests.cs",
+            "class": "SvgViewTests",
+            "method": "ThePreview_RemindsOfTheArtwork_AndIsFreshEachTime"
+          }
+        ]
+      }
+    },
+    "svg-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Svg/SvgJourneyTests.cs",
+            "class": "SvgJourneyTests",
+            "method": "Svg_Controls_RespondInOnePass"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/SvgViewTests.cs",
+            "class": "SvgViewTests"
+          }
+        ]
+      }
+    },
+    "svg-canvas": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Svg/Views/SvgArtworkImage.cs",
+          "class": "SvgArtworkImage"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Svg/Views/SvgView.axaml"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Svg/Views/ArtworkOverview.cs",
+          "class": "ArtworkOverview"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Svg/Models/SvgArtwork.cs",
+          "class": "SvgArtwork",
+          "method": "Hold"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/SvgViewTests.cs",
+            "class": "SvgViewTests",
+            "method": "TheArtwork_IsPainted_FittedAndCentredOnTheCanvas"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/SvgViewTests.cs",
+            "class": "SvgViewTests",
+            "method": "CtrlPlusAndMinus_Zoom_AndCtrlZero_Fits"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Svg/SvgTests.cs",
+            "class": "SvgTests",
+            "method": "ViewModel_Loads_ExposesContextAndTools"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/SvgViewTests.cs",
+            "class": "SvgViewTests",
+            "method": "TheOverview_ShowsTheArtwork"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/SvgViewTests.cs",
+            "class": "SvgViewTests",
+            "method": "ClosingThePage_LetsTheArtworkGo"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Svg/SvgTests.cs",
+            "class": "SvgTests",
+            "method": "AnArtworkLetGoWhileHeld_StillDrawsForTheHolder_ThenGoes"
+          }
+        ]
+      }
+    },
+    "svg-reset-view": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Svg/Views/SvgView.axaml.cs",
+          "class": "SvgView",
+          "method": "ResetView_Click"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/SvgViewTests.cs",
+            "class": "SvgViewTests",
+            "method": "ResetView_FitsTheDrawingAgain_AfterAZoom"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/SvgViewTests.cs",
+            "class": "SvgViewTests",
+            "method": "CtrlPlusAndMinus_Zoom_AndCtrlZero_Fits"
+          }
+        ]
+      }
+    },
+    "svg-loader": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Svg/Loaders/SvgLoader.cs",
+          "class": "SvgLoader"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Svg/Models/SvgArtwork.cs",
+          "class": "SvgArtwork"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Svg/SvgTests.cs",
+            "class": "SvgTests",
+            "method": "Loader_ReadsSvg_ProducesArtworkAndMetadata"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Svg/SvgTests.cs",
+            "class": "SvgTests",
+            "method": "Loader_ReadsGzippedSvgz_SameAsSvg"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Svg/SvgTests.cs",
+            "class": "SvgTests",
+            "method": "TheArtwork_DrawsWhatTheFileSays"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Svg/SvgTests.cs",
+            "class": "SvgTests",
+            "method": "AnImageInTheFile_IsDrawn_ButOneElsewhereOnDisk_IsNeverRead"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Svg/SvgTests.cs",
+            "class": "SvgTests",
+            "method": "AnExternalEntity_IsNeverResolved"
+          }
+        ]
+      }
+    },
+    "svg-load-gate": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Svg/ViewModels/SvgViewModel.cs",
+          "class": "SvgViewModel",
+          "method": "LoadAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Svg/ViewModels/SvgViewModel.cs",
+          "class": "SvgViewModel",
+          "method": "IsContextReady"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Svg/Models/SvgFile.cs",
+          "class": "SvgFile",
+          "method": "ReadAsync"
+        }
+      ]
+    },
+    "svg-ai-context": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Svg/ViewModels/SvgViewModel.cs"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Svg/Models/SvgFile.cs",
+          "class": "SvgFile",
+          "method": "Context"
+        }
+      ]
+    },
+    "svg-ai-act-render-svg-image": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Svg/SvgTests.cs",
+            "class": "SvgTests",
+            "method": "RenderTool_FailsGracefully_BeforeLoad"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Svg/SvgTests.cs",
+            "class": "SvgTests",
+            "method": "RenderTool_ShowsTheArtwork_ScaledToAThousandPixelsOnItsLongSide"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 18,
+  "touched_nodes": [
+    "svg-ai-act-render-svg-image",
+    "svg-ai-context",
+    "svg-ai-preview",
+    "svg-canvas",
+    "svg-checkerboard",
+    "svg-error-overlay",
+    "svg-footer",
+    "svg-load-gate",
+    "svg-loader",
+    "svg-reset-view",
+    "svg-ui"
+  ]
+}
