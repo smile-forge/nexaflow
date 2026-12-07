@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Nexaflow.Features.Images.ViewModels"
         xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+        xmlns:views="using:Nexaflow.Features.Images.Views"
         x:Class="Nexaflow.Features.Images.Views.FullScreenImageWindow"
         x:DataType="vm:ImageViewModel"
         WindowDecorations="None"
@@ -15,7 +16,15 @@
         AutomationProperties.AutomationId="Image_FullScreen">
 
     <Panel>
-        <Image Name="Picture" Source="{Binding CurrentImage}" Stretch="Uniform" Margin="24" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+        <Panel Name="PictureLayer">
+            <Image Name="Picture" Source="{Binding CurrentImage}" Stretch="Uniform" Margin="24" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+            <!-- A quick look at a picture still decoding, where the picture will be. -->
+            <Image Source="{Binding Preview}" Stretch="Uniform" Margin="24" IsHitTestVisible="False"
+                   IsVisible="{Binding Preview, Converter={x:Static ObjectConverters.IsNotNull}}"
+                   RenderOptions.BitmapInterpolationMode="HighQuality"/>
+        </Panel>
+        <!-- The picture going away, dissolving into the one coming. -->
+        <views:PictureCrossFade Name="Fade" Target="{Binding #PictureLayer}"/>
 
         <TextBlock Text="{Binding CurrentFileName}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"
                    HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0"

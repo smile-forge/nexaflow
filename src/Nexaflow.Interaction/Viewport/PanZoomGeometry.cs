@@ -88,6 +88,30 @@ public static class PanZoomGeometry
         return new PanZoomView(scale, px - (px - view.X) * applied, py - (py - view.Y) * applied);
     }
 
+    /// <summary>
+    /// The view <paramref name="progress"/> of the way (0…1) from <paramref name="from"/> to <paramref name="to"/>, moving as one
+    /// steady zoom about the point the two views share — the pointer a wheel zoomed about stays under it all the way — with the
+    /// scale changing by the same ratio each step rather than the same amount, so zooming in and zooming out look alike. Two views
+    /// at one scale share no such point: between them the view slides straight.
+    /// </summary>
+    public static PanZoomView Glide(PanZoomView from, PanZoomView to, double progress)
+    {
+        if (progress <= 0 || from.Scale <= 0) return from;
+        if (progress >= 1 || to.Scale <= 0) return to;
+
+        if (Math.Abs(to.Scale - from.Scale) <= 1e-9 * Math.Max(from.Scale, to.Scale))
+            return new PanZoomView(from.Scale + (to.Scale - from.Scale) * progress,
+                                   from.X + (to.X - from.X) * progress,
+                                   from.Y + (to.Y - from.Y) * progress);
+
+        // The viewport point both views draw the same content point at: (p − x0) / s0 = (p − x1) / s1.
+        var px = (to.X * from.Scale - from.X * to.Scale) / (from.Scale - to.Scale);
+        var py = (to.Y * from.Scale - from.Y * to.Scale) / (from.Scale - to.Scale);
+        var scale = from.Scale * Math.Pow(to.Scale / from.Scale, progress);
+        var grown = scale / from.Scale;
+        return new PanZoomView(scale, px - (px - from.X) * grown, py - (py - from.Y) * grown);
+    }
+
     /// <summary>The view, at scale 1, that centres the whole content in a viewport.</summary>
     public static PanZoomView CentreOn(CanvasBounds content, double viewW, double viewH) =>
         new(1, (viewW - content.Width) / 2 - content.MinX, (viewH - content.Height) / 2 - content.MinY);

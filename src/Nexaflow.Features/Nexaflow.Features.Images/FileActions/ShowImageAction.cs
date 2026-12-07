@@ -40,7 +40,11 @@ namespace Nexaflow.Features.Images.FileActions
                 .ToList();
 
             if (images.Count == 0) return Task.FromResult(false);
-            _shellServices.OpenTab("Images", new Dictionary<string, string> { ["paths"] = string.Join('|', images) });
+            var page = new Dictionary<string, string> { ["paths"] = string.Join('|', images) };
+            // One picture opened is a folder walked from it: the pictures beside it are a step away, as in any viewer. A selection of
+            // several is what the reader chose to look at, and stays just that.
+            if (images.Count == 1) page["scope"] = ImageTabRegistration.AroundScope;
+            _shellServices.OpenTab(ImageTabRegistration.StaticPageKind, page);
             return Task.FromResult(true);
         }
     }
