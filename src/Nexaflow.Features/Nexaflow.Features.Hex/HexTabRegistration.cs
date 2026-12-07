@@ -1,9 +1,9 @@
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Hex.Buffer;
+using Nexaflow.Features.Hex.Models;
 using Nexaflow.Features.Hex.ViewModels;
 using Nexaflow.IO.Common;
 using Nexaflow.Localization;
-using System.Globalization;
 using System.IO;
 
 namespace Nexaflow.Features.Hex;
@@ -37,8 +37,8 @@ public sealed class HexTabRegistration(IShellServices shell, IVirtualFileSystem 
         var path  = pageParams?.GetValueOrDefault("path") ?? string.Empty;
         var title = string.IsNullOrEmpty(path) ? Str.Get("Hex.Page.Title") : vfs.GetDisplayName(path);
 
-        long offset = ParseOffset(pageParams?.GetValueOrDefault("offset"));
-        long length = ParseOffset(pageParams?.GetValueOrDefault("length"));
+        long offset = ByteOffsets.ParseParameter(pageParams?.GetValueOrDefault("offset"));
+        long length = ByteOffsets.ParseParameter(pageParams?.GetValueOrDefault("length"));
 
         var page = new Page
         {
@@ -77,21 +77,5 @@ public sealed class HexTabRegistration(IShellServices shell, IVirtualFileSystem 
 
             failure = vm.LoadFailure ?? failure;
         }
-    }
-
-    /// <summary>Accepts decimal or <c>0x</c> hex; -1 when absent or unparseable.</summary>
-    internal static long ParseOffset(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return -1;
-
-        text = text.Trim();
-        bool hex = text.StartsWith("0x", StringComparison.OrdinalIgnoreCase);
-        if (hex) text = text[2..];
-
-        return long.TryParse(text,
-                             hex ? NumberStyles.HexNumber : NumberStyles.Integer,
-                             CultureInfo.InvariantCulture, out long value) && value >= 0
-            ? value
-            : -1;
     }
 }
