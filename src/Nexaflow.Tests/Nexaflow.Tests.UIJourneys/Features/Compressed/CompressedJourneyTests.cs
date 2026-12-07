@@ -12,9 +12,8 @@ namespace Nexaflow.Tests.Features.Compressed.UI;
 /// </para>
 /// <para>
 /// <b>The overlays are input-blocking.</b> Encrypt and Decrypt raise the password overlay; Recompress
-/// and Convert raise the choice overlay. Both are a full-page <c>#CC000000</c> scrim at a high ZIndex,
-/// so while one is up every other control on the page is unclickable — and neither closes on Escape in
-/// the state a journey reaches it in. Pressing them in declaration order without dismissing would put
+/// and Convert raise the choice overlay. Both are a full-page scrim over the page, so while one is up
+/// every other control on the page is unclickable. Pressing them in declaration order without dismissing would put
 /// the scrim up at Encrypt and have every later press land on it, so the journey would report Sign,
 /// Sig Check, Recompress and Convert as broken when they were merely covered. Each is therefore opened
 /// and closed as a pair, and its Cancel button is the assertion that it closed.
@@ -64,9 +63,14 @@ public class CompressedJourneyTests : UiJourneyTestBase
         var view = OpenFileVia(TestSampleData.Path("archive"), "sample.zip", "OpenAsArchiveAction", "CompressedView");
         Assert.IsNotNull(view, "CompressedView did not open via the 'As Archive' action.");
 
-        // ── The tree ──────────────────────────────────────────────────────────
-        // One id on N controls: the chevron lives in the ListBox's ItemTemplate, so it is stamped on every
-        // realized folder row and this finds whichever is first in tree order. That is enough to prove the
+        // ── The facts and the tree ────────────────────────────────────────────
+        CheckPresent("Entry count", "Compressed_EntryCount");
+        CheckPresent("Signature status", "Compressed_SignatureText");
+        CheckPresent("Status line", "Compressed_Status");
+        CheckPresent("Entry list", "Compressed_EntryList");
+
+        // One id on N controls: the chevron lives in the name column's cell template, so it is stamped on
+        // every realized folder row and this finds whichever comes first. That is enough to prove the
         // expand path works; which row it expanded is not what this journey is asserting.
         CheckInvoke("Row expand chevron", "Compressed_RowExpand");
 
@@ -98,6 +102,7 @@ public class CompressedJourneyTests : UiJourneyTestBase
         // present — and it can only be seen while that overlay is up.
         CheckDoes("Password overlay reopens for its OK button", "Compressed_Encrypt",
                   () => WaitForId("Compressed_PasswordOk", 4) is not null);
+        CheckPresent("Password box", "Compressed_PasswordEntry");
         CheckPresent("Password OK", "Compressed_PasswordOk");
         CheckDoes("and closes again", "Compressed_PasswordCancel",
                   () => WaitForId("Compressed_PasswordCancel", 3) is null);

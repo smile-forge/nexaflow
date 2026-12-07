@@ -208,7 +208,8 @@ public class ArchiveInspectorSurfaceTests
         vm.EncryptCommand.Execute(null);
         var bytesBefore = File.ReadAllBytes(fix.ZipPath).Length;
 
-        await vm.SubmitPasswordAsync("");
+        vm.Password = "";
+        await vm.SubmitPasswordCommand.ExecuteAsync(null);
 
         Assert.IsFalse(vm.PasswordVisible);
         Assert.AreEqual(bytesBefore, File.ReadAllBytes(fix.ZipPath).Length,
