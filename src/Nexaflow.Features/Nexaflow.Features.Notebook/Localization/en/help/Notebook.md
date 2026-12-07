@@ -15,21 +15,26 @@ Opens a Jupyter notebook and shows its cells in order as a page you can read.
 - Markdown cells are rendered: headings, lists, tables, block quotes and links.
 - `$…$` inside a sentence and `$$…$$` on a line of its own are typeset as formulae.
 - Mermaid diagrams are drawn. A wide one keeps its size and scrolls sideways.
-- A code cell carries its execution label in the gutter: `In [3]` for the cell that ran third, `In [ ]` for one that never ran. Long lines scroll sideways.
-- Select text in a markdown cell and copy it: plain text, HTML and the original markdown all reach the clipboard. Copy with nothing selected to take the whole cell.
-- Stored outputs stay in the file rather than being replayed down the page. Ask the assistant to read them.
+- Pictures a markdown cell names are read from beside the notebook, and a picture pasted into the cell is shown straight from the notebook.
+- A code cell carries its execution label in the gutter: `In [3]` for the cell that ran third, `In [ ]` for one that never ran. Long lines slide sideways; the wheel still scrolls the page.
+- Select text in any cell, markdown or code, and copy it: plain text, HTML and the original source all reach the clipboard. Copy with nothing selected to take the whole cell.
+- Beneath a code cell are the outputs stored with it, shown without running anything: what it printed, an error with its traceback, and any chart or picture it drew. Warnings written to the error stream stand apart in amber, errors in red. Printed text can be selected and copied.
+- A long notebook opens at once: only the cells near the screen are drawn, and the rest as you scroll to them.
+- Zoom the text of every cell with Ctrl and the wheel, Ctrl + and Ctrl −, or a preset from [the zoom chip](locate:Notebook_ZoomLabel); Ctrl+0 puts it back.
 - Code is coloured for the kernel the notebook records. Python, Ruby, JavaScript, TypeScript and C# each have their own colouring; an unfamiliar kernel is read as Python.
 - Raw cells are shown verbatim, with no colouring and no execution label.
 
 ## The outline
-- A panel beside the cells lists what each code cell declares, grouped under the cell's number.
+- [A panel beside the cells](locate:Notebook_Outline) lists what each code cell declares, grouped under the cell's number.
 - Each class is listed with its members, and every top-level function by signature.
-- The text is selectable, so a signature copies into your own code.
+- Click a line, or reach it with the arrow keys and press Enter, to bring its cell to the top of the page.
+- Ctrl+C, or Copy on the right-click menu, copies the lines picked out, so a signature copies into your own code.
 - A notebook that declares nothing has no outline column.
 
 ## Searching
 - Type `?` and a word in the AI bar to search the whole notebook, markdown and code alike. [Show me](locate:AiInputBox,Notebook_SearchMatchCount,Notebook_SearchNext)
-- A hit is a cell, so the count is a count of cells, and each one is marked down its left edge. In a code cell the matched words are highlighted as well.
+- A hit is a cell, so the count is a count of cells, and each one is marked down its left edge. The matched words are highlighted too, in code and in rendered markdown alike.
+- Stepping onto a cell brings its first match into view, however far down a long cell it sits.
 - Cells that do not match stay where they are; nothing is hidden.
 - Step through the hits with the arrows on the chip, which wrap round at either end, or [clear the search](locate:AiInputBox,Notebook_SearchClear) to leave the page as it was.
 - A plain word matches that whole word, `fig*` a prefix and `*fig*` a substring. `/pattern/` runs a regular expression, with a `c` flag for case sensitivity. A pattern that will not compile is reported back rather than answered with an empty result.

@@ -57,7 +57,8 @@ snaplink like any other source. (`.wixproj` reads through the csproj path — it
 
 > Jupyter notebooks (`.ipynb`) are **not** handled here — a notebook is a structured cell document, not a
 > flat source file, so it has its own `Nexaflow.Features.Notebook` feature (cell viewer + per-cell outline).
-> It highlights each code cell with its own read-only `CodeBlockView`, over the same grammars and role colours.
+> Each code cell is a read-only text surface laid out in the kernel's language (`WrittenIn`), so it is coloured by the
+> same grammars and role colours as a fenced block of that language.
 
 Project and solution files (`.csproj`, `.vbproj`, `.slnx`, …) are coloured with the `xml` grammar too, through
 `ForEdit`, without being registered: the graph reads them through its structured layer, and a registered

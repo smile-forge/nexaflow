@@ -77,12 +77,13 @@ public class NotebookTests
 
         Assert.IsTrue(vm.IsLoaded);
         Assert.IsTrue(vm.Cells.Any(c => c.IsMarkdown), "has a markdown cell");
-        var codeCell = vm.Cells.First(c => c.IsCode);
+        var codeCell = vm.Cells.OfType<SourceCellViewModel>().First(c => c.IsCode);
         Assert.AreEqual("python", codeCell.GrammarId);
         StringAssert.StartsWith(codeCell.Label, "In [");
 
         Assert.IsTrue(vm.HasOutline, "code structure outline built");
-        StringAssert.Contains(vm.OutlineMarkdown, "Circle");      // the class from the decoded code cell
-        StringAssert.Contains(vm.OutlineMarkdown, "total_area");  // a top-level function from another cell
+        Assert.IsTrue(vm.Outline.Any(e => e.Text.Contains("Circle")), "the class from the decoded code cell");
+        Assert.IsTrue(vm.Outline.Any(e => e.IsMember && e.Text.Contains("area")), "its methods, as its members");
+        Assert.IsTrue(vm.Outline.Any(e => e.Text.Contains("total_area")), "a top-level function from another cell");
     }
 }

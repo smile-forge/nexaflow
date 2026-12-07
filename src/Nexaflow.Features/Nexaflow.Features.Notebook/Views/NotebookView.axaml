@@ -1,0 +1,240 @@
+<!--
+    The Notebook page: the cells in order — markdown rendered, code and raw cells shown as written on the shared text surface, a code cell's
+    stored outputs beneath it — with the outline of what the code declares beside them, each line going to its cell. Only the cells near the
+    screen are made (the list virtualizes), so a notebook of hundreds of cells opens as fast as one of ten. The "?" search's chip and the
+    zoom float over the cells: the page has no chrome of its own to put them in. Every colour is a theme token, reached dynamically.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Notebook.ViewModels"
+             xmlns:models="using:Nexaflow.Features.Notebook.Models"
+             xmlns:views="using:Nexaflow.Features.Notebook.Views"
+             xmlns:surface="using:Nexaflow.Visuals.Avalonia.Text.Surface"
+             xmlns:controls="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:behaviors="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Notebook.Views.NotebookView"
+             x:DataType="vm:NotebookViewModel"
+             AutomationProperties.AutomationId="NotebookView"
+             Background="{DynamicResource BgBrush}">
+
+    <!-- Anywhere in the page: every cell's text zooms as the other readers' does. -->
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Ctrl+D0"       Command="{Binding Zoom.ResetZoomCommand}"/>
+        <KeyBinding Gesture="Ctrl+NumPad0"  Command="{Binding Zoom.ResetZoomCommand}"/>
+        <KeyBinding Gesture="Ctrl+OemPlus"  Command="{Binding Zoom.ZoomInCommand}"/>
+        <KeyBinding Gesture="Ctrl+Add"      Command="{Binding Zoom.ZoomInCommand}"/>
+        <KeyBinding Gesture="Ctrl+OemMinus" Command="{Binding Zoom.ZoomOutCommand}"/>
+        <KeyBinding Gesture="Ctrl+Subtract" Command="{Binding Zoom.ZoomOutCommand}"/>
+    </UserControl.KeyBindings>
+
+    <UserControl.Styles>
+        <!-- A cell a "?" search matched: the bar says which cell, and the wash inside says which words. Nothing is filtered — a notebook
+             is read in order. -->
+        <Style Selector="Border.cell">
+            <Setter Property="Margin" Value="6,0,0,0"/>
+            <Setter Property="Padding" Value="8,0,0,0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+        </Style>
+        <Style Selector="Border.cell.hit">
+            <Setter Property="BorderThickness" Value="3,0,0,0"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Search.Mark}"/>
+        </Style>
+
+        <!-- A code cell's card: its execution label beside its source, its outputs under a rule. -->
+        <Style Selector="Border.card">
+            <Setter Property="Margin" Value="14,6"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+        <Style Selector="TextBlock.label">
+            <Setter Property="Margin" Value="0,1,12,0"/>
+            <Setter Property="FontFamily" Value="Cascadia Code, Consolas, monospace"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+        </Style>
+        <Style Selector="Border.outputs">
+            <Setter Property="Margin" Value="0,8,0,0"/>
+            <Setter Property="Padding" Value="0,8,0,0"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="0,1,0,0"/>
+        </Style>
+
+        <!-- An output: what the code printed, on the text surface in the face and size the code above it is set in — selectable, copied as
+             text, wrapped rather than sliding, since it is read rather than edited; an error behind a bar in the danger colour, the error
+             stream behind one in the warning colour; a picture the kernel drew at its own size or the column's, whichever is smaller. -->
+        <Style Selector="Border.printed">
+            <Setter Property="Margin" Value="0,2"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+        </Style>
+        <Style Selector="Border.printed.error">
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="BorderThickness" Value="3,0,0,0"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource DangerSubtleBrush}"/>
+        </Style>
+        <Style Selector="Border.printed.stderr">
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="BorderThickness" Value="3,0,0,0"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.note">
+            <Setter Property="Margin" Value="0,2"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontStyle" Value="Italic"/>
+        </Style>
+
+        <!-- The outline: a cell's line in the interface's face, what it declares in code's, its members indented beneath. -->
+        <Style Selector="ListBox#OutlineList ListBoxItem">
+            <Setter Property="Padding" Value="8,2"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="ListBox#OutlineList ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+        </Style>
+        <Style Selector="TextBlock.entry">
+            <Setter Property="FontFamily" Value="Cascadia Code, Consolas, monospace"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Margin" Value="10,1,0,1"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style Selector="TextBlock.entry.member">
+            <Setter Property="Margin" Value="24,1,0,1"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.entry.cell">
+            <Setter Property="FontFamily" Value="{DynamicResource ContentControlThemeFontFamily}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,8,0,2"/>
+        </Style>
+
+        <!-- The chips floating over the cells wear one card. -->
+        <Style Selector="Border.chip">
+            <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid ColumnDefinitions="*,Auto">
+
+        <!-- ══ The cells ══ -->
+        <ScrollViewer Grid.Column="0" Name="CellScroller"
+                      AutomationProperties.AutomationId="Notebook_Scroller"
+                      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <ItemsControl Name="CellList" Margin="0,8"
+                          AutomationProperties.AutomationId="Notebook_Cells"
+                          ItemsSource="{Binding Cells}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <VirtualizingStackPanel/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+
+                <!-- Each kind of cell is a view-model type of its own, so each finds its template by type. -->
+                <ItemsControl.DataTemplates>
+
+                    <!-- Markdown: rendered, no chrome. -->
+                    <DataTemplate DataType="vm:MarkdownCellViewModel">
+                        <Border Classes="cell" Classes.hit="{Binding IsSearchHit}">
+                            <surface:NexaTextSurface Margin="14,6"
+                                                     Document="{Binding Source, Converter={x:Static surface:AsEditedDocument.Instance}}"
+                                                     Pictures="{Binding Pictures}"
+                                                     BaseFontSize="{Binding $parent[views:NotebookView].((vm:NotebookViewModel)DataContext).Zoom.FontSize}"
+                                                     views:CellMarks.Spans="{Binding SearchSpans}"
+                                                     views:CellMarks.IsCurrent="{Binding IsCurrentHit}"/>
+                        </Border>
+                    </DataTemplate>
+
+                    <!-- Code (and raw): the execution label, the source as written — sliding sideways rather than wrapping, as code reads —
+                         and the outputs stored with it. -->
+                    <DataTemplate DataType="vm:SourceCellViewModel">
+                        <Border Classes="cell" Classes.hit="{Binding IsSearchHit}">
+                            <Border Classes="card">
+                                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+                                    <TextBlock Classes="label" Text="{Binding Label}"
+                                               IsVisible="{Binding Label, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                    <ScrollViewer Grid.Column="1"
+                                                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                        <surface:NexaTextSurface UnlimitedWidth="True"
+                                                                 WrittenIn="{Binding WrittenIn}"
+                                                                 Document="{Binding Source, Converter={x:Static surface:AsEditedDocument.Instance}}"
+                                                                 BaseFontSize="{Binding $parent[views:NotebookView].((vm:NotebookViewModel)DataContext).Zoom.FontSize}"
+                                                                 views:CellMarks.Spans="{Binding SearchSpans}"
+                                                                 views:CellMarks.IsCurrent="{Binding IsCurrentHit}"/>
+                                    </ScrollViewer>
+                                    <Border Grid.Row="1" Grid.Column="1" Classes="outputs" IsVisible="{Binding HasOutputs}">
+                                        <ItemsControl ItemsSource="{Binding Outputs}" AutomationProperties.AutomationId="Notebook_Outputs">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="models:NotebookOutput">
+                                                    <Panel>
+                                                        <Border Classes="printed" Classes.error="{Binding IsError}" Classes.stderr="{Binding IsStandardError}"
+                                                                IsVisible="{Binding IsPrinted}">
+                                                            <surface:NexaTextSurface WrittenIn="text" WrapsLines="True"
+                                                                                     Document="{Binding ShownText, Converter={x:Static surface:AsEditedDocument.Instance}}"
+                                                                                     BaseFontSize="{Binding $parent[views:NotebookView].((vm:NotebookViewModel)DataContext).Zoom.FontSize}"/>
+                                                        </Border>
+                                                        <TextBlock Classes="note" Text="{Binding Text}" IsVisible="{Binding IsPictureOnlyNamed}"/>
+                                                        <Image Source="{Binding Picture, Converter={x:Static views:OutputPicture.Instance}}"
+                                                               IsVisible="{Binding HasPicture}"
+                                                               Stretch="Uniform" StretchDirection="DownOnly"
+                                                               HorizontalAlignment="Left" Margin="0,4"/>
+                                                    </Panel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.DataTemplates>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <!-- The "?" chip, top right over the cells, while a search is up. -->
+        <Border Grid.Column="0" Classes="chip" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,18,0"
+                IsVisible="{Binding IsSearchActive}">
+            <controls:SearchStatusChip PagePrefix="Notebook"/>
+        </Border>
+
+        <!-- The zoom, bottom right: a preset at a click, or Ctrl+wheel and Ctrl+± over the cells. -->
+        <Border Grid.Column="0" Classes="chip" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,18,10" Padding="4,1">
+            <controls:ZoomChip PagePrefix="Notebook" Zoom="{Binding Zoom}"/>
+        </Border>
+
+        <!-- ══ Outline: what each code cell declares; a click (or Enter) goes to the cell, Ctrl+C copies the lines picked out ══ -->
+        <Border Grid.Column="1" Width="320" IsVisible="{Binding HasOutline}"
+                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{loc:Str Notebook.Outline.Title}" Margin="14,12,14,4"
+                           FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                <ListBox Name="OutlineList" Margin="6,0,6,10"
+                         AutomationProperties.AutomationId="Notebook_Outline"
+                         AutomationProperties.Name="{loc:Str Notebook.Outline.Title}"
+                         ItemsSource="{Binding Outline}"
+                         SelectionMode="Multiple"
+                         behaviors:ListCopy.Enabled="True"
+                         Background="Transparent" BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="models:NotebookOutlineEntry">
+                            <TextBlock Classes="entry" Classes.cell="{Binding IsCell}" Classes.member="{Binding IsMember}"
+                                       Text="{Binding Text}" ToolTip.Tip="{Binding Text}"/>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

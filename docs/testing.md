@@ -1225,7 +1225,7 @@ for that family. Writing the log is best-effort and can never fail a test.
 
 The dataset directory holds more folders than that table lists, on purpose. The `code`, `notebook` and
 `archive` sample sets exist for unit/feature tests but route through their feature's own UI tests
-(`CodeJourneyTests`, `NotebookViewUiTests`, `CompressedJourneyTests`), not the `SampleFileViewerTests` map
+(`CodeJourneyTests`, `NotebookJourneyTests`, `CompressedJourneyTests`), not the `SampleFileViewerTests` map
 above — so they have no `ViewerMap` row. And `ui/` is not a sample set at all: it is `UiFixtures.Root`,
 where the suite that owns each format leaves the material the journeys open. Counting up:
 `TestSampleData.Sets` has one entry per family, `ViewerMap.BySet` has a row only for the families whose

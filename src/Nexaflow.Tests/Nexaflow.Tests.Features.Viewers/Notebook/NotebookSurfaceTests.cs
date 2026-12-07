@@ -8,6 +8,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Notebook.FileActions;
 using Nexaflow.Features.Notebook.Models;
 using Nexaflow.Features.Notebook.ViewModels;
+using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
 using NSubstitute;
 
@@ -15,8 +16,8 @@ namespace Nexaflow.Tests.Features.Notebook;
 
 /// <summary>
 /// How a parsed notebook reaches the page: what each kind of cell exposes to the template that draws it,
-/// when the outline column appears at all, when the page is honest enough to be pinned as AI context, and
-/// the file action that opens one.
+/// when the outline column appears at all and where its lines go, when the page is honest enough to be
+/// pinned as AI context, and the file action that opens one.
 /// <para>
 /// A notebook is read-only, so there is no command surface here — what can go wrong instead is a cell being
 /// drawn as the wrong kind, a code cell highlighted with the wrong grammar, an execution label that lies,
@@ -26,6 +27,11 @@ namespace Nexaflow.Tests.Features.Notebook;
 [TestClass]
 public class NotebookSurfaceTests
 {
+    private static readonly IContentPictures NoPictures = Substitute.For<IContentPictures>();
+
+    private static SourceCellViewModel Source(NotebookCell cell, string grammarId) =>
+        (SourceCellViewModel)NotebookCellViewModel.For(cell, grammarId, NoPictures);
+
     private static string WriteNotebook(string json, out string dir)
     {
         dir = Path.Combine(TestTemp.Root, "nexanb_" + Guid.NewGuid().ToString("N"));
@@ -53,18 +59,34 @@ public class NotebookSurfaceTests
     public void EachCellExposesOnlyWhatItsOwnTemplateNeeds()
     {
         var doc = NotebookDocument.Parse(TwoCells);
-        var cells = doc.Cells.Select(c => new NotebookCellViewModel(c, doc.GrammarId)).ToList();
+        var cells = doc.Cells.Select(c => NotebookCellViewModel.For(c, doc.GrammarId, NoPictures)).ToList();
 
         var markdown = cells[0];
         Assert.IsTrue(markdown.IsMarkdown);
-        Assert.IsFalse(markdown.IsCode, "the template selector picks one or the other, never both");
-        Assert.IsNull(markdown.GrammarId, "prose has no grammar to highlight it with");
-        Assert.AreEqual(string.Empty, markdown.Label, "and no execution gutter");
+        Assert.IsFalse(markdown.IsCode);
+        Assert.IsInstanceOfType<MarkdownCellViewModel>(markdown,
+            "the cell's type is what picks its template, so prose gets the rendered one and nothing of the code card");
 
-        var code = cells[1];
+        var code = (SourceCellViewModel)cells[1];
         Assert.IsTrue(code.IsCode);
         Assert.AreEqual("python", code.GrammarId);
+        Assert.AreEqual("python", code.WrittenIn, "the surface lays the source out in the kernel's language, which colours it");
         StringAssert.Contains(code.Source, "def go():");
+    }
+
+    [TestMethod]
+    [CoversNode("notebook-code-cell")]
+    public void ARawCellIsShownAsPlainText_WithNoExecutionLabel()
+    {
+        var doc = NotebookDocument.Parse("""
+            { "cells": [ { "cell_type": "raw", "source": "def not_code(): pass" } ] }
+            """);
+
+        var raw = Source(doc.Cells[0], doc.GrammarId);
+
+        Assert.IsNull(raw.GrammarId, "raw text is not the kernel's code, so nothing colours it");
+        Assert.AreEqual(ContentLanguages.AsTyped, raw.WrittenIn);
+        Assert.AreEqual(string.Empty, raw.Label, "it was never run, and never can be");
     }
 
     [TestMethod]
@@ -73,13 +95,77 @@ public class NotebookSurfaceTests
     {
         var doc = NotebookDocument.Parse(TwoCells);
 
-        Assert.AreEqual("In [3]", new NotebookCellViewModel(doc.Cells[1], doc.GrammarId).Label);
+        Assert.AreEqual("In [3]", Source(doc.Cells[1], doc.GrammarId).Label);
 
         var unrun = NotebookDocument.Parse("""
             { "cells": [ { "cell_type": "code", "source": "x = 1" } ] }
             """);
-        Assert.AreEqual("In [ ]", new NotebookCellViewModel(unrun.Cells[0], unrun.GrammarId).Label,
+        Assert.AreEqual("In [ ]", Source(unrun.Cells[0], unrun.GrammarId).Label,
                         "a never-executed cell must read as blank, not as In [0]");
+    }
+
+    [TestMethod]
+    [CoversNode("notebook-code-cell")]
+    public void ACodeCellShowsItsOutputs_ButNotTheTextAPictureStandsIn()
+    {
+        var doc = NotebookDocument.Parse("""
+            { "cells": [ { "cell_type": "code", "execution_count": 1, "source": "plot()",
+                "outputs": [
+                  { "output_type": "stream", "name": "stdout", "text": "drawing\n" },
+                  { "output_type": "display_data", "data": { "text/plain": "<Figure size 640x480>", "image/png": "iVBORw0KGgo=" } }
+                ] } ] }
+            """);
+
+        var code = Source(doc.Cells[0], doc.GrammarId);
+
+        Assert.IsTrue(code.HasOutputs);
+        CollectionAssert.AreEqual(new[] { NotebookOutputKind.Stream, NotebookOutputKind.Image }, code.Outputs.Select(o => o.Kind).ToArray(),
+                                  "the figure is drawn, so its <Figure …> caption would only be noise beside it");
+        Assert.AreEqual(3, doc.Cells[0].Outputs.Count, "the caption stays in the notebook for the assistant, which reads text");
+    }
+
+    [TestMethod]
+    [CoversNode("notebook-markdown-cell")]
+    public async Task AMarkdownCellReadsPicturesBesideTheNotebook_AndThoseItCarries()
+    {
+        var path = WriteNotebook("""
+            { "cells": [ { "cell_type": "markdown", "source": "![chart](chart.png) ![pasted](attachment:pasted.png)",
+                           "attachments": { "pasted.png": { "image/png": "iVBORw0KGgo=" } } } ] }
+            """, out var dir);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(dir, "chart.png"), [1, 2, 3]);
+            var vm = new NotebookViewModel(path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
+            await vm.LoadAsync();
+
+            var pictures = ((MarkdownCellViewModel)vm.Cells.Single()).Pictures;
+
+            CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, pictures.Named("chart.png"), "a name is read beside the notebook, as a markdown file's are");
+            CollectionAssert.AreEqual(Convert.FromBase64String("iVBORw0KGgo="), pictures.Named("attachment:pasted.png"),
+                                      "and a picture pasted into the cell comes out of the notebook itself");
+            Assert.IsNull(pictures.Named("attachment:missing.png"));
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    [TestMethod]
+    [CoversNode("notebook-cells")]
+    public async Task TheFileIsReadOnce_HoweverOftenThePageAsks()
+    {
+        var path = WriteNotebook(TwoCells, out var dir);
+        try
+        {
+            var vm = new NotebookViewModel(path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
+
+            var first = vm.LoadAsync();
+            Assert.AreSame(first, vm.LoadAsync(), "a view shown again, or in another pane, asks again — and is handed the one read");
+            await first;
+            var cells = vm.Cells;
+
+            await vm.LoadAsync();
+            Assert.AreSame(cells, vm.Cells, "and the cells it made are kept, with whatever a search marked on them");
+        }
+        finally { Directory.Delete(dir, recursive: true); }
     }
 
     // ── Outline ───────────────────────────────────────────────────────────────
@@ -98,7 +184,7 @@ public class NotebookSurfaceTests
             await vm.LoadAsync();
 
             Assert.IsFalse(vm.HasOutline, "an empty column is worse than no column");
-            Assert.AreEqual(string.Empty, vm.OutlineMarkdown);
+            Assert.AreEqual(0, vm.Outline.Count);
         }
         finally { Directory.Delete(dir, recursive: true); }
     }
@@ -115,7 +201,29 @@ public class NotebookSurfaceTests
             await vm.LoadAsync();
 
             Assert.IsTrue(vm.HasOutline);
-            StringAssert.Contains(vm.OutlineMarkdown, "go", "the function the notebook declares");
+            CollectionAssert.AreEqual(new[] { NotebookOutlineLevel.Cell, NotebookOutlineLevel.Declaration },
+                                      vm.Outline.Select(e => e.Level).ToArray(), "the cell that declares, then what it declares");
+            StringAssert.Contains(vm.Outline[1].Text, "go", "the function the notebook declares");
+            Assert.IsTrue(vm.Outline.All(e => e.CellIndex == 1), "every line goes to the code cell, the notebook's second");
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    [TestMethod]
+    [CoversNode("notebook-outline-entries")]
+    public async Task AnOutlineLine_GoesToItsCell()
+    {
+        var path = WriteNotebook(TwoCells, out var dir);
+        try
+        {
+            var vm = new NotebookViewModel(path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
+            await vm.LoadAsync();
+            var shown = new List<int>();
+            vm.CellShowRequested += shown.Add;
+
+            vm.ShowOutlineEntryCommand.Execute(vm.Outline.Last());
+
+            CollectionAssert.AreEqual(new[] { 1 }, shown, "the page is asked to bring the cell the line names to the top");
         }
         finally { Directory.Delete(dir, recursive: true); }
     }
