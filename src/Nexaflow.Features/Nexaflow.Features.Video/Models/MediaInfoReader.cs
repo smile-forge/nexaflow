@@ -89,7 +89,7 @@ internal static class MediaInfoReader
             list = media.TrackList(type);
             if (list is null) return;
             int n = 0;
-            foreach (MediaTrack tr in list)
+            foreach (var tr in Tracks(list))
             {
                 int? number = list.Count > 1 ? ++n : null;
                 var sec = new MediaInfoSection
@@ -103,6 +103,14 @@ internal static class MediaInfoReader
         }
         catch { /* no list of this kind: no section */ }
         finally { (list as IDisposable)?.Dispose(); }
+    }
+
+    /// <summary>The tracks of <paramref name="list"/>, by index: LibVLCSharp 4's own enumerator over a track list ends before its
+    /// first track, so a <c>foreach</c> over the list sees none.</summary>
+    internal static IEnumerable<MediaTrack> Tracks(MediaTrackList list)
+    {
+        for (uint i = 0; i < list.Count; i++)
+            if (list[i] is { } track) yield return track;
     }
 
     /// <summary>A track section's title as the info panel shows it — "Audio", or "Audio #2" among several.</summary>

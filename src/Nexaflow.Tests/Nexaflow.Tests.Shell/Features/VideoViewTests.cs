@@ -191,33 +191,36 @@ public class VideoViewTests
 
     [TestMethod]
     [CoversNode("video-speed")]
-    public void TheSpeedMenu_SetsTheRate_AndClosesAsItIsPicked() => HeadlessShell.Run(() =>
+    public void TheSpeedMenu_SetsTheRate_TicksIt_AndClosesAsItIsPicked() => HeadlessShell.Run(() =>
     {
         var page = Page();
         var view = new VideoView(page);
         var window = Show(view);
         var speed = ById(view, "Video_Speed");
+        var menu = (MenuFlyout)speed.Flyout!;
+        MenuItem Entry(string id) => menu.Items.OfType<MenuItem>().Single(m => AutomationProperties.GetAutomationId(m) == id);
 
         Invoke(speed);
         Settle(window);
-        Assert.IsTrue(speed.Flyout?.IsOpen, "the button opens its menu");
+        Assert.IsTrue(menu.IsOpen, "the button opens its menu");
+        Assert.IsTrue(Entry("Video_Speed_1x").IsChecked, "with the rate it is on ticked");
         Invoke(speed);
         Settle(window);
-        Assert.IsFalse(speed.Flyout?.IsOpen, "and pressed again, closes it");
+        Assert.IsFalse(menu.IsOpen, "and pressed again, closes it");
 
+        // Picked, then the button pressed straight away: the menu closed itself as the entry ran, so the press opens it again.
         Invoke(speed);
         Settle(window);
-        Assert.IsTrue(speed.Flyout?.IsOpen, "and again opens it");
-        var entries = (Control)((Flyout)speed.Flyout!).Content!;
-        var twice = entries.GetSelfAndVisualDescendants().OfType<Button>().First(b => AutomationProperties.GetAutomationId(b) == "Video_Speed_2x");
-        Assert.AreSame(page, twice.DataContext, "the menu's entries are the page's");
-        Assert.IsNotNull(twice.Command, "and run its command");
-        Invoke(twice);
+        ((IInvokeProvider)ControlAutomationPeer.CreatePeerForElement(Entry("Video_Speed_2x"))).Invoke();
+        Assert.IsFalse(menu.IsOpen, "picking a rate closes the menu at once");
+        Invoke(speed);
         Settle(window);
+        Assert.IsTrue(menu.IsOpen, "so the next press opens it, whatever has yet to run");
 
         Assert.AreEqual(2.0, page.PlaybackRate, 1e-9);
         Assert.AreEqual("2×", speed.Content, "the button reads the rate picked");
-        Assert.IsFalse(speed.Flyout!.IsOpen, "picking a rate closes the menu");
+        Assert.IsTrue(Entry("Video_Speed_2x").IsChecked, "and the menu ticks it");
+        Assert.IsFalse(Entry("Video_Speed_1x").IsChecked, "and only it");
 
         window.Close();
         page.Dispose();

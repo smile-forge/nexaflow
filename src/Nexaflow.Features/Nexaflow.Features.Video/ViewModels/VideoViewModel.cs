@@ -119,7 +119,12 @@ public sealed partial class VideoViewModel : ObservableObject, IPageViewModel, I
 
     [ObservableProperty] private bool _isFullScreen;
 
-    [ObservableProperty] private MediaInfo? _mediaInfo;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(InfoSections))]
+    private MediaInfo? _mediaInfo;
+
+    /// <summary>What the info panel lists: the parsed media's sections, none before it is parsed.</summary>
+    public IReadOnlyList<MediaInfoSection> InfoSections => MediaInfo?.Sections ?? [];
 
     /// <summary>The first keyframe, as the PNG it was taken as: the still over the surface until the user first presses play, and
     /// the context preview's picture.</summary>

@@ -1,12 +1,12 @@
 <!--
     The transport bar, shared by the tab and the fullscreen window over the same page: play/pause and the five-second steps on the
     left; the time either side of the scrubber in the middle; mute, volume, speed, subtitles and the strip, info, cut-out and
-    fullscreen toggles on the right. The speed and subtitle menus are flyouts over their buttons.
+    fullscreen toggles on the right. The speed and subtitle menus are menu flyouts over their buttons, which close themselves once
+    an entry has run its command.
 -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Nexaflow.Features.Video.ViewModels"
-             xmlns:models="using:Nexaflow.Features.Video.Models"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
              xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
              x:Class="Nexaflow.Features.Video.Views.VideoTransportBar"
@@ -59,53 +59,41 @@
                         AutomationProperties.Name="{loc:Str Video.Transport.Volume}"
                         AutomationProperties.AutomationId="Video_Volume"/>
 
-                <!-- Playback speed: the button reads the rate it is on. -->
+                <!-- Playback speed: the button reads the rate it is on, and the menu ticks it. -->
                 <Button Name="SpeedButton" Classes="transport" Content="{Binding RateLabel}"
                         ToolTip.Tip="{loc:Str Video.Transport.Speed}"
                         AutomationProperties.AutomationId="Video_Speed">
                     <Button.Flyout>
-                        <Flyout Placement="Top">
-                            <Border Classes="popup" Padding="0,4" CornerRadius="4">
-                                <StackPanel Name="SpeedMenu" MinWidth="84">
-                                    <Button Classes="transport menuEntry" Content="1×"
-                                            AutomationProperties.AutomationId="Video_Speed_1x"
-                                            Command="{Binding SetSpeedCommand}" CommandParameter="1"/>
-                                    <Button Classes="transport menuEntry" Content="1.25×"
-                                            AutomationProperties.AutomationId="Video_Speed_1_25x"
-                                            Command="{Binding SetSpeedCommand}" CommandParameter="1.25"/>
-                                    <Button Classes="transport menuEntry" Content="1.5×"
-                                            AutomationProperties.AutomationId="Video_Speed_1_5x"
-                                            Command="{Binding SetSpeedCommand}" CommandParameter="1.5"/>
-                                    <Button Classes="transport menuEntry" Content="2×"
-                                            AutomationProperties.AutomationId="Video_Speed_2x"
-                                            Command="{Binding SetSpeedCommand}" CommandParameter="2"/>
-                                </StackPanel>
-                            </Border>
-                        </Flyout>
+                        <MenuFlyout Placement="TopEdgeAlignedLeft">
+                            <MenuItem Header="1×" ToggleType="Radio" GroupName="VideoSpeed"
+                                      IsChecked="{Binding RateLabel, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=1×}"
+                                      AutomationProperties.AutomationId="Video_Speed_1x"
+                                      Command="{Binding SetSpeedCommand}" CommandParameter="1"/>
+                            <MenuItem Header="1.25×" ToggleType="Radio" GroupName="VideoSpeed"
+                                      IsChecked="{Binding RateLabel, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=1.25×}"
+                                      AutomationProperties.AutomationId="Video_Speed_1_25x"
+                                      Command="{Binding SetSpeedCommand}" CommandParameter="1.25"/>
+                            <MenuItem Header="1.5×" ToggleType="Radio" GroupName="VideoSpeed"
+                                      IsChecked="{Binding RateLabel, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=1.5×}"
+                                      AutomationProperties.AutomationId="Video_Speed_1_5x"
+                                      Command="{Binding SetSpeedCommand}" CommandParameter="1.5"/>
+                            <MenuItem Header="2×" ToggleType="Radio" GroupName="VideoSpeed"
+                                      IsChecked="{Binding RateLabel, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=2×}"
+                                      AutomationProperties.AutomationId="Video_Speed_2x"
+                                      Command="{Binding SetSpeedCommand}" CommandParameter="2"/>
+                        </MenuFlyout>
                     </Button.Flyout>
                 </Button>
 
-                <!-- Subtitles: only when the file has text tracks; the tracks are read again as the menu opens. -->
+                <!-- Subtitles: only when the file has text tracks. The menu is filled as it opens, from the tracks the player
+                     has then, the one shown ticked (VideoTransportBar.OnSubtitleMenuOpening). -->
                 <Button Name="SubtitleButton" Classes="transport" IsVisible="{Binding HasSubtitles}"
                         ToolTip.Tip="{loc:Str Video.Transport.Subtitles}"
                         AutomationProperties.Name="{loc:Str Video.Transport.Subtitles}"
                         AutomationProperties.AutomationId="Video_Subtitles">
                     <icons:IconGlyph Icon="fluent:closed_caption"/>
                     <Button.Flyout>
-                        <Flyout Placement="Top">
-                            <Border Classes="popup" Padding="0,4" CornerRadius="4">
-                                <ItemsControl Name="SubtitleMenu" ItemsSource="{Binding SubtitleTracks}" MinWidth="120">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate DataType="models:SubtitleTrackOption">
-                                            <Button Classes="transport menuEntry" Content="{Binding Label}"
-                                                    AutomationProperties.AutomationId="Video_SubtitleTrack"
-                                                    Command="{Binding $parent[ItemsControl].((vm:VideoViewModel)DataContext).SetSubtitleCommand}"
-                                                    CommandParameter="{Binding}"/>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </Border>
-                        </Flyout>
+                        <MenuFlyout Placement="TopEdgeAlignedLeft"/>
                     </Button.Flyout>
                 </Button>
 

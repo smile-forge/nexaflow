@@ -77,7 +77,7 @@
                 <TextBlock DockPanel.Dock="Top" Text="{loc:Str Video.Info.Title}" Margin="14,12,14,6"
                            FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <ItemsControl ItemsSource="{Binding MediaInfo.Sections}" Margin="14,0,14,12">
+                    <ItemsControl ItemsSource="{Binding InfoSections}" Margin="14,0,14,12">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="models:MediaInfoSection">
                                 <StackPanel Margin="0,6,0,8">

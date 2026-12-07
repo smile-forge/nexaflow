@@ -165,10 +165,10 @@ public sealed class VideoPlayer : IDisposable
 
     // ── Subtitles ───────────────────────────────────────────────────────────
 
-    /// <summary>The text tracks the player has now, with "Off" first; just "Off" before the engine is open.</summary>
+    /// <summary>The text tracks the player has now, with "Off" first, the one shown marked; just "Off" before the engine is open.</summary>
     public IReadOnlyList<SubtitleTrackOption> SubtitleTracks(string offLabel, Func<int, string> unnamed)
     {
-        var tracks = new List<SubtitleTrackOption> { new(null, offLabel) };
+        var tracks = new List<SubtitleTrackOption> { new(null, offLabel) { IsShown = true } };
         if (_mp is null) return tracks;
 
         MediaTrackList? list = null;
@@ -177,11 +177,13 @@ public sealed class VideoPlayer : IDisposable
             list = _mp.Tracks(TrackType.Text);
             if (list is null) return tracks;
             int n = 0;
-            foreach (MediaTrack tr in list)
+            foreach (var tr in MediaInfoReader.Tracks(list))
             {
                 n++;
-                tracks.Add(new SubtitleTrackOption(tr.Id, MediaInfoReader.FirstNonEmpty(tr.Name, tr.Description, tr.Language) ?? unnamed(n)));
+                tracks.Add(new SubtitleTrackOption(tr.Id, MediaInfoReader.FirstNonEmpty(tr.Name, tr.Description, tr.Language) ?? unnamed(n))
+                           { IsShown = tr.Selected });
             }
+            if (!tracks.Skip(1).Any(t => t.IsShown)) tracks[0] = tracks[0] with { IsShown = true };
         }
         catch { /* the tracks could not be listed: "Off" stands alone */ }
         finally { (list as IDisposable)?.Dispose(); }

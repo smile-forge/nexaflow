@@ -1,6 +1,6 @@
 <!--
-    The video player's look: flat overlay buttons on the transport bar, the accent under the pointer; the entries of its speed and
-    subtitle menus; the invisible button over the picture that turns a click into play/pause; the scene strip's thumbnails, framed in
+    The video player's look: flat overlay buttons on the transport bar, the accent under the pointer; the invisible button over the
+    picture that turns a click into play/pause; the scene strip's thumbnails, framed in
     the accent under the pointer and for the scene the playhead is in; and the bar's sliders, a thin rail filled in the accent up to
     the thumb. Every colour is a theme token, reached dynamically, so a theme change repaints the page.
 -->
@@ -94,13 +94,7 @@
         <Setter Property="CornerRadius" Value="8"/>
     </Style>
 
-    <!-- ── A speed or subtitle menu's entry ────────────────────────── -->
-    <Style Selector="Button.menuEntry">
-        <Setter Property="HorizontalAlignment" Value="Stretch"/>
-        <Setter Property="HorizontalContentAlignment" Value="Left"/>
-        <Setter Property="Padding" Value="14,6"/>
-        <Setter Property="FontSize" Value="13"/>
-    </Style>
+
 
     <!-- ── The invisible button over the picture: a click is play/pause ── -->
     <Style Selector="Button.clickCatcher">

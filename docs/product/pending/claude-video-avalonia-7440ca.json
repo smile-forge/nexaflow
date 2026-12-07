@@ -88,7 +88,7 @@
             "type": "code",
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/VideoViewTests.cs",
             "class": "VideoViewTests",
-            "method": "TheSpeedMenu_SetsTheRate_AndClosesAsItIsPicked"
+            "method": "TheSpeedMenu_SetsTheRate_TicksIt_AndClosesAsItIsPicked"
           }
         ]
       }

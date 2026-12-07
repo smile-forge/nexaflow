@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -9,32 +10,41 @@ namespace Nexaflow.Features.Video.Views;
 
 /// <summary>
 /// The transport bar the tab and the fullscreen window both carry over the same <see cref="VideoViewModel"/>. What is the view's
-/// own: a menu entry picked closes its menu, the subtitle menu reads the tracks again as it opens, and the wheel over the volume
-/// steps it.
+/// own: the subtitle menu filled as it opens, from the tracks the player has then, and the wheel over the volume stepping it.
 /// </summary>
 public partial class VideoTransportBar : UserControl
 {
     public VideoTransportBar()
     {
         InitializeComponent();
-        SpeedMenu.AddHandler(Button.ClickEvent, OnMenuEntryClick);
-        SubtitleMenu.AddHandler(Button.ClickEvent, OnMenuEntryClick);
-        if (SubtitleButton.Flyout is PopupFlyoutBase subtitles) subtitles.Opening += OnSubtitleMenuOpening;
+        if (SubtitleButton.Flyout is MenuFlyout subtitles) subtitles.Opening += OnSubtitleMenuOpening;
         VolumeSlider.AddHandler(PointerWheelChangedEvent, OnVolumeWheel, RoutingStrategies.Tunnel);
     }
 
     private VideoViewModel? ViewModel => DataContext as VideoViewModel;
 
-    /// <summary>A menu entry picked closes its menu — once the entry has run its command, which it does after its Click: shut at once,
-    /// the entry would leave the window, and its command with it, first.</summary>
-    private void OnMenuEntryClick(object? sender, RoutedEventArgs e) =>
-        Dispatcher.UIThread.Post(() =>
+    /// <summary>The tracks are known only once playback has built them, so they are read again each time the menu opens; each entry
+    /// shows its track, the one shown now ticked.</summary>
+    private void OnSubtitleMenuOpening(object? sender, EventArgs e)
+    {
+        if (ViewModel is not { } page || sender is not MenuFlyout menu) return;
+        page.RefreshSubtitleTracks();
+        menu.Items.Clear();
+        foreach (var track in page.SubtitleTracks)
         {
-            SpeedButton.Flyout?.Hide();
-            SubtitleButton.Flyout?.Hide();
-        });
-
-    private void OnSubtitleMenuOpening(object? sender, EventArgs e) => ViewModel?.RefreshSubtitleTracks();
+            var entry = new MenuItem
+            {
+                Header           = track.Label,
+                ToggleType       = MenuItemToggleType.Radio,
+                GroupName        = "VideoSubtitles",
+                IsChecked        = track.IsShown,
+                Command          = page.SetSubtitleCommand,
+                CommandParameter = track,
+            };
+            AutomationProperties.SetAutomationId(entry, "Video_SubtitleTrack");
+            menu.Items.Add(entry);
+        }
+    }
 
     /// <summary>A notch of the wheel over the volume steps it, as the arrow keys do.</summary>
     private void OnVolumeWheel(object? sender, PointerWheelEventArgs e)
