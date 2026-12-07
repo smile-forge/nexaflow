@@ -25,9 +25,20 @@ public partial class TabularView : UserControl, IDisposable
     /// <summary>The widest a column is fitted to its words, so one long cell does not push the rest out of view.</summary>
     private const double FittedWidthLimit = 360;
 
+    /// <summary>The narrowest a column is fitted, so the longer values further down a file are not all cut short.</summary>
+    private const double FittedWidthFloor = 80;
+
+    /// <summary>The room a sorted column's chevron takes beside its header's words.</summary>
+    private const double SortGlyphRoom = 16;
+
     private TabularViewModel? _model;
+    private TabularRowNumberColumn? _numbers;
     private bool _placesPending;
     private bool _fitPending;
+
+    // The places the grid last showed, first and last.
+    private int _shownFirst;
+    private int _shownLast = -1;
 
     public TabularView() => InitializeComponent();
 
@@ -74,13 +85,15 @@ public partial class TabularView : UserControl, IDisposable
         var header  = (IDataTemplate)Resources["ColumnHeader"]!;
         var numbers = (IDataTemplate)Resources["RowNumberHeader"]!;
 
-        var columns = new List<NexaGridColumn> { new TabularRowNumberColumn(numbers.Build(_model)!) };
+        _numbers = new TabularRowNumberColumn(numbers.Build(_model)!);
+        var columns = new List<NexaGridColumn> { _numbers };
         foreach (var column in _model.Columns)
             columns.Add(new TabularGridColumn(column, header, ActionsMenu(column), _model.IsSmallMode));
 
         Table.Columns.Clear();
         Table.Columns.AddRange(columns);
         _fitPending = _model.Columns.Count > 0;
+        FitRowNumbers();
         FitColumns();
     }
 
@@ -104,9 +117,23 @@ public partial class TabularView : UserControl, IDisposable
             foreach (var column in Table.Columns.OfType<TabularGridColumn>())
             {
                 Table.AutoFit(column);
-                if (column.ActualWidth > FittedWidthLimit) column.Width = new Avalonia.Controls.GridLength(FittedWidthLimit);
+                var room  = column.IsSortable ? SortGlyphRoom : 0;
+                var width = Math.Clamp(column.ActualWidth + room, FittedWidthFloor, FittedWidthLimit);
+                column.Width = new Avalonia.Controls.GridLength(width);
             }
         }, DispatcherPriority.Loaded);
+    }
+
+    /// <summary>The "#" column as wide as the longest row number the file has, so no number is cut short wherever the view goes.</summary>
+    private void FitRowNumbers()
+    {
+        if (_numbers is null || _model is null) return;
+        var digits = Math.Max(2, Math.Max(1, _model.TotalRowCount).ToString(System.Globalization.CultureInfo.InvariantCulture).Length);
+        var widest = new TextBlock { Text = new string('0', digits) };
+        widest.Classes.Add("rowNumber");
+        widest.Measure(Avalonia.Size.Infinity);
+        var width = widest.DesiredSize.Width + widest.Margin.Left + widest.Margin.Right + 8;
+        if (Math.Abs(_numbers.Width.Value - width) > 0.5) _numbers.Width = new Avalonia.Controls.GridLength(width);
     }
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
@@ -115,6 +142,9 @@ public partial class TabularView : UserControl, IDisposable
         {
             case nameof(TabularViewModel.Window):
                 FitColumns();
+                break;
+            case nameof(TabularViewModel.TotalRowCount):
+                FitRowNumbers();
                 break;
             case nameof(TabularViewModel.IsSmallMode):
                 foreach (var column in Table.Columns.OfType<TabularGridColumn>()) column.CanSort = _model?.IsSmallMode == true;
@@ -149,13 +179,23 @@ public partial class TabularView : UserControl, IDisposable
                 first = Math.Min(first, row.Index);
                 last  = Math.Max(last, row.Index);
             }
-            if (last >= 0) _model.ShowPlaces(first, last);
+            if (last < 0) return;
+            _shownFirst = first;
+            _shownLast  = last;
+            _model.ShowPlaces(first, last);
         }, DispatcherPriority.Background);
     }
 
-    /// <summary>The page asked for a place to be brought into view.</summary>
-    private void OnScrollRequested(object? sender, int place)
-        => Dispatcher.UIThread.Post(() => Table.ScrollIntoView(place), DispatcherPriority.Loaded);
+    /// <summary>
+    /// The page asked for a place to be brought into view, at the top of it: a place below the view is reached by bringing the place a view's
+    /// height beneath it into view first, which leaves it at the top; one above is brought into view, where it lands at the top already.
+    /// </summary>
+    private void OnScrollRequested(object? sender, int place) => Dispatcher.UIThread.Post(() =>
+    {
+        var span = Math.Max(0, _shownLast - _shownFirst - 2);
+        if (place > _shownLast && span > 0) Table.ScrollIntoView(Math.Min(Table.RowCount - 1, place + span));
+        Table.ScrollIntoView(place);
+    }, DispatcherPriority.Loaded);
 
     /// <summary>The rows selected, as runs of places, are the page's selection.</summary>
     private void OnTableSelectionChanged(object? sender, SelectionChangedEventArgs e)

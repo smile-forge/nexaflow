@@ -15,6 +15,7 @@ using Nexaflow.Features.Tabular.Templates;
 using Nexaflow.Features.Tabular.ViewModels;
 using Nexaflow.Features.Tabular.Views;
 using Nexaflow.IO.Common;
+using Nexaflow.Search;
 using Nexaflow.Session;
 using Nexaflow.Shell.Themes;
 using Nexaflow.Tests.Fixtures;
@@ -70,8 +71,9 @@ public class TabularViewTests
     private static IShellServices Shell()
     {
         var shell = Substitute.For<IShellServices>();
-        shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => { call.Arg<Action>()(); return Task.CompletedTask; });
-        shell.RunOnUiAsync(Arg.Any<Func<Task<bool>>>()).Returns(call => call.Arg<Func<Task<bool>>>()());
+        // As the shell's own does: the work is handed to the UI thread, wherever it was asked from — the row count asks from its own.
+        shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => Dispatcher.UIThread.InvokeAsync(call.Arg<Action>()).GetTask());
+        shell.RunOnUiAsync(Arg.Any<Func<Task<bool>>>()).Returns(call => Dispatcher.UIThread.InvokeAsync(call.Arg<Func<Task<bool>>>()));
         return shell;
     }
 
@@ -234,6 +236,29 @@ public class TabularViewTests
         var actions = page.ActionsFor(page.Columns[1]);
         CollectionAssert.IsSubsetOf(new[] { "Rename column…", "Merge with previous", "Filter this column", "Split by", "Evaluate as" },
                                     actions.Select(a => a.Header).ToArray());
+        window.Close();
+    });
+
+    [TestMethod]
+    [CoversNode("tabular-search")]
+    public void ARowASearchFound_IsBroughtIntoView_AndWashed() => HeadlessShell.RunAsync(async () =>
+    {
+        var rows = new StringBuilder("name,age,city\n");
+        for (var i = 0; i < 400; i++) rows.Append(i == 300 ? "needle,1,Reykjavik\n" : $"person{i},{i % 90},town {i}\n");
+        var (page, view, window, grid) = await OpenAsync(Sample(rows.ToString(), "people.csv"));
+
+        await page.SearchAsync(SearchSyntax.ParseRequest("needle"), display: true, default);
+        await Until(window, () => grid.RowAt(300) is not null, "the view goes to the row found");
+
+
+    var found = grid.RowAt(300)!;
+        var item = (TabularRowViewModel)found.DataContext!;
+        Assert.IsTrue(item.IsSearchHit, $"the page marks the row it found: {item.AbsoluteIndex}");
+    Assert.IsTrue(TabularRowMarks.GetIsSearchHit(found), "the row's mark follows its item — a row the grid used before for another");
+    Assert.IsTrue(TabularRowMarks.GetIsAlternate(grid.RowAt(301)!), "every other row is shaded, there too");
+        Assert.IsTrue(found.TryFindResource("Search.RowWash", found.ActualThemeVariant, out var wash));
+        Assert.AreSame(wash, found.Background, "the row found is washed");
+        Assert.AreNotSame(wash, grid.RowAt(299)?.Background, "the rest are not");
         window.Close();
     });
 

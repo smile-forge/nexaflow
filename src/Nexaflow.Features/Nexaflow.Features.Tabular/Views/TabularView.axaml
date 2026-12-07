@@ -19,10 +19,12 @@
     <UserControl.Styles>
         <StyleInclude Source="avares://Nexaflow.Features.Tabular/Views/TabularStyles.axaml"/>
 
-        <!-- The rows: every other one shaded, the "?" search's wash on the rows it found; the grid's own selection wash outranks both. -->
+        <!-- The rows: every other one shaded, the "?" search's wash on the rows it found; the grid's own selection wash outranks both.
+             Reflection bindings: a row the grid hands on to another item passes through a placeholder's null item on the way, after which
+             a compiled binding in a style setter no longer follows it (Avalonia 12), and the marks would stick at their first values. -->
         <Style Selector="tables|NexaGrid#Table tables|NexaGridRow" x:DataType="vm:TabularRowViewModel">
-            <Setter Property="views:TabularRowMarks.IsAlternate" Value="{Binding IsAlternate}"/>
-            <Setter Property="views:TabularRowMarks.IsSearchHit" Value="{Binding IsSearchHit}"/>
+            <Setter Property="views:TabularRowMarks.IsAlternate" Value="{ReflectionBinding IsAlternate}"/>
+            <Setter Property="views:TabularRowMarks.IsSearchHit" Value="{ReflectionBinding IsSearchHit}"/>
         </Style>
         <Style Selector="tables|NexaGrid#Table tables|NexaGridRow[(views|TabularRowMarks.IsAlternate)=True]">
             <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
@@ -38,6 +40,12 @@
             <Setter Property="IsEnabled" Value="{Binding IsEnabled}"/>
             <Setter Property="ItemsSource" Value="{Binding Items}"/>
             <Setter Property="ToolTip.Tip" Value="{Binding ToolTip}"/>
+            <!-- Words as they are: an underscore in an entry ("Underscore (_)") is a character, not an access key's mark. -->
+            <Setter Property="HeaderTemplate">
+                <DataTemplate x:DataType="x:String">
+                    <TextBlock Text="{Binding}"/>
+                </DataTemplate>
+            </Setter>
         </Style>
     </UserControl.Styles>
 
