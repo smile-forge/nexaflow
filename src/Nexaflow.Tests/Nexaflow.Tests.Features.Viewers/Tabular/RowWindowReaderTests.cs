@@ -42,7 +42,7 @@ public class RowWindowReaderTests
         var path = WriteRows(1000, header: false);
         try
         {
-            var reader = new RowWindowReader(VirtualFileSystem.Instance, path, Encoding.UTF8, 0, new DataShape(Shape(false), null));
+            using var reader = new RowWindowReader(VirtualFileSystem.Instance, path, Encoding.UTF8, 0, new DataShape(Shape(false), null));
             var rows = reader.GetVisibleAsync(400, 150, _ => true, CancellationToken.None).Result;
             Assert.AreEqual(150, rows.Count);
             Assert.AreEqual(400, rows[0].AbsoluteIndex);
@@ -52,12 +52,36 @@ public class RowWindowReaderTests
     }
 
     [TestMethod]
-    public void GetVisible_FilterApplied_KeepsScanningUntil150Visible()
+    [CoversNode("tabular-windowed-load")]
+    public void GetVisible_RunsOneAfterAnother_ReadOn_AndTheFileIsLetGoOnceReadsStop()
     {
         var path = WriteRows(1000, header: false);
         try
         {
             var reader = new RowWindowReader(VirtualFileSystem.Instance, path, Encoding.UTF8, 0, new DataShape(Shape(false), null));
+            var first  = reader.GetVisibleAsync(0, 512, _ => true, CancellationToken.None).Result;
+            var second = reader.GetVisibleAsync(512, 512, _ => true, CancellationToken.None).Result;
+            var back   = reader.GetVisibleAsync(100, 3, _ => true, CancellationToken.None).Result;
+
+            Assert.AreEqual(511, first[^1].AbsoluteIndex);
+            CollectionAssert.AreEqual(Enumerable.Range(512, 488).ToArray(), second.Select(r => r.AbsoluteIndex).ToArray(),
+                                      "a run read on from where the last stopped has the rows it would have read afresh");
+            CollectionAssert.AreEqual(new[] { "100", "101", "102" }, back.Select(r => r.Cells[1]).ToArray(), "and one behind it reads afresh");
+
+            Thread.Sleep(1500);
+            File.Delete(path);
+            Assert.IsFalse(File.Exists(path), "once reads stop, the file is let go of");
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void GetVisible_FilterApplied_KeepsScanningUntil150Visible()
+    {
+        var path = WriteRows(1000, header: false);
+        try
+        {
+            using var reader = new RowWindowReader(VirtualFileSystem.Instance, path, Encoding.UTF8, 0, new DataShape(Shape(false), null));
             // Keep only even-indexed rows (value is the index, "0","1",…).
             bool Filter(string[] cells) => int.Parse(cells[1]) % 2 == 0;
             var rows = reader.GetVisibleAsync(0, 150, Filter, CancellationToken.None).Result;
@@ -75,7 +99,7 @@ public class RowWindowReaderTests
         var path = WriteRows(10, header: true);
         try
         {
-            var reader = new RowWindowReader(VirtualFileSystem.Instance, path, Encoding.UTF8, 0, new DataShape(Shape(true), null));
+            using var reader = new RowWindowReader(VirtualFileSystem.Instance, path, Encoding.UTF8, 0, new DataShape(Shape(true), null));
             var rows = reader.GetVisibleAsync(0, 50, _ => true, CancellationToken.None).Result;
             Assert.AreEqual(10, rows.Count);
             Assert.AreEqual(0,  rows[0].AbsoluteIndex);
@@ -90,7 +114,7 @@ public class RowWindowReaderTests
         var path = WriteRows(100, header: false);
         try
         {
-            var reader = new RowWindowReader(VirtualFileSystem.Instance, path, Encoding.UTF8, 0, new DataShape(Shape(false), null));
+            using var reader = new RowWindowReader(VirtualFileSystem.Instance, path, Encoding.UTF8, 0, new DataShape(Shape(false), null));
             var rows = reader.GetVisibleAsync(90, 150, _ => true, CancellationToken.None).Result;
             Assert.AreEqual(10, rows.Count);
             Assert.AreEqual(99, rows[^1].AbsoluteIndex);
@@ -109,7 +133,7 @@ public class RowWindowReaderTests
         var path = WriteRows(1000, header: false);
         try
         {
-            var reader = new RowWindowReader(VirtualFileSystem.Instance, path, Encoding.UTF8, 0, new DataShape(Shape(false), null));
+            using var reader = new RowWindowReader(VirtualFileSystem.Instance, path, Encoding.UTF8, 0, new DataShape(Shape(false), null));
 
             // First scan from 0 writes anchors at 200, 400, 600, 800.
             var first = reader.GetVisibleAsync(0, 1000, _ => true, CancellationToken.None).Result;
@@ -144,7 +168,7 @@ public class RowWindowReaderTests
         var path = WriteRows(2000, header: false);
         try
         {
-            var reader = new RowWindowReader(VirtualFileSystem.Instance, path, Encoding.UTF8, 0, new DataShape(Shape(false), null));
+            using var reader = new RowWindowReader(VirtualFileSystem.Instance, path, Encoding.UTF8, 0, new DataShape(Shape(false), null));
             using var cts = new CancellationTokenSource();
             cts.Cancel();  // already cancelled before the call
             // Must not throw OperationCanceledException.
@@ -161,7 +185,7 @@ public class RowWindowReaderTests
         var path = WriteRows(5000, header: false);
         try
         {
-            var reader = new RowWindowReader(VirtualFileSystem.Instance, path, Encoding.UTF8, 0, new DataShape(Shape(false), null));
+            using var reader = new RowWindowReader(VirtualFileSystem.Instance, path, Encoding.UTF8, 0, new DataShape(Shape(false), null));
             var a = reader.GetVisibleAsync(2000, 150, _ => true, CancellationToken.None).Result;
             var b = reader.GetVisibleAsync(2000, 150, _ => true, CancellationToken.None).Result;
             CollectionAssert.AreEqual(a.Select(r => r.AbsoluteIndex).ToArray(),

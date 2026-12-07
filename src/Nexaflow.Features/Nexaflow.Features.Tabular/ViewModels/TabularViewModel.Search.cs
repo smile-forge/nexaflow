@@ -1,11 +1,10 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common.Search;
-using Nexaflow.Features.Tabular.Streaming;
-using Nexaflow.Search;
-using Nexaflow.Localization;
-using System.Globalization;
 using Nexaflow.IO.Common;
+using Nexaflow.Localization;
+using Nexaflow.Search;
 
 namespace Nexaflow.Features.Tabular.ViewModels;
 
@@ -18,6 +17,10 @@ namespace Nexaflow.Features.Tabular.ViewModels;
 /// per-column and typed (numeric range, date range, tri-state boolean); "?" asks whether ANY cell
 /// matches, which no column filter can express. Writing the query into the filter panel would also
 /// silently rewrite the user's filters and inherit that filter's swallow-bad-regex behaviour.
+/// </para>
+/// <para>
+/// A search displayed reveals: it washes the rows it found and moves the view to the first. The agent's chosen hits pin: the grid then
+/// lists those rows alone, until the search is cleared.
 /// </para>
 /// </summary>
 public sealed partial class TabularViewModel : ISearchable
@@ -36,9 +39,9 @@ public sealed partial class TabularViewModel : ISearchable
     [ObservableProperty] private bool   _isSearchTruncated;
     [ObservableProperty] private string _currentSearchTerm = string.Empty;
 
-    private int[]         _matchRows = [];       // absolute row indices, ascending
-    private int           _currentMatchIndex = -1;
-    private HashSet<int>? _restrictRows;         // non-null ⇒ the grid is pinned to these rows
+    private int[]  _matchRows = [];       // absolute row indices, ascending
+    private int    _currentMatchIndex = -1;
+    private int[]? _pinnedRows;           // non-null ⇒ the grid lists these rows alone
 
     // ── ISearchable ───────────────────────────────────────────────────────────
 
@@ -57,7 +60,7 @@ public sealed partial class TabularViewModel : ISearchable
 
     public async Task<SearchOutcome> SearchAsync(SearchRequest request, bool display, CancellationToken ct)
     {
-        if (_source is null) return SearchOutcome.Unsupported("No tabular data is loaded yet.");
+        if (_file?.Rows is not { } source) return SearchOutcome.Unsupported("No tabular data is loaded yet.");
         if (!TextSearchMatcher.TryCreate(request, out var matcher, out var error))
             return SearchOutcome.Unsupported(error);
 
@@ -65,7 +68,7 @@ public sealed partial class TabularViewModel : ISearchable
         // and the agent calls this from its own thread.
         var columnFilter = BuildColumnFilter();
 
-        var rows = await _source.GetVisibleAsync(
+        var rows = await source.GetVisibleAsync(
             0, SearchScanCap, cells => columnFilter(cells) && cells.Any(matcher!.Matches), ct);
 
         // A cancelled scan returns a PARTIAL list rather than throwing, so treating it as a result
@@ -113,7 +116,7 @@ public sealed partial class TabularViewModel : ISearchable
     }
 
     /// <summary>Narrows the grid to the agent's chosen rows. Honest here in a way it isn't for a single
-    /// document: the window really can be pinned to an arbitrary set of absolute indices.</summary>
+    /// document: the grid really can list an arbitrary set of rows.</summary>
     public async Task<bool> ShowResultsAsync(IReadOnlyList<SearchHit> hits, CancellationToken ct)
     {
         var rows = hits.Select(h => int.TryParse(h.Id, NumberStyles.Integer, CultureInfo.InvariantCulture, out var r) ? r : -1)
@@ -126,13 +129,12 @@ public sealed partial class TabularViewModel : ISearchable
         return await _shell.RunOnUiAsync(async () =>
         {
             _matchRows         = rows;
-            _restrictRows      = [.. rows];
+            _pinnedRows        = rows;
             _currentMatchIndex = 0;
             SearchMatchCount   = rows.Length;
             IsSearchTruncated  = false;
             IsSearchActive     = true;
-            FocalRow           = rows[0];
-            await RefreshWindowAsync();
+            await ReshowAsync(rows[0]);
             return true;
         });
     }
@@ -141,18 +143,19 @@ public sealed partial class TabularViewModel : ISearchable
 
     private async Task Show(IReadOnlyList<HydratedRow> rows, string term, bool truncated)
     {
+        var wasPinned      = _pinnedRows is not null;
         _matchRows         = [.. rows.Select(r => r.AbsoluteIndex)];
         _currentMatchIndex = _matchRows.Length > 0 ? 0 : -1;
-        _restrictRows      = null;   // a search reveals; only ShowResultsAsync pins
+        _pinnedRows        = null;   // a search reveals; only ShowResultsAsync pins
         SearchMatchCount   = rows.Count;
         IsSearchTruncated  = truncated;
         CurrentSearchTerm  = term;
         IsSearchActive     = true;   // true even at zero matches: "no matches for X" is a result to show
 
-        if (_matchRows.Length == 0) { ApplySearchHitsToWindow(); return; }
-
-        FocalRow = _matchRows[0];
-        await RefreshWindowAsync();
+        var first = _matchRows.Length > 0 ? _matchRows[0] : -1;
+        if (wasPinned) await ReshowAsync(first);
+        else if (first >= 0) await MoveToRowAsync(first);
+        ApplySearchHitsToWindow();
     }
 
     private void ApplySearchHitsToWindow()
@@ -164,6 +167,18 @@ public sealed partial class TabularViewModel : ISearchable
         }
         var hits = new HashSet<int>(_matchRows);
         foreach (var row in Window) row.IsSearchHit = hits.Contains(row.AbsoluteIndex);
+    }
+
+    /// <summary>Lets go of the search without moving the view — the rows it named have moved.</summary>
+    private void ForgetSearch()
+    {
+        _matchRows         = [];
+        _currentMatchIndex = -1;
+        _pinnedRows        = null;
+        SearchMatchCount   = 0;
+        IsSearchTruncated  = false;
+        CurrentSearchTerm  = string.Empty;
+        IsSearchActive     = false;
     }
 
     // ── Navigation / dismissal (the toolbar chip) ─────────────────────────────
@@ -186,24 +201,17 @@ public sealed partial class TabularViewModel : ISearchable
     {
         if (_matchRows.Length == 0) return;
         _currentMatchIndex = (_currentMatchIndex + delta + _matchRows.Length) % _matchRows.Length;
-        FocalRow = _matchRows[_currentMatchIndex];
-        await RefreshWindowAsync();
+        await MoveToRowAsync(_matchRows[_currentMatchIndex]);
     }
 
     [RelayCommand]
     private async Task ClearSearchAsync()
     {
-        var wasPinned      = _restrictRows is not null;
-        _matchRows         = [];
-        _currentMatchIndex = -1;
-        _restrictRows      = null;
-        SearchMatchCount   = 0;
-        IsSearchTruncated  = false;
-        CurrentSearchTerm  = string.Empty;
-        IsSearchActive     = false;
+        var wasPinned = _pinnedRows is not null;
+        ForgetSearch();
 
-        // Un-pinning changes which rows belong in the window; a plain reveal doesn't.
-        if (wasPinned) await RefreshWindowAsync();
+        // Un-pinning changes which rows are listed, and leaves the view where it was; a plain reveal only un-washes.
+        if (wasPinned) await ReshowAsync(FocalRow);
         else ApplySearchHitsToWindow();
     }
 }

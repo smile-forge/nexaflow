@@ -1,0 +1,57 @@
+<!--
+    Options → Tabular Templates: the saved templates, each renamed in place or removed, with where and to what each applies. Nothing is
+    written until Options' Save. DataContext = a TabularTemplatesEditorViewModel.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Tabular.ViewModels"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Tabular.Controls.TabularTemplatesEditorControl"
+             x:DataType="vm:TabularTemplatesEditorViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.note">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Margin" Value="2,3,0,0"/>
+        </Style>
+        <Style Selector="Button.remove">
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+            <Setter Property="MinWidth" Value="72"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </UserControl.Styles>
+
+    <DockPanel Margin="12">
+        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,10" TextWrapping="Wrap" FontSize="12"
+                   Foreground="{DynamicResource TextMutedBrush}" Text="{loc:Str Tabular.Options.Intro}"/>
+
+        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" FontSize="12"
+                   Foreground="{DynamicResource TextMutedBrush}" Text="{loc:Str Tabular.Options.Empty}"
+                   IsVisible="{Binding IsEmpty}"/>
+
+        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" IsVisible="{Binding !IsEmpty}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:TabularTemplateRow">
+                            <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="8,6">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel>
+                                        <TextBox Text="{Binding Name}" FontSize="12" HorizontalAlignment="Left" MinWidth="200"/>
+                                        <TextBlock Classes="note" Text="{Binding ScopeSummary}"/>
+                                        <TextBlock Classes="note" Margin="2,1,0,0" Text="{Binding ColumnsSummary}"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Classes="remove" Content="{loc:Str Tabular.Options.Remove}"
+                                            Command="{Binding $parent[UserControl].((vm:TabularTemplatesEditorViewModel)DataContext).RemoveCommand}"
+                                            CommandParameter="{Binding}"
+                                            AutomationProperties.AutomationId="TabularTemplates_Remove"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+    </DockPanel>
+</UserControl>

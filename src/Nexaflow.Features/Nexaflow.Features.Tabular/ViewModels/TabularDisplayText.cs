@@ -57,4 +57,12 @@ public static class TabularDisplayText
             _                   => Str.Format("Tabular.Shape.NoQuotesNoHeaderFormat", name),
         };
     }
+
+    /// <summary>A separator as a menu shows it beside its name: a tab as \t, a space as a middle dot, anything else as itself.</summary>
+    public static string SeparatorGlyph(char separator) => separator switch
+    {
+        '\t' => "\\t",
+        ' '  => "·",
+        _    => separator.ToString(),
+    };
 }

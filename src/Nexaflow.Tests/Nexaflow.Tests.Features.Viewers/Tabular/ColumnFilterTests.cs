@@ -1,6 +1,6 @@
 using System;
 using Nexaflow.Features.Tabular.Detection;
-using Nexaflow.Features.Tabular.ViewModels;
+using Nexaflow.Features.Tabular.Models;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Features.Tabular;
