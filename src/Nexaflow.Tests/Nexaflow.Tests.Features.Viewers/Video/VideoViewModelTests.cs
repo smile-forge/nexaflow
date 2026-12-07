@@ -11,7 +11,7 @@ namespace Nexaflow.Tests.Features.Video;
 /// <summary>
 /// Headless command/state logic behind the Video transport &amp; overlay buttons. The constructor builds no
 /// libvlc engine (that happens in <c>LoadAsync</c>), and every pure-state command guards a null player — so
-/// the toggles, the speed/rate state, the subtitle-menu state and the derived visibility flags all run here
+/// the toggles, the speed/rate state, the subtitle list and the derived visibility flags all run here
 /// without a native device. The engine-bound commands (TogglePlayPause / Step / Mute / SeekToKeyframe /
 /// LoadAsync / keyframe generation / frame capture) need a real MediaPlayer + decodable clip and are covered
 /// by the UI journey instead.
@@ -67,28 +67,13 @@ public class VideoViewModelTests
 
     [TestMethod]
     [CoversNode("video-speed")]
-    public void ToggleSpeedMenu_FlipsOpenState()
+    public void SetSpeed_UpdatesRateAndLabel_EngineSafe()
     {
         var vm = Make();
-        Assert.IsFalse(vm.IsSpeedMenuOpen);
-        vm.ToggleSpeedMenuCommand.Execute(null);
-        Assert.IsTrue(vm.IsSpeedMenuOpen);
-        vm.ToggleSpeedMenuCommand.Execute(null);
-        Assert.IsFalse(vm.IsSpeedMenuOpen);
-    }
-
-    [TestMethod]
-    [CoversNode("video-speed")]
-    public void SetSpeed_UpdatesRateAndLabel_AndClosesMenu_EngineSafe()
-    {
-        var vm = Make();
-        vm.ToggleSpeedMenuCommand.Execute(null);
-        Assert.IsTrue(vm.IsSpeedMenuOpen);
 
         vm.SetSpeedCommand.Execute("1.5");        // OnPlaybackRateChanged must not throw with no engine
         Assert.AreEqual(1.5, vm.PlaybackRate, 1e-9);
         Assert.AreEqual("1.5×", vm.RateLabel);
-        Assert.IsFalse(vm.IsSpeedMenuOpen);       // picking a speed closes the menu
 
         vm.SetSpeedCommand.Execute("1");
         Assert.AreEqual(1.0, vm.PlaybackRate, 1e-9);
@@ -97,40 +82,37 @@ public class VideoViewModelTests
 
     [TestMethod]
     [CoversNode("video-speed")]
-    public void SetSpeed_IgnoresUnparsableFactor_ButStillClosesMenu()
+    public void SetSpeed_IgnoresAFactorThatIsNoRate()
     {
         var vm = Make();
-        vm.IsSpeedMenuOpen = true;
         vm.SetSpeedCommand.Execute("not-a-number");
+        vm.SetSpeedCommand.Execute("0");
         Assert.AreEqual(1.0, vm.PlaybackRate, 1e-9);   // unchanged
-        Assert.IsFalse(vm.IsSpeedMenuOpen);
     }
 
     [TestMethod]
     [CoversNode("video-subtitles")]
-    public void ToggleSubtitleMenu_OpensWithOffEntry_EngineSafe()
+    public void RefreshSubtitleTracks_ListsOffFirst_EngineSafe()
     {
         var vm = Make();
-        Assert.IsFalse(vm.IsSubtitleMenuOpen);
 
-        vm.ToggleSubtitleMenuCommand.Execute(null);    // refreshes tracks: with no player, only "Off"
-        Assert.IsTrue(vm.IsSubtitleMenuOpen);
+        vm.RefreshSubtitleTracks();    // with no player, only "Off"
         Assert.AreEqual(1, vm.SubtitleTracks.Count);
         Assert.IsNull(vm.SubtitleTracks[0].Id);
         Assert.AreEqual("Off", vm.SubtitleTracks[0].Label);
 
-        vm.ToggleSubtitleMenuCommand.Execute(null);
-        Assert.IsFalse(vm.IsSubtitleMenuOpen);
+        vm.RefreshSubtitleTracks();    // read again as the menu opens again, not added to
+        Assert.AreEqual(1, vm.SubtitleTracks.Count);
     }
 
     [TestMethod]
     [CoversNode("video-subtitles")]
-    public void SetSubtitle_ClosesMenu_WithoutEngine()
+    public void SetSubtitle_WithoutEngine_IsANoOp()
     {
         var vm = Make();
-        vm.IsSubtitleMenuOpen = true;
-        vm.SetSubtitleCommand.Execute(new SubtitleTrackOption(null, "Off"));   // no player → no-op + close
-        Assert.IsFalse(vm.IsSubtitleMenuOpen);
+        vm.SetSubtitleCommand.Execute(new SubtitleTrackOption(null, "Off"));
+        vm.SetSubtitleCommand.Execute(new SubtitleTrackOption("3", "English"));
+        vm.SetSubtitleCommand.Execute(null);
     }
 
     [TestMethod]
@@ -140,6 +122,19 @@ public class VideoViewModelTests
         var vm = Make();
         vm.Volume = 40;                            // OnVolumeChanged must not throw with no engine
         Assert.AreEqual(40, vm.Volume);
+    }
+
+    [TestMethod]
+    [CoversNode("video-volume")]
+    public void StepVolume_MovesItWithinNoneToFull()
+    {
+        var vm = Make();
+        vm.StepVolume(VideoViewModel.VolumeStep);
+        Assert.AreEqual(100, vm.Volume, "full stays full");
+        vm.StepVolume(-VideoViewModel.VolumeStep);
+        Assert.AreEqual(95, vm.Volume);
+        for (var i = 0; i < 30; i++) vm.StepVolume(-VideoViewModel.VolumeStep);
+        Assert.AreEqual(0, vm.Volume, "and silent stays silent");
     }
 
     [TestMethod]

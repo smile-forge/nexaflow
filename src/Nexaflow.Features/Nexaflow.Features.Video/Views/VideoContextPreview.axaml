@@ -1,0 +1,30 @@
+<!--
+    Read-only reminder of the Video page for the conversation context panel: the first frame and how long it runs; the panel's
+    header names the file. Built fresh each time the chip is selected; it binds to the page's poster and duration but owns nothing
+    — never the live frame, which only the playing page paints.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Video.ViewModels"
+             xmlns:views="using:Nexaflow.Features.Video.Views"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             x:Class="Nexaflow.Features.Video.Views.VideoContextPreview"
+             x:DataType="vm:VideoViewModel">
+    <StackPanel Margin="8">
+        <Border MaxHeight="200" HorizontalAlignment="Left" CornerRadius="6" ClipToBounds="True"
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+            <Panel>
+                <icons:IconGlyph Icon="fluent:video_clip" FontSize="44" Opacity="0.4" Margin="48,28"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center"
+                                 Foreground="{DynamicResource TextMutedBrush}"/>
+                <Image Source="{Binding PosterPicture, Converter={x:Static views:FramePictureConverter.Instance}}"
+                       Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+            </Panel>
+        </Border>
+
+        <TextBlock Text="{Binding DurationDisplay}" Margin="0,8,0,0" FontSize="12"
+                   IsVisible="{Binding IsLoaded}"
+                   Foreground="{DynamicResource TextMutedBrush}"/>
+    </StackPanel>
+</UserControl>

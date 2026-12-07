@@ -133,13 +133,13 @@ Projects_Refresh
 
 
 
-# src/Nexaflow.Features/Nexaflow.Features.Video/Views/VideoControls.xaml
+# src/Nexaflow.Features/Nexaflow.Features.Video/Views/VideoTransportBar.axaml
 Video_Subtitles
 # A track row exists only inside the CC menu, and the CC button only when the file has text tracks; the
 # corpus clip is a 24-byte container that decodes nothing, so neither can be reached.
 Video_SubtitleTrack
 
-# src/Nexaflow.Features/Nexaflow.Features.Video/Views/VideoView.xaml
+# src/Nexaflow.Features/Nexaflow.Features.Video/Views/VideoView.axaml
 Video_BigPlay
 # Scene-strip thumbnails are built from decoded keyframes, which the undecodable corpus clip never yields.
 Video_Keyframe

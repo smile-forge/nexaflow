@@ -1,34 +1,51 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    The video player: libVLC 4 playback drawn by the page itself, a codec/metadata panel, a keyframe scene strip, fullscreen and
+    the AI frame capture; the Play Video action (FileActions/) and Gen Video in the New picker. What no view needs is its model
+    (Models/: the libVLC engine and what the parsed media says) and the frame sink libVLC decodes into (Rendering/); the page's
+    view-model stands over them, drawn by Avalonia views (Views/, [ViewFor]) with the control that paints the decoded frames
+    (Controls/), so the feature ships with the Avalonia shell, which finds it in its catalog.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- The frame sink copies decoded rows between native buffers. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
 
-    <!-- The app is win-x64 only (Core pins RuntimeIdentifier=win-x64). Under the "Any CPU" solution
-         platform VideoLAN.LibVLC.Windows would otherwise copy x64 + x86 + arm64 native trees (~120 MB+).
-         Disable the two we never load so only libvlc\win-x64 lands in the output (mirrors Core's
-         StripNonWinX64Runtimes intent, done up-front via the package's own switches). -->
+    <!-- The app is win-x64 only. Under the "Any CPU" solution platform VideoLAN.LibVLC.Windows would otherwise copy x64 + x86 +
+         arm64 native trees (~120 MB+); the two never loaded are switched off so only libvlc\win-x64 lands in the output. -->
     <VlcWindowsX86Enabled>false</VlcWindowsX86Enabled>
     <VlcWindowsArm64Enabled>false</VlcWindowsArm64Enabled>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
+    <!-- The engine only: the picture is decoded through libVLC's video callbacks into frames the page paints itself, so no
+         toolkit's native video view is needed. -->
     <PackageReference Include="LibVLCSharp" Version="4.0.0-alpha-20260626-10076" />
-    <PackageReference Include="LibVLCSharp.WPF" Version="4.0.0-alpha-20260626-10076" />
     <PackageReference Include="VideoLAN.LibVLC.Windows" Version="4.0.0-alpha-20260625" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- GenerationChoices: the options Gen Video offers, as the assistant's generate_video has them. -->
     <ProjectReference Include="..\..\Nexaflow.Media\Nexaflow.Media.csproj" />
+    <!-- [ViewFor], {loc:Str}, the draft strip and the minimize watcher that rests the picture. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <!-- IconGlyph: the transport's icons, tinted in the text colour as the shell draws every icon. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
 
 </Project>

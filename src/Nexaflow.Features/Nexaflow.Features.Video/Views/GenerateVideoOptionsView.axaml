@@ -1,0 +1,78 @@
+<!-- What Gen Video in the New picker makes: shown between the kinds and the name while it is chosen. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Video.ViewModels"
+             xmlns:media="using:Nexaflow.Media"
+             xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Video.Views.GenerateVideoOptionsView"
+             x:DataType="vm:GenerateVideoOptions"
+             AutomationProperties.AutomationId="Video_GenerateOptions">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.optionLabel">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="0,8,0,4"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Margin="0,8,0,0">
+        <!-- No model makes clips yet: why, and the download of one of Nexaflow's own where one waits on it. -->
+        <StackPanel IsVisible="{Binding !IsReady}">
+            <TextBlock Text="{loc:Str Video.Generate.NoModel}" FontSize="11" TextWrapping="Wrap" Classes="muted"/>
+            <Button Content="{loc:Str Video.Generate.Download}" Command="{Binding DownloadCommand}" Classes="row" HorizontalAlignment="Left" Margin="0,8,0,0"
+                    Padding="10,4" IsVisible="{Binding IsWaiting}"
+                    AutomationProperties.AutomationId="Video_GenerateDownload"/>
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding IsReady}">
+            <TextBlock Text="{loc:Str Video.Generate.WhatHappens}" Classes="optionLabel" Margin="0,0,0,4"/>
+            <TextBox Text="{Binding Prompt}" AcceptsReturn="True" TextWrapping="Wrap" Height="64"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     AutomationProperties.AutomationId="Video_GeneratePrompt"
+                     AutomationProperties.Name="{loc:Str Video.Generate.WhatHappens}"/>
+
+            <UniformGrid Columns="2">
+                <StackPanel Margin="0,0,8,0">
+                    <TextBlock Text="{loc:Str Video.Generate.Shape}" Classes="optionLabel"/>
+                    <ComboBox ItemsSource="{Binding Aspects}" SelectedItem="{Binding Aspect, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=media:GenerationChoice}"
+                              AutomationProperties.AutomationId="Video_GenerateShape"
+                              AutomationProperties.Name="{loc:Str Video.Generate.Shape}"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,8,0" IsVisible="{Binding Resolutions.Count, Converter={x:Static cv:CountConverters.IsPositive}}">
+                    <TextBlock Text="{loc:Str Video.Generate.Size}" Classes="optionLabel"/>
+                    <ComboBox ItemsSource="{Binding Resolutions}" SelectedItem="{Binding Resolution, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=media:GenerationChoice}"
+                              AutomationProperties.AutomationId="Video_GenerateSize"
+                              AutomationProperties.Name="{loc:Str Video.Generate.Size}"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,8,0">
+                    <TextBlock Text="{loc:Str Video.Generate.Length}" Classes="optionLabel"/>
+                    <ComboBox ItemsSource="{Binding Lengths}" SelectedItem="{Binding Length, Mode=TwoWay}" DisplayMemberBinding="{Binding Label, x:DataType=media:GenerationChoice}"
+                              AutomationProperties.AutomationId="Video_GenerateLength"
+                              AutomationProperties.Name="{loc:Str Video.Generate.Length}"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,8,0" IsVisible="{Binding Seeds}">
+                    <TextBlock Text="{loc:Str Video.Generate.Seed}" Classes="optionLabel"/>
+                    <TextBox Text="{Binding Seed}" ToolTip.Tip="{loc:Str Video.Generate.SeedTip}"
+                             AutomationProperties.AutomationId="Video_GenerateSeed"
+                             AutomationProperties.Name="{loc:Str Video.Generate.Seed}"/>
+                </StackPanel>
+            </UniformGrid>
+            <TextBlock Text="{loc:Str Video.Generate.SeedInvalid}" FontSize="11" Margin="0,4,0,0" Foreground="{DynamicResource WarningBrush}"
+                       IsVisible="{Binding !SeedIsValid}"/>
+
+            <StackPanel IsVisible="{Binding NegativePrompts}">
+                <TextBlock Text="{loc:Str Video.Generate.KeepOut}" Classes="optionLabel"/>
+                <TextBox Text="{Binding NegativePrompt}"
+                         AutomationProperties.AutomationId="Video_GenerateKeepOut"
+                         AutomationProperties.Name="{loc:Str Video.Generate.KeepOut}"/>
+            </StackPanel>
+
+            <TextBlock Text="{loc:Str Video.Generate.Note}" FontSize="11" Margin="0,10,0,0" TextWrapping="Wrap" Classes="muted"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

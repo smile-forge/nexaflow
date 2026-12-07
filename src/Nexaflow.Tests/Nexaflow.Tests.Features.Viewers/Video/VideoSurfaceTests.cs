@@ -2,8 +2,7 @@ using Nexaflow.IO.Common;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Video.FileActions;
 using Nexaflow.Features.Video.Models;
@@ -28,9 +27,8 @@ public class VideoSurfaceTests
 {
     private static VideoViewModel Make() => new("clip.mp4", Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
 
-    /// <summary>A 1x1 frozen bitmap — enough to stand in for a decoded poster without a decoder.</summary>
-    private static ImageSource Frame() =>
-        BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgr32, null, new byte[4], 4);
+    /// <summary>Some bytes — enough to stand in for a decoded poster's PNG without a decoder; the view decodes it, not the page.</summary>
+    private static byte[] Frame() => [0x89, (byte)'P', (byte)'N', (byte)'G'];
 
     private static KeyframeViewModel At(double seconds) =>
         new() { Position = TimeSpan.FromSeconds(seconds) };
@@ -63,7 +61,7 @@ public class VideoSurfaceTests
         vm.IsLoaded = true;
         Assert.IsFalse(vm.ShowPoster, "there is nothing to show until the first keyframe is decoded");
 
-        vm.PosterImage = Frame();
+        vm.PosterPicture = Frame();
         Assert.IsTrue(vm.ShowPoster);
 
         vm.HasPlayed = true;
@@ -118,6 +116,27 @@ public class VideoSurfaceTests
         vm.Keyframes.Add(At(0));
 
         Assert.IsTrue(vm.ShowSceneStrip);
+    }
+
+    [TestMethod]
+    [CoversNode("video-scene-current")]
+    public void TheSceneThePlayheadIsIn_IsTheCurrentOne_WhereverThePlayheadIsMoved()
+    {
+        var vm = Make();
+        vm.Keyframes.Add(At(5));
+        vm.Keyframes.Add(At(15));
+        vm.Keyframes.Add(At(25));
+
+        vm.PositionSeconds = 17;
+        Assert.AreSame(vm.Keyframes[1], vm.CurrentKeyframe, "the last still taken at or before the playhead");
+        Assert.IsTrue(vm.Keyframes[1].IsCurrent);
+
+        vm.PositionSeconds = 30;
+        Assert.AreSame(vm.Keyframes[2], vm.CurrentKeyframe);
+        Assert.IsFalse(vm.Keyframes[1].IsCurrent, "only one scene is lit at a time");
+
+        vm.PositionSeconds = 0;
+        Assert.AreSame(vm.Keyframes[0], vm.CurrentKeyframe, "before the first still, the first scene is the one coming");
     }
 
     // ── Info panel ────────────────────────────────────────────────────────────
