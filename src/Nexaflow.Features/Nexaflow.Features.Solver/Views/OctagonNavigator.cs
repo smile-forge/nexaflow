@@ -1,389 +1,293 @@
-using System.Globalization;
-using System.Windows;
 using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Automation.Peers;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Media;
+using Nexaflow.Features.Solver.Palette;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
 
 namespace Nexaflow.Features.Solver.Views;
-
-/// <summary>One tile of an <see cref="OctagonNavigator"/>.</summary>
-/// <param name="Id">Stable id, reported when the tile is clicked.</param>
-/// <param name="Label">What the tile reads.</param>
-/// <param name="Tooltip">Spelled out on hover — for a symbol, the command it types.</param>
-/// <param name="Fill">Its colour. The caller owns the palette so a theme can retune it.</param>
-/// <param name="HasChildren">Whether clicking it drills in rather than selecting a leaf.</param>
-public sealed record OctagonNode(string Id, string Label, string Tooltip, Brush Fill, bool HasChildren);
 
 /// <summary>
 /// A one-ring navigator: eight tiles packed around a central octagon that steps back up.
 /// <para>
-/// It fills a rectangle rather than inscribing a circle in one, because the panel it lives in is a
-/// rectangle and a circle throws away the four corners — which in a band this short is most of the
-/// room a label had. The nine regions are a rectangle cut by an octagon: four corner pentagons, four
-/// edge bars, and the centre. Every region is a straight-edged box you can write a whole word in.
+/// It fills a rectangle rather than inscribing a circle in one, because the panel it lives in is a rectangle and a circle throws
+/// away the four corners — which in a band this short is most of the room a label had. The nine regions are a rectangle cut by an
+/// octagon: four corner pentagons, four edge bars, and the centre. Every region is a straight-edged box you can write a whole word
+/// in.
 /// </para>
 /// <para>
-/// The proportions are not eyeballed. <see cref="Inset"/> is what makes the nine areas as near equal
-/// as the shape allows: exact equality forces the mitre to zero (a plain 3×3 grid), so the cut is
-/// fixed at a size that reads, and the inset then minimises the largest ratio between any two
-/// regions — about 1.5, against the 3:1 the obvious proportions give.
+/// The proportions are not eyeballed. <see cref="Inset"/> is what makes the nine areas as near equal as the shape allows: exact
+/// equality forces the mitre to zero (a plain 3×3 grid), so the cut is fixed at a size that reads, and the inset then minimises the
+/// largest ratio between any two regions — about 1.5, against the 3:1 the obvious proportions give.
 /// </para>
 /// <para>
-/// One ring at a time, not two: eight readable tiles beat sixteen unreadable ones, and the way back
-/// is the centre. Depth is handled by drilling, and the breadcrumb outside says where you are. The
-/// ring is always drawn whole — a level with fewer than eight groups shows vacant tiles rather than
-/// eight-sevenths-sized ones, so the shape never moves as you navigate.
+/// Each region is a real button (<see cref="OctagonRegion"/>) cut to its shape, so pressing, hovering, its tooltip and its place in
+/// the automation tree — <c>{AutomationId}_Tile{n}</c> clockwise from the top, and <c>{AutomationId}_Centre</c> — are the
+/// button's own. The ring is always drawn whole: a level with fewer than eight positions leaves the spare ones empty rather than
+/// drawing eight-sevenths-sized tiles, so the shape never moves as you navigate. A tile keeps the same <c>Swatch.*</c> colour at the
+/// same position on every level, which is what lets the ring be read by position once you know it.
 /// </para>
 /// </summary>
-public sealed class OctagonNavigator : FrameworkElement
+public sealed class OctagonNavigator : Control
 {
-    /// <summary>The tiles to draw, clockwise from the top. Eight or fewer; more are ignored.</summary>
-    public static readonly DependencyProperty NodesProperty =
-        DependencyProperty.Register(nameof(Nodes), typeof(IReadOnlyList<OctagonNode?>), typeof(OctagonNavigator),
-            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender,
-                (d, _) => UIElementAutomationPeer.FromElement((UIElement)d)?.ResetChildrenCache()));
+    /// <summary>The positions to draw, clockwise from the top. Eight or fewer; more are ignored, and a gap draws nothing.</summary>
+    public static readonly StyledProperty<IReadOnlyList<PaletteTile>?> TilesProperty =
+        AvaloniaProperty.Register<OctagonNavigator, IReadOnlyList<PaletteTile>?>(nameof(Tiles));
 
     /// <summary>What the centre reads — where you are now.</summary>
-    public static readonly DependencyProperty CentreLabelProperty =
-        DependencyProperty.Register(nameof(CentreLabel), typeof(string), typeof(OctagonNavigator),
-            new FrameworkPropertyMetadata(string.Empty, FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly StyledProperty<string> CentreLabelProperty =
+        AvaloniaProperty.Register<OctagonNavigator, string>(nameof(CentreLabel), string.Empty);
 
-    /// <summary>Whether the centre can step back up; drawn differently when it cannot.</summary>
-    public static readonly DependencyProperty CanGoUpProperty =
-        DependencyProperty.Register(nameof(CanGoUp), typeof(bool), typeof(OctagonNavigator),
-            new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
+    /// <summary>Whether the centre can step back up; it is not pressable, and has no arrow, when it cannot.</summary>
+    public static readonly StyledProperty<bool> CanGoUpProperty =
+        AvaloniaProperty.Register<OctagonNavigator, bool>(nameof(CanGoUp));
 
-    /// <summary>Line colour between tiles — normally the panel behind, so they read as separate.</summary>
-    public static readonly DependencyProperty StrokeBrushProperty =
-        DependencyProperty.Register(nameof(StrokeBrush), typeof(Brush), typeof(OctagonNavigator),
-            new FrameworkPropertyMetadata(Brushes.Black, FrameworkPropertyMetadataOptions.AffectsRender));
+    /// <summary>Run with a tile's <see cref="PaletteTile.Id"/> when the tile is pressed.</summary>
+    public static readonly StyledProperty<ICommand?> TileCommandProperty =
+        AvaloniaProperty.Register<OctagonNavigator, ICommand?>(nameof(TileCommand));
 
-    /// <summary>Text colour for the centre.</summary>
-    public static readonly DependencyProperty CentreForegroundProperty =
-        DependencyProperty.Register(nameof(CentreForeground), typeof(Brush), typeof(OctagonNavigator),
-            new FrameworkPropertyMetadata(Brushes.White, FrameworkPropertyMetadataOptions.AffectsRender));
+    /// <summary>Run when the centre is pressed — step back up.</summary>
+    public static readonly StyledProperty<ICommand?> CentreCommandProperty =
+        AvaloniaProperty.Register<OctagonNavigator, ICommand?>(nameof(CentreCommand));
+
+    /// <summary>Line colour between regions — normally the panel behind, so they read as separate.</summary>
+    public static readonly StyledProperty<IBrush?> StrokeBrushProperty =
+        AvaloniaProperty.Register<OctagonNavigator, IBrush?>(nameof(StrokeBrush));
 
     /// <summary>Fill for the centre.</summary>
-    public static readonly DependencyProperty CentreFillProperty =
-        DependencyProperty.Register(nameof(CentreFill), typeof(Brush), typeof(OctagonNavigator),
-            new FrameworkPropertyMetadata(Brushes.DimGray, FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly StyledProperty<IBrush?> CentreFillProperty =
+        AvaloniaProperty.Register<OctagonNavigator, IBrush?>(nameof(CentreFill));
 
-    /// <summary>
-    /// Fill for a position the current level has nothing for. Null — the default — draws nothing at
-    /// all, which is the right answer: a painted tile with no label reads as something that failed to
-    /// load, and three of them side by side read as a broken control, where plain space reads as a
-    /// ring that happens not to be full.
-    /// </summary>
-    public static readonly DependencyProperty VacantFillProperty =
-        DependencyProperty.Register(nameof(VacantFill), typeof(Brush), typeof(OctagonNavigator),
-            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+    /// <summary>Text colour for the centre.</summary>
+    public static readonly StyledProperty<IBrush?> CentreForegroundProperty =
+        AvaloniaProperty.Register<OctagonNavigator, IBrush?>(nameof(CentreForeground));
 
     /// <summary>How many tiles the ring holds. The tree is authored to this.</summary>
     public const int MaxNodes = 8;
 
     /// <summary>
-    /// Where the outer cuts sit, as a fraction of width and of height. See the class remarks: this is
-    /// the inset that evens out the nine areas once the mitre is fixed at <see cref="BevelRatio"/>.
+    /// Where the outer cuts sit, as a fraction of width and of height. See the class remarks: this is the inset that evens out the
+    /// nine areas once the mitre is fixed at <see cref="BevelRatio"/>.
     /// </summary>
     private const double Inset = 0.365;
 
     /// <summary>
-    /// The corner cut, as a fraction of the geometric mean of width and height — which is what makes
-    /// it the same number of pixels across as down, so it reads as a mitre rather than as a line that
-    /// has slipped.
+    /// The corner cut, as a fraction of the geometric mean of width and height — which is what makes it the same number of pixels
+    /// across as down, so it reads as a mitre rather than as a line that has slipped.
     /// </summary>
     private const double BevelRatio = 0.05;
 
-    /// <summary>Type size for a tile that opens a level — a word, read left to right.</summary>
+    /// <summary>Type size for a region that opens a level, and for the centre — a word, read left to right.</summary>
     private const double CategorySize = 11;
 
     /// <summary>Type size for a tile that types a symbol — a glyph, read as a shape.</summary>
     private const double SymbolSize = 17;
 
-    private int _hover = -2;   // -2 nothing, -1 the centre, 0.. a tile
+    /// <summary>Each position's colour from the shell's categorical bank, so the ring re-tints with the theme.</summary>
+    private static readonly string[] Swatches =
+    [
+        "Swatch.Purple", "Swatch.Blue", "Swatch.Green", "Swatch.Cyan",
+        "Swatch.Amber", "Swatch.Orange", "Swatch.Teal", "Swatch.Pink",
+    ];
 
-    /// <inheritdoc cref="NodesProperty"/>
-    public IReadOnlyList<OctagonNode?>? Nodes
+    private readonly OctagonRegion _centre = new() { LabelSize = CategorySize };
+    private readonly OctagonRegion[] _tiles = new OctagonRegion[MaxNodes];
+
+    /// <summary>A navigator with its nine regions made and empty.</summary>
+    public OctagonNavigator()
     {
-        get => (IReadOnlyList<OctagonNode?>?)GetValue(NodesProperty);
-        set => SetValue(NodesProperty, value);
+        for (var i = 0; i < MaxNodes; i++)
+        {
+            var tile = _tiles[i] = new OctagonRegion { IsVisible = false };
+            tile.SetResourceReference(TemplatedControl.BackgroundProperty, Swatches[i]);
+            Adopt(tile);
+        }
+
+        Adopt(_centre);
+        NameRegions();
+        ShowCentre();
+    }
+
+    /// <inheritdoc cref="TilesProperty"/>
+    public IReadOnlyList<PaletteTile>? Tiles
+    {
+        get => GetValue(TilesProperty);
+        set => SetValue(TilesProperty, value);
     }
 
     /// <inheritdoc cref="CentreLabelProperty"/>
     public string CentreLabel
     {
-        get => (string)GetValue(CentreLabelProperty);
+        get => GetValue(CentreLabelProperty);
         set => SetValue(CentreLabelProperty, value);
     }
 
     /// <inheritdoc cref="CanGoUpProperty"/>
     public bool CanGoUp
     {
-        get => (bool)GetValue(CanGoUpProperty);
+        get => GetValue(CanGoUpProperty);
         set => SetValue(CanGoUpProperty, value);
     }
 
-    /// <inheritdoc cref="StrokeBrushProperty"/>
-    public Brush? StrokeBrush
+    /// <inheritdoc cref="TileCommandProperty"/>
+    public ICommand? TileCommand
     {
-        get => (Brush?)GetValue(StrokeBrushProperty);
+        get => GetValue(TileCommandProperty);
+        set => SetValue(TileCommandProperty, value);
+    }
+
+    /// <inheritdoc cref="CentreCommandProperty"/>
+    public ICommand? CentreCommand
+    {
+        get => GetValue(CentreCommandProperty);
+        set => SetValue(CentreCommandProperty, value);
+    }
+
+    /// <inheritdoc cref="StrokeBrushProperty"/>
+    public IBrush? StrokeBrush
+    {
+        get => GetValue(StrokeBrushProperty);
         set => SetValue(StrokeBrushProperty, value);
     }
 
-    /// <inheritdoc cref="CentreForegroundProperty"/>
-    public Brush? CentreForeground
-    {
-        get => (Brush?)GetValue(CentreForegroundProperty);
-        set => SetValue(CentreForegroundProperty, value);
-    }
-
     /// <inheritdoc cref="CentreFillProperty"/>
-    public Brush? CentreFill
+    public IBrush? CentreFill
     {
-        get => (Brush?)GetValue(CentreFillProperty);
+        get => GetValue(CentreFillProperty);
         set => SetValue(CentreFillProperty, value);
     }
 
-    /// <inheritdoc cref="VacantFillProperty"/>
-    public Brush? VacantFill
+    /// <inheritdoc cref="CentreForegroundProperty"/>
+    public IBrush? CentreForeground
     {
-        get => (Brush?)GetValue(VacantFillProperty);
-        set => SetValue(VacantFillProperty, value);
+        get => GetValue(CentreForegroundProperty);
+        set => SetValue(CentreForegroundProperty, value);
     }
 
-    /// <summary>A tile was clicked; the argument is its <see cref="OctagonNode.Id"/>.</summary>
-    public event EventHandler<string>? NodeClicked;
+    /// <summary>The centre region — for a test that presses it as a reader would.</summary>
+    internal OctagonRegion CentreRegion => _centre;
 
-    /// <summary>The centre was clicked — step back up.</summary>
-    public event EventHandler? CentreClicked;
+    /// <summary>The tile at <paramref name="index"/>, clockwise from the top.</summary>
+    internal OctagonRegion TileRegion(int index) => _tiles[index];
 
     /// <inheritdoc/>
-    protected override void OnMouseMove(MouseEventArgs e)
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
-        var was = _hover;
-        _hover = IndexAt(e.GetPosition(this));
-        if (was != _hover)
+        base.OnPropertyChanged(change);
+
+        if (change.Property == TilesProperty || change.Property == TileCommandProperty) PlaceTiles();
+        else if (change.Property == CentreLabelProperty || change.Property == CanGoUpProperty || change.Property == CentreCommandProperty
+                 || change.Property == CentreFillProperty || change.Property == CentreForegroundProperty) ShowCentre();
+        else if (change.Property == StrokeBrushProperty)
         {
-            // One element, eight targets: the tooltip has to follow the pointer between tiles, which
-            // is the whole reason a symbol tile can say what it types without a cap wide enough to
-            // spell it out.
-            var tip = _hover >= 0 && Nodes is { } n && _hover < n.Count ? n[_hover]?.Tooltip : null;
-            ToolTip = string.IsNullOrEmpty(tip) ? null : tip;
-            InvalidateVisual();
+            _centre.Stroke = StrokeBrush;
+            foreach (var tile in _tiles) tile.Stroke = StrokeBrush;
         }
-        base.OnMouseMove(e);
+        else if (change.Property == AutomationProperties.AutomationIdProperty) NameRegions();
     }
 
-    /// <inheritdoc/>
-    protected override void OnMouseLeave(MouseEventArgs e)
+    /// <summary>Fills whatever it is given: its width is its host's to set, and its height is whatever the band leaves.</summary>
+    protected override Size MeasureOverride(Size availableSize)
     {
-        if (_hover != -2) { _hover = -2; InvalidateVisual(); }
-        base.OnMouseLeave(e);
+        foreach (var region in Regions()) region.Measure(availableSize);
+        return default;
     }
 
-    /// <inheritdoc/>
-    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    /// <summary>Cuts the rectangle into its nine regions and puts each region's button over its own.</summary>
+    protected override Size ArrangeOverride(Size finalSize)
     {
-        Press(IndexAt(e.GetPosition(this)));
-        base.OnMouseLeftButtonUp(e);
-    }
+        var (w, h) = (finalSize.Width, finalSize.Height);
+        var a = w * Inset;
+        var b = h * Inset;
 
-    /// <summary>Acts on a region as a click on it would: <c>-1</c> is the centre, anything else a tile.</summary>
-    internal void Press(int index)
-    {
-        if (index == -1) CentreClicked?.Invoke(this, EventArgs.Empty);
-        else if (index >= 0 && Nodes is { } nodes && index < nodes.Count && nodes[index] is { } node)
-            NodeClicked?.Invoke(this, node.Id);
-    }
+        // One mitre length in pixels, applied to both axes so the cut comes out at 45 degrees. Capped at a third of the smaller
+        // inset, or a very flat control would bevel the octagon away.
+        var d = Math.Min(BevelRatio * Math.Sqrt(w * h), Math.Min(a, b) / 3);
+        var (l, t) = (a - d, b - d);
 
-    /// <summary>The box around a region in this control's own coordinates — <c>-1</c> is the centre.</summary>
-    internal Rect RegionBounds(int index)
-    {
-        if (ActualWidth <= 0 || ActualHeight <= 0) return Rect.Empty;
-        var m = Measurements();
-        return (index < 0 ? CentreGeometry(m) : TileGeometry(index, m)).Bounds;
+        _centre.Cut(new Point(a, t), new Point(w - a, t), new Point(w - l, b), new Point(w - l, h - b),
+                    new Point(w - a, h - t), new Point(a, h - t), new Point(l, h - b), new Point(l, b));
+
+        // Clockwise from the top: 0 top, 1 top-right, 2 right, 3 bottom-right, 4 bottom, 5 bottom-left, 6 left, 7 top-left. Edge
+        // tiles are rectangles; corner tiles are pentagons whose inner corner is the octagon's mitre.
+        _tiles[0].Cut(new Point(a, 0), new Point(w - a, 0), new Point(w - a, t), new Point(a, t));
+        _tiles[1].Cut(new Point(w - a, 0), new Point(w, 0), new Point(w, b), new Point(w - l, b), new Point(w - a, t));
+        _tiles[2].Cut(new Point(w - l, b), new Point(w, b), new Point(w, h - b), new Point(w - l, h - b));
+        _tiles[3].Cut(new Point(w - l, h - b), new Point(w, h - b), new Point(w, h), new Point(w - a, h), new Point(w - a, h - t));
+        _tiles[4].Cut(new Point(a, h - t), new Point(w - a, h - t), new Point(w - a, h), new Point(a, h));
+        _tiles[5].Cut(new Point(0, h - b), new Point(l, h - b), new Point(a, h - t), new Point(a, h), new Point(0, h));
+        _tiles[6].Cut(new Point(0, b), new Point(l, b), new Point(l, h - b), new Point(0, h - b));
+        _tiles[7].Cut(new Point(0, 0), new Point(a, 0), new Point(a, t), new Point(l, b), new Point(0, b));
+
+        return finalSize;
     }
 
     /// <inheritdoc/>
     protected override AutomationPeer OnCreateAutomationPeer() => new OctagonNavigatorAutomationPeer(this);
 
-    /// <inheritdoc/>
-    protected override void OnRender(DrawingContext dc)
+    private void Adopt(OctagonRegion region)
     {
-        if (ActualWidth <= 0 || ActualHeight <= 0) return;
+        LogicalChildren.Add(region);
+        VisualChildren.Add(region);
+    }
 
-        // Transparent backdrop so the whole control takes the mouse, not just the painted tiles.
-        dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, ActualWidth, ActualHeight));
+    private IEnumerable<OctagonRegion> Regions() => _tiles.Append(_centre);
 
-        var nodes = Nodes;
-        var pen = StrokeBrush is { } sb ? new Pen(sb, 1.5) : null;
-        var m = Measurements();
-
+    /// <summary>Puts each position of <see cref="Tiles"/> on its tile; a gap, or a position past the list, leaves its tile hidden.</summary>
+    private void PlaceTiles()
+    {
+        var tiles = Tiles;
         for (var i = 0; i < MaxNodes; i++)
         {
-            var node = nodes is not null && i < nodes.Count ? nodes[i] : null;
-            if (node is null)
+            var region = _tiles[i];
+            if (tiles is null || i >= tiles.Count || tiles[i].IsGap)
             {
-                if (VacantFill is { } vacant) dc.DrawGeometry(vacant, pen, TileGeometry(i, m));
+                region.IsVisible = false;
                 continue;
             }
 
-            var fill = i == _hover ? Lighten(node.Fill) : node.Fill;
-            dc.DrawGeometry(fill, pen, TileGeometry(i, m));
+            var tile = tiles[i];
+            region.Label = tile.Label;
+            region.LabelSize = tile.Opens ? CategorySize : SymbolSize;
+            region.Command = TileCommand;
+            region.CommandParameter = tile.Id;
+            ToolTip.SetTip(region, string.IsNullOrEmpty(tile.Tooltip) ? null : tile.Tooltip);
+            AutomationProperties.SetName(region, tile.Label);
+            AutomationProperties.SetHelpText(region, tile.Tooltip);
 
-            // A category is a word and a symbol is a glyph, so the size says which one you are
-            // looking at without a badge: the ring you are on is legible before you read it.
-            DrawLabel(dc, node.Label, LabelBox(i, m), Contrast(node.Fill),
-                      node.HasChildren ? CategorySize : SymbolSize);
+            // Whether pressing it opens a ring or types a symbol — what a screen reader says, and what a journey walks by.
+            AutomationProperties.SetItemType(region, tile.Opens ? "Group" : "Symbol");
+            region.IsVisible = true;
         }
-
-        // Centre: where you are, and the way back out.
-        dc.DrawGeometry(_hover == -1 && CanGoUp ? Lighten(CentreFill ?? Brushes.DimGray) : CentreFill,
-                        pen, CentreGeometry(m));
-        DrawLabel(dc, CanGoUp ? "▲ " + CentreLabel : CentreLabel,
-                  LabelBox(-1, m), CentreForeground ?? Brushes.White, CategorySize);
     }
 
-    /// <summary>
-    /// The four numbers the whole tiling is built from: where the outer cuts sit (<c>A</c> across,
-    /// <c>B</c> down) and where the octagon's flat faces sit (<c>L</c>, <c>T</c>). The gap between
-    /// each pair is the corner mitre.
-    /// </summary>
-    private (double A, double B, double L, double T) Measurements()
+    /// <summary>The centre reads where you are, with an arrow while it can step back out.</summary>
+    private void ShowCentre()
     {
-        var (w, h) = (ActualWidth, ActualHeight);
-        var a = w * Inset;
-        var b = h * Inset;
-
-        // One mitre length in pixels, applied to both axes so the cut comes out at 45 degrees.
-        // Capped at a third of the smaller inset, or a very flat control would bevel the octagon away.
-        var d = Math.Min(BevelRatio * Math.Sqrt(w * h), Math.Min(a, b) / 3);
-        return (a, b, a - d, b - d);
+        _centre.Label = CanGoUp ? "▲ " + CentreLabel : CentreLabel;
+        _centre.Background = CentreFill;
+        _centre.LabelBrush = CentreForeground;
+        _centre.Command = CentreCommand;
+        _centre.IsEnabled = CanGoUp;
+        AutomationProperties.SetName(_centre, CentreLabel);
     }
 
-    /// <summary>Which tile (or the centre) a point falls in.</summary>
-    private int IndexAt(Point p)
+    /// <summary>Names each region after the navigator, so a journey reaches a tile by its position.</summary>
+    private void NameRegions()
     {
-        if (ActualWidth <= 0 || ActualHeight <= 0) return -2;
-
-        var nodes = Nodes;
-        if (nodes is null || nodes.Count == 0) return -2;
-
-        var m = Measurements();
-        if (CentreGeometry(m).FillContains(p)) return -1;
-
-        for (var i = 0; i < nodes.Count && i < MaxNodes; i++)
-            if (nodes[i] is not null && TileGeometry(i, m).FillContains(p)) return i;
-
-        return -2;
+        var id = AutomationProperties.GetAutomationId(this) is { Length: > 0 } own ? own : nameof(OctagonNavigator);
+        AutomationProperties.SetAutomationId(_centre, id + "_Centre");
+        for (var i = 0; i < MaxNodes; i++) AutomationProperties.SetAutomationId(_tiles[i], $"{id}_Tile{i}");
     }
 
-    /// <summary>
-    /// One tile, clockwise from the top: 0 top, 1 top-right, 2 right, 3 bottom-right, 4 bottom,
-    /// 5 bottom-left, 6 left, 7 top-left. Edge tiles are rectangles; corner tiles are pentagons whose
-    /// inner corner is the octagon's mitre.
-    /// </summary>
-    private StreamGeometry TileGeometry(int index, (double A, double B, double L, double T) m)
+    /// <summary>The navigator as UI Automation reads it: a group of the regions it shows.</summary>
+    private sealed class OctagonNavigatorAutomationPeer(OctagonNavigator owner) : ControlAutomationPeer(owner)
     {
-        var (w, h) = (ActualWidth, ActualHeight);
-        var (a, b, l, t) = m;
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
 
-        return index switch
-        {
-            0 => Polygon(new(a, 0), new(w - a, 0), new(w - a, t), new(a, t)),
-            1 => Polygon(new(w - a, 0), new(w, 0), new(w, b), new(w - l, b), new(w - a, t)),
-            2 => Polygon(new(w - l, b), new(w, b), new(w, h - b), new(w - l, h - b)),
-            3 => Polygon(new(w - l, h - b), new(w, h - b), new(w, h), new(w - a, h), new(w - a, h - t)),
-            4 => Polygon(new(a, h - t), new(w - a, h - t), new(w - a, h), new(a, h)),
-            5 => Polygon(new(0, h - b), new(l, h - b), new(a, h - t), new(a, h), new(0, h)),
-            6 => Polygon(new(0, b), new(l, b), new(l, h - b), new(0, h - b)),
-            _ => Polygon(new(0, 0), new(a, 0), new(a, t), new(l, b), new(0, b)),
-        };
-    }
-
-    private StreamGeometry CentreGeometry((double A, double B, double L, double T) m)
-    {
-        var (w, h) = (ActualWidth, ActualHeight);
-        var (a, b, l, t) = m;
-
-        return Polygon(new(a, t), new(w - a, t), new(w - l, b), new(w - l, h - b),
-                       new(w - a, h - t), new(a, h - t), new(l, h - b), new(l, b));
-    }
-
-    /// <summary>
-    /// The axis-aligned box a tile's label is centred in. For a corner tile this is the full
-    /// rectangle: the mitre only bites the corner within one bevel of the octagon, which a centred
-    /// line of text never reaches.
-    /// </summary>
-    private Rect LabelBox(int index, (double A, double B, double L, double T) m)
-    {
-        var (w, h) = (ActualWidth, ActualHeight);
-        var (a, b, l, t) = m;
-
-        return index switch
-        {
-            0 => new Rect(a, 0, w - 2 * a, t),
-            1 => new Rect(w - a, 0, a, b),
-            2 => new Rect(w - l, b, l, h - 2 * b),
-            3 => new Rect(w - a, h - b, a, b),
-            4 => new Rect(a, h - t, w - 2 * a, t),
-            5 => new Rect(0, h - b, a, b),
-            6 => new Rect(0, b, l, h - 2 * b),
-            7 => new Rect(0, 0, a, b),
-            _ => new Rect(l, t, w - 2 * l, h - 2 * t),
-        };
-    }
-
-    private static StreamGeometry Polygon(params Point[] points)
-    {
-        var g = new StreamGeometry();
-        using (var ctx = g.Open())
-        {
-            ctx.BeginFigure(points[0], isFilled: true, isClosed: true);
-            for (var i = 1; i < points.Length; i++) ctx.LineTo(points[i], true, false);
-        }
-        g.Freeze();
-        return g;
-    }
-
-    private void DrawLabel(DrawingContext dc, string text, Rect box, Brush brush, double size)
-    {
-        if (string.IsNullOrEmpty(text) || box.Width <= 0 || box.Height <= 0) return;
-
-        var ft = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-            new Typeface(SystemFonts.MessageFontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal),
-            size, brush, VisualTreeHelper.GetDpi(this).PixelsPerDip)
-        {
-            MaxTextWidth = Math.Max(16, box.Width - 8),
-            MaxTextHeight = Math.Max(12, box.Height - 4),
-            MaxLineCount = 2,
-            Trimming = TextTrimming.CharacterEllipsis,
-            TextAlignment = TextAlignment.Center,
-        };
-
-        // Horizontally the text has already centred itself inside MaxTextWidth, so the origin is just
-        // the padding — offsetting by the natural width as well centres it twice and pushes every
-        // label off to one side.
-        dc.DrawText(ft, new Point(box.X + (box.Width - ft.MaxTextWidth) / 2,
-                                  box.Y + (box.Height - ft.Height) / 2));
-    }
-
-    /// <summary>Black or white, whichever the tile's own colour can be read against.</summary>
-    private static Brush Contrast(Brush fill)
-    {
-        if (fill is not SolidColorBrush s) return Brushes.White;
-        var c = s.Color;
-        var luma = (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255.0;
-        return luma > 0.6 ? Brushes.Black : Brushes.White;
-    }
-
-    private static Brush Lighten(Brush fill)
-    {
-        if (fill is not SolidColorBrush s) return fill;
-        var c = s.Color;
-        var b = new SolidColorBrush(Color.FromArgb(c.A,
-            (byte)Math.Min(255, c.R + 38), (byte)Math.Min(255, c.G + 38), (byte)Math.Min(255, c.B + 38)));
-        b.Freeze();
-        return b;
+        protected override string GetClassNameCore() => nameof(OctagonNavigator);
     }
 }
