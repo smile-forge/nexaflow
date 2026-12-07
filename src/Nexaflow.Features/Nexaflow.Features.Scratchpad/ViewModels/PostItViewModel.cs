@@ -1,6 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Scratchpad.Models;
+using Nexaflow.Features.Scratchpad.Services;
+using Nexaflow.Interaction;
+using Nexaflow.IO.Documents;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -126,6 +129,44 @@ public sealed partial class PostItViewModel : ObservableObject
 
     public void RefreshTimeDisplay() => OnPropertyChanged(nameof(TimeRemainingText));
 
+    // ── What is dropped on the note, or pasted into it ───────────────────────
+
+    /// <summary>
+    /// What <paramref name="data"/> comes to in this note's Markdown — a link as itself, anything else kept beside the note and written as a
+    /// reference to it (<see cref="DroppedMedia.ToMarkdown"/>). Null where it is nothing this note keeps. The editor writes it where it was let
+    /// go or at the caret.
+    /// <para>
+    /// A link is fetched for its title and description after the fact, and what comes back is written over the bare link in this note's own
+    /// words (<see cref="WriteOverLink"/>) — by then the reader may have typed anywhere, and where the caret is is the editor's business.
+    /// </para>
+    /// </summary>
+    public string? MarkdownFor(IDragPayload data)
+    {
+        if (!DroppedMedia.TryGetSingleUrl(data, out var url)) return DroppedMedia.ToMarkdown(data, AttachmentDirectory);
+
+        RequestUrlPreview?.Invoke(url, preview => WriteOverLink(url, preview));
+        return url;
+    }
+
+    /// <summary>
+    /// What a paste of <paramref name="data"/> writes into the note: a picture, a file or a link kept with the note and shown in it, or else
+    /// the words and Markdown it carries. Null where it carries neither.
+    /// </summary>
+    public ContentPaste? PasteOf(IDragPayload data)
+    {
+        if (DroppedMedia.IsKept(data) && MarkdownFor(data) is { Length: > 0 } markdown) return new ContentPaste(string.Empty, markdown);
+
+        var read = ContentClipboard.Read(data);
+        return read.Words.Length > 0 || read.Markdown.Length > 0 ? read : null;
+    }
+
+    /// <summary>Writes <paramref name="markdown"/> over the one bare <paramref name="url"/> in the note, wherever it now stands.</summary>
+    private void WriteOverLink(string url, string markdown)
+    {
+        var at = Content.IndexOf(url, StringComparison.Ordinal);
+        if (at >= 0) Document.Write(ContentChange.Write(at, url.Length, markdown));
+    }
+
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
@@ -151,10 +192,15 @@ public sealed partial class PostItViewModel : ObservableObject
                 break;
         }
 
-        var skip = new[] { nameof(TimeRemainingText), nameof(IsPinned), nameof(RecycleBinLabel), nameof(AttachmentDirectory), nameof(Pictures) };
-        if (!skip.Contains(e.PropertyName))
-            RequestSave?.Invoke(this);
+        if (!Transient.Contains(e.PropertyName)) RequestSave?.Invoke(this);
     }
+
+    /// <summary>What the note shows or is being looked at through rather than what it is: a change to one of these is not saved.</summary>
+    private static readonly HashSet<string?> Transient =
+    [
+        nameof(TimeRemainingText), nameof(IsPinned), nameof(RecycleBinLabel), nameof(AttachmentDirectory), nameof(Pictures),
+        nameof(IsSearchHit), nameof(IsHiddenBySearch), nameof(SearchMatcher),
+    ];
 
     [RelayCommand]
     private void ChangeColor(string color) => Color = color;

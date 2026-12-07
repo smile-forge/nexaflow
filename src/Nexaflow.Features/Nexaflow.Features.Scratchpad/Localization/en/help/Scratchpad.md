@@ -19,14 +19,14 @@ A board of post-it notes you can drop files, links, pictures and text onto.
 ## Working with a note
 
 - A note's body is markdown. The block your caret is in shows its source while the rest stays rendered, and you can select and copy straight across the whole note.
-- Right-click a note's header for a strip of options above it: seven papers (Yellow, Blue, Green, Pink, Orange, Purple, White), four shapes (Square, Rounded, Diagonals, Speech bubble), and Front and Back to restack it.
+- Right-click a note's header for a strip of options beside the pointer, level however the note is turned: seven papers (Yellow, Blue, Green, Pink, Orange, Purple, White), four shapes (Square, Rounded, Diagonals, Speech bubble), and Front and Back to restack it. The note's own paper is ringed and its own shape lit.
 - Drag the header to move a note. Dragging or resizing one also brings it to the front.
 - Resize from any edge or corner, and rotate about the centre with the handle at the left of the header. A tilted note resizes along its own tilt, nothing goes below 80 pixels, and new notes arrive at a random tilt of up to eight degrees.
 
 ## Moving around the board
 
 - The board has no edges. Pan with the middle button, or with a left drag after a short dead zone so a plain click still selects. A drag that starts on a note's header or grip moves the note instead. [Show me](locate:Scratchpad_Canvas)
-- Zoom with the scroll wheel about the pointer, or with Ctrl and the numeric keypad's plus or minus. Ctrl+0 returns to 100%.
+- Zoom with the scroll wheel about the pointer, by pinching on a touchpad or touch screen, or with Ctrl and plus or minus. Ctrl+0 returns to 100%.
 - Fit rescales and recentres so every note is on screen. [Show me](locate:Scratchpad_ZoomToFit)
 - Click the zoom percentage in the status bar for 50, 75, 100, 125 and 150% presets, applied about the centre of the view. [Show me](locate:Scratchpad_ZoomLabel)
 - An overview map appears in the top-left corner when notes have drifted off screen. Drag on it to go there.
@@ -34,7 +34,7 @@ A board of post-it notes you can drop files, links, pictures and text onto.
 ## Expiry and the recycle bin
 
 - An unpinned note counts down in its header and goes to the recycle bin when the time runs out.
-- Click the countdown to pin the note. A pinned note does not expire; unpinning starts a fresh countdown.
+- Click the countdown, or reach it with Tab and press Space, to pin the note. A pinned note does not expire; unpinning starts a fresh countdown.
 - Set the lifetime a new note starts with in Options, from 30 minutes to 24 hours. The default is two hours.
 - The close button on a note's header moves it to the recycle bin. [Show me](locate:Scratchpad_RecycleBin)
 - Each binned note is listed by its first non-empty line. Restore puts it back on the board, unpinned and with its images; Delete removes it for good.

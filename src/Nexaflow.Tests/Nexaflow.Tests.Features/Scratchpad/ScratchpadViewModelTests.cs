@@ -1,6 +1,6 @@
 using System.IO;
 using System.Text.Json.Nodes;
-using System.Windows;
+
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Scratchpad;
@@ -75,7 +75,7 @@ public class ScratchpadViewModelTests
     public void AddNote_PersistsAndAppearsInNotes()
     {
         using var vm = NewVm();
-        var added = vm.AddNote(new Point(300, 300));
+        var added = vm.AddNote(new BoardPoint(300, 300));
 
         Assert.AreEqual(1, vm.Notes.Count);
         Assert.AreSame(added, vm.Notes[0]);
@@ -88,7 +88,7 @@ public class ScratchpadViewModelTests
     public void AddNote_PositionsRelativeToClickPoint()
     {
         using var vm = NewVm();
-        var added = vm.AddNote(new Point(500, 400));
+        var added = vm.AddNote(new BoardPoint(500, 400));
         // The note's top-left should be offset by half its default size (100) from the click point.
         Assert.AreEqual(400, added.X);
         Assert.AreEqual(300, added.Y);
@@ -99,8 +99,8 @@ public class ScratchpadViewModelTests
     public void AddNote_AssignsIncrementingZIndex()
     {
         using var vm = NewVm();
-        var a = vm.AddNote(new Point(0, 0));
-        var b = vm.AddNote(new Point(0, 0));
+        var a = vm.AddNote(new BoardPoint(0, 0));
+        var b = vm.AddNote(new BoardPoint(0, 0));
         Assert.IsTrue(b.ZIndex > a.ZIndex);
     }
 
@@ -110,7 +110,7 @@ public class ScratchpadViewModelTests
     {
         _config.NoteLifetime = "1 hour";
         using var vm = NewVm();
-        var added = vm.AddNote(new Point(0, 0));
+        var added = vm.AddNote(new BoardPoint(0, 0));
 
         Assert.IsNotNull(added.ExpiresAt);
         var remaining = added.ExpiresAt!.Value - DateTimeOffset.Now;
@@ -122,7 +122,7 @@ public class ScratchpadViewModelTests
     public void AddNoteWithContent_PersistsContent()
     {
         using var vm = NewVm();
-        vm.AddNoteWithContent("typed text", new Point(0, 0));
+        vm.AddNoteWithContent("typed text", new BoardPoint(0, 0));
 
         Assert.AreEqual(1, vm.Notes.Count);
         Assert.AreEqual("typed text", vm.Notes[0].Content);
@@ -137,7 +137,7 @@ public class ScratchpadViewModelTests
         File.WriteAllText(file, "x");
 
         using var vm = NewVm();
-        var note = vm.AddFileLinkNote(file, new Point(0, 0));
+        var note = vm.AddFileLinkNote(file, new BoardPoint(0, 0));
 
         StringAssert.Contains(note.Content, "report.pdf");
         StringAssert.Contains(note.Content, new Uri(file).AbsoluteUri);
@@ -148,7 +148,7 @@ public class ScratchpadViewModelTests
     public void AddUrlNote_ShowsBareUrlImmediately()
     {
         using var vm = NewVm();   // null shell → no preview task, just the bare URL
-        var note = vm.AddUrlNote("https://example.com/some/page", new Point(0, 0));
+        var note = vm.AddUrlNote("https://example.com/some/page", new BoardPoint(0, 0));
 
         Assert.AreEqual("https://example.com/some/page", note.Content);
     }
@@ -161,7 +161,7 @@ public class ScratchpadViewModelTests
         File.WriteAllText(img, "pretend-image");   // copy succeeds; sizing fails gracefully
 
         using var vm = NewVm();
-        var note = vm.AddImageNote(img, new Point(0, 0));
+        var note = vm.AddImageNote(img, new BoardPoint(0, 0));
 
         StringAssert.StartsWith(note.Content, "![](");
         var attDir = _store.AttachmentDir(note.Note.Id);
@@ -341,9 +341,9 @@ public class ScratchpadViewModelTests
     {
         using var vm = NewVm();
         Assert.AreEqual("0 notes", vm.StatusText);
-        vm.AddNote(new Point(0, 0));
+        vm.AddNote(new BoardPoint(0, 0));
         Assert.AreEqual("1 note", vm.StatusText);
-        vm.AddNote(new Point(0, 0));
+        vm.AddNote(new BoardPoint(0, 0));
         Assert.AreEqual("2 notes", vm.StatusText);
     }
 
@@ -352,7 +352,7 @@ public class ScratchpadViewModelTests
     {
         using var vm = NewVm();
         Assert.AreEqual("Scratchpad: empty.", vm.GetContext());
-        vm.AddNote(new Point(0, 0));
+        vm.AddNote(new BoardPoint(0, 0));
         StringAssert.Contains(vm.GetContext(), "1 note");
     }
 
@@ -460,7 +460,7 @@ public class ScratchpadViewModelTests
     public void Dispose_DoesNotThrow()
     {
         var vm = NewVm();
-        vm.AddNote(new Point(0, 0));
+        vm.AddNote(new BoardPoint(0, 0));
         vm.Dispose();
     }
 }

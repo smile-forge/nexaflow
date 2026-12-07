@@ -145,7 +145,7 @@ Projects_Detail_Upgrade
 Projects_DisabledPlaceholder
 Projects_Refresh
 
-# src/Nexaflow.Features/Nexaflow.Features.Scratchpad/Views/ScratchpadView.xaml
+
 
 
 

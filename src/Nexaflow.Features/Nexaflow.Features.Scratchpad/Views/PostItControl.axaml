@@ -1,0 +1,83 @@
+<!--
+    One post-it: its paper cut to its shape and turned by its rotation about its middle, casting one shadow with its speech-bubble tail; the
+    header to drag it by, with the knob that turns it, the timer that pins it and the close that bins it; its words on the shared text surface,
+    written in where they are shown; a grip along the bottom to drag it by too, and the edges and corners to size it by. Its look is the
+    board's (ScratchpadStyles.axaml), which every note on the board shares, and its colours are the theme's PostIt.* tokens.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Scratchpad.ViewModels"
+             xmlns:views="using:Nexaflow.Features.Scratchpad.Views"
+             xmlns:surface="using:Nexaflow.Visuals.Avalonia.Text.Surface"
+             xmlns:paint="using:Nexaflow.Visuals.Avalonia.Text.Painting"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Scratchpad.Views.PostItControl"
+             x:DataType="vm:PostItViewModel"
+             Width="{Binding Width}" Height="{Binding Height}"
+             RenderTransform="{Binding Rotation, Converter={x:Static views:PostItControl.Turned}}"
+             UseLayoutRounding="True"
+             ClipToBounds="False">
+
+    <Panel Effect="{DynamicResource PostIt.Shadow}">
+
+        <!-- The speech bubble's tail, hung below the body on a canvas so it neither takes room nor is cut by the body's outline. -->
+        <Canvas IsHitTestVisible="False">
+            <Path x:Name="Tail" IsVisible="False"/>
+        </Canvas>
+
+        <Panel x:Name="Body">
+            <Rectangle x:Name="Paper"/>
+
+            <Grid RowDefinitions="26,*,6">
+
+                <!-- The header: drag to move, right-click for the colour, shape and order ribbon. -->
+                <Border x:Name="Header" Classes="noteHeader"
+                        PointerPressed="Move_PointerPressed" PointerMoved="Move_PointerMoved"
+                        PointerReleased="Grip_PointerReleased" PointerCaptureLost="Grip_PointerCaptureLost"
+                        ContextRequested="Header_ContextRequested">
+                    <Grid Margin="6,0" ColumnDefinitions="Auto,*,Auto,Auto">
+
+                        <Border Grid.Column="0" Classes="noteKnob" ToolTip.Tip="{loc:Str Scratchpad.Note.RotateTip}"
+                                PointerPressed="Turn_PointerPressed" PointerMoved="Turn_PointerMoved"
+                                PointerReleased="Grip_PointerReleased" PointerCaptureLost="Grip_PointerCaptureLost">
+                            <TextBlock Text="↻"/>
+                        </Border>
+
+                        <Button Grid.Column="2" Classes="notePin" Command="{Binding TogglePinCommand}"
+                                Content="{Binding TimeRemainingText}"
+                                ToolTip.Tip="{loc:Str Scratchpad.Note.PinTip}"
+                                AutomationProperties.AutomationId="Scratchpad_NotePin"/>
+
+                        <Button Grid.Column="3" Classes="noteClose" Command="{Binding RemoveCommand}" Content="✕"
+                                ToolTip.Tip="{loc:Str Scratchpad.Note.RemoveTip}"
+                                AutomationProperties.AutomationId="Scratchpad_NoteRemove"/>
+                    </Grid>
+                </Border>
+
+                <!-- The words: one surface, where the block holding the caret shows as written and the rest as it reads. -->
+                <surface:NexaTextSurface x:Name="Editor" Grid.Row="1" Margin="8,6"
+                                         IsReadOnly="False" VerticalScrollBarVisibility="Auto"
+                                         Palette="{x:Static paint:AvaloniaStyles.Light}"
+                                         Placeholder="{loc:Str Scratchpad.Note.Placeholder}"
+                                         Pictures="{Binding Pictures}"
+                                         Document="{Binding Document}"/>
+
+                <Border Grid.Row="2" Classes="noteGrip"
+                        PointerPressed="Move_PointerPressed" PointerMoved="Move_PointerMoved"
+                        PointerReleased="Grip_PointerReleased" PointerCaptureLost="Grip_PointerCaptureLost"/>
+            </Grid>
+
+            <!-- The edges and corners to size the note by: the side named is the side that moves. -->
+            <Panel x:Name="Edges">
+                <Rectangle Classes="edge" Tag="N"  Height="6"  VerticalAlignment="Top"                                  Cursor="SizeNorthSouth"/>
+                <Rectangle Classes="edge" Tag="S"  Height="6"  VerticalAlignment="Bottom"                               Cursor="SizeNorthSouth"/>
+                <Rectangle Classes="edge" Tag="W"  Width="6"   HorizontalAlignment="Left"                               Cursor="SizeWestEast"/>
+                <Rectangle Classes="edge" Tag="E"  Width="6"   HorizontalAlignment="Right"                              Cursor="SizeWestEast"/>
+                <Rectangle Classes="edge" Tag="NW" Width="10" Height="10" HorizontalAlignment="Left"  VerticalAlignment="Top"    Cursor="TopLeftCorner"/>
+                <Rectangle Classes="edge" Tag="NE" Width="10" Height="10" HorizontalAlignment="Right" VerticalAlignment="Top"    Cursor="TopRightCorner"/>
+                <Rectangle Classes="edge" Tag="SW" Width="10" Height="10" HorizontalAlignment="Left"  VerticalAlignment="Bottom" Cursor="BottomLeftCorner"/>
+                <Rectangle Classes="edge" Tag="SE" Width="10" Height="10" HorizontalAlignment="Right" VerticalAlignment="Bottom" Cursor="BottomRightCorner"/>
+            </Panel>
+        </Panel>
+    </Panel>
+</UserControl>

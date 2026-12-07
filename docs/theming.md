@@ -64,7 +64,8 @@ holds a Dark bootstrap merge for the designer; `Apply` rebuilds the list determi
 > the active theme's brushes (`TextBrush`, `AccentBrush`, surfaces…) into a `LayoutStyle`, so rendered
 > markdown — AI chat, the AI bar's reply card, the editor — gets dark text on light themes and the theme's
 > own accents; the chart/graph builders take the same style, with a shared `LayoutStyle.Series`
-> mini-palette for series colours. Fixed-surface callers (scratchpad post-its) pass `WpfStyles.Light`.
+> mini-palette for series colours. Fixed-surface callers (scratchpad post-its) pass the light style —
+> `AvaloniaStyles.Light` on the Avalonia text surface, `WpfStyles.Light` on the WPF one.
 
 ## Token contract
 

@@ -11,8 +11,9 @@ namespace Nexaflow.Tests.Features.Scratchpad.UI;
 /// Scratchpad opens from a ribbon button (PageKind "Scratchpad", label "📌 Scratchpad" in
 /// default-ribbon.json), so the journey uses <see cref="UITestBase.TryOpenTabWithElement"/> to click
 /// ribbon buttons until the view root (<c>ScratchpadView</c>) appears, then exercises the always-present
-/// toolbar / status-bar controls, the zoom presets, the note mini-ribbon, and a note's trip through the
-/// Recycle Bin — soft-asserting each so a single gap doesn't hide the rest.
+/// toolbar / status-bar controls, the zoom presets, a note's timer, the note mini-ribbon, and a note's trip through
+/// the Recycle Bin — soft-asserting each so a single gap doesn't hide the rest. The page ships with the Avalonia app,
+/// so it runs with NEXAFLOW_TEST_JOURNEY_APP=Shell.
 /// <para>
 /// The "＋ New" and "⤡ Fit" toolbar buttons and the Recycle-Bin toggle are safe to invoke (they only
 /// mutate the in-memory board / toggle an overlay panel). The bin-options split arrow
@@ -46,8 +47,8 @@ public class ScratchpadJourneyTests : UiJourneyTestBase
         CheckPresent("Recycle Bin options", "Scratchpad_BinOptions");
 
         // ── Zoom presets ──────────────────────────────────────────────────────────
-        // The label is a TextBlock with a click handler, so the base class falls back to a real click to open the
-        // popup. Each preset closes it, so the label is clicked again before the second pick.
+        // The label is a button whose drop-down holds the presets; they are in the UIA tree only while it is open, and
+        // each preset closes it, so the label is pressed again before the second pick.
         CheckInvoke("Zoom label (opens the preset popup)", "Scratchpad_ZoomLabel");
         CheckPresent("Zoom 50%",  "Scratchpad_Zoom50");
         CheckPresent("Zoom 75%",  "Scratchpad_Zoom75");
@@ -55,6 +56,20 @@ public class ScratchpadJourneyTests : UiJourneyTestBase
         CheckDoes("Zoom 150% applies", "Scratchpad_Zoom150", () => WaitForFs(() => ZoomLabelReads("Scratchpad", "150%"), 3));
         CheckInvoke("Zoom label (reopen)", "Scratchpad_ZoomLabel");
         CheckDoes("Zoom 100% applies", "Scratchpad_Zoom100", () => WaitForFs(() => ZoomLabelReads("Scratchpad", "100%"), 3));
+
+        // ── A note's timer ────────────────────────────────────────────────────────
+        // The timer pins a counting note or starts a pinned one counting again: what it reads changes either way. Pressed
+        // twice, the note is as it was.
+        Check("The timer pins the note or starts it counting", () =>
+        {
+            var timer = WaitForId("Scratchpad_NotePin", 5);
+            if (timer is null) return false;
+            var was = timer.Name;
+            timer.AsButton().Invoke();
+            Wait.UntilInputIsProcessed();
+            return WaitForFs(() => WaitForId("Scratchpad_NotePin", 1)?.Name != was, 3);
+        });
+        CheckInvoke("The timer, pressed again", "Scratchpad_NotePin");
 
         // ── The note mini-ribbon ──────────────────────────────────────────────────
         // Opened by a right-click on a note header. Every button acts on that note and closes the ribbon, so each is

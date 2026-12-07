@@ -35,6 +35,7 @@
   "Scratchpad.Note.RotateTip": "Faire glisser pour pivoter",
   "Scratchpad.Note.PinTip": "Cliquer pour épingler/désépingler",
   "Scratchpad.Note.RemoveTip": "Supprimer la note",
+  "Scratchpad.Note.Placeholder": "Tapez pour ajouter une note…",
 
   "Scratchpad.Toolbar.New": "＋ Nouveau",
   "Scratchpad.Toolbar.NewTip": "Ajouter un nouveau post-it (ou double-cliquer sur la zone de travail)",

@@ -1,0 +1,262 @@
+<!--
+    The Scratchpad: the toolbar (a new note, the page search's chip, fit, and the recycle bin with its options); the board, on the shared
+    pan/zoom surface — drag to pan, the wheel or a pinch to zoom about the pointer, the overview top-left, because the recycle bin slides in
+    over the right — with its notes laid on a canvas at their own places, turns and depths; the recycle bin's panel over the board's right
+    edge; and the status bar with the note count and the zoom, which opens its presets. The ribbon of a note's colours, shapes and order is
+    the board's, drawn level beside whichever note asked for it, however that note is turned.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Scratchpad.ViewModels"
+             xmlns:views="using:Nexaflow.Features.Scratchpad.Views"
+             xmlns:viewport="using:Nexaflow.Visuals.Avalonia.Common.Viewport"
+             xmlns:controls="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Scratchpad.Views.ScratchpadView"
+             x:DataType="vm:ScratchpadViewModel"
+             AutomationProperties.AutomationId="ScratchpadView"
+             Focusable="True"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.Scratchpad/Views/ScratchpadStyles.axaml"/>
+    </UserControl.Styles>
+
+    <UserControl.Resources>
+        <!-- A note's ribbon: its colours (the current one ringed), its shapes (the current one lit), and bring to front / send to back. Every
+             button acts on the note it was opened for and closes the ribbon. -->
+        <Flyout x:Key="NoteRibbon" Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="noteRibbon">
+            <StackPanel x:DataType="vm:PostItViewModel" MinWidth="130">
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
+                    <Button Classes="colorDot" Classes.current="{Binding Color, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Yellow}"
+                            Command="{Binding ChangeColorCommand}" CommandParameter="Yellow"
+                            ToolTip.Tip="{loc:Str Scratchpad.Color.Yellow}" AutomationProperties.AutomationId="Scratchpad_NoteColorYellow">
+                        <Ellipse Fill="{DynamicResource PostIt.Yellow.Fill}"/>
+                    </Button>
+                    <Button Classes="colorDot" Classes.current="{Binding Color, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Blue}"
+                            Command="{Binding ChangeColorCommand}" CommandParameter="Blue"
+                            ToolTip.Tip="{loc:Str Scratchpad.Color.Blue}" AutomationProperties.AutomationId="Scratchpad_NoteColorBlue">
+                        <Ellipse Fill="{DynamicResource PostIt.Blue.Fill}"/>
+                    </Button>
+                    <Button Classes="colorDot" Classes.current="{Binding Color, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Green}"
+                            Command="{Binding ChangeColorCommand}" CommandParameter="Green"
+                            ToolTip.Tip="{loc:Str Scratchpad.Color.Green}" AutomationProperties.AutomationId="Scratchpad_NoteColorGreen">
+                        <Ellipse Fill="{DynamicResource PostIt.Green.Fill}"/>
+                    </Button>
+                    <Button Classes="colorDot" Classes.current="{Binding Color, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Pink}"
+                            Command="{Binding ChangeColorCommand}" CommandParameter="Pink"
+                            ToolTip.Tip="{loc:Str Scratchpad.Color.Pink}" AutomationProperties.AutomationId="Scratchpad_NoteColorPink">
+                        <Ellipse Fill="{DynamicResource PostIt.Pink.Fill}"/>
+                    </Button>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                    <Button Classes="colorDot" Classes.current="{Binding Color, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Orange}"
+                            Command="{Binding ChangeColorCommand}" CommandParameter="Orange"
+                            ToolTip.Tip="{loc:Str Scratchpad.Color.Orange}" AutomationProperties.AutomationId="Scratchpad_NoteColorOrange">
+                        <Ellipse Fill="{DynamicResource PostIt.Orange.Fill}"/>
+                    </Button>
+                    <Button Classes="colorDot" Classes.current="{Binding Color, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Purple}"
+                            Command="{Binding ChangeColorCommand}" CommandParameter="Purple"
+                            ToolTip.Tip="{loc:Str Scratchpad.Color.Purple}" AutomationProperties.AutomationId="Scratchpad_NoteColorPurple">
+                        <Ellipse Fill="{DynamicResource PostIt.Purple.Fill}"/>
+                    </Button>
+                    <Button Classes="colorDot" Classes.current="{Binding Color, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=White}"
+                            Command="{Binding ChangeColorCommand}" CommandParameter="White"
+                            ToolTip.Tip="{loc:Str Scratchpad.Color.White}" AutomationProperties.AutomationId="Scratchpad_NoteColorWhite">
+                        <Ellipse Fill="{DynamicResource PostIt.White.Fill}" Stroke="{DynamicResource PostIt.White.Header}" StrokeThickness="1"/>
+                    </Button>
+                </StackPanel>
+
+                <Border Classes="ribbonRule"/>
+
+                <Button Classes="ribbonRow" Classes.current="{Binding Shape, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Square}"
+                        Command="{Binding ChangeShapeCommand}" CommandParameter="Square"
+                        AutomationProperties.AutomationId="Scratchpad_NoteShapeSquare">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Classes="ribbonGlyph" Text="⬜"/>
+                        <TextBlock Text="{loc:Str Scratchpad.Shape.Square}"/>
+                    </StackPanel>
+                </Button>
+                <Button Classes="ribbonRow" Classes.current="{Binding Shape, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=Rounded}"
+                        Command="{Binding ChangeShapeCommand}" CommandParameter="Rounded"
+                        AutomationProperties.AutomationId="Scratchpad_NoteShapeRounded">
+                    <StackPanel Orientation="Horizontal">
+                        <Border Classes="shapeSwatch" CornerRadius="3"/>
+                        <TextBlock Text="{loc:Str Scratchpad.Shape.Rounded}"/>
+                    </StackPanel>
+                </Button>
+                <Button Classes="ribbonRow" Classes.current="{Binding Shape, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=DiagonalsRounded}"
+                        Command="{Binding ChangeShapeCommand}" CommandParameter="DiagonalsRounded"
+                        AutomationProperties.AutomationId="Scratchpad_NoteShapeDiagonals">
+                    <StackPanel Orientation="Horizontal">
+                        <Border Classes="shapeSwatch" CornerRadius="5,0,5,0"/>
+                        <TextBlock Text="{loc:Str Scratchpad.Shape.Diagonals}"/>
+                    </StackPanel>
+                </Button>
+                <Button Classes="ribbonRow" Classes.current="{Binding Shape, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=SpeechBubble}"
+                        Command="{Binding ChangeShapeCommand}" CommandParameter="SpeechBubble" Margin="0,0,0,8"
+                        AutomationProperties.AutomationId="Scratchpad_NoteShapeBubble">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Classes="ribbonGlyph" Text="💬"/>
+                        <TextBlock Text="{loc:Str Scratchpad.Shape.SpeechBubble}"/>
+                    </StackPanel>
+                </Button>
+
+                <Border Classes="ribbonRule"/>
+
+                <StackPanel Orientation="Horizontal">
+                    <Button Classes="ribbonRow" Padding="6,4" Command="{Binding BringToFrontCommand}"
+                            ToolTip.Tip="{loc:Str Scratchpad.Note.FrontTip}" AutomationProperties.AutomationId="Scratchpad_NoteFront">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="⬆" Margin="0,0,4,0"/>
+                            <TextBlock Text="{loc:Str Scratchpad.Note.Front}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="ribbonRow" Padding="6,4" Command="{Binding SendToBackCommand}"
+                            ToolTip.Tip="{loc:Str Scratchpad.Note.BackTip}" AutomationProperties.AutomationId="Scratchpad_NoteBack">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="⬇" Margin="0,0,4,0"/>
+                            <TextBlock Text="{loc:Str Scratchpad.Note.Back}"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </Flyout>
+    </UserControl.Resources>
+
+    <Grid RowDefinitions="40,*,22">
+
+        <!-- ══ Toolbar ══ -->
+        <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+            <DockPanel Margin="8,0">
+
+                <!-- Right: the recycle bin, shown or hidden, and beside it its options, right-aligned under the arrow. -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Classes="binToggle" Classes.open="{Binding ShowingRecycleBin}" Command="{Binding ToggleRecycleBinCommand}"
+                            Content="{loc:Str Scratchpad.Bin.Title}"
+                            ToolTip.Tip="{loc:Str Scratchpad.Toolbar.BinTip}" AutomationProperties.AutomationId="Scratchpad_RecycleBin"/>
+                    <Button Classes="binOptions" Content="▾"
+                            ToolTip.Tip="{loc:Str Scratchpad.Toolbar.BinOptionsTip}" AutomationProperties.AutomationId="Scratchpad_BinOptions">
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Header="{loc:Str Scratchpad.Bin.Empty}" Command="{Binding EmptyRecycleBinCommand}"/>
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
+
+                <!-- Left: a new note in the middle of the view, the page search's chip, and fit. -->
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Classes="tool" Content="{loc:Str Scratchpad.Toolbar.New}" Click="AddNote_Click"
+                            ToolTip.Tip="{loc:Str Scratchpad.Toolbar.NewTip}" AutomationProperties.AutomationId="Scratchpad_AddNote"/>
+                    <controls:SearchStatusChip PagePrefix="Scratchpad" Margin="12,0,0,0"/>
+                    <Button Classes="tool" Content="{loc:Str Scratchpad.Toolbar.Fit}" Click="ZoomToFit_Click"
+                            ToolTip.Tip="{loc:Str Scratchpad.Toolbar.FitTip}" AutomationProperties.AutomationId="Scratchpad_ZoomToFit"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ══ The board ══ -->
+        <Panel Grid.Row="1">
+            <!-- Its own zoom chips stay off: this page shows the zoom in its status bar and Fit on its toolbar. -->
+            <viewport:PanZoomSurface x:Name="Surface"
+                                     AutomationProperties.AutomationId="Scratchpad_Canvas"
+                                     ZoomOnPlainWheel="True" ShowZoomChrome="False" MiniMapCorner="TopLeft"
+                                     MinScale="0.08" MaxScale="4"
+                                     Background="{DynamicResource Scratchpad.Paper}"
+                                     MiniMapViewportStroke="{DynamicResource Scratchpad.MinimapViewportStroke}"
+                                     MiniMapViewportFill="{DynamicResource Scratchpad.MinimapViewportFill}">
+                <viewport:PanZoomSurface.ContextMenu>
+                    <ContextMenu Opening="CanvasMenu_Opening">
+                        <MenuItem Header="{loc:Str Scratchpad.Canvas.NewHere}" Click="NewNoteHere_Click"/>
+                        <MenuItem x:Name="CanvasPasteItem" Header="{loc:Str Scratchpad.Canvas.PasteHere}" Click="PasteHere_Click"/>
+                    </ContextMenu>
+                </viewport:PanZoomSurface.ContextMenu>
+
+                <!-- The notes at their places on the board, front to back by their depth; a "?" search clears the ones that missed off it,
+                     because a mark on a note two screens away is a mark nobody sees. -->
+                <!-- The canvas the notes are laid on has no size, and notes sit anywhere around it: nothing here clips them. -->
+                <ItemsControl x:Name="NotesControl" ItemsSource="{Binding Notes}" ClipToBounds="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <Canvas/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.Styles>
+                        <Style Selector="ItemsControl#NotesControl > ContentPresenter" x:DataType="vm:PostItViewModel">
+                            <Setter Property="Canvas.Left" Value="{Binding X}"/>
+                            <Setter Property="Canvas.Top" Value="{Binding Y}"/>
+                            <Setter Property="ZIndex" Value="{Binding ZIndex}"/>
+                            <Setter Property="IsVisible" Value="{Binding !IsHiddenBySearch}"/>
+                        </Style>
+                    </ItemsControl.Styles>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PostItViewModel">
+                            <views:PostItControl/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </viewport:PanZoomSurface>
+
+            <!-- ══ The recycle bin, over the board's right edge ══ -->
+            <Border Classes="binPanel" IsVisible="{Binding ShowingRecycleBin}">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Classes="binHeading">
+                        <TextBlock Text="{loc:Str Scratchpad.Bin.Title}"/>
+                    </Border>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <ItemsControl ItemsSource="{Binding RecycleBinNotes}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:PostItViewModel">
+                                        <Border Classes="binItem">
+                                            <Grid RowDefinitions="Auto,Auto">
+                                                <TextBlock Text="{Binding RecycleBinLabel}" TextTrimming="CharacterEllipsis"/>
+                                                <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
+                                                    <Button Classes="binAction restore" Content="{loc:Str Scratchpad.Bin.Restore}"
+                                                            Command="{Binding $parent[views:ScratchpadView].((vm:ScratchpadViewModel)DataContext).RestoreNoteCommand}"
+                                                            CommandParameter="{Binding}"
+                                                            AutomationProperties.AutomationId="Scratchpad_BinRestore"/>
+                                                    <Button Classes="binAction" Content="{loc:Str Scratchpad.Bin.Delete}"
+                                                            Command="{Binding $parent[views:ScratchpadView].((vm:ScratchpadViewModel)DataContext).DeleteFromBinCommand}"
+                                                            CommandParameter="{Binding}"
+                                                            AutomationProperties.AutomationId="Scratchpad_BinDelete"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Classes="binEmpty" Text="{loc:Str Scratchpad.Bin.NoItems}" IsVisible="{Binding !RecycleBinNotes.Count}"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Panel>
+
+        <!-- ══ Status bar ══ -->
+        <Border Grid.Row="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+                Padding="12,0">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Classes="status" Text="{Binding StatusText}"/>
+
+                <!-- The zoom doubles as the button that opens its presets: it is where you look to read it, so where you reach to set it. -->
+                <Button x:Name="ZoomLabel" Classes="zoomLabel" Margin="20,0,0,0"
+                        Content="{Binding #Surface.ZoomPercent, StringFormat='{}{0:0}%'}"
+                        ToolTip.Tip="{loc:Str Scratchpad.Status.ZoomTip}" AutomationProperties.AutomationId="Scratchpad_ZoomLabel">
+                    <Button.Flyout>
+                        <Flyout Placement="TopEdgeAlignedLeft" FlyoutPresenterClasses="zoomPresets">
+                            <StackPanel>
+                                <Button Classes="zoomPreset" Content="50%"  Tag="0.5"  Click="ZoomPreset_Click" AutomationProperties.AutomationId="Scratchpad_Zoom50"/>
+                                <Button Classes="zoomPreset" Content="75%"  Tag="0.75" Click="ZoomPreset_Click" AutomationProperties.AutomationId="Scratchpad_Zoom75"/>
+                                <Button Classes="zoomPreset" Content="100%" Tag="1"    Click="ZoomPreset_Click" AutomationProperties.AutomationId="Scratchpad_Zoom100"/>
+                                <Button Classes="zoomPreset" Content="125%" Tag="1.25" Click="ZoomPreset_Click" AutomationProperties.AutomationId="Scratchpad_Zoom125"/>
+                                <Button Classes="zoomPreset" Content="150%" Tag="1.5"  Click="ZoomPreset_Click" AutomationProperties.AutomationId="Scratchpad_Zoom150"/>
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>
