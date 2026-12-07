@@ -91,13 +91,6 @@ Dotnet_TargetButton
 
 
 
-# src/Nexaflow.Features/Nexaflow.Features.Executable/Views/ExecutableView.xaml
-Executable_DependencyDetail
-Executable_DependencyDetailFunctions
-Executable_DependencyDetailImportsLink
-Executable_DependencyDetailInspect
-Executable_DependencyDetailName
-Executable_DependencyDetailSplitter
 
 # src/Nexaflow.Features/Nexaflow.Features.Font/Views/FontContextPreview.xaml
 FontContextPreview

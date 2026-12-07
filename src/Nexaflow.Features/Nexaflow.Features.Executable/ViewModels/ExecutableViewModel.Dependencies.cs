@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -22,9 +22,25 @@ namespace Nexaflow.Features.Executable.ViewModels;
 /// </summary>
 public sealed partial class ExecutableViewModel
 {
+    [ObservableProperty] private string _dependencyMarkdown = string.Empty;
+    [ObservableProperty] private bool   _dependenciesLoading;
+    [ObservableProperty] private string _dependencySummary = string.Empty;
+
+    /// <summary>
+    /// Diagram or tree, one at a time. They show the same graph, and splitting the width between
+    /// them left both too cramped to read — so it is a toggle rather than two panes.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowDependencyDiagram))]
+    private bool _showDependencyTree;
+
+    public bool ShowDependencyDiagram => !ShowDependencyTree;
+
+    public ObservableCollection<InspectorNode> DependencyNodes { get; } = [];
+
     private void EnsureDependencies()
     {
-        if (_dependenciesRequested || _image is null) return;
+        if (_dependenciesRequested || _report is null) return;
         _dependenciesRequested = true;
 
         Dependencies.Walk();
@@ -112,24 +128,13 @@ public sealed partial class ExecutableViewModel
         DependencyMarkdown  = BoundDependencies;
 
         DependencyNodes.Clear();
-        DependencyNodes.Add(ToInspector(graph.Root));
+        DependencyNodes.Add(DependencyRows.Tree(graph.Root));
 
         // A re-walk replaces every node, so the old selection is a dangling object; re-resolve it by
         // name, which is what the reader was actually pointing at.
         if (SelectedDependency is { } previous) SelectDependency(previous.Name);
 
-        int expandable = Flatten(graph.Root).Count(n => n.CanExpand);
-        DependencySummary = expandable == 0
-            ? Str.Format("Executable.Deps.AllShownFormat", graph.NodeCount)
-            : Str.Format("Executable.Deps.ExpandableFormat", graph.NodeCount, expandable);
-    }
-
-    private static IEnumerable<DependencyNode> Flatten(DependencyNode node)
-    {
-        yield return node;
-        foreach (var child in node.Children)
-            foreach (var descendant in Flatten(child))
-                yield return descendant;
+        DependencySummary = DependencyRows.Summary(graph);
     }
 
     // ── The detail pane ───────────────────────────────────────────────────────
@@ -143,56 +148,34 @@ public sealed partial class ExecutableViewModel
     [NotifyPropertyChangedFor(nameof(SelectedDependencyDetail))]
     [NotifyPropertyChangedFor(nameof(SelectedDependencyFunctionsCaption))]
     [NotifyPropertyChangedFor(nameof(SelectedDependencyIsRoot))]
+    [NotifyPropertyChangedFor(nameof(SelectedDependencyIsNotRoot))]
+    [NotifyPropertyChangedFor(nameof(SelectedDependencyName))]
+    [NotifyPropertyChangedFor(nameof(SelectedDependencyFunctions))]
     private DependencyNode? _selectedDependency;
 
     public bool HasDependencySelection => SelectedDependency is not null;
 
+    /// <summary>The picked module's name — empty, rather than missing, while nothing is picked and the pane is closed.</summary>
+    public string SelectedDependencyName => SelectedDependency?.Name ?? string.Empty;
+
+    /// <summary>What the picked module's importer uses of it — none while nothing is picked.</summary>
+    public IReadOnlyList<string> SelectedDependencyFunctions => SelectedDependency?.ImportedFunctions ?? [];
+
     /// <summary>The one-line "what is this" under the module's name.</summary>
-    public string SelectedDependencyDetail
-    {
-        get
-        {
-            if (SelectedDependency is not { } node) return string.Empty;
+    public string SelectedDependencyDetail =>
+        SelectedDependency is { } node ? DependencyRows.Describe(node, SelectedDependencyIsRoot) : string.Empty;
 
-            var parts = new List<string>(3)
-            {
-                SelectedDependencyIsRoot ? Str.Get("Executable.Inspector.CurrentFile") : node.Kind switch
-                {
-                    DependencyKind.ApiSet  => Str.Get("Executable.Inspector.APISetResolvedByTheLoader"),
-                    DependencyKind.Missing => Str.Get("Executable.Inspector.NotFoundOnTheLoaderSearch"),
-                    DependencyKind.Cycle   => Str.Get("Executable.Inspector.AlreadyShownElsewhereInTheTree"),
-                    DependencyKind.Elided  => Str.Get("Executable.Inspector.NotExpandedTheWalkHitIts"),
-                    _                      => node.Path ?? Str.Get("Executable.Inspector.Resolved"),
-                },
-            };
-            if (node.IsDelayLoad) parts.Add(Str.Get("Executable.Deps.DelayLoaded"));
-            if (node.Walked)      parts.Add(Str.Format("Executable.Deps.ModulesBehindFormat", node.Children.Count));
-
-            return string.Join(" · ", parts);
-        }
-    }
-
-    /// <summary>
-    /// What the function list is a list <i>of</i>. Worth spelling out: the functions belong to the
-    /// edge, not to the module — they are what its importer uses, not everything it offers.
-    /// </summary>
     /// <summary>True for the binary being inspected — the root of its own import tree, which nothing
     /// in this graph imports from.</summary>
     public bool SelectedDependencyIsRoot =>
         SelectedDependency is not null && ReferenceEquals(SelectedDependency, _dependencyGraph?.Root);
 
-    public string SelectedDependencyFunctionsCaption => SelectedDependency switch
-    {
-        null                                     => string.Empty,
-        // The root is the file you opened: the list is empty because nothing here imports *from* it,
-        // not because it is a leaf. Saying "nothing is imported" would read as a fact about the file.
-        _ when SelectedDependencyIsRoot          => Str.Get("Executable.Inspector.ThisIsTheFileYouAre"),
-        { ImportedFunctionCount: 0 } n when n.Kind == DependencyKind.Cycle
-                                                 => Str.Get("Executable.Inspector.ShownHereAsARepeatSee"),
-        { ImportedFunctionCount: 0 }             => Str.Get("Executable.Inspector.NothingIsImportedFromItBy"),
-        { ImportedFunctionCount: 1 }             => Str.Get("Executable.Inspector.The1FunctionUsedFromIt"),
-        var n                                    => Str.Format("Executable.Deps.FunctionsUsedCaptionFormat", n.ImportedFunctionCount),
-    };
+    /// <summary>Any module but the file already open, which is the one there is no point inspecting again.</summary>
+    public bool SelectedDependencyIsNotRoot => SelectedDependency is not null && !SelectedDependencyIsRoot;
+
+    /// <summary>What the function list is a list <i>of</i>.</summary>
+    public string SelectedDependencyFunctionsCaption =>
+        SelectedDependency is { } node ? DependencyRows.FunctionsCaption(node, SelectedDependencyIsRoot) : string.Empty;
 
     /// <summary>Jumps to the tab that does have the root's function detail.</summary>
     [RelayCommand]
@@ -215,8 +198,7 @@ public sealed partial class ExecutableViewModel
     {
         SelectedDependency = moduleName is null || _dependencyGraph is null
             ? null
-            : Flatten(_dependencyGraph.Root)
-                .FirstOrDefault(n => string.Equals(n.Name, moduleName, StringComparison.OrdinalIgnoreCase));
+            : DependencyRows.Find(_dependencyGraph, moduleName);
     }
 
     /// <summary>
@@ -228,10 +210,7 @@ public sealed partial class ExecutableViewModel
     {
         if (moduleName is not { Length: > 0 } || _dependencyGraph is null) return false;
 
-        var node = Flatten(_dependencyGraph.Root)
-            .FirstOrDefault(one => string.Equals(one.Name, moduleName, StringComparison.OrdinalIgnoreCase));
-
-        return node is not null && OpenDependency(node.Path);
+        return DependencyRows.Find(_dependencyGraph, moduleName) is { } node && OpenDependency(node.Path);
     }
 
     /// <summary>
@@ -261,7 +240,7 @@ public sealed partial class ExecutableViewModel
         SelectedDependency = null;
         DependencyViewResetRequested?.Invoke();
 
-        if (_image is null) return;
+        if (_report is null) return;
 
         _dependenciesRequested = true;
         Dependencies.Reset();
@@ -292,32 +271,16 @@ public sealed partial class ExecutableViewModel
             CollapseModule(dependency.Name);
     }
 
-    private static InspectorNode ToInspector(DependencyNode node)
+    /// <summary>
+    /// What a double-press on a tree row means. In the tree the "+" marker is only text, so it needs a gesture of its own: a module
+    /// that has not been opened up is expanded, and one that already is is inspected — what the diagram's chip and node body do.
+    /// </summary>
+    public void ActivateDependencyNode(InspectorNode? node)
     {
-        string detail = node.Kind switch
-        {
-            DependencyKind.ApiSet  => Str.Get("Executable.Inspector.APISetResolvedByTheLoader"),
-            DependencyKind.Missing => Str.Get("Executable.Inspector.NotFoundOnTheLoaderSearch"),
-            DependencyKind.Cycle   => node.Path is { } p ? Str.Format("Executable.Deps.AlreadyShownAboveFormat", p) : Str.Get("Executable.Deps.AlreadyShownAbove"),
-            DependencyKind.Elided  => Str.Get("Executable.Inspector.NotExpandedLimitReached"),
-            _                      => node.Path ?? "",
-        };
-        // "N functions used", not "N imports": the number counts what the parent pulls out of this
-        // module, which says nothing about how many modules open up behind it.
-        if (node.ImportedFunctionCount > 0)
-            detail = node.ImportedFunctionCount == 1 ? Str.Format("Executable.Deps.FunctionUsedFormat", node.ImportedFunctionCount, detail) : Str.Format("Executable.Deps.FunctionsUsedFormat", node.ImportedFunctionCount, detail);
-        if (node.Walked && node.Children.Count > 0)
-            detail = Str.Format("Executable.Deps.ModulesPrefixFormat", node.Children.Count, detail);
-        if (node.IsDelayLoad)     detail = Str.Format("Executable.Deps.DelayLoadedPrefixFormat", detail);
+        if (node?.Payload is not DependencyNode dependency) return;
 
-        // A tree row is text, so it marks an unopened module with a "+" where the diagram draws a chip.
-        var inspector = new InspectorNode(node.CanExpand ? $"+ {node.Name}" : node.Name, detail)
-        {
-            Payload    = node,
-            IsExpanded = true,
-        };
-        foreach (var child in node.Children) inspector.Children.Add(ToInspector(child));
-        return inspector;
+        if (dependency.CanExpand) ExpandModule(dependency.Name);
+        else                      OpenDependency(dependency.Path);
     }
 
     /// <summary>Walks again from scratch, keeping whatever is currently opened.</summary>
@@ -327,7 +290,7 @@ public sealed partial class ExecutableViewModel
         DependencyNodes.Clear();
         DependencyMarkdown = string.Empty;
 
-        if (_image is null) return;
+        if (_report is null) return;
 
         _dependenciesRequested = true;
         Dependencies.Walk();

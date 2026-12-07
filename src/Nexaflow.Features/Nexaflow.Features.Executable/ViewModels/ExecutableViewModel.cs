@@ -2,28 +2,23 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.ComponentModel;
-using System.Windows.Data;
-using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Executable.Models;
-using Nexaflow.Features.Executable.Services;
+using Nexaflow.Interaction;
+using Nexaflow.IO.Common;
 using Nexaflow.IO.Pe;
 using Nexaflow.Localization;
-using Nexaflow.IO.Common;
-using Nexaflow.Interaction;
 using Nexaflow.Markdown.Editing;
 
 namespace Nexaflow.Features.Executable.ViewModels;
 
 /// <summary>
 /// The PE inspector page. One <see cref="PeImage"/> is parsed once on a background thread and every
-/// section is a projection of it — the tabs are views of the same parse, not eight separate reads.
+/// section is a projection of it (<see cref="PeReport"/>) — the tabs are views of the same parse, not eight separate reads.
 /// <para>
 /// The expensive work is deliberately <em>not</em> part of that parse: the dependency walk opens
 /// dozens of other files, the string sweep touches every byte, and both the signature check and the
@@ -37,14 +32,14 @@ public sealed partial class ExecutableViewModel : ObservableObject, IPageViewMod
     /// scoped search uses — one source of truth, so reordering tabs cannot re-point anything.</summary>
     internal static class Sections
     {
-        public const string Overview     = "Overview";
+        public const string Overview       = "Overview";
         public const string ImportsExports = "ImportsExports";
-        public const string Dependencies = "Dependencies";
-        public const string Resources    = "Resources";
-        public const string Manifest     = "Manifest";
-        public const string Dotnet       = "Dotnet";
-        public const string Strings      = "Strings";
-        public const string Analysis     = "Analysis";
+        public const string Dependencies   = "Dependencies";
+        public const string Resources      = "Resources";
+        public const string Manifest       = "Manifest";
+        public const string Dotnet         = "Dotnet";
+        public const string Strings        = "Strings";
+        public const string Analysis       = "Analysis";
     }
 
     private readonly IShellServices _shell;
@@ -57,8 +52,9 @@ public sealed partial class ExecutableViewModel : ObservableObject, IPageViewMod
     private string? _localPath;
     private readonly CancellationTokenSource _cts = new();
 
-    private PeImage? _image;
-    private bool     _disposed;
+    /// <summary>What the parse came to, once it has.</summary>
+    private PeReport? _report;
+    private bool      _disposed;
 
     public ExecutableViewModel(string filePath, IShellServices shell, IVirtualFileSystem vfs)
     {
@@ -77,7 +73,10 @@ public sealed partial class ExecutableViewModel : ObservableObject, IPageViewMod
     public string FilePath { get; }
     public string FileName { get; }
 
-    [ObservableProperty] private bool    _isLoading = true;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLoaded))]
+    private bool _isLoading = true;
+
     [ObservableProperty] private string? _loadError;
     [ObservableProperty] private string  _summary = string.Empty;
 
@@ -85,92 +84,10 @@ public sealed partial class ExecutableViewModel : ObservableObject, IPageViewMod
     /// there is something under them rather than showing an empty skeleton.</summary>
     public bool IsLoaded => !IsLoading;
 
-    partial void OnIsLoadingChanged(bool value) => OnPropertyChanged(nameof(IsLoaded));
-
     /// <summary>Bound two-way to the tab rail. Drives both the visible panel and the search scope.</summary>
     [ObservableProperty] private string _selectedSection = Sections.Overview;
 
-    // ── Overview ──────────────────────────────────────────────────────────────
-    public ObservableCollection<InspectorCard> OverviewCards  { get; } = [];
-    public ObservableCollection<InspectorNode> SectionNodes   { get; } = [];
-    public ObservableCollection<InspectorRow>  RelocationRows { get; } = [];
-    [ObservableProperty] private BitmapSource? _iconImage;
-    [ObservableProperty] private string        _relocationSummary = string.Empty;
-
-    // ── Imports / exports ─────────────────────────────────────────────────────
-    public ObservableCollection<InspectorNode> ImportNodes { get; } = [];
-    public ObservableCollection<InspectorRow>  ExportRows  { get; } = [];
-    [ObservableProperty] private string _importSummary = string.Empty;
-    [ObservableProperty] private string _exportSummary = string.Empty;
-    [ObservableProperty] private string? _comSummary;
-
-    // ── Dependencies ──────────────────────────────────────────────────────────
-    [ObservableProperty] private string _dependencyMarkdown = string.Empty;
-    [ObservableProperty] private bool   _dependenciesLoading;
-    [ObservableProperty] private string _dependencySummary = string.Empty;
-
-    /// <summary>
-    /// Diagram or tree, one at a time. They show the same graph, and splitting the width between
-    /// them left both too cramped to read — so it is a toggle rather than two panes.
-    /// </summary>
-    [ObservableProperty] private bool _showDependencyTree;
-
-    public bool ShowDependencyDiagram => !ShowDependencyTree;
-
-    partial void OnShowDependencyTreeChanged(bool value) => OnPropertyChanged(nameof(ShowDependencyDiagram));
-
-    public ObservableCollection<InspectorNode> DependencyNodes { get; } = [];
-
-    // ── Resources ─────────────────────────────────────────────────────────────
-    public ObservableCollection<InspectorNode> ResourceNodes { get; } = [];
-    [ObservableProperty] private string _resourceSummary = string.Empty;
-
-    // ── Manifest ──────────────────────────────────────────────────────────────
-    public ObservableCollection<InspectorCard> ManifestCards { get; } = [];
-    /// <summary>The manifest as it is written, shown read-only behind the raw toggle.</summary>
-    public EditedDocument ManifestDocument { get; } = new();
-    [ObservableProperty] private bool    _showRawManifest;
-    [ObservableProperty] private bool    _hasManifest;
-
-    // ── .NET ──────────────────────────────────────────────────────────────────
-    public ObservableCollection<InspectorCard> DotnetCards { get; } = [];
-    [ObservableProperty] private bool _isManaged;
-
-    // ── Strings ───────────────────────────────────────────────────────────────
-    [ObservableProperty] private bool _stringsLoading;
-    [ObservableProperty] private int  _minimumStringLength = PeStrings.DefaultMinimumLength;
-    [ObservableProperty] private string _stringSummary = string.Empty;
-
-    /// <summary>
-    /// Every extracted run. A plain list, rebuilt wholesale on a background thread and swapped in
-    /// with a single notification — an <c>ObservableCollection</c> filled row by row would raise
-    /// tens of thousands of change events on the dispatcher and lock the window for seconds.
-    /// </summary>
-    private IReadOnlyList<InspectorRow> _allStrings = [];
-
-    /// <summary>
-    /// The view the Strings tab binds. Searching a string table means narrowing it to the matches —
-    /// tinting forty rows somewhere inside a hundred thousand is not a result anyone can find — so
-    /// the search sets a filter on this rather than marking rows.
-    /// </summary>
-    [ObservableProperty] private ICollectionView? _stringView;
-
-    // ── Analysis ──────────────────────────────────────────────────────────────
-    public ObservableCollection<InspectorCard> AnalysisCards { get; } = [];
-    [ObservableProperty] private IReadOnlyList<double> _entropyBuckets = [];
-    [ObservableProperty] private string  _entropySummary = string.Empty;
-    [ObservableProperty] private bool    _signatureLoading;
-    [ObservableProperty] private string? _antivirusProduct;
-    [ObservableProperty] private string? _scanResult;
-    [ObservableProperty] private string? _scanBrushKey;
-    [ObservableProperty] private bool    _scanRunning;
-
-    public ObservableCollection<InspectorRow> Diagnostics { get; } = [];
-
-    /// <summary>Drives the diagnostics block's visibility — a clean parse shows no empty heading.</summary>
-    [ObservableProperty] private bool _hasDiagnostics;
-
-    internal PeImage? Image => _image;
+    internal PeImage? Image => _report?.Image;
 
     // ── Load ──────────────────────────────────────────────────────────────────
 
@@ -213,60 +130,20 @@ public sealed partial class ExecutableViewModel : ObservableObject, IPageViewMod
     {
         if (_disposed) { image.Dispose(); return; }
 
-        _image    = image;
-        IsLoading = false;
+        var report = new PeReport(image, FilePath);
+        _report    = report;
+        IsLoading  = false;
 
         if (!image.IsPe)
         {
-            LoadError = image.Diagnostics.FirstOrDefault(d => d.Severity == PeSeverity.Error)?.Message
-                        ?? Str.Get("Executable.Inspector.ThisFileIsNotAPortable");
-            PopulateDiagnostics(image);
+            LoadError = report.NotAPeReason();
+            ShowDiagnostics(report);
             return;
         }
 
-        BuildOverview(image);
-        BuildImportsExports(image);
-        BuildResources(image);
-        BuildManifest(image);
-        BuildDotnet(image);
-        BuildAnalysis(image);
-        PopulateDiagnostics(image);
-
-        Summary = BuildSummary(image);
+        Show(report);
+        Summary = report.Summary();
         EnsureSectionLoaded(SelectedSection);
-    }
-
-    private void PopulateDiagnostics(PeImage image)
-    {
-        Diagnostics.Clear();
-        foreach (var diagnostic in image.Diagnostics)
-            Diagnostics.Add(new InspectorRow(diagnostic.Area, diagnostic.Message,
-                diagnostic.Offset is { } o ? $"0x{o:X}" : null)
-            {
-                StatusBrushKey = diagnostic.Severity switch
-                {
-                    PeSeverity.Error   => "DangerBrush",
-                    PeSeverity.Warning => "WarningBrush",
-                    _                  => null,
-                },
-            });
-
-        HasDiagnostics = Diagnostics.Count > 0;
-    }
-
-    private static string BuildSummary(PeImage image)
-    {
-        var parts = new List<string>
-        {
-            image.Is64Bit ? "PE32+" : "PE32",
-            image.Machine.ToString(),
-        };
-        if (image.OptionalHeader is { } oh) parts.Add(oh.Subsystem.ToString());
-        if (image.IsDriver)      parts.Add("driver");
-        else if (image.IsDll)    parts.Add("DLL");
-        if (image.Clr.IsManaged) parts.Add(image.Clr.IsWindowsRuntime ? Str.Get("Executable.Inspector.WinRTMetadata") : ".NET");
-        parts.Add(FormatSize(image.Length));
-        return string.Join(" · ", parts);
     }
 
     // ── Lazy per-tab work ─────────────────────────────────────────────────────
@@ -279,7 +156,7 @@ public sealed partial class ExecutableViewModel : ObservableObject, IPageViewMod
 
     private void EnsureSectionLoaded(string section)
     {
-        if (_image is null) return;
+        if (_report is null) return;
         switch (section)
         {
             case Sections.Dependencies: EnsureDependencies(); break;
@@ -315,23 +192,12 @@ public sealed partial class ExecutableViewModel : ObservableObject, IPageViewMod
     }
 
     /// <summary>
-    /// A click on the entropy strip. The heatmap reports which sample was hit; each sample covers a
-    /// fixed slice of the file, so the offset follows directly — which is the point of the strip
-    /// being a map of the file rather than a chart.
+    /// A click on the entropy strip. The heatmap reports which sample was hit, and the report says which bytes that sample covers.
     /// </summary>
     [RelayCommand]
     private void ViewEntropyBucketInHex(int bucketIndex)
     {
-        if (_image is null || EntropyBuckets.Count == 0) return;
-
-        long bucketBytes = _image.Entropy.BucketBytes;
-        if (bucketBytes <= 0) return;
-
-        long offset = Math.Min(bucketIndex * bucketBytes, Math.Max(0, _image.Length - 1));
-        long length = Math.Min(bucketBytes, _image.Length - offset);
-
-        _shell.HandleObject(new FileByteRange(FilePath, offset, length,
-            Str.Format("Executable.Analysis.EntropySampleFormat", bucketIndex + 1)));
+        if (_report?.EntropySample(bucketIndex) is { } sample) _shell.HandleObject(sample);
     }
 
     /// <summary>Copies a row's value — the reason thumbprints and hashes are worth showing at all.</summary>
@@ -354,84 +220,17 @@ public sealed partial class ExecutableViewModel : ObservableObject, IPageViewMod
             _shell.ShowError(Str.Get("Executable.Inspector.TheClipboardIsInUseBy"));
     }
 
-    [RelayCommand]
-    private void ToggleRawManifest() => ShowRawManifest = !ShowRawManifest;
-
-    internal static string FormatSize(long bytes) => bytes switch
-    {
-        >= 1L << 30 => $"{bytes / (double)(1L << 30):0.##} GB",
-        >= 1L << 20 => $"{bytes / (double)(1L << 20):0.##} MB",
-        >= 1L << 10 => $"{bytes / (double)(1L << 10):0.##} KB",
-        _           => $"{bytes} bytes",
-    };
-
     // ── IPageViewModel ────────────────────────────────────────────────────────
 
     public bool IsContextReady => !IsLoading;
 
     public string GetContext()
     {
-        if (_image is not { IsPe: true } image)
+        if (_report is not { Image.IsPe: true } report)
             return LoadError is { Length: > 0 } ? $"{FileName}: {LoadError}" : $"{FileName}: still loading.";
 
-        var lines = new List<string>
-        {
-            $"# {FileName}",
-            $"Path: {FilePath}",
-            $"Format: {Summary}",
-        };
-
-        if (image.Version is { IsEmpty: false } version)
-            lines.Add($"Version: {version.FileVersion} ({version.CompanyName}, {version.FileDescription})");
-        if (image.BuildTimestamp is { } built) lines.Add($"Built: {built:u}");
-        else if (image.Debug.IsDeterministic)  lines.Add("Built: reproducible build (no timestamp)");
-
-        lines.Add($"SHA-256: {image.Sha256}");
-        if (image.ImpHash is { } imphash) lines.Add($"ImpHash: {imphash}");
-
-        lines.Add("");
-        lines.Add($"Sections ({image.Sections.Count}): " + string.Join(", ",
-            image.Sections.Select(s => $"{s.Name} {s.Permissions} H={s.Entropy:F2}")));
-
-        lines.Add($"Imports: {image.Imports.Count} modules, " +
-                  $"{image.Imports.Sum(m => m.Functions.Count)} functions" +
-                  (image.DelayImports.Count > 0 ? $"; {image.DelayImports.Count} delay-loaded" : ""));
-        if (image.Exports.Entries.Count > 0)
-            lines.Add($"Exports: {image.Exports.Entries.Count} " +
-                      $"({image.Exports.Entries.Count(e => e.IsForwarder)} forwarders)");
-
-        if (image.Manifest is { IsEmpty: false } manifest)
-            lines.Add($"Manifest: UAC {manifest.ExecutionLevel}, DPI {manifest.DpiAwareness}" +
-                      (manifest.SupportedOs.Count > 0
-                          ? $", supports {string.Join("/", manifest.SupportedOs.Select(o => o.Name ?? o.Id))}"
-                          : ""));
-
-        if (image.Clr.IsManaged)
-            lines.Add($".NET: {image.Clr.AssemblyName} {image.Clr.AssemblyVersion}, " +
-                      $"{image.Clr.TargetFramework}, {image.Clr.AssemblyReferences.Count} references");
-
-        lines.Add($"Entropy: {image.Entropy.Overall:F2} bits/byte overall");
-        if (PackedSections(image).ToList() is { Count: > 0 } packed)
-            lines.Add($"High-entropy executable sections (possible packing): {string.Join(", ", packed)}");
-
-        lines.Add($"Signature: {image.Security.Verdict}" +
-                  (image.Security.Signer is { } signer ? $" — {signer.CommonName}" : "") +
-                  (image.Security.IsCatalogSigned ? " (catalog)" : ""));
-
-        if (image.Debug.PdbPath is { } pdb) lines.Add($"PDB: {pdb}");
-        if (image.Tls.HasCallbacks) lines.Add($"TLS callbacks: {image.Tls.Callbacks.Count}");
-
-        if (image.Diagnostics.Count > 0)
-            lines.Add($"Parse diagnostics: {image.Diagnostics.Count} " +
-                      $"({image.Diagnostics.Count(d => d.Severity == PeSeverity.Error)} errors)");
-
-        return string.Join(Environment.NewLine, lines);
+        return report.Context(FileName);
     }
-
-    /// <summary>Executable sections whose entropy says the bytes are compressed or encrypted.</summary>
-    internal static IEnumerable<string> PackedSections(PeImage image)
-        => image.Sections.Where(s => s.IsExecutable && s.Entropy >= PeEntropy.PackedThreshold)
-                         .Select(s => $"{s.Name} ({s.Entropy:F2})");
 
     public ContextSecurityRisk GetContextSecurityRisk() =>
         // The content is an untrusted binary's own strings and metadata: names, paths and version
@@ -458,7 +257,7 @@ public sealed partial class ExecutableViewModel : ObservableObject, IPageViewMod
 
         _cts.Cancel();
         _cts.Dispose();
-        _image?.Dispose();
-        _image = null;
+        _report?.Image.Dispose();
+        _report = null;
     }
 }
