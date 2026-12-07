@@ -52,6 +52,11 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     private bool _thumbsRequested;
     private bool _collageComputed;
 
+    // The tab opened one picture and walks its folder from it; and, while the folder's pictures are being joined, the picture on
+    // show is only pointed at again, not shown afresh.
+    private bool _walksFolder;
+    private bool _joiningFolder;
+
     // ── The picture on show ───────────────────────────────────────────────
 
     private readonly ImageEditingServices _editing;
@@ -160,7 +165,11 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
     public bool HasMultiple => _paths.Count > 1;
 
-    partial void OnCurrentIndexChanged(int value) => LoadImage(value);
+    partial void OnCurrentIndexChanged(int value)
+    {
+        if (_joiningFolder) PointAt(value);
+        else LoadImage(value);
+    }
 
     partial void OnViewModeChanged(ImageViewMode value)
     {
@@ -482,6 +491,57 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         }
     }
 
+    /// <summary>
+    /// The one picture opened becomes a step in its folder: the folder's pictures are read off the UI thread, in the order File
+    /// Explorer lists them, and the viewer joins them, still on the picture it opened — so the arrows, the wheel and the dots walk
+    /// the folder, as in any viewer. Until they are read, the picture is shown on its own, so opening it waits on nothing.
+    /// </summary>
+    public void WalkFolderAround()
+    {
+        if (_paths.Count != 1 || _shell is not { } shell || Path.GetDirectoryName(_paths[0]) is not { Length: > 0 } folder) return;
+
+        var opened = _paths[0];
+        var token  = _cts.Token;
+        _walksFolder = true;
+        _ = Task.Run(async () =>
+        {
+            var pictures = await ImageFileTypes.EnumerateImagesAsync(_editing.FileSystem, folder, token);
+            if (pictures.Count > 1 && !token.IsCancellationRequested) await shell.RunOnUiAsync(() => JoinFolder(opened, pictures));
+        }, token);
+    }
+
+    /// <summary>The folder's <paramref name="pictures"/> become the set, the picture <paramref name="opened"/> still the one on show —
+    /// unless it was deleted while they were read.</summary>
+    private void JoinFolder(string opened, IReadOnlyList<string> pictures)
+    {
+        if (_cts.IsCancellationRequested || _paths.Count != 1 || !string.Equals(_paths[0], opened, StringComparison.OrdinalIgnoreCase)) return;
+        int at = -1;
+        for (int i = 0; i < pictures.Count && at < 0; i++)
+            if (string.Equals(pictures[i], opened, StringComparison.OrdinalIgnoreCase)) at = i;
+        if (at < 0) return;
+
+        _paths.Clear();
+        _paths.AddRange(pictures);
+        Dots.Clear();
+        Thumbnails.Clear();
+        AddPictureItems();
+        _dotBlock        = -1;      // the dot window is rebuilt for the larger set
+        _collageComputed = false;   // and the collage scattered afresh
+        _thumbsRequested = false;   // with thumbnails for every picture, once a grid shows them
+        TotalImages = _paths.Count;
+        OnPropertyChanged(nameof(HasMultiple));
+        OnPropertyChanged(nameof(ShowsSubViewSelector));
+
+        if (CurrentIndex == at)
+        {
+            PointAt(at);
+            return;
+        }
+        _joiningFolder = true;
+        try { CurrentIndex = at; }
+        finally { _joiningFolder = false; }
+    }
+
     /// <summary>Print: the picture on show, as edited, laid on paper.</summary>
     public PicturePrinting Printing { get; }
 
@@ -560,6 +620,14 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     {
         if (index < 0 || index >= _paths.Count) return;
 
+        PointAt(index);
+        ShowSession(_sessions.Open(_paths[index]));
+    }
+
+    /// <summary>Points the name, the dots, the strips and the arrows at the picture at <paramref name="index"/> — and, walking a
+    /// folder, the tab's title and its path too, which follow the picture on show.</summary>
+    private void PointAt(int index)
+    {
         var path = _paths[index];
         CurrentFileName = _editing.FileSystem.GetDisplayName(path);
 
@@ -573,7 +641,11 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         PreviousCommand.NotifyCanExecuteChanged();
         NextCommand.NotifyCanExecuteChanged();
 
-        ShowSession(_sessions.Open(path));
+        if (_walksFolder && Host is { } page)
+        {
+            page.Title = CurrentFileName;
+            page.SetFileBreadcrumbs(path, CurrentFileName);
+        }
     }
 
     private void ShowSession(ImageEditSession session) => Stage.Show(session);
