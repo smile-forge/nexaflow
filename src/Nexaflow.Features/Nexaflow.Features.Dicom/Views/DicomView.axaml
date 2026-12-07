@@ -322,7 +322,7 @@
                     </viewport:PanZoomSurface>
 
                     <views:MeasurementOverlay x:Name="Overlay"
-                                              View="{Binding #Surface.View}"
+                                              View="{Binding #Surface.ShownView}"
                                               Measurements="{Binding Measure.Current}"
                                               Pending="{Binding Measure.Pending}"
                                               PendingTool="{Binding Measure.ActiveTool}"

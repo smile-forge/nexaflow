@@ -18,7 +18,8 @@ public sealed class MeasurementOverlay : Control
 {
     private const double StrokeWidth = 1.5, DotRadius = 2.5, LabelOffset = 6, LabelSize = 11.5;
 
-    /// <summary>Where the surface the image is on stands: how image pixels land on screen.</summary>
+    /// <summary>Where the surface the image is on is drawn — its view as shown, frame by frame while a zoom glides — so the
+    /// annotations move with the image rather than ahead of it.</summary>
     public static readonly StyledProperty<PanZoomView> ViewProperty =
         AvaloniaProperty.Register<MeasurementOverlay, PanZoomView>(nameof(View), new PanZoomView(1, 0, 0));
 

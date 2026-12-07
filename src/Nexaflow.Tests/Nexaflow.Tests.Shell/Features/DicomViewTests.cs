@@ -160,6 +160,7 @@ public class DicomViewTests
                         "its points are where they were placed on the image, in its pixels");
         StringAssert.Contains(page.Measure.Current[0].Label, "3.0 mm", "the sample's pixels are 1 mm across");
         Assert.AreSame(page.Measure.Current, overlay.Measurements);
+        Assert.AreEqual(surface.ShownView, overlay.View, "the annotations are drawn where the image is drawn");
         window.Close();
     });
 

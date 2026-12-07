@@ -66,7 +66,7 @@ public partial class DicomView : UserControl, IKeyboardHandler, IDisposable
         Surface.PointerWheelChanged += OnStageWheel;
         Surface.PointerExited += OnStageExited;
         Surface.ViewChanged += (_, _) => { if (!_fitting) _keepFitted = false; };
-        Surface.SizeChanged += (_, _) => { if (_keepFitted && _page?.CurrentBitmap is not null) Fit(); };
+        Surface.SizeChanged += (_, _) => { if (_keepFitted && _page?.CurrentBitmap is not null) Fit(glide: false); };
 
         ShowFrame();
         ApplyDrawer();
@@ -114,20 +114,23 @@ public partial class DicomView : UserControl, IKeyboardHandler, IDisposable
         if (_page?.CurrentBitmap is not { } frame || frame.PixelSize == _fitted) return;
         _fitted = frame.PixelSize;
         Surface.Extent = new CanvasBounds(0, 0, frame.PixelSize.Width, frame.PixelSize.Height);
-        Fit();
+        Fit(glide: false);   // a new image is shown fitted, not zoomed into place
     }
 
-    private void OnFit(object? sender, RoutedEventArgs e) => Fit();
+    private void OnFit(object? sender, RoutedEventArgs e) => Fit(glide: true);
 
     private void OnActualSize(object? sender, RoutedEventArgs e) => Surface.ActualSize();
 
-    /// <summary>The image fitted to the stage — and kept fitted as the stage changes size, until the reader zooms or pans.</summary>
-    private void Fit()
+    /// <summary>
+    /// The image fitted to the stage — and kept fitted as the stage changes size, until the reader zooms or pans. The reader's own Fit
+    /// glides there, as any stepped zoom does; a new image, or a stage that changed size, is fitted at once.
+    /// </summary>
+    private void Fit(bool glide)
     {
         _fitting = true;
         try
         {
-            Surface.FitToContent();
+            Surface.FitToContent(glide);
         }
         finally
         {
@@ -136,10 +139,10 @@ public partial class DicomView : UserControl, IKeyboardHandler, IDisposable
         _keepFitted = true;
     }
 
-    /// <summary>A point on the stage in the image's pixels, through the view the surface stands at.</summary>
+    /// <summary>A point on the stage in the image's pixels, through the view the surface is drawn at — what is under the pointer.</summary>
     private ImagePoint OnImage(Point onStage)
     {
-        var view = Surface.View;
+        var view = Surface.ShownView;
         return view.Scale > 0 ? new ImagePoint((onStage.X - view.X) / view.Scale, (onStage.Y - view.Y) / view.Scale)
                               : new ImagePoint(onStage.X, onStage.Y);
     }
@@ -171,7 +174,7 @@ public partial class DicomView : UserControl, IKeyboardHandler, IDisposable
         }
         else if (e.ClickCount == 2)
         {
-            Fit();
+            Fit(glide: true);
             e.Handled = true;
         }
     }
@@ -247,7 +250,7 @@ public partial class DicomView : UserControl, IKeyboardHandler, IDisposable
             ConsoleKey.RightArrow when steps && page.MultiFrame => () => page.NextFrameCommand.Execute(null),
             ConsoleKey.Spacebar when steps && page.MultiFrame => () => page.ToggleCineCommand.Execute(null),
             ConsoleKey.I when page.HasImage => () => page.Invert = !page.Invert,
-            ConsoleKey.F when page.HasImage => Fit,
+            ConsoleKey.F when page.HasImage => () => Fit(glide: true),
             _ => null,
         };
     }
