@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Nexaflow.Interaction;
 using Nexaflow.Visuals.Avalonia.Common.Tables;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
 
 namespace Nexaflow.Tests.Visuals.Avalonia.Common.Tables;
 
@@ -84,6 +85,8 @@ internal sealed class NexaGridHarness
 
     private static NexaGridHarness Show(IEnumerable items, Action<NexaGrid>? setUp, double width, double height)
     {
+        // Motion off, so what a test reads is where a change lands, not a frame of its way there; a test of motion turns it on.
+        MotionPolicy.Enabled = false;
         var grid = new NexaGrid { RowHeight = 20, SelectionMode = Nexaflow.Interaction.Grid.GridSelectionMode.Extended };
         grid.Columns.Add(new NexaGridTextColumn
         {

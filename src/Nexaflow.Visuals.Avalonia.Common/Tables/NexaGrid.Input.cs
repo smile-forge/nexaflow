@@ -61,6 +61,7 @@ public partial class NexaGrid
         CancelSlowClick();
         _selectOnRelease = null;
         _editOnRelease = null;
+        _rowDragCandidate = null;
 
         if (_editing is { } editing && editing.IsVisualAncestorOf(e.Source as Visual)) return;   // a press inside the editor is the editor's
         if (IsOnChrome(e.Source)) return;
@@ -95,6 +96,7 @@ public partial class NexaGrid
             _editOnRelease = cell;
 
         _pressArming.Arm(point.Position);
+        _rowDragCandidate = CanReorderRows && keys == KeyModifiers.None && SelectionUnit == GridSelectionUnit.Row ? row : null;
         e.Handled = true;
     }
 
@@ -102,13 +104,25 @@ public partial class NexaGrid
     {
         base.OnPointerMoved(e);
         var point = e.GetCurrentPoint(this);
+        if (_rowDrag is not null)
+        {
+            DragRowTo(point.Position);
+            return;
+        }
         _pressArming.ObserveButton(point.Properties.IsLeftButtonPressed);
 
-        // A press that travels is a drag, not a click: it decides nothing on release.
-        if ((_selectOnRelease is not null || _editOnRelease is not null) && _pressArming.ShouldStart(point.Position))
+        // A press that travels is a drag, not a click: it decides nothing on release — and where rows move, it moves its row.
+        if ((_selectOnRelease is not null || _editOnRelease is not null || _rowDragCandidate is not null)
+            && _pressArming.ShouldStart(point.Position))
         {
             _selectOnRelease = null;
             _editOnRelease = null;
+            if (_rowDragCandidate is { } row)
+            {
+                _rowDragCandidate = null;
+                BeginRowDrag(row, e.Pointer);
+                DragRowTo(point.Position);
+            }
         }
     }
 
@@ -116,6 +130,13 @@ public partial class NexaGrid
     {
         base.OnPointerReleased(e);
         _pressArming.Disarm();
+        _rowDragCandidate = null;
+        if (_rowDrag is not null)
+        {
+            EndRowDrag(commit: true, e.Pointer);
+            e.Handled = true;
+            return;
+        }
         if (e.InitialPressMouseButton != MouseButton.Left) return;
 
         if (_selectOnRelease is { } at)
@@ -136,6 +157,8 @@ public partial class NexaGrid
         base.OnPointerCaptureLost(e);
         _selectOnRelease = null;
         _editOnRelease = null;
+        _rowDragCandidate = null;
+        EndRowDrag(commit: false, null);
     }
 
     protected override void OnDoubleTapped(TappedEventArgs e)
@@ -208,6 +231,11 @@ public partial class NexaGrid
         }
 
         if (!HearsKeysFrom(e.Source)) return;
+        if (OnMoveKey(e) || TryCopy(e))
+        {
+            e.Handled = true;
+            return;
+        }
 
         var keys = e.KeyModifiers;
         var ctrl = keys.HasFlag(KeyModifiers.Control);
@@ -284,8 +312,14 @@ public partial class NexaGrid
     protected override void OnTextInput(TextInputEventArgs e)
     {
         base.OnTextInput(e);
-        if (e.Handled || _editing is not null || SelectionUnit != GridSelectionUnit.Cell || string.IsNullOrEmpty(e.Text)) return;
-        if (char.IsControl(e.Text[0])) return;
+        if (e.Handled || _editing is not null || string.IsNullOrEmpty(e.Text) || char.IsControl(e.Text[0]) || !HearsKeysFrom(e.Source)) return;
+
+        // In a list of rows, letters typed go to the row whose name they begin; in a sheet, they open the cell with them.
+        if (SelectionUnit != GridSelectionUnit.Cell)
+        {
+            e.Handled = FindByTyping(e.Text);
+            return;
+        }
 
         // Typing into a cell opens it with what was typed, as a spreadsheet's does.
         if (BeginEdit() && _editing?.Editor is TextBox box)

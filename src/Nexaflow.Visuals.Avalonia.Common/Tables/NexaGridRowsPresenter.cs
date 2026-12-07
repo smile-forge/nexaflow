@@ -196,6 +196,7 @@ public sealed class NexaGridRowsPresenter : Panel
 
         row.Index = index;
         row.DataContext = _grid!.ItemAt(index);
+        row.RefreshPending();
         row.IsVisible = true;
         _realized[index] = row;
         _anchors?.RegisterAnchorCandidate(row);

@@ -62,6 +62,46 @@
           "type": "code",
           "doc": "src/Nexaflow.Interaction/Grid/GridNavigation.cs",
           "class": "GridNavigation"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGrid.Reordering.cs",
+          "class": "NexaGrid",
+          "method": "MoveColumn"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGrid.Reordering.cs",
+          "class": "NexaGrid",
+          "method": "RequestRowMove"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGrid.Finding.cs",
+          "class": "NexaGrid",
+          "method": "FindByTyping"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGrid.Finding.cs",
+          "class": "NexaGrid",
+          "method": "SelectionAsText"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGrid.Finding.cs",
+          "class": "NexaGrid",
+          "method": "AutoFit"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/Grid/GridRowSources.cs",
+          "class": "ISortableRows"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/Grid/MemberPath.cs",
+          "class": "MemberPath"
         }
       ],
       "concerns": {
@@ -69,6 +109,11 @@
           {
             "type": "code",
             "doc": "src/Nexaflow.Visuals.Avalonia.Common/Themes/NexaGrid.axaml"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Visuals.Avalonia.Common/Theming/MotionPolicy.cs",
+            "class": "MotionPolicy"
           }
         ],
         "tests": [
@@ -91,6 +136,11 @@
             "type": "code",
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Common/Tables/NexaGridThemeTests.cs",
             "class": "NexaGridThemeTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Common/Tables/NexaGridDelightTests.cs",
+            "class": "NexaGridDelightTests"
           }
         ]
       }

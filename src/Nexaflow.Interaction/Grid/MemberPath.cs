@@ -1,15 +1,17 @@
 using System.Collections.Concurrent;
+using System.Linq.Expressions;
 using System.Reflection;
 
 namespace Nexaflow.Interaction.Grid;
 
 /// <summary>
-/// A dotted path of properties — <c>Name</c>, <c>Owner.Name</c> — read off any object, each step's property found once per type
-/// and kept, so reading it for every row of a sort costs a dictionary lookup a step.
+/// A dotted path of properties — <c>Name</c>, <c>Owner.Name</c> — read off any object. Each step is compiled, once per type it
+/// meets, into a delegate that reads the property directly, so reading it for every row of a sort costs what a property read
+/// costs rather than what reflection does.
 /// </summary>
 public sealed class MemberPath
 {
-    private static readonly ConcurrentDictionary<(Type, string), PropertyInfo?> Properties = new();
+    private static readonly ConcurrentDictionary<(Type, string), Func<object, object?>?> Readers = new();
 
     private readonly string[] _steps;
 
@@ -29,12 +31,23 @@ public sealed class MemberPath
         foreach (var step in _steps)
         {
             if (at is null) return null;
-            var property = Properties.GetOrAdd((at.GetType(), step),
-                static key => key.Item1.GetProperty(key.Item2, BindingFlags.Public | BindingFlags.Instance));
-            if (property is null) return null;
-            at = property.GetValue(at);
+            var read = Readers.GetOrAdd((at.GetType(), step), static key => Compile(key.Item1, key.Item2));
+            if (read is null) return null;
+            at = read(at);
         }
         return at;
+    }
+
+    /// <summary>A delegate reading <paramref name="name"/> off an instance of <paramref name="type"/>; null where it has no such property.</summary>
+    private static Func<object, object?>? Compile(Type type, string name)
+    {
+        if (type.GetProperty(name, BindingFlags.Public | BindingFlags.Instance) is not { CanRead: true } property
+            || property.GetIndexParameters().Length > 0)
+            return null;
+
+        var instance = Expression.Parameter(typeof(object), "row");
+        var read = Expression.Property(Expression.Convert(instance, type), property);
+        return Expression.Lambda<Func<object, object?>>(Expression.Convert(read, typeof(object)), instance).Compile();
     }
 
     /// <summary>Orders rows by the value at this path, as a header click sorts: text as the user's language orders it, ignoring case.</summary>

@@ -13,7 +13,7 @@ namespace Nexaflow.Visuals.Avalonia.Common.Tables;
 /// place on screen, not an item: everything it shows follows its data context.
 /// </summary>
 [TemplatePart("PART_Cells", typeof(NexaGridCellsPresenter))]
-[PseudoClasses(":selected", ":current", ":editing", ":lined")]
+[PseudoClasses(":selected", ":current", ":editing", ":lined", ":dragging", ":pending", ":motion")]
 public class NexaGridRow : TemplatedControl
 {
     private NexaGridCellsPresenter? _cells;
@@ -47,6 +47,20 @@ public class NexaGridRow : TemplatedControl
     internal void SetEditing(bool editing) => PseudoClasses.Set(":editing", editing);
 
     internal void SetLined(bool lined) => PseudoClasses.Set(":lined", lined);
+
+    internal void SetDragging(bool dragging) => PseudoClasses.Set(":dragging", dragging);
+
+    internal void SetMotion(bool motion) => PseudoClasses.Set(":motion", motion);
+
+    /// <summary>A row with no item yet — a window onto a file still reading it — shows a quiet placeholder rather than blank cells.</summary>
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        RefreshPending();
+    }
+
+    /// <summary>Says whether the row is waiting on its item — also where it was handed none, which changes no data context.</summary>
+    internal void RefreshPending() => PseudoClasses.Set(":pending", Index >= 0 && DataContext is null);
 
     /// <summary>The columns changed: cells of columns that went are let go, and the rest laid out again.</summary>
     internal void OnColumnsChanged() => _cells?.OnColumnsChanged();

@@ -13,6 +13,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Metadata;
 using Nexaflow.Interaction.Grid;
 using Nexaflow.Visuals.Avalonia.Common.Tables.Automation;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
 
 namespace Nexaflow.Visuals.Avalonia.Common.Tables;
 
@@ -282,7 +283,9 @@ public partial class NexaGrid : TemplatedControl
 
     private void OnScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
-        if (_scroller is not null) _headers?.ScrollAcross(_scroller.Offset.X);
+        if (_scroller is null) return;
+        _headers?.ScrollAcross(_scroller.Offset.X);
+        if (_columnDrag is not null) EndColumnDrag(commit: false);   // a drag measured against a view that moved under it
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -290,7 +293,11 @@ public partial class NexaGrid : TemplatedControl
         base.OnPropertyChanged(change);
 
         if (change.Property == ItemsSourceProperty) TakeSource(change.GetNewValue<IEnumerable?>());
-        else if (change.Property == RowFilterProperty) Reshape();
+        else if (change.Property == RowFilterProperty)
+        {
+            if (_source is IFilterableRows filterable) filterable.FilterBy(RowFilter);
+            else Reshape();
+        }
         else if (change.Property == RowHeightProperty)
         {
             _extents = new RowExtents(RowHeight);
@@ -349,10 +356,12 @@ public partial class NexaGrid : TemplatedControl
     {
         CommitEdit();
         var kept = keepSelection ? SelectedItemsSnapshot() : [];
-        var order = _sortedBy is { SortKey: { } key, SortDirection: { } direction }
+        // A list that sorts or filters itself is handed those (Sort, and RowFilter's change); the grid orders and hides only
+        // what it holds all of.
+        var order = _sortedBy is { SortKey: { } key, SortDirection: { } direction } && _source is not ISortableRows
             ? new MemberPath(key).Comparer(direction == ListSortDirection.Ascending)
             : null;
-        var filter = RowFilter;
+        var filter = _source is IFilterableRows ? null : RowFilter;
 
         if (_rowsChanging is not null) _rowsChanging.CollectionChanged -= OnRowsChangedHandler;
         _rowsChanging = null;
@@ -452,6 +461,7 @@ public partial class NexaGrid : TemplatedControl
     internal void OnRowRealized(NexaGridRow row)
     {
         row.SetLined(ShowsRowLines);
+        row.SetMotion(Moves);
         ApplySelection(row);
     }
 
@@ -462,7 +472,42 @@ public partial class NexaGrid : TemplatedControl
 
     internal void OnRowsRealized() => _peer?.OnRowsChanged();
 
-    internal void OnCellMade(NexaGridRow row, NexaGridCell cell) => ApplySelection(row, cell);
+    internal void OnCellMade(NexaGridRow row, NexaGridCell cell)
+    {
+        cell.SetMotion(Moves);
+        ApplySelection(row, cell);
+    }
+
+    // ── Motion ─────────────────────────────────────────────────────────────
+
+    /// <summary>Whether the grid's parts show their changes by moving — the reader's choice, through <see cref="MotionPolicy"/>.</summary>
+    internal bool Moves => MotionPolicy.Enabled;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        MotionPolicy.Changed += OnMotionChanged;
+        OnMotionChanged(null, EventArgs.Empty);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        MotionPolicy.Changed -= OnMotionChanged;
+        EndColumnDrag(commit: false);
+        EndRowDrag(commit: false, null);
+    }
+
+    private void OnMotionChanged(object? sender, EventArgs e)
+    {
+        var moves = Moves;
+        foreach (var header in _headers?.Headers ?? []) header.SetMotion(moves);
+        foreach (var row in RealizedRows)
+        {
+            row.SetMotion(moves);
+            foreach (var cell in row.Cells) cell.SetMotion(moves);
+        }
+    }
 
     // ── The columns ────────────────────────────────────────────────────────
 
@@ -579,11 +624,13 @@ public partial class NexaGrid : TemplatedControl
 
     /// <summary>
     /// Orders the rows by <paramref name="column"/>, the other way from now: the page's sort where it takes
-    /// <see cref="SortRequested"/>, else the grid's own, by the column's <see cref="NexaGridColumn.SortKey"/>.
+    /// <see cref="SortRequested"/>; else the list's own, where it sorts itself (<see cref="ISortableRows"/>) — a window onto a
+    /// file, a model's tree; else the grid's, by the column's <see cref="NexaGridColumn.SortKey"/>, over the list it holds.
+    /// Whatever was selected stays selected where it now stands.
     /// </summary>
     public void Sort(NexaGridColumn column)
     {
-        if (!column.IsSortable) return;
+        if (!column.IsSortable || column.SortKey is not { } key) return;
         var direction = column.SortDirection == ListSortDirection.Ascending ? ListSortDirection.Descending : ListSortDirection.Ascending;
         var asked = new NexaGridSortEventArgs(SortRequestedEvent, column, direction);
         RaiseEvent(asked);
@@ -593,6 +640,16 @@ public partial class NexaGrid : TemplatedControl
             if (other != column) other.SortDirection = null;
         column.SortDirection = direction;
         _sortedBy = column;
+
+        if (_source is ISortableRows sortable)
+        {
+            var kept = SelectedItemsSnapshot();
+            sortable.SortBy(key, direction == ListSortDirection.Ascending);
+            using (_selection.Defer())
+                foreach (var item in kept)
+                    if (IndexOf(item) is var index and >= 0) _selection.AddRow(index);
+            return;
+        }
         Reshape();
     }
 

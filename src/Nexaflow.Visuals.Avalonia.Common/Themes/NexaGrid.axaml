@@ -11,9 +11,9 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:g="using:Nexaflow.Visuals.Avalonia.Common.Tables">
 
-    <!-- Which way a sorted column runs: a small chevron beside its header's words. -->
-    <StreamGeometry x:Key="NexaGrid.SortAscendingGlyph">M0,5 L4.5,0 L9,5 Z</StreamGeometry>
-    <StreamGeometry x:Key="NexaGrid.SortDescendingGlyph">M0,0 L9,0 L4.5,5 Z</StreamGeometry>
+    <!-- Which way a sorted column runs: a small chevron beside its header's words, pointing up, turned over for the other way. -->
+    <StreamGeometry x:Key="NexaGrid.SortGlyph">M0,5 L4.5,0 L9,5 Z</StreamGeometry>
+
 
     <!-- The grip on a header's right edge: nothing to see, the cursor says it resizes. -->
     <ControlTheme x:Key="NexaGrid.ResizeGrip" TargetType="Thumb">
@@ -45,7 +45,8 @@
                                           HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                         <Path Name="SortIcon" Grid.Column="1" IsVisible="False" Width="9" Height="5" Margin="6,0,0,0"
-                              VerticalAlignment="Center" Fill="{TemplateBinding Foreground}" Stretch="Uniform"/>
+                              VerticalAlignment="Center" Fill="{TemplateBinding Foreground}" Stretch="Uniform"
+                              Data="{StaticResource NexaGrid.SortGlyph}"/>
                     </Grid>
                     <Thumb Name="PART_Resize" Width="6" HorizontalAlignment="Right" Cursor="SizeWestEast"
                            Theme="{StaticResource NexaGrid.ResizeGrip}"/>
@@ -61,11 +62,31 @@
         </Style>
         <Style Selector="^:sortascending /template/ Path#SortIcon">
             <Setter Property="IsVisible" Value="True"/>
-            <Setter Property="Data" Value="{StaticResource NexaGrid.SortAscendingGlyph}"/>
         </Style>
         <Style Selector="^:sortdescending /template/ Path#SortIcon">
             <Setter Property="IsVisible" Value="True"/>
-            <Setter Property="Data" Value="{StaticResource NexaGrid.SortDescendingGlyph}"/>
+            <Setter Property="RenderTransform" Value="rotate(180deg)"/>
+        </Style>
+        <!-- Lifted while dragged to another place; the others slide aside for it. -->
+        <Style Selector="^:dragging">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Opacity" Value="0.9"/>
+        </Style>
+        <Style Selector="^:motion:not(:dragging)">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" Easing="CubicEaseOut"/>
+                    <BrushTransition Property="Background" Duration="0:0:0.12"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:motion /template/ Path#SortIcon">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" Easing="CubicEaseOut"/>
+                </Transitions>
+            </Setter>
         </Style>
     </ControlTheme>
 
@@ -102,6 +123,14 @@
         <Style Selector="^:editing">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
         </Style>
+        <Style Selector="^:motion">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.12"/>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" Easing="CubicEaseOut"/>
+                </Transitions>
+            </Setter>
+        </Style>
     </ControlTheme>
 
     <!-- ══ Row ══ The surface it sits on; Surface under the pointer, Surface2 while selected; outlined while it has the keyboard. -->
@@ -116,6 +145,9 @@
                 <Panel>
                     <Border Name="Wash" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1"/>
                     <g:NexaGridCellsPresenter Name="PART_Cells"/>
+                    <!-- A row whose item is not read yet: a quiet bar where its words will be, rather than nothing. -->
+                    <Border Name="Placeholder" IsVisible="False" Margin="8,7" CornerRadius="3" Opacity="0.6"
+                            Background="{DynamicResource SurfaceBrush}"/>
                     <Rectangle Name="Line" Height="1" VerticalAlignment="Bottom" IsVisible="False"
                                Fill="{DynamicResource BorderBrush}" IsHitTestVisible="False"/>
                 </Panel>
@@ -132,6 +164,24 @@
         </Style>
         <Style Selector="^:focus /template/ Border#Wash">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <!-- Where motion is on (MotionPolicy) the wash fades in and out rather than snapping. -->
+        <Style Selector="^:motion /template/ Border#Wash">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.12"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <!-- Dimmed while dragged to another place; a line in the accent colour says where it would land. -->
+        <Style Selector="^:dragging">
+            <Setter Property="Opacity" Value="0.55"/>
+        </Style>
+        <Style Selector="^:pending /template/ g|NexaGridCellsPresenter#PART_Cells">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="^:pending /template/ Border#Placeholder">
+            <Setter Property="IsVisible" Value="True"/>
         </Style>
     </ControlTheme>
 

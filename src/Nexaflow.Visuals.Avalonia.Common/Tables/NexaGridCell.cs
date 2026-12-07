@@ -6,6 +6,7 @@ using Avalonia.VisualTree;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Nexaflow.Visuals.Avalonia.Common.Tables.Automation;
+using Avalonia.Threading;
 
 namespace Nexaflow.Visuals.Avalonia.Common.Tables;
 
@@ -14,7 +15,7 @@ namespace Nexaflow.Visuals.Avalonia.Common.Tables;
 /// other items, swapped for the column's editor while it is edited. It carries the cell's value as words
 /// (<see cref="TextValue"/>) for UI Automation, and, while an edit is written back, the two-way end of the column's binding.
 /// </summary>
-[PseudoClasses(":current", ":selected", ":editing")]
+[PseudoClasses(":current", ":selected", ":editing", ":motion")]
 public class NexaGridCell : ContentControl
 {
     public static readonly DirectProperty<NexaGridCell, string?> TextValueProperty =
@@ -58,6 +59,24 @@ public class NexaGridCell : ContentControl
     internal void SetCurrent(bool current) => PseudoClasses.Set(":current", current);
 
     internal void SetSelected(bool selected) => PseudoClasses.Set(":selected", selected);
+
+    internal void SetMotion(bool motion) => PseudoClasses.Set(":motion", motion);
+
+    /// <summary>
+    /// Shows the cell <paramref name="x"/> across from where it now stands, then lets it slide home — after its column moved,
+    /// so the eye follows the column rather than seeing it jump.
+    /// </summary>
+    internal void SlideFrom(double x)
+    {
+        if (Math.Abs(x) < 0.5) return;
+        Transitions = [];
+        RenderTransform = NexaGrid.Offset(x, 0);
+        Dispatcher.UIThread.Post(() =>
+        {
+            ClearValue(TransitionsProperty);
+            RenderTransform = NexaGrid.Offset(0, 0);
+        }, DispatcherPriority.Render);
+    }
 
     /// <summary>Puts the column's editor in place of the content; false where the column has none.</summary>
     internal bool OpenEditor()

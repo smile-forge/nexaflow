@@ -189,7 +189,7 @@
 
             <!-- The values: sortable by any column. A right-click selects the row under it; a double-click or Enter modifies it. -->
             <tables:NexaGrid Grid.Column="2" x:Name="ValueList" ItemsSource="{Binding Values}"
-                             SelectedItem="{Binding SelectedValue, Mode=TwoWay}" RowHeight="28" FontSize="13"
+                             SelectedItem="{Binding SelectedValue, Mode=TwoWay}" RowHeight="28" FontSize="13" CanCopyRows="True"
                              Background="{DynamicResource BgBrush}" BorderThickness="0"
                              ContextRequested="OnValueContextRequested" RowActivatedCommand="{Binding EditValueCommand}"
                              SelectionChanged="OnValueSelected"

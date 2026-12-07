@@ -42,7 +42,7 @@
         <!-- ── The services ── -->
         <Border Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6"
                 Background="{DynamicResource SurfaceBrush}" ClipToBounds="True">
-            <tables:NexaGrid ItemsSource="{Binding VisibleServices}" RowHeight="34" FontSize="12"
+            <tables:NexaGrid ItemsSource="{Binding VisibleServices}" RowHeight="34" FontSize="12" CanCopyRows="True"
                              AutomationProperties.AutomationId="Services_List">
                 <tables:NexaGridTemplateColumn x:DataType="vm:ServiceItemViewModel" Header="{loc:Str SystemInfo.Services.Column.Service}"
                                                Width="2*" SortKey="DisplayName" Text="{Binding DisplayName}" NamesRow="True"

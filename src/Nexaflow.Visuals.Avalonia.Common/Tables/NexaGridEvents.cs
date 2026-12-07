@@ -89,3 +89,37 @@ public sealed class NexaGridEditEndingEventArgs(RoutedEvent routedEvent, object?
 
     public bool Cancel { get; set; }
 }
+
+/// <summary>
+/// A column dragged — or moved by Ctrl+Shift+arrow — to another place among the columns. Raised before the move; cancel it to
+/// keep the column where it was. <see cref="NexaGrid.ColumnMovedEvent"/> follows once it has moved.
+/// </summary>
+public sealed class NexaGridColumnMoveEventArgs(RoutedEvent routedEvent, NexaGridColumn column, int from, int to)
+    : RoutedEventArgs(routedEvent)
+{
+    public NexaGridColumn Column { get; } = column;
+
+    /// <summary>The column's place before the move.</summary>
+    public int From { get; } = from;
+
+    /// <summary>Its place after.</summary>
+    public int To { get; } = to;
+
+    public bool Cancel { get; set; }
+}
+
+/// <summary>
+/// A row dragged — or moved by Alt+arrow — to another place. The grid shows a list it does not own, so the page carries the
+/// move out on its data (marking this handled); the list then says it moved, and the grid shows it there, selected as it was.
+/// </summary>
+public sealed class NexaGridRowMoveEventArgs(RoutedEvent routedEvent, object? item, int from, int to)
+    : RoutedEventArgs(routedEvent)
+{
+    public object? Item { get; } = item;
+
+    /// <summary>The row's index before the move.</summary>
+    public int From { get; } = from;
+
+    /// <summary>The index it is to have after it.</summary>
+    public int To { get; } = to;
+}

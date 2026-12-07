@@ -49,6 +49,12 @@ public abstract class NexaGridColumn : StyledElement
     public static readonly StyledProperty<object?> TagProperty =
         AvaloniaProperty.Register<NexaGridColumn, object?>(nameof(Tag));
 
+    public static readonly StyledProperty<bool> CanReorderProperty =
+        AvaloniaProperty.Register<NexaGridColumn, bool>(nameof(CanReorder), true);
+
+    public static readonly StyledProperty<ContextMenu?> HeaderContextMenuProperty =
+        AvaloniaProperty.Register<NexaGridColumn, ContextMenu?>(nameof(HeaderContextMenu));
+
     /// <summary>What the header shows: words, or a control of the page's own.</summary>
     public object? Header
     {
@@ -129,6 +135,48 @@ public abstract class NexaGridColumn : StyledElement
         set => SetValue(TagProperty, value);
     }
 
+    /// <summary>Whether the column can be moved, where its grid lets columns move.</summary>
+    public bool CanReorder
+    {
+        get => GetValue(CanReorderProperty);
+        set => SetValue(CanReorderProperty, value);
+    }
+
+    /// <summary>The menu a right-click on the column's header opens — a table's actions on the column, say.</summary>
+    public ContextMenu? HeaderContextMenu
+    {
+        get => GetValue(HeaderContextMenuProperty);
+        set => SetValue(HeaderContextMenuProperty, value);
+    }
+
+    /// <summary>
+    /// <paramref name="item"/>'s value in this column as words, read through <see cref="Text"/> whether or not a cell of it is on
+    /// screen — what a copy, a typed search and a screen reader read. Null where the column has no <see cref="Text"/>.
+    /// </summary>
+    public string? TextOf(object? item)
+    {
+        if (Text is null) return null;
+        _reader ??= new TextReader(Text);
+        return _reader.Read(item);
+    }
+
+    private TextReader? _reader;
+
+    /// <summary>An element holding <see cref="Text"/> over whatever item it is handed, to read the words off it.</summary>
+    private sealed class TextReader : StyledElement
+    {
+        private static readonly StyledProperty<string?> ValueProperty =
+            AvaloniaProperty.Register<TextReader, string?>("Value");
+
+        public TextReader(BindingBase text) => Bind(ValueProperty, text);
+
+        public string? Read(object? item)
+        {
+            DataContext = item;
+            return GetValue(ValueProperty);
+        }
+    }
+
     /// <summary>
     /// A cell's value as words: what a text column shows and edits, what a screen reader reads from a cell of any column, and
     /// what an edit writes back to when the binding is two-way.
@@ -180,7 +228,8 @@ public abstract class NexaGridColumn : StyledElement
         if (change.Property == WidthProperty || change.Property == MinWidthProperty || change.Property == MaxWidthProperty)
             Grid?.OnColumnWidthChanged();
         else if (change.Property == HeaderProperty || change.Property == SortDirectionProperty || change.Property == SortKeyProperty
-                 || change.Property == CanSortProperty || change.Property == CanResizeProperty)
+                 || change.Property == CanSortProperty || change.Property == CanResizeProperty
+                 || change.Property == HeaderContextMenuProperty)
             Grid?.OnColumnHeaderChanged(this);
     }
 }

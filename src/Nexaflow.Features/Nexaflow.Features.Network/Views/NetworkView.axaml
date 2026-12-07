@@ -76,7 +76,7 @@
             <!-- Clicking the row already selected lets it go, and the panel with it: see the code-behind. -->
             <!-- Rows size to their content: a device with several addresses is taller, and its detail wraps. -->
             <tables:NexaGrid Grid.Column="0" x:Name="DeviceList" ItemsSource="{Binding Devices}"
-                             SelectedItem="{Binding Selected, Mode=TwoWay}" FontSize="13"
+                             SelectedItem="{Binding Selected, Mode=TwoWay}" FontSize="13" CanCopyRows="True"
                              Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                              AutomationProperties.AutomationId="Net_Devices">
                 <tables:NexaGridTemplateColumn x:DataType="vm:DeviceRow" Header="{loc:Str Network.Column.Device}" Width="210"

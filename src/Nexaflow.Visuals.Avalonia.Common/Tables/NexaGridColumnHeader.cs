@@ -7,21 +7,25 @@ using Avalonia.Controls.Metadata;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Media;
+using Nexaflow.Visuals.Avalonia.Common.Behaviors;
 using Nexaflow.Visuals.Avalonia.Common.Tables.Automation;
 
 namespace Nexaflow.Visuals.Avalonia.Common.Tables;
 
 /// <summary>
 /// A column's header: its words or control, a chevron while the rows are ordered by it, and a grip on its right edge that resizes
-/// it. A click sorts by the column or selects it, as its grid says; it takes its AutomationId from its column.
+/// it — or, double-clicked, fits it to its words. A click sorts by the column or selects it, as its grid says; dragged, where its
+/// grid lets columns move, it lifts and the others slide aside for it. It takes its AutomationId and its context menu from its
+/// column.
 /// </summary>
 [TemplatePart("PART_Resize", typeof(Thumb))]
-[PseudoClasses(":sortascending", ":sortdescending", ":sortable", ":selected", ":pressed")]
+[PseudoClasses(":sortascending", ":sortdescending", ":sortable", ":selected", ":pressed", ":dragging", ":motion")]
 public class NexaGridColumnHeader : ContentControl
 {
     private Thumb? _resize;
     private double _widthAtGrip;
+    private readonly DragArming _arming = new();
+    private bool _dragging;
 
     internal NexaGridColumnHeader(NexaGridColumn column)
     {
@@ -31,10 +35,11 @@ public class NexaGridColumnHeader : ContentControl
 
     public NexaGridColumn Column { get; }
 
-    /// <summary>Takes up what the column says now: its header, its id, and how it is sorted.</summary>
+    /// <summary>Takes up what the column says now: its header, its id, its menu, and how it is sorted.</summary>
     internal void Refresh()
     {
         Content = Column.Header;
+        ContextMenu = Column.HeaderContextMenu;
         AutomationProperties.SetAutomationId(this, AutomationProperties.GetAutomationId(Column));
         PseudoClasses.Set(":sortable", Column.IsSortable);
         PseudoClasses.Set(":sortascending", Column.SortDirection == ListSortDirection.Ascending);
@@ -43,6 +48,22 @@ public class NexaGridColumnHeader : ContentControl
     }
 
     internal void SetSelected(bool selected) => PseudoClasses.Set(":selected", selected);
+
+    internal void SetMotion(bool motion) => PseudoClasses.Set(":motion", motion);
+
+    internal void SetDragging(bool dragging)
+    {
+        PseudoClasses.Set(":dragging", dragging);
+        ZIndex = dragging ? 1 : 0;
+    }
+
+    /// <summary>Moves the header <paramref name="x"/> across from its place — sliding there, where motion is on and it is asked to.</summary>
+    internal void Shift(double x, bool animate = true)
+    {
+        if (!animate) Transitions = [];
+        RenderTransform = NexaGrid.Offset(x, 0);
+        if (!animate) ClearValue(TransitionsProperty);
+    }
 
     /// <summary>What the header says, for UI Automation: its words, or the first words its control shows.</summary>
     internal string? Words => Column.Header switch
@@ -61,12 +82,14 @@ public class NexaGridColumnHeader : ContentControl
         {
             _resize.DragStarted -= OnGripStarted;
             _resize.DragDelta -= OnGripMoved;
+            _resize.DoubleTapped -= OnGripDoubleTapped;
         }
 
         _resize = e.NameScope.Find<Thumb>("PART_Resize");
         if (_resize is null) return;
         _resize.DragStarted += OnGripStarted;
         _resize.DragDelta += OnGripMoved;
+        _resize.DoubleTapped += OnGripDoubleTapped;
         _resize.IsVisible = Column.CanResize;
     }
 
@@ -79,21 +102,58 @@ public class NexaGridColumnHeader : ContentControl
         Column.Width = new GridLength(Math.Clamp(_widthAtGrip, Column.MinWidth, Column.MaxWidth));
     }
 
+    private void OnGripDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        Column.Grid?.AutoFit(Column);
+        e.Handled = true;
+    }
+
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
         if (e.Handled || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
         PseudoClasses.Set(":pressed", true);
         e.Pointer.Capture(this);
+        if (Column.Grid is { CanReorderColumns: true } && Column.CanReorder) _arming.Arm(e.GetPosition(Column.Grid));
         e.Handled = true;
     }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (Column.Grid is not { } grid) return;
+        var point = e.GetCurrentPoint(grid);
+        _arming.ObserveButton(point.Properties.IsLeftButtonPressed);
+
+        if (!_dragging && _arming.ShouldStart(point.Position))
+        {
+            _dragging = true;
+            grid.BeginColumnDrag(this, XOnBand(e));
+        }
+        else if (_dragging) grid.DragColumnTo(XOnBand(e));
+    }
+
+    /// <summary>Where the pointer is along the header band.</summary>
+    private double XOnBand(PointerEventArgs e) => Parent is Visual band ? e.GetPosition(band).X : e.GetPosition(this).X;
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+        _arming.Disarm();
         if (!PseudoClasses.Contains(":pressed")) return;
         PseudoClasses.Set(":pressed", false);
+
+        // The drag is ended before the pointer is let go: letting go says the capture was lost, which cancels a drag.
+        if (_dragging)
+        {
+            _dragging = false;
+            Column.Grid?.EndColumnDrag(commit: true);
+            e.Pointer.Capture(null);
+            e.Handled = true;
+            return;
+        }
         e.Pointer.Capture(null);
+
         if (e.InitialPressMouseButton != MouseButton.Left || !new Rect(Bounds.Size).Contains(e.GetPosition(this))) return;
         Column.Grid?.OnHeaderClicked(Column, e.KeyModifiers);
         e.Handled = true;
@@ -103,6 +163,10 @@ public class NexaGridColumnHeader : ContentControl
     {
         base.OnPointerCaptureLost(e);
         PseudoClasses.Set(":pressed", false);
+        _arming.Disarm();
+        if (!_dragging) return;
+        _dragging = false;
+        Column.Grid?.EndColumnDrag(commit: false);
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new NexaGridColumnHeaderAutomationPeer(this);
@@ -115,8 +179,8 @@ public class NexaGridColumnHeader : ContentControl
 public sealed class NexaGridHeadersPresenter : Panel
 {
     private readonly Dictionary<NexaGridColumn, NexaGridColumnHeader> _headers = [];
-    private readonly TranslateTransform _across = new();
     private NexaGrid? _grid;
+    private double _across;
 
     public NexaGridHeadersPresenter()
     {
@@ -147,16 +211,20 @@ public sealed class NexaGridHeadersPresenter : Panel
         foreach (var column in _grid.Columns)
         {
             if (_headers.ContainsKey(column)) continue;
-            var header = new NexaGridColumnHeader(column) { RenderTransform = _across };
+            var header = new NexaGridColumnHeader(column);
+            header.SetMotion(_grid.Moves);
             _headers.Add(column, header);
             Children.Add(header);
         }
         InvalidateMeasure();
     }
 
+    /// <summary>The rows scrolled sideways to <paramref name="offset"/>: the headers follow, laid out that far to the left.</summary>
     internal void ScrollAcross(double offset)
     {
-        _across.X = -offset;
+        if (Math.Abs(_across - offset) < 0.01) return;
+        _across = offset;
+        InvalidateArrange();
     }
 
     protected override Size MeasureOverride(Size availableSize)
@@ -179,7 +247,7 @@ public sealed class NexaGridHeadersPresenter : Panel
         {
             var index = header.Column.DisplayIndex;
             if (index < 0) continue;
-            header.Arrange(new Rect(_grid.ColumnOffset(index), 0, header.Column.ActualWidth, finalSize.Height));
+            header.Arrange(new Rect(_grid.ColumnOffset(index) - _across, 0, header.Column.ActualWidth, finalSize.Height));
         }
         return finalSize;
     }
