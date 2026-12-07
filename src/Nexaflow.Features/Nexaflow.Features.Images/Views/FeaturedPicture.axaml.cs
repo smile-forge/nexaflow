@@ -101,6 +101,7 @@ public partial class FeaturedPicture : UserControl
         if (_page is { } old)
         {
             old.PropertyChanged -= OnPageChanged;
+            old.PropertyChanging -= OnPageChanging;
             old.Stage.PropertyChanged -= OnStageChanged;
             old.Stage.FrameShown -= OnFrameShown;
         }
@@ -108,6 +109,7 @@ public partial class FeaturedPicture : UserControl
         _shown = default;
         if (page is null) return;
         page.PropertyChanged += OnPageChanged;
+        page.PropertyChanging += OnPageChanging;
         page.Stage.PropertyChanged += OnStageChanged;
         page.Stage.FrameShown += OnFrameShown;
         _picture.Source = page.CurrentImage;
@@ -122,9 +124,18 @@ public partial class FeaturedPicture : UserControl
                 _picture.Source = _page?.CurrentImage;
                 break;
             case nameof(ImageViewModel.FitToWindow):
-                Refit(force: true);
+                Refit(force: true, glide: true);
+                break;
+            case nameof(ImageViewModel.Preview):
+                Fade.Release();   // the quick look, or the picture it stood in for, is what shows now
                 break;
         }
+    }
+
+    /// <summary>Another picture is about to be shown, or a quick look to come or go: what is drawn now is held over it, to dissolve.</summary>
+    private void OnPageChanging(object? sender, PropertyChangingEventArgs e)
+    {
+        if (IsEffectivelyVisible && e.PropertyName is nameof(ImageViewModel.CurrentIndex) or nameof(ImageViewModel.Preview)) Fade.Hold();
     }
 
     private void OnStageChanged(object? sender, PropertyChangedEventArgs e)
@@ -132,8 +143,13 @@ public partial class FeaturedPicture : UserControl
         if (e.PropertyName == nameof(PictureStage.Canvas)) ShowCanvas();
     }
 
-    /// <summary>A frame was written into the bitmap shown: drawn again, as nothing else tells the picture its pixels moved.</summary>
-    private void OnFrameShown() => _picture.InvalidateVisual();
+    /// <summary>A frame was written into the bitmap shown: drawn again, as nothing else tells the picture its pixels moved — and the
+    /// picture held over it from before fades away.</summary>
+    private void OnFrameShown()
+    {
+        _picture.InvalidateVisual();
+        Fade.Release();
+    }
 
     /// <summary>
     /// Lays the picture out at its own size, in DIPs at the screen's density — whatever size it was rendered at, which is the fitted
@@ -150,18 +166,19 @@ public partial class FeaturedPicture : UserControl
         _frame.Width = natural.Width;
         _frame.Height = natural.Height;
         Surface.Extent = new CanvasBounds(-FitMargin, -FitMargin, natural.Width + FitMargin, natural.Height + FitMargin);
-        if (another) Refit(force: true);
+        if (another) Refit(force: true);   // a new picture is shown where it belongs at once: the cross-fade carries the change
     }
 
-    /// <summary>Fitted, the picture fills its room again; at its own size, a new picture is shown at 100%.</summary>
-    private void Refit(bool force = false)
+    /// <summary>Fitted, the picture fills its room again; at its own size, a new picture is shown at 100%. The reader's own switch
+    /// between the two glides there (<paramref name="glide"/>); a new picture, or the room changing, lands at once.</summary>
+    private void Refit(bool force = false, bool glide = false)
     {
         if (_page is not { } page || _shown.Width <= 0 || Surface.Bounds.Width <= 0) return;
         _following = true;
         try
         {
-            if (page.FitToWindow) Surface.FitToContent();
-            else if (force) Surface.ActualSize();
+            if (page.FitToWindow) Surface.FitToContent(glide);
+            else if (force) Surface.ActualSize(glide);
         }
         finally
         {

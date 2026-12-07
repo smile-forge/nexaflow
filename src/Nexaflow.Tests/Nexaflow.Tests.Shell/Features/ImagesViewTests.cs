@@ -266,4 +266,26 @@ public class ImagesViewTests
         Assert.AreEqual(1, selected.Count, "the closed list still says what is chosen");
         Assert.AreEqual(setup.Units[1].Label, selected[0].GetName(), "by the name it had while the list was open");
     });
+
+    [TestMethod]
+    [CoversNode("images-ui")]
+    public void AStep_DissolvesFromOnePictureToTheNext() => HeadlessShell.RunAsync(async () =>
+    {
+        var page = Viewer();
+        var view = new ImageView(page);
+        var window = Show(view);
+        await Until(window, () => page.Stage.Canvas is not null, "the first picture is shown");
+        var fade = view.GetVisualDescendants().OfType<PictureCrossFade>().First(f => f.IsEffectivelyVisible);
+
+        page.StepNext();
+        Assert.AreEqual(1, fade.Opacity, "the picture going away is held over the one coming, as it was drawn");
+
+        await Until(window, () =>
+        {
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            return fade.Opacity < 0.01;
+        }, "and fades away once the next picture is drawn");
+
+        view.Dispose();
+    });
 }

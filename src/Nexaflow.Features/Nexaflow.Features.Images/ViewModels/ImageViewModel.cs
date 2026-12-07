@@ -60,6 +60,19 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     // The way the reader last stepped: forward until they step back.
     private int _stepDirection = 1;
 
+    /// <summary>The longest side of the quick look shown while a picture decodes: Windows keeps its thumbnails up to this size.</summary>
+    private const int PreviewEdge = 512;
+
+    /// <summary>The picture a quick look stands in for, until its first frame is drawn.</summary>
+    private ImageEditSession? _previewFor;
+
+    /// <summary>
+    /// A quick look at the picture coming, while it has no pixels of its own yet — Windows' thumbnail of it, which it keeps for
+    /// File Explorer, so a jump across the set or the first picture opened shows something at once; it gives way to the picture
+    /// itself as soon as that is drawn. None while the picture is already decoded, which is the usual case one step at a time.
+    /// </summary>
+    [ObservableProperty] private Bitmap? _preview;
+
     // ── The picture on show ───────────────────────────────────────────────
 
     private readonly ImageEditingServices _editing;
@@ -463,6 +476,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
                                  pictures, selection, erasing);
         Stage.PropertyChanged += OnStagePropertyChanged;
         Stage.SessionShown    += OnSessionShown;
+        Stage.FrameShown      += OnFrameShownForPreview;
         Stage.Changed         += OnRecipeChanged;
         Stage.Decoded         += OnDecoded;
         var runOnUi = Stage.RunOnUi;
@@ -632,8 +646,42 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         if (index < 0 || index >= _paths.Count) return;
 
         PointAt(index);
-        ShowSession(_sessions.Open(_paths[index]));
+        var session = _sessions.Open(_paths[index]);
+        ShowSession(session);
+        ShowPreviewUntilDrawn(session);
         WarmNeighbours(index);
+    }
+
+    /// <summary>
+    /// While <paramref name="session"/> has no pixels yet and a picture is featured, Windows' thumbnail of it is fetched off the UI
+    /// thread and shown as <see cref="Preview"/> until its first frame is drawn. Only a file on this disk has one.
+    /// </summary>
+    private void ShowPreviewUntilDrawn(ImageEditSession session)
+    {
+        _previewFor = null;
+        Preview = null;
+        if (session.Proxy is not null || !(IsCarousel || IsExplore || IsFullScreen) || _shell is not { } shell) return;
+        if (_editing.FileSystem.IsOnLocation(session.Path)) return;
+
+        _previewFor = session;
+        var path  = session.Path;
+        var token = _cts.Token;
+        _ = Task.Run(() =>
+        {
+            if (ShellThumbnail.TryGet(path, PreviewEdge) is not { } look || token.IsCancellationRequested) return;
+            _ = shell.RunOnUiAsync(() =>
+            {
+                if (ReferenceEquals(_previewFor, session) && session.Proxy is null) Preview = look;
+            });
+        }, token);
+    }
+
+    /// <summary>A frame was drawn: once the picture on show has pixels of its own, its quick look has done its work.</summary>
+    private void OnFrameShownForPreview()
+    {
+        if (_previewFor is not { Proxy: not null }) return;
+        _previewFor = null;
+        Preview = null;
     }
 
     /// <summary>

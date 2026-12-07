@@ -1,0 +1,127 @@
+{
+  "branch": "claude/images-instant-browsing",
+  "nodes": {
+    "images-open-as-image": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/FileActions/ShowImageAction.cs",
+          "class": "ShowImageAction",
+          "method": "PerformActionAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ImageViewModel.cs",
+          "class": "ImageViewModel",
+          "method": "WalkFolderAround"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ExplorerNameOrder.cs",
+          "class": "ExplorerNameOrder"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImagesOpenActionTests.cs",
+            "class": "ImagesOpenActionTests",
+            "method": "AsImage_OnASelection_TakesTheImagesAndDropsTheRest"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImagesOpenActionTests.cs",
+            "class": "ImagesOpenActionTests",
+            "method": "AsImage_OnOnePicture_OpensItAmongItsFolder_ASelectionStaysJustThat"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImagesViewModelTests.cs",
+            "class": "ImagesViewModelTests",
+            "method": "OnePictureOpened_JoinsItsFolder_StillOnIt_AndTheTabFollowsThePictureOnShow"
+          }
+        ]
+      }
+    },
+    "images-wheel-keys": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Views/FeaturedPicture.axaml.cs",
+          "class": "FeaturedPicture",
+          "method": "OnWheel"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Views/ImageView.axaml.cs",
+          "class": "ImageView",
+          "method": "ActionFor"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ImageViewModel.cs",
+          "class": "ImageViewModel",
+          "method": "WarmNeighbours"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ImageDisplay.cs",
+          "class": "ImageDisplay",
+          "method": "Warm"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImagesViewModelTests.cs",
+            "class": "ImagesViewModelTests",
+            "method": "Navigation_ClampsAtEnds_AndCanExecuteTracksPosition"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImagesViewModelTests.cs",
+            "class": "ImagesViewModelTests",
+            "method": "ThePicturesAStepAway_AreDecodedAhead_TheWayTheReaderSteps_SoAStepShowsOneAtOnce"
+          }
+        ]
+      }
+    },
+    "images-step-dissolve": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Views/Controls/PictureCrossFade.cs",
+          "class": "PictureCrossFade"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ImageViewModel.cs",
+          "class": "ImageViewModel",
+          "method": "ShowPreviewUntilDrawn"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/ImagesViewTests.cs",
+            "class": "ImagesViewTests",
+            "method": "AStep_DissolvesFromOnePictureToTheNext"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 6,
+  "touched_nodes": [
+    "images-open-as-image",
+    "images-step-dissolve",
+    "images-wheel-keys"
+  ]
+}

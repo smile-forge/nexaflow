@@ -7,12 +7,13 @@ Opens one picture, a selection, or every picture in a folder.
 ## Opening pictures
 
 - Double-click a picture in the [File System](help:FileSystem) page. PNG, JPEG, GIF, BMP, ICO, TIFF and WebP open here; an OpenRaster file (.ora) or a Photoshop file (.psd, .psb) opens in [Artist](help:Artist), and **As Image** shows it here as the picture saved inside it.
-- Open several as one set: select them and choose **As Image**.
+- A picture opened on its own opens among the rest of its folder: it shows at once, and the folder's other pictures join it a step either way, in the order File Explorer lists them by name — IMG_2 before IMG_10.
+- Open several as one set: select them and choose **As Image**. Then only those are shown.
 - A picture inside an archive opens the same way.
-- Where a folder holds a fair share of pictures, its actions offer **Slideshow** and **Album**, taking that folder's pictures in name order.
+- Where a folder holds a fair share of pictures, its actions offer **Slideshow** and **Album**, taking that folder's pictures in the order File Explorer lists them by name.
 - A picture that cannot be read says so in place of the picture.
 - A JPEG or TIFF taken on its side is shown upright, the way its camera recorded it.
-- The tab is named for the picture you opened, or counts the set, and the breadcrumb names the folder. [Show me](locate:TabItem_Images)
+- The tab is named for the picture on show, or counts a set you chose, and the breadcrumb names the folder. [Show me](locate:TabItem_Images)
 
 ## Views
 
@@ -28,6 +29,7 @@ When a tab holds more than one image, pick a view from the switch at the top lef
 - Step back and forth in the carousel with the arrows either side, with Space, or with the left and right arrow keys. The arrow keys and the mouse wheel move between pictures in the carousel only. Navigation does not loop, and the arrows disappear at the first and last picture.
 - The wheel steps to the next picture while it is fitted; zoomed in, it scrolls the picture instead, and with Shift scrolls across. In Explore the wheel over the picture always steps.
 - Jump to a picture: click its dot beneath the carousel. A long set shows twenty dots at a time, with arrows for the rest.
+- The pictures either side are made ready while you look, so a step shows its picture straight away, one dissolving into the next. A picture reached by a jump shows a quick preview while it sharpens.
 
 ## Details
 
