@@ -1,0 +1,62 @@
+{
+  "branch": "claude/nexagrid-windowed-rows",
+  "nodes": {
+    "nexa-grid-windowed-rows": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/Grid/GridRowSources.cs",
+          "class": "IWindowedRows"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/Grid/GridRowSources.cs",
+          "class": "IFindableRows"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGrid.Finding.cs",
+          "class": "NexaGrid",
+          "method": "FindByTyping"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Tables/NexaGrid.Finding.cs",
+          "class": "NexaGrid",
+          "method": "CopySelectionAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/Grid/RowExtents.cs",
+          "class": "RowExtents"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/Windows/NexaWindow.axaml.cs",
+          "class": "NexaWindow",
+          "method": "OnGridCopyLimitReached"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Common/Tables/NexaGridWindowedRowsTests.cs",
+            "class": "NexaGridWindowedRowsTests"
+          }
+        ],
+        "theming": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Visuals.Avalonia.Common/Themes/NexaGrid.axaml"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 3,
+  "touched_nodes": [
+    "nexa-grid-windowed-rows"
+  ]
+}

@@ -1,6 +1,9 @@
 {
   "Common.Search.Placeholder": "Search",
   "Common.List.Copy": "Copy",
+  "Common.Grid.CopyingFormat": "Copying rows: {0:N0} of {1:N0}",
+  "Common.Grid.CopyStop": "Stop",
+  "Common.Grid.CopyTooLarge": "This selection is too large to copy.",
   "Common.View.CouldNotShowFormat": "This couldn't be shown: {0}",
 
   "Common.ColorPicker.ThemeDefault": "Theme default",

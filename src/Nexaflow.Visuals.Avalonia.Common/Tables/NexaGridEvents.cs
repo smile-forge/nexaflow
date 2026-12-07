@@ -123,3 +123,34 @@ public sealed class NexaGridRowMoveEventArgs(RoutedEvent routedEvent, object? it
     /// <summary>The index it is to have after it.</summary>
     public int To { get; } = to;
 }
+
+/// <summary>
+/// A copy has gathered more than its grid's <see cref="NexaGrid.CopyByteLimit"/> and asks whether to go on. Whoever puts the
+/// question — the window, which puts every question to the user — gives the answer to come through <see cref="AnswerWith"/>;
+/// with nobody to answer, the copy stops and nothing is copied, for a copy cut short at the limit would pass for the whole.
+/// </summary>
+public sealed class NexaGridCopyLimitEventArgs(RoutedEvent routedEvent, long bytes, long limit, long rowsRead, long rowsSelected)
+    : RoutedEventArgs(routedEvent)
+{
+    /// <summary>How much text the copy holds so far.</summary>
+    public long Bytes { get; } = bytes;
+
+    /// <summary>The grid's limit, which <see cref="Bytes"/> has passed.</summary>
+    public long Limit { get; } = limit;
+
+    /// <summary>How many of <see cref="RowsSelected"/> the copy has read.</summary>
+    public long RowsRead { get; } = rowsRead;
+
+    /// <summary>How many rows the copy goes down.</summary>
+    public long RowsSelected { get; } = rowsSelected;
+
+    /// <summary>Whether to go on, once the one asked has said; null while nobody has taken the question.</summary>
+    public Task<bool>? Answer { get; private set; }
+
+    /// <summary>Takes the question: the copy waits for <paramref name="answer"/>, and goes on only where it is true.</summary>
+    public void AnswerWith(Task<bool> answer)
+    {
+        Answer = answer;
+        Handled = true;
+    }
+}
