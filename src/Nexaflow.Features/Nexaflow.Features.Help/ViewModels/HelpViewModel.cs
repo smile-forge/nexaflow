@@ -77,6 +77,10 @@ internal sealed partial class HelpViewModel : ObservableObject, IPageViewModel, 
     /// <summary>The other help pages the live search matched, most matches first.</summary>
     public ObservableCollection<OtherHelpPage> OtherResults { get; } = [];
 
+    /// <summary>The listing of the other pages the live search reached, which runs off the UI thread: complete once
+    /// <see cref="OtherResults"/> holds them, or once a newer search has taken over.</summary>
+    public Task OtherResultsListed { get; private set; } = Task.CompletedTask;
+
     /// <summary>How large the page's text is drawn: the shell's text size, zoomed for this tab (Ctrl+wheel, Ctrl+plus, Ctrl+minus).</summary>
     public TextZoom Zoom { get; } = new();
 
@@ -144,7 +148,7 @@ internal sealed partial class HelpViewModel : ObservableObject, IPageViewModel, 
 
         Show(topic, fromUser, heading);
         if (query is { Length: > 0 }) SetQuery(query);
-        else if (_matcher is not null) _ = RefreshOtherResultsAsync(_matcher);   // same search, a different page to leave out
+        else if (_matcher is not null) OtherResultsListed = RefreshOtherResultsAsync(_matcher);   // same search, a different page to leave out
         DocumentShown?.Invoke();
     }
 
@@ -262,7 +266,7 @@ internal sealed partial class HelpViewModel : ObservableObject, IPageViewModel, 
         CurrentSearchTerm = query.Term;
         IsSearchActive    = true;   // true at zero too: "no matches for X" is an answer worth showing
         SearchMatchCount  = FindInRendered?.Invoke(query.Matcher).Count ?? 0;
-        _ = RefreshOtherResultsAsync(query.Matcher);
+        OtherResultsListed = RefreshOtherResultsAsync(query.Matcher);
     }
 
     private async Task RefreshOtherResultsAsync(TextSearchMatcher matcher)
