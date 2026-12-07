@@ -1,23 +1,17 @@
-using System;
 using System.Globalization;
-using System.IO;
 using System.Text.Json.Nodes;
-using System.Threading;
-using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Features.Font.Models;
 using Nexaflow.Features.Font.ViewModels;
 
 namespace Nexaflow.Features.Font.ClientTools;
 
 /// <summary>
-/// Renders a font from the compare list to a PNG image so the AI can actually see the glyph shapes —
-/// the sample text (big) plus the alphabet/digits/symbols specimen (small), matching the on-screen row,
-/// in whatever font the user picks. Read-only. The harness keeps the UI sync context, so it renders on
-/// the UI thread. Reference a font by its 1-based index or name; text and size can be overridden.
+/// Renders a font from the compare list to a PNG so the AI can actually see the glyph shapes — the sample text (big) plus the
+/// alphabet/digits/symbols specimen (small), as the on-screen row sets them, in whatever font it names. Read-only, and drawn off the
+/// UI thread from the face's own bytes (<see cref="FontSpecimen"/>). Reference a font by its 1-based index or name; text and size
+/// can be overridden.
 /// </summary>
 public sealed class FontRenderTool(FontViewModel vm) : IClientTool
 {
@@ -41,76 +35,45 @@ public sealed class FontRenderTool(FontViewModel vm) : IClientTool
     ];
 
     public ToolSafety Safety => ToolSafety.SafeOperation;
-    public bool Parallelizable => false;   // renders on the UI thread
+    public bool Parallelizable => true;
 
-    public Task<ToolResult> InvokeAsync(JsonObject arguments, CancellationToken ct)
+    public async Task<ToolResult> InvokeAsync(JsonObject arguments, CancellationToken ct)
     {
         var item = vm.ResolveFont(ToolArgs.Str(arguments, "font"));
         if (item is null)
-            return Task.FromResult(ToolResult.Error(
+            return ToolResult.Error(
                 "No matching font.",
-                "No font matched that reference. Reference a font by its 1-based index or name."));
+                "No font matched that reference. Reference a font by its 1-based index or name.");
         if (!item.CanRender)
-            return Task.FromResult(ToolResult.Error(
+            return ToolResult.Error(
                 $"{item.DisplayName} can't be rendered.",
-                $"\"{item.DisplayName}\" can't be rendered: {item.LoadError}"));
+                $"\"{item.DisplayName}\" can't be rendered: {item.LoadError}");
 
-        item.EnsureFacesLoaded();
         var text = ToolArgs.Str(arguments, "text") ?? vm.Options.PreviewText;
-        double sizePt = double.TryParse(ToolArgs.Str(arguments, "size"),
-            NumberStyles.Float, CultureInfo.InvariantCulture, out var s) ? Math.Clamp(s, 6, 200) : vm.Options.PreviewSizePt;
+        var sizePt = double.TryParse(ToolArgs.Str(arguments, "size"), NumberStyles.Float, CultureInfo.InvariantCulture, out var s)
+            ? Math.Clamp(s, 6, 200)
+            : vm.Options.PreviewSizePt;
+        var specimen = vm.Options.SpecimenText;
+        var specimenSize = vm.Options.SpecimenSizeDip;
 
         try
         {
-            var png = Render(item, text, sizePt);
-            return Task.FromResult(ToolResult.Ok(
+            var faces = await item.Font.ReadFacesAsync().WaitAsync(ct);
+            var representative = LoadedFont.RepresentativeOf(faces);
+            var face = item.SelectedFace?.Face ?? representative;
+            if (face is null || representative is null)
+                return ToolResult.Error($"{item.DisplayName} can't be rendered.", $"\"{item.DisplayName}\" has no face that can be read.");
+
+            var png = await Task.Run(() => FontSpecimen.RenderPng(face, representative, text, sizePt * 4.0 / 3.0, specimen, specimenSize), ct);
+            return ToolResult.Ok(
                     $"Rendered \"{item.DisplayName}\".",
-                    $"An image of \"{text}\" rendered in {item.DisplayName} at {sizePt:0}pt " +
+                    $"An image of \"{text}\" rendered in {item.DisplayName} ({face.FaceName}) at {sizePt:0}pt " +
                     "(with a small alphabet/digits/symbols specimen) is attached for you to look at.")
-                with { Images = [new ContextImage(png, "image/png", item.DisplayName)] });
+                with { Images = [new ContextImage(png, "image/png", item.DisplayName)] };
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return Task.FromResult(ToolResult.Error($"Couldn't render {item.DisplayName}.", ex.Message));
+            return ToolResult.Error($"Couldn't render {item.DisplayName}.", ex.Message);
         }
-    }
-
-    private byte[] Render(FontItemViewModel item, string text, double sizePt)
-    {
-        // Theme brushes at paint time, with literal fallbacks (per docs/theming.md for code-drawn surfaces).
-        var fg = Application.Current?.Resources["TextBrush"] as Brush ?? Brushes.Black;
-        var bg = Application.Current?.Resources["BgBrush"] as Brush ?? Brushes.White;
-
-        var typeface = new Typeface(item.FontFamily, item.EffectiveStyle, item.EffectiveWeight, item.EffectiveStretch);
-        var specimenFace = new Typeface(item.FontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
-
-        const double pixelsPerDip = 1.0;
-        var big = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-            typeface, sizePt * 4.0 / 3.0, fg, pixelsPerDip) { MaxTextWidth = 1200 };
-
-        var small = new FormattedText(vm.Options.SpecimenText, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-            specimenFace, vm.Options.SpecimenSizeDip, fg, pixelsPerDip) { MaxTextWidth = 1200 };
-
-        const double pad = 20, gap = 14;
-        double width = Math.Max(big.WidthIncludingTrailingWhitespace, small.WidthIncludingTrailingWhitespace) + pad * 2;
-        double height = big.Height + gap + small.Height + pad * 2;
-
-        var dv = new DrawingVisual();
-        using (var dc = dv.RenderOpen())
-        {
-            dc.DrawRectangle(bg, null, new Rect(0, 0, width, height));
-            dc.DrawText(big, new Point(pad, pad));
-            dc.DrawText(small, new Point(pad, pad + big.Height + gap));
-        }
-
-        var rtb = new RenderTargetBitmap(
-            (int)Math.Ceiling(width), (int)Math.Ceiling(height), 96, 96, PixelFormats.Pbgra32);
-        rtb.Render(dv);
-
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(rtb));
-        using var ms = new MemoryStream();
-        encoder.Save(ms);
-        return ms.ToArray();
     }
 }

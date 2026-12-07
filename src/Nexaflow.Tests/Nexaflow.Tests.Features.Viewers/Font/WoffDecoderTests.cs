@@ -1,15 +1,14 @@
-using System;
 using System.IO;
 using System.Linq;
-using System.Windows.Media;
 using Nexaflow.Features.Font.Decoding;
+using Nexaflow.Features.Font.Models;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Features.Font;
 
 /// <summary>
-/// Verifies the WOFF → sfnt decode path: decoding the generated WOFF fixture must yield bytes that WPF
-/// loads as a valid font with the expected family name and a non-zero glyph count. This is the decode
+/// Verifies the WOFF → sfnt decode path: decoding the generated WOFF fixture must yield the very font it
+/// wraps — the same family, glyphs and characters as the TTF it was made from. This is the decode
 /// step the Font viewer runs when opening a <c>.woff</c> file.
 /// </summary>
 [TestClass]
@@ -33,22 +32,11 @@ public class WoffDecoderTests
             (uint)(sfnt[0] << 24 | sfnt[1] << 16 | sfnt[2] << 8 | sfnt[3]),
             "decoded sfnt has an unexpected version.");
 
-        // Write to a temp file and load it exactly as the viewer would.
-        var temp = Path.Combine(TestTemp.Root, $"nexaflow-woff-test-{Guid.NewGuid():N}.ttf");
-        try
-        {
-            File.WriteAllBytes(temp, sfnt);
-            var families = Fonts.GetFontFamilies(new Uri(temp));
-            Assert.IsTrue(families.Count > 0, "decoded WOFF produced no font families.");
-            Assert.IsTrue(families.First().GetTypefaces().First().TryGetGlyphTypeface(out var glyph),
-                "could not resolve a GlyphTypeface from the decoded WOFF.");
-            Assert.IsTrue(glyph.GlyphCount > 0, "decoded WOFF reported zero glyphs.");
-            Assert.IsTrue(glyph.FamilyNames.Values.Any(v => v.Contains("Nexaflow")),
-                "decoded WOFF family name did not round-trip.");
-        }
-        finally
-        {
-            try { File.Delete(temp); } catch { }
-        }
+        // Read exactly as the viewer reads it, and compared with the font the WOFF was made from.
+        var decoded = OpenTypeReader.ReadFaces(sfnt).Single();
+        var original = OpenTypeReader.ReadFaces(File.ReadAllBytes(TestSampleData.Files("font").Single(p => p.EndsWith(".ttf")))).Single();
+        Assert.AreEqual(original.FamilyName, decoded.FamilyName, "decoded WOFF family name did not round-trip.");
+        Assert.AreEqual(original.GlyphCount, decoded.GlyphCount, "decoded WOFF lost glyphs.");
+        CollectionAssert.AreEqual(original.CodePoints.ToArray(), decoded.CodePoints.ToArray(), "decoded WOFF maps other characters.");
     }
 }

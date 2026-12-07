@@ -5,8 +5,8 @@ using System.IO;
 namespace Nexaflow.Features.Font;
 
 /// <summary>
-/// The font-file formats the viewer opens, in one place. Raw sfnt (<c>.ttf/.otf/.ttc</c>) load
-/// directly in WPF; <c>.woff</c> is decoded to sfnt first (see <c>Fonts/FontSourceResolver</c>).
+/// The font-file formats the viewer opens, in one place. Raw sfnt (<c>.ttf/.otf/.ttc</c>) are read
+/// as they are; <c>.woff</c> is decoded to sfnt first (see <c>Models/FontFileReader</c>).
 /// Mirrors <c>AudioFileTypes</c>. Keep this in sync with the <c>/font</c> block in
 /// <c>default-filemap.json</c>.
 /// </summary>

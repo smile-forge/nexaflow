@@ -4,8 +4,8 @@ namespace Nexaflow.Features.Font.Decoding;
 
 /// <summary>
 /// Decodes a wrapped/compressed web-font container into a raw sfnt (TrueType/OpenType) byte stream
-/// that WPF's <see cref="System.Windows.Media.GlyphTypeface"/> / <c>Fonts.GetFontFamilies</c> can load.
-/// The <see cref="FontSourceResolver"/> holds an ordered list of these, so a new container format
+/// that <see cref="Models.OpenTypeReader"/> reads and a renderer loads.
+/// The <see cref="Models.FontFileReader"/> holds an ordered list of these, so a new container format
 /// (e.g. WOFF2) is a drop-in: implement this and add it to the resolver's decoder list — nothing else
 /// changes.
 /// </summary>

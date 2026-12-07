@@ -478,10 +478,11 @@
         <ContentControl x:Name="RibbonEditorHost" Grid.Row="0" Grid.RowSpan="5" ZIndex="60" Focusable="False"
                         Content="{Binding #RibbonControl.ViewModel.Editor}"/>
 
-        <!-- OVERLAY HOST — whichever modal panel is open (Options, Configure, a feature's), drawn by its data template. -->
+        <!-- OVERLAY HOST — whichever modal panel is open: Options and Configure by their data templates above, a feature's by the
+             view marked as drawing it, which the window's view registry makes (NexaWindow's constructor). -->
         <Grid Grid.Row="0" Grid.RowSpan="5" ZIndex="150" IsVisible="{Binding ActiveOverlay, Converter={x:Static ObjectConverters.IsNotNull}}">
             <Border Background="{DynamicResource ScrimBrush}" PointerPressed="OnOverlayBackdropPressed"/>
-            <ContentControl Content="{Binding ActiveOverlay}"/>
+            <ContentControl x:Name="OverlayHost" Content="{Binding ActiveOverlay}"/>
         </Grid>
 
         <!-- MODAL HOST — a confirmation or prompt, above the overlay host so a question raised from a panel answers for it. -->
