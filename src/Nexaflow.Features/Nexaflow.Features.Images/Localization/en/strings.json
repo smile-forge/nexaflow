@@ -104,6 +104,11 @@
   "Images.Menu.Copy": "Copy",
   "Images.Menu.Delete": "Delete",
 
+  "Images.Compare.ButtonFormat": "Compare {0}",
+  "Images.Compare.Tip": "Compare the pictures picked with Ctrl+click, side by side",
+  "Images.Compare.Caption": "Zoom or drag one picture and the others follow.",
+  "Images.Compare.Done": "Done",
+  "Images.Compare.DoneTip": "Back to the pictures (Esc)",
   "Images.Filter.Label": "Show",
   "Images.Filter.Tip": "Show the pictures by how they are rated",
   "Images.Filter.All": "All pictures",

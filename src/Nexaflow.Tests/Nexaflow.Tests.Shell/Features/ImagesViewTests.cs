@@ -165,9 +165,11 @@ public class ImagesViewTests
         Assert.IsFalse(surface.ShowZoomChrome, "and, fitted, the zoom's chips stay out of the way");
         var fitted = surface.View.Scale;
 
-        surface.ZoomBy(2);
+        surface.ZoomBy(1.5);
         Settle(window);
         Assert.IsFalse(page.FitToWindow, "zoomed past the fit, it is no longer fitted");
+        Settle(window);
+        Assert.AreEqual(fitted * 1.5, surface.View.Scale, fitted * 0.01, "and stays where the reader zoomed it, not put at its own size");
         Assert.IsTrue(surface.ShowZoomChrome, "and the zoom's chips are there to read and set it");
 
         Press(Named<Button>(view, "Image_FitMode"));
@@ -286,6 +288,34 @@ public class ImagesViewTests
             return fade.Opacity < 0.01;
         }, "and fades away once the next picture is drawn");
 
+        view.Dispose();
+    });
+
+    [TestMethod]
+    [CoversNode("images-compare")]
+    public void ComparedPictures_ZoomAndPanTogether() => HeadlessShell.RunAsync(async () =>
+    {
+        var page = Viewer();
+        page.TogglePickCommand.Execute(0);
+        page.TogglePickCommand.Execute(1);
+        page.CompareCommand.Execute(null);
+        var view = new ImageView(page);
+        var window = Show(view);
+        await Until(window, () => page.ComparePanes.All(p => p.Stage.Canvas is not null), "both pictures are shown");
+        var surfaces = view.GetVisualDescendants().OfType<FeaturedPicture>().Where(p => p.IsEffectivelyVisible)
+                           .Select(p => p.PictureSurface).ToList();
+        Assert.AreEqual(2, surfaces.Count, "side by side");
+        await Until(window, () => surfaces.All(s => s.Extent is not null && s.Bounds.Width > 0), "both laid out");
+        var fits = surfaces.Select(s => s.View.Scale).ToList();
+
+        surfaces[0].GlideDuration = TimeSpan.Zero;
+        surfaces[0].ZoomBy(2);
+        Settle(window);
+
+        Assert.AreEqual(fits[0] * 2, surfaces[0].View.Scale, fits[0] * 0.01, "the picture zoomed");
+        Assert.AreEqual(fits[1] * 2, surfaces[1].View.Scale, fits[1] * 0.02, "and the other with it, twice its own fit");
+
+        page.CloseCompareCommand.Execute(null);
         view.Dispose();
     });
 }

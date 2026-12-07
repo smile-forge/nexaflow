@@ -10,7 +10,7 @@
              xmlns:views="using:Nexaflow.Features.Images.Views"
              xmlns:sys="using:System"
              x:Class="Nexaflow.Features.Images.Views.FeaturedPicture"
-             x:DataType="vm:ImageViewModel">
+             x:DataType="vm:IFeaturedPicture">
 
     <Panel Name="Host" ClipToBounds="True" Background="Transparent">
         <!-- Ctrl+wheel and pinch zoom, a drag pans, a double-click fits or shows it at its own size; the zoom chips and the overview

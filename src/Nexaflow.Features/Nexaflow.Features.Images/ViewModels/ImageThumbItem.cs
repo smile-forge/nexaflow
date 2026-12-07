@@ -23,6 +23,9 @@ public partial class ImageThumbItem : ObservableObject
     /// <summary>True for the item matching the viewer's current index (highlighted in the Explore strip).</summary>
     [ObservableProperty] private bool _isSelected;
 
+    /// <summary>Picked, with Ctrl+click, to be compared with the others picked.</summary>
+    [ObservableProperty] private bool _isPicked;
+
     /// <summary>How the reader has judged the picture, as its file keeps it.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RatingMark), nameof(IsRejected), nameof(HasRating))]

@@ -522,6 +522,20 @@ public class ImagesEditJourneyTests : ImageEditJourneyBase
         Check("And every picture again", () => WaitForId("Image_RatingFilter", 3)?.AsComboBox() is { } filter
               && filter.Select(0) is not null && WaitForFs(() => Exists("Image_Next"), 3));
         CheckDoes("Its rejection taken back, the picture left as it came", "Image_RateReject", () => WaitForFs(() => RatingIn(first) == 0, 5));
+
+        // Compare: the two pictures picked with Ctrl+click in the album, side by side, then back.
+        Check("The album", () => SelectRadio("Image_ViewAlbum"));
+        Check("Both pictures picked with Ctrl+click", () => PickCard("first.png") && PickCard("second.png") && WaitForFs(() => Exists("Image_Compare"), 3));
+        CheckDoes("Compared side by side", "Image_Compare", () => WaitForFs(() => CountOf("Image_Surface") == 2, 5));
+        CheckDoes("Done goes back to the album", "Image_CompareClose", () => WaitForFs(() => !Exists("Image_CompareClose") && Exists("Image_Compare"), 3));
+    }
+
+    /// <summary>A card picked with Ctrl+click, found by its picture's name.</summary>
+    private bool PickCard(string name)
+    {
+        if (MainWindow.FindFirstDescendant(cf => cf.ByName(name)) is not { } card) return false;
+        using (FlaUI.Core.Input.Keyboard.Pressing(FlaUI.Core.WindowsAPI.VirtualKeyShort.CONTROL)) card.Click();
+        return true;
     }
 
     /// <summary>The rating a picture's XMP says — what xmp:Rating holds; 0 where it says none.</summary>

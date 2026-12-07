@@ -64,7 +64,7 @@
     <UserControl.DataTemplates>
         <!-- The shared thumbnail card (album and explore): its picture over its name, the accent when it is pointed at or selected. -->
         <DataTemplate DataType="vm:ImageThumbItem">
-            <Border Classes="card" Classes.selected="{Binding IsSelected}" Classes.rejected="{Binding IsRejected}" ToolTip.Tip="{Binding FileName}">
+            <Border Classes="card" Classes.selected="{Binding IsSelected}" Classes.rejected="{Binding IsRejected}" Classes.picked="{Binding IsPicked}" ToolTip.Tip="{Binding FileName}">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Bottom" Text="{Binding FileName}" Classes="muted" FontSize="11" TextAlignment="Center"
                                TextTrimming="CharacterEllipsis" Margin="6,4"/>
@@ -74,6 +74,9 @@
                         <Image Source="{Binding Thumbnail}" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                         <Border Classes="ratingBadge" Classes.rejected="{Binding IsRejected}" IsVisible="{Binding HasRating}">
                             <TextBlock Text="{Binding RatingMark}"/>
+                        </Border>
+                        <Border Classes="pickedBadge" IsVisible="{Binding IsPicked}">
+                            <TextBlock Text="✓"/>
                         </Border>
                     </Panel>
                 </DockPanel>
@@ -142,7 +145,13 @@
                     <!-- Which pictures show, by how they are rated: all, the keepers, the rejects -->
                     <ComboBox ItemsSource="{Binding RatingFilters}" SelectedItem="{Binding RatingFilter, Mode=TwoWay}" IsVisible="{Binding ShowsRatingFilter}"
                               MinWidth="150" Height="28" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip.Tip="{loc:Str Images.Filter.Tip}"
-                              AutomationProperties.AutomationId="Image_RatingFilter" AutomationProperties.Name="{loc:Str Images.Filter.Label}"/>
+                                        AutomationProperties.AutomationId="Image_RatingFilter" AutomationProperties.Name="{loc:Str Images.Filter.Label}"/>
+
+                              <!-- The pictures picked with Ctrl+click, side by side -->
+                              <Button Classes="tool" Margin="8,0,0,0" Command="{Binding CompareCommand}" IsVisible="{Binding ShowsCompare}"
+                                      ToolTip.Tip="{loc:Str Images.Compare.Tip}" AutomationProperties.AutomationId="Image_Compare">
+                                  <icons:IconLabel Icon="fluent:image_multiple" Text="{Binding CompareText}"/>
+                              </Button>
                 </StackPanel>
 
                 <!-- A mark when the shown photo carries edits; its name is the tab's and the breadcrumb's -->
@@ -383,7 +392,7 @@
                         <!-- Collage card: thinner border, no name section (name shows on hover via the tooltip); it hugs the picture — a
                              square placeholder until it loads, then the picture at its own proportions. -->
                         <DataTemplate DataType="vm:ImageThumbItem">
-                            <Border Classes="card collage" Classes.selected="{Binding IsSelected}" Classes.rejected="{Binding IsRejected}" ToolTip.Tip="{Binding FileName}">
+                            <Border Classes="card collage" Classes.selected="{Binding IsSelected}" Classes.rejected="{Binding IsRejected}" Classes.picked="{Binding IsPicked}" ToolTip.Tip="{Binding FileName}">
                                 <Panel>
                                     <Border Width="150" Height="150" Background="{DynamicResource Surface2Brush}"
                                             IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNull}}">
@@ -399,6 +408,35 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </viewport:PanZoomSurface>
+        </Grid>
+
+        <!-- ── Compare: the pictures picked, side by side; zoom or drag one and the others follow ── -->
+        <Grid Grid.Row="2" RowDefinitions="Auto,*" IsVisible="{Binding IsCompare}">
+            <DockPanel Margin="12,6,12,0">
+                <Button DockPanel.Dock="Right" Classes="tool" Command="{Binding CloseCompareCommand}" ToolTip.Tip="{loc:Str Images.Compare.DoneTip}"
+                        AutomationProperties.AutomationId="Image_CompareClose">
+                    <TextBlock Text="{loc:Str Images.Compare.Done}"/>
+                </Button>
+                <TextBlock Classes="muted" VerticalAlignment="Center" Text="{loc:Str Images.Compare.Caption}"/>
+            </DockPanel>
+            <ItemsControl Name="CompareGrid" Grid.Row="1" ItemsSource="{Binding ComparePanes}" Margin="6">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="{Binding $parent[ItemsControl].((vm:ImageViewModel)DataContext).CompareColumns}"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:ComparePane">
+                        <Border Margin="6" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Top" Text="{Binding Item.FileName}" Classes="muted" FontSize="11" Margin="8,4"
+                                           TextTrimming="CharacterEllipsis"/>
+                                <views:FeaturedPicture ZoomsOnWheel="True"/>
+                            </DockPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
         </Grid>
 
         <!-- ── Every picture deleted: the tab says so ── -->

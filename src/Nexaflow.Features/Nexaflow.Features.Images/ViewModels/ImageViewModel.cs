@@ -30,7 +30,7 @@ using Nexaflow.Features.Images.Model;
 
 namespace Nexaflow.Features.Images.ViewModels;
 
-public partial class ImageViewModel : ObservableObject, IPageViewModel, IContextPreview, IDisposable
+public partial class ImageViewModel : ObservableObject, IPageViewModel, IContextPreview, IFeaturedPicture, IDisposable
 {
     private const int ThumbSize = 200;
 
@@ -125,6 +125,8 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     [NotifyPropertyChangedFor(nameof(IsAlbum))]
     [NotifyPropertyChangedFor(nameof(IsExplore))]
     [NotifyPropertyChangedFor(nameof(IsCollage))]
+    [NotifyPropertyChangedFor(nameof(IsCompare))]
+    [NotifyPropertyChangedFor(nameof(ShowsCompare))]
     [NotifyPropertyChangedFor(nameof(ShowsEditedMark))]
     private ImageViewMode _viewMode = ImageViewMode.Carousel;
 
@@ -132,6 +134,8 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     public bool IsAlbum    => ViewMode == ImageViewMode.Album;
     public bool IsExplore  => ViewMode == ImageViewMode.Explore;
     public bool IsCollage  => ViewMode == ImageViewMode.Collage;
+
+    public bool IsCompare  => ViewMode == ImageViewMode.Compare;
 
     /// <summary>"1 image" / "N images": the context preview's caption.</summary>
     public string ImageCountText => TotalImages == 1
@@ -227,6 +231,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
             EnsureThumbnailsRequested();
         if (value == ImageViewMode.Collage)
             EnsureCollageLayout();
+        if (value != ImageViewMode.Compare) ClosePanes();
         RequestRender();
         WarmNeighbours(CurrentIndex);
     }
@@ -439,6 +444,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     /// <summary>Drops the image at <paramref name="index"/> from every collection and re-points the view.</summary>
     private void RemoveAt(int index)
     {
+        _picked.Remove(Thumbnails[index]);
         _all.Remove(Thumbnails[index]);
         _paths.RemoveAt(index);
         Dots.RemoveAt(index);
@@ -503,8 +509,8 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         _editing    = editing;
         TotalImages = _paths.Count;
 
-        // The picture on show, the three decoded ahead of it and two more already seen, so a step back past the last is quick too.
-        _sessions = new ImageSessionCache(_editing, capacity: 6);
+        // The picture on show and the three decoded ahead of it, or the four of a comparison beside it, with room to spare.
+        _sessions = new ImageSessionCache(_editing, capacity: 8);
         Stage = new PictureStage(_editing, shell, () => new ImageDisplayMode(false, false, RenderFrame.Output, FitToWindow), _cts.Token,
                                  pictures, selection, erasing);
         Stage.PropertyChanged += OnStagePropertyChanged;
@@ -653,13 +659,19 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     [RelayCommand]
     private void ToggleReject() => Judge(CurrentRating.IsRejected ? PictureRating.None : PictureRating.Rejected);
 
-    /// <summary>
-    /// The picture on show judged: shown so at once, and written into its file once the reader settles on it. A picture that cannot
-    /// hold a rating says why instead.
-    /// </summary>
+    /// <summary>The picture on show judged — see <see cref="Judge(ImageThumbItem, PictureRating)"/>.</summary>
     private void Judge(PictureRating rating)
     {
-        if (CurrentThumb is not { } item || _shell is not { } shell) return;
+        if (CurrentThumb is { } item) Judge(item, rating);
+    }
+
+    /// <summary>
+    /// A picture judged: shown so at once, on its card and wherever it is shown, and written into its file once the reader settles on
+    /// it. A picture that cannot hold a rating says why instead.
+    /// </summary>
+    private void Judge(ImageThumbItem item, PictureRating rating)
+    {
+        if (_shell is not { } shell) return;
         var refusal = _editing.Ratings.WhyNotRateable(item.FilePath);
         if (refusal != RatingRefusal.None)
         {
@@ -768,6 +780,83 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
         if (IsAlbum || IsExplore || IsCollage) EnsureThumbnailsRequested();
         if (IsCollage) EnsureCollageLayout();
+    }
+
+    // ── Compare: the pictures picked, side by side, zoomed together ──────────
+
+    /// <summary>The most pictures compared at once: past four, each is too small to judge.</summary>
+    private const int MaxCompared = 4;
+
+    /// <summary>The cards picked for a comparison, in the order they were picked.</summary>
+    private readonly List<ImageThumbItem> _picked = [];
+
+    /// <summary>The view to go back to once the comparison is done.</summary>
+    private ImageViewMode _beforeCompare = ImageViewMode.Album;
+
+    /// <summary>The pictures compared, each on a stage of its own.</summary>
+    public ObservableCollection<ComparePane> ComparePanes { get; } = [];
+
+    /// <summary>Compare is offered once two pictures are picked.</summary>
+    public bool ShowsCompare => _picked.Count >= 2 && !IsCompare;
+
+    /// <summary>What the Compare button says: how many pictures it compares.</summary>
+    public string CompareText => Str.Format("Images.Compare.ButtonFormat", _picked.Count);
+
+    /// <summary>Two side by side, or four two by two.</summary>
+    public int CompareColumns => ComparePanes.Count <= 2 ? Math.Max(1, ComparePanes.Count) : 2;
+
+    /// <summary>The card at <paramref name="index"/> picked for a comparison, or let go; past four, the first picked is let go.</summary>
+    [RelayCommand]
+    private void TogglePick(int index)
+    {
+        if (index < 0 || index >= Thumbnails.Count) return;
+        var item = Thumbnails[index];
+        if (item.IsPicked)
+        {
+            item.IsPicked = false;
+            _picked.Remove(item);
+        }
+        else
+        {
+            if (_picked.Count == MaxCompared)
+            {
+                _picked[0].IsPicked = false;
+                _picked.RemoveAt(0);
+            }
+            item.IsPicked = true;
+            _picked.Add(item);
+        }
+        OnPropertyChanged(nameof(ShowsCompare));
+        OnPropertyChanged(nameof(CompareText));
+        CompareCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>The pictures picked, side by side in the set's order, each on a stage of its own.</summary>
+    [RelayCommand(CanExecute = nameof(CanCompare))]
+    private void Compare()
+    {
+        if (_shell is not { } shell) return;
+        ClosePanes();
+        foreach (var item in _all.Where(_picked.Contains))
+            ComparePanes.Add(new ComparePane(item, _sessions.Open(item.FilePath), _editing, shell, _cts.Token, Judge, _editing.Ratings.WhyNotRateable));
+        OnPropertyChanged(nameof(CompareColumns));
+        if (!IsCompare) _beforeCompare = ViewMode;
+        ViewMode = ImageViewMode.Compare;
+    }
+
+    private bool CanCompare() => _picked.Count >= 2;
+
+    /// <summary>Back to the view the comparison was opened from; the pictures stay picked, to compare again.</summary>
+    [RelayCommand]
+    private void CloseCompare()
+    {
+        if (IsCompare) ViewMode = _beforeCompare;
+    }
+
+    private void ClosePanes()
+    {
+        foreach (var pane in ComparePanes) pane.Dispose();
+        ComparePanes.Clear();
     }
 
     /// <summary>Print: the picture on show, as edited, laid on paper.</summary>
@@ -1031,6 +1120,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
             ImageViewMode.Album   => "album grid",
             ImageViewMode.Explore => "explore",
             ImageViewMode.Collage => "collage",
+            ImageViewMode.Compare => "comparing pictures side by side",
             _                     => "carousel",
         };
         var position = TotalImages == 1 ? string.Empty : $" ({CurrentIndex + 1} of {TotalImages})";
@@ -1222,6 +1312,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         _autoTimer.Dispose();
         _thumbRefresh.Dispose();
         _ratingWrites.Dispose();   // what is waiting is written now, not dropped
+        ClosePanes();
         _cts.Cancel();
         Stage.Show(null);
         _sessions.Dispose();

@@ -422,4 +422,40 @@ public class ImagesViewModelTests
         }
         finally { Directory.Delete(dir, recursive: true); }
     }
+
+    // ── Compare ─────────────────────────────────────────────────────────────
+
+    [TestMethod]
+    [CoversNode("images-compare")]
+    public void PicturesPicked_AreComparedSideBySide_FourAtMost_AndDoneGoesBack()
+    {
+        var dir = TestTemp.CreateSubdirectory("nexaflow-compare-").FullName;
+        try
+        {
+            var paths = Photos(dir, 6);
+            using var vm = new ImageViewModel(paths, InlineShell(), ImageViewMode.Album, new ImageEditingServices(VirtualFileSystem.Instance));
+            Assert.IsFalse(vm.ShowsCompare, "nothing picked, nothing to compare");
+
+            vm.TogglePickCommand.Execute(1);
+            Assert.IsFalse(vm.CompareCommand.CanExecute(null), "one picture is no comparison");
+            foreach (var index in new[] { 2, 3, 4, 5 }) vm.TogglePickCommand.Execute(index);
+            Assert.IsTrue(vm.ShowsCompare);
+            Assert.IsFalse(vm.Thumbnails[1].IsPicked, "a fifth lets the first picked go");
+            Assert.AreEqual("Compare 4", vm.CompareText);
+
+            vm.CompareCommand.Execute(null);
+            Assert.IsTrue(vm.IsCompare);
+            CollectionAssert.AreEqual(new[] { "p2.jpg", "p3.jpg", "p4.jpg", "p5.jpg" }, vm.ComparePanes.Select(p => p.Item.FileName).ToArray(), "in the set's order");
+            Assert.AreEqual(2, vm.CompareColumns, "four, two by two");
+
+            vm.ComparePanes[0].ToggleStarsCommand.Execute(5);
+            Assert.AreEqual(PictureRating.FromStars(5), vm.Thumbnails[2].Rating, "a pane rates its picture, card and all");
+
+            vm.CloseCompareCommand.Execute(null);
+            Assert.IsTrue(vm.IsAlbum, "back where the comparison was opened from");
+            Assert.AreEqual(0, vm.ComparePanes.Count, "its panes let go");
+            Assert.IsTrue(vm.Thumbnails[2].IsPicked, "the pictures stay picked, to compare again");
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
 }

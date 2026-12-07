@@ -639,6 +639,27 @@
     <Style Selector="Border.card:pointerover, Border.card.selected">
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
     </Style>
+    <!-- A card picked to compare: the accent, heavier, and a tick in its corner. -->
+    <Style Selector="Border.card.picked">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="BorderThickness" Value="2"/>
+    </Style>
+    <Style Selector="Border.pickedBadge">
+        <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="CornerRadius" Value="9"/>
+        <Setter Property="Width" Value="18"/>
+        <Setter Property="Height" Value="18"/>
+        <Setter Property="Margin" Value="4"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="VerticalAlignment" Value="Top"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+    </Style>
+    <Style Selector="Border.pickedBadge TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
     <!-- A picture rejected stays in its place, dimmed, so the set still reads in order. -->
     <Style Selector="Border.card.rejected">
         <Setter Property="Opacity" Value="0.45"/>

@@ -110,11 +110,51 @@
           }
         ]
       }
+    },
+    "images-compare": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ComparePane.cs",
+          "class": "ComparePane"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Views/Controls/LinkedSurfaces.cs",
+          "class": "LinkedSurfaces"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Services/CompareGeometry.cs",
+          "class": "CompareGeometry"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/IFeaturedPicture.cs",
+          "class": "IFeaturedPicture"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/CompareGeometryTests.cs",
+            "class": "CompareGeometryTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/ImagesViewTests.cs",
+            "class": "ImagesViewTests",
+            "method": "ComparedPictures_ZoomAndPanTogether"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 6,
+  "changed_sets": 8,
   "touched_nodes": [
+    "images-compare",
     "images-rating",
     "images-rating-filter",
     "images-recipe"

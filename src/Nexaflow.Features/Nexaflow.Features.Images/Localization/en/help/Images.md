@@ -31,6 +31,12 @@ When a tab holds more than one image, pick a view from the switch at the top lef
 - Jump to a picture: click its dot beneath the carousel. A long set shows twenty dots at a time, with arrows for the rest.
 - The pictures either side are made ready while you look, so a step shows its picture straight away, one dissolving into the next. A picture reached by a jump shows a quick preview while it sharpens.
 
+## Comparing pictures
+
+- Ctrl+click two to four cards in the album, Explore or the collage to pick them — a tick marks each — then choose **Compare** at the top. They show side by side, each with its own fit, zoom and stars. [Show me](locate:Image_Compare)
+- Zoom or drag any of them and the others follow, to the same magnification of their own picture and the same spot in it, so shots of one scene can be judged detail by detail. The plain wheel zooms here.
+- **Done**, or Esc, goes back to where you were; the pictures stay picked, to compare again. Picking a fifth lets the first one picked go. [Show me](locate:Image_CompareClose)
+
 ## Rating pictures
 
 - Press 1 to 5 to give the picture on show that many stars, 0 to take its rating away, and X to reject it — or use the stars and ✕ at the bottom left of the picture, where pressing the lit star again takes the rating away. Full screen takes the same keys. [Show me](locate:Image_RateStar1,Image_RateStar2,Image_RateStar3,Image_RateStar4,Image_RateStar5,Image_RateReject)
