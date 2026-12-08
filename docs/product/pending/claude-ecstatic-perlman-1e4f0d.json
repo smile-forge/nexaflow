@@ -1,0 +1,53 @@
+{
+  "branch": "claude/ecstatic-perlman-1e4f0d",
+  "nodes": {
+    "wslshell-bar-routing": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ChatHandlers/WslShellQueryHandler.cs",
+          "class": "WslShellQueryHandler"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ChatHandlers/WslShellKeyHandler.cs",
+          "class": "WslShellKeyHandler"
+        }
+      ]
+    },
+    "wslshell-ui": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/Views/WslShellView.axaml.cs",
+          "class": "WslShellView"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ViewModels/WslShellViewModel.cs",
+          "class": "WslShellViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Wsl/WslShellJourneyTests.cs",
+            "class": "WslShellJourneyTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/WslShellViewTests.cs",
+            "class": "WslShellViewTests"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 3,
+  "touched_nodes": [
+    "wslshell-bar-routing",
+    "wslshell-ui"
+  ]
+}

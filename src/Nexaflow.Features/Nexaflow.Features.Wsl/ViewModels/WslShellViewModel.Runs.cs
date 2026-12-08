@@ -135,7 +135,6 @@ public sealed partial class WslShellViewModel
 
         var run = new BackgroundRun(_shell, host, command, CurrentPath, DistroName, Tab);
         BackgroundRuns.Insert(0, run);
-        OnPropertyChanged(nameof(HasBackgroundRuns));
         _shell.StartWorkspaceJob(run);
         return true;
     }
@@ -156,12 +155,11 @@ public sealed partial class WslShellViewModel
     private void ClearFinishedRuns()
     {
         foreach (var run in BackgroundRuns.Where(r => !r.IsRunning).ToList()) BackgroundRuns.Remove(run);
-        OnPropertyChanged(nameof(HasBackgroundRuns));
     }
 
     /// <summary>The run whose output is shown in its card; null while none is.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(RunOutputVisible))]
+    [NotifyPropertyChangedFor(nameof(RunOutputVisible), nameof(ShownRunTitle))]
     private BackgroundRun? _shownRun;
 
     /// <summary>What the shown run printed, as its card shows it.</summary>
@@ -169,6 +167,9 @@ public sealed partial class WslShellViewModel
 
     /// <summary>Whether a run's output card is up.</summary>
     public bool RunOutputVisible => ShownRun is not null;
+
+    /// <summary>What the run's card is headed with: the command it ran.</summary>
+    public string ShownRunTitle => ShownRun?.Command ?? string.Empty;
 
     partial void OnShownRunChanged(BackgroundRun? oldValue, BackgroundRun? newValue)
     {

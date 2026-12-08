@@ -25,6 +25,7 @@
 
   "Wsl.PathBar.DistroTip": "The Linux distro this shell runs in",
   "Wsl.PathBar.Running": "[running…]",
+  "Wsl.PathBar.Browse": "Browse",
 
   "Wsl.Side.Files": "Files",
   "Wsl.Side.Environment": "Environment",

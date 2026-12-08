@@ -25,6 +25,7 @@
 
   "Wsl.PathBar.DistroTip": "La distribution Linux dans laquelle ce shell s'exécute",
   "Wsl.PathBar.Running": "[en cours…]",
+  "Wsl.PathBar.Browse": "Parcourir",
 
   "Wsl.Side.Files": "Fichiers",
   "Wsl.Side.Environment": "Environnement",

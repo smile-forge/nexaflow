@@ -160,7 +160,8 @@ public class WslShellViewTests
 
         var drawn = Ids(view);
         foreach (var id in new[] { "WslShellView", "Wsl_Distro", "Wsl_Path", "Wsl_SidePanelTabs", "Wsl_FilesTab", "Wsl_EnvironmentTab",
-                                   "Wsl_FilesList", "Wsl_Terminal", "Wsl_History" })
+                                   "Wsl_FilesList", "Wsl_Terminal", "Wsl_History", "Wsl_SyncTab", "Wsl_CopyFromWindows", "Wsl_PasteFiles",
+                                   "Wsl_OpenInBrowser" })
             Assert.IsTrue(drawn.Contains(id), $"{id} is drawn");
         Assert.AreEqual("Probe", Named<TextBlock>(view, "Wsl_Distro").Text, "the distro is named ahead of its folder");
         Assert.AreEqual("/home/adam", Named<TextBlock>(view, "Wsl_Path").Text, "the folder, as Linux names it");
@@ -235,5 +236,86 @@ public class WslShellViewTests
         view.Dispose();
 
         Assert.IsTrue(shell.Disposed);
+    });
+
+    [TestMethod]
+    [CoversNode("wslshell-remote")]
+    public void TheRemote_IsDrawnInTheChrome_WithTheRunningCommandAndAWayToStopIt() => HeadlessShell.RunAsync(async () =>
+    {
+        var (page, _, window, _) = await OpenAsync();
+        CollectionAssert.Contains(typeof(Nexaflow.Features.Wsl.Controls.WslShellRemoteControl).GetCustomAttributes<ViewForAttribute>()
+                                      .Select(a => a.ModelType).ToArray(), typeof(WslShellRemote));
+        page.SendCommand("make all");
+
+        var remote = new Nexaflow.Features.Wsl.Controls.WslShellRemoteControl(new WslShellRemote(page));
+        var chrome = Show(remote);
+
+        Assert.IsTrue(Ids(remote).IsSupersetOf(["Wsl_Remote", "Wsl_RemoteShow", "Wsl_RemoteStop"]));
+        StringAssert.Contains(string.Join(" ", remote.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)), "make all");
+        chrome.Close();
+        window.Close();
+    });
+
+    [TestMethod]
+    [CoversNode("wslshell-sync")]
+    public void TheSyncTab_OffersToSyncAFolder_InAnEditorOverTheTerminal() => HeadlessShell.RunAsync(async () =>
+    {
+        var (page, view, window, _) = await OpenAsync();
+        Named<TabItem>(view, "Wsl_SyncTab").IsSelected = true;
+        Settle(window);
+        Assert.IsTrue(Ids(view).Contains("Wsl_AddSync"));
+
+        page.AddSyncCommand.Execute(null);
+        Settle(window);
+        Assert.IsTrue(Ids(view).IsSupersetOf(["Wsl_SyncWindowsFolder", "Wsl_SyncBrowse", "Wsl_SyncLinuxFolder", "Wsl_SyncDirection",
+                                              "Wsl_SyncInclude", "Wsl_SyncExclude", "Wsl_SyncMirrorDeletes", "Wsl_SyncSave", "Wsl_SyncCancel"]));
+        Assert.AreEqual("/home/adam", page.SyncLinuxFolder, "the shell's folder, to start with");
+
+        page.CancelSyncCommand.Execute(null);
+        Settle(window);
+        Assert.IsTrue(Named<NexaTerminalSurface>(view, "Wsl_Terminal").IsKeyboardFocusWithin, "the terminal has the keyboard again");
+        window.Close();
+    });
+
+    [TestMethod]
+    [CoversNode("wslshell-completion")]
+    public void Suggestions_OpenUnderTheCursor_AndLeaveTheKeyboardWithTheTerminal() => HeadlessShell.RunAsync(async () =>
+    {
+        var (page, view, window, shell) = await OpenAsync();
+        shell.Says("adam@probe:~$ git che");
+        Settle(window);
+        var terminal = Named<NexaTerminalSurface>(view, "Wsl_Terminal");
+        Assert.IsNotNull(terminal.CursorBounds, "the surface says where its cursor is drawn");
+
+        page.Completions.Add(new Nexaflow.Features.Wsl.Models.ShellCompletion("checkout", Nexaflow.Features.Wsl.Models.CompletionKind.Argument));
+        page.SelectedCompletion = page.Completions[0];
+        page.CompletionVisible  = true;
+        Settle(window);
+
+        var popup = view.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.Popup>().Single(p => p.Name == "CompletionPopup");
+        Assert.IsTrue(popup.IsOpen);
+        Assert.AreEqual(terminal.CursorBounds, popup.PlacementRect, "anchored to the cursor");
+        Assert.IsTrue(terminal.IsKeyboardFocusWithin, "the list never takes the keyboard");
+        window.Close();
+    });
+
+    [TestMethod]
+    [CoversNode("wslshell-background-runs")]
+    public void ARunInTheBackground_IsListed_AndItsOutputShownInACard() => HeadlessShell.RunAsync(async () =>
+    {
+        var (page, view, window, _) = await OpenAsync();
+        var host = Substitute.For<Nexaflow.IO.Common.Locations.IProgramHost>();
+        host.RunProgramAsync(Arg.Any<Nexaflow.IO.Common.Locations.ProgramRun>(), Arg.Any<IProgress<string>?>(), Arg.Any<CancellationToken>())
+            .Returns(call => { call.ArgAt<IProgress<string>?>(1)?.Report("built"); return ValueTask.FromResult(new Nexaflow.IO.Common.Locations.ProgramExit(0, "built", "")); });
+        var run = new Nexaflow.Features.Wsl.Models.BackgroundRun(Services(), host, "make", Distro, "Probe", null);
+        page.BackgroundRuns.Add(run);
+        await run.RunAsync(Substitute.For<Nexaflow.Features.Common.Jobs.IJobRun>(), CancellationToken.None);
+        Settle(window);
+
+        page.ShowRunCommand.Execute(run);
+        Settle(window);
+        Assert.IsTrue(Ids(view).IsSupersetOf(["Wsl_Run", "Wsl_RunOutput", "Wsl_RunCopy", "Wsl_RunClose"]));
+        Assert.AreEqual("built", page.ShownRunOutput);
+        window.Close();
     });
 }

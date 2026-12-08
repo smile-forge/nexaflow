@@ -92,7 +92,7 @@
 
         <!-- ── The distro, and the folder the shell is in ── -->
         <Border Grid.Row="0" Background="{DynamicResource DeepBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
-            <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" Margin="10,0,8,0" VerticalAlignment="Center">
+            <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" Margin="10,0,8,0" VerticalAlignment="Center">
                 <Border Grid.Column="0" Classes="distro" VerticalAlignment="Center" ToolTip.Tip="{loc:Str Wsl.PathBar.DistroTip}">
                     <StackPanel Orientation="Horizontal" Spacing="5">
                         <TextBlock Text="&#x1F427;" FontSize="12" VerticalAlignment="Center"/>
@@ -106,7 +106,16 @@
                 <TextBlock Grid.Column="2" Text="{loc:Str Wsl.PathBar.Running}" Margin="8,0,0,0" FontSize="11"
                            Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" IsVisible="{Binding IsBusy}"
                            AutomationProperties.AutomationId="Wsl_Running"/>
-                <controls:ZoomChip Grid.Column="4" VerticalAlignment="Center" PagePrefix="Wsl" Zoom="{Binding Zoom}"/>
+                <Button Grid.Column="4" Classes="bare" Padding="6,2" Margin="0,0,8,0" VerticalAlignment="Center"
+                        Command="{Binding OpenFolderInBrowserCommand}" ToolTip.Tip="{loc:Str Wsl.Files.OpenInBrowserTip}"
+                        AutomationProperties.AutomationId="Wsl_OpenInBrowser">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="&#x1F4C2;" FontSize="12" VerticalAlignment="Center"/>
+                        <TextBlock Text="{loc:Str Wsl.PathBar.Browse}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <controls:ZoomChip Grid.Column="5" VerticalAlignment="Center" PagePrefix="Wsl" Zoom="{Binding Zoom}"/>
             </Grid>
         </Border>
 
@@ -132,10 +141,7 @@
                                         ToolTip.Tip="{loc:Str Wsl.Files.PasteTip}" AutomationProperties.AutomationId="Wsl_PasteFiles">
                                     <TextBlock Text="{loc:Str Wsl.Files.Paste}" FontSize="11"/>
                                 </Button>
-                                <Button Classes="row" Padding="8,4" Command="{Binding OpenFolderInBrowserCommand}"
-                                        ToolTip.Tip="{loc:Str Wsl.Files.OpenInBrowserTip}" AutomationProperties.AutomationId="Wsl_OpenInBrowser">
-                                    <TextBlock Text="&#x1F4C2;" FontSize="11"/>
-                                </Button>
+
                             </StackPanel>
                             <TextBlock DockPanel.Dock="Bottom" Classes="muted" Text="{loc:Str Wsl.Files.DropHint}" FontSize="11"
                                        Margin="10,6" TextWrapping="Wrap"/>
@@ -405,13 +411,20 @@
                 </controls:ModalCard>
 
                 <!-- What a command run in the background printed -->
-                <controls:ModalCard Tone="Accent" CardWidth="640" CardMaxHeight="520" Header="{Binding ShownRun.Command, FallbackValue=''}"
+                <controls:ModalCard Tone="Accent" CardWidth="640" CardMaxHeight="520" Header="{Binding ShownRunTitle}"
                                     IsOpen="{Binding RunOutputVisible}" CancelCommand="{Binding CloseRunCommand}">
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0">
-                            <Button Classes="dialog" Content="{loc:Str Wsl.Runs.Stop}" Command="{Binding StopRunCommand}"
-                                    CommandParameter="{Binding ShownRun}" IsVisible="{Binding ShownRun.IsRunning, FallbackValue=False}"
-                                    AutomationProperties.AutomationId="Wsl_RunStop"/>
+                            <!-- Stop, while the run shown is running: templated on the run, so nothing binds through a card with none. -->
+                            <ContentControl Content="{Binding ShownRun}">
+                                <ContentControl.ContentTemplate>
+                                    <DataTemplate x:DataType="models:BackgroundRun">
+                                        <Button Classes="dialog" Content="{loc:Str Wsl.Runs.Stop}" IsVisible="{Binding IsRunning}"
+                                                Command="{Binding $parent[UserControl].((vm:WslShellViewModel)DataContext).StopRunCommand}"
+                                                CommandParameter="{Binding}" AutomationProperties.AutomationId="Wsl_RunStop"/>
+                                    </DataTemplate>
+                                </ContentControl.ContentTemplate>
+                            </ContentControl>
                             <Button Classes="dialog" Content="{loc:Str Wsl.Runs.Copy}" Command="{Binding CopyRunOutputCommand}"
                                     AutomationProperties.AutomationId="Wsl_RunCopy"/>
                             <Button Classes="dialog primary" Content="{loc:Str Wsl.Runs.Close}" Command="{Binding CloseRunCommand}"

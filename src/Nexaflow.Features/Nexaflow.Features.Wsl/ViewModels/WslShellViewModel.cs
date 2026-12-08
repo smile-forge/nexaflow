@@ -72,6 +72,7 @@ public sealed partial class WslShellViewModel : ObservableObject, IPageViewModel
 
         _shell.Clipboard.KindsChanged += OnClipboardKindsChanged;
 
+        BackgroundRuns.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasBackgroundRuns));
         _syncs.Changed += OnSyncRulesChanged;
         HoldSyncs();
 
@@ -151,14 +152,35 @@ public sealed partial class WslShellViewModel : ObservableObject, IPageViewModel
 
     // ── What the person types (ITerminalInput) ────────────────────────────
 
-    /// <summary>Text typed or pasted, as typed. A real character (not a lone space) takes over from a command the assistant is
-    /// watching.</summary>
+    /// <summary>Text typed or pasted, as typed — except a paste that is one path of this PC alone, as Explorer's address bar copies it, which
+    /// is given as the distro names it. A real character (not a lone space) takes over from a command the assistant is watching.</summary>
     public void Type(string text)
     {
         if (string.IsNullOrEmpty(text)) return;
         if (!string.IsNullOrWhiteSpace(text)) _runner.StopWatch();
-        _session.Send(text);
+        _session.Send(PastedPathAsLinux(text) ?? text);
     }
+
+    /// <summary>
+    /// <paramref name="text"/>, when it is a paste of one path of this PC and nothing else, as the distro reaches that path — a distro's own
+    /// folder by its Linux path, a drive's under where the distro mounts it — quoted as the shell reads it, and bracketed as the paste was.
+    /// Null for anything else, which is typed as it came.
+    /// </summary>
+    private string? PastedPathAsLinux(string text)
+    {
+        const string Open = "\x1b[200~", Close = "\x1b[201~";
+        bool bracketed = text.StartsWith(Open, StringComparison.Ordinal) && text.EndsWith(Close, StringComparison.Ordinal);
+        var path = (bracketed ? text[Open.Length..^Close.Length] : text).Trim().Trim('"');
+        if (path.Length < 3 || path.AsSpan().ContainsAny('\r', '\n') || !Path.IsPathFullyQualified(path)) return null;
+
+        var linux = _session.Route.Files.TryToVirtual(path) is { } inDistro && inDistro.StartsWith(_distroRoot, StringComparison.OrdinalIgnoreCase)
+            ? _session.Dialect.FormatPathWord(inDistro)
+            : _drives.ToLinux(path) is { } mounted ? PosixShellDialect.ExactWord(mounted) : null;
+        return linux is null ? null : bracketed ? Open + linux + Close : linux;
+    }
+
+    /// <summary>Where the distro mounts this PC's drives, learnt once the shell is there.</summary>
+    private readonly WindowsDrives _drives = new();
 
     /// <summary>A special key, as a terminal sends it — real interaction, so it takes over from a watched command. While suggestions are
     /// up, the keys that choose among them are theirs.</summary>

@@ -48,6 +48,7 @@ public sealed class CompletionTests
 
         public ValueTask<ProgramExit> RunProgramAsync(ProgramRun run, IProgress<string>? lines, CancellationToken ct)
         {
+            if (run.Program == "wslpath") return ValueTask.FromResult(new ProgramExit(0, "/mnt/c/\n", string.Empty));
             Asked.Add(run);
             return ValueTask.FromResult(new ProgramExit(0, string.Join("\n", printed), string.Empty));
         }

@@ -80,6 +80,7 @@ public sealed partial class WslShellViewModel
     {
         if (_disposed) return;
         _variables.Adopt(environment);
+        if (_session.Route.Files.GetProgramHost(CurrentPath) is { } host) _ = _drives.LearnAsync(host, CurrentPath, _closing.Token);
         if (environment is { Views: [var first, ..] views })
         {
             SwitchesEnvironment = views.Count > 1;
