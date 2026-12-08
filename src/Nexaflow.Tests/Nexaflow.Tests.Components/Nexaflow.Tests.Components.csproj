@@ -37,6 +37,7 @@
     <ProjectReference Include="..\..\Nexaflow.Elevation\Nexaflow.Elevation.Contracts\Nexaflow.Elevation.Contracts.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Interaction\Nexaflow.Interaction.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.Terminal\Nexaflow.Terminal.csproj" />
 
     <!-- Shared, git-ignored sample-file dataset (TestSampleData / ISampleSet), and the [CoversNode] /
          [NoCoverage] attributes every test class declares its coverage with. -->

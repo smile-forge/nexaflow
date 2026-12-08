@@ -391,6 +391,10 @@
   <Project Path="src/Nexaflow.IO.Terminal/Nexaflow.IO.Terminal.csproj">
     <Platform Project="x64" />
   </Project>
+  <!-- The terminal engine: the VT screen, its colours and the display a terminal surface draws. Toolkit- and IO-free. -->
+  <Project Path="src/Nexaflow.Terminal/Nexaflow.Terminal.csproj">
+    <Platform Project="x64" />
+  </Project>
   <Project Path="src/Nexaflow.IO.Location.Wsl/Nexaflow.IO.Location.Wsl.csproj">
     <Platform Project="x64" />
   </Project>
@@ -454,6 +458,9 @@
     <Platform Project="x64" />
   </Project>
   <Project Path="src/Nexaflow.Visuals.Avalonia.Text/Nexaflow.Visuals.Avalonia.Text.csproj">
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="src/Nexaflow.Visuals.Avalonia.Terminal/Nexaflow.Visuals.Avalonia.Terminal.csproj">
     <Platform Project="x64" />
   </Project>
   <Project Path="src/Nexaflow.Visuals.Stores/Nexaflow.Visuals.Stores.csproj">

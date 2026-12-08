@@ -8,10 +8,17 @@ Runs the Windows command prompt in a tab. Type in the console to work in it your
 - Each Console tab runs its own shell for as long as the tab is open, with its own folder, history and environment. Open as many as you need.
 - What you type in the console goes to the shell, whatever it reads like. None of it is sent to the assistant when you press Enter.
 - Arrow keys, Tab, Home, End, Page Up, Page Down and Ctrl-combinations go to the shell, so interactive programs work as they do in any terminal.
-- Ctrl+C stops a command. When a command ignores it, Ctrl+Break force-stops that command and everything it started, and leaves the shell running.
-- Ctrl+V pastes into the shell. Right-click Paste puts the clipboard in the AI bar instead, to read over before you run it.
-- Ctrl+Shift+C, or right-click and Copy, copies the whole session including the scrollback.
+- Ctrl+C stops a command — unless something is picked out, when it copies that instead. When a command ignores it, Ctrl+Break force-stops that command and everything it started, and leaves the shell running.
+- Ctrl+V, Shift+Insert or right-click Paste types the clipboard into the shell. A program that asks for it — bash, for one — receives a paste as pasted text, so no line of it runs on its own.
+- Characters typed with an input method are composed at the cursor, as in any editor.
 - Open a console on a folder or a whole drive with Cmd Here, in the folder's actions on the [File System](help:FileSystem) page. It starts in that folder. Cmd Here is offered on this computer's folders; a WSL distro's offer Shell Here, which opens the distro's own shell.
+
+## The screen
+- [The console](locate:Console_Terminal) shows what programs print in their own colours and styles, the sixteen standard colours drawn in your theme's, so they read on a light theme as on a dark one.
+- Drag to pick text out; double-click picks a word, triple-click a line, Shift+click extends what is picked. Ctrl+Shift+C, or right-click Copy, copies it — or the whole session, scrollback included, when nothing is picked out. Right-click Select all picks out everything.
+- Scroll back with the wheel, the scroll bar, Shift+Page Up and Page Down, or Ctrl+Shift+Up and Down. While you are at the bottom the console follows new output; scrolled back, it stays where you are until you type. In a full-screen program the wheel moves through it as its arrow keys do.
+- Right-click Clear scrollback forgets what has scrolled away and keeps the screen.
+- Ctrl+wheel, or the zoom chip beside Configure, makes the text larger or smaller; the shell is told how many columns and rows now fit.
 
 ## With the assistant
 - Say what you want done in [the AI bar](locate:AiInputBox) — `what is filling this disk?`. The assistant answers in the AI bar, as on every page.

@@ -1,0 +1,6 @@
+{
+  "Terminal.Console.Copy": "Copy",
+  "Terminal.Console.Paste": "Paste",
+  "Terminal.Surface.SelectAll": "Select all",
+  "Terminal.Surface.ClearScrollback": "Clear scrollback"
+}
