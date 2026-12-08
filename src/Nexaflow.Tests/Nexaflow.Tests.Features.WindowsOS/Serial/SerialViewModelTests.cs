@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Features.Serial.Models;
 using Nexaflow.Features.Serial.Services;
 using Nexaflow.Features.Serial.ViewModels;
 using Nexaflow.IO.Common.Hardware;
@@ -185,13 +186,13 @@ public class SerialViewModelTests
     [TestMethod]
     public void Encoding_TextOrHex()
     {
-        Assert.IsTrue(SerialViewModel.TryEncode("hi", false, SerialLineEnding.LF, out var text, out _));
+        Assert.IsTrue(SerialPayload.TryEncode("hi", false, SerialLineEnding.LF, out var text, out _));
         CollectionAssert.AreEqual("hi\n"u8.ToArray(), text);
-        Assert.IsTrue(SerialViewModel.TryEncode("02 10 ff", true, SerialLineEnding.CRLF, out var hex, out _));
+        Assert.IsTrue(SerialPayload.TryEncode("02 10 ff", true, SerialLineEnding.CRLF, out var hex, out _));
         CollectionAssert.AreEqual(new byte[] { 2, 0x10, 0xFF }, hex, "hex takes no line ending");
-        Assert.IsFalse(SerialViewModel.TryEncode("zz", true, SerialLineEnding.None, out _, out var error));
+        Assert.IsFalse(SerialPayload.TryEncode("zz", true, SerialLineEnding.None, out _, out var error));
         StringAssert.Contains(error, "not hex");
-        Assert.IsFalse(SerialViewModel.TryEncode("", false, SerialLineEnding.None, out _, out _));
+        Assert.IsFalse(SerialPayload.TryEncode("", false, SerialLineEnding.None, out _, out _));
     }
 
     [TestMethod]
