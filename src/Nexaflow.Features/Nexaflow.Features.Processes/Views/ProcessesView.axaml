@@ -213,7 +213,7 @@
                 </DataTemplate>
             </tables:NexaGridTemplateColumn>
 
-            <tables:NexaGridTemplateColumn x:DataType="vm:ProcessRowViewModel" Width="*" MinWidth="120" SortKey="Company" Text="{Binding Company}"
+            <tables:NexaGridTemplateColumn x:DataType="vm:ProcessRowViewModel" Width="170" SortKey="Company" Text="{Binding Company}"
                                            Header="{loc:Str Processes.Column.Company}">
                 <tables:NexaGridTemplateColumn.SortDirection>
                     <MultiBinding Converter="{x:Static conv:SortDirectionConverter.Instance}" ConverterParameter="Company">

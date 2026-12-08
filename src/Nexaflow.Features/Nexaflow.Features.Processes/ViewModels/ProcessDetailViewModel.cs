@@ -47,7 +47,9 @@ public sealed partial class ProcessDetailViewModel : ObservableObject, IPageView
     public IReadOnlyList<PriorityChoice> PriorityChoices { get; } = PriorityChoice.All();
 
     [ObservableProperty] private string _title = Str.Get("Processes.Detail.Title");
-    [ObservableProperty] private ProcessDetail? _detail;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ImagePath))]
+    private ProcessDetail? _detail;
     [ObservableProperty] private bool _threadsDenied;
     [ObservableProperty] private bool _modulesDenied;
     [ObservableProperty] private bool _handlesLoaded;
@@ -89,6 +91,9 @@ public sealed partial class ProcessDetailViewModel : ObservableObject, IPageView
     }
 
     public int Pid => _pid;
+
+    /// <summary>The program's image path, once the process has been read; blank before then.</summary>
+    public string ImagePath => Detail?.Path ?? "";
 
     // ── On screen ───────────────────────────────────────────────────────────────────────────────
 

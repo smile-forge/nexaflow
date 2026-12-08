@@ -51,7 +51,7 @@
         <Grid Grid.Row="0" Margin="0,0,0,12" ColumnDefinitions="*,Auto">
             <StackPanel Grid.Column="0" VerticalAlignment="Center">
                 <TextBlock Classes="title" Text="{Binding Title}"/>
-                <SelectableTextBlock Classes="muted" FontSize="11" Margin="0,2,0,0" Text="{Binding Detail.Path, FallbackValue=''}"
+                <SelectableTextBlock Classes="muted" FontSize="11" Margin="0,2,0,0" Text="{Binding ImagePath}"
                                      TextTrimming="CharacterEllipsis"/>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
@@ -75,77 +75,89 @@
             <vc:VerticalTabControl SelectedValue="{Binding SelectedSection, Mode=TwoWay}" IsVisible="{Binding !IsGone}"
                                    AutomationProperties.AutomationId="ProcessDetail_Sections">
 
-                <!-- General -->
+                <!-- General: what the process is, once it has been read — nothing is bound before then. -->
                 <vc:VerticalTabItem Header="{loc:Str Processes.Detail.Tab.General}" Tag="General">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18,14">
-                        <Grid ColumnDefinitions="140,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
-                            <TextBlock Grid.Row="0" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.Image}"/>
-                            <SelectableTextBlock Grid.Row="0" Grid.Column="1" Classes="fieldValue" Text="{Binding Detail.Name, FallbackValue=''}"/>
+                        <StackPanel>
+                            <ContentControl Content="{Binding Detail}">
+                                <ContentControl.ContentTemplate>
+                                    <DataTemplate x:DataType="models:ProcessDetail">
+                                        <Grid ColumnDefinitions="140,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+                                            <TextBlock Grid.Row="0" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.Image}"/>
+                                            <SelectableTextBlock Grid.Row="0" Grid.Column="1" Classes="fieldValue" Text="{Binding Name}"/>
 
-                            <TextBlock Grid.Row="1" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.Description}"/>
-                            <SelectableTextBlock Grid.Row="1" Grid.Column="1" Classes="fieldValue" Text="{Binding Detail.Description, FallbackValue=''}"/>
+                                            <TextBlock Grid.Row="1" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.Description}"/>
+                                            <SelectableTextBlock Grid.Row="1" Grid.Column="1" Classes="fieldValue" Text="{Binding Description}"/>
 
-                            <TextBlock Grid.Row="2" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.Company}"/>
-                            <SelectableTextBlock Grid.Row="2" Grid.Column="1" Classes="fieldValue" Text="{Binding Detail.Company, FallbackValue=''}"/>
+                                            <TextBlock Grid.Row="2" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.Company}"/>
+                                            <SelectableTextBlock Grid.Row="2" Grid.Column="1" Classes="fieldValue" Text="{Binding Company}"/>
 
-                            <TextBlock Grid.Row="3" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.Version}"/>
-                            <SelectableTextBlock Grid.Row="3" Grid.Column="1" Classes="fieldValue" Text="{Binding Detail.FileVersion, FallbackValue=''}"/>
+                                            <TextBlock Grid.Row="3" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.Version}"/>
+                                            <SelectableTextBlock Grid.Row="3" Grid.Column="1" Classes="fieldValue" Text="{Binding FileVersion}"/>
 
-                            <TextBlock Grid.Row="4" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.Path}"/>
-                            <SelectableTextBlock Grid.Row="4" Grid.Column="1" Classes="fieldValue" Text="{Binding Detail.Path, FallbackValue=''}"/>
-                            <StackPanel Grid.Row="4" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="8,2,0,0">
-                                <Button Classes="tool small" Content="{loc:Str Processes.Detail.Copy}"
-                                        Command="{Binding CopyTextCommand}" CommandParameter="{Binding Detail.Path, FallbackValue=''}"
-                                        AutomationProperties.AutomationId="ProcessDetail_CopyPath"/>
-                                <Button Classes="tool small" Content="{loc:Str Processes.Menu.OpenLocation}"
-                                        Command="{Binding OpenLocationCommand}"
-                                        AutomationProperties.AutomationId="ProcessDetail_OpenLocation"/>
-                            </StackPanel>
+                                            <TextBlock Grid.Row="4" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.Path}"/>
+                                            <SelectableTextBlock Grid.Row="4" Grid.Column="1" Classes="fieldValue" Text="{Binding Path}"/>
+                                            <StackPanel Grid.Row="4" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="8,2,0,0">
+                                                <Button Classes="tool small" Content="{loc:Str Processes.Detail.Copy}"
+                                                        Command="{Binding $parent[UserControl].((vm:ProcessDetailViewModel)DataContext).CopyTextCommand}"
+                                                        CommandParameter="{Binding Path}"
+                                                        AutomationProperties.AutomationId="ProcessDetail_CopyPath"/>
+                                                <Button Classes="tool small" Content="{loc:Str Processes.Menu.OpenLocation}"
+                                                        Command="{Binding $parent[UserControl].((vm:ProcessDetailViewModel)DataContext).OpenLocationCommand}"
+                                                        AutomationProperties.AutomationId="ProcessDetail_OpenLocation"/>
+                                            </StackPanel>
 
-                            <TextBlock Grid.Row="5" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.CommandLine}"/>
-                            <SelectableTextBlock Grid.Row="5" Grid.Column="1" Classes="fieldValue" Text="{Binding Detail.CommandLine, FallbackValue=''}"/>
-                            <Button Grid.Row="5" Grid.Column="2" Classes="tool small" Content="{loc:Str Processes.Detail.Copy}"
-                                    VerticalAlignment="Top" HorizontalAlignment="Left" Margin="8,2,0,0"
-                                    Command="{Binding CopyTextCommand}" CommandParameter="{Binding Detail.CommandLine, FallbackValue=''}"
-                                    AutomationProperties.AutomationId="ProcessDetail_CopyCommandLine"/>
+                                            <TextBlock Grid.Row="5" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.CommandLine}"/>
+                                            <SelectableTextBlock Grid.Row="5" Grid.Column="1" Classes="fieldValue" Text="{Binding CommandLine}"/>
+                                            <Button Grid.Row="5" Grid.Column="2" Classes="tool small" Content="{loc:Str Processes.Detail.Copy}"
+                                                    VerticalAlignment="Top" HorizontalAlignment="Left" Margin="8,2,0,0"
+                                                    Command="{Binding $parent[UserControl].((vm:ProcessDetailViewModel)DataContext).CopyTextCommand}"
+                                                    CommandParameter="{Binding CommandLine}"
+                                                    AutomationProperties.AutomationId="ProcessDetail_CopyCommandLine"/>
 
-                            <TextBlock Grid.Row="6" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.User}"/>
-                            <SelectableTextBlock Grid.Row="6" Grid.Column="1" Classes="fieldValue" Text="{Binding Detail.User, FallbackValue=''}"/>
+                                            <TextBlock Grid.Row="6" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.User}"/>
+                                            <SelectableTextBlock Grid.Row="6" Grid.Column="1" Classes="fieldValue" Text="{Binding User}"/>
 
-                            <TextBlock Grid.Row="7" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.Parent}"/>
-                            <SelectableTextBlock Grid.Row="7" Grid.Column="1" Classes="fieldValue">
-                                <SelectableTextBlock.Text>
-                                    <MultiBinding StringFormat="{loc:Str Processes.Detail.Field.ParentFormat}">
-                                        <Binding Path="Detail.ParentName"/>
-                                        <Binding Path="Detail.ParentPid"/>
-                                    </MultiBinding>
-                                </SelectableTextBlock.Text>
-                            </SelectableTextBlock>
+                                            <TextBlock Grid.Row="7" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.Parent}"/>
+                                            <SelectableTextBlock Grid.Row="7" Grid.Column="1" Classes="fieldValue">
+                                                <SelectableTextBlock.Text>
+                                                    <MultiBinding StringFormat="{loc:Str Processes.Detail.Field.ParentFormat}">
+                                                        <Binding Path="ParentName"/>
+                                                        <Binding Path="ParentPid"/>
+                                                    </MultiBinding>
+                                                </SelectableTextBlock.Text>
+                                            </SelectableTextBlock>
 
-                            <TextBlock Grid.Row="8" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.ArchitectureStarted}"/>
-                            <SelectableTextBlock Grid.Row="8" Grid.Column="1" Classes="fieldValue">
-                                <SelectableTextBlock.Text>
-                                    <MultiBinding StringFormat="{}{0}  ·  {1:g}">
-                                        <Binding Path="Detail.Architecture"/>
-                                        <Binding Path="Detail.StartTime"/>
-                                    </MultiBinding>
-                                </SelectableTextBlock.Text>
-                            </SelectableTextBlock>
-
-                            <TextBlock Grid.Row="9" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.Priority}"/>
-                            <ComboBox Grid.Row="9" Grid.Column="1" Classes="tool" Width="170" HorizontalAlignment="Left" Margin="0,4"
-                                      ItemsSource="{Binding PriorityChoices}"
-                                      SelectedValueBinding="{ReflectionBinding Value}"
-                                      SelectedValue="{Binding SelectedPriority, Mode=TwoWay}"
-                                      AutomationProperties.Name="{loc:Str Processes.Detail.Field.Priority}"
-                                      AutomationProperties.AutomationId="ProcessDetail_Priority">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="models:PriorityChoice">
-                                        <TextBlock Text="{Binding Label}"/>
+                                            <TextBlock Grid.Row="8" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.ArchitectureStarted}"/>
+                                            <SelectableTextBlock Grid.Row="8" Grid.Column="1" Classes="fieldValue">
+                                                <SelectableTextBlock.Text>
+                                                    <MultiBinding StringFormat="{}{0}  ·  {1:g}">
+                                                        <Binding Path="Architecture"/>
+                                                        <Binding Path="StartTime"/>
+                                                    </MultiBinding>
+                                                </SelectableTextBlock.Text>
+                                            </SelectableTextBlock>
+                                        </Grid>
                                     </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-                        </Grid>
+                                </ContentControl.ContentTemplate>
+                            </ContentControl>
+
+                            <Grid ColumnDefinitions="140,*">
+                                <TextBlock Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.Priority}"/>
+                                <ComboBox Grid.Column="1" Classes="tool" Width="170" HorizontalAlignment="Left" Margin="0,4"
+                                          ItemsSource="{Binding PriorityChoices}"
+                                          SelectedValueBinding="{ReflectionBinding Value}"
+                                          SelectedValue="{Binding SelectedPriority, Mode=TwoWay}"
+                                          AutomationProperties.Name="{loc:Str Processes.Detail.Field.Priority}"
+                                          AutomationProperties.AutomationId="ProcessDetail_Priority">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="models:PriorityChoice">
+                                            <TextBlock Text="{Binding Label}"/>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </Grid>
+                        </StackPanel>
                     </ScrollViewer>
                 </vc:VerticalTabItem>
 
@@ -162,39 +174,47 @@
                                 <vc:SparklineChart Values="{Binding CpuHistory}" Maximum="{Binding CpuHistoryMax}" Margin="3"
                                                    Stroke="{DynamicResource AccentBrush}" Fill="{DynamicResource AccentSubtleBrush}"/>
                             </Border>
-                            <TextBlock Classes="muted" FontSize="11" Margin="0,0,0,14"
-                                       Text="{Binding Detail.CpuPercent, StringFormat={loc:Str Processes.Detail.Perf.NowFormat}, FallbackValue=''}"/>
-
-                            <UniformGrid Columns="4">
-                                <StackPanel Margin="0,0,0,14">
-                                    <TextBlock Classes="metricLabel" Text="{loc:Str Processes.Detail.Perf.PrivateBytes}"/>
-                                    <TextBlock Classes="metricValue" Text="{Binding Detail.PrivateBytes, Converter={x:Static conv:BytesToTextConverter.Instance}, FallbackValue=''}"/>
-                                </StackPanel>
-                                <StackPanel Margin="0,0,0,14">
-                                    <TextBlock Classes="metricLabel" Text="{loc:Str Processes.Detail.Perf.WorkingSet}"/>
-                                    <TextBlock Classes="metricValue" Text="{Binding Detail.WorkingSet, Converter={x:Static conv:BytesToTextConverter.Instance}, FallbackValue=''}"/>
-                                </StackPanel>
-                                <StackPanel Margin="0,0,0,14">
-                                    <TextBlock Classes="metricLabel" Text="{loc:Str Processes.Detail.Perf.PeakWorkingSet}"/>
-                                    <TextBlock Classes="metricValue" Text="{Binding Detail.PeakWorkingSet, Converter={x:Static conv:BytesToTextConverter.Instance}, FallbackValue=''}"/>
-                                </StackPanel>
-                                <StackPanel Margin="0,0,0,14">
-                                    <TextBlock Classes="metricLabel" Text="{loc:Str Processes.Detail.Perf.Threads}"/>
-                                    <TextBlock Classes="metricValue" Text="{Binding Detail.ThreadCount, FallbackValue=''}"/>
-                                </StackPanel>
-                                <StackPanel Margin="0,0,0,14">
-                                    <TextBlock Classes="metricLabel" Text="{loc:Str Processes.Detail.Perf.Handles}"/>
-                                    <TextBlock Classes="metricValue" Text="{Binding Detail.HandleCount, FallbackValue=''}"/>
-                                </StackPanel>
-                                <StackPanel Margin="0,0,0,14">
-                                    <TextBlock Classes="metricLabel" Text="{loc:Str Processes.Detail.Perf.GdiObjects}"/>
-                                    <TextBlock Classes="metricValue" Text="{Binding Detail.GdiObjects, FallbackValue=''}"/>
-                                </StackPanel>
-                                <StackPanel Margin="0,0,0,14">
-                                    <TextBlock Classes="metricLabel" Text="{loc:Str Processes.Detail.Perf.UserObjects}"/>
-                                    <TextBlock Classes="metricValue" Text="{Binding Detail.UserObjects, FallbackValue=''}"/>
-                                </StackPanel>
-                            </UniformGrid>
+                            <!-- The figures, once the process has been read — nothing is bound before then. -->
+                            <ContentControl Content="{Binding Detail}">
+                                <ContentControl.ContentTemplate>
+                                    <DataTemplate x:DataType="models:ProcessDetail">
+                                        <StackPanel>
+                                            <TextBlock Classes="muted" FontSize="11" Margin="0,0,0,14"
+                                                       Text="{Binding CpuPercent, StringFormat={loc:Str Processes.Detail.Perf.NowFormat}}"/>
+                                            <UniformGrid Columns="4">
+                                                <StackPanel Margin="0,0,0,14">
+                                                    <TextBlock Classes="metricLabel" Text="{loc:Str Processes.Detail.Perf.PrivateBytes}"/>
+                                                    <TextBlock Classes="metricValue" Text="{Binding PrivateBytes, Converter={x:Static conv:BytesToTextConverter.Instance}}"/>
+                                                </StackPanel>
+                                                <StackPanel Margin="0,0,0,14">
+                                                    <TextBlock Classes="metricLabel" Text="{loc:Str Processes.Detail.Perf.WorkingSet}"/>
+                                                    <TextBlock Classes="metricValue" Text="{Binding WorkingSet, Converter={x:Static conv:BytesToTextConverter.Instance}}"/>
+                                                </StackPanel>
+                                                <StackPanel Margin="0,0,0,14">
+                                                    <TextBlock Classes="metricLabel" Text="{loc:Str Processes.Detail.Perf.PeakWorkingSet}"/>
+                                                    <TextBlock Classes="metricValue" Text="{Binding PeakWorkingSet, Converter={x:Static conv:BytesToTextConverter.Instance}}"/>
+                                                </StackPanel>
+                                                <StackPanel Margin="0,0,0,14">
+                                                    <TextBlock Classes="metricLabel" Text="{loc:Str Processes.Detail.Perf.Threads}"/>
+                                                    <TextBlock Classes="metricValue" Text="{Binding ThreadCount}"/>
+                                                </StackPanel>
+                                                <StackPanel Margin="0,0,0,14">
+                                                    <TextBlock Classes="metricLabel" Text="{loc:Str Processes.Detail.Perf.Handles}"/>
+                                                    <TextBlock Classes="metricValue" Text="{Binding HandleCount}"/>
+                                                </StackPanel>
+                                                <StackPanel Margin="0,0,0,14">
+                                                    <TextBlock Classes="metricLabel" Text="{loc:Str Processes.Detail.Perf.GdiObjects}"/>
+                                                    <TextBlock Classes="metricValue" Text="{Binding GdiObjects}"/>
+                                                </StackPanel>
+                                                <StackPanel Margin="0,0,0,14">
+                                                    <TextBlock Classes="metricLabel" Text="{loc:Str Processes.Detail.Perf.UserObjects}"/>
+                                                    <TextBlock Classes="metricValue" Text="{Binding UserObjects}"/>
+                                                </StackPanel>
+                                            </UniformGrid>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ContentControl.ContentTemplate>
+                            </ContentControl>
                         </StackPanel>
                     </ScrollViewer>
                 </vc:VerticalTabItem>
@@ -216,7 +236,7 @@
                                                        Header="{loc:Str Processes.Detail.Threads.Priority}"/>
                             <tables:NexaGridTextColumn x:DataType="models:ThreadInfo" Width="100" SortKey="TotalProcessorTime" Text="{Binding CpuTimeText}"
                                                        Header="{loc:Str Processes.Detail.Threads.CpuTime}"/>
-                            <tables:NexaGridTextColumn x:DataType="models:ThreadInfo" Width="*" MinWidth="150" SortKey="StartTime" Text="{Binding StartedText}"
+                            <tables:NexaGridTextColumn x:DataType="models:ThreadInfo" Width="150" SortKey="StartTime" Text="{Binding StartedText}"
                                                        Header="{loc:Str Processes.Detail.Threads.Started}"/>
                         </tables:NexaGrid>
                     </Grid>
@@ -265,7 +285,7 @@
                                     </MultiBinding>
                                 </tables:NexaGridTextColumn.SortDirection>
                             </tables:NexaGridTextColumn>
-                            <tables:NexaGridTextColumn x:DataType="models:ModuleInfo" Width="*" MinWidth="200" SortKey="Path" Text="{Binding Path}"
+                            <tables:NexaGridTextColumn x:DataType="models:ModuleInfo" Width="420" SortKey="Path" Text="{Binding Path}"
                                                        Header="{loc:Str Processes.Detail.Modules.Path}">
                                 <tables:NexaGridTextColumn.SortDirection>
                                     <MultiBinding Converter="{x:Static conv:SortDirectionConverter.Instance}" ConverterParameter="Path">
@@ -298,7 +318,7 @@
                                                        Header="{loc:Str Processes.Detail.Handles.Handle}"/>
                             <tables:NexaGridTextColumn x:DataType="models:HandleInfo" Width="100" SortKey="Access" Text="{Binding Access}"
                                                        Header="{loc:Str Processes.Detail.Handles.Access}"/>
-                            <tables:NexaGridTextColumn x:DataType="models:HandleInfo" Width="*" MinWidth="200" SortKey="Name" Text="{Binding Name}" NamesRow="True"
+                            <tables:NexaGridTextColumn x:DataType="models:HandleInfo" Width="420" SortKey="Name" Text="{Binding Name}" NamesRow="True"
                                                        Header="{loc:Str Processes.Detail.Handles.Name}"/>
                         </tables:NexaGrid>
 
