@@ -1,0 +1,90 @@
+namespace Nexaflow.FilePane;
+
+/// <summary>Where a pane with nowhere else to be stands, and what it is called: This PC.</summary>
+/// <param name="Label">Its name, as the crumb and the tree show it.</param>
+/// <param name="Path">The path that stands for it; the pane opens it like any folder.</param>
+public sealed record FilePaneHome(string Label, string Path);
+
+/// <summary>One step of the way down to a place, as the breadcrumb shows it.</summary>
+public sealed record FilePaneCrumb(string Label, string Path);
+
+/// <summary>
+/// A place the pane has opened, as its owner described it on opening: what it is called, how names are told apart there, what
+/// can be done in it, and which columns its rows fill.
+/// </summary>
+public sealed record FilePaneFolder
+{
+    /// <summary>The place's path, as the pane holds it.</summary>
+    public required string Path { get; init; }
+
+    /// <summary>The place is <see cref="IFilePaneSource.Home"/>, listing the places the pane can go: drives, distros, phones.</summary>
+    public bool IsHome { get; init; }
+
+    /// <summary>An archive or a place inside one: virtual, so nothing is made in it and nothing watches it.</summary>
+    public bool InContainer { get; init; }
+
+    /// <summary>Whether a new file or folder can be made here.</summary>
+    public bool CanCreate { get; init; }
+
+    /// <summary>How two names are told apart here — case matters in a Linux distro, not on this disk.</summary>
+    public StringComparison NameComparison { get; init; } = StringComparison.OrdinalIgnoreCase;
+
+    /// <summary>The place reports POSIX permissions, owner and group, so its rows show them.</summary>
+    public bool ShowsPosix { get; init; }
+
+    /// <summary>The columns its owner adds to the rows here — where a file stands with its cloud provider, say.</summary>
+    public IReadOnlyList<FilePaneField> Fields { get; init; } = [];
+}
+
+/// <summary>
+/// A column a place's owner adds to the rows it lists, filled from each row's <see cref="FilePaneItem.Facets"/> under
+/// <see cref="Key"/>. A view draws it with the cell template its owner registered for the key, or as text.
+/// </summary>
+/// <param name="Key">What it is called among the row's facets, and the cell template's key.</param>
+/// <param name="Header">Its header, in the person's language.</param>
+/// <param name="Width">How wide it starts, in device-independent pixels.</param>
+/// <param name="Sortable">Whether its header sorts the rows by it; its facet values compare as <see cref="IComparable"/>.</param>
+public sealed record FilePaneField(string Key, string Header, double Width, bool Sortable = false);
+
+/// <summary>Why a place is being listed — which lets its owner reuse what it already knows, or ask again.</summary>
+public enum FilePaneRead
+{
+    /// <summary>The pane arrived there.</summary>
+    Browse,
+
+    /// <summary>The person asked for it to be read again: nothing known may be reused.</summary>
+    Refresh,
+
+    /// <summary>It changed under the pane, which reads it again in place.</summary>
+    Changed,
+}
+
+/// <summary>What changed in a watched place: the paths named, or all of it.</summary>
+/// <param name="Paths">The rows' paths the change named; empty when it named none.</param>
+/// <param name="Whole">Anything may have changed: the place is read again.</param>
+public sealed record FilePaneChange(IReadOnlySet<string> Paths, bool Whole)
+{
+    /// <summary>Everything may have changed.</summary>
+    public static FilePaneChange All { get; } = new(new HashSet<string>(), Whole: true);
+
+    /// <summary>Whether the change may have touched <paramref name="path"/>.</summary>
+    public bool Touches(string path) => Whole || Paths.Contains(path);
+}
+
+/// <summary>What opening a row came to.</summary>
+public abstract record FilePaneOpening
+{
+    private FilePaneOpening() { }
+
+    /// <summary>The row is to be browsed into — an archive expanding in place.</summary>
+    public sealed record Browse(string Path) : FilePaneOpening;
+
+    /// <summary>Its owner opened it; <paramref name="ChangedPlace"/> when doing so changed the place it is in.</summary>
+    public sealed record Opened(bool ChangedPlace) : FilePaneOpening;
+
+    /// <summary>It could not be opened, saying why.</summary>
+    public sealed record Failed(string Message) : FilePaneOpening;
+}
+
+/// <summary>Which rows the person asked the list to show.</summary>
+public enum FilePaneFilter { None, FoldersOnly, FilesOnly }

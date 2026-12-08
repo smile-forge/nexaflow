@@ -1,0 +1,27 @@
+{
+  "FilePane.Place.UsedFormat": "{0} used ({1:F0}%)",
+  "FilePane.Open.FailedFormat": "Couldn't open {0}: {1}",
+
+  "FilePane.Columns.Name": "Name",
+  "FilePane.Columns.Type": "Type",
+  "FilePane.Columns.Filesystem": "Filesystem",
+  "FilePane.Columns.Size": "Size",
+  "FilePane.Columns.Modified": "Modified",
+  "FilePane.Columns.Permissions": "Permissions",
+  "FilePane.Columns.Owner": "Owner",
+  "FilePane.Columns.Group": "Group",
+
+  "FilePane.List.Loading": "Loading…",
+  "FilePane.List.FailedFormat": "This folder could not be read: {0}",
+  "FilePane.List.Retry": "Try again",
+  "FilePane.List.Busy": "You can keep working — this view updates when it finishes.",
+
+  "FilePane.Footer.NoItems": "0 items",
+  "FilePane.Footer.FolderCountOne": "{0} folder",
+  "FilePane.Footer.FolderCountMany": "{0} folders",
+  "FilePane.Footer.FileCountOne": "{0} file",
+  "FilePane.Footer.FileCountMany": "{0} files",
+  "FilePane.Footer.SelectedFormat": "{0} selected  ·  ",
+  "FilePane.Footer.FoldersOnly.Tooltip": "Show only folders",
+  "FilePane.Footer.FilesOnly.Tooltip": "Show only files"
+}

@@ -1,0 +1,27 @@
+{
+  "FilePane.Place.UsedFormat": "{0} utilisés ({1:F0} %)",
+  "FilePane.Open.FailedFormat": "Impossible d'ouvrir {0} : {1}",
+
+  "FilePane.Columns.Name": "Nom",
+  "FilePane.Columns.Type": "Type",
+  "FilePane.Columns.Filesystem": "Système de fichiers",
+  "FilePane.Columns.Size": "Taille",
+  "FilePane.Columns.Modified": "Modifié le",
+  "FilePane.Columns.Permissions": "Autorisations",
+  "FilePane.Columns.Owner": "Propriétaire",
+  "FilePane.Columns.Group": "Groupe",
+
+  "FilePane.List.Loading": "Chargement…",
+  "FilePane.List.FailedFormat": "Impossible de lire ce dossier : {0}",
+  "FilePane.List.Retry": "Réessayer",
+  "FilePane.List.Busy": "Vous pouvez continuer à travailler — cet affichage se met à jour à la fin de l'opération.",
+
+  "FilePane.Footer.NoItems": "0 élément",
+  "FilePane.Footer.FolderCountOne": "{0} dossier",
+  "FilePane.Footer.FolderCountMany": "{0} dossiers",
+  "FilePane.Footer.FileCountOne": "{0} fichier",
+  "FilePane.Footer.FileCountMany": "{0} fichiers",
+  "FilePane.Footer.SelectedFormat": "{0} sélectionné(s)  ·  ",
+  "FilePane.Footer.FoldersOnly.Tooltip": "Afficher uniquement les dossiers",
+  "FilePane.Footer.FilesOnly.Tooltip": "Afficher uniquement les fichiers"
+}

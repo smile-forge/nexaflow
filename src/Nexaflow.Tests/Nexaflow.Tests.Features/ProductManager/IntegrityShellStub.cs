@@ -70,6 +70,7 @@ internal sealed class IntegrityShellStub : IShellServices
     public IUiTimer CreateUiDelay(TimeSpan delay, Action elapsed, UiTimerPriority priority = UiTimerPriority.Background) => throw new NotSupportedException();
 
     public IShellClipboard Clipboard => throw new NotSupportedException();
+    public Nexaflow.Features.Common.FileSystems.IFileSystems FileSystems => throw new NotSupportedException();
     public Page? FindTab(string pageKind, Dictionary<string, string>? pageParams = null) => throw new NotSupportedException();
 
     public bool CanOpenTab(string pageKind) => throw new NotSupportedException();

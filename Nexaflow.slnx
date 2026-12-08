@@ -395,6 +395,10 @@
   <Project Path="src/Nexaflow.Terminal/Nexaflow.Terminal.csproj">
     <Platform Project="x64" />
   </Project>
+  <!-- The file pane's engine: what a pane listing a place shows and does, read through the file-system providers. Toolkit-, IO- and feature-free. -->
+  <Project Path="src/Nexaflow.FilePane/Nexaflow.FilePane.csproj">
+    <Platform Project="x64" />
+  </Project>
   <Project Path="src/Nexaflow.IO.Location.Wsl/Nexaflow.IO.Location.Wsl.csproj">
     <Platform Project="x64" />
   </Project>

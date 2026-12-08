@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Common.Conversion;
+using Nexaflow.Features.Common.FileSystems;
 using Nexaflow.Features.Common.ThisPc;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
@@ -148,6 +149,11 @@ public sealed class FeatureManager
     public IReadOnlyList<IThisPcItemProvider> GetThisPcItemProviders(WorkspaceRuntime ctx)
         => Injector.Instantiate<IThisPcItemProvider>(Catalog.TypesImplementing<IThisPcItemProvider>(), ctx);
 
+    /// <summary>The file-system providers the features publish — This PC, this computer's disks, a distro, a phone — made once
+    /// for <paramref name="ctx"/>.</summary>
+    public IReadOnlyList<IFileSystemProvider> GetFileSystemProviders(WorkspaceRuntime ctx)
+        => Injector.Instantiate<IFileSystemProvider>(Catalog.TypesImplementing<IFileSystemProvider>(), ctx);
+
     /// <summary>Chat-bar key handlers (Up/Down history, Tab completion) for this workspace.</summary>
     public IReadOnlyList<IChatKeyHandler> GetChatKeyHandlers(WorkspaceRuntime ctx)
         => Injector.Instantiate<IChatKeyHandler>(Catalog.TypesImplementing<IChatKeyHandler>(), ctx);
@@ -159,6 +165,7 @@ public sealed class FeatureManager
     /// <summary>The runtime's breadcrumb display filters in stacking order (<see cref="IBreadcrumbDisplayFilter.Order"/>).</summary>
     public IReadOnlyList<IBreadcrumbDisplayFilter> GetBreadcrumbDisplayFilters(WorkspaceRuntime ctx)
         => [.. Injector.Instantiate<IBreadcrumbDisplayFilter>(Catalog.TypesImplementing<IBreadcrumbDisplayFilter>(), ctx)
+               .Append(new FileSystems.FileSystemPlaceDisplay(ctx.ShellServices.FileSystems))
                .OrderBy(f => f.Order)];
 
     /// <summary>Chat-bar input-preview handlers (live echo of what you're typing) for this workspace.</summary>

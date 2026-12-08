@@ -1,0 +1,523 @@
+using System.ComponentModel;
+using System.Threading.Channels;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Nexaflow.Interaction;
+
+namespace Nexaflow.FilePane;
+
+/// <summary>
+/// What the place open holds, as the pane lists it: read off the pane's thread and committed a batch at a time, sorted and
+/// filtered as the person asks, kept up with while the pane is shown, and held back while another part of the app is changing
+/// the place.
+/// </summary>
+public sealed partial class FilePaneListing : ObservableObject
+{
+    private const int StreamThreshold = 1000;
+    private const int ChunkSize       = 512;
+
+    private readonly FilePaneLocation _location;
+    private readonly IFilePaneSource _source;
+    private readonly IFilePaneHost _host;
+
+    public FilePaneListing(FilePaneLocation location, IFilePaneSource source, IFilePaneHost host)
+    {
+        _location = location;
+        _source   = source;
+        _host     = host;
+        _previousFolderTimeout = host.CreateDelay(PreviousFolderGrace, TakeDownPreviousFolder);
+        _location.PropertyChanged += OnLocationChanged;
+    }
+
+    /// <summary>The rows the pane lists: the place's files and folders, or home's places.</summary>
+    public RangeObservableCollection<FilePaneItem> Entries { get; } = [];
+
+    // ── Counts ────────────────────────────────────────────────────────────────
+
+    /// <summary>Folders in <see cref="Entries"/>, kept in step by whatever fills it — never counted off the live collection,
+    /// which the loader is still appending to.</summary>
+    public int FolderCount { get; private set; }
+
+    /// <summary>Files in <see cref="Entries"/>, kept as <see cref="FolderCount"/> is.</summary>
+    public int FileCount { get; private set; }
+
+    /// <summary>Raised when <see cref="FolderCount"/> and <see cref="FileCount"/> were set, on the pane's thread.</summary>
+    public event Action? Counted;
+
+    private void SetCounts(int folders, int files)
+    {
+        FolderCount = folders;
+        FileCount   = files;
+        Counted?.Invoke();
+    }
+
+    /// <summary>Lists nothing.</summary>
+    public void Clear()
+    {
+        StopHoldingPreviousFolder();
+        _listsAFolder = false;
+        Entries.Clear();
+        SetCounts(0, 0);
+    }
+
+    // ── Sort and filter ───────────────────────────────────────────────────────
+
+    /// <summary>The key the rows are sorted by — one of <see cref="FilePaneSortKeys"/>, or an owner column's key.</summary>
+    [ObservableProperty] private string _sortColumn = FilePaneSortKeys.Name;
+    [ObservableProperty] private bool   _sortAscending = true;
+
+    /// <summary>Which rows the person asked to see; a view shows those <see cref="FilterFor"/> passes.</summary>
+    [ObservableProperty] private FilePaneFilter _activeFilter = FilePaneFilter.None;
+
+    /// <summary>The rows <paramref name="filter"/> lets through, or null when it lets every row through.</summary>
+    public static Predicate<FilePaneItem>? FilterFor(FilePaneFilter filter) => filter switch
+    {
+        FilePaneFilter.FoldersOnly => static e => e.IsFolder,
+        FilePaneFilter.FilesOnly   => static e => !e.IsFolder,
+        _                      => null,
+    };
+
+    /// <summary>Shows only <paramref name="filter"/>'s rows, or every row again when they are what is shown.</summary>
+    public void ToggleFilter(FilePaneFilter filter) => ActiveFilter = ActiveFilter == filter ? FilePaneFilter.None : filter;
+
+    /// <summary>Sorts by <paramref name="column"/>, or the other way when it is the column already sorted by. A place still
+    /// being read is sorted once it is read through.</summary>
+    public void SortBy(string column)
+    {
+        if (SortColumn == column)
+            SortAscending = !SortAscending;
+        else
+        {
+            SortColumn    = column;
+            SortAscending = true;
+        }
+
+        if (IsLoadingEntries) { _resortPending = true; return; }
+        ResortEntries();
+    }
+
+    /// <summary>Sorts by name, ascending, and shows every row — where each place starts.</summary>
+    public void ResetSortAndFilter()
+    {
+        SortColumn    = FilePaneSortKeys.Name;
+        SortAscending = true;
+        ActiveFilter  = FilePaneFilter.None;
+    }
+
+    /// <summary>Folders first, then by the sort key; values that cannot compare (a column a row has no facet for) go last.</summary>
+    private List<FilePaneItem> Sorted(IEnumerable<FilePaneItem> source, StringComparer names)
+    {
+        var key        = SortColumn;
+        var ascending  = SortAscending;
+        var comparison = Comparer<object?>.Create((a, b) => (a, b) switch
+        {
+            (null, null)               => 0,
+            (null, _)                  => 1,
+            (_, null)                  => -1,
+            (string x, string y)       => names.Compare(x, y),
+            (IComparable x, var y)     => x.CompareTo(y),
+            _                          => 0,
+        });
+
+        var folders = source.OrderBy(e => !e.IsFolder);
+        var ordered = ascending
+            ? folders.ThenBy(e => e.SortValueOf(key), comparison)
+            : folders.ThenByDescending(e => e.SortValueOf(key), comparison);
+        return ordered.ToList();
+    }
+
+    private StringComparer NamesHere => StringComparer.FromComparison(_location.Folder?.NameComparison ?? StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Reorders <see cref="Entries"/> by the active sort without reading the place again. A sort needs the whole set,
+    /// so it commits with one Reset; a large set is sorted off the pane's thread.</summary>
+    private async void ResortEntries()
+    {
+        var path     = _location.CurrentPath;
+        var snapshot = Entries.ToList();
+        var names    = NamesHere;
+
+        var sorted = snapshot.Count > StreamThreshold
+            ? await Task.Run(() => Sorted(snapshot, names))
+            : Sorted(snapshot, names);
+
+        // A navigation may have replaced the contents while we were sorting.
+        if (_location.CurrentPath != path) return;
+        Entries.ReplaceAll(sorted);
+    }
+
+    // ── Reading the place ─────────────────────────────────────────────────────
+    // The place open is read off the pane's thread. Each read runs under its own token; starting a new one cancels the previous,
+    // so rapid clicks settle on the last place clicked and stale listings are abandoned. Places at or below StreamThreshold
+    // are sorted and shown in one shot; larger ones stream in batches of at least ChunkSize (unsorted, listing order) so the
+    // first page appears at once and the read never waits on the list. Every batch reaches the list as one notification,
+    // never one per row.
+
+    [ObservableProperty] private bool _isLoadingEntries;
+
+    /// <summary>
+    /// The rows listed are still the place just left. A navigation leaves them standing until the new place's first rows
+    /// replace them, so the list re-binds the rows it has rather than making new ones — a grid builds a row from nothing many
+    /// times slower than it re-binds one, and the list never goes blank between two places. Nothing may be done to them
+    /// meanwhile, and a place slow to answer has them taken down once <see cref="PreviousFolderGrace"/> is up, so they never
+    /// stand in for the new place's rows while it is read.
+    /// </summary>
+    [ObservableProperty] private bool _holdsPreviousFolder;
+
+    /// <summary>How long the place left behind may stand while the new one is read: a few frames, longer than a folder on this
+    /// machine takes to answer and shorter than a reader notices.</summary>
+    private static readonly TimeSpan PreviousFolderGrace = TimeSpan.FromMilliseconds(50);
+
+    private readonly IFilePaneDelay _previousFolderTimeout;
+
+    /// <summary><see cref="Entries"/> holds a folder's rows — not home's places, not nothing — so a navigation away can leave
+    /// them standing in the list that shows them.</summary>
+    private bool _listsAFolder;
+
+    /// <summary>The new place has not answered within the grace: the place left behind comes down, and the list shows it is
+    /// reading.</summary>
+    private void TakeDownPreviousFolder()
+    {
+        if (!HoldsPreviousFolder) return;
+        StopHoldingPreviousFolder();
+        _listsAFolder = false;
+        Entries.Clear();
+        SetCounts(0, 0);
+    }
+
+    private void StopHoldingPreviousFolder()
+    {
+        _previousFolderTimeout.Stop();
+        HoldsPreviousFolder = false;
+    }
+
+    /// <summary>Why the place could not be read through — gone, access denied, a dropped connection — or null when it was.</summary>
+    [ObservableProperty] private string? _listingFailure;
+
+    /// <summary>The newest read of the place open, done once its every row is in <see cref="Entries"/>.</summary>
+    public Task EntriesLoaded { get; private set; } = Task.CompletedTask;
+
+    private CancellationTokenSource? _loadCts;
+    private bool _resortPending;
+
+    /// <summary>The place changed while it was being read: read it again, in place, once this reading is done.</summary>
+    private bool _reloadWhenLoaded;
+
+    /// <summary>Reads the place open for <paramref name="read"/>. A reload of the place already listed — after a delete, a
+    /// paste, a refresh, a change under it — keeps its rows until the new ones replace them; otherwise the list empties at
+    /// once.</summary>
+    public void ReadFolder(FilePaneRead read) => EntriesLoaded = RefreshEntriesAsync(read);
+
+    /// <summary>Cancels any read in flight, so no handle on the place is held open — asked before something changes or deletes
+    /// it.</summary>
+    public void CancelRead() => _loadCts?.Cancel();
+
+    /// <summary>One unit of work handed from the background reader to the pane's thread. <paramref name="Replace"/> = the
+    /// batch replaces whatever the list holds — the whole sorted set of a small place, or the first chunk of a streamed one;
+    /// otherwise its items are appended after the chunks already shown. Either way the list hears of it as one Reset.</summary>
+    /// <param name="Failure">Why the listing stopped before the place was read through, on the batch that ends it.</param>
+    private readonly record struct LoadBatch(IReadOnlyList<FilePaneItem> Items, bool Replace, int Folders, int Files, string? Failure = null);
+
+    /// <summary>
+    /// Lists the place open, cancelling any listing already in flight. The reader (<see cref="ProduceEntriesAsync"/>) runs off
+    /// the pane's thread and hands batches through a bounded channel; this is the only place that touches
+    /// <see cref="Entries"/>, and every <c>await</c> here resumes on the pane's thread it was called on. The channel holds one
+    /// batch, and the reader does not wait on it mid-place: what it reads while a batch is still waiting joins the next, so each
+    /// turn here takes everything found since the last.
+    /// <para>
+    /// Every batch is committed with one notification. One <c>Add</c> per row, arriving straight after the list was cleared and
+    /// before it had been laid out again, left a scrolled list's virtualizing panel working from the offset it had before the
+    /// clear.
+    /// </para>
+    /// <para>
+    /// A reload of the place already listed keeps its rows until the first batch replaces them, matching each to its fresh
+    /// reading, so the list keeps the reader's place. A navigation leaves the old place's rows standing, inert, until the new
+    /// one's first batch replaces them or <see cref="PreviousFolderGrace"/> is up (<see cref="HoldsPreviousFolder"/>).
+    /// </para>
+    /// </summary>
+    private async Task RefreshEntriesAsync(FilePaneRead read)
+    {
+        var folder = _location.Folder;
+        if (folder is null) return;
+        using var _t = _host.Measure($"Folder.RefreshEntriesAsync {folder.Path} (total, UI thread)");
+        var path = folder.Path;
+        var inPlace = read != FilePaneRead.Browse;
+
+        // Another part of the app is changing this place (deleting it, say): it is not read — the view shows the wait panel —
+        // and it is read again once the change is done.
+        if (IsFolderBusy) { StopHoldingPreviousFolder(); _listsAFolder = false; Entries.Clear(); SetCounts(0, 0); IsLoadingEntries = false; return; }
+
+        // Cancel (don't dispose) the previous load: a background thread may still hold its token, so disposing here could
+        // throw instead of cancelling cleanly.
+        _loadCts?.Cancel();
+        _loadCts = new CancellationTokenSource();
+        var ct = _loadCts.Token;
+
+        // A reload asked for while the place left behind still stands has nothing of this place's to keep.
+        if (HoldsPreviousFolder) inPlace = false;
+        if (!inPlace)
+        {
+            ListingFailure = null;
+            // The rows shown stand, as the place left behind, until this place's first rows replace them; their grace is
+            // counted from the first navigation away, so a run of quick ones does not keep them up. Only a folder's rows
+            // stand: home's places are drawn by another list, which must not show a folder's rows, nor the folder's list them.
+            if (!_listsAFolder || folder.IsHome)
+            {
+                Entries.Clear();
+                SetCounts(0, 0);
+            }
+            else if (!HoldsPreviousFolder)
+            {
+                _previousFolderTimeout.Restart();
+                HoldsPreviousFolder = true;
+            }
+        }
+        _resortPending   = false;
+        IsLoadingEntries = true;
+        var names = StringComparer.FromComparison(folder.NameComparison);
+
+        var channel = Channel.CreateBounded<LoadBatch>(new BoundedChannelOptions(1)
+        {
+            FullMode     = BoundedChannelFullMode.Wait,
+            SingleReader = true,
+            SingleWriter = true,
+        });
+
+        // Linked scope so we can always unblock the reader when the consumer stops.
+        using var scope = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        // Reloading in place, the rows are already on screen, so there is nothing to show sooner by streaming: the place is read
+        // and sorted whole, and only what differs from the rows shown is applied, so the list keeps what the reader is looking at.
+        var producer = Task.Run(() => ProduceEntriesAsync(folder, read, channel.Writer, names, scope.Token, stream: !inPlace), scope.Token);
+
+        var batches = 0;
+        try
+        {
+            await foreach (var batch in channel.Reader.ReadAllAsync(ct))
+            {
+                if (_location.CurrentPath != path) break; // superseded mid-stream
+                batches++;
+                using (_host.Measure($"Folder.applyBatch#{batches} n={batch.Items.Count} replace={batch.Replace}"))
+                {
+                    StopHoldingPreviousFolder();   // the first batch replaces the place left behind
+                    _listsAFolder = !folder.IsHome;
+                    if (batch.Replace && inPlace)
+                        Entries.MatchTo(batch.Items, entry => entry.Path, names, (kept, fresh) => kept.TakeOn(fresh));
+                    else if (batch.Replace)
+                        Entries.ReplaceAll(batch.Items);
+                    else
+                        Entries.AddRange(batch.Items);
+                    SetCounts(batch.Folders, batch.Files);
+                    ListingFailure = batch.Failure;
+                }
+            }
+            _host.Note("Folder.batches", batches.ToString());
+        }
+        catch (OperationCanceledException) { /* superseded by a newer navigation */ }
+        catch (Exception ex) { ListingFailure = ex.Message; }
+        finally
+        {
+            scope.Cancel();                       // unblock the reader if still writing
+            try { await producer; } catch { /* observe */ }
+
+            // Only finish if we're still the current load; a newer load owns the list now.
+            if (!ct.IsCancellationRequested && _location.CurrentPath == path)
+            {
+                // Nothing arrived: the place could not be read (gone, access denied). The rows an in-place reload kept were
+                // waiting to be replaced, and there is nothing to replace them with.
+                if (batches == 0)
+                {
+                    StopHoldingPreviousFolder();
+                    _listsAFolder = false;
+                    Entries.Clear();
+                    SetCounts(0, 0);
+                }
+                IsLoadingEntries = false;
+                if (_resortPending)
+                {
+                    _resortPending = false;
+                    ResortEntries();
+                }
+                if (_reloadWhenLoaded)
+                {
+                    _reloadWhenLoaded = false;
+                    EntriesLoaded = RefreshEntriesAsync(FilePaneRead.Changed);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The background read. Buffers rows; past <see cref="StreamThreshold"/> it streams chunks (listing order, unsorted) so the
+    /// first page shows while the rest loads; the first chunk replaces what the list holds and the rest append. After the
+    /// first, a chunk is at least <see cref="ChunkSize"/> and holds everything read while the list was taking the one before,
+    /// so the read goes at the place's pace and the list at its own. A smaller place is sorted and sent as one batch.
+    /// </summary>
+    private async Task ProduceEntriesAsync(FilePaneFolder folder, FilePaneRead read, ChannelWriter<LoadBatch> writer, StringComparer names,
+                                           CancellationToken ct, bool stream)
+    {
+        using var _t = _host.Measure($"Folder.ProduceEntriesAsync {folder.Path} (background, incl. writer waits)");
+        Exception? error = null;
+        try
+        {
+            var buffer    = new List<FilePaneItem>(StreamThreshold + 1);
+            bool streaming = false;
+            string? failure = null;
+            int folders = 0, files = 0;
+
+            try
+            {
+                await foreach (var item in _source.ListAsync(folder, read, ct))
+                {
+                    if (item.IsFolder) folders++; else files++;
+                    buffer.Add(item);
+
+                    if (!streaming)
+                    {
+                        if (stream && buffer.Count > StreamThreshold)
+                        {
+                            // The first page goes over at once, so the list shows rows while the rest is read.
+                            streaming = true;
+                            await writer.WriteAsync(new(buffer, Replace: true, folders, files), ct);
+                            buffer = new List<FilePaneItem>(ChunkSize);
+                        }
+                    }
+                    // Never waits on the list: while it is still taking the last batch, what is read here joins the next one.
+                    // Each turn of the pane's thread ends in a rendered frame, so a read that waited would go at one chunk per
+                    // frame however fast the place answers.
+                    else if (buffer.Count >= ChunkSize && writer.TryWrite(new(buffer, false, folders, files)))
+                    {
+                        buffer = new List<FilePaneItem>(ChunkSize);
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Gone, access denied, a dropped connection — part way through, or before the first row. What was read is
+                // listed, and the view says why the rest is not.
+                failure = ex.Message;
+            }
+
+            _host.Note($"Folder.entries {folder.Path}", $"{folders} folders, {files} files");
+            ct.ThrowIfCancellationRequested();
+
+            if (!streaming)
+            {
+                // A small or medium place: the whole set sorted (off the pane's thread), one Reset.
+                List<FilePaneItem> sorted;
+                using (_host.Measure($"Folder.sort n={buffer.Count}"))
+                    sorted = Sorted(buffer, names);
+                await writer.WriteAsync(new(sorted, true, folders, files, failure), ct);
+            }
+            else if (buffer.Count > 0 || failure is not null)
+            {
+                await writer.WriteAsync(new(buffer, false, folders, files, failure), ct);
+            }
+        }
+        catch (Exception ex) { error = ex; }
+        finally { writer.TryComplete(error); }
+    }
+
+    // ── Another part of the app changing the place ────────────────────────────
+    // While another part of the app is mid-change on this place (deleting this worktree, say) the shell marks it busy; the view
+    // shows a "please wait" panel in place of the list until it clears, then the place is looked at again. The signal is
+    // followed only while the view is shown, since the shell outlives the pane.
+
+    /// <summary>True while a long change is in flight on the place open.</summary>
+    [ObservableProperty] private bool   _isFolderBusy;
+    [ObservableProperty] private string _folderBusyMessage = string.Empty;
+
+    /// <summary>Raised when a change on the place open finishes (its busy mark cleared), so the pane can read it again or move
+    /// off it. Runs on the pane's thread.</summary>
+    public event Action? FolderBusyCleared;
+
+    /// <summary>Follows the busy signal and syncs the current state, while the view is shown.</summary>
+    public void AttachBusyTracking()
+    {
+        _host.BusyChanged += RefreshBusyState;
+        RefreshBusyState();
+    }
+
+    /// <summary>Stops following the busy signal, so the long-lived shell does not hold this pane.</summary>
+    public void DetachBusyTracking() => _host.BusyChanged -= RefreshBusyState;
+
+    /// <summary>Re-reads whether the place open is busy and, on a busy → idle change, raises <see cref="FolderBusyCleared"/>.</summary>
+    private void RefreshBusyState()
+    {
+        var message = _location.Folder is { IsHome: false } folder ? _host.BusyMessageOf(folder.Path) : null;
+        var nowBusy = !string.IsNullOrEmpty(message);
+        var wasBusy = IsFolderBusy;
+
+        FolderBusyMessage = message ?? string.Empty;
+        IsFolderBusy      = nowBusy;
+
+        if (wasBusy && !nowBusy) FolderBusyCleared?.Invoke();
+    }
+
+    private void OnLocationChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(FilePaneLocation.Folder)) return;
+        RefreshBusyState();
+        WatchCurrentFolder();
+    }
+
+    // ── Keeping up with the place ─────────────────────────────────────────────
+
+    /// <summary>The place's watch, held while the view is shown; null inside an archive or where the place cannot say.</summary>
+    private IDisposable? _folderWatch;
+
+    /// <summary>The view is shown, so the place open is watched.</summary>
+    private bool _watchingFolder;
+
+    /// <summary>The view was hidden while a place was watched: whatever changed meanwhile is caught up on its return.</summary>
+    private bool _missedFolderChanges;
+
+    /// <summary>
+    /// Watches the place open while the view is shown, so the list keeps up with what changes there — a file added or deleted
+    /// elsewhere, one a sync provider downloads, a phone plugged in at home — without the person reading it again. Coming back
+    /// after being away catches up on what changed meanwhile.
+    /// </summary>
+    public void AttachFolderWatching()
+    {
+        _watchingFolder = true;
+        WatchCurrentFolder();
+        if (!_missedFolderChanges) return;
+        _missedFolderChanges = false;
+        OnFolderChanged(FilePaneChange.All);
+    }
+
+    public void DetachFolderWatching()
+    {
+        _watchingFolder = false;
+        if (_folderWatch is not null) _missedFolderChanges = true;
+        _folderWatch?.Dispose();
+        _folderWatch = null;
+    }
+
+    private void WatchCurrentFolder()
+    {
+        _folderWatch?.Dispose();
+        _folderWatch = null;
+        if (!_watchingFolder || _location.Folder is not { InContainer: false } folder) return;
+        _folderWatch = _source.Watch(folder, OnFolderChanged);
+    }
+
+    /// <summary>
+    /// The place open changed: the rows the change named are drawn from outside the listing again, and the place is read again
+    /// in place, so every row stays where it was and only what differs changes.
+    /// </summary>
+    private void OnFolderChanged(FilePaneChange change)
+    {
+        if (IsFolderBusy) return;   // the shell's own operation is changing it; the place is read again when that finishes
+
+        // Only an owner's columns are drawn from outside the listing (a cloud file's status), so only where there are some is
+        // a named row told to ask again.
+        if (_location.Folder is { Fields.Count: > 0 })
+            foreach (var entry in Entries)
+                if (change.Touches(entry.Path)) entry.RecheckStatus();
+
+        if (IsLoadingEntries)
+        {
+            _reloadWhenLoaded = true;
+            return;
+        }
+        ReadFolder(FilePaneRead.Changed);
+    }
+}

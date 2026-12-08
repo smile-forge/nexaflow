@@ -1,0 +1,157 @@
+using System.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Nexaflow.Localization;
+
+namespace Nexaflow.FilePane;
+
+/// <summary>How a pane draws its rows.</summary>
+public enum FilePaneLayout
+{
+    /// <summary>A row a line, with its columns.</summary>
+    Details,
+
+    /// <summary>Names only, packed into columns.</summary>
+    List,
+}
+
+/// <summary>
+/// One pane listing a place, named in no UI toolkit: where it is and the way there, what it lists and how, what is selected and
+/// what the footer says of it. The shell makes one over the file-system providers the features publish; a host adds what it
+/// does with the rows (<see cref="Commands"/>) — a browser's actions, a picker's choosing — and a view of any toolkit draws it.
+/// </summary>
+public sealed partial class FilePaneModel : ObservableObject
+{
+    public FilePaneModel(IFilePaneSource source, IFilePaneHost host)
+    {
+        Source     = source;
+        Host       = host;
+        Location   = new FilePaneLocation();
+        Listing    = new FilePaneListing(Location, source, host);
+        Navigation = new FilePaneNavigation(Location, Listing, source, host);
+
+        Location.PropertyChanged += OnLocationChanged;
+        Listing.PropertyChanged  += OnListingChanged;
+        Listing.Counted          += Summarise;
+        Navigation.Arrived       += () => Selection = [];
+        Summarise();
+    }
+
+    /// <summary>What the pane reads through.</summary>
+    public IFilePaneSource Source { get; }
+
+    /// <summary>What the pane asks of its thread and the shell.</summary>
+    public IFilePaneHost Host { get; }
+
+    public FilePaneLocation Location { get; }
+
+    public FilePaneListing Listing { get; }
+
+    public FilePaneNavigation Navigation { get; }
+
+    /// <summary>What the host does with the rows; null for a pane that only shows and opens.</summary>
+    public IFilePaneCommands? Commands { get; set; }
+
+    /// <summary>How the rows are drawn; the person chooses.</summary>
+    [ObservableProperty] private FilePaneLayout _layout = FilePaneLayout.Details;
+
+    /// <summary>The rows a view last said were selected.</summary>
+    [ObservableProperty] private IReadOnlyList<FilePaneItem> _selection = [];
+
+    partial void OnSelectionChanged(IReadOnlyList<FilePaneItem> value) => Summarise();
+
+    // ── Where it is, and what is listed ───────────────────────────────────────
+
+    public string CurrentPath => Location.CurrentPath;
+
+    public bool IsHome => Location.IsHome;
+
+    public bool HasListingFailure => Listing.ListingFailure is not null;
+
+    public string ListingFailureText => Listing.ListingFailure is { } failure ? Str.Format("FilePane.List.FailedFormat", failure) : string.Empty;
+
+    /// <summary>Which rows the list shows under the footer's filter; null shows them all.</summary>
+    public Predicate<FilePaneItem>? RowFilter => FilePaneListing.FilterFor(Listing.ActiveFilter);
+
+    /// <summary>True while the footer's folder count filters the list to folders, which it shows in the accent colour.</summary>
+    public bool ShowsFoldersOnly => Listing.ActiveFilter == FilePaneFilter.FoldersOnly;
+
+    /// <summary>True while the footer's file count filters the list to files.</summary>
+    public bool ShowsFilesOnly => Listing.ActiveFilter == FilePaneFilter.FilesOnly;
+
+    [RelayCommand]
+    private void ToggleFolderFilter() => Listing.ToggleFilter(FilePaneFilter.FoldersOnly);
+
+    [RelayCommand]
+    private void ToggleFileFilter() => Listing.ToggleFilter(FilePaneFilter.FilesOnly);
+
+    [RelayCommand]
+    private void SortBy(string key) => Listing.SortBy(key);
+
+    /// <summary>Reads the place again after its listing failed.</summary>
+    [RelayCommand]
+    private void RetryListing() => Navigation.Refresh();
+
+    private void OnLocationChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(FilePaneLocation.Folder)) return;
+        OnPropertyChanged(nameof(CurrentPath));
+        OnPropertyChanged(nameof(IsHome));
+    }
+
+    private void OnListingChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(FilePaneListing.ListingFailure):
+                OnPropertyChanged(nameof(HasListingFailure));
+                OnPropertyChanged(nameof(ListingFailureText));
+                break;
+            case nameof(FilePaneListing.ActiveFilter):
+                OnPropertyChanged(nameof(RowFilter));
+                OnPropertyChanged(nameof(ShowsFoldersOnly));
+                OnPropertyChanged(nameof(ShowsFilesOnly));
+                break;
+        }
+    }
+
+    // ── The footer: the counts, which double as a filter ──────────────────────
+
+    [ObservableProperty] private string _selectionSummary = string.Empty;
+    [ObservableProperty] private string _folderCountText  = string.Empty;
+    [ObservableProperty] private string _fileCountText    = string.Empty;
+    [ObservableProperty] private bool   _hasFolders;
+    [ObservableProperty] private bool   _hasFiles;
+    [ObservableProperty] private bool   _showCountSeparator;
+    [ObservableProperty] private bool   _isEmpty = true;
+
+    /// <summary>The footer from the counts the listing last published — never counted off the live collection, which the
+    /// loader may still be appending to — and the selection.</summary>
+    private void Summarise()
+    {
+        int folders = Listing.FolderCount, files = Listing.FileCount, selected = Selection.Count;
+        HasFolders         = folders > 0;
+        HasFiles           = files > 0;
+        ShowCountSeparator = folders > 0 && files > 0;
+        IsEmpty            = folders == 0 && files == 0;
+        FolderCountText    = folders == 1 ? Str.Format("FilePane.Footer.FolderCountOne", folders) : Str.Format("FilePane.Footer.FolderCountMany", folders);
+        FileCountText      = files == 1 ? Str.Format("FilePane.Footer.FileCountOne", files) : Str.Format("FilePane.Footer.FileCountMany", files);
+        SelectionSummary   = selected > 0 ? Str.Format("FilePane.Footer.SelectedFormat", selected) : string.Empty;
+    }
+
+    // ── While a view shows it ─────────────────────────────────────────────────
+
+    /// <summary>Starts following what changes the place open — under it, and elsewhere in the app — while a view shows the pane.</summary>
+    public void Attach()
+    {
+        Listing.AttachBusyTracking();
+        Listing.AttachFolderWatching();
+    }
+
+    /// <summary>Stops following, so nothing longer-lived holds the pane once no view shows it.</summary>
+    public void Detach()
+    {
+        Listing.DetachBusyTracking();
+        Listing.DetachFolderWatching();
+    }
+}

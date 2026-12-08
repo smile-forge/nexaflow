@@ -20,6 +20,8 @@ using Nexaflow.Interaction;
 using Nexaflow.Features.Common.Jobs;
 using TaskStatus = Nexaflow.Session.Models.TaskStatus;
 using Microsoft.Extensions.Logging;
+using Nexaflow.Features.Common.FileSystems;
+using Nexaflow.Session.FileSystems;
 
 namespace Nexaflow.Session.Services;
 
@@ -636,6 +638,12 @@ public sealed class ShellServices : IShellServices, IDisposable
             _ui.CreateTimer(delay, elapsed, priority, once: true);
 
         public IShellClipboard Clipboard { get; }
+
+            /// <summary>The runtime's file-system providers, found the first time a path is asked about.</summary>
+            public IFileSystems FileSystems
+                => _fileSystems ??= new RuntimeFileSystems(() => _features.GetFileSystemProviders(_workspace), new ShellFilePaneHost(this));
+
+            private IFileSystems? _fileSystems;
 
     public Page? FindTab(string pageKind, Dictionary<string, string>? pageParams = null)
         => FindTabCore(pageKind, pageParams);

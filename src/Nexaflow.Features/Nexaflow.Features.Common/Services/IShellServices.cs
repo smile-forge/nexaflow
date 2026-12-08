@@ -141,6 +141,12 @@ public interface IShellServices
     IShellClipboard Clipboard { get; }
 
     /// <summary>
+    /// The runtime's file-system providers as one: what a path on This PC, this computer, a distro or a phone means — its
+    /// address, what Windows is handed for it, what a copy into or out of it takes — and the file panes that list them.
+    /// </summary>
+    FileSystems.IFileSystems FileSystems { get; }
+
+    /// <summary>
     /// Returns the first globally-open tab whose <see cref="Page.PageKind"/>
     /// matches and whose params are compatible (see param-matching rules), or null.
     /// </summary>
