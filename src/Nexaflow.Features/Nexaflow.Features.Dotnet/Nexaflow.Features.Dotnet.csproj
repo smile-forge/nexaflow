@@ -1,22 +1,36 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    The .NET folder viewlet: a bar of dotnet verbs over any folder holding a solution or a project, and the dotnet tools it hands the
+    assistant (ClientTools/). What it holds that no view needs is its model (Models/: the folder's targets and the dotnet working on
+    them) and its services (Services/: the CLI, the solution reader, the outdated-package check and the caches behind them); the
+    viewlet's view-model stands over them, drawn by an Avalonia view (Views/, [ViewFor]), so the feature ships with the Avalonia shell,
+    which finds it in its catalog.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="Nexaflow.Tests.Features" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
+    <!-- The VFS: a folder may be a mount or on a location, whose host runs dotnet. -->
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- [ViewFor] and {loc:Str}. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nexaflow.Tests.Features" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
 
 </Project>

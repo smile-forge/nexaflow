@@ -4,6 +4,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Dotnet.ViewModels;
 using Nexaflow.IO.Common;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Features.Dotnet.Services;
 
 namespace Nexaflow.Tests.Features.Dotnet;
 
@@ -260,11 +261,11 @@ public class DotnetViewletViewModelTests
     public void FailureOutput_IsTailedSoANoisyBuildCannotFloodTheToast()
     {
         var output = string.Join("\n", Enumerable.Range(1, 100).Select(i => $"line {i}"));
-        var tail = DotnetViewletViewModel.Tail(output, maxLines: 5);
+        var tail = DotnetCli.Tail(output, maxLines: 5);
 
         Assert.AreEqual(5, tail.Split(Environment.NewLine).Length);
         StringAssert.EndsWith(tail, "line 100");
-        Assert.AreEqual("only line", DotnetViewletViewModel.Tail("only line", maxLines: 5), "short output passes through");
+        Assert.AreEqual("only line", DotnetCli.Tail("only line", maxLines: 5), "short output passes through");
     }
 
     [TestMethod]
@@ -273,8 +274,88 @@ public class DotnetViewletViewModelTests
     {
         var vm = Vm(TempDir("App.csproj"));
         Assert.IsFalse(vm.IsBusy);
+        Assert.AreEqual(VerbOutcome.None, vm.Outcome);
         Assert.AreEqual(string.Empty, vm.StatusGlyph);
+        Assert.AreEqual(string.Empty, vm.StatusTip, "nothing has ended, so the glyph has nothing to say when hovered");
+        Assert.IsFalse(vm.IsWaitingForOutput, "the dots count only while a verb runs");
         Assert.AreEqual(string.Empty, vm.RunningLabel);
+    }
+
+    [TestMethod]
+    [CoversNode("dotnet-progress")]
+    public void StatusGlyph_FollowsHowTheLastVerbEnded()
+    {
+        var vm = Vm(TempDir("App.csproj"));
+
+        vm.Outcome = VerbOutcome.Succeeded;
+        Assert.AreEqual("✓", vm.StatusGlyph);
+        Assert.IsTrue(vm.LastVerbSucceeded);
+        Assert.IsFalse(vm.LastVerbFailed);
+
+        vm.Outcome = VerbOutcome.Failed;
+        Assert.AreEqual("✗", vm.StatusGlyph);
+        Assert.IsTrue(vm.LastVerbFailed);
+        Assert.IsFalse(vm.LastVerbSucceeded);
+    }
+
+    [TestMethod]
+    [CoversNode("dotnet-progress")]
+    public void Dots_CountWhileAVerbHasWrittenNothing_AndStandStillOnceItHas()
+    {
+        var vm = Vm(TempDir("App.csproj"));
+
+        vm.IsBusy = true;
+        Assert.IsTrue(vm.IsWaitingForOutput);
+
+        vm.ProgressDetail = "Determining projects to restore...";
+        Assert.IsFalse(vm.IsWaitingForOutput, "its latest line says it is alive");
+    }
+
+    // ── Target picker ─────────────────────────────────────────────────────────
+
+    [TestMethod]
+    [CoversNode("dotnet-target-picker")]
+    public void TargetPicker_OffersEveryTarget_TheSelectedOneMarked()
+    {
+        var vm = Vm(TempDir("A.csproj", "B.csproj"));
+
+        Assert.IsTrue(vm.ShowTargetPicker);
+        Assert.IsFalse(vm.ShowTargetLabel);
+        CollectionAssert.AreEqual(new[] { "A.csproj", "B.csproj" }, vm.TargetChoices.Select(c => c.DisplayName).ToArray());
+        Assert.AreEqual("A.csproj", vm.TargetChoices.Single(c => c.IsCurrent).DisplayName);
+    }
+
+    [TestMethod]
+    [CoversNode("dotnet-target-picker")]
+    public void PickingATarget_SelectsIt_AndMovesTheMark()
+    {
+        var vm = Vm(TempDir("A.csproj", "B.csproj"));
+
+        vm.TargetChoices.Single(c => c.DisplayName == "B.csproj").PickCommand.Execute(null);
+        vm.CancelPending();
+
+        Assert.AreEqual("B.csproj", vm.SelectedTarget?.DisplayName);
+        Assert.AreEqual("B.csproj", vm.TargetChoices.Single(c => c.IsCurrent).DisplayName);
+    }
+
+    [TestMethod]
+    [CoversNode("dotnet-target-picker")]
+    public void OneTarget_IsNamed_NotOffered()
+    {
+        var vm = Vm(TempDir("A.csproj"));
+
+        Assert.IsFalse(vm.ShowTargetPicker);
+        Assert.IsTrue(vm.ShowTargetLabel);
+    }
+
+    [TestMethod]
+    [CoversNode("dotnet-startup-picker")]
+    public void StartupPicker_OffersTheRunnableProjects_TheStartupProjectMarked()
+    {
+        var vm = Vm(TempSolution("My.slnx", ("App/App.csproj", GuiApp), ("Other/Other.csproj", GuiApp), ("Lib/Lib.csproj", Library)));
+
+        CollectionAssert.AreEquivalent(new[] { "App.csproj", "Other.csproj" }, vm.StartupChoices.Select(c => c.DisplayName).ToArray());
+        Assert.AreEqual(vm.StartupProject?.DisplayName, vm.StartupChoices.Single(c => c.IsCurrent).DisplayName);
     }
 
     // ── NuGet update caution ──────────────────────────────────────────────────

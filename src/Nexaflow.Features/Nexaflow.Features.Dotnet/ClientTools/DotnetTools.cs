@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Features.Dotnet.Services;
 using Nexaflow.Features.Dotnet.ViewModels;
 
 namespace Nexaflow.Features.Dotnet.ClientTools;
@@ -39,7 +40,7 @@ public sealed class DotnetVerbTool(
         if (result is null)
             return ToolResult.Error($"Could not start dotnet {verb}.");
 
-        var tail = DotnetViewletViewModel.Tail(result.Transcript, 200);
+        var tail = DotnetCli.Tail(result.Transcript, 200);
         return result.Succeeded
             ? ToolResult.Ok($"dotnet {verb} succeeded",
                             string.IsNullOrWhiteSpace(tail) ? $"dotnet {verb} succeeded (exit 0)." : tail)
