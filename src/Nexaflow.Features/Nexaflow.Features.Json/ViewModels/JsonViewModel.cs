@@ -192,16 +192,6 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
     /// </summary>
     internal Task Prepopulation { get; private set; } = Task.CompletedTask;
 
-    /// <summary>
-    /// The read of a batch of top-level items in flight, or a completed task when none is. Kept, not dropped, so a caller that must
-    /// know the file is let go of — a page closed and its file then deleted or written — can wait for it: a read runs on the load's
-    /// token, so closing the page cancels it, but it still lets go of the file a moment after <see cref="Dispose"/> returns.
-    /// </summary>
-    internal Task VirtualRead { get; private set; } = Task.CompletedTask;
-
-    /// <summary>Closed for good: no read of the file starts any more, not even one already asked of the UI thread.</summary>
-    private bool _disposed;
-
     /// <summary>Asks the view to bring a row into sight — the one just selected, or a node's text or table just opened.</summary>
     public event EventHandler<JsonDisplayItem>? ScrollToItemRequested;
 
@@ -216,7 +206,7 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
 
         // A placeholder picked is read in, wherever the view is.
         if (value is JsonVirtualDisplayItem { RootChildIndex: >= 0 } placeholder && !_loadInProgress)
-            _ = StartVirtualRead(placeholder.RootChildIndex);
+            _ = LoadFromIndexAsync(placeholder.RootChildIndex);
     }
 
     // ── Load ─────────────────────────────────────────────────────────────────
@@ -484,13 +474,13 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
     /// </summary>
     internal void TriggerVirtualLoads()
     {
-        if (_loadInProgress || _disposed) return;
+        if (_loadInProgress) return;
         // Gate by viewport so chain-loads stop once the visible band is satisfied —
         // otherwise we'd happily load all 10k placeholders into memory.
         if (!HasVirtualItemsInPreloadRange()) return;
 
         if (FindNextLoadTarget() is { } target)
-            _ = StartVirtualRead(target.RootChildIndex);
+            _ = LoadFromIndexAsync(target.RootChildIndex);
     }
 
     /// <summary>
@@ -550,16 +540,8 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
     private void ScheduleNextLoadIfNeeded()
         => _ = _shellServices.RunOnUiAsync(TriggerVirtualLoads);
 
-    /// <summary>Reads the batch that holds top-level item <paramref name="requestedIndex"/> on the current load's token, so a reload or
-    /// closing the page cancels it, and keeps the read as <see cref="VirtualRead"/>. A closed page reads nothing.</summary>
-    private Task StartVirtualRead(int requestedIndex)
-    {
-        if (_disposed) return Task.CompletedTask;
-        return VirtualRead = LoadFromIndexAsync(requestedIndex, _loadCts?.Token ?? CancellationToken.None);
-    }
-
     // Reads the batch that holds top-level item requestedIndex, from the nearest place in the file known to start an item.
-    private async Task LoadFromIndexAsync(int requestedIndex, CancellationToken ct)
+    private async Task LoadFromIndexAsync(int requestedIndex)
     {
         _loadInProgress = true;
         var loadSucceeded = false;
@@ -578,9 +560,7 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
             if (_offsets.HasFailed(offset)) return;
 
             var (batch, nextOffset) = await _document.Loader.LoadVirtualChunkAsync(
-                FilePath, offset, _document.FileSize, isArray, ct);
-            // Called off — the page closed, or a reload replaced the tree this batch belonged to — so it is no one's to take in.
-            if (ct.IsCancellationRequested) return;
+                FilePath, offset, _document.FileSize, isArray, CancellationToken.None);
             if (batch.Count == 0)
             {
                 RecordFailure(offset);
@@ -590,10 +570,6 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
             AbsorbBatch(actualIdx, batch, nextOffset);
             loadSucceeded = true;
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            // A read called off is not a place in the file that cannot be read: it is not marked failed.
-        }
         catch (Exception ex)
         {
             RecordFailure(offset, ex);
@@ -601,7 +577,7 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
         finally
         {
             _loadInProgress = false;
-            if (loadSucceeded && !_disposed) ScheduleNextLoadIfNeeded();
+            if (loadSucceeded) ScheduleNextLoadIfNeeded();
         }
     }
 
@@ -1292,7 +1268,6 @@ internal sealed partial class JsonViewModel : ObservableObject, IPageViewModel, 
 
     public void Dispose()
     {
-        _disposed = true;
         _loadCts?.Cancel();
         LeaveRootTable();
         _document.PropertyChanged -= OnDocumentChanged;
