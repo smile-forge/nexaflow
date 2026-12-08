@@ -3,6 +3,51 @@
 
   "Console.Page.Title": "Console",
 
+  "Console.PathBar.Configure": "Configure",
+  "Console.PathBar.ConfigureTip": "Configure console environments",
+  "Console.PathBar.Running": "[running…]",
+
+  "Console.Side.Files": "Files",
+  "Console.Side.Environment": "Environment",
+  "Console.Side.FilterTip": "Filter variables",
+  "Console.Side.AddTip": "Add a variable",
+  "Console.EnvList.Copy": "Copy",
+  "Console.EnvList.Edit": "Edit…",
+
+  "Console.Terminal.Header": "Console",
+  "Console.Terminal.RunningFormat": "Running {0} in the console",
+  "Console.Terminal.FinishedFormat": "{0} finished",
+  "Console.Terminal.WaitingFormat": "{0} is waiting for input",
+  "Console.Terminal.Unreachable": "This shell cannot reach '{0}'.",
+
+  "Console.EnvEdit.Header": "Environment variable",
+  "Console.EnvEdit.Name": "Name",
+  "Console.EnvEdit.Value": "Value",
+  "Console.EnvEdit.ApplyTo": "Apply to",
+  "Console.EnvEdit.Scope.Session": "Session",
+  "Console.EnvEdit.Scope.User": "User",
+  "Console.EnvEdit.Scope.Machine": "Machine",
+  "Console.EnvEdit.Scope.Live": "Live — this shell",
+  "Console.EnvEdit.Scope.Startup": "Startup — new shells",
+  "Console.EnvEdit.NotANameFormat": "'{0}' is not a name this shell can give a variable.",
+  "Console.EnvEdit.NoStartupFile": "This shell reads no startup file a variable can be kept in.",
+  "Console.EnvEdit.CannotKeepFormat": "'{0}' can't be kept for new shells: its value has to fit on one line.",
+  "Console.EnvEdit.StartupFailedFormat": "Couldn't keep '{0}' for new shells: {1}",
+  "Console.EnvEdit.Cancel": "Cancel",
+  "Console.EnvEdit.Save": "Save",
+  "Console.EnvEdit.UserSetFailed": "Could not set '{0}' for the user: {1}",
+  "Console.Env.Live": "Live",
+  "Console.Env.LiveTip": "The variables this shell holds now",
+  "Console.Env.Startup": "Startup",
+  "Console.Env.StartupTip": "The variables a new shell starts with",
+
+  "Console.EnvPicker.Header": "Choose an environment for this location",
+  "Console.EnvPicker.AlwaysUse": "Always use this environment for this location",
+  "Console.EnvPicker.Cancel": "Cancel",
+
+  "Console.History.Header": "History",
+  "Console.History.Empty": "Commands run here are listed here. Click one to run it again.",
+
   "Console.Action.CmdHere": "Cmd Here",
   "Console.Action.CmdHereTip": "Open a Console tab in this folder",
 

@@ -1,26 +1,27 @@
 using System.Text;
-using System.Text.RegularExpressions;
 
-namespace Nexaflow.IO.Terminal;
+namespace Nexaflow.Terminal;
 
 /// <summary>
-/// A minimal but correct VT100/ANSI screen buffer.
-///
-/// Raw ConPTY output is fed into <see cref="Feed"/>, which interprets
-/// escape sequences and maintains a 2-D character grid.  The grid is the
-/// source of truth: callers read finished lines from <see cref="TakeLines"/>
-/// and the current prompt (if any) from <see cref="TakePromptLine"/>.
-///
-/// Why a screen buffer instead of stripping?
-///   cmd.exe — and most terminal applications — use cursor-movement sequences
-///   to implement editing.  The simplest example: the default prompt is
-///   emitted as "C:\path&gt;" with a CR on the preceding line, so the drive
-///   letter ends up in column 0 of the same row as previous content.
-///   You cannot reconstruct the correct text without tracking the cursor.
-///
+/// A VT100/ANSI screen buffer: what a program's output does to a grid of character cells.
+/// <para>
+/// Raw output (already decoded) is fed into <see cref="Feed(ReadOnlySpan{char})"/>, which interprets the escape sequences and keeps the
+/// grid: each cell a character and the pen it was written with (<see cref="TerminalCell"/>), the pen being what Select Graphic Rendition
+/// last set — colours from the 16 named ones to 24-bit, bold, italic, underline, inverse and the rest. The grid is the source of truth:
+/// a shell edits its line by moving the cursor (cmd's prompt is drawn over what was there with a carriage return), so the text can only
+/// be read back from the grid, never by stripping escapes.
+/// </para>
+/// <para>
+/// Two ways to read it. As text — <see cref="Snapshot"/>, <see cref="CursorRowText"/> and <see cref="TakeScrollback"/> — for whatever
+/// reasons about what the shell printed. And as a frame (<see cref="TakeFrame"/>) for whatever draws it: the lines that left the top since
+/// the last frame and the rows written since then, each an immutable <see cref="TerminalLine"/>, so a row nothing touched is not read
+/// again. Rows are held a row array each, so scrolling moves rows rather than copying every cell.
+/// </para>
+/// <para>
 /// What a shell reports rather than draws reaches the caller as it is read: the folder it works in (OSC 7) through
-/// <see cref="WorkingFolderReported"/>, and its prompt marks (OSC 133) through <see cref="ShellMarked"/>. Every other OSC
-/// — a window title, a hyperlink — is read past and dropped.
+/// <see cref="WorkingFolderReported"/>, and its prompt marks (OSC 133) through <see cref="ShellMarked"/>. Every other OSC — a window
+/// title, a hyperlink — is read past and dropped. Not thread-safe: one writer at a time, and readers on the same side of the lock.
+/// </para>
 /// </summary>
 public sealed class TerminalScreen
 {
@@ -29,19 +30,37 @@ public sealed class TerminalScreen
     private int _cols;
     private int _rows;
 
-    // Each cell is one Unicode scalar value (or '\0' for empty).
-    private char[,] _cells;
+    // One array of cells per row. A cell's '\0' is a cell nothing was written to.
+    private TerminalCell[][] _cells;
 
-    // Cursor position (0-based)
+    // Rows written since the last frame was taken, and whether every row must be read again (a resize, a buffer switch).
+    private bool[] _changed;
+    private bool _allChanged = true;
+
+    // Rows the program ran on from into the next by auto-wrap, rather than ending with a line feed: a prompt and what is typed after
+    // it, however long, are one line across them.
+    private bool[] _wrapped;
+
+    // Cursor position (0-based). A column of _cols is the pending wrap after the last column was written.
     private int _curRow;
     private int _curCol;
 
-    // Lines that have scrolled off the top of the screen, awaiting consumption as scrollback.
-    private readonly Queue<string> _scrollback = new();
+    // The pen the next character is written with (SGR).
+    private TerminalStyle _pen;
 
-    // Saved cursor position (ESC 7 / ESC 8 / CSI s / CSI u)
+    // Whether the program shows the cursor (DECTCEM, ?25).
+    private bool _cursorVisible = true;
+
+    // How the program asked for its input to be sent (DECCKM ?1, bracketed paste ?2004).
+    private TerminalModes _modes;
+
+    // Lines that have scrolled off the top of the screen, awaiting consumption as scrollback.
+    private readonly Queue<TerminalLine> _scrollback = new();
+
+    // Saved cursor position and pen (ESC 7 / ESC 8 / CSI s / CSI u)
     private int _savedRow;
     private int _savedCol;
+    private TerminalStyle _savedPen;
 
     // Scrolling margins (0-based, inclusive); default = full screen
     private int _scrollTop;
@@ -56,11 +75,12 @@ public sealed class TerminalScreen
     // Set when ESC ( has been seen and we are waiting for the charset byte
     private bool _awaitingCharSet;
 
-    // Alternate screen buffer support
-    private char[,]? _altCells;
-    private int      _altCurRow;
-    private int      _altCurCol;
-    private bool     _inAltBuffer;
+    // Alternate screen buffer support: while it is shown, the main screen's rows are held here.
+    private TerminalCell[][]? _altCells;
+    private bool[]? _altWrapped;
+    private int _altCurRow;
+    private int _altCurCol;
+    private bool _inAltBuffer;
 
     // ── Parser state ─────────────────────────────────────────────────────
 
@@ -74,6 +94,9 @@ public sealed class TerminalScreen
     // An OSC longer than any report this screen reads is read past, not held.
     private const int MaxOscLength = 4096;
 
+    // A parameter past this is read as this: no screen is that large, and a number never overflows.
+    private const int MaxParameter = 65535;
+
     // Lines that have left the top of the main screen, ever — the number of the line on screen row 0.
     private long _linesScrolledOff;
 
@@ -81,9 +104,13 @@ public sealed class TerminalScreen
 
     public TerminalScreen(int cols = 220, int rows = 50)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(cols, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(rows, 1);
         _cols         = cols;
         _rows         = rows;
-        _cells        = new char[rows, cols];
+        _cells        = NewGrid(rows, cols);
+        _changed      = new bool[rows];
+        _wrapped      = new bool[rows];
         _scrollTop    = 0;
         _scrollBottom = rows - 1;
         // Default tab stops every 8 columns
@@ -93,26 +120,56 @@ public sealed class TerminalScreen
 
     // ── Public API ────────────────────────────────────────────────────────
 
-    /// <summary>
-    /// Feed raw bytes (already UTF-8 decoded) from the PTY into the screen buffer.
-    /// </summary>
-    public void Feed(string raw)
+    /// <summary>The width of the grid, in cells.</summary>
+    public int Columns => _cols;
+
+    /// <summary>The height of the grid, in rows.</summary>
+    public int Rows => _rows;
+
+    /// <summary>Feed output from the program, already decoded, into the screen buffer.</summary>
+    public void Feed(string raw) => Feed(raw.AsSpan());
+
+    /// <summary>Feed output from the program, already decoded, into the screen buffer.</summary>
+    public void Feed(ReadOnlySpan<char> raw)
     {
         foreach (var ch in raw)
             ProcessChar(ch);
     }
 
     /// <summary>
-    /// Removes and returns the lines that have scrolled off the top of the screen — the terminal's
-    /// scrollback. (Unlike a "commit on every line feed" model, on-screen lines stay in the grid so the
-    /// live screen — prompt, in-progress output, full-screen apps — renders correctly via <see cref="Snapshot"/>.)
+    /// Removes and returns the lines that have scrolled off the top of the screen — the terminal's scrollback — as text, trailing blanks
+    /// trimmed. On-screen lines stay in the grid, so the live screen — prompt, in-progress output, full-screen programs — reads correctly
+    /// through <see cref="Snapshot"/>. It drains the same lines <see cref="TakeFrame"/> does: a screen has one reader of its scrollback.
     /// </summary>
     public IReadOnlyList<string> TakeScrollback()
     {
         var result = new List<string>(_scrollback.Count);
         while (_scrollback.TryDequeue(out var line))
-            result.Add(line);
+            result.Add(line.Words);
         return result;
+    }
+
+    /// <summary>
+    /// What changed since the last frame, for whatever draws the screen: the lines that left the top, in order, each row written since —
+    /// every row after a resize or a switch of buffer — and where the cursor stands. The scrollback it carries is drained, as
+    /// <see cref="TakeScrollback"/> drains it.
+    /// </summary>
+    public TerminalFrame TakeFrame()
+    {
+        var scrolled = new List<TerminalLine>(_scrollback.Count);
+        while (_scrollback.TryDequeue(out var line))
+            scrolled.Add(line);
+
+        var changed = new List<TerminalRowChange>();
+        for (int r = 0; r < _rows; r++)
+        {
+            if (!_allChanged && !_changed[r]) continue;
+            changed.Add(new TerminalRowChange(r, TerminalLine.From(_cells[r])));
+            _changed[r] = false;
+        }
+        _allChanged = false;
+
+        return new TerminalFrame(scrolled, _rows, changed, _curRow, Math.Min(_curCol, _cols - 1), _cursorVisible, _inAltBuffer, _modes);
     }
 
     /// <summary>The visible screen: grid rows 0..(last non-empty or cursor row), trailing blanks trimmed.</summary>
@@ -127,6 +184,9 @@ public sealed class TerminalScreen
         return rows;
     }
 
+    /// <summary>Row <paramref name="row"/> of the screen as a line, its pens kept.</summary>
+    public TerminalLine LineAt(int row) => TerminalLine.From(_cells[row]);
+
     /// <summary>
     /// True while an alternate-screen-buffer application (e.g. vi, a full-screen TUI) owns the display.
     /// Its output is the live screen, not appended scrollback, so callers should read <see cref="Snapshot"/>
@@ -140,20 +200,60 @@ public sealed class TerminalScreen
     /// <summary>Cursor column within the visible screen (0-based).</summary>
     public int CursorCol => _curCol;
 
-    /// <summary>The text of the cursor's row, trailing blanks trimmed — where a shell's prompt and what is typed after it
-    /// stand. The row is not modified.</summary>
+    /// <summary>Whether the program shows the cursor (DECTCEM): a full-screen program hides it while it draws.</summary>
+    public bool CursorVisible => _cursorVisible;
+
+    /// <summary>How the program asked for its input to be sent.</summary>
+    public TerminalModes Modes => _modes;
+
+    /// <summary>The text of the cursor's row, trailing blanks trimmed. The row is not modified.</summary>
     public string CursorRowText => ReadRow(_curRow);
+
+    /// <summary>
+    /// The cursor's line as the program wrote it, trailing blanks trimmed: its row, after the rows above it that ran on into the next by
+    /// auto-wrap — where a shell's prompt and what is typed after it stand, however far past the width they run.
+    /// </summary>
+    public string CursorLineText => Joined(CursorLineStartRow, _curRow);
+
+    /// <summary>The row the cursor's line starts on: its own, or the first above it of the rows it ran on from.</summary>
+    public int CursorLineStartRow
+    {
+        get
+        {
+            int first = _curRow;
+            while (first > 0 && _wrapped[first - 1]) first--;
+            return first;
+        }
+    }
+
+    /// <summary>The line that starts on <paramref name="row"/>, as the program wrote it — its rows down to the first that did not run on
+    /// into the next, joined, trailing blanks trimmed — and the row it ends on.</summary>
+    public string LineFrom(int row, out int lastRow)
+        {
+            lastRow = Math.Clamp(row, 0, _rows - 1);
+            while (lastRow < _rows - 1 && _wrapped[lastRow]) lastRow++;
+            return Joined(Math.Clamp(row, 0, _rows - 1), lastRow);
+        }
+
+        private string Joined(int first, int last)
+        {
+            var line = new StringBuilder((last - first + 1) * _cols);
+            for (int row = first; row <= last; row++)
+                foreach (var cell in _cells[row]) line.Append(cell.Glyph == '\0' ? ' ' : cell.Glyph);
+            return line.ToString().TrimEnd();
+    }
 
     /// <summary>The number of the line on screen row 0, counting every line the screen has shown from 0: it grows as lines
     /// scroll off the top, so the line a <see cref="ShellMark"/> carries is on row <c>Line - TopLine</c> while it is still
     /// on the screen.</summary>
     public long TopLine => _linesScrolledOff;
 
-    /// <summary>The shell reported the folder it works in (OSC 7). Raised from <see cref="Feed"/>, as the report is read.</summary>
+    /// <summary>The shell reported the folder it works in (OSC 7). Raised from <see cref="Feed(ReadOnlySpan{char})"/>, as the report is
+    /// read.</summary>
     public event Action<TerminalWorkingFolder>? WorkingFolderReported;
 
-    /// <summary>The shell marked its prompt cycle (OSC 133). Raised from <see cref="Feed"/>, with the cursor where the mark
-    /// came.</summary>
+    /// <summary>The shell marked its prompt cycle (OSC 133). Raised from <see cref="Feed(ReadOnlySpan{char})"/>, with the cursor where
+    /// the mark came.</summary>
     public event Action<ShellMark>? ShellMarked;
 
     /// <summary>
@@ -171,19 +271,21 @@ public sealed class TerminalScreen
 
         int drop = Math.Max(0, _curRow + 1 - rows);
         if (!_inAltBuffer)
-            {
-                for (int r = 0; r < drop; r++) _scrollback.Enqueue(ReadRow(r));
-                _linesScrolledOff += drop;
-            }
-        _cells = Fit(_cells, _rows, _cols, rows, cols, drop);
+        {
+            for (int r = 0; r < drop; r++) _scrollback.Enqueue(TerminalLine.From(_cells[r]));
+            _linesScrolledOff += drop;
+        }
+        _cells    = Fit(_cells, _rows, rows, cols, drop);
+        _wrapped  = Fit(_wrapped, rows, drop);
         _curRow   = Math.Clamp(_curRow - drop, 0, rows - 1);
         _savedRow = Math.Clamp(_savedRow - drop, 0, rows - 1);
 
         if (_altCells is not null)
         {
             int altDrop = Math.Max(0, _altCurRow + 1 - rows);
-            for (int r = 0; r < altDrop; r++) _scrollback.Enqueue(RowText(_altCells, r, _cols));
-            _altCells  = Fit(_altCells, _rows, _cols, rows, cols, altDrop);
+            for (int r = 0; r < altDrop; r++) _scrollback.Enqueue(TerminalLine.From(_altCells[r]));
+            _altCells  = Fit(_altCells, _rows, rows, cols, altDrop);
+            _altWrapped = Fit(_altWrapped ?? new bool[_rows], rows, altDrop);
             _altCurRow = Math.Clamp(_altCurRow - altDrop, 0, rows - 1);
             _altCurCol = Math.Min(_altCurCol, cols - 1);
         }
@@ -195,20 +297,42 @@ public sealed class TerminalScreen
 
         _cols = cols;
         _rows = rows;
+        _changed      = new bool[rows];
+        _allChanged   = true;
         _scrollTop    = 0;
         _scrollBottom = rows - 1;
     }
 
-    /// <summary><paramref name="cells"/> as a <paramref name="rows"/> × <paramref name="cols"/> grid, its first
+    /// <summary><paramref name="cells"/> as <paramref name="rows"/> rows of <paramref name="cols"/> cells, its first
     /// <paramref name="skip"/> rows gone.</summary>
-    private static char[,] Fit(char[,] cells, int oldRows, int oldCols, int rows, int cols, int skip)
+    private static TerminalCell[][] Fit(TerminalCell[][] cells, int oldRows, int rows, int cols, int skip)
     {
-        var fitted = new char[rows, cols];
-        int width = Math.Min(cols, oldCols);
-        for (int r = 0; r < rows && r + skip < oldRows; r++)
-            for (int c = 0; c < width; c++)
-                fitted[r, c] = cells[r + skip, c];
+        var fitted = new TerminalCell[rows][];
+        for (int r = 0; r < rows; r++)
+        {
+            fitted[r] = new TerminalCell[cols];
+            if (r + skip < oldRows)
+            {
+                var from = cells[r + skip];
+                Array.Copy(from, fitted[r], Math.Min(cols, from.Length));
+            }
+        }
         return fitted;
+    }
+
+    /// <summary><paramref name="flags"/> for <paramref name="rows"/> rows, its first <paramref name="skip"/> gone.</summary>
+    private static bool[] Fit(bool[] flags, int rows, int skip)
+    {
+        var fitted = new bool[rows];
+        if (skip < flags.Length) Array.Copy(flags, skip, fitted, 0, Math.Min(rows, flags.Length - skip));
+        return fitted;
+    }
+
+    private static TerminalCell[][] NewGrid(int rows, int cols)
+    {
+        var grid = new TerminalCell[rows][];
+        for (int r = 0; r < rows; r++) grid[r] = new TerminalCell[cols];
+        return grid;
     }
 
     // ── Character processing ──────────────────────────────────────────────
@@ -298,8 +422,8 @@ public sealed class TerminalScreen
         switch (ch)
         {
             case '\r': _curCol = 0;        return;
-            case '\n': CommitLine();       return;
-            case '\b': if (_curCol > 0) _curCol--; return;
+            case '\n': _wrapped[_curRow] = false; CommitLine(); return;
+            case '\b': if (_curCol > 0) _curCol = Math.Min(_curCol, _cols) - 1; return;
             case '\t':
             {
                 // Advance to the next custom tab stop; fall back to end of line
@@ -317,17 +441,17 @@ public sealed class TerminalScreen
 
         if (_curCol >= _cols)
         {
-            // Auto-wrap: commit current row and move to next
+            // Auto-wrap: the row runs on into the next
+            _wrapped[_curRow] = true;
             CommitLine();
         }
 
         // DEC Line Drawing translation
-        char cell = _lineDrawing ? MapLineDrawing(ch) : ch;
-        _cells[_curRow, _curCol] = cell;
+        char glyph = _lineDrawing ? MapLineDrawing(ch) : ch;
+        _cells[_curRow][_curCol] = new TerminalCell(glyph, _pen);
+        _changed[_curRow] = true;
         _curCol++;
     }
-
-    // ── Escape handlers ───────────────────────────────────────────────────
 
     // ── OSC reports ───────────────────────────────────────────────────────
 
@@ -391,24 +515,44 @@ public sealed class TerminalScreen
                              System.Globalization.CultureInfo.InvariantCulture, out var code))
                 exitCode = code;
         }
-        return new ShellMark(known, exitCode, _linesScrolledOff + _curRow, _curCol);
+        return new ShellMark(known, exitCode, _linesScrolledOff + _curRow, Math.Min(_curCol, _cols - 1));
     }
 
-    private static readonly Regex CsiNumsRe = new(@"\d+", RegexOptions.Compiled);
+    // ── Escape handlers ───────────────────────────────────────────────────
 
-    private int[] ParseCsiParams(string csi)
+    /// <summary>The numbers a CSI carries, in order, as the digit runs in it; a missing one is simply not there.</summary>
+    private static int[] ParseCsiParams(ReadOnlySpan<char> csi)
     {
-        var ms = CsiNumsRe.Matches(csi);
-        var result = new int[ms.Count];
-        for (int i = 0; i < ms.Count; i++) result[i] = int.Parse(ms[i].Value);
-        return result;
+        var result = new List<int>(4);
+        int at = 0;
+        while (at < csi.Length)
+        {
+            if (!char.IsAsciiDigit(csi[at])) { at++; continue; }
+            int value = 0;
+            while (at < csi.Length && char.IsAsciiDigit(csi[at]))
+            {
+                value = Math.Min(MaxParameter, value * 10 + (csi[at] - '0'));
+                at++;
+            }
+            result.Add(value);
+        }
+        return [.. result];
     }
 
     private void ApplyCsi(string csi)
     {
         if (csi.Length < 2) return;
         char final = csi[^1];
-        var ps = ParseCsiParams(csi[..^1]);
+
+        // SGR reads its own parameters: they are positional, and an empty one means 0.
+        if (final == 'm')
+        {
+            if (csi.Length == 2 || char.IsAsciiDigit(csi[1]) || csi[1] is ';' or ':')
+                _pen = SelectGraphicRendition.Apply(_pen, csi.AsSpan(1, csi.Length - 2));
+            return;
+        }
+
+        var ps = ParseCsiParams(csi.AsSpan(0, csi.Length - 1));
         int p1 = ps.Length > 0 ? ps[0] : 0;
         int p2 = ps.Length > 1 ? ps[1] : 0;
 
@@ -420,7 +564,7 @@ public sealed class TerminalScreen
             case 'A': MoveCursor(_curRow - Math.Max(1, p1), _curCol);           break;  // CUU
             case 'B': MoveCursor(_curRow + Math.Max(1, p1), _curCol);           break;  // CUD
             case 'C': _curCol = Math.Min(_cols - 1, _curCol + Math.Max(1, p1)); break;  // CUF
-            case 'D': _curCol = Math.Max(0, _curCol - Math.Max(1, p1));         break;  // CUB
+            case 'D': _curCol = Math.Max(0, Math.Min(_curCol, _cols - 1) - Math.Max(1, p1)); break;  // CUB
             case 'E': MoveCursor(_curRow + Math.Max(1, p1), 0);                 break;  // CNL
             case 'F': MoveCursor(_curRow - Math.Max(1, p1), 0);                 break;  // CPL
             case 'G': _curCol = Math.Min(_cols - 1, Math.Max(0, p1 - 1));       break;  // CHA
@@ -454,21 +598,21 @@ public sealed class TerminalScreen
                 }
                 break;
             case 's': // ANSISYSSC – Save cursor
-                _savedRow = _curRow;
-                _savedCol = _curCol;
+                SaveCursor();
                 break;
             case 'u': // ANSISYSRC – Restore cursor
-                MoveCursor(_savedRow, _savedCol);
+                RestoreCursor();
                 break;
             case 'p':  // DECSTR – Soft Reset (ESC [ ! p)
                 if (csi.Length >= 3 && csi[^2] == '!')
                     SoftReset();
                 break;
             case 'h': case 'l':
-                if (isPrivate) ApplyPrivateMode(p1, final == 'h');
+                if (isPrivate)
+                    foreach (var mode in ps) ApplyPrivateMode(mode, final == 'h');
                 break;
-            // Ignored (SGR attributes, device queries, etc.)
-            case 'm': case 'n': case 't': case 'c': case 'x':
+            // Ignored (device queries, window ops, etc.)
+            case 'n': case 't': case 'c': case 'x':
                 break;
         }
     }
@@ -481,12 +625,11 @@ public sealed class TerminalScreen
                 if (_curRow > _scrollTop) _curRow--;
                 else ScrollDown(1);
                 break;
-            case '7': // DECSC – Save cursor position
-                _savedRow = _curRow;
-                _savedCol = _curCol;
+            case '7': // DECSC – Save cursor position and pen
+                SaveCursor();
                 break;
-            case '8': // DECRC – Restore cursor position
-                MoveCursor(_savedRow, _savedCol);
+            case '8': // DECRC – Restore cursor position and pen
+                RestoreCursor();
                 break;
             case 'H': // HTS – Horizontal Tab Set
                 _tabStops.Add(_curCol);
@@ -499,40 +642,80 @@ public sealed class TerminalScreen
         }
     }
 
+    private void SaveCursor()
+    {
+        _savedRow = _curRow;
+        _savedCol = Math.Min(_curCol, _cols - 1);
+        _savedPen = _pen;
+    }
+
+    private void RestoreCursor()
+    {
+        MoveCursor(_savedRow, _savedCol);
+        _pen = _savedPen;
+    }
+
     // ── Grid helpers ─────────────────────────────────────────────────────
 
+    /// <summary>What an erase leaves in a cell: nothing written, and the pen's background (background colour erase).</summary>
+    private TerminalCell Blank => new('\0', _pen.Erased);
+
+    private void MarkRows(int from, int to)
+    {
+        for (int r = Math.Max(0, from); r <= to && r < _rows; r++) _changed[r] = true;
+    }
+
     /// <summary>
-    /// Line feed / auto-wrap: move the cursor down one row, keeping the row's content on screen. Only when
-    /// already at the bottom margin does the screen scroll, evicting the top line to scrollback. This is
-    /// real-terminal behaviour — on-screen lines stay in the grid (so <see cref="Snapshot"/> renders the
-    /// live screen in order) rather than being committed and cleared on every newline.
+    /// Line feed / auto-wrap: move the cursor down one row, keeping the row's content on screen. Only at the bottom margin does
+    /// the region scroll, evicting its top line to the scrollback; below the region the cursor moves down until the last row. This
+    /// is real-terminal behaviour — on-screen lines stay in the grid (so <see cref="Snapshot"/> renders the live screen in order)
+    /// rather than being committed and cleared on every newline.
     /// </summary>
     private void CommitLine()
     {
-        if (_curRow < _scrollBottom)
-        {
+        if (_curRow == _scrollBottom)
+            ScrollRegionUp(_scrollTop, _scrollBottom, commit: true);
+        else if (_curRow < _rows - 1)
             _curRow++;
-        }
-        else
-        {
-            // At the bottom margin: scroll the region up one, evicting the top line to scrollback.
-            if (!_inAltBuffer)
-            {
-                _scrollback.Enqueue(ReadRow(_scrollTop));
-                _linesScrolledOff++;
-            }
-            for (int r = _scrollTop; r < _scrollBottom; r++)
-                for (int c = 0; c < _cols; c++)
-                    _cells[r, c] = _cells[r + 1, c];
-            ClearRow(_scrollBottom);
-            _curRow = _scrollBottom;
-        }
         _curCol = 0;
+    }
+
+    /// <summary>Moves the rows of <paramref name="top"/>..<paramref name="bottom"/> up one, the top one leaving — into the scrollback
+    /// when it is the main screen's and <paramref name="commit"/> — and a blank row arriving at the bottom.</summary>
+    private void ScrollRegionUp(int top, int bottom, bool commit)
+    {
+        var leaving = _cells[top];
+        if (commit && !_inAltBuffer && top == 0)
+        {
+            _scrollback.Enqueue(TerminalLine.From(leaving));
+            _linesScrolledOff++;
+        }
+        Array.Copy(_cells, top + 1, _cells, top, bottom - top);
+        Array.Copy(_wrapped, top + 1, _wrapped, top, bottom - top);
+        Array.Fill(leaving, Blank);
+        _cells[bottom] = leaving;
+        _wrapped[bottom] = false;
+        MarkRows(top, bottom);
+    }
+
+    /// <summary>Moves the rows of <paramref name="top"/>..<paramref name="bottom"/> down one, the bottom one dropped and a blank row
+    /// arriving at the top.</summary>
+    private void ScrollRegionDown(int top, int bottom)
+    {
+        var leaving = _cells[bottom];
+        Array.Copy(_cells, top, _cells, top + 1, bottom - top);
+        Array.Copy(_wrapped, top, _wrapped, top + 1, bottom - top);
+        Array.Fill(leaving, Blank);
+        _cells[top] = leaving;
+        _wrapped[top] = false;
+        MarkRows(top, bottom);
     }
 
     private void ClearRow(int row)
     {
-        for (int c = 0; c < _cols; c++) _cells[row, c] = '\0';
+        Array.Fill(_cells[row], Blank);
+        _wrapped[row] = false;
+        _changed[row] = true;
     }
 
     private void MoveCursor(int row, int col)
@@ -541,38 +724,17 @@ public sealed class TerminalScreen
         _curCol = Math.Clamp(col, 0, _cols - 1);
     }
 
-    private void ScrollUp(int n, bool commit = true)
+    private void ScrollUp(int n)
     {
-        int top    = _scrollTop;
-        int bottom = _scrollBottom;
-        n = Math.Min(n, bottom - top + 1);
-        for (int i = 0; i < n; i++)
-        {
-            if (commit && !_inAltBuffer)
-            {
-                _scrollback.Enqueue(ReadRow(top));
-                _linesScrolledOff++;
-            }
-            for (int r = top; r < bottom; r++)
-                for (int c = 0; c < _cols; c++)
-                    _cells[r, c] = _cells[r + 1, c];
-            ClearRow(bottom);
-        }
+        n = Math.Min(n, _scrollBottom - _scrollTop + 1);
+        for (int i = 0; i < n; i++) ScrollRegionUp(_scrollTop, _scrollBottom, commit: true);
         // SU/SD commands do not move the cursor
     }
 
     private void ScrollDown(int n)
     {
-        int top    = _scrollTop;
-        int bottom = _scrollBottom;
-        n = Math.Min(n, bottom - top + 1);
-        for (int i = 0; i < n; i++)
-        {
-            for (int r = bottom; r > top; r--)
-                for (int c = 0; c < _cols; c++)
-                    _cells[r, c] = _cells[r - 1, c];
-            ClearRow(top);
-        }
+        n = Math.Min(n, _scrollBottom - _scrollTop + 1);
+        for (int i = 0; i < n; i++) ScrollRegionDown(_scrollTop, _scrollBottom);
         // SU/SD commands do not move the cursor
     }
 
@@ -582,87 +744,96 @@ public sealed class TerminalScreen
         {
             case 0: // from cursor to end
                 EraseLine(0);
-                for (int r = _curRow + 1; r < _rows; r++)
-                    for (int c = 0; c < _cols; c++) _cells[r, c] = '\0';
+                for (int r = _curRow + 1; r < _rows; r++) ClearRow(r);
                 break;
             case 1: // from start to cursor
-                for (int r = 0; r < _curRow; r++)
-                    for (int c = 0; c < _cols; c++) _cells[r, c] = '\0';
+                for (int r = 0; r < _curRow; r++) ClearRow(r);
                 EraseLine(1);
                 break;
             case 2: case 3: // whole screen
-                for (int r = 0; r < _rows; r++)
-                    for (int c = 0; c < _cols; c++) _cells[r, c] = '\0';
+                for (int r = 0; r < _rows; r++) ClearRow(r);
                 break;
         }
     }
 
     private void EraseLine(int mode)
     {
+        var row = _cells[_curRow];
+        int col = Math.Min(_curCol, _cols - 1);
         switch (mode)
         {
-            case 0: for (int c = _curCol; c < _cols; c++) _cells[_curRow, c] = '\0'; break;
-            case 1: for (int c = 0; c <= _curCol; c++) _cells[_curRow, c] = '\0'; break;
-            case 2: for (int c = 0; c < _cols; c++) _cells[_curRow, c] = '\0'; break;
+            case 0: Array.Fill(row, Blank, col, _cols - col); break;
+            case 1: Array.Fill(row, Blank, 0, col + 1);       break;
+            case 2: Array.Fill(row, Blank);                    break;
         }
+        _changed[_curRow] = true;
     }
 
     private void DeleteChars(int n)
     {
-        for (int c = _curCol; c < _cols - n; c++) _cells[_curRow, c] = _cells[_curRow, c + n];
-        for (int c = _cols - n; c < _cols; c++) _cells[_curRow, c] = '\0';
+        var row = _cells[_curRow];
+        int col = Math.Min(_curCol, _cols - 1);
+        n = Math.Min(n, _cols - col);
+        Array.Copy(row, col + n, row, col, _cols - col - n);
+        Array.Fill(row, Blank, _cols - n, n);
+        _changed[_curRow] = true;
     }
 
     private void InsertBlanks(int n)
     {
-        for (int c = _cols - 1; c >= _curCol + n; c--) _cells[_curRow, c] = _cells[_curRow, c - n];
-        for (int c = _curCol; c < _curCol + n && c < _cols; c++) _cells[_curRow, c] = '\0';
+        var row = _cells[_curRow];
+        int col = Math.Min(_curCol, _cols - 1);
+        n = Math.Min(n, _cols - col);
+        Array.Copy(row, col, row, col + n, _cols - col - n);
+        Array.Fill(row, Blank, col, n);
+        _changed[_curRow] = true;
     }
 
     private void InsertLines(int n)
     {
-        int bottom = _scrollBottom;
-        for (int r = bottom; r >= _curRow + n; r--)
-            for (int c = 0; c < _cols; c++) _cells[r, c] = _cells[r - n, c];
-        for (int r = _curRow; r < _curRow + n && r <= bottom; r++)
-            for (int c = 0; c < _cols; c++) _cells[r, c] = '\0';
+        if (_curRow < _scrollTop || _curRow > _scrollBottom) return;
+        n = Math.Min(n, _scrollBottom - _curRow + 1);
+        for (int i = 0; i < n; i++) ScrollRegionDown(_curRow, _scrollBottom);
     }
 
     private void DeleteLines(int n)
     {
-        int bottom = _scrollBottom;
-        for (int r = _curRow; r <= bottom - n; r++)
-            for (int c = 0; c < _cols; c++) _cells[r, c] = _cells[r + n, c];
-        for (int r = Math.Max(_curRow, bottom - n + 1); r <= bottom; r++)
-            for (int c = 0; c < _cols; c++) _cells[r, c] = '\0';
+        if (_curRow < _scrollTop || _curRow > _scrollBottom) return;
+        n = Math.Min(n, _scrollBottom - _curRow + 1);
+        for (int i = 0; i < n; i++) ScrollRegionUp(_curRow, _scrollBottom, commit: false);
     }
 
     private void ResetScreen()
     {
-        for (int r = 0; r < _rows; r++)
-            for (int c = 0; c < _cols; c++) _cells[r, c] = '\0';
+        _pen = TerminalStyle.Default;
+        for (int r = 0; r < _rows; r++) ClearRow(r);
         _curRow = 0; _curCol = 0;
-        _scrollTop    = 0;
-        _scrollBottom = _rows - 1;
-        _lineDrawing  = false;
+        _scrollTop     = 0;
+        _scrollBottom  = _rows - 1;
+        _lineDrawing   = false;
+        _cursorVisible = true;
+        _modes         = TerminalModes.None;
         _tabStops.Clear();
         for (int c = 8; c < _cols; c += 8) _tabStops.Add(c);
     }
 
     private void SoftReset()
     {
-        // DECSTR – reset margins, cursor position, character set
-        _scrollTop    = 0;
-        _scrollBottom = _rows - 1;
-        _lineDrawing  = false;
-        _savedRow = 0; _savedCol = 0;
+        // DECSTR – reset margins, saved cursor, character set, pen and cursor visibility
+        _scrollTop     = 0;
+        _scrollBottom  = _rows - 1;
+        _lineDrawing   = false;
+        _pen           = TerminalStyle.Default;
+        _cursorVisible = true;
+        _savedRow = 0; _savedCol = 0; _savedPen = TerminalStyle.Default;
     }
 
     private void EraseChars(int n)
     {
-        // ECH – overwrite n chars from cursor position with NUL (space)
-        for (int c = _curCol; c < _curCol + n && c < _cols; c++)
-            _cells[_curRow, c] = '\0';
+        // ECH – overwrite n chars from cursor position with blanks
+        int col = Math.Min(_curCol, _cols - 1);
+        Array.Fill(_cells[_curRow], Blank, col, Math.Min(n, _cols - col));
+        _changed[_curRow] = true;
     }
 
     private void TabForward(int n)
@@ -670,7 +841,7 @@ public sealed class TerminalScreen
         // CHT – advance to nth next tab stop
         for (int i = 0; i < n; i++)
         {
-            if (_curCol >= _cols - 1) { _curCol = 0; CommitLine(); break; }
+            if (_curCol >= _cols - 1) { _wrapped[_curRow] = true; _curCol = 0; CommitLine(); break; }
             int next = _tabStops.FirstOrDefault(s => s > _curCol, _cols - 1);
             _curCol = Math.Min(next, _cols - 1);
         }
@@ -691,72 +862,79 @@ public sealed class TerminalScreen
     {
         switch (mode)
         {
+            case 1:    // DECCKM – the cursor keys' application form
+                _modes = enable ? _modes | TerminalModes.ApplicationCursorKeys : _modes & ~TerminalModes.ApplicationCursorKeys;
+                break;
+            case 25:   // DECTCEM – the cursor shown or hidden
+                _cursorVisible = enable;
+                break;
+            case 2004: // bracketed paste
+                _modes = enable ? _modes | TerminalModes.BracketedPaste : _modes & ~TerminalModes.BracketedPaste;
+                break;
             case 47:   // Alternate screen buffer (old)
             case 1047: // Alternate screen buffer
             case 1049: // Alternate screen buffer + save/restore cursor
                 if (enable) EnterAltBuffer();
                 else        LeaveAltBuffer();
                 break;
-            // 25 (cursor visibility), 1 (cursor keys mode), 12, 3 etc. – no grid effect
+            // 12, 3 etc. – no grid effect
         }
     }
 
     private void EnterAltBuffer()
     {
         if (_inAltBuffer) return;
-        // Save main buffer
-        _altCells  = _cells.Clone() as char[,] ?? new char[_rows, _cols];
-        _altCurRow = _curRow;
+        // The main screen's rows are kept aside whole, and the program draws on a clear grid.
+        _altCells   = _cells;
+        _altWrapped = _wrapped;
+        _wrapped    = new bool[_rows];
+        _altCurRow  = _curRow;
         _altCurCol = _curCol;
         _inAltBuffer = true;
-        // Clear current grid for alternate buffer
-        for (int r = 0; r < _rows; r++)
-            for (int c = 0; c < _cols; c++) _cells[r, c] = '\0';
+        _cells = NewGrid(_rows, _cols);
         _curRow = 0; _curCol = 0;
         _scrollTop = 0; _scrollBottom = _rows - 1;
+        _allChanged = true;
     }
 
     private void LeaveAltBuffer()
     {
         if (!_inAltBuffer) return;
         // Restore main buffer
-        if (_altCells != null)
-            Array.Copy(_altCells, _cells, _altCells.Length);
+        if (_altCells != null) _cells = _altCells;
+        if (_altWrapped != null) _wrapped = _altWrapped;
+        _altWrapped = null;
         _curRow = _altCurRow;
         _curCol = _altCurCol;
         _inAltBuffer = false;
         _altCells    = null;
         _scrollTop = 0; _scrollBottom = _rows - 1;
+        _allChanged = true;
     }
 
     /// <summary>Maps a printable ASCII character to its DEC Special Graphics equivalent.</summary>
     private static char MapLineDrawing(char ch) => ch switch
     {
-        'j' => '\u2518', // ┘
-        'k' => '\u2510', // ┐
-        'l' => '\u250C', // ┌
-        'm' => '\u2514', // └
-        'n' => '\u253C', // ┼
-        'q' => '\u2500', // ─
-        't' => '\u251C', // ├
-        'u' => '\u2524', // ┤
-        'v' => '\u2534', // ┴
-        'w' => '\u252C', // ┬
-        'x' => '\u2502', // │
+        'j' => '┘', // ┘
+        'k' => '┐', // ┐
+        'l' => '┌', // ┌
+        'm' => '└', // └
+        'n' => '┼', // ┼
+        'q' => '─', // ─
+        't' => '├', // ├
+        'u' => '┤', // ┤
+        'v' => '┴', // ┴
+        'w' => '┬', // ┬
+        'x' => '│', // │
         _   => ch,
     };
 
     /// <summary>Read a row as a string, trailing NUL/spaces stripped.</summary>
-    private string ReadRow(int row) => RowText(_cells, row, _cols);
-
-    private static string RowText(char[,] cells, int row, int cols)
+    private string ReadRow(int row)
     {
-        var sb = new StringBuilder(cols);
-        for (int c = 0; c < cols; c++)
-        {
-            char ch = cells[row, c];
-            sb.Append(ch == '\0' ? ' ' : ch);
-        }
+        var cells = _cells[row];
+        var sb = new StringBuilder(cells.Length);
+        foreach (var cell in cells) sb.Append(cell.Glyph == '\0' ? ' ' : cell.Glyph);
         return sb.ToString().TrimEnd();
     }
 }

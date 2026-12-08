@@ -1,4 +1,4 @@
-namespace Nexaflow.IO.Terminal;
+namespace Nexaflow.Terminal;
 
 /// <summary>Where a shell is in its prompt cycle, as it marks it (OSC 133).</summary>
 public enum ShellMarkKind

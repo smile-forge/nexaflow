@@ -1,7 +1,7 @@
-using Nexaflow.IO.Terminal;
+using Nexaflow.Terminal;
 using Nexaflow.Tests.Fixtures;
 
-namespace Nexaflow.Tests.IO.Terminal;
+namespace Nexaflow.Tests.Components.Terminal;
 
 /// <summary>
 /// The screen taking the size the shell is told: rows that no longer fit leave from the top into the scrollback so the

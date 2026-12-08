@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The terminal engine, as Nexaflow.Markdown is the text engine: what a program's output does to a screen of character cells (the
+    VT/ANSI screen, its colours and styles, the shell's prompt marks and folder reports) and the display a surface draws from it — the
+    lines that scrolled off kept up to a bound, the screen's rows, the cursor. No process, no file and no UI toolkit: the shell is run
+    by Nexaflow.IO.Terminal, which feeds this, and the screen is drawn by Nexaflow.Visuals.Avalonia.Terminal, which reads it.
+    Plain net10.0: no toolkit can get in.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+  </PropertyGroup>
+
+</Project>

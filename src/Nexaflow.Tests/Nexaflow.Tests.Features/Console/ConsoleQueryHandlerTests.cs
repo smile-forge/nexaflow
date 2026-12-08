@@ -3,7 +3,7 @@ using System.Threading.Tasks;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Console.ChatHandlers;
 using Nexaflow.IO.Terminal;
-using Nexaflow.Visuals.Terminal.ViewModels;
+using Nexaflow.Visuals.Avalonia.Terminal;
 using NSubstitute;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Features.Console;
@@ -23,9 +23,7 @@ namespace Nexaflow.Tests.Features.Console;
 public class ConsoleQueryHandlerTests
 {
     /// <summary>The Console's own terminal: cmd, with no process behind it.</summary>
-    private static CmdTerminalViewModel Cmd()
-        => new(new ConsoleConfig(), new FakeTerminal().AsCmd(), VirtualFileSystem.Instance,
-               Substitute.For<IShellServices>(), Substitute.For<IAIService>(), null);
+    private static ConsoleViewModel Cmd() => Consoles.Cmd();
 
     [TestMethod]
     public void Symbol_IsAngleBracket()
@@ -93,7 +91,8 @@ public class ConsoleQueryHandlerTests
 
         Assert.AreEqual(0f, new ConsoleQueryHandler().CanProcess("ls", true, other), "a WSL shell's line is its own feature's");
         Assert.IsFalse(new ConsoleKeyHandler().CanHandle(other));
-        Assert.IsFalse(new ConsoleDropHandler().CanHandle(other));
+        Assert.IsFalse(new ConsoleDropHandler().CanHandle(Substitute.For<IPageViewModel, ITerminalInput>()),
+                       "another terminal names a dropped path its own shell's way");
         Assert.IsTrue(new ConsoleDropHandler().CanHandle(Substitute.For<IPageViewModel>()), "any other page still takes dropped paths");
     }
 }

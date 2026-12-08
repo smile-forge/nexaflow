@@ -1,11 +1,7 @@
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Nexaflow.Features.Common;
-using Nexaflow.Tests.Fixtures;
 using Nexaflow.IO.Terminal;
-using Nexaflow.Visuals.Terminal.ViewModels;
-using NSubstitute;
+using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Features.Console;
 
@@ -15,29 +11,14 @@ namespace Nexaflow.Tests.Features.Console;
 [CoversNode("console-env-panel")]
 public sealed class ConsoleEnvironmentTests
 {
-    private sealed class TestTerminal(FakeTerminal local, IShellServices shell)
-        : TerminalViewModel(local.AsCmd(@"C:\work"), shell, Substitute.For<IAIService>())
-    {
-        protected override IReadOnlyList<TerminalEnvironment> Environments => [];
-        protected override string? FindBoundEnvName(string folderPath) => null;
-        protected override void PersistFolderBinding(string folderPath, string envName) { }
-
-        public Task Start()
-        {
-            SetupInitialState(null);
-            return ShellStarted;
-        }
-    }
-
     [TestMethod]
     public async Task ThisComputersShell_ListsThisComputersVariables_AndItsScopes()
     {
-        var shell = Substitute.For<IShellServices>();
-        shell.RunOnUiAsync(Arg.Any<System.Action>()).Returns(ci => { ci.Arg<System.Action>()(); return Task.CompletedTask; });
-        var terminal = new TestTerminal(new FakeTerminal(), shell);
-        await terminal.Start();
+        var terminal = Consoles.Cmd(Consoles.RunningShell(), folder: @"C:\work");
+        await terminal.ShellStarted;
 
         Assert.IsTrue(terminal.EnvVars.Any(v => string.Equals(v.Name, "PATH", System.StringComparison.OrdinalIgnoreCase)));
+        Assert.AreEqual(terminal.EnvVars.Count, terminal.VisibleEnvVars.Count, "with no filter, every one is listed");
         Assert.IsFalse(terminal.SwitchesEnvironment);
         CollectionAssert.AreEqual(new[] { EnvScope.Session, EnvScope.User, EnvScope.Machine }, terminal.EnvScopes.ToArray());
         Assert.AreEqual(@"C:\work", terminal.ShownPath);
