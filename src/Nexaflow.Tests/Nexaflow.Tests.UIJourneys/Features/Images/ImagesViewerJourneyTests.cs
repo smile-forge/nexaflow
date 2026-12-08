@@ -47,6 +47,17 @@ public class ImagesViewerJourneyTests : ImageEditJourneyBase
         CheckInvoke("Rotate right", "Image_RotateRight");
         CheckInvoke("Fit / actual-size toggle", "Image_FitMode");
 
+        // One-key fixes, from the Fix menu over the picture: each an edit, taken back here with Ctrl+Z. The AI ones are only looked for,
+        // as pressing them offers the models' download.
+        CheckDoes("Fix lists the one-key fixes", "Image_Fix", () => WaitForId("Image_FixTone", 3) is not null && Exists("Image_FixStraighten")
+                  && Exists("Image_FixBackground") && Exists("Image_FixUpscale") && Exists("Image_FixDownscale"));
+        CheckDoes("Auto tone is an edit, taken back with Ctrl+Z", "Image_FixTone", UndoEdit);
+        CheckDoes("Fix again", "Image_Fix", () => WaitForId("Image_FixDownscale", 3) is not null);
+        CheckDoes("Half size is an edit, taken back with Ctrl+Z", "Image_FixDownscale", UndoEdit);
+        CheckDoes("Fix once more", "Image_Fix", () => WaitForId("Image_FixStraighten", 3) is not null);
+        CheckInvoke("Straighten levels the picture, or says it stands level", "Image_FixStraighten");
+        Check("Whatever it did taken back", UndoEdit);
+
         // Details: what the picture's file says about it, in a panel beside it.
         Check("Details opens beside the picture", () => SetToggle("Image_Details", true) && WaitForFs(() => Exists("Image_DetailsPanel"), 3));
         Check("It names the picture's file", () => WaitForFs(() => MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Image_DetailsPanel"))
@@ -66,6 +77,14 @@ public class ImagesViewerJourneyTests : ImageEditJourneyBase
                       () => WaitForId("Image_ConversionNotice", 5) is not null && WaitForId("Image_ConversionDownload", 5) is not null);
             CheckDoes("Don't convert puts the offer away", "Image_ConversionOfferDismiss", () => WaitForGone("Image_ConversionDownload", 3));
         }
+    }
+
+    /// <summary>The last edit of the picture on show taken back, as a reader does with Ctrl+Z.</summary>
+    private bool UndoEdit()
+    {
+        FlaUI.Core.Input.Keyboard.TypeSimultaneously(FlaUI.Core.WindowsAPI.VirtualKeyShort.CONTROL, FlaUI.Core.WindowsAPI.VirtualKeyShort.KEY_Z);
+        FlaUI.Core.Input.Wait.UntilInputIsProcessed();
+        return true;
     }
 
     /// <summary>

@@ -515,6 +515,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         Stage = new PictureStage(_editing, shell, () => new ImageDisplayMode(false, false, RenderFrame.Output, FitToWindow), _cts.Token,
                                  pictures, selection, erasing);
         Stage.PropertyChanged += OnStagePropertyChanged;
+        Fixes = new PictureFixes(Stage, shell, pictures, selection, _editing.SceneDepth);
         Stage.SessionShown    += OnSessionShown;
         Stage.FrameShown      += OnFrameShownForPreview;
         Stage.Changed         += OnRecipeChanged;
@@ -971,6 +972,9 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
     /// <summary>Print: the picture on show, as edited, laid on paper.</summary>
     public PicturePrinting Printing { get; }
+
+    /// <summary>The photo on show fixed with one key: its tone, its level, its background and its size.</summary>
+    public PictureFixes Fixes { get; }
 
     private static readonly HashSet<string> RaisedStageProperties =
     [

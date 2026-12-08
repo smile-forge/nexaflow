@@ -68,6 +68,28 @@
                         <Path Classes="filled" Data="M 3,9.5 L 11,14 L 11,9.5 Z"/>
                     </Panel>
                 </Button>
+                <!-- One-key fixes, each an edit like the turns: tone, level, background, size. -->
+                <Button Classes="floating" IsVisible="{Binding Fixes, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="{loc:Str Images.Fix.Tip}"
+                        AutomationProperties.AutomationId="Image_Fix" AutomationProperties.Name="{loc:Str Images.Fix.Label}">
+                    <Panel Width="15" Height="15">
+                        <Path Data="M 1.5,13.5 L 9.5,5.5 M 11,1 L 11,4 M 9.5,2.5 L 12.5,2.5 M 13.5,6 L 13.5,8.5 M 12.25,7.25 L 14.75,7.25"/>
+                    </Panel>
+                    <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuItem Header="{loc:Str Images.Fix.Tone}" InputGesture="T" Command="{Binding Fixes.AutoToneCommand}"
+                                      AutomationProperties.AutomationId="Image_FixTone"/>
+                            <MenuItem Header="{loc:Str Images.Fix.Straighten}" InputGesture="L" Command="{Binding Fixes.StraightenCommand}"
+                                      AutomationProperties.AutomationId="Image_FixStraighten"/>
+                            <MenuItem Header="{Binding Fixes.BackgroundHeader}" InputGesture="B" Command="{Binding Fixes.RemoveBackgroundCommand}"
+                                      AutomationProperties.AutomationId="Image_FixBackground"/>
+                            <Separator/>
+                            <MenuItem Header="{Binding Fixes.UpscaleHeader}" InputGesture="U" Command="{Binding Fixes.UpscaleCommand}"
+                                      AutomationProperties.AutomationId="Image_FixUpscale"/>
+                            <MenuItem Header="{Binding Fixes.DownscaleHeader}" InputGesture="D" Command="{Binding Fixes.DownscaleCommand}"
+                                      AutomationProperties.AutomationId="Image_FixDownscale"/>
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
                 <Button Name="FitButton" Classes="floating" Classes.fitted="{Binding FitToWindow}" Command="{Binding ToggleFitCommand}"
                         ToolTip.Tip="{loc:Str Images.Tools.ToggleFit}"
                         AutomationProperties.AutomationId="Image_FitMode" AutomationProperties.Name="{loc:Str Images.Tools.ToggleFit}">

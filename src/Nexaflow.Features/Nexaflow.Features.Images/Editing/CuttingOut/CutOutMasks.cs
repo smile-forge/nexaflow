@@ -5,6 +5,7 @@ using Nexaflow.Features.Images.Editing.Recipe;
 using SkiaSharp;
 using Nexaflow.IO.Common;
 using Nexaflow.Features.Images.Editing.Selection;
+using Nexaflow.Localization;
 
 namespace Nexaflow.Features.Images.Editing.CuttingOut;
 
@@ -44,7 +45,7 @@ public sealed class CutOutMasks(string folder, long budgetBytes)
     public async Task<string> MakeAsync(ImageEditingServices services, string photo, RecipeCutOut cutOut, IPictureSelection? selection,
                                         IProgress<double>? progress, CancellationToken ct)
     {
-        var path = PathOf(photo, cutOut, ModelsVersionFor(cutOut, selection));
+        var path = PathOf(photo, cutOut, ModelsVersionFor(cutOut, selection, services.SceneDepth));
         if (File.Exists(path))
         {
             KeptFiles.Touch(path);
@@ -90,16 +91,16 @@ public sealed class CutOutMasks(string folder, long budgetBytes)
         _kept.Keep(written, path);
     }
 
-    /// <summary>What names the models <paramref name="cutOut"/>'s mask is made with: picture selection's, where it is asked
-    /// anything — else none, as a region drawn by hand is the same mask whatever models are here.</summary>
-    public static string ModelsVersionFor(RecipeCutOut cutOut, IToolModels? selection)
-        => cutOut.AsksPictureSelection ? selection?.ModelsVersion ?? "" : "";
+    /// <summary>What names the models <paramref name="cutOut"/>'s mask is made with — each of <see cref="ModelsFor"/>'s, joined as a
+    /// tool edit joins them — so a mask is filed under one name by what makes it and by what looks for it.</summary>
+    public static string ModelsVersionFor(RecipeCutOut cutOut, IPictureSelection? selection, ISceneDepth? sceneDepth)
+        => string.Join("+", ModelsFor(cutOut, selection, sceneDepth).Select(t => t?.ModelsVersion ?? ""));
 
     /// <summary>The models <paramref name="cutOut"/>'s mask is made with: picture selection where it is asked anything — a region
-    /// drawn by hand alone needs none — and scene depth where its region selects by distance.</summary>
+    /// drawn by hand alone needs none — and scene depth where it keeps the main subject, or its region selects by distance.</summary>
     public static IReadOnlyList<IToolModels?> ModelsFor(RecipeCutOut cutOut, IPictureSelection? selection, ISceneDepth? sceneDepth)
         => [.. cutOut.AsksPictureSelection ? [selection] : Array.Empty<IToolModels?>(),
-            .. cutOut.Region?.SelectsByDistance == true ? [sceneDepth] : Array.Empty<IToolModels?>()];
+            .. cutOut.MainSubject || cutOut.Region?.SelectsByDistance == true ? [sceneDepth] : Array.Empty<IToolModels?>()];
 
     /// <summary>What picture selection picks for <paramref name="cutOut"/>, at the photo's full size as it stands — nothing
     /// where it is asked nothing, at the photo's size read without its pixels.</summary>
@@ -122,13 +123,29 @@ public sealed class CutOutMasks(string folder, long budgetBytes)
         {
             progress?.Report(0.7);
             var clicks = cutOut.Clicks.Select(c => new PicturePoint(c.X, c.Y, c.Include)).ToList();
+            var box = cutOut.Box is { } b ? new PictureBox(b.Left, b.Top, b.Right, b.Bottom) : null;
+            if (cutOut.MainSubject)
+            {
+                var subject = await SubjectAsync(services, photo, width, height, ct);
+                box = subject.Box;
+                clicks.Insert(0, subject.Heart);
+            }
             masks = cutOut.Phrase is { } phrase
                 ? [(await FoundPicks.CombineAsync(await session.FindAsync(phrase, [], width, height, ct), clicks, width, height, width, height,
                                                   click => session.SelectAsync([click], null, width, height, ct))).Mask.Pixels]
-                : [(await session.SelectAsync(clicks, cutOut.Box is { } b ? new PictureBox(b.Left, b.Top, b.Right, b.Bottom) : null,
-                                              width, height, ct)).Pixels];
+                : [(await session.SelectAsync(clicks, box, width, height, ct)).Pixels];
         }
         return (Union(masks, width * height), width, height);
+    }
+
+    /// <summary>Where <paramref name="photo"/>'s main subject stands, found from its scene depth — estimated once and kept.</summary>
+    /// <exception cref="InvalidOperationException">Scene depth is not here, or nothing in the photo stands out as its subject.</exception>
+    private static async Task<MainSubject.Found> SubjectAsync(ImageEditingServices services, string photo, int width, int height, CancellationToken ct)
+    {
+        if (services.SceneDepth is not { State: ToolModelsState.Ready } depth) throw new InvalidOperationException("Scene depth is not here to find the main subject.");
+        var plane = await services.SceneDepths.PlaneAsync(services, photo, depth, ct);
+        return await Task.Run(() => MainSubject.Find(plane, width, height), ct)
+            ?? throw new InvalidOperationException(Str.Get("Images.Fix.NoSubject"));
     }
 
     /// <summary>The long edge a photo is decoded at only to learn its size: as small as its decoder will go.</summary>

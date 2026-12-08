@@ -51,6 +51,14 @@ When a tab holds more than one image, pick a view from the switch at the top lef
 - Only pictures whose camera wrote when it took them can be in a burst, and only those taken close to a neighbour are looked at, so a folder without bursts is checked quickly.
 - **Keep the sharpest** rejects every other shot of each burst once you agree. A shot you have already rated keeps its rating, and X takes a rejection back. [Show me](locate:Image_KeepSharpest)
 
+## Quick fixes
+
+- **Fix**, among the tools at the top right of the picture, or one key, mends the picture on show. Each fix is an edit like any other: kept with the photo and never written into it, undone with Ctrl+Z, and open in Artist to fine-tune. [Show me](locate:Image_Fix)
+- **Auto tone** (T) sets the exposure, contrast, highlights, shadows and white balance from the picture's own histogram, in place of the adjustments it had. [Show me](locate:Image_FixTone)
+- **Straighten** (L) levels the horizon or the verticals, read from the lines in the picture. A picture with no lines to go by, or level already, is left as it is, and a note says so. [Show me](locate:Image_FixStraighten)
+- **Remove background** (B) keeps the picture's main subject — what stands nearest, around the middle of the frame — and makes the rest clear; pressed again, it puts the background back. It needs the AI picture models, offered over the picture the first time. [Show me](locate:Image_FixBackground)
+- **AI upscale** (U) makes the picture twice as large by AI, then four times, then back to its own size. **Half size** (D) makes it half its size, then a quarter, then back. [Show me](locate:Image_FixUpscale,Image_FixDownscale)
+
 ## Details
 
 - **Details** at the top left, or I, opens a panel beside the picture with what its file says about it: its name, type, size and dimensions; the camera and lens; the exposure — aperture, shutter speed, ISO, focal length and flash; when it was taken, by the camera's clock; where, from its GPS position; its description, author and copyright; and its colour profile. [Show me](locate:Image_Details)
