@@ -79,6 +79,8 @@ public sealed class ImageTabRegistration : IPageRegistration
         "album"   => ImageViewMode.Album,
         "explore" => ImageViewMode.Explore,
         "collage" => ImageViewMode.Collage,
+        "timeline" => ImageViewMode.Timeline,
+        "map"     => ImageViewMode.Map,
         _         => ImageViewMode.Carousel,
     };
 

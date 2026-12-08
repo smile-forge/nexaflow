@@ -17,8 +17,15 @@
              show while it is zoomed. -->
         <Panel Name="PictureLayer">
             <viewport:PanZoomSurface Name="Surface" Background="{DynamicResource BgBrush}" MinScale="0.05"
-                                     ShowZoomChrome="{Binding !FitToWindow}"
-                                     AutomationProperties.AutomationId="Image_Surface"/>
+                                     AutomationProperties.AutomationId="Image_Surface">
+                <!-- Its zoom chips while the reader has zoomed the picture, never while a film moves it. -->
+                <viewport:PanZoomSurface.ShowZoomChrome>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="!FitToWindow"/>
+                        <Binding Path="Moving" Converter="{x:Static ObjectConverters.IsNull}"/>
+                    </MultiBinding>
+                </viewport:PanZoomSurface.ShowZoomChrome>
+            </viewport:PanZoomSurface>
             <!-- A quick look at a picture still decoding, fitted where the picture will be. -->
             <Image Source="{Binding Preview}" Stretch="Uniform" Margin="20" IsHitTestVisible="False"
                    IsVisible="{Binding Preview, Converter={x:Static ObjectConverters.IsNotNull}}"
