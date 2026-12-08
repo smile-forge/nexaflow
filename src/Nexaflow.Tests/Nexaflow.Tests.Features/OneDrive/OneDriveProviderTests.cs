@@ -148,6 +148,28 @@ public class OneDriveProviderTests
         Assert.AreEqual(0, Provider(config, new FakeRegistryView()).GetItems().Count);
     }
 
+    [TestMethod]
+    public void AnAddedFolderLeftOffThisPcInOptionsHasNoRow()
+    {
+        var config = new OneDriveConfig
+        {
+            Custom = [new SyncFolderEntry("onedrive.custom.abc", "Archive", @"D:\Archive", Hidden: true)],
+        };
+
+        Assert.AreEqual(0, Provider(config, new FakeRegistryView()).GetItems().Count);
+    }
+
+    [TestMethod]
+    public void AnAddedFolderWithNoNameIsCalledByItsFolder()
+    {
+        var config = new OneDriveConfig
+        {
+            Custom = [new SyncFolderEntry("onedrive.custom.abc", "", @"D:\Archive")],
+        };
+
+        Assert.AreEqual("Archive", Provider(config, new FakeRegistryView()).GetItems().Single().Label);
+    }
+
     // ── Reacting to the user editing Options ─────────────────────────────────
 
     [TestMethod]

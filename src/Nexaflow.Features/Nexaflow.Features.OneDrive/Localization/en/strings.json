@@ -9,5 +9,5 @@
   "OneDrive.Options.DetectedTip": "Found on this PC — its folder can't be changed here",
   "OneDrive.Options.RemoveFolderTip": "Remove this folder",
   "OneDrive.Options.AddFolder": "Add folder…",
-  "OneDrive.Options.ChooseFolderTitle": "Choose a folder to show under This PC"
+  "OneDrive.Options.AlreadyListed": "That folder is already listed, as “{0}”."
 }

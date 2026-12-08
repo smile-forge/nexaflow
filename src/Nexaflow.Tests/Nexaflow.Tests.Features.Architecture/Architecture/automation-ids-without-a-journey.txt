@@ -44,9 +44,7 @@ AiGrid_RemoveColumn
 # which is a console journey's doing, not the configure panel's.
 ConsoleEnv_RemoveBinding
 
-# src/Nexaflow.Features/Nexaflow.Features.OneDrive/Controls/OneDriveOptionsControl.xaml
-# The ✕ is shown only on a folder the user added, and adding one goes through the system folder dialog.
-OneDriveOpt_RemoveFolder
+
 
 # src/Nexaflow.Features/Nexaflow.Features.Tabular/Controls/TabularTemplatesEditorControl.axaml
 # A template row exists only once a template has been saved from a Tabular tab; a fresh config has none.
