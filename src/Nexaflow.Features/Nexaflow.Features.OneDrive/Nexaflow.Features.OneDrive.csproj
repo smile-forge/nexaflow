@@ -1,16 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    OneDrive: the sync folders this machine already has, offered as This PC rows. Detection (Services/: the registry and the
+    environment variables OneDrive sets), what detection and the user's settings make together (Models/: the locations, read by
+    This PC and the Options page alike), and the Options page's view-model over them (ViewModels/), drawn by an Avalonia view
+    (Views/, [ViewFor]), so the feature ships with the Avalonia shell, which finds it in its catalog.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Nexaflow.Tests.Features" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
 
   <ItemGroup>
@@ -21,8 +28,10 @@
     <!-- Microsoft.Win32.Registry is in-box on net10.0-windows; nothing else is needed. Detection only:
          this feature never talks to a cloud API, so there is no SDK, no OAuth and no HTTP here. -->
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
+    <!-- The file system each sync folder is probed through. -->
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- [ViewFor] and {loc:Str} for the Options page. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
   </ItemGroup>
 
 </Project>

@@ -1,9 +1,5 @@
-using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.IO;
-using System.Text;
 using System.Text.Json.Nodes;
-using System.Windows.Data;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
@@ -18,31 +14,49 @@ using Nexaflow.IO.Common;
 namespace Nexaflow.Features.WindowsApps.ViewModels;
 
 /// <summary>
-/// The installed-apps page: an "Add or remove programs" style list of Win32 + Store apps, sortable by
-/// any column, filterable by name (footer box or the shell query handler), with the same per-row actions
-/// Windows offers — Uninstall for both, Modify for a Win32 program, and Move / Advanced options for a
-/// Store package (the latter two open the right-hand
-/// <see cref="AppAdvancedOptionsViewModel"/> pane). Every operation runs off the UI thread via the
-/// shell's background-activity queue.
+/// The installed-apps page: an "Add or remove programs" style list of Win32 + Store apps, ordered by any column, narrowed by
+/// name (the filter box, or a search from the AI bar), with the same per-row actions Windows offers — Uninstall for both,
+/// Modify for a Win32 program, and Move / Advanced options for a Store package (the latter two open the right-hand
+/// <see cref="AppAdvancedOptionsViewModel"/> pane, which then follows the selection from one Store app to the next). Every
+/// operation runs off the UI thread via the shell's background-activity queue.
 /// </summary>
 public sealed partial class WindowsAppsViewModel : ObservableObject, IPageViewModel, ISearchable
 {
     private readonly IShellServices _shell;
     private readonly InstalledAppsService _service;
-    private readonly ICollectionView _view;
 
+    private IReadOnlyList<InstalledAppItem> _apps = [];
+    private AppNameFilter _filter = AppNameFilter.None;
+
+    /// <summary>Set while a search writes what it searched for into the box, so the box's change is not taken as typing.</summary>
+    private bool _showingSearch;
+
+    /// <summary>
+    /// The words in the filter box. Typing there narrows the list by name and supersedes a search from the AI bar; a search
+    /// writes what it searched for here too, so the box always says what the list is narrowed to.
+    /// </summary>
     [ObservableProperty] private string _filterText = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsContextReady))]
     private bool _isLoading;
-    [ObservableProperty] private string _sortColumn = nameof(InstalledAppItem.Name);
-    [ObservableProperty] private bool _sortAscending = true;
 
-    /// <summary>All loaded apps; the bound view applies the live filter + sort over this.</summary>
-    public ObservableCollection<InstalledAppItem> Apps { get; } = [];
+    /// <summary>How many apps were found — and, while a filter narrows them, how many of those are shown.</summary>
+    [ObservableProperty] private string _countText = string.Empty;
 
-    /// <summary>Current grid selection, pushed from the view (multi-select). Narrows <see cref="GetContext"/>.</summary>
+    /// <summary>The filter lets none of the apps through, so the list says so rather than standing empty.</summary>
+    [ObservableProperty] private bool _isFilteredEmpty;
+
+    /// <summary>The row the menu acts on: the grid's current row.</summary>
+    [ObservableProperty] private InstalledAppItem? _selectedApp;
+
+    /// <summary>Every app the last scan found, filter or not.</summary>
+    public IReadOnlyList<InstalledAppItem> Apps => _apps;
+
+    /// <summary>The rows the grid shows: <see cref="Apps"/> narrowed by the filter, in the order of the column sorted by.</summary>
+    public InstalledAppRows Rows { get; } = new();
+
+    /// <summary>The grid's selection, pushed from the view (several rows with Ctrl or Shift). Narrows <see cref="GetContext"/>.</summary>
     public IReadOnlyList<InstalledAppItem> SelectedApps { get; private set; } = [];
 
     public WindowsAppsViewModel(IShellServices shell) : this(shell, new InstalledAppsService()) { }
@@ -51,36 +65,42 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IPageViewMo
     {
         _shell   = shell;
         _service = service;
-
-        _view = CollectionViewSource.GetDefaultView(Apps);
-        _view.Filter = o => o is InstalledAppItem item && MatchesFilter(item);
-        ApplySort();
-
+        Recount();
         Refresh();
     }
 
-    // The footer box sets FilterText (literal); a search from the AI bar may instead install a compiled
-    // pattern, or an explicit set of names the agent picked. Checked most-specific first.
-    private bool MatchesFilter(InstalledAppItem item)
-    {
-        if (_pinnedNames is not null) return _pinnedNames.Contains(item.Name);
-        if (_filterRequest is not null) return _filterRequest.Matches(item.Name);
-        return string.IsNullOrWhiteSpace(FilterText) ||
-               item.Name.Contains(FilterText.Trim(), StringComparison.OrdinalIgnoreCase);
-    }
-
-    // Set when the filter came from a search request rather than the footer box.
-    private SearchRequest?  _filterRequest;
-    private HashSet<string>? _pinnedNames;
-
     partial void OnFilterTextChanged(string value)
     {
-        // Typing in the footer box supersedes any AI-driven filter.
-        if (!_suppressFilterReset) { _filterRequest = null; _pinnedNames = null; }
-        _view.Refresh();
+        if (!_showingSearch) Narrow(AppNameFilter.Typed(value));
     }
 
-    private bool _suppressFilterReset;
+    /// <summary>Empties the filter box, and with it any search the AI bar ran: every app shows again.</summary>
+    [RelayCommand]
+    private void ClearFilter() => FilterText = string.Empty;
+
+    private void Narrow(AppNameFilter filter)
+    {
+        _filter = filter;
+        Rows.ShowOnly(filter);
+        Recount();
+    }
+
+    /// <summary>Narrows to what a search chose, writing <paramref name="words"/> into the box as what it searched for.</summary>
+    private void ShowSearch(AppNameFilter filter, string words)
+    {
+        _showingSearch = true;
+        try { FilterText = words; }
+        finally { _showingSearch = false; }
+        Narrow(filter);
+    }
+
+    private void Recount()
+    {
+        CountText = _filter.NarrowsAnything
+            ? Str.Format("WindowsApps.Header.ShownCountFormat", Rows.Count, _apps.Count)
+            : Str.Format("WindowsApps.Header.CountFormat", _apps.Count);
+        IsFilteredEmpty = _filter.NarrowsAnything && Rows.Count == 0 && _apps.Count > 0;
+    }
 
     // ── Loading ───────────────────────────────────────────────────────────
     [RelayCommand]
@@ -102,16 +122,16 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IPageViewMo
 
     private void Populate(IReadOnlyList<InstalledApp> apps)
     {
-        Apps.Clear();
-        foreach (var app in apps) Apps.Add(new InstalledAppItem(app));
-        _view.Refresh();
+        _apps = apps.Select(app => new InstalledAppItem(app)).ToList();
+        OnPropertyChanged(nameof(Apps));
+        Rows.Hold(_apps);
+        Recount();
         RebindAdvancedOptions();
     }
 
     /// <summary>
-    /// A rescan replaces every row object, so an open Advanced-options pane would be left holding a
-    /// detached item. Re-point it at the equivalent new row — or close it if the app is gone (which is
-    /// what a successful uninstall looks like from here).
+    /// A rescan replaces every row object, so an open Advanced-options pane would be left holding a detached item. Re-point
+    /// it at the equivalent new row — or close it if the app is gone (which is what a successful uninstall looks like here).
     /// </summary>
     private void RebindAdvancedOptions()
     {
@@ -121,7 +141,7 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IPageViewMo
         var key = pane.Item.App.PackageFullName;
         var again = string.IsNullOrEmpty(key)
             ? null
-            : Apps.FirstOrDefault(a => a.App.PackageFullName == key);
+            : _apps.FirstOrDefault(a => a.App.PackageFullName == key);
 
         if (again is null) AdvancedOptions = null;
         else pane.Rebind(again);
@@ -130,46 +150,31 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IPageViewMo
     /// <summary>Pass 2 — measure the size of apps that didn't report one, then patch them in.</summary>
     private void StartSizePass()
     {
-        var pending = Apps.Where(a => a.SizeBytes is null
-                                      && !string.IsNullOrWhiteSpace(a.App.InstallLocation)).ToList();
+        var pending = _apps.Where(a => a.SizeBytes is null
+                                       && !string.IsNullOrWhiteSpace(a.App.InstallLocation)).ToList();
         if (pending.Count == 0) return;
 
-        var task = new FillAppSizesTask(pending);
+        var task = new FillAppSizesTask(pending.Select(item => item.App).ToList());
         _shell.QueueBackgroundTask(task, onComplete: _ =>
         {
-            foreach (var (item, size) in task.Measured)
-                item.SizeBytes = size;
+            foreach (var item in pending)
+                if (task.Measured.TryGetValue(item.App, out var size))
+                    item.TakeMeasuredSize(size);
 
-            // If the user is sorting by size, re-apply so the freshly-measured rows land in order.
-            if (SortColumn == nameof(InstalledAppItem.SizeBytes))
-                _view.Refresh();
+            // Sorted by size, the freshly measured rows move to where they now belong.
+            Rows.Reorder(InstalledAppOrder.Size);
         });
-    }
-
-    // ── Sorting ───────────────────────────────────────────────────────────
-    [RelayCommand]
-    private void SortBy(string column)
-    {
-        if (string.IsNullOrEmpty(column)) return;
-        if (SortColumn == column)
-            SortAscending = !SortAscending;
-        else
-        {
-            SortColumn    = column;
-            SortAscending = true;
-        }
-        ApplySort();
-    }
-
-    private void ApplySort()
-    {
-        _view.SortDescriptions.Clear();
-        _view.SortDescriptions.Add(new SortDescription(
-            SortColumn, SortAscending ? ListSortDirection.Ascending : ListSortDirection.Descending));
     }
 
     // ── Selection ─────────────────────────────────────────────────────────
     public void SetSelection(IReadOnlyList<InstalledAppItem> selected) => SelectedApps = selected;
+
+    /// <summary>An open Advanced options pane follows the selection to the next Store app, as an inspector does.</summary>
+    partial void OnSelectedAppChanged(InstalledAppItem? value)
+    {
+        if (AdvancedOptions is { } pane && value is { IsStore: true } && !ReferenceEquals(pane.Item, value))
+            OpenAdvancedOptions(value, forMove: false);
+    }
 
     // ── Uninstall ─────────────────────────────────────────────────────────
     [RelayCommand]
@@ -177,7 +182,7 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IPageViewMo
     {
         if (item is null) return;
 
-        var kind = item.App.Source == AppSource.Store
+        var kind = item.IsStore
             ? Str.Get("WindowsApps.Uninstall.ConfirmStore")
             : Str.Get("WindowsApps.Uninstall.ConfirmWin32");
 
@@ -280,42 +285,24 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IPageViewMo
         });
     }
 
-    // ── Query-handler hook ──────────────────────────────────────────────────
-    /// <summary>Sets the name filter from the shell input bar; returns null (handled silently).</summary>
-    public string? SetFilter(string text)
-    {
-        FilterText = text ?? string.Empty;
-        return null;
-    }
-
     // ── ISearchable ───────────────────────────────────────────────────────────
 
     public string SearchTargetDescription => "the installed application list, by application name";
 
-    public async Task<SearchOutcome> SearchAsync(SearchRequest request, bool display, CancellationToken ct)
+    public Task<SearchOutcome> SearchAsync(SearchRequest request, bool display, CancellationToken ct)
     {
         // Apps have names, not files — a filename glob isn't a constraint this list can honour.
         if (request.HasNameOnlyTerms)
-            return SearchOutcome.Unsupported("Filename filters don't apply to the application list.");
+            return Task.FromResult(SearchOutcome.Unsupported("Filename filters don't apply to the application list."));
 
         if (request.IsRegex && !request.TryCompileRegex(out _, out var error))
-            return SearchOutcome.Unsupported($"Invalid regular expression: {error}");
+            return Task.FromResult(SearchOutcome.Unsupported($"Invalid regular expression: {error}"));
 
-        // Snapshot the names off the UI thread's collection before scanning.
-        var matches = Apps.Where(a => request.Matches(a.Name)).ToList();
+        var matches = _apps.Where(a => request.Matches(a.Name)).ToList();
 
-        if (display)
-        {
-            _suppressFilterReset = true;
-            FilterText     = SearchSyntax.Format(request);
-            _filterRequest = request;
-            _pinnedNames   = null;
-            _suppressFilterReset = false;
-            _view.Refresh();
-        }
+        if (display) ShowSearch(AppNameFilter.Searched(request), SearchSyntax.Format(request));
 
-        await Task.CompletedTask;
-        return matches.Count == 0 ? SearchOutcome.None() : SearchOutcome.Found(HitsFor(matches));
+        return Task.FromResult(matches.Count == 0 ? SearchOutcome.None() : SearchOutcome.Found(HitsFor(matches)));
     }
 
     /// <summary>Pins the list to exactly the apps the agent chose, by name.</summary>
@@ -326,15 +313,10 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IPageViewMo
 
         // Decline rather than pin to nothing: see ServicesViewModel.ShowResultsAsync. Returning true here
         // told the agent it had narrowed the list when it had in fact emptied it.
-        var kept = Apps.Count(a => names.Contains(a.Name));
+        var kept = _apps.Count(a => names.Contains(a.Name));
         if (kept == 0) return Task.FromResult(false);
 
-        _suppressFilterReset = true;
-        FilterText     = Str.Format("WindowsApps.Filter.SelectedFormat", kept);
-        _filterRequest = null;
-        _pinnedNames   = names;
-        _suppressFilterReset = false;
-        _view.Refresh();
+        ShowSearch(AppNameFilter.Pinned(names), Str.Format("WindowsApps.Filter.SelectedFormat", kept));
         return Task.FromResult(true);
     }
 
@@ -346,26 +328,8 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IPageViewMo
             .ToList();
 
     // ── IPageViewModel ───────────────────────────────────────────────────────
-    public string GetContext()
-    {
-        if (SelectedApps.Count > 0)
-        {
-            var sb = new StringBuilder();
-            sb.AppendLine($"Installed apps — {SelectedApps.Count} selected:");
-            foreach (var a in SelectedApps)
-                sb.AppendLine($"  • {a.Name}{(string.IsNullOrEmpty(a.Version) ? "" : $" {a.Version}")}"
-                              + $"{(string.IsNullOrEmpty(a.Publisher) ? "" : $" — {a.Publisher}")}");
-            return sb.ToString().TrimEnd();
-        }
-
-        if (IsLoading) return "Installed applications: still scanning…";
-        if (Apps.Count == 0) return "Installed applications: none found.";
-
-        const int cap = 200;
-        var names = Apps.Take(cap).Select(a => a.Name);
-        var more  = Apps.Count > cap ? $" (+{Apps.Count - cap} more)" : "";
-        return $"{Apps.Count} installed applications: {string.Join(", ", names)}{more}";
-    }
+    public string GetContext() =>
+        InstalledAppsReport.Context(SelectedApps.Select(a => a.App).ToList(), AllApps(), IsLoading);
 
     /// <summary>Ready once pass 1 (the app list) has loaded; the background size pass enriches rows but
     /// isn't context-blocking. Tied to IsLoading so a failed scan still releases the send.</summary>
@@ -393,33 +357,23 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IPageViewMo
             (_, _) => Task.FromResult(ListInstalledApplications())),
     ];
 
+    private List<InstalledApp> AllApps() => _apps.Select(a => a.App).ToList();
+
     private ToolResult GetApplicationDetails(JsonObject args)
     {
         var name = args["name"]?.GetValue<string>()?.Trim();
         if (string.IsNullOrEmpty(name))
             return ToolResult.Error("No name given", "The 'name' argument is required.");
 
-        var match = Apps.FirstOrDefault(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase))
-                    ?? Apps.FirstOrDefault(a => a.Name.Contains(name, StringComparison.OrdinalIgnoreCase));
-        if (match is null)
+        if (InstalledAppsReport.Find(AllApps(), name) is not { } app)
             return ToolResult.Error($"'{name}' not found", $"No installed application matches '{name}'.");
 
-        var a = match.App;
-        var sb = new StringBuilder();
-        sb.AppendLine($"Name: {a.Name}");
-        sb.AppendLine($"Publisher: {a.Publisher ?? "—"}");
-        sb.AppendLine($"Version: {a.Version ?? "—"}");
-        sb.AppendLine($"Installed: {match.InstallDateText}");
-        sb.AppendLine($"Size: {match.SizeText}");
-        sb.AppendLine($"Source: {match.SourceLabel}");
-        sb.AppendLine($"Location: {a.InstallLocation ?? "—"}");
-        return ToolResult.Ok($"Details for {a.Name}", sb.ToString().TrimEnd());
+        return ToolResult.Ok($"Details for {app.Name}", InstalledAppsReport.Details(app));
     }
 
     private ToolResult ListInstalledApplications()
     {
-        if (Apps.Count == 0) return ToolResult.Ok("No applications", "No installed applications found.");
-        var names = Apps.Select(a => a.Name).OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase);
-        return ToolResult.Ok($"{Apps.Count} applications", string.Join("\n", names));
+        if (_apps.Count == 0) return ToolResult.Ok("No applications", "No installed applications found.");
+        return ToolResult.Ok($"{_apps.Count} applications", InstalledAppsReport.Names(AllApps()));
     }
 }
