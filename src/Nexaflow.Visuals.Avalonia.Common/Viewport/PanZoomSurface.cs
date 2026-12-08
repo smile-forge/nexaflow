@@ -197,6 +197,12 @@ public class PanZoomSurface : ContentControl
     private PanZoomView _drawn = new(1, 0, 0);
     private PanZoomView _glideFrom;
     private TimeSpan? _glideStarted;
+
+    /// <summary>How long the glide under way lasts: <see cref="GlideDuration"/> for a stepped zoom, a host's own for a move it asks for.</summary>
+    private TimeSpan _glideLength;
+
+    /// <summary>The glide under way is a host's slow move (<see cref="MoveTo"/>): eased in and out, and a hand on the surface stops it where it is drawn.</summary>
+    private bool _moving;
     private bool _gliding;
     private bool _frameAsked;
 
@@ -368,6 +374,18 @@ public class PanZoomSurface : ContentControl
         _fitPending = false;
     }
 
+    /// <summary>
+    /// A slow move a host asks for — a slideshow's drift across a picture: the view glides from where it is drawn to
+    /// <paramref name="view"/> over <paramref name="length"/>, eased in and out so it sets off and arrives at rest, and scaled at an
+    /// even rate about the one point the two views share, as a camera moves in on it. A hand on the surface stops it where it is.
+    /// </summary>
+    public void MoveTo(PanZoomView view, TimeSpan length)
+    {
+        if (view.Scale <= 0) return;
+        Show(view, glide: true, length: length);
+        _fitPending = false;
+    }
+
     /// <summary>A fit the surface still owes is paid once there is room and something to fit; otherwise the overview is redrawn.</summary>
     private void Refresh()
     {
@@ -398,16 +416,18 @@ public class PanZoomSurface : ContentControl
 
     /// <summary>
     /// The view is <paramref name="view"/> from now on; it is drawn there at once, or — <paramref name="glide"/> — over
-    /// <see cref="GlideDuration"/> from wherever it is drawn now, a glide under way included, so a run of wheel notches is one
-    /// unbroken movement.
+    /// <see cref="GlideDuration"/>, or a host's own <paramref name="length"/>, from wherever it is drawn now, a glide under way
+    /// included, so a run of wheel notches is one unbroken movement.
     /// </summary>
-    private void Show(PanZoomView view, bool report = true, bool glide = false)
+    private void Show(PanZoomView view, bool report = true, bool glide = false, TimeSpan? length = null)
     {
         View = view;
         ZoomPercent = view.Scale / NaturalScale * 100;
         SyncOverview();
 
-        if (glide && GlideDuration > TimeSpan.Zero && _drawn != view && TopLevel.GetTopLevel(this) is { } top)
+        _glideLength = length ?? GlideDuration;
+        _moving = length is not null;
+        if (glide && _glideLength > TimeSpan.Zero && _drawn != view && TopLevel.GetTopLevel(this) is { } top)
         {
             _glideFrom = _drawn;
             _glideStarted = null;
@@ -436,15 +456,16 @@ public class PanZoomSurface : ContentControl
         top.RequestAnimationFrame(OnGlideFrame);
     }
 
-    /// <summary>One frame of the glide: eased out, so it sets off at once and settles gently where it was asked to go.</summary>
+    /// <summary>One frame of the glide: eased out, so it sets off at once and settles gently where it was asked to go — or, a host's
+    /// slow move, eased in and out.</summary>
     private void OnGlideFrame(TimeSpan now)
     {
         _frameAsked = false;
         if (!_gliding) return;
 
         _glideStarted ??= now;
-        var progress = Math.Clamp((now - _glideStarted.Value).TotalMilliseconds / Math.Max(1, GlideDuration.TotalMilliseconds), 0, 1);
-        var eased = 1 - Math.Pow(1 - progress, 3);
+        var progress = Math.Clamp((now - _glideStarted.Value).TotalMilliseconds / Math.Max(1, _glideLength.TotalMilliseconds), 0, 1);
+        var eased = _moving ? progress * progress * (3 - 2 * progress) : 1 - Math.Pow(1 - progress, 3);
         Draw(PanZoomGeometry.Glide(_glideFrom, _view, eased));
 
         if (progress < 1 && TopLevel.GetTopLevel(this) is { } top) AskForGlideFrame(top);
@@ -581,6 +602,7 @@ public class PanZoomSurface : ContentControl
         if (e.Handled) return;   // something on the content already claimed this press
 
         // A hand on the surface takes it where it is going: a drag starts from the view, not from a glide on its way there.
+        if (_moving && _gliding) View = _drawn;   // a slow move stops where it is, rather than jumping to where it was going
         LandGlide();
 
         var point  = e.GetCurrentPoint(this);

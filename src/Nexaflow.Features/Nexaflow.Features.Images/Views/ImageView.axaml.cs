@@ -132,6 +132,7 @@ public partial class ImageView : UserControl, IKeyboardHandler, IDisposable
             >= ConsoleKey.D0 and <= ConsoleKey.D5 when bare => () => ViewModel.RateCommand.Execute(key - ConsoleKey.D0),
             >= ConsoleKey.NumPad0 and <= ConsoleKey.NumPad5 when bare => () => ViewModel.RateCommand.Execute(key - ConsoleKey.NumPad0),
             ConsoleKey.X when bare => () => ViewModel.ToggleRejectCommand.Execute(null),
+            ConsoleKey.Escape when ViewModel.Slideshow.IsPlaying => () => ViewModel.Slideshow.IsPlaying = false,
             ConsoleKey.Escape when ViewModel.IsFullScreen => ViewModel.ExitFullScreen,
             ConsoleKey.Escape when ViewModel.IsCompare => () => ViewModel.CloseCompareCommand.Execute(null),
             ConsoleKey.Spacebar or ConsoleKey.RightArrow when bare && ViewModel.IsCarousel => ViewModel.StepNext,

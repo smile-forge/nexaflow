@@ -33,6 +33,12 @@ When a tab holds more than one image, pick a view from the switch at the top lef
 - Jump to a picture: click its dot beneath the carousel. A long set shows twenty dots at a time, with arrows for the rest.
 - The pictures either side are made ready while you look, so a step shows its picture straight away, one dissolving into the next. A picture reached by a jump shows a quick preview while it sharpens.
 
+## Films
+
+- **Film** at the top plays the set as a film: each picture drifts slowly across the screen — moving in on one of its thirds, or drawing back from it — and dissolves into the next, six seconds each, shown at its own size so the drift never blurs it. The pictures go by the date each was taken; rejected pictures, and all but the sharpest of each burst, are left out. Esc, or the toggle, stops it. [Show me](locate:Image_Slideshow,Image_KenBurns)
+- Choose a song for it to play to — any MP3, AAC, WMA, FLAC or WAV — and it plays from the first note again if the film outlasts it. [Show me](locate:Image_SlideshowMusic,Image_SlideshowMusicClear)
+- **Save as MP4** makes the same film into a 1080p video, the pictures with their edits and the song faded in and out; a bar over the picture says how far it has got, and Cancel calls it off. [Show me](locate:Image_SlideshowExport,Image_SlideshowExportCancel)
+
 ## Comparing pictures
 
 - Ctrl+click two to four cards in the album, Explore or the collage to pick them — a tick marks each — then choose **Compare** at the top. They show side by side, each with its own fit, zoom and stars. [Show me](locate:Image_Compare)

@@ -282,6 +282,41 @@
                             </Border>
                         </Popup>
                     </Panel>
+                    <!-- The set as a film: each picture moving slowly, dissolving into the next, to a song; played here or saved as an MP4 -->
+                    <Button Classes="tool" Margin="0,0,6,0" IsVisible="{Binding HasMultiple}" ToolTip.Tip="{loc:Str Images.Slideshow.Tip}"
+                            AutomationProperties.AutomationId="Image_Slideshow" AutomationProperties.Name="{loc:Str Images.Slideshow.Label}">
+                        <icons:IconLabel Icon="fluent:filmstrip_play" Text="{loc:Str Images.Slideshow.Label}"/>
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedLeft">
+                                <StackPanel Width="270" Spacing="6" Margin="4">
+                                    <ToggleButton Classes="tool" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" IsChecked="{Binding Slideshow.IsPlaying, Mode=TwoWay}"
+                                                  ToolTip.Tip="{loc:Str Images.Slideshow.PlayTip}"
+                                                  AutomationProperties.AutomationId="Image_KenBurns" AutomationProperties.Name="{loc:Str Images.Slideshow.Play}">
+                                        <icons:IconLabel Icon="fluent:play" Text="{loc:Str Images.Slideshow.Play}"/>
+                                    </ToggleButton>
+                                    <TextBlock Text="{loc:Str Images.Slideshow.MusicLabel}" Classes="muted" FontSize="11" Margin="2,4,0,0"/>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Classes="tool" Command="{Binding Slideshow.ClearMusicCommand}" IsVisible="{Binding Slideshow.HasMusic}"
+                                                ToolTip.Tip="{loc:Str Images.Slideshow.ClearMusicTip}"
+                                                AutomationProperties.AutomationId="Image_SlideshowMusicClear" AutomationProperties.Name="{loc:Str Images.Slideshow.ClearMusicTip}">
+                                            <TextBlock Text="✕"/>
+                                        </Button>
+                                        <Button Classes="tool" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Command="{Binding Slideshow.ChooseMusicCommand}"
+                                                ToolTip.Tip="{loc:Str Images.Slideshow.ChooseMusicTip}"
+                                                AutomationProperties.AutomationId="Image_SlideshowMusic" AutomationProperties.Name="{loc:Str Images.Slideshow.ChooseMusicTip}">
+                                            <icons:IconLabel Icon="fluent:music_note_1" Text="{Binding Slideshow.MusicName}"/>
+                                        </Button>
+                                    </DockPanel>
+                                    <Button Classes="tool" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Command="{Binding Slideshow.ExportCommand}"
+                                            ToolTip.Tip="{loc:Str Images.Slideshow.ExportTip}"
+                                            AutomationProperties.AutomationId="Image_SlideshowExport" AutomationProperties.Name="{loc:Str Images.Slideshow.Export}">
+                                        <icons:IconLabel Icon="fluent:filmstrip_arrow_up" Text="{loc:Str Images.Slideshow.Export}"/>
+                                    </Button>
+                                    <TextBlock Text="{loc:Str Images.Slideshow.Order}" Classes="muted" FontSize="11" TextWrapping="Wrap" Margin="2,2,0,0"/>
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
                     <ToggleButton Classes="tool" IsChecked="{Binding IsAuto, Mode=TwoWay}" ToolTip.Tip="{loc:Str Images.Toolbar.AutoTip}" IsVisible="{Binding HasMultiple}"
                                   AutomationProperties.AutomationId="Image_AutoAdvance">
                         <StackPanel Orientation="Horizontal">
@@ -324,6 +359,22 @@
                     </Button>
                     <TextBlock Text="{Binding ReadPage.ConversionNotice}" TextWrapping="Wrap" VerticalAlignment="Center"
                                AutomationProperties.AutomationId="Image_ConversionNotice" AutomationProperties.Name="{Binding ReadPage.ConversionNotice}"/>
+                </DockPanel>
+            </Border>
+            <!-- The film being got ready, or saved as an MP4: how far it has got, and a way to call the saving off -->
+            <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="12,6"
+                    IsVisible="{Binding Slideshow.IsPreparing}">
+                <TextBlock Text="{loc:Str Images.Slideshow.Preparing}" Classes="muted"/>
+            </Border>
+            <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="12,6"
+                    IsVisible="{Binding Slideshow.IsExporting}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Classes="tool" Command="{Binding Slideshow.CancelExportCommand}" Margin="12,0,0,0"
+                            AutomationProperties.AutomationId="Image_SlideshowExportCancel" AutomationProperties.Name="{loc:Str Images.Slideshow.Cancel}">
+                        <TextBlock Text="{loc:Str Images.Slideshow.Cancel}"/>
+                    </Button>
+                    <ProgressBar DockPanel.Dock="Right" Width="160" Minimum="0" Maximum="100" Value="{Binding Slideshow.ExportPercent}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                    <TextBlock Text="{Binding Slideshow.ExportNote}" VerticalAlignment="Center" AutomationProperties.AutomationId="Image_SlideshowExportNote"/>
                 </DockPanel>
             </Border>
         </StackPanel>

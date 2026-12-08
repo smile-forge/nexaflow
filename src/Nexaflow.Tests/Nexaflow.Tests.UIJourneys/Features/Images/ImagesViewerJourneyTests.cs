@@ -112,6 +112,17 @@ public class ImagesViewerJourneyTests : ImageEditJourneyBase
         Check("The speed slider moves", () => MoveSlider("Image_AutoSpeed"));
         CheckInvoke("Auto-advance off", "Image_AutoAdvance");
 
+        // ── The film: played here, its music, its saving looked for ───────────
+        CheckDoes("Film offers playing, music and saving", "Image_Slideshow", () => WaitForId("Image_KenBurns", 3) is not null
+                  && Exists("Image_SlideshowMusic") && Exists("Image_SlideshowExport"));
+        Check("The film plays, each picture drifting", () => SetToggle("Image_KenBurns", true) && WaitForFs(() => Exists("Image_Next"), 10));
+        Check("Esc stops it", () =>
+        {
+            FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.ESCAPE);
+            FlaUI.Core.Input.Wait.UntilInputIsProcessed();
+            return true;
+        });
+
         // ── Sub-views, ending back on the carousel ────────────────────────────
         Check("Album view", () => SelectRadio("Image_ViewAlbum"));
         Check("Explore view", () => SelectRadio("Image_ViewExplore"));

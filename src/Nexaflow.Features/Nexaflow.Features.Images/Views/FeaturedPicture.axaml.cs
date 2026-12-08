@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Nexaflow.Features.Images.Model;
 using Nexaflow.Features.Images.ViewModels;
 using Nexaflow.Interaction.Viewport;
 using Nexaflow.Visuals.Avalonia.Common.Viewport;
@@ -143,6 +144,9 @@ public partial class FeaturedPicture : UserControl
             case nameof(IFeaturedPicture.FitToWindow) when !_readerZoomed:
                 Refit(force: true, glide: true);
                 break;
+            case nameof(IFeaturedPicture.Moving):
+            Move();
+            break;
             case nameof(IFeaturedPicture.Preview):
                 Fade.Release();   // the quick look, or the picture it stood in for, is what shows now
                 break;
@@ -183,7 +187,9 @@ public partial class FeaturedPicture : UserControl
         _frame.Width = natural.Width;
         _frame.Height = natural.Height;
         Surface.Extent = new CanvasBounds(-FitMargin, -FitMargin, natural.Width + FitMargin, natural.Height + FitMargin);
-        if (another) Refit(force: true);   // a new picture is shown where it belongs at once: the cross-fade carries the change
+        if (!another) return;
+        Refit(force: true);   // a new picture is shown where it belongs at once: the cross-fade carries the change
+        Move();               // and, while a film plays, sets off on its slow move
     }
 
     /// <summary>Fitted, the picture fills its room again; at its own size, a new picture is shown at 100%. The reader's own switch
@@ -201,6 +207,34 @@ public partial class FeaturedPicture : UserControl
         {
             _following = false;
         }
+    }
+
+    /// <summary>
+    /// While a film plays, the picture its move is for drifts across the room: landed on the move's first framing, then gliding to its
+    /// last over the time the picture shows, the framings worked out for this room's shape. A hand on the picture stops it there.
+    /// </summary>
+    private void Move()
+    {
+        if (_page?.Moving is not { } shot || shot.Index != _shownIndex || _shown.Width <= 0 || Surface.Bounds.Width <= 0 || Surface.Bounds.Height <= 0) return;
+        double width = Surface.Bounds.Width, height = Surface.Bounds.Height;
+        var move = KenBurns.For(_shown.Width, _shown.Height, width / height, shot.Seed);
+        _following = true;
+        try
+        {
+            Surface.RestoreView(ViewOf(move.From, width, height));
+            Surface.MoveTo(ViewOf(move.To, width, height), shot.Length);
+        }
+        finally
+        {
+            _following = false;
+        }
+    }
+
+    /// <summary>The view that fills the room with <paramref name="part"/> of the picture, whose shape is the room's.</summary>
+    private PanZoomView ViewOf(FramedPart part, double width, double height)
+    {
+        double scale = width / (part.Width * _shown.Width);
+        return new PanZoomView(scale, width / 2 - part.CentreX * _shown.Width * scale, height / 2 - part.CentreY * _shown.Height * scale);
     }
 
     /// <summary>

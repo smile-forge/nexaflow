@@ -534,6 +534,9 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         _facts = new ShotFactsCache(_editing.FileSystem);
         Timeline = new PictureTimeline(_facts, shell, _cts.Token);
         Map = new PictureMap(_facts, shell, _cts.Token);
+        Slideshow = new PictureSlideshow(() => Thumbnails, index => CurrentIndex = index, _facts, () => _shotLooks ??= new ShotLooks(_editing, _facts),
+                                         _editing, Stage.KeptByTools, shell, _cts.Token);
+        Slideshow.PropertyChanged += OnSlideshowChanged;
         Stage.SessionShown    += OnSessionShown;
         Stage.FrameShown      += OnFrameShownForPreview;
         Stage.Changed         += OnRecipeChanged;
@@ -602,6 +605,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         OnPropertyChanged(nameof(IsFilteredOut));
         if (IsTimeline) Timeline.Show(Thumbnails);   // the timeline and the map follow the set as it is narrowed or grows
         if (IsMap) Map.Show(Thumbnails);
+        Slideshow.IsPlaying = false;   // the film is of the set it started with: narrowed or grown, it stops
     }
 
     /// <summary>
@@ -1001,6 +1005,38 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
     /// <summary>Where the set's pictures were taken, on an offline map of the world.</summary>
     public PictureMap Map { get; }
+
+    /// <summary>The set as a film: played here, each picture moving slowly, to a song — or saved as an MP4.</summary>
+    public PictureSlideshow Slideshow { get; }
+
+    /// <summary>The slow move the picture on show makes while the film plays.</summary>
+    public KenBurnsShot? Moving => Slideshow.Moving;
+
+    /// <summary>Whether the picture was fitted before the film took it to its own size.</summary>
+    private bool _fitBeforeFilm = true;
+
+    /// <summary>
+    /// The film playing takes the carousel, the picture at its own size, so a slow zoom magnifies the picture's own pixels; stopped, the
+    /// picture is fitted as it was.
+    /// </summary>
+    private void OnSlideshowChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(PictureSlideshow.Moving):
+                OnPropertyChanged(nameof(Moving));
+                break;
+            case nameof(PictureSlideshow.IsPlaying) when Slideshow.IsPlaying:
+                _fitBeforeFilm = FitToWindow;
+                IsAuto = false;
+                ViewMode = ImageViewMode.Carousel;
+                FitToWindow = false;
+                break;
+            case nameof(PictureSlideshow.IsPlaying):
+                FitToWindow = _fitBeforeFilm;
+                break;
+        }
+    }
 
     private static readonly HashSet<string> RaisedStageProperties =
     [
@@ -1453,6 +1489,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         _thumbRefresh.Dispose();
         _ratingWrites.Dispose();   // what is waiting is written now, not dropped
         ClosePanes();
+        Slideshow.Dispose();
         _cts.Cancel();
         Stage.Show(null);
         _sessions.Dispose();

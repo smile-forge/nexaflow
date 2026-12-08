@@ -141,13 +141,103 @@
           }
         ]
       }
+    },
+    "images-slideshow": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ImageViewModel.cs",
+          "class": "ImageViewModel",
+          "method": "OnIsAutoChanged"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ImageViewModel.cs",
+          "class": "ImageViewModel",
+          "method": "Advance"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/PictureSlideshow.cs",
+          "class": "PictureSlideshow"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Model/KenBurns.cs",
+          "class": "KenBurns"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Model/KenBurns.cs",
+          "class": "SlideshowOrder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Services/SlideshowVideo.cs",
+          "class": "SlideshowVideo"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Audio/MusicReader.cs",
+          "class": "MusicReader"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Audio/MusicPlayback.cs",
+          "class": "MusicPlayback"
+        },
+        {
+          "type": "markdown",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Localization/en/help/Images.md",
+          "title_path": [
+            "Images",
+            "Films"
+          ]
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImagesViewModelTests.cs",
+            "class": "ImagesViewModelTests",
+            "method": "AutoSpeed_RoundTrips_AndLabelsCorrectly"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/PictureSlideshowTests.cs",
+            "class": "PictureSlideshowTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.IO/Common/Video/Mp4EncoderTests.cs",
+            "class": "Mp4EncoderTests",
+            "method": "AClipWithSound_CarriesItAsAac_WhichReadsBackAsTheToneWritten"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Images/ImagesViewerJourneyTests.cs",
+            "class": "ImagesViewerJourneyTests",
+            "method": "ImagesViewer_Journey"
+          }
+        ],
+        "theming": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Views/ImageView.axaml"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 9,
+  "changed_sets": 12,
   "touched_nodes": [
     "images-fixes",
     "images-map",
+    "images-slideshow",
     "images-timeline"
   ]
 }
