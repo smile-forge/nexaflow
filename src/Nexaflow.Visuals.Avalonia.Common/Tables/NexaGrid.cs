@@ -640,7 +640,7 @@ public partial class NexaGrid : TemplatedControl
         var shown = width > 0 ? ColumnWidths.Visible(_offsets, left, left + width) : null;
         if (shown == _columnsOnScreen) return;
         _columnsOnScreen = shown;
-        foreach (var row in RealizedRows) row.OnColumnLayoutChanged();
+        _rowsPresenter?.OnColumnLayoutChanged();
     }
 
     internal void OnColumnWidthChanged() => LayOutColumns();
@@ -659,7 +659,7 @@ public partial class NexaGrid : TemplatedControl
 
         _headers?.InvalidateMeasure();
         _rowsPresenter?.InvalidateMeasure();
-        foreach (var row in RealizedRows) row.OnColumnLayoutChanged();
+        _rowsPresenter?.OnColumnLayoutChanged();
     }
 
     // ── Sorting ────────────────────────────────────────────────────────────

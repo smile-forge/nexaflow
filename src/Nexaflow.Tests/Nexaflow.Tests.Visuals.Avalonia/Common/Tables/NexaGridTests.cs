@@ -74,6 +74,122 @@ public class NexaGridTests
     });
 
     /// <summary>
+    /// A column that takes the room the others leave (<c>*</c>) is as wide in every row as its header — the width it comes to once
+    /// the grid knows how wide it is, not the least it may be, which is all it could have before.
+    /// </summary>
+    [TestMethod]
+    public void AColumnTakingTheRoomLeft_IsAsWideInItsRowsAsItsHeader() => NexaGridHarness.Run(NexaGridHarness.Items(100), h =>
+    {
+        var path = h.Grid.Columns[^1];
+        Assert.IsTrue(path.ActualWidth > 400, $"the star column took the room left, not {path.ActualWidth}");
+        var header = h.Grid.HeadersPresenter!.Children.OfType<NexaGridColumnHeader>().Single(x => x.Column == path);
+        Assert.AreEqual(path.ActualWidth, header.Bounds.Width, 0.5, "its header");
+
+        foreach (var row in h.Rows)
+        {
+            Assert.AreEqual(path.ActualWidth, row.CellFor(path)!.Bounds.Width, 0.5, $"row {row.Index}'s cell");
+            Assert.AreEqual(h.Grid.ColumnsWidth, row.Bounds.Width, 0.5, $"row {row.Index} reaches its last cell's edge, not short of it");
+        }
+    }, setUp: grid =>
+    {
+        grid.Columns.Clear();
+        grid.Columns.Add(new NexaGridTextColumn { Header = "Module", Width = new GridLength(200), Text = new Binding(nameof(GridItem.Name)) });
+        grid.Columns.Add(new NexaGridTextColumn { Header = "Base", Width = new GridLength(120), Text = new Binding(nameof(GridItem.Size)) });
+        grid.Columns.Add(new NexaGridTextColumn { Header = "Size", Width = new GridLength(90), Text = new Binding(nameof(GridItem.Size)) });
+        grid.Columns.Add(new NexaGridTextColumn
+        {
+            Header = "Path", Width = new GridLength(1, GridUnitType.Star), MinWidth = 200, Text = new Binding(nameof(GridItem.Kind)),
+        });
+    }, width: 1100);
+
+    [TestMethod]
+    public void AColumnTakingTheRoomLeft_FollowsTheGridAsItGrows() => NexaGridHarness.Run(NexaGridHarness.Items(100), h =>
+    {
+        var path = h.Grid.Columns[^1];
+        Assert.AreEqual(200, path.ActualWidth, 0.5, "narrow, the star column has its least");
+
+        h.Window.Width = 1100;
+        h.Settle();
+
+        Assert.IsTrue(path.ActualWidth > 400, $"the star column took the room left, not {path.ActualWidth}");
+        foreach (var row in h.Rows)
+        {
+            Assert.AreEqual(path.ActualWidth, row.CellFor(path)!.Bounds.Width, 0.5, $"row {row.Index}'s cell");
+            Assert.AreEqual(h.Grid.ColumnsWidth, row.Bounds.Width, 0.5, $"row {row.Index} reaches its last cell's edge, not short of it");
+        }
+    }, setUp: grid =>
+    {
+        grid.Columns.Clear();
+        grid.Columns.Add(new NexaGridTextColumn { Header = "Module", Width = new GridLength(200), Text = new Binding(nameof(GridItem.Name)) });
+        grid.Columns.Add(new NexaGridTextColumn { Header = "Base", Width = new GridLength(120), Text = new Binding(nameof(GridItem.Size)) });
+        grid.Columns.Add(new NexaGridTextColumn { Header = "Size", Width = new GridLength(90), Text = new Binding(nameof(GridItem.Size)) });
+        grid.Columns.Add(new NexaGridTextColumn
+        {
+            Header = "Path", Width = new GridLength(1, GridUnitType.Star), MinWidth = 200, Text = new Binding(nameof(GridItem.Kind)),
+        });
+    }, width: 500);
+
+    /// <summary>
+    /// Widths that change while the rows wait to be used again — the rows handed in afresh, then a column resized, before the
+    /// grid lays out — reach those rows too: each comes back with every cell as wide as its column now is, even a row that comes
+    /// back to the very item it showed, whose words give its cells no reason of their own to be laid out again.
+    /// </summary>
+    [TestMethod]
+    public void ColumnsResized_WhileRowsWaitToBeUsedAgain_ComeBackAtTheirNewWidths()
+    {
+        var only = new GridItem("module.dll", 1, @"C:\Windows\System32\module.dll");
+        NexaGridHarness.Run(new ObservableCollection<GridItem> { only }, h =>
+        {
+            h.Grid.ItemsSource = new ObservableCollection<GridItem> { only };
+            h.Grid.Columns[0].Width = new GridLength(300);
+            h.Settle();
+
+            var row = h.Row(0);
+            foreach (var column in h.Grid.Columns)
+                Assert.AreEqual(column.ActualWidth, row.CellFor(column)!.Bounds.Width, 0.5, $"the {column.Header} cell");
+            Assert.AreEqual(h.Grid.ColumnsWidth, row.Bounds.Width, 0.5, "the row reaches its last cell's edge, not short of it");
+        }, setUp: grid =>
+        {
+            grid.Columns.Clear();
+            grid.Columns.Add(new NexaGridTextColumn { Header = "Module", Width = new GridLength(200), Text = new Binding(nameof(GridItem.Name)) });
+            grid.Columns.Add(new NexaGridTextColumn
+            {
+                Header = "Path", Width = new GridLength(1, GridUnitType.Star), MinWidth = 200, Text = new Binding(nameof(GridItem.Kind)),
+            });
+        }, width: 1100);
+    }
+
+    /// <summary>
+    /// A grid first shown when its tab is opened — its rows handed in while it was hidden — lays its star column out at the room
+    /// left in every row, as its header has it.
+    /// </summary>
+    [TestMethod]
+    public void AGridFirstShownLater_LaysItsStarColumnOutInEveryRow() => NexaGridHarness.Run(NexaGridHarness.Items(100), h =>
+    {
+        h.Grid.IsVisible = true;
+        h.Settle();
+
+        var path = h.Grid.Columns[^1];
+        Assert.IsTrue(path.ActualWidth > 400, $"the star column took the room left, not {path.ActualWidth}");
+        foreach (var row in h.Rows)
+        {
+            Assert.AreEqual(path.ActualWidth, row.CellFor(path)!.Bounds.Width, 0.5, $"row {row.Index}'s cell");
+            Assert.AreEqual(h.Grid.ColumnsWidth, row.Bounds.Width, 0.5, $"row {row.Index} reaches its last cell's edge, not short of it");
+        }
+    }, setUp: grid =>
+    {
+        grid.IsVisible = false;
+        grid.Columns.Clear();
+        grid.Columns.Add(new NexaGridTextColumn { Header = "Module", Width = new GridLength(200), Text = new Binding(nameof(GridItem.Name)) });
+        grid.Columns.Add(new NexaGridTextColumn { Header = "Base", Width = new GridLength(120), Text = new Binding(nameof(GridItem.Size)) });
+        grid.Columns.Add(new NexaGridTextColumn { Header = "Size", Width = new GridLength(90), Text = new Binding(nameof(GridItem.Size)) });
+        grid.Columns.Add(new NexaGridTextColumn
+        {
+            Header = "Path", Width = new GridLength(1, GridUnitType.Star), MinWidth = 200, Text = new Binding(nameof(GridItem.Kind)),
+        });
+    }, width: 1100);
+
+    /// <summary>
     /// A table rebuilt — its rows handed in afresh, then its columns replaced before the grid lays out again, as Tabular does
     /// after a rename or a merge — shows only the new columns' cells: rows waiting to be used again let go of the old columns'
     /// cells too, rather than drawing them over the new ones when they come back.
