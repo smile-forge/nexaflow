@@ -28,6 +28,9 @@ public static class SlideshowVideo
     /// <summary>How long the song takes to come up at the start, and to fade away at the end, in seconds.</summary>
     private const double FadeIn = 1, FadeOut = 2;
 
+    /// <summary>The song as the film carries it: AAC at 48 kHz in stereo, whatever the file holds.</summary>
+    private const int MusicRate = 48_000, MusicChannels = 2;
+
     /// <param name="pictures">Each picture to show, in order, made when the film reaches it; the film disposes of what each makes.</param>
     /// <param name="music">The song it plays to; none where null.</param>
     /// <param name="into">Where the MP4 is written: a stream that can seek.</param>
@@ -37,18 +40,19 @@ public static class SlideshowVideo
         if (pictures.Count == 0) throw new ArgumentException("A film has at least one picture.", nameof(pictures));
 
         int frames = (int)Math.Ceiling(film.SecondsFor(pictures.Count) * film.FramesPerSecond);
-        int samplesPerFrame = MusicReader.SampleRate / film.FramesPerSecond;
+        int samplesPerFrame = MusicRate / film.FramesPerSecond;
         double aspect = (double)film.Width / film.Height;
         var held = new Dictionary<int, Task<SKImage>>();
         Task<SKImage> Picture(int index) => held.TryGetValue(index, out var made) ? made : held[index] = pictures[index](ct);
 
-        using var song = music is null ? null : new MusicReader(music);
+        using var song = music is null ? null : new ConvertedSound(SoundFiles.Open(music), MusicRate, MusicChannels);
         using var encoder = new Mp4Encoder(into, film.Width, film.Height, film.FramesPerSecond,
-                                           song is null ? null : new Mp4Audio(MusicReader.SampleRate, MusicReader.Channels));
+                                           song is null ? null : new Mp4Audio(MusicRate, MusicChannels));
         using var frame = new SKBitmap(new SKImageInfo(film.Width, film.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
         using var canvas = new SKCanvas(frame);
         var rgb = new byte[film.Width * film.Height * 3];
-        var pcm = new short[samplesPerFrame * MusicReader.Channels];
+        var sound = new float[samplesPerFrame * MusicChannels];
+        var pcm = new short[sound.Length];
         try
         {
             for (int f = 0; f < frames; f++)
@@ -80,8 +84,9 @@ public static class SlideshowVideo
                 encoder.AddFrame(rgb);
                 if (song is not null)
                 {
-                    Fill(song, pcm);
-                    Fade(pcm, (double)f * samplesPerFrame, frames * (double)samplesPerFrame);
+                    Fill(song, sound);
+                    Fade(sound, (double)f * samplesPerFrame, frames * (double)samplesPerFrame);
+                    Quantise(sound, pcm);
                     encoder.AddAudio(pcm);
                 }
                 progress?.Report((f + 1.0) / frames);
@@ -126,28 +131,33 @@ public static class SlideshowVideo
     }
 
     /// <summary>The next of the song, from its beginning again where it has ended; silence where it holds none.</summary>
-    private static void Fill(MusicReader song, short[] pcm)
+    private static void Fill(ConvertedSound song, float[] sound)
     {
-        int read = song.Read(pcm);
-        if (read < pcm.Length && song.Ended)
+        int read = song.Read(sound);
+        if (read < sound.Length)
         {
-            song.Restart();
-            read += song.Read(pcm.AsSpan(read));
+            song.Seek(0);
+            read += song.Read(sound.AsSpan(read));
         }
-        pcm.AsSpan(read).Clear();
+        sound.AsSpan(read).Clear();
     }
 
     /// <summary>The song brought up over the film's first second and faded away over its last two.</summary>
-    private static void Fade(short[] pcm, double startSample, double totalSamples)
+    private static void Fade(float[] sound, double startSample, double totalSamples)
     {
-        double fadeIn = FadeIn * MusicReader.SampleRate, fadeOut = FadeOut * MusicReader.SampleRate;
-        for (int i = 0; i < pcm.Length / MusicReader.Channels; i++)
+        double fadeIn = FadeIn * MusicRate, fadeOut = FadeOut * MusicRate;
+        for (int i = 0; i < sound.Length / MusicChannels; i++)
         {
             double at = startSample + i;
-            double gain = Math.Min(1, at / fadeIn) * Math.Clamp((totalSamples - at) / fadeOut, 0, 1);
+            float gain = (float)(Math.Min(1, at / fadeIn) * Math.Clamp((totalSamples - at) / fadeOut, 0, 1));
             if (gain >= 1) continue;
-            for (int c = 0; c < MusicReader.Channels; c++)
-                pcm[i * MusicReader.Channels + c] = (short)(pcm[i * MusicReader.Channels + c] * gain);
+            for (int c = 0; c < MusicChannels; c++) sound[i * MusicChannels + c] *= gain;
         }
+    }
+
+    /// <summary>The sound as the encoder takes it: 16-bit, clipped at full scale.</summary>
+    private static void Quantise(float[] sound, short[] pcm)
+    {
+        for (int i = 0; i < sound.Length; i++) pcm[i] = (short)Math.Clamp(sound[i] * 32767f, short.MinValue, short.MaxValue);
     }
 }

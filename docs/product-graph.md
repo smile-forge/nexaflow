@@ -561,7 +561,7 @@ This is the graph's strongest area.
 |---|---|---|
 | What calls this? / What does this call? | `graph node <id>` — shows **both directions** plus hyperedges, in one call | ✅ |
 | If I change this class/function, what could be affected? | `graph node <id>` for direct callers, `graph walk <id> --hops 2` for the neighbourhood; for a declaration you edit, the edit's own `impact:` lines | ✅ |
-| Which external dependencies are involved? | `graph node external:<Name>` → every consuming project. *This is the NAudio case in CLAUDE.md* | ✅ |
+| Which external dependencies are involved? | `graph node external:<Name>` → every consuming project — what CLAUDE.md asks before a package is bumped or removed | ✅ |
 | Which tests exercise this code? | `nfi test <id> --list`; or `graph node product:<slug>` → `tests` edges | 🟡 — the `tests` edges are **declared** (`[CoversNode]` + tree snaplinks), not derived from call paths; `nfi test` adds the compiler-bound tests of what uses it |
 | What is the smallest set of files I need to understand first? | `graph context <id>` — node, its source, neighbours, owning feature, **and the list of files that feature owns** | ✅ |
 | What are the blast-radius boundaries? | `graph walk --hops 2` for code, `depends_on` for the project boundary | 🟡 |

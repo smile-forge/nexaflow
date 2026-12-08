@@ -1,0 +1,187 @@
+{
+  "branch": "claude/audio-onto-media-570047",
+  "nodes": {
+    "audio-fft": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SoundSpectrum.cs",
+          "class": "SoundSpectrum",
+          "method": "Measure"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Services/AudioPlaybackEngine.cs",
+          "class": "AudioPlaybackEngine",
+          "method": "MeasureBands"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Media/Audio/SoundSpectrumTests.cs",
+            "class": "SoundSpectrumTests"
+          }
+        ]
+      }
+    },
+    "audio-spectrum": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Controls/SpectrumAnalyzerControl.cs",
+          "class": "SpectrumAnalyzerControl",
+          "method": "OnRender"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Audio/Services/AudioPlaybackEngine.cs",
+          "class": "AudioPlaybackEngine",
+          "method": "MeasureBands"
+        }
+      ]
+    },
+    "owned-video": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.AiHost/Filming/VideoModelTests.cs",
+            "class": "VideoModelTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.AiHost/Filming/WanSamplerTests.cs",
+            "class": "WanSamplerTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Media/Video/Mp4EncoderTests.cs",
+            "class": "Mp4EncoderTests"
+          }
+        ]
+      }
+    },
+    "media-sound": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/ISoundSource.cs",
+          "class": "ISoundSource"
+        }
+      ]
+    },
+    "media-sound-files": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SoundFiles.cs",
+          "class": "SoundFiles"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/MediaFoundationSound.cs",
+          "class": "MediaFoundationSound"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/VorbisSound.cs",
+          "class": "VorbisSound"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/OpusSound.cs",
+          "class": "OpusSound"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Media/Audio/SoundFilesTests.cs",
+            "class": "SoundFilesTests"
+          }
+        ]
+      }
+    },
+    "media-sound-conversion": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/ConvertedSound.cs",
+          "class": "ConvertedSound"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SampleRateConverter.cs",
+          "class": "SampleRateConverter"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/ChannelMix.cs",
+          "class": "ChannelMix"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Media/Audio/SampleRateConverterTests.cs",
+            "class": "SampleRateConverterTests"
+          }
+        ]
+      }
+    },
+    "media-sound-playback": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SoundPlayback.cs",
+          "class": "SoundPlayback"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SoundFeed.cs",
+          "class": "SoundFeed"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SoundTap.cs",
+          "class": "SoundTap"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Media/Audio/SoundFeedTests.cs",
+            "class": "SoundFeedTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Media/Audio/SoundTapTests.cs",
+            "class": "SoundTapTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Media/Audio/SoundPlaybackTests.cs",
+            "class": "SoundPlaybackTests"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 11,
+  "touched_nodes": [
+    "audio-fft",
+    "audio-spectrum",
+    "media-sound",
+    "media-sound-conversion",
+    "media-sound-files",
+    "media-sound-playback",
+    "owned-video"
+  ]
+}

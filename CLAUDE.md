@@ -72,7 +72,7 @@ src/
   Nexaflow.Visuals.Avalonia.Terminal/ the Avalonia terminal surface (NexaTerminalSurface) over that display, handing what is typed to the page
   Nexaflow.IO.Common/                 WPF-free IO leaves: encoding, glob, hashing, codec/archive contracts, VFS, file watching, the shell's file types, icons and cloud statuses
   Nexaflow.IO.Terminal/               PTY host, shells, a shell's life as a TerminalSession, and the console's toolkit-free logic
-  Nexaflow.Media/                     WPF-free media: codecs carried as our own memory-safe source, a folder each with its licence (Jbig2, Jpeg, Jpeg2000), and Windows' own sound and video stack — Audio (WASAPI speech, songs read and played), Video (MP4 written)
+  Nexaflow.Media/                     WPF-free media: codecs carried as our own memory-safe source, a folder each with its licence (Jbig2, Jpeg, Jpeg2000), and Windows' own sound and video stack — Audio (WASAPI speech; any sound file decoded, converted and played, Ogg Vorbis and Opus by NVorbis and Concentus), Video (MP4 written)
   Nexaflow.Syntax/                    tree-sitter engine + StructuralEdit; grammars built from submodules (externals.md)
   Nexaflow.Services.Initiatives/      WPF-free product tree + graph backend — never references WPF/Core/Features
   Nexaflow.Services.Initiatives.Cli/  nfi

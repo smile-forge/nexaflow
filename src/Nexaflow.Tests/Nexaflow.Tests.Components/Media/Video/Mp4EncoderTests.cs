@@ -3,7 +3,7 @@ using Nexaflow.Media.Video;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Media.Audio;
 
-namespace Nexaflow.Tests.IO.Common.Video;
+namespace Nexaflow.Tests.Components.Media;
 
 /// <summary>
 /// The MP4 writer, read back box by box (<see cref="Mp4Reader"/>): one H.264 track of the frames written, at
@@ -49,20 +49,20 @@ public class Mp4EncoderTests
     [TestMethod]
     public void AClipWithSound_CarriesItAsAac_WhichReadsBackAsTheToneWritten()
     {
-        const int width = 64, height = 64, rate = 25, seconds = 2;
+        const int width = 64, height = 64, rate = 25, seconds = 2, sampleRate = 48_000, channels = 2;
         var path = Path.Combine(TestTemp.CreateSubdirectory("nexaflow-mp4-").FullName, "tone.mp4");
         using (var file = File.Create(path))
-        using (var encoder = new Mp4Encoder(file, width, height, rate, new Mp4Audio(MusicReader.SampleRate, MusicReader.Channels)))
+        using (var encoder = new Mp4Encoder(file, width, height, rate, new Mp4Audio(sampleRate, channels)))
         {
             var rgb = new byte[width * height * 3];
-            int perFrame = MusicReader.SampleRate / rate;
-            var tone = new short[perFrame * MusicReader.Channels];
+            int perFrame = sampleRate / rate;
+            var tone = new short[perFrame * channels];
             for (int f = 0; f < seconds * rate; f++)
             {
                 for (int i = 0; i < perFrame; i++)
                 {
                     // A 1 kHz tone at half scale, the same in both ears.
-                    short value = (short)(16000 * Math.Sin(2 * Math.PI * 1000 * (f * perFrame + i) / MusicReader.SampleRate));
+                    short value = (short)(16000 * Math.Sin(2 * Math.PI * 1000 * (f * perFrame + i) / sampleRate));
                     tone[2 * i] = tone[2 * i + 1] = value;
                 }
                 encoder.AddFrame(rgb);
@@ -74,8 +74,9 @@ public class Mp4EncoderTests
         var clip = Mp4Reader.Read(File.ReadAllBytes(path));
         Assert.AreEqual(2, clip.Tracks, "its frames and its sound");
 
-        using var song = new MusicReader(path);
-        var read = new short[MusicReader.SampleRate * MusicReader.Channels];
+        using var song = SoundFiles.Open(path);
+        Assert.AreEqual((sampleRate, channels), (song.SampleRate, song.Channels), "read back at the rate and channels written");
+        var read = new float[sampleRate * channels];
         long total = 0;
         double loudest = 0;
         int n;
@@ -84,11 +85,10 @@ public class Mp4EncoderTests
             total += n;
             for (int i = 0; i < n; i++) loudest = Math.Max(loudest, Math.Abs(read[i]));
         }
-        Assert.IsTrue(song.Ended);
-        Assert.AreEqual(seconds * MusicReader.SampleRate * MusicReader.Channels, total, 0.05 * total, "as long as it was written, near enough for AAC's priming");
-        Assert.AreEqual(16000, loudest, 2500, "the tone, at the level it was written");
+        Assert.AreEqual(seconds * sampleRate * channels, total, 0.05 * total, "as long as it was written, near enough for AAC's priming");
+        Assert.AreEqual(16000 / 32768.0, loudest, 2500 / 32768.0, "the tone, at the level it was written");
 
-        song.Restart();
+        song.Seek(0);
         Assert.IsTrue(song.Read(read) > 0, "and from its beginning again");
     }
 

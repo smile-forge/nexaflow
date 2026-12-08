@@ -1,10 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The audio player: playback through NAudio with a spectrum tap, a play queue, the whole track's waveform as its seek bar, timed
-    lyrics and a tag editor; and the As Audio and Play Folder actions (FileActions/). What no view needs is its model (Models/: the
-    queue, the tags, the lyrics and where a seek lands) and its services (Services/: decoding, the playback engine, the FFT and the
-    waveform envelope, tag IO, the track's files on this disk); the page's view-models stand over them, drawn by Avalonia views
+    The audio player: playback through Nexaflow.Media with a spectrum of what was just heard, a play queue, the whole track's
+    waveform as its seek bar, timed lyrics and a tag editor; and the As Audio and Play Folder actions (FileActions/). What no view
+    needs is its model (Models/: the queue, the tags, the lyrics and where a seek lands) and its services (Services/: the transport
+    over Media's playback, the waveform envelope and the clip a model hears, tag IO, the track's files on this disk); the page's
+    view-models stand over them, drawn by Avalonia views
     (Views/, [ViewFor]) with the code-drawn visualisers (Controls/), so the feature ships with the Avalonia shell, which finds it in
     its catalog.
   -->
@@ -20,20 +21,14 @@
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
-    <!-- Playback + DSP. NAudio matches the version Core already ships. -->
-    <PackageReference Include="NAudio" Version="3.3.0" />
-    <!-- Vorbis (.ogg) decode — MediaFoundation can't. NVorbis directly, not the NAudio.Vorbis
-         wrapper: that package is built against NAudio 2.x. See VorbisWaveStream. -->
-    <PackageReference Include="NVorbis" Version="0.10.5" />
-    <!-- Opus (.opus) decode (pure-C#); Oggfile is the Ogg-container demuxer over Concentus. -->
-    <PackageReference Include="Concentus" Version="2.2.2" />
-    <PackageReference Include="Concentus.Oggfile" Version="1.0.7" />
     <!-- ID3 / Vorbis-comment / MP4-atom tag read + write, embedded art. -->
     <PackageReference Include="TagLibSharp" Version="2.3.0" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- Every track decoded, played, measured and converted (SoundFiles, SoundPlayback, SoundSpectrum, ConvertedSound), and the
+         WAV the clip a model hears is written as. -->
     <ProjectReference Include="..\..\Nexaflow.Media\Nexaflow.Media.csproj" />
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
     <!-- [ViewFor], {loc:Str}, the draft strip, the playlist's drag-to-reorder and activation, and the minimize watcher that rests

@@ -208,7 +208,7 @@ All under `src/Nexaflow.Tests/`:
 | `Nexaflow.Tests.Visuals.Avalonia` | `net10.0-windows`, MSTest exe | The `Nexaflow.Visuals.Avalonia.*` libraries on Avalonia's headless platform, drawing with Skia: Avalonia.Common's controls and behaviours, the pan/zoom surface and the toolkit-free geometry it draws with, the faces Avalonia.Icons ships, and Avalonia.Text — how its medium sets words, its painter, a surface's editing and text pattern, and the XPS pages it prints — and Avalonia.Terminal, the terminal surface: its keys, drawing, following, selection and text pattern. One session serves the assembly (`AvaloniaSession`) | `Visuals.Avalonia.Common/.Icons/.Text/.Terminal`, `Interaction`, `Icons`, `IO.Common`, `Localization`, `Nexaflow.Tests.Fixtures` |
 | `Nexaflow.Tests.Visuals.Avalonia.Automation` | `net10.0-windows`, MSTest exe | The UI Automation bridge for Avalonia windows, its providers asked through their COM vtables as UI Automation asks them | `Visuals.Avalonia.Automation`, `Nexaflow.Tests.Fixtures` |
 | `Nexaflow.Tests.TextParity` | `net10.0-windows` exe | Not a test project: [the two text libraries side by side](#comparing-the-two-text-libraries-opt-in-by-hand) — every sample the editor shows laid and painted by `Visuals.Text` and `Visuals.Avalonia.Text` in one process | both text libraries, `Markdown`, `IO.Documents`, `Nexaflow.Tests.Fixtures` |
-| `Nexaflow.Tests.Components` | `net10.0-windows`, MSTest exe | The shared component leaves that are neither IO nor UI: `Nexaflow.Syntax` (tree-sitter, structural edit), `Nexaflow.Search` (query syntax/terms), `Elevation.Contracts`, `Nexaflow.Interaction` (drag payloads, drop staging), `Nexaflow.Media` (codecs), `Nexaflow.Terminal` (the VT screen, its colours, the display) | those + `IO.Common` + `Nexaflow.Tests.Fixtures` — **nothing else**, and no WPF |
+| `Nexaflow.Tests.Components` | `net10.0-windows`, MSTest exe | The shared component leaves that are neither IO nor UI: `Nexaflow.Syntax` (tree-sitter, structural edit), `Nexaflow.Search` (query syntax/terms), `Elevation.Contracts`, `Nexaflow.Interaction` (drag payloads, drop staging), `Nexaflow.Media` (its codecs, and the sound and video Windows plays and makes), `Nexaflow.Terminal` (the VT screen, its colours, the display) | those + `IO.Common` + `Nexaflow.Tests.Fixtures` — **nothing else**, and no WPF |
 | `Nexaflow.Tests.Features` | `net10.0-windows10.0.19041.0`, MSTest exe | The shell-adjacent features: AI chat, console, network discovery, OneDrive, Product/Projects, scratchpad, This PC, web — plus the folder viewlets (Git, Dotnet) and the generic search plumbing | those feature projects + `.Common` + `Nexaflow.Tests.Fixtures` — **never Core** |
 | `Nexaflow.Tests.Features.Viewers` | same | Every viewer/editor/player — Audio…Video, plus the sample-file corpus. A feature registering no page is not a viewer: the Git and Dotnet viewlets live in `.Features` | the viewer feature projects + `.Common` + `Nexaflow.Tests.Fixtures` |
 | `Nexaflow.Tests.Features.WindowsOS` | same | The features that inspect and drive Windows: file system, registry, search index, installed apps, processes, system info, USB devices and their live tools, the serial terminal | those feature projects + `.Common` + `Nexaflow.Tests.Fixtures` |
@@ -1062,7 +1062,13 @@ them:
   a coding of one picture, which each must decode to bit for bit without a warning. A file split as a PDF embeds it
   decodes with its globals, and one globals serves many decodes at once; files cut short decode with a warning,
   every byte of a few files flipped in turn gives a page or a `Jbig2Exception`, and a page claiming more than the
-  memory limit is refused before it is allocated.
+  memory limit is refused before it is allocated. Its sound (`Media/Audio/`): each format `SoundFiles` reads — a tone
+  FFmpeg made once in Ogg Vorbis, Ogg Opus and MP3 (`Media/Audio/Fixtures/`, with the README that says how), and the
+  sample set's WAV — read whole at its own rate and channels, and seeked to a frame it then reads from exactly; the rate
+  converter and channel mix a converted sound is built on; the spectrum the player's bars draw; and the decode-ahead
+  feed and its tap, driven with no device. Playback to the speakers and the speech devices are `Interactive`, and
+  inconclusive where there are no speakers or microphone. Its video (`Media/Video/`): the MP4 writer, read back box by
+  box and its sound through `SoundFiles`.
 
 ### IO leaves (`Nexaflow.Tests.IO`)
 
@@ -1072,10 +1078,10 @@ no shell and no config root (no IO library reaches one), so they are the fastest
 least able to fail for a reason that is not about its subject.
 
 - **`Common/`** — `Base64Codec`, `DirectoryMover`, `FileSplitter`, `Glob`, `Hashing`, `TextTransforms`, and
-  `FileTransferEngine`'s verified copies (a test seam changes what landed before the read-back). `Common/Audio/` holds the speech devices' tests; `SerialPortCatalogTests` lists this machine's
-  COM ports without opening any. The USB probe's audio test signals, meter and endpoint catalog are that feature's own,
-  tested in `Tests.Features.WindowsOS/UsbProbe/`; WAV, PNG and resampling are `Nexaflow.Media`'s, tested in
-  `Tests.Components/Media/`.
+  `FileTransferEngine`'s verified copies (a test seam changes what landed before the read-back). `SerialPortCatalogTests`
+  lists this machine's COM ports without opening any. The USB probe's audio test signals, meter and endpoint catalog are
+  that feature's own, tested in `Tests.Features.WindowsOS/UsbProbe/`; everything of `Nexaflow.Media` — WAV, PNG, sound
+  decoded and played, the speech devices, the MP4 writer — is tested in `Tests.Components/Media/`.
 - **`Location/`** — the location provider contract, written once as `LocationSessionContract` and inherited per
   backend (listing, ranged reads, atomic and conflict-checked writes, rename, delete, cancellation, reconnect), run
   against an in-memory host at 0, 80 and 250 ms of latency so a change that adds round trips shows as time; plus the

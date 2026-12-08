@@ -3,7 +3,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using NAudio.Wave;
+
 using Nexaflow.Features.Audio;
 using Nexaflow.Features.Audio.Models;
 using Nexaflow.Features.Audio.Services;
@@ -17,7 +17,7 @@ namespace Nexaflow.Tests.Features.Audio;
 /// <summary>
 /// What the player shows and what it computes, with no audio device in the room: the now-playing readouts,
 /// the queue position, the lyric highlight tracking the playhead, the tag editor's dirty/save contract, and
-/// the two analysers (FFT bands and the waveform envelope) that the visualisers draw.
+/// the waveform envelope the seek bar draws. The spectrum's bands are Nexaflow.Media's, tested in Tests.Components.
 /// <para>
 /// Anything that needs a real output device — starting playback, seeking a loaded stream, mid-queue
 /// advance — is left to the UI journey; what is asserted here is the state either side of it, which is
@@ -307,39 +307,6 @@ public class AudioSurfaceTests
     }
 
     // ── Analysers ─────────────────────────────────────────────────────────────
-
-    /// <summary>A steady 440 Hz tone, so the FFT has something unambiguous to find.</summary>
-    private sealed class Tone : ISampleProvider
-    {
-        private int _n;
-        public WaveFormat WaveFormat { get; } = WaveFormat.CreateIeeeFloatWaveFormat(44100, 1);
-
-        public int Read(Span<float> buffer)
-        {
-            for (var i = 0; i < buffer.Length; i++)
-                buffer[i] = (float)Math.Sin(2 * Math.PI * 440 * _n++ / 44100);
-            return buffer.Length;
-        }
-    }
-
-    [TestMethod]
-    [CoversNode("audio-fft")]
-    public void SpectrumBands_AppearOnceEnoughAudioHasPassedThrough_AndAreNormalised()
-    {
-        var aggregator = new SampleAggregator(new Tone()) { BandCount = 32 };
-        Assert.AreEqual(0, aggregator.LatestBands.Length, "nothing to draw before the first frame");
-
-        var buffer = new float[4096];
-        aggregator.Read(buffer);                        // pass-through fills the buffer and taps the FFT
-
-        Assert.AreEqual(32, aggregator.LatestBands.Length, "one magnitude per bar");
-        Assert.IsTrue(aggregator.LatestBands.All(b => b is >= 0 and <= 1), "bars are drawn from a 0..1 scale");
-        Assert.IsTrue(aggregator.LatestBands.Any(b => b > 0), "a pure tone must light something up");
-        Assert.AreEqual(1, buffer.Take(64).Count(v => v != 0) > 0 ? 1 : 0, "the audio itself passes through");
-
-        aggregator.Reset();
-        Assert.AreEqual(0, aggregator.LatestBands.Length, "pausing drops the bars to nothing");
-    }
 
     [TestMethod]
     [CoversNode("audio-waveform-analysis")]

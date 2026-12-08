@@ -1,107 +1,109 @@
 using System;
-using NAudio.Wave;
-using NAudio.Wave.SampleProviders;
+using Nexaflow.Media.Audio;
 
 namespace Nexaflow.Features.Audio.Services;
 
 /// <summary>
-/// Owns the NAudio output device + decoder for one track and exposes a small transport surface
-/// (load / play / pause / stop / seek / volume) plus the live spectrum bands. The signal chain is
-/// <c>reader → SampleAggregator (FFT tap) → VolumeSampleProvider → WaveOutEvent</c> so the visualiser
-/// always sees the music regardless of the volume setting. The output's callbacks run on a thread of its own rather than a
-/// window's, so no UI toolkit is involved in playing. Created lazily by the view-model (no device is touched until the user
-/// actually plays something), and disposed when the tab closes.
+/// The player's transport over one track at a time: load, play, pause, stop, seek and volume through a tapped
+/// <see cref="SoundPlayback"/>, and the spectrum bands of what was just heard. Playback, its decoding and its device are
+/// <c>Nexaflow.Media</c>'s, each on a thread of its own, so no UI toolkit is involved in playing; the bands are measured when the
+/// page asks for them — on its render tick — from the stretch the listener has just heard, so nothing is computed for a page
+/// that is not drawing. Created lazily by the view-model (no device is touched until the user plays something), and disposed when
+/// the tab closes.
 /// </summary>
 public sealed class AudioPlaybackEngine : IDisposable
 {
-    private IWavePlayer? _output;
-    private WaveStream? _reader;
-    private SampleAggregator? _aggregator;
-    private VolumeSampleProvider? _volume;
+    private readonly SoundSpectrum _spectrum = new();
+    private readonly float[] _heard;
 
-    private float _targetVolume = 0.8f;
-    private bool _suppressEnded;
+    /// <summary>Two arrays of bands, filled in turn: each measure is a new value for the page to draw, and none is allocated.</summary>
+    private float[] _bands = [], _drawn = [];
 
-    /// <summary>Raised on the output thread when a track reaches its natural end (drives auto-advance).</summary>
+    private SoundPlayback? _playback;
+    private float _volume = 0.8f;
+
+    public AudioPlaybackEngine() => _heard = new float[_spectrum.WindowLength];
+
+    /// <summary>Raised on the playback thread when a track plays to its end (drives auto-advance).</summary>
     public event Action? PlaybackEnded;
 
-    public bool IsPlaying => _output?.PlaybackState == PlaybackState.Playing;
-    public bool HasMedia  => _reader is not null;
-    public TimeSpan Position => _reader?.CurrentTime ?? TimeSpan.Zero;
-    public TimeSpan Duration => _reader?.TotalTime  ?? TimeSpan.Zero;
-    public float[] Bands => _aggregator?.LatestBands ?? [];
+    /// <summary>Raised on the playback thread when playback stops without reaching the end: the track could not be decoded
+    /// further, or there are no speakers left to play to.</summary>
+    public event Action<Exception>? PlaybackFailed;
+
+    public bool IsPlaying => _playback?.IsPlaying == true;
+
+    public bool HasMedia => _playback is not null;
+
+    public TimeSpan Position => _playback?.Position ?? TimeSpan.Zero;
+
+    public TimeSpan Duration => _playback?.Length ?? TimeSpan.Zero;
 
     public float Volume
     {
-        get => _targetVolume;
+        get => _volume;
         set
         {
-            _targetVolume = Math.Clamp(value, 0f, 1f);
-            if (_volume is not null) _volume.Volume = _targetVolume;
+            _volume = Math.Clamp(value, 0f, 1f);
+            if (_playback is not null) _playback.Volume = _volume;
         }
     }
 
-    /// <summary>Loads <paramref name="path"/> ready to play. Replaces any current track. Throws on decode failure.</summary>
+    /// <summary>Loads <paramref name="path"/> — a file on this disk — ready to play, replacing any current track.</summary>
+    /// <exception cref="Exception">The track cannot be decoded, or there are no speakers to play it to.</exception>
     public void Load(string path, int bandCount)
     {
         Release();
-
-        _reader = AudioReaderFactory.CreateReader(path);
-        _aggregator = new SampleAggregator(_reader.ToSampleProvider()) { BandCount = bandCount };
-        _volume = new VolumeSampleProvider(_aggregator) { Volume = _targetVolume };
-
-        _output = new WaveOutEvent();
-        _output.PlaybackStopped += OnPlaybackStopped;
-        _output.Init(_volume);
+        var playback = new SoundPlayback(SoundFiles.Open(path), tapped: true) { Volume = _volume };
+        playback.Ended += OnEnded;
+        playback.Failed += OnFailed;
+        _playback = playback;
+        if (_bands.Length != bandCount)
+        {
+            _bands = new float[bandCount];
+            _drawn = new float[bandCount];
+        }
     }
 
-    public void Play()  { if (_output is { } o && o.PlaybackState != PlaybackState.Playing) o.Play(); }
-    public void Pause() => _output?.Pause();
+    public void Play() => _playback?.Play();
 
+    public void Pause() => _playback?.Pause();
+
+    /// <summary>Pauses and goes back to the start.</summary>
     public void Stop()
     {
-        // Only a running or paused output reports the stop; flagging one already stopped would swallow the next track's end.
-        if (_output is { PlaybackState: not PlaybackState.Stopped }) _suppressEnded = true;
-        _output?.Stop();
-        if (_reader is not null) _reader.CurrentTime = TimeSpan.Zero;
-        _aggregator?.Reset();
+        _playback?.Pause();
+        _playback?.Seek(TimeSpan.Zero);
     }
 
-    /// <summary>Seeks the current track, clamped to its length. Safe to call while playing or paused.</summary>
-    public void Seek(TimeSpan position)
+    /// <summary>Seeks the current track, kept within its length. Safe while playing or paused.</summary>
+    public void Seek(TimeSpan position) => _playback?.Seek(position);
+
+    /// <summary>
+    /// The spectrum of what was just heard, a band per bar, lowest first — empty when there is nothing heard to measure. The array
+    /// is the engine's, filled again on the measure after next.
+    /// </summary>
+    public float[] MeasureBands()
     {
-        if (_reader is null) return;
-        var clamped = position < TimeSpan.Zero ? TimeSpan.Zero
-                    : position > _reader.TotalTime ? _reader.TotalTime
-                    : position;
-        _reader.CurrentTime = clamped;
+        if (_playback is null || _bands.Length == 0 || !_playback.CopyHeard(_heard)) return [];
+        (_bands, _drawn) = (_drawn, _bands);
+        _spectrum.Measure(_heard, _drawn);
+        return _drawn;
     }
 
-    /// <summary>Tears down the output device + decoder, releasing the file handle (needed before tag writes).</summary>
+    /// <summary>Lets go of the device and the track, releasing the file (needed before tags are written).</summary>
     public void Release()
     {
-        if (_output is not null)
-        {
-            _output.PlaybackStopped -= OnPlaybackStopped;
-            try { _output.Stop(); } catch { /* device may already be gone */ }
-            _output.Dispose();
-            _output = null;
-        }
-
-        _reader?.Dispose();
-        _reader = null;
-        _aggregator = null;
-        _volume = null;
-    }
-
-    private void OnPlaybackStopped(object? sender, StoppedEventArgs e)
-    {
-        // Pause() does not raise this; only natural end, Stop(), or an error do. We suppress Stop()
-        // ourselves, so an un-suppressed, error-free stop is a track that played to the end.
-        if (_suppressEnded) { _suppressEnded = false; return; }
-        if (e.Exception is not null) return;
-        PlaybackEnded?.Invoke();
+        if (_playback is null) return;
+        _playback.Ended -= OnEnded;
+        _playback.Failed -= OnFailed;
+        _playback.Dispose();
+        _playback = null;
     }
 
     public void Dispose() => Release();
+
+    private void OnEnded() => PlaybackEnded?.Invoke();
+
+    private void OnFailed(Exception failure) => PlaybackFailed?.Invoke(failure);
 }

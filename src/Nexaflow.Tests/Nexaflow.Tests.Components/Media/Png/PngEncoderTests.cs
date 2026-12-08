@@ -1,3 +1,4 @@
+using Nexaflow.IO.Common.Imaging;
 using Nexaflow.Media.Png;
 using Nexaflow.Tests.Fixtures;
 
@@ -55,4 +56,17 @@ public class PngEncoderTests
     [DataRow(50, 40, 45, 45)]
     public void Paeth_PicksTheNeighbourNearestItsEstimate(int left, int up, int upLeft, int expected)
         => Assert.AreEqual(expected, PngEncoder.Paeth(left, up, upLeft));
+
+    [TestMethod]
+    public void WindowsReadsWhatItWrites_PixelForPixel()
+    {
+        const int width = 37, height = 23;
+        var rgb = new byte[width * height * 3];
+        new Random(11).NextBytes(rgb);
+
+        var picture = PictureDecoder.DecodeRgb(PngEncoder.EncodeRgb(rgb, width, height));
+
+        Assert.AreEqual((width, height), (picture.Width, picture.Height));
+        CollectionAssert.AreEqual(rgb, picture.Rgb);
+    }
 }

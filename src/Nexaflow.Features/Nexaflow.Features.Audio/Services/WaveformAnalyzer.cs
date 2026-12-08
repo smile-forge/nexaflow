@@ -1,13 +1,12 @@
 using System;
-using NAudio.Wave;
+using Nexaflow.Media.Audio;
 
 namespace Nexaflow.Features.Audio.Services;
 
 /// <summary>
-/// One background pass over a whole file producing a fixed-width peak envelope (0..1 per bucket) for
-/// the static waveform overview. Reads the decoded sample stream, downmixes to mono, and keeps the
-/// peak amplitude per bucket, normalised by the track's overall peak. Best-effort: returns an empty
-/// array on any failure so the waveform simply doesn't draw.
+/// One background pass over a whole file producing a fixed-width peak envelope (0..1 per bucket) for the static waveform overview.
+/// Reads the decoded sound (<see cref="SoundFiles"/>), downmixes to mono, and keeps the peak amplitude per bucket, normalised by the
+/// track's overall peak. Best-effort: returns an empty array on any failure so the waveform simply doesn't draw.
 /// </summary>
 public static class WaveformAnalyzer
 {
@@ -17,20 +16,17 @@ public static class WaveformAnalyzer
 
         try
         {
-            using var reader = AudioReaderFactory.CreateReader(path);
-            var samples = reader.ToSampleProvider();
-            int channels = Math.Max(1, samples.WaveFormat.Channels);
-
-            long totalFrames = (long)(reader.TotalTime.TotalSeconds * samples.WaveFormat.SampleRate);
-            if (totalFrames <= 0) totalFrames = 1;
+            using var sound = SoundFiles.Open(path);
+            int channels = Math.Max(1, sound.Channels);
+            long totalFrames = Math.Max(1, sound.Frames);
 
             var peaks = new float[buckets];
-            var block = new float[8192];
+            var block = new float[8192 * channels];
             long frame = 0;
             float overall = 0;
 
             int read;
-            while ((read = samples.Read(block)) > 0)
+            while ((read = sound.Read(block)) > 0)
             {
                 for (int i = 0; i + channels <= read; i += channels)
                 {
