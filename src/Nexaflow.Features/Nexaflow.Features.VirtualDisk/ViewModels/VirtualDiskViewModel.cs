@@ -292,11 +292,18 @@ public sealed partial class VirtualDiskViewModel : ObservableObject, IPageViewMo
     [RelayCommand(CanExecute = nameof(CanMount))]
     private Task Mount() => DiskMountService.MountAsync(_shell, _contents.ImagePath);
 
+    /// <summary>Runs <paramref name="work"/> off the UI thread with the status saying what it is doing. Done, the status goes back to
+    /// what it said before, so a folder read leaves the line as it was; failed, it carries the reason.</summary>
     private async Task RunBusyAsync(string status, Func<Task> work)
     {
+        var resting = StatusText;
         IsBusy = true;
         StatusText = status;
-        try { await Task.Run(work); }
+        try
+        {
+            await Task.Run(work);
+            StatusText = resting;
+        }
         catch (Exception ex) { StatusText = ex.Message; }
         finally { IsBusy = false; }
     }

@@ -153,13 +153,32 @@
           }
         ]
       }
+    },
+    "vdisk-status": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/VirtualDisk/VirtualDiskSurfaceTests.cs",
+            "class": "VirtualDiskSurfaceTests",
+            "method": "TheStatusLineIsQuietUntilSomethingHappens"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/VirtualDisk/VirtualDiskSurfaceTests.cs",
+            "class": "VirtualDiskSurfaceTests",
+            "method": "OpeningAFolder_LeavesTheStatusLineAsItWas"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 10,
+  "changed_sets": 11,
   "touched_nodes": [
     "vdisk-contents-order",
     "vdisk-contents-tree",
+    "vdisk-status",
     "vdisk-tree-keys",
     "vdisk-ui",
     "vdisk-volume-table",
