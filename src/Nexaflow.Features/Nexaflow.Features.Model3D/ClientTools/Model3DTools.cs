@@ -9,14 +9,15 @@ using Nexaflow.Features.Model3D.ViewModels;
 namespace Nexaflow.Features.Model3D.ClientTools;
 
 /// <summary>
-/// The AI tools the 3D viewer page exposes. All are read-only view operations (they move the camera or
-/// read the model, never touch the file), so they auto-run. Camera moves and the viewport capture are
-/// fulfilled by delegates the view wired onto the view-model; when the viewport isn't ready yet the tool
-/// returns a friendly error rather than throwing. Tool invocations run on the UI sync context, so calling
-/// those delegates directly is safe.
+/// The AI tools the 3D viewer page exposes. All are read-only view operations (they move the camera or read the model, never touch the
+/// file), so they auto-run. Camera moves go to the page's <see cref="Viewing.StageCamera"/>, the one the mouse moves, and land at once,
+/// so a capture straight after shows them. The capture itself is lent by the view, whose stage is drawn on the GPU. Until the model has
+/// been framed on a stage, a tool returns a friendly error rather than throwing. Tool invocations run on the UI sync context.
 /// </summary>
 internal static class Model3DTools
 {
+    private const string NotReady = "The 3D viewport isn't ready yet.";
+
     public static IReadOnlyList<IClientTool> For(Model3DViewModel vm) =>
     [
         new DelegateClientTool(
@@ -29,7 +30,7 @@ internal static class Model3DTools
 
         new DelegateClientTool(
             "get_model_info",
-            "Get exact triangle/vertex/mesh counts, the material list, and any file contents that aren't rendered.",
+            "Get exact triangle/vertex/mesh counts, the model's size, the material list, and any file contents that aren't rendered.",
             [],
             ToolSafety.SafeOperation,
             (_, _) => Task.FromResult(ToolResult.Ok(
@@ -44,21 +45,21 @@ internal static class Model3DTools
                 new ClientToolParameter("pitch", "Degrees to orbit vertically, e.g. 30 or -15.", Required: false, Type: "number"),
             ],
             ToolSafety.SafeOperation,
-            (args, ct) => Orbit(vm, args, ct)),
+            (args, _) => Task.FromResult(Orbit(vm, args))),
 
         new DelegateClientTool(
             "roll_model",
             "Roll the camera about the line of sight (the third rotation axis). 'degrees' positive = the model turns clockwise as you look at it.",
             [new ClientToolParameter("degrees", "Degrees to roll, e.g. 90 (clockwise) or -45 (counter-clockwise).", Type: "number")],
             ToolSafety.SafeOperation,
-            (args, ct) => Roll(vm, args, ct)),
+            (args, _) => Task.FromResult(Roll(vm, args))),
 
         new DelegateClientTool(
             "zoom_model",
             "Zoom the camera. 'factor' > 1 zooms in (2 = twice as close); between 0 and 1 zooms out.",
             [new ClientToolParameter("factor", "Zoom factor, e.g. 2 to zoom in, 0.5 to zoom out.", Type: "number")],
             ToolSafety.SafeOperation,
-            (args, ct) => Zoom(vm, args, ct)),
+            (args, _) => Task.FromResult(Zoom(vm, args))),
 
         new DelegateClientTool(
             "pan_model",
@@ -68,14 +69,14 @@ internal static class Model3DTools
                 new ClientToolParameter("dy", "Vertical pan as a viewport fraction; up is positive.", Required: false, Type: "number"),
             ],
             ToolSafety.SafeOperation,
-            (args, ct) => Pan(vm, args, ct)),
+            (args, _) => Task.FromResult(Pan(vm, args))),
 
         new DelegateClientTool(
             "reset_view",
-            "Re-frame the model so the whole thing fits in the viewport.",
+            "Return to the opening view, where the whole model fits the viewport (or the file's own camera, if it has one).",
             [],
             ToolSafety.SafeOperation,
-            (_, ct) => Reset(vm, ct)),
+            (_, _) => Task.FromResult(Reset(vm))),
 
         new DelegateClientTool(
             "set_render_mode",
@@ -89,53 +90,53 @@ internal static class Model3DTools
     {
         if (vm.CaptureViewportPngAsync is null) return ToolResult.Error("The 3D viewport isn't ready to capture yet.");
         var png = await vm.CaptureViewportPngAsync(ct);
-        if (png is not { Length: > 0 }) return ToolResult.Error("Couldn't render the viewport.");
+        if (png is not { Length: > 0 }) return ToolResult.Error("Couldn't render the viewport — it has to be on screen to be drawn.");
         return ToolResult.Ok($"Captured the 3D viewport of {vm.FileName}.",
                 "A screenshot of the current 3D viewport is attached for you to look at.")
             with { Images = [new ContextImage(png, "image/png", vm.FileName)] };
     }
 
-    private static async Task<ToolResult> Orbit(Model3DViewModel vm, JsonObject args, CancellationToken ct)
+    private static ToolResult Orbit(Model3DViewModel vm, JsonObject args)
     {
-        if (vm.OrbitAsync is null) return ToolResult.Error("The 3D viewport isn't ready yet.");
+        if (!vm.Camera.HasHome) return ToolResult.Error(NotReady);
         double yaw = Dbl(args, "yaw"), pitch = Dbl(args, "pitch");
         if (yaw == 0 && pitch == 0) return ToolResult.Error("Provide a non-zero 'yaw' and/or 'pitch' in degrees.");
-        await vm.OrbitAsync(yaw, pitch, ct);
+        vm.Camera.Orbit(yaw, pitch);
         return ToolResult.Ok($"Orbited the model (yaw {yaw:0.#}°, pitch {pitch:0.#}°). Capture the viewport to see it.");
     }
 
-    private static async Task<ToolResult> Roll(Model3DViewModel vm, JsonObject args, CancellationToken ct)
+    private static ToolResult Roll(Model3DViewModel vm, JsonObject args)
     {
-        if (vm.RollAsync is null) return ToolResult.Error("The 3D viewport isn't ready yet.");
+        if (!vm.Camera.HasHome) return ToolResult.Error(NotReady);
         double degrees = Dbl(args, "degrees");
         if (degrees == 0) return ToolResult.Error("Provide a non-zero 'degrees' to roll.");
-        await vm.RollAsync(degrees, ct);
+        vm.Camera.Roll(degrees);
         return ToolResult.Ok($"Rolled the view {Math.Abs(degrees):0.#}° {(degrees >= 0 ? "clockwise" : "counter-clockwise")}.");
     }
 
-    private static async Task<ToolResult> Zoom(Model3DViewModel vm, JsonObject args, CancellationToken ct)
+    private static ToolResult Zoom(Model3DViewModel vm, JsonObject args)
     {
-        if (vm.ZoomAsync is null) return ToolResult.Error("The 3D viewport isn't ready yet.");
+        if (!vm.Camera.HasHome) return ToolResult.Error(NotReady);
         double factor = Dbl(args, "factor");
         if (factor <= 0) return ToolResult.Error("Provide a positive 'factor' (>1 zooms in, <1 zooms out).");
-        await vm.ZoomAsync(factor, ct);
+        vm.Camera.Zoom(factor);
         return ToolResult.Ok($"Zoomed by ×{factor:0.##}. Capture the viewport to see it.");
     }
 
-    private static async Task<ToolResult> Pan(Model3DViewModel vm, JsonObject args, CancellationToken ct)
+    private static ToolResult Pan(Model3DViewModel vm, JsonObject args)
     {
-        if (vm.PanAsync is null) return ToolResult.Error("The 3D viewport isn't ready yet.");
+        if (!vm.Camera.HasHome) return ToolResult.Error(NotReady);
         double dx = Dbl(args, "dx"), dy = Dbl(args, "dy");
         if (dx == 0 && dy == 0) return ToolResult.Error("Provide a non-zero 'dx' and/or 'dy' (viewport fractions).");
-        await vm.PanAsync(dx, dy, ct);
+        vm.Camera.Pan(dx, dy);
         return ToolResult.Ok($"Panned the camera (dx {dx:0.##}, dy {dy:0.##}).");
     }
 
-    private static async Task<ToolResult> Reset(Model3DViewModel vm, CancellationToken ct)
+    private static ToolResult Reset(Model3DViewModel vm)
     {
-        if (vm.ResetViewAsync is null) return ToolResult.Error("The 3D viewport isn't ready yet.");
-        await vm.ResetViewAsync(ct);
-        return ToolResult.Ok("Re-framed the model to fit the viewport.");
+        if (!vm.Camera.HasHome) return ToolResult.Error(NotReady);
+        vm.Camera.Reset();
+        return ToolResult.Ok("Returned to the opening view.");
     }
 
     private static Task<ToolResult> SetRenderMode(Model3DViewModel vm, JsonObject args)

@@ -61,9 +61,9 @@ usually a few lines and leaves the control thinner:
   without a page, and the box and `?` can never disagree.
 - **Block-level undo** — no seam to extract, but `Undo()` is `public` (as `TextBox.Undo()` is), so the step
   *granularity* — one step per block session, not per keystroke — is assertable.
-- **3D camera moves** — orbit / turn / roll / zoom / pan and the authored-view framing are `CameraMath`, pure
-  `CameraPose → CameraPose`; `Model3DView`'s code-behind only reads the camera, applies, and writes it back. Every
-  gesture and AI camera tool is assertable without a viewport.
+- **3D camera moves** — turntable / orbit / turn / roll / zoom / pan, the framing and the glide between views are
+  `CameraMath`, pure `CameraPose → CameraPose`, applied by the page's own `StageCamera`; the stage only draws the pose it
+  holds. Every gesture and AI camera tool is assertable without a GPU, and a glide lands on a clock the test steps.
 - **Pan/zoom canvases with an overview minimap** — cursor-anchored zoom, centring, and the canvas↔minimap
   mapping and its inverse live in `Visuals.Viewport`'s `PanZoomMiniMap`, which `ImageView` pans and zooms with.
   "Zooming keeps the point under the cursor still", "the minimap only appears when something is off-screen" and

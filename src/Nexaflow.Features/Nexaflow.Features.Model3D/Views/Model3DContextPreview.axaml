@@ -1,0 +1,24 @@
+<!--
+    Read-only reminder of the 3D Model page for the conversation context panel: a picture of the model as it was first framed, and its
+    format; the panel's header names the file. Built fresh each time the chip is selected; it binds to the page's snapshot but owns
+    nothing, since the live stage can never be shown twice. The placeholder shows until a picture has been taken.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Model3D.ViewModels"
+             x:Class="Nexaflow.Features.Model3D.Views.Model3DContextPreview"
+             x:DataType="vm:Model3DViewModel">
+    <StackPanel Margin="8">
+        <Border MaxHeight="220" HorizontalAlignment="Left" CornerRadius="6" ClipToBounds="True"
+                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+            <Panel>
+                <TextBlock Text="🧊" FontSize="44" Opacity="0.4" Margin="48,28" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           IsVisible="{Binding Snapshot, Converter={x:Static ObjectConverters.IsNull}}"
+                           Foreground="{DynamicResource TextMutedBrush}"/>
+                <Image Source="{Binding Snapshot}" Stretch="Uniform"/>
+            </Panel>
+        </Border>
+
+        <TextBlock Text="{Binding FormatName}" Margin="0,8,0,0" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+    </StackPanel>
+</UserControl>

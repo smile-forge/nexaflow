@@ -1,10 +1,9 @@
 namespace Nexaflow.Features.Model3D.Loaders;
 
 /// <summary>
-/// The feature's model-loader registry: holds the registered <see cref="IModelLoader"/>s and picks the
-/// first one that accepts a given file. Built-ins are registered in the constructor; adding a new format
-/// is one <see cref="Register"/> call (or a new built-in line here) — nothing outside this feature changes.
-/// First-registered wins on overlap, so register more specific loaders before broader ones.
+/// The feature's model-loader registry: holds the registered <see cref="IModelLoader"/>s and picks the first one that accepts a given file.
+/// Built-ins are registered in the constructor; adding a new format is one <see cref="Register"/> call (or a new built-in line here), and
+/// nothing outside this feature changes. First-registered wins on overlap, so register more specific loaders before broader ones.
 /// </summary>
 public sealed class ModelLoaderRegistry
 {
@@ -12,9 +11,8 @@ public sealed class ModelLoaderRegistry
 
     public ModelLoaderRegistry()
     {
-        Register(new HelixModelLoader());
         Register(new GltfModelLoader());
-        Register(new AssimpModelLoader()); // last: dedicated loaders above win for their formats
+        Register(new AssimpModelLoader()); // last: the dedicated glTF loader above wins for its formats
     }
 
     public void Register(IModelLoader loader)
