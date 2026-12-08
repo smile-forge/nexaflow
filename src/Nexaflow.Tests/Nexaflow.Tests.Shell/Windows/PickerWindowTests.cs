@@ -50,30 +50,11 @@ public class PickerWindowTests
 
     // ── Harness ───────────────────────────────────────────────────────────────
 
-    /// <summary>The file systems one runtime publishes — This PC and the disks — routed as the session routes them, This PC's places
-    /// collected on the UI thread as the shell does.</summary>
+    /// <summary>The file systems one runtime publishes, as <see cref="TestFileSystems"/> wires them.</summary>
     private static IFileSystems FileSystems()
     {
         var shell = Substitute.For<IShellServices>();
-        shell.DiscoverImplementations<IFileAction>().Returns(Array.Empty<Type>());
-        shell.DiscoverImplementations<IFolderAction>().Returns(Array.Empty<Type>());
-        shell.DiscoverImplementations<IFileCreateAction>().Returns(Array.Empty<Type>());
-        shell.CreateUiDelay(Arg.Any<TimeSpan>(), Arg.Any<Action>(), Arg.Any<UiTimerPriority>())
-             .Returns(c => new DispatcherDelay(c.ArgAt<TimeSpan>(0), c.ArgAt<Action>(1)));
-        shell.RunOnUiAsync(Arg.Any<Func<Task<IReadOnlyList<FilePaneItem>>>>())
-             .Returns(call => Dispatcher.UIThread.InvokeAsync(call.Arg<Func<Task<IReadOnlyList<FilePaneItem>>>>()));
-
-        var ai         = Substitute.For<IAIService>();
-        var configs    = new Dictionary<Type, IFeatureConfig>();
-        var vfs        = VirtualFileSystem.Instance;
-        var companions = new FileCompanions(shell);
-        var operations = new FileOperationQueue(shell, vfs, companions);
-        var registry   = new FileSystemFeatureRegistry(shell, ai, configs, vfs, operations, companions);
-        var thisPc     = new ThisPcFileSystemProvider(shell, vfs, registry);
-        var disks      = new WindowsFileSystemProvider(shell, vfs, registry, companions);
-        var routed     = new RuntimeFileSystems(() => [thisPc, disks], new ShellFilePaneHost(shell));
-        shell.FileSystems.Returns(routed);
-        return routed;
+        return TestFileSystems.Wire(shell);
     }
 
     private static Window Owner()

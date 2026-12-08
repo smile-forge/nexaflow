@@ -68,6 +68,9 @@ public sealed partial class FilePaneListing : ObservableObject
     /// <summary>Which rows the person asked to see; a view shows those <see cref="FilterFor"/> passes.</summary>
     [ObservableProperty] private FilePaneFilter _activeFilter = FilePaneFilter.None;
 
+    /// <summary>Which rows come first, before the sort key orders each group. Its host sets it before the pane is first read.</summary>
+    public FilePaneGrouping Grouping { get; set; } = FilePaneGrouping.FoldersFirst;
+
     /// <summary>The rows <paramref name="filter"/> lets through, or null when it lets every row through.</summary>
     public static Predicate<FilePaneItem>? FilterFor(FilePaneFilter filter) => filter switch
     {
@@ -103,7 +106,8 @@ public sealed partial class FilePaneListing : ObservableObject
         ActiveFilter  = FilePaneFilter.None;
     }
 
-    /// <summary>Folders first, then by the sort key; values that cannot compare (a column a row has no facet for) go last.</summary>
+    /// <summary>Grouped as <see cref="Grouping"/> says, then by the sort key; values that cannot compare (a column a row has no
+    /// facet for) go last.</summary>
     private List<FilePaneItem> Sorted(IEnumerable<FilePaneItem> source, StringComparer names)
     {
         var key        = SortColumn;
@@ -118,10 +122,11 @@ public sealed partial class FilePaneListing : ObservableObject
             _                          => 0,
         });
 
-        var folders = source.OrderBy(e => !e.IsFolder);
-        var ordered = ascending
-            ? folders.ThenBy(e => e.SortValueOf(key), comparison)
-            : folders.ThenByDescending(e => e.SortValueOf(key), comparison);
+        var filesFirst = Grouping == FilePaneGrouping.FilesFirst;
+        var grouped    = source.OrderBy(e => filesFirst ? e.IsFolder : !e.IsFolder);
+        var ordered    = ascending
+            ? grouped.ThenBy(e => e.SortValueOf(key), comparison)
+            : grouped.ThenByDescending(e => e.SortValueOf(key), comparison);
         return ordered.ToList();
     }
 

@@ -452,11 +452,91 @@
           }
         ]
       }
+    },
+    "console-files-panel": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleFilesPanel.cs",
+          "class": "ConsoleFilesPanel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleViewModel.cs",
+          "class": "ConsoleViewModel",
+          "method": "FilesPane"
+        },
+        {
+          "type": "node",
+          "target": "file-pane"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleSurfaceTests.cs",
+            "class": "ConsoleSurfaceTests",
+            "method": "TheFilesPanel_ListsTheShellsFolder_FilesFirst_ThenFolders"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleSurfaceTests.cs",
+            "class": "ConsoleSurfaceTests",
+            "method": "OpeningAFolderCdsIntoIt_ButAFileIsNotACommand"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleSurfaceTests.cs",
+            "class": "ConsoleSurfaceTests",
+            "method": "AnEntryDraggedOut_CarriesThePathWindowsNamesItBy"
+          }
+        ]
+      }
+    },
+    "wslshell-files-panel": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Terminal/TerminalFileList.cs",
+          "class": "TerminalFileList",
+          "method": "ListAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Terminal/ViewModels/TerminalViewModel.cs",
+          "class": "TerminalViewModel",
+          "method": "RefreshFiles"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Wsl/WslShellTerminalTests.cs",
+            "class": "WslShellTerminalTests",
+            "method": "TheFilesPanel_ListsTheDistrosFolderThroughTheDistro_NamedAsLinuxNamesThem"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleSurfaceTests.cs",
+            "class": "ConsoleSurfaceTests",
+            "method": "TheFilesPanelListsFilesFirst_ThenFolders"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleSurfaceTests.cs",
+            "class": "ConsoleSurfaceTests",
+            "method": "AFolderTheShellCannotReachListsEmpty_RatherThanThrowing"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 25,
+  "changed_sets": 29,
   "touched_nodes": [
+    "console-files-panel",
     "file-pane-engine",
     "file-pane-providers",
     "file-pane-reach",
@@ -472,6 +552,7 @@
     "winfs-reader-place",
     "winfs-reload-in-place",
     "winfs-right-drag-menu",
-    "winfs-tree"
+    "winfs-tree",
+    "wslshell-files-panel"
   ]
 }

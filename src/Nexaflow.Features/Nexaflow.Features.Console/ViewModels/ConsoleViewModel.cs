@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Console.Models;
+using Nexaflow.FilePane;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Terminal;
@@ -63,7 +64,7 @@ public sealed partial class ConsoleViewModel : ObservableObject, IPageViewModel,
 
         _session = new TerminalSession(route, action => shell.RunOnUiAsync(action));
         _session.PropertyChanged += OnSessionChanged;
-        _session.FolderMoved     += _ => { RefreshFiles(); SyncTabMeta(); };
+        _session.FolderMoved     += moved => { _ = _filesPanel?.FollowAsync(CurrentPath); SyncTabMeta(); };
         _session.PromptReturned  += OnPromptReturned;
         _session.CommandRan      += RecordHistory;
         _session.Ready           += AdoptShellEnvironment;
@@ -80,7 +81,6 @@ public sealed partial class ConsoleViewModel : ObservableObject, IPageViewModel,
         _initPhase      = _pendingInitCmd is not null ? 0 : 2;
 
         ShellStarted = _session.Start(_activeEnv?.EnvOverrides);
-        RefreshFiles();
     }
 
     /// <summary>Set by the page registration so the console can keep its own page's title and the folder it reopens at.</summary>
@@ -306,36 +306,22 @@ public sealed partial class ConsoleViewModel : ObservableObject, IPageViewModel,
     // ── Files panel ───────────────────────────────────────────────────────
 
     /// <summary>The shell's folder for the Files panel: files first — they are what is dragged onto the console or the bar — then folders.</summary>
-    public ObservableCollection<TerminalFsEntry> Files { get; } = [];
+    private ConsoleFilesPanel? _filesPanel;
 
-    // Each listing of the folder, so one overtaken by a later move is not shown.
-    private int _filesListing;
-
-    private void RefreshFiles() => _ = ListFilesAsync(CurrentPath, ++_filesListing);
-
-    private async Task ListFilesAsync(string folder, int listing)
+    /// <summary>The shell's folder on the shared file pane, files first — made when the panel is first drawn, and following the shell from
+    /// then on.</summary>
+    public FilePaneModel FilesPane
     {
-        IReadOnlyList<TerminalFsEntry> listed;
-        try { listed = await TerminalFileList.ListAsync(_session.Route.Files, folder, _session.Dialect.ShowPath, _closing.Token); }
-        catch (OperationCanceledException) { return; }
-
-        await _shell.RunOnUiAsync(() =>
+        get
         {
-            if (listing != _filesListing || _disposed) return;
-            Files.Clear();
-            foreach (var entry in listed) Files.Add(entry);
-        });
+            if (_filesPanel is null)
+            {
+                _filesPanel = new ConsoleFilesPanel(_shell.FileSystems, _session, SendCommand);
+                _ = _filesPanel.FollowAsync(CurrentPath);
+            }
+            return _filesPanel.Pane;
+        }
     }
-
-    /// <summary>A folder of the Files panel, opened: the shell changes to it. A file is there to be dragged, not run.</summary>
-    [RelayCommand]
-    public void NavigateInto(TerminalFsEntry? entry)
-    {
-        if (entry is { IsDirectory: true } && _session.Dialect.FormatCdCommand(entry.FullPath) is { } cd) SendCommand(cd);
-    }
-
-    /// <summary>A file of the Files panel as another program opens it — where Windows reaches it — dragged out of the panel.</summary>
-    public string WindowsPathOf(TerminalFsEntry entry) => _session.Route.Files.TryResolveReal(entry.FullPath) ?? entry.FullPath;
 
     /// <summary>Files dropped on the console or its AI bar, as the words of a cmd line that name them; null when none can be.</summary>
     public string? FormatDroppedPaths(IDragPayload payload) => TerminalDropLogic.BuildInsertText(payload, _session.Dialect.FormatPathWord);

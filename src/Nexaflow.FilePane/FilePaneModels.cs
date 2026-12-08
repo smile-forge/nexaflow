@@ -88,3 +88,13 @@ public abstract record FilePaneOpening
 
 /// <summary>Which rows the person asked the list to show.</summary>
 public enum FilePaneFilter { None, FoldersOnly, FilesOnly }
+
+/// <summary>Which rows a listing puts first, before its sort key orders each group.</summary>
+public enum FilePaneGrouping
+{
+    /// <summary>Folders, then files — the way a file browser lists a folder.</summary>
+    FoldersFirst,
+
+    /// <summary>Files, then folders — for a panel whose files are what is wanted from it, dragged out onto something else.</summary>
+    FilesFirst,
+}

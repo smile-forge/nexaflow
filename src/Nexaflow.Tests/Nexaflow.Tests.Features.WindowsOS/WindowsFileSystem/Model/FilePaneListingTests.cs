@@ -55,6 +55,21 @@ public class FilePaneListingTests
     }
 
     [TestMethod]
+    [CoversNode("file-pane-engine")]
+    public async Task AHostListingFilesFirst_HasTheFilesBeforeTheFolders_EachInTheSortsOrder()
+    {
+        var model = await ModelHarness.AtAsync(_scratch);
+
+        model.Listing.Grouping = FilePaneGrouping.FilesFirst;
+        model.Listing.SortBy(FilePaneSortKeys.Size);
+        CollectionAssert.AreEqual(new[] { "alpha.txt", "big.txt", "zeta" }, model.Listing.Entries.Select(e => e.Name).ToArray());
+
+        model.Listing.SortBy(FilePaneSortKeys.Size);
+        CollectionAssert.AreEqual(new[] { "big.txt", "alpha.txt", "zeta" }, model.Listing.Entries.Select(e => e.Name).ToArray(),
+                                  "turned round, the files are still first");
+    }
+
+    [TestMethod]
     public void AFilter_LetsThroughOnlyItsKind_AndNoFilterLetsThroughEverything()
     {
         var folder = new FilePaneItem { Name = "f", IsFolder = true };
