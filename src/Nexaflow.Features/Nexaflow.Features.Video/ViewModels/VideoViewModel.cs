@@ -187,6 +187,7 @@ public sealed partial class VideoViewModel : ObservableObject, IPageViewModel, I
                 DurationDisplay = Format(durationMs);
                 MediaInfo       = described.Info;
                 OnPropertyChanged(nameof(HasSubtitles));
+                RefreshSubtitleTracks();
                 IsLoaded        = true;
                 IsLoading       = false;
             }).ConfigureAwait(false);
@@ -261,8 +262,8 @@ public sealed partial class VideoViewModel : ObservableObject, IPageViewModel, I
             PlaybackRate = rate;
     }
 
-    /// <summary>Reads again the text tracks the player has — they are known only once playback has built them — for the CC menu
-    /// about to open, "Off" first.</summary>
+    /// <summary>Reads again the text tracks the player has — they are known only once playback has built them — for the CC menu,
+    /// "Off" first and the one shown ticked: once the media is parsed, and again once playback starts.</summary>
     public void RefreshSubtitleTracks()
     {
         SubtitleTracks.Clear();
@@ -270,10 +271,15 @@ public sealed partial class VideoViewModel : ObservableObject, IPageViewModel, I
             SubtitleTracks.Add(track);
     }
 
+    /// <summary>Shows <paramref name="option"/>'s track, or none for "Off", and ticks it in the list.</summary>
     [RelayCommand]
     private void SetSubtitle(SubtitleTrackOption? option)
     {
-        if (option is not null) _player.SelectSubtitle(option.Id);
+        if (option is null) return;
+        _player.SelectSubtitle(option.Id);
+        for (var i = 0; i < SubtitleTracks.Count; i++)
+            if (SubtitleTracks[i].IsShown != (SubtitleTracks[i].Id == option.Id))
+                SubtitleTracks[i] = SubtitleTracks[i] with { IsShown = SubtitleTracks[i].Id == option.Id };
     }
 
     /// <summary>Jump to a scene from the strip. If playback hasn't started, it starts and the seek lands once the first frame is up.</summary>
@@ -317,6 +323,7 @@ public sealed partial class VideoViewModel : ObservableObject, IPageViewModel, I
     {
         IsPlaying = true;
         HasPlayed = true;
+        if (HasSubtitles) RefreshSubtitleTracks();   // playback has built the text tracks the CC menu lists
     });
 
     private void OnPaused()  => _ = OnUi(() => IsPlaying = false);

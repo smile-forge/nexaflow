@@ -116,6 +116,23 @@ public class VideoViewModelTests
     }
 
     [TestMethod]
+    [CoversNode("video-subtitles")]
+    public void SetSubtitle_TicksThePickedTrack_AndOnlyIt()
+    {
+        var vm = Make();
+        vm.SubtitleTracks.Add(new SubtitleTrackOption(null, "Off") { IsShown = true });
+        vm.SubtitleTracks.Add(new SubtitleTrackOption("spu/3", "English"));
+
+        vm.SetSubtitleCommand.Execute(vm.SubtitleTracks[1]);
+        Assert.IsTrue(vm.SubtitleTracks[1].IsShown, "the track picked is the one ticked");
+        Assert.IsFalse(vm.SubtitleTracks[0].IsShown, "and Off no longer is");
+
+        vm.SetSubtitleCommand.Execute(vm.SubtitleTracks[0]);
+        Assert.IsTrue(vm.SubtitleTracks[0].IsShown);
+        Assert.IsFalse(vm.SubtitleTracks[1].IsShown);
+    }
+
+    [TestMethod]
     [CoversNode("video-volume")]
     public void Volume_RoundTrips_AndSetterIsEngineSafe()
     {

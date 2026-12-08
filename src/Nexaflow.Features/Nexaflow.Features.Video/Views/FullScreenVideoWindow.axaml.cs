@@ -49,6 +49,8 @@ public partial class FullScreenVideoWindow : Window
     {
         _idle.Stop();
         if (_vm is not null) _vm.PropertyChanged -= OnPageChanged;
+        // A closed window keeps its content, so its transport bar would go on hearing the page's tracks; without the page, it lets go.
+        DataContext = null;
         base.OnClosed(e);
     }
 

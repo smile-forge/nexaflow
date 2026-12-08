@@ -26,6 +26,7 @@ using SkiaSharp;
 
 using KeyModifiers = Nexaflow.Interaction.KeyModifiers;
 using Nexaflow.Session;
+using Nexaflow.Features.Video.Models;
 
 namespace Nexaflow.Tests.Shell.Features;
 
@@ -227,6 +228,36 @@ public class VideoViewTests
     });
 
     [TestMethod]
+    [CoversNode("video-subtitles")]
+    public void TheSubtitleMenu_HoldsThePagesTracksBeforeItIsPressed_TheShownOneTicked() => HeadlessShell.Run(() =>
+    {
+        var page = Page();
+        var view = new VideoView(page);
+        var window = Show(view);
+        var menu = (MenuFlyout)ById(view, "Video_Subtitles").Flyout!;
+        List<MenuItem> Entries() => menu.Items.OfType<MenuItem>().ToList();
+
+        page.SubtitleTracks.Clear();
+        page.SubtitleTracks.Add(new SubtitleTrackOption(null, "Off") { IsShown = true });
+        page.SubtitleTracks.Add(new SubtitleTrackOption("spu/3", "English"));
+        Settle(window);
+        CollectionAssert.AreEqual(new[] { "Off", "English" }, Entries().Select(e => e.Header).ToList(),
+            "a menu with no entries will not open, so they are there before it is pressed");
+        Assert.IsTrue(Entries().All(e => AutomationProperties.GetAutomationId(e) == "Video_SubtitleTrack"));
+        Assert.IsTrue(Entries()[0].IsChecked);
+
+        Entries()[1].Command!.Execute(Entries()[1].CommandParameter);
+        Settle(window);
+        Assert.IsTrue(Entries()[1].IsChecked, "the track picked is ticked");
+        Assert.IsFalse(Entries()[0].IsChecked);
+
+        window.Content = null;
+        Assert.AreEqual(0, menu.Items.Count, "a bar out of its window lets the page's tracks go");
+        window.Close();
+        page.Dispose();
+    });
+
+    [TestMethod]
     [CoversNode("video-fullscreen")]
     [CoversNode("video-fullscreen-toggle")]
     public void Fullscreen_IsAWindowOverTheSamePage_AndGoesWhenThePageLeavesIt() => HeadlessShell.Run(() =>
@@ -248,6 +279,7 @@ public class VideoViewTests
         Settle(window);
         Assert.IsFalse(page.IsFullScreen, "Esc leaves it");
         Assert.AreEqual(0, window.OwnedWindows.OfType<FullScreenVideoWindow>().Count(), "and the window goes");
+        Assert.IsNull(fullScreen.DataContext, "letting go of the page, so nothing of it holds the closed window");
 
         window.Close();
         page.Dispose();

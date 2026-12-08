@@ -114,6 +114,18 @@
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Video/VideoViewModelTests.cs",
             "class": "VideoViewModelTests",
             "method": "RefreshSubtitleTracks_ListsOffFirst_EngineSafe"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Video/VideoViewModelTests.cs",
+            "class": "VideoViewModelTests",
+            "method": "SetSubtitle_TicksThePickedTrack_AndOnlyIt"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/VideoViewTests.cs",
+            "class": "VideoViewTests",
+            "method": "TheSubtitleMenu_HoldsThePagesTracksBeforeItIsPressed_TheShownOneTicked"
           }
         ]
       }
