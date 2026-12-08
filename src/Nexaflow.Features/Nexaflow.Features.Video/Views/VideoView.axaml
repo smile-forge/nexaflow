@@ -1,0 +1,136 @@
+<!--
+    The video page: a draft's strip when the clip is one made for the user and not saved yet; the picture — painted by the page
+    itself, so everything over it is an ordinary control — with the still before first play, the loading and error cards, the
+    centre play button and the transport bar over it; the media-info panel at the right; and the scene strip beneath. Every colour
+    is a theme token, reached dynamically, so a theme change repaints the page.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Video.ViewModels"
+             xmlns:models="using:Nexaflow.Features.Video.Models"
+             xmlns:ctl="using:Nexaflow.Features.Video.Controls"
+             xmlns:views="using:Nexaflow.Features.Video.Views"
+             xmlns:drafts="using:Nexaflow.Visuals.Avalonia.Common.Drafts"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             x:Class="Nexaflow.Features.Video.Views.VideoView"
+             x:DataType="vm:VideoViewModel"
+             AutomationProperties.AutomationId="VideoView"
+             Focusable="True"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.Video/Views/VideoStyles.axaml"/>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="*,Auto">
+
+        <!-- ── A clip made for the user and not saved yet: its Save as ── -->
+        <drafts:DraftBanner Grid.Row="0" Grid.ColumnSpan="2" DataContext="{Binding Draft}"/>
+
+        <!-- ── The picture and what sits over it ── -->
+        <Panel Grid.Row="1" Grid.Column="0" Background="Black">
+            <ctl:VideoPicture Frames="{Binding Frames}"/>
+
+            <!-- A click anywhere on the picture plays or pauses; a double-click goes fullscreen. -->
+            <Button Name="ClickCatcher" Classes="clickCatcher"
+                    AutomationProperties.AutomationId="Video_ClickCatcher"
+                    AutomationProperties.Name="{loc:Str Video.Transport.PlayPause}"
+                    Command="{Binding TogglePlayPauseCommand}"/>
+
+            <!-- The first keyframe, until the user first presses play. -->
+            <Image Source="{Binding PosterPicture, Converter={x:Static views:FramePictureConverter.Instance}}"
+                   Stretch="Uniform" IsHitTestVisible="False" IsVisible="{Binding ShowPoster}"
+                   RenderOptions.BitmapInterpolationMode="HighQuality"/>
+
+            <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="6" Padding="22,14"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                    IsVisible="{Binding IsLoading}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <icons:IconGlyph Icon="fluent:video_clip" FontSize="18" VerticalAlignment="Center"/>
+                    <TextBlock Text="{loc:Str Video.View.Loading}" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+
+            <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="6" Padding="20,16" MaxWidth="420"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                    IsVisible="{Binding HasError}">
+                <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" TextAlignment="Center"
+                           Foreground="{DynamicResource DangerBrush}"/>
+            </Border>
+
+            <Button Classes="transport bigPlay" Command="{Binding TogglePlayPauseCommand}"
+                    AutomationProperties.AutomationId="Video_BigPlay"
+                    AutomationProperties.Name="{loc:Str Video.Transport.PlayPause}"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    IsVisible="{Binding ShowBigPlayButton}">
+                <icons:IconGlyph Icon="fluent-filled:play"/>
+            </Button>
+
+            <views:VideoTransportBar VerticalAlignment="Bottom"/>
+        </Panel>
+
+        <!-- ── The media-info panel ── -->
+        <Border Grid.Row="1" Grid.Column="1" Width="300" IsVisible="{Binding IsInfoPanelVisible}"
+                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{loc:Str Video.Info.Title}" Margin="14,12,14,6"
+                           FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding InfoSections}" Margin="14,0,14,12">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="models:MediaInfoSection">
+                                <StackPanel Margin="0,6,0,8">
+                                    <TextBlock Text="{Binding Header}" FontWeight="SemiBold" Margin="0,0,0,4"
+                                               Foreground="{DynamicResource AccentBrush}"/>
+                                    <ItemsControl ItemsSource="{Binding Rows}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="models:MediaInfoRow">
+                                                <Grid ColumnDefinitions="110,*" Margin="0,1">
+                                                    <TextBlock Grid.Column="0" Text="{Binding Label}" TextWrapping="Wrap" Margin="0,0,6,0"
+                                                               Foreground="{DynamicResource TextMutedBrush}"/>
+                                                    <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap"
+                                                                         Foreground="{DynamicResource TextBrush}"/>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- ── The scene strip: the scene the playhead is in is framed in the accent, and kept in view ── -->
+        <Border Grid.Row="2" Grid.ColumnSpan="2" Height="112" IsVisible="{Binding ShowSceneStrip}"
+                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Padding="6,8">
+                <ItemsControl Name="KeyframeList" ItemsSource="{Binding Keyframes}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:KeyframeViewModel">
+                            <Button Classes="keyframe" Classes.current="{Binding IsCurrent}"
+                                    AutomationProperties.AutomationId="Video_Keyframe"
+                                    AutomationProperties.Name="{Binding TimeLabel}"
+                                    Command="{Binding $parent[ItemsControl].((vm:VideoViewModel)DataContext).SeekToKeyframeCommand}"
+                                    CommandParameter="{Binding}" ToolTip.Tip="{Binding TimeLabel}">
+                                <Panel Width="160" Height="90">
+                                    <Image Source="{Binding Thumbnail, Converter={x:Static views:FramePictureConverter.Instance}}"
+                                           Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                                    <Border VerticalAlignment="Bottom" Background="{DynamicResource SurfaceBrush}" Opacity="0.85" Padding="4,1">
+                                        <TextBlock Text="{Binding TimeLabel}" FontSize="11" HorizontalAlignment="Center"
+                                                   Foreground="{DynamicResource TextBrush}"/>
+                                    </Border>
+                                </Panel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>

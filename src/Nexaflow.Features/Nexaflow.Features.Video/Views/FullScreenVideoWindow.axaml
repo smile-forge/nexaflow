@@ -1,0 +1,36 @@
+<!--
+    The video over the whole display: the same frames the tab paints, the click that plays and pauses, and the same transport bar,
+    which fades away while the video plays and the pointer rests, and comes back as soon as it moves.
+-->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Nexaflow.Features.Video.ViewModels"
+        xmlns:ctl="using:Nexaflow.Features.Video.Controls"
+        xmlns:views="using:Nexaflow.Features.Video.Views"
+        xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+        x:Class="Nexaflow.Features.Video.Views.FullScreenVideoWindow"
+        x:DataType="vm:VideoViewModel"
+        Title="{Binding FileName}"
+        WindowDecorations="None"
+        WindowState="FullScreen"
+        CanResize="False"
+        ShowInTaskbar="False"
+        Topmost="True"
+        Focusable="True"
+        Background="Black">
+
+    <Window.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.Video/Views/VideoStyles.axaml"/>
+    </Window.Styles>
+
+    <Panel Name="Stage" Background="Black">
+        <ctl:VideoPicture Frames="{Binding Frames}"/>
+
+        <Button Name="ClickCatcher" Classes="clickCatcher"
+                AutomationProperties.AutomationId="Video_FullscreenClickCatcher"
+                AutomationProperties.Name="{loc:Str Video.Transport.PlayPause}"
+                Command="{Binding TogglePlayPauseCommand}"/>
+
+        <views:VideoTransportBar VerticalAlignment="Bottom"/>
+    </Panel>
+</Window>
