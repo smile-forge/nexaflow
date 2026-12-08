@@ -51,7 +51,7 @@
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Dotnet\Nexaflow.Features.Dotnet.csproj" />
 
 
-    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Font\Nexaflow.Features.Font.csproj" />
+
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Git\Nexaflow.Features.Git.csproj" />
 
 

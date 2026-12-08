@@ -10,7 +10,7 @@ namespace Nexaflow.Tests.Features.Font.UI;
 /// One-pass UI journey for the Font viewer. Opens the standalone compare tab via <c>--openTab Font</c>
 /// (the feature has no default-ribbon button, only <c>CanBeContextItem</c>), then exercises every control
 /// in a single pass — the "+ Add font" picker overlay, the installed-font search + pick, the preview
-/// textbox, the size slider, the bold/italic/underline toggles, the glyph-map expander and the copy
+/// textbox, the size slider, a face chip, the glyph-map expander, its pager and a cell, and the copy
 /// actions — soft-asserting each so one gap doesn't hide the rest, and confirming content actually renders
 /// (the added font's name, the details panel). A crash anywhere is caught by <c>crash.log</c> at teardown.
 /// <para>Interactive desktop only — run with <c>--filter "TestCategory=UI"</c>.</para>
@@ -82,8 +82,20 @@ public class FontViewerJourneyTests : UiJourneyTestBase
             return remove.BoundingRectangle.Right <= list.BoundingRectangle.Right + 24;
         });
 
+        // A face chip sets the row, the details and the glyph map in that face; Arial has its bold, italic and bold italic.
+        Check("Arial offers its faces as chips", () =>
+            WaitFor(() => MainWindow.FindAllDescendants(cf => cf.ByAutomationId("FontFaceChip")) is { Length: >= 2 } chips ? chips[0] : null, 5) is not null);
+        CheckInvoke("Face chip", "FontFaceChip");
+
         // Glyph map builds its (lazy) grid on expand.
-        CheckInvoke("Glyph map expander", "FontGlyphMap");
+        Check("Glyph map expands", () =>
+        {
+            var map = WaitForId("FontGlyphMap", 5);
+            if (map is null) return false;
+            if (map.Patterns.ExpandCollapse.IsSupported) map.Patterns.ExpandCollapse.Pattern.Expand();
+            else map.Click();
+            return WaitForId("FontGlyphCell", 5) is not null;
+        });
 
         // Paging: Arial has well over one 500-glyph page, so the pager is shown and starts on page one.
         // Each press is proven by the other button's enablement — Prev only comes alive off the first page.
@@ -92,6 +104,9 @@ public class FontViewerJourneyTests : UiJourneyTestBase
                   () => WaitForFs(() => WaitForId("FontGlyphPrevPage", 1) is { IsEnabled: true }, 3));
         CheckDoes("Glyph map previous page", "FontGlyphPrevPage",
                   () => WaitForFs(() => WaitForId("FontGlyphPrevPage", 1) is { IsEnabled: false }, 3));
+
+        // A pressed cell is copied, like Character Map's.
+        CheckInvoke("Copy a glyph cell", "FontGlyphCell");
 
         // Copy name only writes the clipboard. Copy path is hidden for an installed font, which has no file —
         // the steps that open a font from disk assert it shown.

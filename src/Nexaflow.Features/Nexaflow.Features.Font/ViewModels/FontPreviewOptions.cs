@@ -22,7 +22,7 @@ public sealed partial class FontPreviewOptions : ObservableObject
     [ObservableProperty] private string _previewText = Str.Get("Font.Preview.DefaultText");
     [ObservableProperty] private double _previewSizePt = 16;
 
-    /// <summary>WPF FontSize is in DIPs (1/96"); the sliders are in points, so convert (pt × 4/3).</summary>
+    /// <summary>Text is sized in DIPs (1/96"); the slider is in points, so convert (pt × 4/3).</summary>
     public double PreviewSizeDip => PreviewSizePt * 4.0 / 3.0;
 
     /// <summary>The small specimen line sits one point above the old 8pt so it stays legible.</summary>

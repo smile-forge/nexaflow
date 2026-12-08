@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Font.Models;
 using Nexaflow.Features.Font.ViewModels;
 using Nexaflow.IO.Common;
 using Nexaflow.Localization;
@@ -12,11 +13,11 @@ namespace Nexaflow.Features.Font;
 /// <summary>
 /// Registers the Font viewer page. Opens blank ("System Fonts" compare mode) or with a pipe-separated
 /// <c>"paths"</c> of font files preloaded (the "As Font" action) — one tab comparing all of them, the
-/// first preselected. The view-model owns a temp-file resolver for decoded WOFF, disposed on
-/// <see cref="Page.Closed"/>.
+/// first preselected. Every page it makes shares one list of the installed families, read once.
 /// </summary>
 public sealed class FontTabRegistration(IShellServices shell, IVirtualFileSystem vfs) : IPageRegistration
 {
+    private readonly InstalledFonts _installed = new();
     public static string StaticPageKind => "Font";
     public string PageKind => StaticPageKind;
 
@@ -56,11 +57,7 @@ public sealed class FontTabRegistration(IShellServices shell, IVirtualFileSystem
             page.SetMultiFileBreadcrumbs(paths, Str.Format("Font.Page.CountFormat", paths.Count));
         }
 
-        page.ViewModelFactory = () =>
-        {
-            var vm = new FontViewModel(paths, shell, vfs);
-            return vm;
-        };
+        page.ViewModelFactory = () => new FontViewModel(paths, shell, vfs, _installed);
 
         return page;
     }

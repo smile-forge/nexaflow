@@ -1,0 +1,312 @@
+{
+  "branch": "claude/font-avalonia-189f2b",
+  "nodes": {
+    "font": {
+      "links": [
+        {
+          "type": "code",
+          "status": "should",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/FontTabRegistration.cs",
+          "class": "FontTabRegistration",
+          "method": "CreatePageDefinition"
+        },
+        {
+          "type": "code",
+          "status": "should",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontViewModel.cs",
+          "class": "FontViewModel"
+        },
+        {
+          "type": "code",
+          "status": "should",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/Views/FontView.axaml",
+          "class": "FontView"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/Nexaflow.Features.Font.csproj"
+        }
+      ],
+      "concerns": {
+        "theming": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/Views/FontView.axaml"
+          }
+        ]
+      }
+    },
+    "font-compare": {
+      "links": [
+        {
+          "type": "code",
+          "status": "should",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/Views/FontView.axaml",
+          "class": "FontView"
+        },
+        {
+          "type": "code",
+          "status": "should",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontViewModel.cs",
+          "class": "FontViewModel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/Views/FontLooks.cs",
+          "class": "FontLooks"
+        }
+      ],
+      "concerns": {
+        "theming": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/Views/FontView.axaml"
+          }
+        ],
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/FontViewTests.cs",
+            "class": "FontViewTests",
+            "method": "AFontFile_IsDrawnInItsOwnFace_FromItsBytes_AndLetGoWhenThePageCloses"
+          }
+        ]
+      }
+    },
+    "font-details": {
+      "links": [
+        {
+          "type": "code",
+          "status": "should",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontItemViewModel.cs",
+          "class": "FontItemViewModel"
+        },
+        {
+          "type": "code",
+          "status": "should",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontFaceViewModel.cs",
+          "class": "FontFaceViewModel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/Models/FontFace.cs",
+          "class": "FontFace"
+        }
+      ],
+      "concerns": {
+        "theming": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/Views/FontView.axaml"
+          }
+        ]
+      }
+    },
+    "font-glyphmap": {
+      "links": [
+        {
+          "type": "code",
+          "status": "should",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontItemViewModel.cs",
+          "class": "FontItemViewModel"
+        },
+        {
+          "type": "code",
+          "status": "should",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/Views/FontView.axaml",
+          "class": "FontView"
+        }
+      ],
+      "concerns": {
+        "theming": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/Views/FontView.axaml"
+          }
+        ]
+      }
+    },
+    "font-picker": {
+      "links": [
+        {
+          "type": "code",
+          "status": "should",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontPickerViewModel.cs",
+          "class": "FontPickerViewModel"
+        },
+        {
+          "type": "code",
+          "status": "should",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/Views/FontPickerView.axaml"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/Models/InstalledFonts.cs",
+          "class": "InstalledFonts"
+        }
+      ],
+      "concerns": {
+        "theming": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/Views/FontPickerView.axaml"
+          }
+        ]
+      }
+    },
+    "font-decode-pipeline": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/Models/FontFileReader.cs",
+          "class": "FontFileReader"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/Decoding/IFontFormatDecoder.cs",
+          "class": "IFontFormatDecoder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/Models/OpenTypeReader.cs",
+          "class": "OpenTypeReader"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Font/WoffDecoderTests.cs",
+            "class": "WoffDecoderTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Font/OpenTypeReaderTests.cs",
+            "class": "OpenTypeReaderTests"
+          }
+        ]
+      }
+    },
+    "drop-font": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontViewModel.Dropping.cs",
+          "class": "FontViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Font/FontViewModelTests.cs",
+            "class": "FontViewModelTests",
+            "method": "DroppedFontFiles_JoinTheComparison_AndOtherFilesAreNotOffered"
+          }
+        ]
+      }
+    },
+    "font-details-2": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/Models/FontDetailRows.cs",
+          "class": "FontDetailRows"
+        }
+      ]
+    },
+    "font-ai-act-render-font-preview": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontViewModel.cs"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/Models/FontSpecimen.cs",
+          "class": "FontSpecimen"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Font/FontAiTests.cs",
+            "class": "FontAiTests",
+            "method": "RenderFontPreview_AttachesAPicture_OfTheTextInThatFont"
+          }
+        ]
+      }
+    },
+    "font-ai-preview": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontViewModel.cs",
+          "class": "FontViewModel",
+          "method": "CreateContextPreview"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontItemViewModel.cs",
+          "class": "FontItemViewModel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Font/Views/FontContextPreview.axaml"
+        }
+      ]
+    },
+    "font-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Font/FontViewerJourneyTests.cs",
+            "class": "FontViewerJourneyTests",
+            "method": "Font_Journey"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/FontViewTests.cs",
+            "class": "FontViewTests"
+          }
+        ]
+      }
+    },
+    "copy-path": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Font/FontViewModelTests.cs",
+            "class": "FontViewModelTests",
+            "method": "CopyName_CopiesTheFamily_AndCopyPath_HasNothingToCopyForAnInstalledFont"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 21,
+  "touched_nodes": [
+    "copy-path",
+    "drop-font",
+    "font",
+    "font-ai-act-render-font-preview",
+    "font-ai-preview",
+    "font-compare",
+    "font-decode-pipeline",
+    "font-details",
+    "font-details-2",
+    "font-glyphmap",
+    "font-picker",
+    "font-ui"
+  ]
+}
