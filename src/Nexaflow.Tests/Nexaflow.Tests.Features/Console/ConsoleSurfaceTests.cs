@@ -3,14 +3,13 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Windows;
+
 using Nexaflow.Features.Common;
 using Nexaflow.IO.Common;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Terminal;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Terminal;
-using Nexaflow.Visuals.Terminal.ViewModels;
+using Nexaflow.Features.Console.ViewModels;
 using NSubstitute;
 
 namespace Nexaflow.Tests.Features.Console;
@@ -23,20 +22,10 @@ namespace Nexaflow.Tests.Features.Console;
 [TestClass]
 public class ConsoleSurfaceTests
 {
-    private sealed class TestTerminal : TerminalViewModel
-    {
-        public TestTerminal(IShellServices shell)
-            : base(new FakeTerminal().AsCmd(), shell, Substitute.For<IAIService>()) { }
-
-        protected override IReadOnlyList<TerminalEnvironment> Environments => [];
-        protected override string? FindBoundEnvName(string folderPath) => null;
-        protected override void PersistFolderBinding(string folderPath, string envName) { }
-    }
-
-    private static TestTerminal Terminal(out IShellServices shell)
+    private static ConsoleViewModel Terminal(out IShellServices shell)
     {
         shell = Substitute.For<IShellServices>();
-        return new TestTerminal(shell);
+        return Consoles.Cmd(shell);
     }
 
     private string _tmp = string.Empty;

@@ -67,9 +67,11 @@ src/
   Nexaflow.Visuals.Common/            shared WPF controls, converters, formatters — only what needs WPF; toolkit-free code goes in Interaction / IO.* / Media / Icons
   Nexaflow.Markdown/                  WPF-free content pipeline: the syntax and layout trees, every language and builder, and the text engine (Engine/) that holds and decides everything a text surface shows and edits
   Nexaflow.Visuals.Text/              the WPF text surface over that engine — NexaTextSurface paints and maps input; never hand-roll a RichTextBox
-  Nexaflow.Visuals.Terminal/          terminal input logic
+  Nexaflow.Visuals.Terminal/          the WPF terminal page the WSL shell is drawn with
+  Nexaflow.Terminal/                  the terminal engine, toolkit- and IO-free: the VT screen, its colours, and the display a terminal surface draws
+  Nexaflow.Visuals.Avalonia.Terminal/ the Avalonia terminal surface (NexaTerminalSurface) over that display, handing what is typed to the page
   Nexaflow.IO.Common/                 WPF-free IO leaves: encoding, glob, hashing, codec/archive contracts, VFS, file watching, the shell's file types, icons and cloud statuses
-  Nexaflow.IO.Terminal/               PTY host, shells, and the console's toolkit-free logic
+  Nexaflow.IO.Terminal/               PTY host, shells, a shell's life as a TerminalSession, and the console's toolkit-free logic
   Nexaflow.Media/                     WPF-free media: codecs carried as our own memory-safe source, a folder each with its licence (Jbig2, Jpeg, Jpeg2000), and Windows' own sound and video stack — Audio (WASAPI speech; any sound file decoded, converted and played, Ogg Vorbis and Opus by NVorbis and Concentus), Video (MP4 written)
   Nexaflow.Syntax/                    tree-sitter engine + StructuralEdit; grammars built from submodules (externals.md)
   Nexaflow.Services.Initiatives/      WPF-free product tree + graph backend — never references WPF/Core/Features

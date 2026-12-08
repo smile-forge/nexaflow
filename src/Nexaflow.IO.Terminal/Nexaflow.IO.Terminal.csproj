@@ -11,6 +11,8 @@
   <ItemGroup>
     <!-- KillOnCloseJob: the process-wide kill-on-close job every child shell is bound to. -->
     <ProjectReference Include="..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- The terminal engine the shell's output is fed to: the VT screen, its colours, the display a surface draws (TerminalSession). -->
+    <ProjectReference Include="..\Nexaflow.Terminal\Nexaflow.Terminal.csproj" />
     <!-- What a drop on a terminal carries, typed in as quoted paths (TerminalDropLogic). -->
     <ProjectReference Include="..\Nexaflow.Interaction\Nexaflow.Interaction.csproj" />
   </ItemGroup>

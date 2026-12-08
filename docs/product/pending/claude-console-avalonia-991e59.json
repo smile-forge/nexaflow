@@ -1,0 +1,815 @@
+{
+  "branch": "claude/console-avalonia-991e59",
+  "nodes": {
+    "ioterm-screen": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Terminal/TerminalScreen.cs",
+          "class": "TerminalScreen"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Terminal/TerminalScreen.cs",
+          "class": "TerminalScreen",
+          "method": "Resize"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Terminal/TerminalScreenTests.cs",
+            "class": "TerminalScreenTests",
+            "method": "OnScreenLines_StayInSnapshot_NotScrollback"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Terminal/TerminalScreenTests.cs",
+            "class": "TerminalScreenTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Terminal/TerminalScreenResizeTests.cs",
+            "class": "TerminalScreenResizeTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Terminal/TerminalScreenOscTests.cs",
+            "class": "TerminalScreenOscTests"
+          }
+        ]
+      }
+    },
+    "console-vt-screen": {
+      "links": [
+        {
+          "type": "node",
+          "target": "ioterm-screen"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Terminal/TerminalScreen.cs",
+          "class": "TerminalScreen"
+        },
+        {
+          "type": "node",
+          "target": "terminal-display"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Terminal/TerminalScreenTests.cs",
+            "class": "TerminalScreenTests",
+            "method": "OnScreenLines_StayInSnapshot_NotScrollback"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Terminal/TerminalScreenTests.cs",
+            "class": "TerminalScreenTests",
+            "method": "Scrolling_EvictsTopLinesToScrollback"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Terminal/TerminalScreenTests.cs",
+            "class": "TerminalScreenTests",
+            "method": "CursorPositionedOutput_AppearsInSnapshot"
+          }
+        ]
+      }
+    },
+    "console-path-bar": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/Views/ConsoleView.axaml"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Terminal/TerminalSession.Folder.cs",
+          "class": "TerminalSession",
+          "method": "FollowFolderAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleSurfaceTests.cs",
+            "class": "ConsoleSurfaceTests",
+            "method": "TheBusyIndicatorLightsWhenACommandIsSent_AndCtrlCClearsIt"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Terminal/TerminalScreenTests.cs",
+            "class": "TerminalScreenTests",
+            "method": "CursorRowText_IsTheRowTheCursorIsOn"
+          }
+        ]
+      }
+    },
+    "console-env-editor": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/Controls/ConsoleEnvironmentsEditorControl.axaml.cs",
+          "class": "ConsoleEnvironmentsEditorControl"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ConsoleEnvironmentEditing.cs",
+          "class": "ConsoleEnvironmentEditing"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleEnvironmentsEditorViewModel.cs",
+          "class": "ConsoleEnvironmentsEditorViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleEnvironmentEditingTests.cs",
+            "class": "ConsoleEnvironmentEditingTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/ConsoleViewTests.cs",
+            "class": "ConsoleViewTests",
+            "method": "TheEnvironmentsEditor_AddsKeepsAndRemovesEnvironments"
+          }
+        ]
+      }
+    },
+    "pty-terminal": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/Views/ConsoleView.axaml.cs",
+          "class": "ConsoleView"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/Views/ConsoleView.axaml"
+        },
+        {
+          "type": "node",
+          "target": "visuals-avalonia-terminal"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/ConsoleViewTests.cs",
+            "class": "ConsoleViewTests"
+          }
+        ]
+      }
+    },
+    "console-enter-classify": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Terminal/TerminalEnterRouting.cs",
+          "class": "TerminalEnterRouting"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Terminal/TerminalSession.cs",
+          "class": "TerminalSession",
+          "method": "Enter"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/TerminalEnterRoutingTests.cs",
+            "class": "TerminalEnterRoutingTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/LiveShellTests.cs",
+            "class": "LiveCmdShellTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/TerminalSessionTests.cs",
+            "class": "TerminalSessionTests",
+            "method": "EnterAtAPrompt_IsACommand_ReadFromWhereTypingStarted"
+          }
+        ]
+      }
+    },
+    "console-copy-paste": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Terminal/Surface/NexaTerminalSurface.Input.cs",
+          "class": "NexaTerminalSurface",
+          "method": "Copy"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleViewModel.cs",
+          "class": "ConsoleViewModel",
+          "method": "SendCtrlC"
+        },
+        {
+          "type": "node",
+          "target": "avterm-selection"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleSurfaceTests.cs",
+            "class": "ConsoleSurfaceTests",
+            "method": "CtrlCInterruptsTheRunningProgram_ItDoesNotJustCopy"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Terminal/NexaTerminalSurfaceTests.cs",
+            "class": "NexaTerminalSurfaceTests",
+            "method": "WhatIsPickedOut_IsCopied_AndCtrlCCopiesRatherThanInterrupts"
+          }
+        ]
+      }
+    },
+    "console-configure-button": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleViewModel.cs",
+          "class": "ConsoleViewModel",
+          "method": "Configure"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Console/ConsoleJourneyTests.cs",
+            "class": "ConsoleJourneyTests",
+            "method": "Console_Journey"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleViewModelCommandTests.cs",
+            "class": "ConsoleViewModelCommandTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleViewModelCommandTests.cs",
+            "class": "ConsoleViewModelCommandTests",
+            "method": "TheConfigureLink_IsShown_ForTheConsolesEnvironments"
+          }
+        ]
+      }
+    },
+    "console-panels-group": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/Views/ConsoleView.axaml"
+        }
+      ]
+    },
+    "console-files-panel": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Terminal/TerminalFileList.cs",
+          "class": "TerminalFileList"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Terminal/TerminalFileList.cs",
+          "class": "TerminalFileList",
+          "method": "ListAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleViewModel.cs",
+          "class": "ConsoleViewModel",
+          "method": "RefreshFiles"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleViewModel.cs",
+          "class": "ConsoleViewModel",
+          "method": "NavigateInto"
+        }
+      ]
+    },
+    "console-env-panel": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleViewModel.Environment.cs",
+          "class": "ConsoleViewModel",
+          "method": "RefreshEnvVars"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/Models/ShellVariables.cs",
+          "class": "ShellVariables"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleEnvironmentTests.cs",
+            "class": "ConsoleEnvironmentTests"
+          },
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleViewModelCommandTests.cs",
+            "class": "ConsoleViewModelCommandTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleViewModelCommandTests.cs",
+            "class": "ConsoleViewModelCommandTests",
+            "method": "EnvFilter_NarrowsTheListedVariables_ByNameOrValue_CaseInsensitive"
+          }
+        ]
+      }
+    },
+    "console-history-panel": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleViewModel.cs",
+          "class": "ConsoleViewModel",
+          "method": "Rerun"
+        }
+      ]
+    },
+    "console-env-edit-overlay": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleViewModel.Environment.cs",
+          "class": "ConsoleViewModel",
+          "method": "WriteEnvVarAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleViewModel.Environment.cs",
+          "class": "ConsoleViewModel",
+          "method": "ConfirmEnvEdit"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleViewModelCommandTests.cs",
+            "class": "ConsoleViewModelCommandTests",
+            "method": "AddEnvVar_OpensOverlay_AsNew_WithEditableName"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleViewModelCommandTests.cs",
+            "class": "ConsoleViewModelCommandTests",
+            "method": "EditEnvVar_OpensOverlay_WithReadOnlyNameAndExistingValues"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleViewModelCommandTests.cs",
+            "class": "ConsoleViewModelCommandTests",
+            "method": "CancelEnvEdit_HidesOverlay"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/ConsoleViewTests.cs",
+            "class": "ConsoleViewTests",
+            "method": "TheVariableEditor_OpensOverTheTerminal_AndGivesTheKeyboardBack"
+          }
+        ]
+      }
+    },
+    "console-launch-picker": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ConsoleTabRegistration.cs",
+          "class": "ConsoleTabRegistration",
+          "method": "CreatePageDefinition"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleViewModel.Environment.cs",
+          "class": "ConsoleViewModel",
+          "method": "PickEnvironment"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleViewModelCommandTests.cs",
+            "class": "ConsoleViewModelCommandTests",
+            "method": "ShowEnvironmentPicker_PopulatesOptions_AndShows"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleViewModelCommandTests.cs",
+            "class": "ConsoleViewModelCommandTests",
+            "method": "PickEnvironment_HidesPicker_RunsIt_AndRemembersItWhenAsked"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleViewModelCommandTests.cs",
+            "class": "ConsoleViewModelCommandTests",
+            "method": "CancelEnvPicker_HidesPicker_AndTheFirstEnvironmentRuns"
+          }
+        ]
+      }
+    },
+    "console-gt-prefix": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Assistant/AIService.cs",
+          "class": "AIService",
+          "method": "RankHandlers"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleViewModel.cs",
+          "class": "ConsoleViewModel",
+          "method": "JudgeConsoleLine"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ChatHandlers/ConsoleQueryHandler.cs",
+          "class": "ConsoleQueryHandler",
+          "method": "CanProcess"
+        }
+      ]
+    },
+    "console-bar-history-keys": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleViewModel.cs",
+          "class": "ConsoleViewModel",
+          "method": "HandleChatKey"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ChatHandlers/ConsoleKeyHandler.cs",
+          "class": "ConsoleKeyHandler",
+          "method": "HandleKey"
+        }
+      ]
+    },
+    "console-ai-context": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleViewModel.Assistant.cs",
+          "class": "ConsoleViewModel",
+          "method": "GetContext"
+        }
+      ]
+    },
+    "console-ai-act": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleViewModel.Assistant.cs",
+          "class": "ConsoleViewModel",
+          "method": "GetClientTools"
+        }
+      ]
+    },
+    "console-ai-act-run-command": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Console/ViewModels/ConsoleViewModel.Assistant.cs",
+          "class": "ConsoleViewModel",
+          "method": "RunCommandCaptureAsync"
+        },
+        {
+          "type": "node",
+          "target": "ioterm-command-runs"
+        }
+      ]
+    },
+    "terminal-engine": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Terminal/Nexaflow.Terminal.csproj"
+        }
+      ]
+    },
+    "terminal-colours": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Terminal/SelectGraphicRendition.cs",
+          "class": "SelectGraphicRendition"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Terminal/TerminalStyle.cs",
+          "class": "TerminalStyle"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Terminal/TerminalColor.cs",
+          "class": "TerminalColor"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Terminal/TerminalColourTests.cs",
+            "class": "TerminalColourTests"
+          }
+        ]
+      }
+    },
+    "terminal-display": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Terminal/TerminalDisplay.cs",
+          "class": "TerminalDisplay"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Terminal/TerminalLine.cs",
+          "class": "TerminalLine"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Terminal/TerminalDisplayTests.cs",
+            "class": "TerminalDisplayTests"
+          }
+        ]
+      }
+    },
+    "ioterm-session": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Terminal/TerminalSession.cs",
+          "class": "TerminalSession"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/TerminalSessionTests.cs",
+            "class": "TerminalSessionTests"
+          }
+        ]
+      }
+    },
+    "ioterm-command-runs": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Terminal/TerminalCommandRunner.cs",
+          "class": "TerminalCommandRunner"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Terminal/TerminalSession.Capture.cs",
+          "class": "TerminalSession",
+          "method": "RunCapturedAsync"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/TerminalCommandRunnerTests.cs",
+            "class": "TerminalCommandRunnerTests"
+          }
+        ]
+      }
+    },
+    "visuals-avalonia-terminal": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Terminal/Nexaflow.Visuals.Avalonia.Terminal.csproj"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Terminal/Surface/NexaTerminalSurface.cs",
+          "class": "NexaTerminalSurface"
+        }
+      ],
+      "concerns": {
+        "i18n": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Visuals.Avalonia.Terminal/Localization/en/strings.json"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Visuals.Avalonia.Terminal/Localization/fr/strings.json"
+          }
+        ],
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Terminal/NexaTerminalSurfaceTests.cs",
+            "class": "NexaTerminalSurfaceTests"
+          }
+        ]
+      }
+    },
+    "avterm-drawing": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Terminal/Surface/NexaTerminalSurface.cs",
+          "class": "NexaTerminalSurface",
+          "method": "Render"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Terminal/Surface/TerminalShaper.cs",
+          "class": "TerminalShaper"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Terminal/Surface/TerminalInks.cs",
+          "class": "TerminalInks"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Terminal/NexaTerminalSurfaceTests.cs",
+            "class": "NexaTerminalSurfaceTests",
+            "method": "OnlyTheLinesInView_AreShaped_AndALineUnchangedIsNotShapedAgain"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Terminal/NexaTerminalSurfaceTests.cs",
+            "class": "NexaTerminalSurfaceTests",
+            "method": "TheNamedColours_AreTheThemes"
+          }
+        ]
+      }
+    },
+    "avterm-input": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Terminal/Surface/NexaTerminalSurface.Input.cs",
+          "class": "NexaTerminalSurface",
+          "method": "Handled"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Terminal/Surface/TerminalKeySequences.cs",
+          "class": "TerminalKeySequences"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Terminal/TerminalKeySequencesTests.cs",
+            "class": "TerminalKeySequencesTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Terminal/NexaTerminalSurfaceTests.cs",
+            "class": "NexaTerminalSurfaceTests",
+            "method": "WhatIsTyped_GoesToThePage_AsATerminalSendsIt"
+          }
+        ]
+      }
+    },
+    "avterm-selection": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Terminal/Surface/TerminalSelection.cs",
+          "class": "TerminalSelection"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Terminal/Surface/NexaTerminalSurface.Input.cs",
+          "class": "NexaTerminalSurface",
+          "method": "Copy"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Terminal/NexaTerminalSurfaceTests.cs",
+            "class": "NexaTerminalSurfaceTests",
+            "method": "ADrag_PicksOutCharacters_FromWhereItBegan"
+          }
+        ]
+      }
+    },
+    "avterm-scrollback": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Terminal/Surface/NexaTerminalSurface.cs",
+          "class": "NexaTerminalSurface",
+          "method": "ScrollTo"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Terminal/NexaTerminalSurfaceTests.cs",
+            "class": "NexaTerminalSurfaceTests",
+            "method": "TheViewFollowsTheOutputDown_AndStaysPutWhenScrolledBack"
+          }
+        ]
+      }
+    },
+    "avterm-automation": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Terminal/Surface/NexaTerminalSurfaceAutomationPeer.cs",
+          "class": "NexaTerminalSurfaceAutomationPeer"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Terminal/NexaTerminalSurfaceTests.cs",
+            "class": "NexaTerminalSurfaceTests",
+            "method": "ToUiAutomation_ItIsADocument_ReadALineAtATime"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 52,
+  "touched_nodes": [
+    "avterm-automation",
+    "avterm-drawing",
+    "avterm-input",
+    "avterm-scrollback",
+    "avterm-selection",
+    "console-ai-act",
+    "console-ai-act-run-command",
+    "console-ai-context",
+    "console-bar-history-keys",
+    "console-configure-button",
+    "console-copy-paste",
+    "console-enter-classify",
+    "console-env-edit-overlay",
+    "console-env-editor",
+    "console-env-panel",
+    "console-files-panel",
+    "console-gt-prefix",
+    "console-history-panel",
+    "console-launch-picker",
+    "console-panels-group",
+    "console-path-bar",
+    "console-vt-screen",
+    "ioterm-command-runs",
+    "ioterm-screen",
+    "ioterm-session",
+    "pty-terminal",
+    "terminal-colours",
+    "terminal-display",
+    "terminal-engine",
+    "visuals-avalonia-terminal"
+  ]
+}

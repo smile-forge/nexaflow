@@ -1,0 +1,6 @@
+{
+  "Terminal.Console.Copy": "Copier",
+  "Terminal.Console.Paste": "Coller",
+  "Terminal.Surface.SelectAll": "Tout sélectionner",
+  "Terminal.Surface.ClearScrollback": "Effacer l’historique défilé"
+}
