@@ -195,7 +195,7 @@ Viewlet_ViewletView
 Conversation_ApprovalAccept
 Conversation_ApprovalDeny
 
-# src/Nexaflow.Features/Nexaflow.Features.Processes/Views/ProcessDetailView.xaml
+# src/Nexaflow.Features/Nexaflow.Features.Processes/Views/ProcessDetailView.axaml
 # The Modules banner shows only when a process's modules are denied, and the journey inspects a process it
 # started itself, whose modules it can read. Reload shows only once handles have loaded, which takes an
 # elevation — a UAC prompt no journey can answer. The initial Load handles is checked for in ProcessesJourneyTests.

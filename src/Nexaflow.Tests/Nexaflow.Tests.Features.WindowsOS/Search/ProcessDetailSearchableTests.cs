@@ -20,8 +20,8 @@ namespace Nexaflow.Tests.Features.Search;
 /// while you look at it, so what these tests pin is the scoping rule: a query runs against the sub-tab on
 /// screen, and switching tab drops it rather than re-applying a TID pattern to module paths.
 /// <para>
-/// Runs pumped (the default): the three section lists are <c>ICollectionView</c>s, which are affine to the
-/// thread that created them, and the shell substitute runs every marshalled body inline on that thread.
+/// The shell substitute runs every marshalled body inline, so a search's filter is on the section's shown list by the
+/// time the call returns.
 /// </para>
 /// </summary>
 [TestClass]
@@ -85,10 +85,10 @@ public class ProcessDetailSearchableTests : SearchableContentConformanceTests
     {
         var vm = (ProcessDetailViewModel)page;
         return $"{vm.IsSearchActive}|{vm.SearchMatchCount}|{vm.CurrentSearchTerm}|{vm.SelectedSection}|" +
-               $"{Visible(vm.ThreadsView)}|{Visible(vm.ModulesView)}|{Visible(vm.HandlesView)}";
+               $"{Visible(vm.ShownThreads)}|{Visible(vm.ShownModules)}|{Visible(vm.ShownHandles)}";
     }
 
-    private static string Visible(System.ComponentModel.ICollectionView view) =>
+    private static string Visible(System.Collections.IEnumerable view) =>
         string.Join(",", view.Cast<object>().Select(o => o switch
         {
             ThreadInfo t => t.Tid.ToString(),
@@ -111,7 +111,7 @@ public class ProcessDetailSearchableTests : SearchableContentConformanceTests
         // alpha42.dll by name, beta.dll by path.
         Assert.AreEqual(2, vm.SearchMatchCount);
         CollectionAssert.AreEqual(new[] { "alpha42.dll", "beta.dll" },
-                                  vm.ModulesView.Cast<ModuleInfo>().Select(m => m.Name).ToArray());
+                                  vm.ShownModules.Select(m => m.Name).ToArray());
     });
 
     [TestMethod]
@@ -125,7 +125,7 @@ public class ProcessDetailSearchableTests : SearchableContentConformanceTests
         // in every longer id that happens to start with it. 42425 stays out.
         CollectionAssert.AreEqual(new[] { "4242" }, outcome.Hits.Select(h => h.Id).ToArray());
         CollectionAssert.AreEqual(new[] { 4242 },
-                                  vm.ThreadsView.Cast<ThreadInfo>().Select(t => t.Tid).ToArray());
+                                  vm.ShownThreads.Select(t => t.Tid).ToArray());
 
         // …and the prefix form still reaches it, so the narrow default is not a dead end.
         var prefixed = await vm.SearchAsync(Query("4242*"), display: false, default);
@@ -140,7 +140,7 @@ public class ProcessDetailSearchableTests : SearchableContentConformanceTests
         var outcome = await vm.SearchAsync(Query("alpha42"), display: true, default);
 
         CollectionAssert.AreEqual(new[] { "0x10|File", "0x18|Event" }, outcome.Hits.Select(h => h.Id).ToArray());
-        Assert.AreEqual(2, vm.HandlesView.Cast<HandleInfo>().Count());
+        Assert.AreEqual(2, vm.ShownHandles.Count());
     });
 
     [TestMethod]
@@ -177,8 +177,8 @@ public class ProcessDetailSearchableTests : SearchableContentConformanceTests
 
         await vm.SearchAsync(Query("alpha42"), display: true, default);
 
-        Assert.AreEqual(3, vm.ThreadsView.Cast<ThreadInfo>().Count(), "Threads was not the section searched");
-        Assert.AreEqual(3, vm.HandlesView.Cast<HandleInfo>().Count(), "nor was Handles");
+        Assert.AreEqual(3, vm.ShownThreads.Count(), "Threads was not the section searched");
+        Assert.AreEqual(3, vm.ShownHandles.Count(), "nor was Handles");
     });
 
     [TestMethod]
@@ -191,7 +191,7 @@ public class ProcessDetailSearchableTests : SearchableContentConformanceTests
         vm.SelectedSection = "Threads";
 
         Assert.IsFalse(vm.IsSearchActive, "a module query means nothing against a thread id");
-        Assert.AreEqual(3, vm.ModulesView.Cast<ModuleInfo>().Count(), "and the list it filtered is whole again");
+        Assert.AreEqual(3, vm.ShownModules.Count(), "and the list it filtered is whole again");
     });
 
     [TestMethod]
@@ -205,7 +205,7 @@ public class ProcessDetailSearchableTests : SearchableContentConformanceTests
 
         Assert.IsTrue(narrowed);
         CollectionAssert.AreEqual(new[] { "beta.dll" },
-                                  vm.ModulesView.Cast<ModuleInfo>().Select(m => m.Name).ToArray());
+                                  vm.ShownModules.Select(m => m.Name).ToArray());
     });
 
     [TestMethod]
@@ -213,13 +213,13 @@ public class ProcessDetailSearchableTests : SearchableContentConformanceTests
     {
         var vm = (ProcessDetailViewModel)page;
         await vm.SearchAsync(Query("alpha42"), display: true, default);
-        Assert.AreEqual(2, vm.ModulesView.Cast<ModuleInfo>().Count());
+        Assert.AreEqual(2, vm.ShownModules.Count());
 
         // The 1s tick reconciles Modules in place; the view's filter must still be the one searching.
         vm.ApplyDetail(Detail);
 
         CollectionAssert.AreEqual(new[] { "alpha42.dll", "beta.dll" },
-                                  vm.ModulesView.Cast<ModuleInfo>().Select(m => m.Name).ToArray());
+                                  vm.ShownModules.Select(m => m.Name).ToArray());
     });
 
     [TestMethod]
@@ -232,6 +232,6 @@ public class ProcessDetailSearchableTests : SearchableContentConformanceTests
 
         Assert.IsFalse(vm.IsSearchActive);
         Assert.AreEqual(0, vm.SearchMatchCount);
-        Assert.AreEqual(3, vm.ModulesView.Cast<ModuleInfo>().Count());
+        Assert.AreEqual(3, vm.ShownModules.Count());
     });
 }

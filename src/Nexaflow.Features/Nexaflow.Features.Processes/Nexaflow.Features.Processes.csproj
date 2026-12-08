@@ -1,12 +1,20 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    The process explorer: every running process, live, as a tree of who started whom or a flat list, and each one's details —
+    what it is, its CPU over the last minute, its threads, modules and open handles. Sampled through Toolhelp and managed APIs
+    (Services/), killed and re-prioritised through the elevation bridge; what the samples mean — the tree, its order and filter,
+    the histories, the words — is its model (Models/); the pages' view-models stand over both, drawn by Avalonia views (Views/,
+    [ViewFor]), so the feature ships with the Avalonia shell, which finds it in its catalog. The assistant reads and acts on it
+    through its tools (ClientTools/).
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
@@ -16,11 +24,13 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Nexaflow.Tests.Features.WindowsOS" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
+    <!-- [ViewFor], {loc:Str}, the grid, the sparklines, the vertical tabs, the filter box and the search chip. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
   </ItemGroup>
 
 </Project>
