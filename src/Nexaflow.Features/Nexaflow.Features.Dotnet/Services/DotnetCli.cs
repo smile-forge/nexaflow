@@ -260,4 +260,14 @@ public static class DotnetCli
 
         public void Dispose() => _stop.Dispose();
     }
+
+    /// <summary>The last <paramref name="maxLines"/> lines of a command's output — what the error notification shows and the
+    /// assistant's tools return, so a noisy build floods neither.</summary>
+    public static string Tail(string output, int maxLines = 30)
+    {
+        var lines = output.Replace("\r\n", "\n").TrimEnd().Split('\n');
+        if (lines.Length <= maxLines)
+            return output.Trim();
+        return string.Join(Environment.NewLine, lines[^maxLines..]);
+    }
 }

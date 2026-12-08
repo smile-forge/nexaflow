@@ -20,6 +20,7 @@
   "Dotnet.Caution.PackageLineFormat": "{0} : {1} > {2}",
   "Dotnet.Status.OpenFailedFormat": "Impossible d'ouvrir {0} : {1}",
   "Dotnet.Status.VerbFailedFormat": "Échec de dotnet {0} ({1})",
+  "Dotnet.Status.VerbSucceededFormat": "dotnet {0} réussi ({1})",
   "Dotnet.Status.StartFailedFormat": "Impossible de démarrer dotnet : {0}",
   "Dotnet.Status.SilenceKilledFormat": "[arrêté : aucune sortie pendant {0} s]",
   "Dotnet.Task.CheckingUpdatesFormat": "Vérification des mises à jour NuGet : {0}"

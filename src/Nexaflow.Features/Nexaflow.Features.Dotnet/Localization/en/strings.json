@@ -20,6 +20,7 @@
   "Dotnet.Caution.PackageLineFormat": "{0}: {1} > {2}",
   "Dotnet.Status.OpenFailedFormat": "Couldn't open {0}: {1}",
   "Dotnet.Status.VerbFailedFormat": "dotnet {0} failed ({1})",
+  "Dotnet.Status.VerbSucceededFormat": "dotnet {0} succeeded ({1})",
   "Dotnet.Status.StartFailedFormat": "Failed to start dotnet: {0}",
   "Dotnet.Status.SilenceKilledFormat": "[killed: no output for {0}s]",
   "Dotnet.Task.CheckingUpdatesFormat": "Checking NuGet updates: {0}"

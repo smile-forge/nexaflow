@@ -1,0 +1,215 @@
+<!--
+    The .NET folder viewlet: one bar above the file list. A ".NET" strip; then the target — a menu of the folder's solutions and
+    projects when there are several, its name when there is one — and the button opening it in its own app, which is always there so
+    the affordance never moves; the verbs, with a caret beside Run choosing the project a solution runs when there is a choice; how the
+    last verb ended; while one runs, what it is doing and a Stop; and a caution when the target's packages have updates.
+    Every colour is a theme token, reached dynamically, so a theme change repaints the bar.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Dotnet.ViewModels"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Dotnet.Views.DotnetViewletView"
+             x:DataType="vm:DotnetViewletViewModel"
+             AutomationProperties.AutomationId="Dotnet_Viewlet">
+
+    <UserControl.Resources>
+        <!-- The bar's buttons: flat, the border colour under the pointer, faded while they cannot act. -->
+        <ControlTheme x:Key="DotnetFlatButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Padding" Value="7,3"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Name="PART_ContentPresenter"
+                                      Background="{TemplateBinding Background}"
+                                      CornerRadius="{TemplateBinding CornerRadius}"
+                                      Padding="{TemplateBinding Padding}"
+                                      Foreground="{TemplateBinding Foreground}"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      HorizontalContentAlignment="Center"
+                                      VerticalContentAlignment="Center"/>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+            </Style>
+            <Style Selector="^:disabled">
+                <Setter Property="Opacity" Value="0.4"/>
+            </Style>
+        </ControlTheme>
+
+        <!-- One target a picker offers: its name, its file when hovered, a mark on the one in use; picking it uses it. -->
+        <ControlTheme x:Key="DotnetChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}"
+                      x:DataType="vm:DotnetTargetChoice">
+            <Setter Property="Header" Value="{Binding DisplayName}"/>
+            <Setter Property="ToolTip.Tip" Value="{Binding Path}"/>
+            <Setter Property="ToggleType" Value="Radio"/>
+            <Setter Property="IsChecked" Value="{Binding IsCurrent, Mode=OneWay}"/>
+            <Setter Property="Command" Value="{Binding PickCommand}"/>
+        </ControlTheme>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.muted">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+
+        <!-- How the last verb ended: green for done, red for failed. -->
+        <Style Selector="TextBlock.status">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.status.succeeded">
+            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.status.failed">
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+        </Style>
+
+        <!-- The dots after the running label count up, one, two, three, while the verb has written nothing; once it has, its latest
+             line says it is alive and the dots stand still. Keyframes, so they pause with the bar when it is out of sight. -->
+        <Style Selector="StackPanel.dots.waiting > TextBlock.second">
+            <Style.Animations>
+                <Animation Duration="0:0:1.2" IterationCount="Infinite">
+                    <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0"/></KeyFrame>
+                    <KeyFrame Cue="33%"><Setter Property="Opacity" Value="0"/></KeyFrame>
+                    <KeyFrame Cue="34%"><Setter Property="Opacity" Value="1"/></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1"/></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+        <Style Selector="StackPanel.dots.waiting > TextBlock.third">
+            <Style.Animations>
+                <Animation Duration="0:0:1.2" IterationCount="Infinite">
+                    <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0"/></KeyFrame>
+                    <KeyFrame Cue="66%"><Setter Property="Opacity" Value="0"/></KeyFrame>
+                    <KeyFrame Cue="67%"><Setter Property="Opacity" Value="1"/></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1"/></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid ColumnDefinitions="44,*" Background="{DynamicResource SurfaceBrush}">
+
+        <!-- ── Left: .NET strip ─────────────────────────────────────────── -->
+        <Border Grid.Column="0"
+                Background="{DynamicResource AccentSubtleBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,0,1,0">
+            <TextBlock Text=".NET" FontSize="13" FontWeight="Bold"
+                       Foreground="{DynamicResource AccentBrush}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+
+        <!-- ── Right: toolbar ───────────────────────────────────────────── -->
+        <!-- Columns: target, verbs, status glyph, running progress (and the spare width), caution. -->
+        <Grid Grid.Column="1" Margin="9,0,8,0" ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+
+            <!-- Target: a caret menu-button when there's a choice, a plain label when there isn't — but the open-in-default-app
+                 button is always there, so the affordance never moves. -->
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                <Button Theme="{StaticResource DotnetFlatButton}"
+                        AutomationProperties.AutomationId="Dotnet_TargetButton"
+                        Padding="4,2" MaxWidth="220"
+                        ToolTip.Tip="{loc:Str Dotnet.Toolbar.TargetTip}"
+                        IsVisible="{Binding ShowTargetPicker}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding SelectedTarget?.DisplayName}" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <TextBlock Text=" ▾" FontSize="9" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedLeft"
+                                    ItemsSource="{Binding TargetChoices}"
+                                    ItemContainerTheme="{StaticResource DotnetChoiceItem}"/>
+                    </Button.Flyout>
+                </Button>
+
+                <TextBlock Margin="4,0,0,0" FontSize="11" FontWeight="SemiBold" MaxWidth="220"
+                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextBrush}"
+                           Text="{Binding SelectedTarget?.DisplayName}"
+                           ToolTip.Tip="{Binding SelectedTarget?.Path}"
+                           IsVisible="{Binding ShowTargetLabel}"/>
+
+                <Button Theme="{StaticResource DotnetFlatButton}"
+                        AutomationProperties.AutomationId="Dotnet_OpenTargetButton"
+                        Content="↗" FontSize="13" Margin="2,0,0,0"
+                        Command="{Binding OpenTargetCommand}"
+                        ToolTip.Tip="{Binding SelectedTarget?.Path}"/>
+            </StackPanel>
+
+            <!-- Verb buttons -->
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Theme="{StaticResource DotnetFlatButton}" AutomationProperties.AutomationId="Dotnet_RestoreButton"
+                        Content="{loc:Str Dotnet.Toolbar.Restore}" Command="{Binding RestoreCommand}" ToolTip.Tip="dotnet restore"/>
+                <Button Theme="{StaticResource DotnetFlatButton}" AutomationProperties.AutomationId="Dotnet_BuildButton"
+                        Content="{loc:Str Dotnet.Toolbar.Build}" Command="{Binding BuildCommand}" ToolTip.Tip="dotnet build"/>
+                <!-- Disabled when a solution has nothing to run, and its tip says so — shown on the disabled button too. -->
+                <Button Theme="{StaticResource DotnetFlatButton}" AutomationProperties.AutomationId="Dotnet_RunButton"
+                        Content="{loc:Str Dotnet.Toolbar.Run}" Command="{Binding RunCommand}"
+                        ToolTip.Tip="{Binding RunTooltip}" ToolTip.ShowOnDisabled="True"/>
+                <!-- Which project a solution runs is a guess until the user says otherwise — offer the choice only when there is one. -->
+                <Button Theme="{StaticResource DotnetFlatButton}" AutomationProperties.AutomationId="Dotnet_StartupButton"
+                        Content="▾" FontSize="9" Padding="3,3" Margin="-5,0,0,0"
+                        ToolTip.Tip="{loc:Str Dotnet.Toolbar.StartupTip}"
+                        IsVisible="{Binding ShowStartupPicker}">
+                    <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedLeft"
+                                    ItemsSource="{Binding StartupChoices}"
+                                    ItemContainerTheme="{StaticResource DotnetChoiceItem}"/>
+                    </Button.Flyout>
+                </Button>
+                <Button Theme="{StaticResource DotnetFlatButton}" AutomationProperties.AutomationId="Dotnet_TestButton"
+                        Content="{loc:Str Dotnet.Toolbar.Test}" Command="{Binding TestCommand}" ToolTip.Tip="dotnet test"/>
+                <Button Theme="{StaticResource DotnetFlatButton}" AutomationProperties.AutomationId="Dotnet_CleanButton"
+                        Content="{loc:Str Dotnet.Toolbar.Clean}" Command="{Binding CleanCommand}" ToolTip.Tip="dotnet clean"/>
+            </StackPanel>
+
+            <!-- Status glyph: how the last verb ended, and which it was when hovered. -->
+            <TextBlock Grid.Column="2" Classes="status"
+                       Classes.succeeded="{Binding LastVerbSucceeded}"
+                       Classes.failed="{Binding LastVerbFailed}"
+                       Margin="6,0,0,0" FontSize="14" FontWeight="Bold" VerticalAlignment="Center"
+                       Text="{Binding StatusGlyph}"
+                       ToolTip.Tip="{Binding StatusTip}"/>
+
+            <!-- Running progress: "Building" + counting dots / latest output line, and Stop. -->
+            <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0"
+                        IsVisible="{Binding IsBusy}">
+                <TextBlock Classes="muted" Text="{Binding RunningLabel}"/>
+                <StackPanel Classes="dots" Classes.waiting="{Binding IsWaitingForOutput}"
+                            Orientation="Horizontal" MinWidth="16" VerticalAlignment="Center">
+                    <TextBlock Classes="muted" Text="."/>
+                    <TextBlock Classes="muted second" Text="."/>
+                    <TextBlock Classes="muted third" Text="."/>
+                </StackPanel>
+                <TextBlock Classes="muted" Margin="6,0,0,0" TextTrimming="CharacterEllipsis" Text="{Binding ProgressDetail}"/>
+                <!-- Stop: kills the process tree. The only way out of a `run`, which has no watchdog. -->
+                <Button Theme="{StaticResource DotnetFlatButton}" AutomationProperties.AutomationId="Dotnet_StopButton"
+                        Content="✕" Margin="6,0,0,0"
+                        Foreground="{DynamicResource DangerBrush}"
+                        Command="{Binding CancelVerbCommand}"
+                        ToolTip.Tip="{loc:Str Dotnet.Toolbar.StopTip}"/>
+            </StackPanel>
+
+            <!-- Caution: NuGet updates available, each package's current and latest version when hovered. -->
+            <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent"
+                        IsVisible="{Binding HasUpdates}"
+                        ToolTip.Tip="{Binding UpdatesTooltip}">
+                <TextBlock Text="⚠" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource WarningBrush}"/>
+                <TextBlock Text="{loc:Str Dotnet.Caution.UpdatesAvailable}" Margin="4,0,0,0" FontSize="11"
+                           VerticalAlignment="Center" Foreground="{DynamicResource WarningBrush}"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>
