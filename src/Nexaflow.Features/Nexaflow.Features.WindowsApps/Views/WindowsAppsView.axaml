@@ -91,7 +91,7 @@
                              Background="{DynamicResource BgBrush}"
                              AutomationProperties.AutomationId="WindowsApps_List">
                 <tables:NexaGridTemplateColumn x:DataType="vm:InstalledAppItem" Header="{loc:Str WindowsApps.Column.Name}"
-                                               Width="320" SortKey="Name" SortDirection="Ascending" Text="{Binding Name}" NamesRow="True"
+                                               Width="*" MinWidth="220" SortKey="Name" SortDirection="Ascending" Text="{Binding Name}" NamesRow="True"
                                                                                               AutomationProperties.AutomationId="WindowsApps_Column_Name">
                     <DataTemplate x:DataType="vm:InstalledAppItem">
                         <TextBlock Classes="cell name" Text="{Binding Name}"/>
@@ -142,32 +142,35 @@
                 </tables:NexaGridTemplateColumn>
 
                 <tables:NexaGrid.ContextMenu>
-                    <ContextMenu>
-                        <MenuItem Header="{loc:Str WindowsApps.Menu.OpenLocation}"
-                                  Command="{Binding OpenLocationCommand}" CommandParameter="{Binding SelectedApp}"
-                                  IsEnabled="{Binding SelectedApp.HasLocation, FallbackValue=False}"
+                    <!-- The menu's data is the row it acts on; the page's commands are reached through the grid. It never
+                         opens without a row (see the code-behind), so nothing here reads through a missing one. -->
+                    <ContextMenu DataContext="{Binding SelectedApp}">
+                        <MenuItem x:DataType="vm:InstalledAppItem" Header="{loc:Str WindowsApps.Menu.OpenLocation}"
+                                  Command="{Binding #AppList.((vm:WindowsAppsViewModel)DataContext).OpenLocationCommand}"
+                                  CommandParameter="{Binding}" IsEnabled="{Binding HasLocation}"
                                   AutomationProperties.AutomationId="WindowsApps_OpenLocation"/>
                         <!-- Win32 only: reopens the vendor installer in maintenance mode. -->
-                        <MenuItem Header="{loc:Str WindowsApps.Menu.Modify}"
-                                  Command="{Binding ModifyCommand}" CommandParameter="{Binding SelectedApp}"
-                                  IsVisible="{Binding SelectedApp.CanModify, FallbackValue=False}"
+                        <MenuItem x:DataType="vm:InstalledAppItem" Header="{loc:Str WindowsApps.Menu.Modify}"
+                                  Command="{Binding #AppList.((vm:WindowsAppsViewModel)DataContext).ModifyCommand}"
+                                  CommandParameter="{Binding}" IsVisible="{Binding CanModify}"
                                   AutomationProperties.AutomationId="WindowsApps_Modify"/>
                         <!-- Store only: both open the Advanced options pane. -->
-                        <MenuItem Header="{loc:Str WindowsApps.Menu.Move}"
-                                  Command="{Binding ShowMoveCommand}" CommandParameter="{Binding SelectedApp}"
-                                  IsVisible="{Binding SelectedApp.IsStore, FallbackValue=False}"
+                        <MenuItem x:DataType="vm:InstalledAppItem" Header="{loc:Str WindowsApps.Menu.Move}"
+                                  Command="{Binding #AppList.((vm:WindowsAppsViewModel)DataContext).ShowMoveCommand}"
+                                  CommandParameter="{Binding}" IsVisible="{Binding IsStore}"
                                   AutomationProperties.AutomationId="WindowsApps_ShowMove"/>
-                        <MenuItem Header="{loc:Str WindowsApps.Menu.AdvancedOptions}"
-                                  Command="{Binding ShowAdvancedOptionsCommand}" CommandParameter="{Binding SelectedApp}"
-                                  IsVisible="{Binding SelectedApp.IsStore, FallbackValue=False}"
+                        <MenuItem x:DataType="vm:InstalledAppItem" Header="{loc:Str WindowsApps.Menu.AdvancedOptions}"
+                                  Command="{Binding #AppList.((vm:WindowsAppsViewModel)DataContext).ShowAdvancedOptionsCommand}"
+                                  CommandParameter="{Binding}" IsVisible="{Binding IsStore}"
                                   AutomationProperties.AutomationId="WindowsApps_AdvancedOptions"/>
-                        <MenuItem Header="{loc:Str WindowsApps.Menu.RemoveFromList}" Classes="warning"
-                                  Command="{Binding DeleteRecordCommand}" CommandParameter="{Binding SelectedApp}"
-                                  IsVisible="{Binding SelectedApp.IsOrphaned, FallbackValue=False}"
+                        <MenuItem x:DataType="vm:InstalledAppItem" Header="{loc:Str WindowsApps.Menu.RemoveFromList}" Classes="warning"
+                                  Command="{Binding #AppList.((vm:WindowsAppsViewModel)DataContext).DeleteRecordCommand}"
+                                  CommandParameter="{Binding}" IsVisible="{Binding IsOrphaned}"
                                   AutomationProperties.AutomationId="WindowsApps_RemoveFromList"/>
                         <Separator/>
-                        <MenuItem Header="{loc:Str WindowsApps.Menu.Uninstall}" Classes="danger"
-                                  Command="{Binding UninstallCommand}" CommandParameter="{Binding SelectedApp}"
+                        <MenuItem x:DataType="vm:InstalledAppItem" Header="{loc:Str WindowsApps.Menu.Uninstall}" Classes="danger"
+                                  Command="{Binding #AppList.((vm:WindowsAppsViewModel)DataContext).UninstallCommand}"
+                                  CommandParameter="{Binding}"
                                   AutomationProperties.AutomationId="WindowsApps_Uninstall"/>
                     </ContextMenu>
                 </tables:NexaGrid.ContextMenu>

@@ -53,7 +53,12 @@ public sealed partial class AppAdvancedOptionsViewModel : ObservableObject
     /// <summary>The drive Move would relocate the package to.</summary>
     [ObservableProperty] private AppVolume? _selectedVolume;
 
-    [ObservableProperty] private BackgroundModeOption? _selectedBackgroundMode;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BackgroundModeDescription))]
+    private BackgroundModeOption? _selectedBackgroundMode;
+
+    /// <summary>What the chosen background mode means, under the dropdown; nothing until the stored mode is read.</summary>
+    public string? BackgroundModeDescription => SelectedBackgroundMode?.Description;
 
     /// <summary>Guards the initial read from being written straight back as if the user had chosen it.</summary>
     private bool _applyingStoredMode;

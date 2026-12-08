@@ -91,10 +91,12 @@ public class WindowsAppsJourneyTests : UiJourneyTestBase
         Keyboard.Type(VirtualKeyShort.ESCAPE);
         Check("Escape closes the row menu", () => WaitFor(() => MenuEntry("WindowsApps_Uninstall", 1) is null ? button : null, 4) is not null);
 
-        // A right-click on a row's name opens the same menu on that row.
+        // A right-click on a row's name opens the same menu on that row — a row's, not a header's, which opens nothing.
         var list = WaitForId("WindowsApps_List", 5);
-        var cell = list?.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Text))
-                        .FirstOrDefault(t => !t.IsOffscreen && !string.IsNullOrWhiteSpace(t.Name));
+        var cell = list?.FindAllChildren(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.DataItem))
+                        .Where(row => !row.IsOffscreen)
+                        .Select(row => row.FindFirstDescendant(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Text)))
+                        .FirstOrDefault(t => t is not null && !string.IsNullOrWhiteSpace(t.Name));
         if (cell is null)
         {
             Check("A row to right-click", () => false);
