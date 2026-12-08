@@ -59,7 +59,7 @@
 
 
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.ProductManager\Nexaflow.Features.ProductManager.csproj" />
-    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.VirtualDisk\Nexaflow.Features.VirtualDisk.csproj" />
+
 
 
 

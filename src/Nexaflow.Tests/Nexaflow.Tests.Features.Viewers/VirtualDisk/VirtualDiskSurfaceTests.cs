@@ -183,4 +183,18 @@ public class VirtualDiskSurfaceTests
 
         Assert.IsFalse(vm.IsBusy, "the load is done, so the tab is not still claiming to be working");
     }
+
+    [TestMethod]
+    [CoversNode("vdisk-status")]
+    public async Task OpeningAFolder_LeavesTheStatusLineAsItWas()
+    {
+        using var fix = new DiskSampleFactory.Fixtures();
+        var vm = await LoadedAsync(fix.VhdPath);
+        var summary = vm.StatusText;
+
+        await vm.ActivateRowCommand.ExecuteAsync(vm.VisibleRows.First(r => r.IsFolder));
+
+        Assert.AreEqual(summary, vm.StatusText, "the read is over, so the line no longer says it is reading");
+        Assert.IsFalse(vm.IsBusy);
+    }
 }

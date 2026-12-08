@@ -1,12 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    Virtual Disk: the "As Disk" inspector tab and the disk image as a browsable container. What a disk image is and holds is read
+    through DiscUtils (Services/: the reader, the container handler, the search walk, mounting through the Windows virtual-disk API),
+    what the page decides in no view (Models/: an image's contents read through the file system, the entries and their order, the
+    AI tools' answers), and the page's view-model over both (ViewModels/), drawn by an Avalonia view (Views/, [ViewFor]), so the
+    feature ships with the Avalonia shell, which finds it in its catalog.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
@@ -14,16 +21,23 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Icons\Nexaflow.Visuals.Icons.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- [ViewFor], {loc:Str}, the contents grid (NexaGrid) with its theme, and the search chip. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <!-- The file and folder icons of the contents, and the glyphs of the chevrons and the action strip. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
   </ItemGroup>
 
   <!-- DiscUtils virtual-disk libraries, built from source (external/DiscUtils submodule: smile-forge
        fork, nexaflow branch) instead of NuGet, so fixes can be upstreamed. Core + Containers open disk
        images (VHD/VHDX/VDI/VMDK/DMG/ISO/WIM/XVA); FileSystems reads the filesystems inside them
-       (NTFS/FAT/exFAT/ext/XFS/…). Each resolves its net10.0 target. VirtualDisk is a stub pending spec.
+       (NTFS/FAT/exFAT/ext/XFS/…). Each resolves its net10.0 target.
        Fork/PR/pin-bump workflow: docs/externals.md (never swap these to a PackageReference).
 
        These three pull in 24 more DiscUtils projects transitively, and ALL 27 share one output directory

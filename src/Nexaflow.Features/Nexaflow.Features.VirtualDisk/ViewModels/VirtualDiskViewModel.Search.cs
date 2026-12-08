@@ -6,11 +6,12 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common.Search;
+using Nexaflow.Features.VirtualDisk.Models;
 using Nexaflow.Features.VirtualDisk.Services;
-using Nexaflow.IO.Common;
 using Nexaflow.Search;
 using Nexaflow.Localization.Formatting;
 using Nexaflow.Localization;
+using Nexaflow.IO.Common;
 
 namespace Nexaflow.Features.VirtualDisk.ViewModels;
 
@@ -44,8 +45,7 @@ public sealed partial class VirtualDiskViewModel : ISearchable
     /// <summary>The last scan's matches by path, so <see cref="ShowResultsAsync"/> can rebuild rows for the
     /// subset the agent chose without re-reading the image. Not visible state — a non-displaying search
     /// fills it and the page looks identical.</summary>
-    private readonly Dictionary<string, DiskSearchScanner.DiskMatch> _lastScan =
-        new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DiskEntry> _lastScan = new(StringComparer.OrdinalIgnoreCase);
 
     [ObservableProperty] private bool _isSearchActive;
     [ObservableProperty] private int _searchMatchCount;
@@ -83,9 +83,8 @@ public sealed partial class VirtualDiskViewModel : ISearchable
         if (!IsRecognised)
             return SearchOutcome.None(Str.Format("VirtualDisk.Search.UnreadableFormat", FileName));
 
-        var path = _diskPath;
         var scan = await Task.Run(
-            () => DiskSearchScanner.ScanAsync(_vfs, path, request, FolderVisitCap, SearchHitCap, ct), ct);
+            () => DiskSearchScanner.ScanAsync(_contents, request, FolderVisitCap, SearchHitCap, ct), ct);
 
         // A cancelled walk returns what it had; without this the partial set would read as the whole answer.
         ct.ThrowIfCancellationRequested();
@@ -139,13 +138,13 @@ public sealed partial class VirtualDiskViewModel : ISearchable
     // ── Applying ──────────────────────────────────────────────────────────────
 
     /// <summary>Replaces the contents tree with the matches and the folder spine above them.</summary>
-    private void Apply(IReadOnlyList<DiskSearchScanner.DiskMatch> matches, string term, bool truncated)
+    private void Apply(IReadOnlyList<DiskEntry> matches, string term, bool truncated)
     {
         _roots.Clear();
         var folders = new Dictionary<string, DiskNode>(StringComparer.OrdinalIgnoreCase);
         foreach (var m in matches) Place(m, folders);
-        SortChildren(_roots);
-        RebuildVisibleRows();
+        OrderTree(_roots);
+        ShowTree();
 
         CurrentSearchTerm = term;
         SearchMatchCount  = matches.Count;
@@ -153,63 +152,27 @@ public sealed partial class VirtualDiskViewModel : ISearchable
         IsSearchActive    = true;      // a zero-match search is still a result the user should see
     }
 
-    private void Place(DiskSearchScanner.DiskMatch match, Dictionary<string, DiskNode> folders)
+    private void Place(DiskEntry match, Dictionary<string, DiskNode> folders)
     {
-        if (match.IsFolder) { EnsureFolder(match.InnerPath, folders, match).IsSearchHit = true; return; }
+        if (match.IsFolder) { FolderFor(match.InnerPath, folders, match).IsSearchHit = true; return; }
 
-        var slash = match.InnerPath.LastIndexOf('/');
-        var node = new DiskNode
-        {
-            Name        = slash < 0 ? match.InnerPath : match.InnerPath[(slash + 1)..],
-            InnerPath   = match.InnerPath,
-            IsFolder    = false,
-            Depth       = Depth(match.InnerPath),
-            Size        = match.Size,
-            Modified    = match.Modified,
-            IsSearchHit = true,
-        };
-
-        if (slash < 0) _roots.Add(node);
-        else EnsureFolder(match.InnerPath[..slash], folders).Children.Add(node);
+        var folder = match.FolderPath is { } above ? FolderFor(above, folders) : null;
+        (folder?.Children ?? _roots).Add(new DiskNode(match, folder) { IsSearchHit = true });
     }
 
-    /// <summary>The folder node for this path, creating it (and its own ancestors) as unmarked context
+    /// <summary>The folder row for this path, creating it (and its own ancestors) as unmarked context
     /// rows. Already <c>Loaded</c> and expanded: a filtered tree has exactly the children it was built
     /// with, and a hit five folders down is no use if reaching it still takes five clicks.</summary>
-    private DiskNode EnsureFolder(
-        string innerPath, Dictionary<string, DiskNode> folders, DiskSearchScanner.DiskMatch? self = null)
+    private DiskNode FolderFor(string innerPath, Dictionary<string, DiskNode> folders, DiskEntry? self = null)
     {
         if (folders.TryGetValue(innerPath, out var existing)) return existing;
 
-        var slash = innerPath.LastIndexOf('/');
-        var node = new DiskNode
-        {
-            Name       = slash < 0 ? innerPath : innerPath[(slash + 1)..],
-            InnerPath  = innerPath,
-            IsFolder   = true,
-            Depth      = Depth(innerPath),
-            Size       = self?.Size ?? 0,
-            Modified   = self?.Modified ?? default,
-            Loaded     = true,
-            IsExpanded = true,
-        };
+        var entry = self ?? new DiskEntry(innerPath, IsFolder: true, 0, default);
+        var above = entry.FolderPath is { } path ? FolderFor(path, folders) : null;
+        var node = new DiskNode(entry, above) { Loaded = true, IsExpanded = true };
         folders[innerPath] = node;
-
-        if (slash < 0) _roots.Add(node);
-        else EnsureFolder(innerPath[..slash], folders).Children.Add(node);
+        (above?.Children ?? _roots).Add(node);
         return node;
-    }
-
-    private static int Depth(string innerPath) => innerPath.Count(c => c == '/');
-
-    /// <summary>Folders before files, by name — the order the unfiltered tree uses. Needed because a
-    /// context folder is created when its first hit is placed, which may be after a sibling file.</summary>
-    private static void SortChildren(List<DiskNode> nodes)
-    {
-        nodes.Sort((a, b) =>
-            a.IsFolder != b.IsFolder ? (a.IsFolder ? -1 : 1)
-            : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
-        foreach (var n in nodes) SortChildren(n.Children);
     }
 
     /// <summary>Dismisses the search and re-reads the image root — the filtered tree is a different tree,
@@ -231,15 +194,10 @@ public sealed partial class VirtualDiskViewModel : ISearchable
 
     [RelayCommand] private void FindPreviousMatch() { }
 
-    private static SearchHit HitFor(DiskSearchScanner.DiskMatch m)
-    {
-        var slash = m.InnerPath.LastIndexOf('/');
-        var name  = slash < 0 ? m.InnerPath : m.InnerPath[(slash + 1)..];
-        return new SearchHit(
-            m.InnerPath,      // the id list_files / read_file already speak, so a hit round-trips into a read
-            name,
-            m.IsFolder
-                ? $"{m.InnerPath}/ — folder"
-                : $"{m.InnerPath} — {SizeFormatter.FormatBytes(m.Size)}");
-    }
+    private static SearchHit HitFor(DiskEntry m) => new(
+        m.InnerPath,      // the id list_files / read_file already speak, so a hit round-trips into a read
+        m.Name,
+        m.IsFolder
+            ? $"{m.InnerPath}/ — folder"
+            : $"{m.InnerPath} — {SizeFormatter.FormatBytes(m.Size)}");
 }

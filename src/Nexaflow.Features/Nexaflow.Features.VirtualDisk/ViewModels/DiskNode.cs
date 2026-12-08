@@ -1,30 +1,35 @@
-using System;
 using System.Collections.Generic;
-using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Nexaflow.Features.VirtualDisk.Models;
 using Nexaflow.Localization.Formatting;
 
 namespace Nexaflow.Features.VirtualDisk.ViewModels;
 
 /// <summary>
-/// One row in the disk's lazily-expanded contents tree (doubling as a flattened-list row). A folder's
-/// children are read from the image only on first expand, so a huge volume is never enumerated up front —
-/// the same "load one directory at a time" rule the whole feature follows.
+/// One row of the disk's lazily-expanded contents tree, shown in a flat row list: an entry of the image, where it hangs in the
+/// tree, and what the page has done with it — opened, read, found by a search. A folder's children are read from the image only
+/// on first opening, so a huge volume is never enumerated up front — the same "one directory at a time" rule the whole feature
+/// follows.
 /// </summary>
-public sealed partial class DiskNode : ObservableObject
+public sealed partial class DiskNode(DiskEntry entry, DiskNode? parent) : ObservableObject
 {
-    /// <summary>Display name — the last path segment.</summary>
-    public required string Name { get; init; }
+    /// <summary>The image's facts about the entry.</summary>
+    public DiskEntry Entry { get; } = entry;
 
-    /// <summary>Path inside the image, forward-slash separated, relative to the image root
-    /// (e.g. <c>"Volume 1/Windows"</c>). Empty for a root node.</summary>
-    public required string InnerPath { get; init; }
+    /// <summary>The folder row the entry is listed under, or null for one at the image root.</summary>
+    public DiskNode? Parent { get; } = parent;
 
-    public required bool IsFolder { get; init; }
-    public int Depth { get; init; }
-    public long Size { get; init; }
-    public DateTime Modified { get; init; }
+    public string Name => Entry.Name;
 
+    /// <summary>Path inside the image, forward-slash separated, relative to the image root (e.g. <c>"Volume 1/Windows"</c>).</summary>
+    public string InnerPath => Entry.InnerPath;
+
+    public bool IsFolder => Entry.IsFolder;
+
+    /// <summary>How far the row is indented: the number of folders above it.</summary>
+    public int Depth => Entry.Depth;
+
+    /// <summary>The folder's entries, once read — in the order the page lists them.</summary>
     public List<DiskNode> Children { get; } = [];
 
     /// <summary>True once this folder's children have been read from the image.</summary>
@@ -36,14 +41,7 @@ public sealed partial class DiskNode : ObservableObject
     /// only on screen because it is on the way to one, so the wash marks what was asked for.</summary>
     [ObservableProperty] private bool _isSearchHit;
 
-    public Thickness Indent => new(Depth * 14, 0, 0, 0);
+    public string SizeText => IsFolder || Entry.Size < 0 ? string.Empty : SizeFormatter.FormatBytes(Entry.Size);
 
-    // Folders are assumed expandable until opened — we don't pre-read a directory just to draw a chevron.
-    public bool HasChildren => IsFolder;
-    public string Chevron => IsFolder ? (IsExpanded ? "▾" : "▸") : string.Empty;
-
-    public string SizeText => IsFolder || Size < 0 ? string.Empty : SizeFormatter.FormatBytes(Size);
-    public string ModifiedText => Modified == default ? string.Empty : Modified.ToString("yyyy-MM-dd HH:mm");
-
-    partial void OnIsExpandedChanged(bool value) => OnPropertyChanged(nameof(Chevron));
+    public string ModifiedText => Entry.Modified == default ? string.Empty : Entry.Modified.ToString("yyyy-MM-dd HH:mm");
 }
