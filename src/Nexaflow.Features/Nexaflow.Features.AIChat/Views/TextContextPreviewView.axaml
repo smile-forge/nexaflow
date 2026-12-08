@@ -1,0 +1,23 @@
+<!--
+    How the conversation's preview panel draws a TextContextPreview, the preview a text-like page (text, code, JSON, a log, a table) hands
+    it: its one-line summary over a scrollable monospace snippet. A summary, not a second working editor — the panel's own header names the
+    page, so this does not.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="using:Nexaflow.Features.Common"
+             x:Class="Nexaflow.Features.AIChat.Views.TextContextPreviewView"
+             x:ClassModifier="internal"
+             x:DataType="common:TextContextPreview">
+    <Grid RowDefinitions="Auto,*" Margin="8">
+        <TextBlock Text="{Binding Meta}" Opacity="0.7" Margin="0,0,0,6" TextTrimming="CharacterEllipsis"
+                   Foreground="{DynamicResource TextBrush}"/>
+        <Border Grid.Row="1" BorderThickness="0,1,0,0" Padding="0,6,0,0" BorderBrush="{DynamicResource BorderBrush}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                <SelectableTextBlock Text="{Binding Body}" FontSize="12" TextWrapping="NoWrap"
+                                     FontFamily="Cascadia Mono, Consolas, Courier New, monospace"
+                                     Foreground="{DynamicResource TextBrush}"/>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>

@@ -7,6 +7,7 @@ Lists your saved conversations with the assistant, and starts new ones.
 ## Opening a conversation
 
 - Open a conversation to bring back its messages and the pages that were pinned to it. [Show me](locate:AiChat_OpenConversation)
+- Or double-click its row, or move to it with the arrow keys and press Enter.
 - Start an empty one with New conversation. It is saved once you send a first message. [Show me](locate:AiChat_NewConversation)
 - Each one opens as a [Conversation](help:Conversation) tab.
 - The list is ordered by when a conversation was last used.

@@ -1,11 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
-using System.Threading.Tasks;
-using System.Windows;
+using Nexaflow.Features.AIChat.Model;
 using Nexaflow.Features.Common;
 using Nexaflow.Localization;
 
@@ -29,12 +25,6 @@ public partial class AiChatViewModel : ObservableObject, IPageViewModel
     /// <summary>Conversation rows for the active filter, newest first.</summary>
     public ObservableCollection<ConversationRowViewModel> Items { get; } = [];
 
-    // The date ranges' invariant ids — what SelectedFilter holds and FilterCutoff reads, whatever the language.
-    private const string TodayFilter     = "Today";
-    private const string Last7DaysFilter = "Last 7 days";
-    private const string ThisMonthFilter = "This month";
-    private const string ThisYearFilter  = "This year";
-
     /// <summary>One date range the header dropdown offers: its invariant <paramref name="Id"/> and the
     /// <paramref name="Label"/> shown for it.</summary>
     public sealed record DateFilterChoice(string Id, string Label);
@@ -42,14 +32,23 @@ public partial class AiChatViewModel : ObservableObject, IPageViewModel
     /// <summary>Date-range filter options shown in the header dropdown, each id beside the words shown for it.</summary>
     public IReadOnlyList<DateFilterChoice> Filters { get; } =
     [
-        new(TodayFilter,     Str.Get("AIChat.Browser.Filter.Today")),
-        new(Last7DaysFilter, Str.Get("AIChat.Browser.Filter.Last7Days")),
-        new(ThisMonthFilter, Str.Get("AIChat.Browser.Filter.ThisMonth")),
-        new(ThisYearFilter,  Str.Get("AIChat.Browser.Filter.ThisYear")),
+        new(ConversationDateFilter.Today,     Str.Get("AIChat.Browser.Filter.Today")),
+        new(ConversationDateFilter.Last7Days, Str.Get("AIChat.Browser.Filter.Last7Days")),
+        new(ConversationDateFilter.ThisMonth, Str.Get("AIChat.Browser.Filter.ThisMonth")),
+        new(ConversationDateFilter.ThisYear,  Str.Get("AIChat.Browser.Filter.ThisYear")),
     ];
 
     /// <summary>The selected range's id — one of the <see cref="Filters"/> ids, never its label.</summary>
-    [ObservableProperty] private string _selectedFilter = Last7DaysFilter;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedFilterChoice))]
+    private string _selectedFilter = ConversationDateFilter.Last7Days;
+
+    /// <summary>The selected range as the dropdown holds it: the choice whose id <see cref="SelectedFilter"/> is.</summary>
+    public DateFilterChoice? SelectedFilterChoice
+    {
+        get => Filters.FirstOrDefault(f => f.Id == SelectedFilter);
+        set { if (value is not null) SelectedFilter = value.Id; }
+    }
 
     /// <summary>The row whose analysis overlay is open, or null when the overlay is closed.</summary>
     [ObservableProperty]
@@ -57,6 +56,9 @@ public partial class AiChatViewModel : ObservableObject, IPageViewModel
     private ConversationRowViewModel? _analysisOverlayItem;
 
     public bool IsAnalysisOverlayOpen => AnalysisOverlayItem is not null;
+
+    /// <summary>True while the active range (or search) lists no conversation — the list says so rather than standing empty.</summary>
+    public bool HasNoItems => Items.Count == 0;
 
     /// <summary>Whether the workspace has a model to hold a conversation and summarise one: General Intelligence.</summary>
     public IAiAbilityGate Answering { get; }
@@ -66,6 +68,8 @@ public partial class AiChatViewModel : ObservableObject, IPageViewModel
         _aiService = aiService;
         _shell     = shell;
         _config    = config;
+
+        Items.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasNoItems));
 
         // Live-update a row when its background analysis finishes (no manual refresh needed).
         _aiService.ConversationArtifactSaved += OnArtifactSaved;
@@ -104,14 +108,14 @@ public partial class AiChatViewModel : ObservableObject, IPageViewModel
     /// <summary>Opens a fresh, empty conversation tab (persisted on its first exchange).</summary>
     [RelayCommand]
     public void NewConversation()
-        => _shell.OpenTab("Conversation", new Dictionary<string, string>());
+        => _shell.OpenTab(ConversationTabRegistration.StaticPageKind, new Dictionary<string, string>());
 
     /// <summary>Opens the conversation in a ConversationView tab.</summary>
     [RelayCommand]
     public void OpenConversation(ConversationRowViewModel? row)
     {
         if (row is null) return;
-        _shell.OpenTab("Conversation", new Dictionary<string, string> { ["conversationId"] = row.Record.Id });
+        _shell.OpenTab(ConversationTabRegistration.StaticPageKind, new Dictionary<string, string> { ["conversationId"] = row.Record.Id });
     }
 
     /// <summary>Opens the analysis detail overlay for a row.</summary>
@@ -167,14 +171,6 @@ public partial class AiChatViewModel : ObservableObject, IPageViewModel
             _ = row.LoadAsync();
         }
     }
-
-    private DateTime FilterCutoff() => SelectedFilter switch
-    {
-        TodayFilter     => DateTime.Today,
-        ThisMonthFilter => new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1),
-        ThisYearFilter  => new DateTime(DateTime.Now.Year, 1, 1),
-        _               => DateTime.Now.AddDays(-7),   // Last7DaysFilter (default)
-    };
 
     // ── IPageViewModel ────────────────────────────────────────────────────
 

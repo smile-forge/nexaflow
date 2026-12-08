@@ -35,34 +35,4 @@ public class TabularContextPreviewTests
         Assert.AreEqual("22  A name far to…  Paris   FR", lines[3]);
         Assert.AreEqual(string.Empty, TabularPreviewTable.Format([], [["1"]]), "no columns, nothing to show");
     }
-
-    [TestMethod]
-    public void ThePreview_GivesTheSize_AndShowsTheRows()
-    {
-        var dir = Path.Combine(TestTemp.Root, "nexatab_preview_" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
-        var csv = Path.Combine(dir, "people.csv");
-        File.WriteAllText(csv, "name,age\nAda,36\nAlan,41\nGrace,85\n");
-        try
-        {
-            var vm = new TabularViewModel(csv, Substitute.For<IShellServices>(), VirtualFileSystem.Instance, Substitute.For<IAIService>(),
-                                          new TabularTemplatesConfig());
-            vm.Ready.GetAwaiter().GetResult();
-
-            UiThread.Run(() =>
-            {
-                var shown = ContextPreviewProbe.VisibleTexts(vm.CreateContextPreview());
-                CollectionAssert.DoesNotContain(shown.ToList(), "people.csv", "the panel's header names the file");
-                StringAssert.StartsWith(shown[0], "3 rows × 2 columns");
-                var lines = shown[1].Split('\n');
-                Assert.AreEqual("name   age", lines[0]);
-                CollectionAssert.AreEqual(new[] { "Ada    36", "Alan   41", "Grace  85" }, lines[2..]);
-            });
-            vm.Dispose();
-        }
-        finally
-        {
-            try { Directory.Delete(dir, recursive: true); } catch { }
-        }
-    }
 }

@@ -1,18 +1,19 @@
 using System.Text;
-using System.Text.Json;
+using Nexaflow.Features.AIChat.Model;
 using Nexaflow.Features.Common;
 using Nexaflow.Localization;
 
 namespace Nexaflow.Features.AIChat;
 
 /// <summary>
-/// Background task that analyzes a conversation's transcript via the Analysis-ability model and
-/// stores the resulting <see cref="ConversationAnalysis"/> as the conversation's "analysis" artifact.
+/// Background task that analyzes a conversation's transcript via the Analysis-ability model and keeps the resulting
+/// <see cref="ConversationAnalysis"/> as the conversation's analysis (<see cref="ConversationAnalysisStore"/>).
 /// Queued by <see cref="ViewModels.ConversationViewModel"/> when its tab is closed after content was added.
 /// </summary>
 public sealed class ConversationAnalysisTask : IBackgroundTask
 {
-    public const string ArtifactName = "analysis";
+    /// <summary>The artifact the analysis is kept as — <see cref="ConversationAnalysisStore.ArtifactName"/>.</summary>
+    public const string ArtifactName = ConversationAnalysisStore.ArtifactName;
 
     private readonly IAIService _ai;
     private readonly string     _conversationId;
@@ -23,12 +24,6 @@ public sealed class ConversationAnalysisTask : IBackgroundTask
     /// <summary>The title the task list shows: the record's own, or the localized name of a fresh one. The
     /// transcript the model reads keeps the record's own, <see cref="_title"/>.</summary>
     private readonly string _displayTitle;
-
-    private static readonly JsonSerializerOptions JsonOpts = new()
-    {
-        WriteIndented               = true,
-        PropertyNameCaseInsensitive = true,
-    };
 
     public ConversationAnalysisTask(IAIService ai, ConversationRecord conversation)
     {
@@ -49,14 +44,12 @@ public sealed class ConversationAnalysisTask : IBackgroundTask
         var raw = await _ai.RunAnalysisAsync(BuildSystemPrompt(), BuildTranscript(), ct);
         if (string.IsNullOrWhiteSpace(raw)) return;
 
-        var analysis = Parse(raw);
-        if (analysis is null) return;
+        if (ConversationAnalysisStore.ParseReply(raw) is not { } analysis) return;
 
         analysis.AnalyzedMessageCount = _messages.Count;
         analysis.AnalyzedAt           = DateTime.Now;
 
-        var json = JsonSerializer.Serialize(analysis, JsonOpts);
-        await _ai.SaveConversationArtifactAsync(_conversationId, ArtifactName, json);
+        await ConversationAnalysisStore.SaveAsync(_ai, _conversationId, analysis);
     }
 
     private static string BuildSystemPrompt() =>
@@ -85,23 +78,5 @@ public sealed class ConversationAnalysisTask : IBackgroundTask
         foreach (var m in _messages)
             sb.AppendLine((m.IsUser ? "User: " : "Assistant: ") + m.Text);
         return sb.ToString();
-    }
-
-    /// <summary>Parses the model's JSON reply, tolerating ```json fences and surrounding text.</summary>
-    private static ConversationAnalysis? Parse(string raw)
-    {
-        try
-        {
-            var json = ExtractJson(raw);
-            return json is null ? null : JsonSerializer.Deserialize<ConversationAnalysis>(json, JsonOpts);
-        }
-        catch { return null; }
-    }
-
-    private static string? ExtractJson(string raw)
-    {
-        var start = raw.IndexOf('{');
-        var end   = raw.LastIndexOf('}');
-        return start >= 0 && end > start ? raw[start..(end + 1)] : null;
     }
 }

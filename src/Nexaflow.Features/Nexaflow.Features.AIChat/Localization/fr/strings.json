@@ -18,6 +18,7 @@
   "AIChat.Browser.Filter.ThisYear": "Cette année",
   "AIChat.Browser.NewConversation": "Nouvelle conversation",
   "AIChat.Browser.NewConversationTip": "Démarrer une nouvelle conversation",
+  "AIChat.Browser.Empty": "Aucune conversation sur cette période. Choisissez-en une plus large, ou démarrez une nouvelle conversation.",
   "AIChat.Browser.Row.DeleteTip": "Supprimer la conversation",
   "AIChat.Browser.Row.DateFormat": "d MMM 'à' HH:mm",
   "AIChat.Browser.Row.MessagesFormat": "{0} messages",

@@ -9,6 +9,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.Search;
 using Nexaflow.Search;
 using Nexaflow.Localization;
+using Nexaflow.Features.AIChat.Model;
 
 namespace Nexaflow.Features.AIChat.ViewModels;
 
@@ -53,8 +54,8 @@ public partial class AiChatViewModel : ISearchable
         if (_pinnedIds is not null)     return _allRecords.Where(r => _pinnedIds.Contains(r.Id));
         if (_searchRequest is { } query) return _allRecords.Where(r => Matches(query, r));
 
-        var cutoff = FilterCutoff();
-        return _allRecords.Where(r => ConversationPurgeTask.LastActivity(r) >= cutoff);
+        var now = DateTime.Now;
+        return _allRecords.Where(r => ConversationDateFilter.Keeps(SelectedFilter, r, now));
     }
 
     private static bool Matches(SearchRequest query, ConversationRecord record) =>
