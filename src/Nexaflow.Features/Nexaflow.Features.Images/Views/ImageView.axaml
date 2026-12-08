@@ -154,6 +154,15 @@
                                     <TextBlock Text="{loc:Str Images.Toolbar.Timeline}" Margin="6,0,0,0" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
+                            <Border Classes="segDivider"/>
+                            <RadioButton GroupName="ImageSubView" Classes="seg" ToolTip.Tip="{loc:Str Images.Toolbar.MapTip}"
+                                         AutomationProperties.AutomationId="Image_ViewMap"
+                                         IsChecked="{Binding ViewMode, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Map}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="⌖" FontSize="13" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{loc:Str Images.Toolbar.Map}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </RadioButton>
                         </StackPanel>
                     </Border>
 
@@ -477,6 +486,39 @@
                 </ScrollViewer>
                 <TextBlock Text="{loc:Str Images.Timeline.Reading}" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"
                            IsVisible="{Binding Timeline.IsReading}"/>
+            </Grid>
+
+            <!-- ── Map: where the pictures were taken, on an offline map of the world's land and borders — drag to pan, wheel to zoom; a pin,
+                 or a cluster of them, pressed lists its pictures beside it. ── -->
+            <Grid Name="MapView" Grid.Column="1" ColumnDefinitions="*,Auto" IsVisible="{Binding IsMap}" Background="{DynamicResource BgBrush}">
+                <viewport:PanZoomSurface Name="MapSurface" Background="{DynamicResource BgBrush}" Focusable="True" ZoomOnPlainWheel="True"
+                                         MinScale="0.05" MaxScale="64" AutomationProperties.AutomationId="Image_Map">
+                    <views:WorldMap Name="WorldMapView" Places="{Binding Map.Places}"/>
+                </viewport:PanZoomSurface>
+                <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12" Padding="8,4" CornerRadius="6"
+                        Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                    <TextBlock Text="{Binding Map.Note}" Classes="muted" FontSize="11" AutomationProperties.AutomationId="Image_MapNote"/>
+                </Border>
+                <TextBlock Text="{loc:Str Images.Map.Reading}" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           IsVisible="{Binding Map.IsReading}"/>
+                <DockPanel Grid.Column="1" Width="300" IsVisible="{Binding Map.HasChosen}" Background="{DynamicResource SurfaceBrush}">
+                    <DockPanel DockPanel.Dock="Top" Margin="8,6">
+                        <Button DockPanel.Dock="Right" Classes="tool" Command="{Binding Map.CloseChosenCommand}" ToolTip.Tip="{loc:Str Images.Map.CloseTip}"
+                                AutomationProperties.AutomationId="Image_MapChosenClose" AutomationProperties.Name="{loc:Str Images.Map.CloseTip}">
+                            <TextBlock Text="✕"/>
+                        </Button>
+                        <TextBlock Text="{Binding Map.ChosenTitle}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                    </DockPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl Name="MapChosen" ItemsSource="{Binding Map.Chosen}" Margin="6">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
             </Grid>
         </Grid>
 

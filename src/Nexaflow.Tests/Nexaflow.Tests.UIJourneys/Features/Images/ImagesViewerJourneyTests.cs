@@ -121,6 +121,8 @@ public class ImagesViewerJourneyTests : ImageEditJourneyBase
         Check("Timeline view, a day at a time", () => SelectRadio("Image_ViewTimeline")
               && WaitForFs(() => Exists("Image_Timeline") && CountOf("Image_TimelineMonth") > 0, 15));
         Check("A month jumps to its days", () => PressNth("Image_TimelineMonth", 0));
+        Check("Map view, saying how many pictures it places", () => SelectRadio("Image_ViewMap")
+              && WaitForFs(() => Exists("Image_Map") && WaitForId("Image_MapNote", 1)?.Name is { Length: > 0 } note && !note.Contains('…'), 15));
         Check("Carousel view", () => SelectRadio("Image_ViewCarousel") && WaitForFs(() => Exists("Image_Next"), 3));
     }
 

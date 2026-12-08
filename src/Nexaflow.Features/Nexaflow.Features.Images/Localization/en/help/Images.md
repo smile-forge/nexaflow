@@ -24,6 +24,7 @@ When a tab holds more than one image, pick a view from the switch at the top lef
 - Explore shows thumbnails beside the selected picture, with a draggable divider.
 - Collage scatters the whole set on a canvas.
 - Timeline groups the pictures by the day they were taken, the newest day first and each day's pictures in the order they were taken; the months down the side jump to theirs. A picture whose camera wrote no date goes by its file's date. [Show me](locate:Image_ViewTimeline,Image_TimelineMonth)
+- Map puts each picture whose camera wrote its position on a map of the world's land and borders; pins near each other gather into one with its count, and come apart as you zoom in. Press a pin to list its pictures beside the map. The map is carried in Nexaflow, so nothing is asked of a map service and no place leaves your PC. [Show me](locate:Image_ViewMap,Image_MapNote)
 
 ## Moving through a set
 

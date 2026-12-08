@@ -12,6 +12,8 @@ using Nexaflow.Visuals.Avalonia.Common.Viewing;
 
 using KeyModifiers = Nexaflow.Interaction.KeyModifiers;
 using Avalonia.Threading;
+using Nexaflow.Interaction.Viewport;
+using Nexaflow.Visuals.Avalonia.Common.Viewport;
 
 namespace Nexaflow.Features.Images.Views;
 
@@ -38,7 +40,7 @@ public partial class ImageView : UserControl, IKeyboardHandler, IDisposable
 
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
 
-        foreach (var list in new[] { Album, ExploreStrip, CollageItems, TimelineDays })
+        foreach (var list in new[] { Album, ExploreStrip, CollageItems, TimelineDays, MapChosen })
         {
             list.Tapped += (_, e) =>
             {
@@ -64,6 +66,14 @@ public partial class ImageView : UserControl, IKeyboardHandler, IDisposable
         _overview = new CollageOverview(CollageSurface, ViewModel.Thumbnails);
         CollageSurface.Overview = _overview;
         CollageSurface.SizeChanged += (_, _) => CentreCollage();
+
+        // The map: the world as the surface's content, its lines and pins drawn against the zoom as shown; a pin pressed lists its pictures.
+        MapSurface.Extent = new CanvasBounds(0, 0, WorldMap.WorldSize, WorldMap.WorldSize);
+        MapSurface.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == PanZoomSurface.ShownViewProperty) WorldMapView.Scale = MapSurface.ShownView.Scale;
+        };
+        WorldMapView.PinPressed += (_, places) => ViewModel.Map.Choose(places.Select(p => p.Item));
     }
 
     /// <summary>A month on the timeline's rail pressed: the timeline scrolled so its first day heads the view.</summary>
@@ -199,6 +209,10 @@ public partial class ImageView : UserControl, IKeyboardHandler, IDisposable
                 break;
             case nameof(ImageViewModel.IsCollage) when ViewModel.IsCollage:
                 CentreCollage();
+                break;
+                case nameof(ImageViewModel.IsMap) when ViewModel.IsMap:
+                // The whole world in the room, once the room is laid out.
+                Dispatcher.UIThread.Post(() => MapSurface.FitToContent(glide: false), DispatcherPriority.Loaded);
                 break;
         }
     }

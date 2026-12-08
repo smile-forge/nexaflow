@@ -31,4 +31,5 @@ public enum ImageViewMode
     Collage,    // scattered, tilted thumbnails on a pan/zoom canvas
     Compare,    // the pictures picked, side by side, zoomed together
     Timeline,   // the set by the day each picture was taken
+    Map,        // where the pictures were taken, on a map of the world
 }

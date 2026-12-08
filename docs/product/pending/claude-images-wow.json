@@ -90,12 +90,64 @@
           }
         ]
       }
+    },
+    "images-map": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/PictureMap.cs",
+          "class": "PictureMap"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Views/Controls/WorldMap.cs",
+          "class": "WorldMap"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Map/WorldOutline.cs",
+          "class": "WorldOutline"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Map/PlaceClusters.cs",
+          "class": "PlaceClusters"
+        },
+        {
+          "type": "code",
+          "doc": "tools/maps/Build-Basemap.ps1"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/PictureMapTests.cs",
+            "class": "PictureMapTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Images/ImagesViewerJourneyTests.cs",
+            "class": "ImagesViewerJourneyTests",
+            "method": "ImagesViewer_Journey"
+          }
+        ],
+        "theming": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Views/Controls/WorldMap.cs",
+            "class": "WorldMap",
+            "method": "Render"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 6,
+  "changed_sets": 9,
   "touched_nodes": [
     "images-fixes",
+    "images-map",
     "images-timeline"
   ]
 }

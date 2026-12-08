@@ -130,6 +130,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     [NotifyPropertyChangedFor(nameof(IsCollage))]
     [NotifyPropertyChangedFor(nameof(IsCompare))]
     [NotifyPropertyChangedFor(nameof(IsTimeline))]
+    [NotifyPropertyChangedFor(nameof(IsMap))]
     [NotifyPropertyChangedFor(nameof(ShowsCompare))]
     [NotifyPropertyChangedFor(nameof(ShowsEditedMark))]
     private ImageViewMode _viewMode = ImageViewMode.Carousel;
@@ -140,6 +141,8 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     public bool IsCollage  => ViewMode == ImageViewMode.Collage;
 
     public bool IsTimeline => ViewMode == ImageViewMode.Timeline;
+
+    public bool IsMap      => ViewMode == ImageViewMode.Map;
 
     public bool IsCompare  => ViewMode == ImageViewMode.Compare;
 
@@ -233,10 +236,12 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
     partial void OnViewModeChanged(ImageViewMode value)
     {
-        if (value is ImageViewMode.Album or ImageViewMode.Explore or ImageViewMode.Collage or ImageViewMode.Timeline)
+        if (value is ImageViewMode.Album or ImageViewMode.Explore or ImageViewMode.Collage or ImageViewMode.Timeline or ImageViewMode.Map)
             EnsureThumbnailsRequested();
             if (value == ImageViewMode.Timeline)
             Timeline.Show(Thumbnails);
+            if (value == ImageViewMode.Map)
+            Map.Show(Thumbnails);
         if (value == ImageViewMode.Collage)
             EnsureCollageLayout();
         if (value != ImageViewMode.Compare) ClosePanes();
@@ -472,6 +477,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         _dotBlock        = -1;      // force the dot window to rebuild
         if (ShowsBursts) FindBursts();   // a burst may have lost a shot, or its sharpest
         if (IsTimeline) Timeline.Show(Thumbnails);
+        if (IsMap) Map.Show(Thumbnails);
 
         if (_paths.Count == 0)
         {
@@ -527,6 +533,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         Fixes = new PictureFixes(Stage, shell, pictures, selection, _editing.SceneDepth);
         _facts = new ShotFactsCache(_editing.FileSystem);
         Timeline = new PictureTimeline(_facts, shell, _cts.Token);
+        Map = new PictureMap(_facts, shell, _cts.Token);
         Stage.SessionShown    += OnSessionShown;
         Stage.FrameShown      += OnFrameShownForPreview;
         Stage.Changed         += OnRecipeChanged;
@@ -593,7 +600,8 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         OnPropertyChanged(nameof(ShowsRatingFilter));
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(IsFilteredOut));
-        if (IsTimeline) Timeline.Show(Thumbnails);   // the timeline follows the set as it is narrowed or grows
+        if (IsTimeline) Timeline.Show(Thumbnails);   // the timeline and the map follow the set as it is narrowed or grows
+        if (IsMap) Map.Show(Thumbnails);
     }
 
     /// <summary>
@@ -990,6 +998,9 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
     /// <summary>The set by the day each picture was taken, with its months to jump by.</summary>
     public PictureTimeline Timeline { get; }
+
+    /// <summary>Where the set's pictures were taken, on an offline map of the world.</summary>
+    public PictureMap Map { get; }
 
     private static readonly HashSet<string> RaisedStageProperties =
     [
