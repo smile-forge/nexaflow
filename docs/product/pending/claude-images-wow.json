@@ -338,15 +338,33 @@
           "doc": "src/Nexaflow.Providers/Nexaflow.Providers.AiHost/Nexaflow.Providers.AiHost.csproj"
         }
       ]
+    },
+    "images-thumbnails": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImagesSurfaceTests.cs",
+            "class": "ImagesSurfaceTests",
+            "method": "ThumbnailsAreQueuedOnce_TheFirstTimeAGridViewIsShown"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ThumbnailFallbackTests.cs",
+            "class": "ThumbnailFallbackTests"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 17,
+  "changed_sets": 18,
   "touched_nodes": [
     "images-film",
     "images-fixes",
     "images-map",
     "images-slideshow",
+    "images-thumbnails",
     "images-timeline",
     "owned-video",
     "voice-session"
