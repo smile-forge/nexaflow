@@ -65,7 +65,7 @@ public sealed class ShellHereActionTests
     [TestMethod]
     public void ItsTab_IsNamedAfterTheDistro_AndKeepsTheFolder()
     {
-        var page = new WslShellTabRegistration(Substitute.For<IShellServices>(), Substitute.For<IAIService>(), _files, new WslConfig())
+        var page = new WslShellTabRegistration(Substitute.For<IShellServices>(), Substitute.For<IAIService>(), _files, new WslConfig(), new Nexaflow.Features.Wsl.Services.FolderSyncs(new WslConfig(), Substitute.For<IShellServices>(), _files))
             .CreatePageDefinition(new() { ["path"] = $@"{TerminalFiles.Distro}\home" });
 
         Assert.AreEqual("Probe", page.Title);

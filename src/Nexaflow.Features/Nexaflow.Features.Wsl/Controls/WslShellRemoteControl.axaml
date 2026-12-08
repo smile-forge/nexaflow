@@ -1,6 +1,6 @@
 <!--
     The WSL shell's remote, held by the shell chrome beside the activity ticker while the shell's tab is out of sight: the distro, the
-    command running there and for how long, with a way to stop it and a way back to the shell.
+    command running there and for how long, with a way to stop it, or the folders kept in sync — and a way back to the shell.
     Its colours are theme tokens reached dynamically, so it retints with the chrome around it.
 -->
 <UserControl xmlns="https://github.com/avaloniaui"
@@ -41,6 +41,8 @@
                            FontFamily="Cascadia Mono, Consolas" VerticalAlignment="Center" IsVisible="{Binding IsCommandRunning}"/>
                 <TextBlock Text="{Binding RunningFor}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"
                            VerticalAlignment="Center" IsVisible="{Binding IsCommandRunning}"/>
+                <TextBlock Text="{Binding SyncSummary}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"
+                           VerticalAlignment="Center" IsVisible="{Binding IsSyncing}" AutomationProperties.AutomationId="Wsl_RemoteSync"/>
             </StackPanel>
         </Button>
         <Button Classes="mini" Content="&#x25A0;" Command="{Binding InterruptCommandCommand}" IsVisible="{Binding IsCommandRunning}"

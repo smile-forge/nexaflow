@@ -3,6 +3,7 @@ using Nexaflow.Features.Wsl.ViewModels;
 using Nexaflow.IO.Common;
 using Nexaflow.Localization;
 using Nexaflow.IO.Terminal.Shells;
+using Nexaflow.Features.Wsl.Services;
 
 namespace Nexaflow.Features.Wsl;
 
@@ -11,7 +12,8 @@ namespace Nexaflow.Features.Wsl;
 /// folder of the distro and spoken to as Linux speaks (<see cref="TerminalShellRoute.ForLocationShell"/>). Its tab is named
 /// after the distro. The Windows command prompt is the Console's.
 /// </summary>
-public sealed class WslShellTabRegistration(IShellServices shell, IAIService ai, IVirtualFileSystem files, WslConfig config) : IPageRegistration
+public sealed class WslShellTabRegistration(IShellServices shell, IAIService ai, IVirtualFileSystem files, WslConfig config, FolderSyncs syncs)
+    : IPageRegistration
 {
     public static string StaticPageKind => "WslShell";
 
@@ -36,7 +38,7 @@ public sealed class WslShellTabRegistration(IShellServices shell, IAIService ai,
             PageParams  = new Dictionary<string, string> { ["path"] = folder },
             Breadcrumbs = { new BreadcrumbSegment { Label = title } },
         };
-        tab.ViewModelFactory = () => new WslShellViewModel(TerminalShellRoute.ForLocationShell(files, folder), shell, ai, config) { Tab = tab };
+        tab.ViewModelFactory = () => new WslShellViewModel(TerminalShellRoute.ForLocationShell(files, folder), shell, ai, config, syncs) { Tab = tab };
         return tab;
     }
 }

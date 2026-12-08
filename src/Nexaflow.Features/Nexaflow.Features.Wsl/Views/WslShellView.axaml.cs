@@ -73,14 +73,18 @@ public partial class WslShellView : UserControl, IDropTarget, IDisposable
         if (_model is { } model && model.Zoom.TryWheel(e)) e.Handled = true;
     }
 
-    /// <summary>The variable editor takes the keyboard into its value box as it opens; the terminal takes it back as it closes.</summary>
+    /// <summary>A card over the terminal takes the keyboard into its first box as it opens — the variable's value, the sync's folder — and
+    /// the terminal takes it back once no card is up.</summary>
     private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (_model is not { } model || e.PropertyName != nameof(WslShellViewModel.EnvEditVisible)) return;
+        if (_model is not { } model
+            || e.PropertyName is not (nameof(WslShellViewModel.EnvEditVisible) or nameof(WslShellViewModel.SyncEditVisible)
+                                      or nameof(WslShellViewModel.RunOutputVisible))) return;
         Dispatcher.UIThread.Post(() =>
         {
             if (model.EnvEditVisible) EnvEditValueBox.Focus();
-            else Terminal.Focus();
+            else if (model.SyncEditVisible) SyncWindowsFolderBox.Focus();
+            else if (!model.RunOutputVisible) Terminal.Focus();
         }, DispatcherPriority.Input);
     }
 

@@ -94,7 +94,7 @@ public sealed class ConsoleAgentModelTests
         {
             await files.WriteAllTextAsync($@"{folder}\facts.txt", Facts);
             // bash writes its history to HISTFILE as it exits: nowhere, for this one.
-            await AsksAsync(model, (shell, ai) => new WslShellTabRegistration(shell, ai, files, new WslConfig()), folder, "export HISTFILE=/dev/null");
+            await AsksAsync(model, (shell, ai) => new WslShellTabRegistration(shell, ai, files, new WslConfig(), new Nexaflow.Features.Wsl.Services.FolderSyncs(new WslConfig(), shell, files)), folder, "export HISTFILE=/dev/null");
         }
         finally
         {

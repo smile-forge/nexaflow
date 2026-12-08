@@ -76,12 +76,13 @@ public sealed partial class WslShellViewModel
     }
 
     /// <summary>
-    /// Whether the shell chrome holds the remote: while the tab is out of sight and a command runs here. Brought back into view, the page
+    /// Whether the shell chrome holds the remote: while the tab is out of sight and something runs here — a command, or folders kept in
+    /// sync. Brought back into view, the page
     /// takes it back; closed, the page lets it go.
     /// </summary>
     private void ReconcileRemote()
     {
-        bool wanted = !_disposed && !IsShown && IsCommandRunning;
+        bool wanted = !_disposed && !IsShown && (IsCommandRunning || IsSyncing);
         if (wanted && _remote is null)
         {
             _remote = _shell.RegisterMediatedTask(new MediatedTaskRegistration(Str.Format("Wsl.Remote.DescriptionFormat", DistroName),

@@ -3,6 +3,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Wsl.Services;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Terminal;
 using Nexaflow.IO.Terminal.Shells;
@@ -44,13 +45,16 @@ public sealed partial class WslShellViewModel : ObservableObject, IPageViewModel
 
     /// <param name="route">The distro's shell, started in the folder the page was opened on.</param>
     /// <param name="config">When a command that ends out of sight is told about.</param>
-    internal WslShellViewModel(TerminalShellRoute route, IShellServices shell, IAIService ai, WslConfig config)
+    /// <param name="syncs">The workspace's folder syncs, of which this page holds its distro's while it is open.</param>
+    internal WslShellViewModel(TerminalShellRoute route, IShellServices shell, IAIService ai, WslConfig config, FolderSyncs syncs)
     {
         _shell = shell;
         _ai     = ai;
         _config = config;
+        _syncs  = syncs;
 
-        DistroName = DistroNaming.Of(route.Files, route.StartFolder);
+        DistroName  = DistroNaming.Of(route.Files, route.StartFolder);
+        _distroRoot = DistroNaming.RootOf(route.Files, route.StartFolder);
 
         _session = new TerminalSession(route, action => shell.RunOnUiAsync(action));
         _session.PropertyChanged += OnSessionChanged;
@@ -64,6 +68,9 @@ public sealed partial class WslShellViewModel : ObservableObject, IPageViewModel
         _variables = new ShellVariables(route);
 
         _shell.Clipboard.KindsChanged += OnClipboardKindsChanged;
+
+        _syncs.Changed += OnSyncRulesChanged;
+        HoldSyncs();
 
         ShellStarted = _session.Start(null);
         RefreshFiles();
@@ -313,6 +320,7 @@ public sealed partial class WslShellViewModel : ObservableObject, IPageViewModel
         _closing.Cancel();
         _closing.Dispose();
         _shell.Clipboard.KindsChanged -= OnClipboardKindsChanged;
+        LetGoOfSyncs();
         ReconcileRemote();
         _remoteClock?.Dispose();
         ShownRun = null;

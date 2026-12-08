@@ -431,7 +431,7 @@ public sealed class LiveWslShellTests : LiveShellTests
     }
 
     protected override ILiveTerminal Open(TerminalShellRoute route, IShellServices shell)
-        => new LiveDistroShell(new WslShellViewModel(route, shell, Substitute.For<IAIService>(), new Nexaflow.Features.Wsl.WslConfig()));
+        => new LiveDistroShell(Nexaflow.Tests.Features.Wsl.DistroShells.Open(route, shell, Substitute.For<IAIService>(), new Nexaflow.Features.Wsl.WslConfig()));
 
     /// <summary>bash writes its history to HISTFILE as it exits: nowhere, for this one.</summary>
     protected override string? KeepsHistoryToItself => "export HISTFILE=/dev/null";

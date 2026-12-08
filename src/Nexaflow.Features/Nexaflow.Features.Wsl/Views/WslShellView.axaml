@@ -178,6 +178,63 @@
                         </DockPanel>
                     </TabItem>
 
+                    <TabItem Header="{loc:Str Wsl.Side.Sync}" AutomationProperties.AutomationId="Wsl_SyncTab">
+                        <!-- Folders of this PC kept the same as the distro's, one way, while a shell of the distro is open. -->
+                        <DockPanel>
+                            <Button DockPanel.Dock="Top" Classes="row" Padding="8,4" Margin="6,6,6,4" HorizontalAlignment="Left"
+                                    Command="{Binding AddSyncCommand}" ToolTip.Tip="{loc:Str Wsl.Sync.AddTip}"
+                                    AutomationProperties.AutomationId="Wsl_AddSync">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <TextBlock Text="&#x21C4;" FontSize="11" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{loc:Str Wsl.Sync.Add}" FontSize="11" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <TextBlock DockPanel.Dock="Bottom" Classes="muted" Text="{loc:Str Wsl.Sync.WhileOpen}" FontSize="11"
+                                       Margin="10,6" TextWrapping="Wrap"/>
+                            <TextBlock DockPanel.Dock="Top" Classes="muted" Text="{loc:Str Wsl.Sync.Empty}" FontSize="11" Margin="10,6"
+                                       TextWrapping="Wrap" IsVisible="{Binding !HasSyncs}"/>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding Syncs}" Margin="6,0" AutomationProperties.AutomationId="Wsl_SyncList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="models:FolderSync">
+                                            <Border Background="{DynamicResource Surface2Brush}" CornerRadius="4" Padding="8,6" Margin="0,2">
+                                                <StackPanel Spacing="2">
+                                                    <TextBlock Classes="mono" Text="{Binding Rule.WindowsFolder}" FontSize="11"
+                                                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Rule.WindowsFolder}"/>
+                                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                                        <TextBlock Text="{Binding Arrow}" FontSize="11" Foreground="{DynamicResource AccentBrush}"/>
+                                                        <TextBlock Classes="mono" Text="{Binding ShownDistroFolder}" FontSize="11"
+                                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ShownDistroFolder}"/>
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding Summary}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
+                                                               TextWrapping="Wrap" AutomationProperties.AutomationId="Wsl_SyncSummary"/>
+                                                    <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,2,0,0">
+                                                        <Button Classes="row" Padding="6,2" FontSize="10" Content="{loc:Str Wsl.Sync.Pause}"
+                                                                IsVisible="{Binding !IsPaused}" CommandParameter="{Binding}"
+                                                                Command="{Binding $parent[ItemsControl].((vm:WslShellViewModel)DataContext).PauseSyncCommand}"
+                                                                AutomationProperties.AutomationId="Wsl_SyncPause"/>
+                                                        <Button Classes="row" Padding="6,2" FontSize="10" Content="{loc:Str Wsl.Sync.Resume}"
+                                                                IsVisible="{Binding IsPaused}" CommandParameter="{Binding}"
+                                                                Command="{Binding $parent[ItemsControl].((vm:WslShellViewModel)DataContext).ResumeSyncCommand}"
+                                                                AutomationProperties.AutomationId="Wsl_SyncResume"/>
+                                                        <Button Classes="row" Padding="6,2" FontSize="10" Content="{loc:Str Wsl.Sync.Edit}"
+                                                                CommandParameter="{Binding}"
+                                                                Command="{Binding $parent[ItemsControl].((vm:WslShellViewModel)DataContext).EditSyncCommand}"
+                                                                AutomationProperties.AutomationId="Wsl_SyncEdit"/>
+                                                        <Button Classes="row" Padding="6,2" FontSize="10" Content="{loc:Str Wsl.Sync.Remove}"
+                                                                CommandParameter="{Binding}"
+                                                                Command="{Binding $parent[ItemsControl].((vm:WslShellViewModel)DataContext).RemoveSyncCommand}"
+                                                                AutomationProperties.AutomationId="Wsl_SyncRemove"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </TabItem>
+
                     <TabItem Header="{loc:Str Wsl.Side.Environment}" AutomationProperties.AutomationId="Wsl_EnvironmentTab">
                         <DockPanel>
                             <!-- What the shell holds now, or what a new one starts with. -->
@@ -269,6 +326,46 @@
                                     AutomationProperties.AutomationId="Wsl_EnvEditCancel"/>
                             <Button Classes="dialog primary" Content="{loc:Str Wsl.EnvEdit.Save}" Command="{Binding ConfirmEnvEditCommand}"
                                     IsDefault="True" AutomationProperties.AutomationId="Wsl_EnvEditSave"/>
+                        </StackPanel>
+                    </StackPanel>
+                </controls:ModalCard>
+
+                <!-- Keeping a folder in sync -->
+                <controls:ModalCard Tone="Accent" CardWidth="460" Header="{loc:Str Wsl.Sync.Header}"
+                                    IsOpen="{Binding SyncEditVisible}" CancelCommand="{Binding CancelSyncCommand}">
+                    <StackPanel>
+                        <TextBlock Classes="panelHeader" Text="{loc:Str Wsl.Sync.WindowsFolder}" Margin="0,0,0,3"/>
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                            <TextBox x:Name="SyncWindowsFolderBox" Text="{Binding SyncWindowsFolder}" FontSize="12" PlaceholderText="C:\Users\…"
+                                     AutomationProperties.AutomationId="Wsl_SyncWindowsFolder"/>
+                            <Button Grid.Column="1" Classes="row" Content="{loc:Str Wsl.Sync.Browse}" Margin="6,0,0,0" Padding="8,4"
+                                    Command="{Binding PickSyncWindowsFolderCommand}" AutomationProperties.AutomationId="Wsl_SyncBrowse"/>
+                        </Grid>
+                        <TextBlock Classes="panelHeader" Text="{loc:Str Wsl.Sync.LinuxFolder}" Margin="0,0,0,3"/>
+                        <TextBox Classes="mono" Text="{Binding SyncLinuxFolder}" FontSize="12" Margin="0,0,0,10" PlaceholderText="/home/…"
+                                 AutomationProperties.AutomationId="Wsl_SyncLinuxFolder"/>
+                        <TextBlock Classes="panelHeader" Text="{loc:Str Wsl.Sync.Direction}" Margin="0,0,0,3"/>
+                        <ComboBox ItemsSource="{Binding SyncDirectionChoices}" SelectedItem="{Binding SyncDirectionChoice}" Margin="0,0,0,10"
+                                  FontSize="12" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="Wsl_SyncDirection">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:WslSyncDirection">
+                                    <TextBlock Text="{Binding Label}"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock Classes="panelHeader" Text="{loc:Str Wsl.Sync.Include}" Margin="0,0,0,3"/>
+                        <TextBox Classes="mono" Text="{Binding SyncInclude}" FontSize="12" Margin="0,0,0,10"
+                                 PlaceholderText="{loc:Str Wsl.Sync.IncludeHint}" AutomationProperties.AutomationId="Wsl_SyncInclude"/>
+                        <TextBlock Classes="panelHeader" Text="{loc:Str Wsl.Sync.Exclude}" Margin="0,0,0,3"/>
+                        <TextBox Classes="mono" Text="{Binding SyncExclude}" FontSize="12" Margin="0,0,0,10"
+                                 AutomationProperties.AutomationId="Wsl_SyncExclude"/>
+                        <CheckBox Content="{loc:Str Wsl.Sync.MirrorDeletes}" IsChecked="{Binding SyncMirrorDeletes}" FontSize="12" Margin="0,0,0,16"
+                                  AutomationProperties.AutomationId="Wsl_SyncMirrorDeletes"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                            <Button Classes="dialog" Content="{loc:Str Wsl.Sync.Cancel}" Command="{Binding CancelSyncCommand}"
+                                    AutomationProperties.AutomationId="Wsl_SyncCancel"/>
+                            <Button Classes="dialog primary" Content="{loc:Str Wsl.Sync.Save}" Command="{Binding ConfirmSyncCommand}"
+                                    IsDefault="True" AutomationProperties.AutomationId="Wsl_SyncSave"/>
                         </StackPanel>
                     </StackPanel>
                 </controls:ModalCard>

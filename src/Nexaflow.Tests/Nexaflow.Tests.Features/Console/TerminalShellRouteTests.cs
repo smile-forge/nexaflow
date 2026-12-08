@@ -57,7 +57,7 @@ public sealed class TerminalShellRouteTests
 
     private async Task<WslShellViewModel> DistroShellOn(string folder)
     {
-        var page = new WslShellViewModel(RouteFor(folder), _shell, Substitute.For<IAIService>(), new Nexaflow.Features.Wsl.WslConfig());
+        var page = Nexaflow.Tests.Features.Wsl.DistroShells.Open(RouteFor(folder), _shell, Substitute.For<IAIService>(), new Nexaflow.Features.Wsl.WslConfig());
         await page.ShellStarted;
         return page;
     }

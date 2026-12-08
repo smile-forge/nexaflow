@@ -47,7 +47,7 @@ public sealed class DistroTransferTests
 
     private async Task<WslShellViewModel> StartedOn(string folder)
     {
-        var page = new WslShellViewModel(TerminalShellRoute.ForLocationShell(_files, folder), _shell, Substitute.For<IAIService>(), new WslConfig());
+        var page = DistroShells.Open(TerminalShellRoute.ForLocationShell(_files, folder), _shell, Substitute.For<IAIService>(), new WslConfig());
         await page.ShellStarted;
         return page;
     }

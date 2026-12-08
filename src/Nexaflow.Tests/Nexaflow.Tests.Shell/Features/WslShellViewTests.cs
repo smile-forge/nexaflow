@@ -130,7 +130,10 @@ public class WslShellViewTests
     {
         var shell = new FakeDistro();
         var route = new TerminalShellRoute(shell, new PosixShellDialect(Distro, "Probe", StringComparison.Ordinal), $@"{Distro}\home\adam", DistroFiles());
-        var page  = new WslShellViewModel(route, Services(), Substitute.For<IAIService>(), new Nexaflow.Features.Wsl.WslConfig());
+        var services = Services();
+        var config   = new Nexaflow.Features.Wsl.WslConfig();
+        var page     = new WslShellViewModel(route, services, Substitute.For<IAIService>(), config,
+                                             new Nexaflow.Features.Wsl.Services.FolderSyncs(config, services, route.Files));
         await page.ShellStarted;
         var view   = new WslShellView(page);
         var window = Show(view);
@@ -190,7 +193,7 @@ public class WslShellViewTests
     public void TheEnvironmentPanel_SwitchesBetweenWhatTheShellHoldsAndWhatANewShellStartsWith() => HeadlessShell.RunAsync(async () =>
     {
         var (page, view, window, _) = await OpenAsync();
-        Named<TabControl>(view, "Wsl_SidePanelTabs").SelectedIndex = 1;
+        Named<TabItem>(view, "Wsl_EnvironmentTab").IsSelected = true;
         Settle(window);
 
         var drawn = Ids(view);

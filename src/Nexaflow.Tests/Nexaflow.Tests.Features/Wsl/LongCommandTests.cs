@@ -49,7 +49,7 @@ public sealed class LongCommandTests
 
     private async Task<(WslShellViewModel Page, Page Tab)> StartedOn(int notifyAfterSeconds = 0)
     {
-        var page = new WslShellViewModel(TerminalShellRoute.ForLocationShell(_files, Home), _shell, Substitute.For<IAIService>(),
+        var page = DistroShells.Open(TerminalShellRoute.ForLocationShell(_files, Home), _shell, Substitute.For<IAIService>(),
                                          new WslConfig { NotifyAfterSeconds = notifyAfterSeconds });
         var tab  = new Page { PageKind = WslShellTabRegistration.StaticPageKind, PageParams = new() { ["path"] = Home }, IsActive = true };
         page.Tab = tab;
