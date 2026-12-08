@@ -1,0 +1,226 @@
+<!--
+    The Git bar over a repository folder: git's mark in a strip of its own colour; then the branch — a button whose menu lists
+    the local branches with the one HEAD is on checked — the worktree badge when the folder is a linked worktree, and at the end
+    Pull, Remove (a worktree only) and Open (a git manager configured only). Under them the tip commit, trimmed to the room
+    there is and whole in its tooltip, the status line with each run styled by what it means, and the outcome of the last
+    action, which fades away. Every colour is a theme token, reached dynamically, so a theme change repaints the bar.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Git.ViewModels"
+             xmlns:models="using:Nexaflow.Features.Git.Models"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             x:Class="Nexaflow.Features.Git.Views.GitViewletView"
+             x:DataType="vm:GitViewletViewModel"
+             AutomationProperties.AutomationId="Git_Viewlet"
+             Background="{DynamicResource SurfaceBrush}">
+
+    <UserControl.Styles>
+        <!-- The bar's buttons: flat until the pointer is over one, dimmed while it cannot be pressed. -->
+        <Style Selector="Button.flat">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+            <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                <Setter Property="Opacity" Value="0.4"/>
+            </Style>
+        </Style>
+        <!-- Remove deletes a folder and a branch, so it reads as dangerous at rest and under the pointer. -->
+        <Style Selector="Button.flat.danger">
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource DangerSubtleBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource DangerSubtleBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+            </Style>
+        </Style>
+
+        <Style Selector="TextBlock.label">
+            <Setter Property="FontSize" Value="9"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <!-- A status run, painted by what it means. -->
+        <Style Selector="TextBlock.run">
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.run.muted">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.run.good">
+            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.run.caution">
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.run.bad">
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+        </Style>
+
+        <Style Selector="TextBlock.result">
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="FontStyle" Value="Italic"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.result.error">
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid ColumnDefinitions="38,*">
+
+        <!-- ── git's mark ─────────────────────────────────────────────────────────── -->
+        <Border Grid.Column="0"
+                Background="{DynamicResource Git.LogoSurface}"
+                BorderBrush="{DynamicResource Git.LogoBorder}"
+                BorderThickness="0,0,1,0">
+            <Viewbox Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <!-- The mark's own coordinate space, its outline turned upright as the published SVG turns it:
+                     rotate(-45 29 29), then translate, then scale — a transform group applies its children in order. -->
+                <Canvas Width="110" Height="110">
+                    <Path Fill="{DynamicResource Git.LogoFill}">
+                        <Path.Data>
+                            <PathGeometry Figures="M5,58c-2.76142,0 -5,-2.23858 -5,-5v-48c0,-2.76142 2.23858,-5 5,-5h33v12.54404c-2.06553,0.94801 -3.5,3.03446 -3.5,5.45596c0,0.73514 0.13221,1.43941 0.37415,2.09031l-15.28384,15.28384c-0.6509,-0.24194 -1.35517,-0.37415 -2.09031,-0.37415c-3.31371,0 -6,2.68629 -6,6c0,3.31371 2.68629,6 6,6c3.31371,0 6,-2.68629 6,-6c0,-0.73514 -0.13221,-1.43941 -0.37415,-2.09031l14.87415,-14.87415l0,11.50851c-2.06553,0.94801 -3.5,3.03446 -3.5,5.45596c0,3.31371 2.68629,6 6,6c3.31371,0 6,-2.68629 6,-6c0,-2.42149 -1.43447,-4.50795 -3.5,-5.45596l0,-12.08808c2.06553,-0.94801 3.5,-3.03446 3.5,-5.45596c0,-2.42149 -1.43447,-4.50795 -3.5,-5.45596l0,-12.54404h10c2.76142,0 5,2.23858 5,5v48c0,2.76142 -2.23858,5 -5,5z">
+                                <PathGeometry.Transform>
+                                    <TransformGroup>
+                                        <RotateTransform Angle="-45" CenterX="29" CenterY="29"/>
+                                        <TranslateTransform X="16" Y="16"/>
+                                        <ScaleTransform ScaleX="1.179487" ScaleY="1.179487"/>
+                                    </TransformGroup>
+                                </PathGeometry.Transform>
+                            </PathGeometry>
+                        </Path.Data>
+                    </Path>
+                </Canvas>
+            </Viewbox>
+        </Border>
+
+        <!-- ── the bar ────────────────────────────────────────────────────────────── -->
+        <Grid Grid.Column="1" Margin="9,5,8,5" RowDefinitions="Auto,Auto">
+
+            <!-- Branch, worktree badge, and the actions at the end. -->
+            <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+                <TextBlock Grid.Column="0" Classes="label" Text="{loc:Str Git.Viewlet.BranchLabel}" Margin="0,0,5,0"/>
+
+                <Button Grid.Column="1" x:Name="BranchButton" Classes="flat" Padding="4,2" HorizontalAlignment="Left"
+                        IsEnabled="{Binding IsInteractive}"
+                        AutomationProperties.AutomationId="Git_BranchButton">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding BranchName}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextBrush}"/>
+                        <TextBlock Text=" ▾" FontSize="9" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                    </StackPanel>
+                    <Button.Flyout>
+    <!-- One entry per local branch, the checked-out one ticked; picking another switches to it. The tick is the
+                             entry's icon rather than a radio toggle, so each entry stays a plain command — what a click, the keyboard
+                             and an automation client's Invoke all run — not a state a screen reader would flip without switching. -->
+                        <MenuFlyout Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding Branches}">
+                            <MenuFlyout.ItemContainerTheme>
+                                <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:GitBranchChoice">
+                                    <Setter Property="Header" Value="{Binding Name}"/>
+                                    <Setter Property="Icon">
+                                        <Template>
+                                            <TextBlock Text="✓" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource AccentBrush}"
+                                                       IsVisible="{Binding IsCheckedOut}"/>
+                                        </Template>
+                                    </Setter>
+                                    <Setter Property="Command" Value="{Binding Switch}"/>
+                                    <Setter Property="CommandParameter" Value="{Binding Name}"/>
+                                    <Setter Property="AutomationProperties.AutomationId" Value="Git_BranchChoice"/>
+                                </ControlTheme>
+                            </MenuFlyout.ItemContainerTheme>
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+
+                <!-- Shown only when the folder is a linked worktree; its tooltip says where the branch stands. -->
+                <Border Grid.Column="2"
+                        IsVisible="{Binding IsWorktree}"
+                        ToolTip.Tip="{Binding WorktreeTooltip}"
+                        Background="{DynamicResource AccentSubtleBrush}"
+                        CornerRadius="3" Padding="5,1" Margin="6,0,0,0" VerticalAlignment="Center"
+                        AutomationProperties.AutomationId="Git_WorktreeBadge">
+                    <TextBlock Text="{loc:Str Git.Viewlet.WorktreeBadge}" FontSize="9" FontWeight="SemiBold"
+                               Foreground="{DynamicResource AccentBrush}"/>
+                </Border>
+
+                <StackPanel Grid.Column="4" Orientation="Horizontal" Margin="3" HorizontalAlignment="Right">
+                    <Button Classes="flat" Content="{Binding PullCaption}" Command="{Binding PullCommand}"
+                            AutomationProperties.AutomationId="Git_PullButton"/>
+
+                    <Button Classes="flat danger" Content="{loc:Str Git.Viewlet.RemoveWorktree}"
+                            Command="{Binding RemoveWorktreeCommand}"
+                            IsVisible="{Binding IsWorktree}"
+                            ToolTip.Tip="{loc:Str Git.Viewlet.RemoveWorktreeTip}"
+                            AutomationProperties.AutomationId="Git_RemoveWorktreeButton"/>
+
+                    <Button Classes="flat" Content="{loc:Str Git.Viewlet.OpenManager}"
+                            Command="{Binding OpenGitManagerCommand}"
+                            IsVisible="{Binding ShowGitManager}"
+                            ToolTip.Tip="{loc:Str Git.Viewlet.OpenManagerTip}"
+                            AutomationProperties.AutomationId="Git_ManagerButton"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- The tip commit gives way first when the bar is narrow; the status runs and the result keep their width. Left-aligned,
+                 so the star column is only as wide as its text when there is room. -->
+            <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" HorizontalAlignment="Left" Margin="0,3,0,0">
+                <TextBlock Grid.Column="0"
+                           Text="{Binding LastCommitLine}"
+                           ToolTip.Tip="{Binding LastCommitLine}"
+                           FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
+                           TextTrimming="CharacterEllipsis"
+                           AutomationProperties.AutomationId="Git_LastCommitLine"/>
+
+                <ItemsControl Grid.Column="1" ItemsSource="{Binding StatusSegments}" Margin="6,0,0,0"
+                              AutomationProperties.AutomationId="Git_StatusLine">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="models:GitStatusSegment">
+                            <TextBlock Classes="run" Text="{Binding Text}"
+                                       Classes.muted="{Binding Tone, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Muted}"
+                                       Classes.good="{Binding Tone, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Good}"
+                                       Classes.caution="{Binding Tone, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Caution}"
+                                       Classes.bad="{Binding Tone, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Bad}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- Hidden until an action reports, then shown and faded away by the view. -->
+                <TextBlock Grid.Column="2" x:Name="ActionResultText" Classes="result"
+                           Classes.error="{Binding ActionResultIsError}"
+                           Text="{Binding ActionResult}"
+                           IsVisible="False"
+                           AutomationProperties.AutomationId="Git_ActionResult"/>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

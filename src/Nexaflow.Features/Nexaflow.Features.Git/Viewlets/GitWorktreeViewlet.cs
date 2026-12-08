@@ -9,7 +9,7 @@ namespace Nexaflow.Features.Git.Viewlets;
 /// <c>gitdir: …</c> pointer at the main repo), not a directory, so the normal <see cref="GitViewlet"/>
 /// (which matches a <c>.git</c> directory) never fires here. Rather than overloading the shared
 /// file/folder-glob contract, this is a distinct <see cref="IFolderViewlet"/> that matches the <c>.git</c>
-/// file. It renders the same <see cref="GitViewletView"/>, which detects the worktree at runtime and shows
+/// file. It renders the same <see cref="Views.GitViewletView"/>, which detects the worktree at runtime and shows
 /// the worktree banner + removal control.
 /// </summary>
 public sealed class GitWorktreeViewlet : IFolderViewlet

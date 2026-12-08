@@ -5,13 +5,13 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Common.Viewlets;
 using Nexaflow.Features.Git.ClientTools;
+using Nexaflow.Features.Git.Models;
 using Nexaflow.Features.Git.Services;
 using Nexaflow.Features.Git.Services.Forge;
 using Nexaflow.IO.Common;
 using Nexaflow.Localization;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using System.Text;
 
 namespace Nexaflow.Features.Git.ViewModels;
 
@@ -19,12 +19,14 @@ namespace Nexaflow.Features.Git.ViewModels;
 /// Backs the Git folder viewlet: the branch picker, working-tree status, last commit, pull, the linked-worktree
 /// badge/removal, and the read-only git tools fed to the AI. Everything the user can observe or trigger is
 /// state or a command here — the view only renders it (and owns the one thing that isn't state: the result
-/// line's fade animation).
+/// line's fade).
 /// </summary>
 /// <remarks>
-/// The status line is exposed as <see cref="StatusSegments"/> — text plus a semantic <see cref="GitTone"/> —
-/// rather than pre-coloured runs, so the wording and severity can be asserted without WPF and the view stays
-/// the only place a theme brush is resolved.
+/// What the repository's state says in words — the status line's runs and what each means, the tip commit's line, the
+/// worktree's explanation and removal question, the token a refused pull asks for — is the feature's model (<c>Models/</c>);
+/// this projects it onto what the bar shows and runs what the bar's controls ask for. The status line is
+/// <see cref="StatusSegments"/> — text plus a semantic <see cref="GitTone"/> — so the view is the only place a theme brush is
+/// chosen.
 /// </remarks>
 public sealed partial class GitViewletViewModel : ObservableObject, IViewletAiSurface
 {
@@ -43,8 +45,9 @@ public sealed partial class GitViewletViewModel : ObservableObject, IViewletAiSu
     private readonly GitInsightService _insights;
     private readonly GitForgeClient _forge;
 
-    /// <summary>Local branches offered by the branch picker; empty until the first refresh completes.</summary>
-    public ObservableCollection<string> LocalBranches { get; } = [];
+    /// <summary>The local branches the branch picker offers, the one HEAD is on checked; empty until the first refresh completes
+    /// and while the repository cannot be read.</summary>
+    public ObservableCollection<GitBranchChoice> Branches { get; } = [];
 
     /// <summary>The inline status line, in render order. Rebuilt by every refresh.</summary>
     public ObservableCollection<GitStatusSegment> StatusSegments { get; } = [];
@@ -141,6 +144,7 @@ public sealed partial class GitViewletViewModel : ObservableObject, IViewletAiSu
         catch (RepositoryNotFoundException)
         {
             StatusSegments.Clear();
+            Branches.Clear();
             LastCommitLine   = string.Empty;
             CheckedOutBranch = null;
             BranchName       = worktree is { IsBroken: true }
@@ -153,6 +157,7 @@ public sealed partial class GitViewletViewModel : ObservableObject, IViewletAiSu
             BranchName       = Str.Get("Git.Viewlet.Branch.Error");
             CheckedOutBranch = null;
             StatusSegments.Clear();
+            Branches.Clear();
             SetActionResult(ex.Message, success: false);
         }
         finally
@@ -163,87 +168,34 @@ public sealed partial class GitViewletViewModel : ObservableObject, IViewletAiSu
     }
 
     /// <summary>Projects a <see cref="GitStatus"/> onto the displayed fields — the branch, the picker's
-    /// branch list, the coloured counts (or "clean") and the last-commit line.</summary>
+    /// branches, the status line and the last-commit line.</summary>
     internal void ApplyStatus(GitStatus info)
     {
         BranchName       = info.IsHeadDetached ? Str.Get("Git.Viewlet.Branch.Detached") : info.Branch;
         CheckedOutBranch = info.IsHeadDetached ? null : info.Branch;
 
-        LocalBranches.Clear();
-        foreach (var b in info.LocalBranches) LocalBranches.Add(b);
+        Branches.Clear();
+        foreach (var name in info.LocalBranches)
+            Branches.Add(new GitBranchChoice(name, name == CheckedOutBranch, SwitchBranchCommand));
 
         StatusSegments.Clear();
-        if (info.StagedCount    > 0) StatusSegments.Add(new(Str.Format("Git.Status.StagedFormat",    info.StagedCount),    GitTone.Good));
-        if (info.ModifiedCount  > 0) StatusSegments.Add(new(Str.Format("Git.Status.ModifiedFormat",  info.ModifiedCount),  GitTone.Caution));
-        if (info.UntrackedCount > 0) StatusSegments.Add(new(Str.Format("Git.Status.UntrackedFormat", info.UntrackedCount), GitTone.Normal));
+        foreach (var segment in GitStatusLine.Of(info)) StatusSegments.Add(segment);
 
-        if (info.Ahead is > 0 || info.Behind is > 0)
-        {
-            var parts = new[] { info.Ahead is > 0 ? $"↑{info.Ahead}" : null, info.Behind is > 0 ? $"↓{info.Behind}" : null };
-            StatusSegments.Add(new(string.Join(" ", parts.Where(p => p is not null)), GitTone.Muted));
-        }
-
-        if (StatusSegments.Count == 0) StatusSegments.Add(new(Str.Get("Git.Status.Clean"), GitTone.Good));
-
-        LastCommitLine = info.LastCommitHash is null ? string.Empty : FormatLastCommit(info);
-    }
-
-    private static string FormatLastCommit(GitStatus info)
-    {
-        var timeAgo = info.LastCommitWhen.HasValue ? FormatTimeAgo(info.LastCommitWhen.Value) : null;
-        var subject = info.LastCommitSubject?.Trim();
-        return string.IsNullOrEmpty(subject)
-            ? $"{info.LastCommitHash}  {timeAgo}"
-            : $"{info.LastCommitHash}  {subject}  ·  {timeAgo}";
+        LastCommitLine = GitCommitWords.LastCommitLine(info, DateTimeOffset.Now);
     }
 
     // ── Worktree state ────────────────────────────────────────────────────
 
     /// <summary>Appends the linked-worktree state (merged / pushed, or a broken-remnant warning) to the status
-    /// line already built by <see cref="ApplyStatus"/>, and builds the badge tooltip. A null worktree simply
+    /// line already built by <see cref="ApplyStatus"/>, and sets the badge's explanation. A null worktree simply
     /// hides the badge and Remove control.</summary>
     internal void ApplyWorktree(GitWorktreeInfo? wt)
     {
-        Worktree = wt;
-        if (wt is null) { WorktreeTooltip = string.Empty; return; }
+        Worktree        = wt;
+        WorktreeTooltip = wt is null ? string.Empty : GitWorktreeWords.Tooltip(wt);
+        if (wt is null) return;
 
-        // A remnant's repo won't open, so there is no merge/push state to report — just flag it for cleanup.
-        if (wt.IsBroken)
-        {
-            StatusSegments.Add(new(Str.Get("Git.Status.BrokenRemnant"), GitTone.Bad));
-            WorktreeTooltip = Str.Get("Git.Worktree.Tip.Broken");
-            return;
-        }
-
-        if (wt.MergeTargetBranch is { } target)
-            StatusSegments.Add(new(wt.IsMerged ? Str.Format("Git.Status.MergedIntoFormat", target)
-                                               : Str.Format("Git.Status.UnmergedVsFormat", target),
-                                   wt.IsMerged ? GitTone.Good : GitTone.Caution));
-
-        if (!wt.HasUpstream)   StatusSegments.Add(new(Str.Get("Git.Status.NoUpstream"), GitTone.Muted));
-        else if (wt.IsPushed)  StatusSegments.Add(new(Str.Get("Git.Status.Pushed"), GitTone.Muted));
-        else                   StatusSegments.Add(new(wt.AheadOfRemote > 0
-                                                          ? Str.Format("Git.Status.UnpushedAheadFormat", wt.AheadOfRemote)
-                                                          : Str.Get("Git.Status.Unpushed"),
-                                                      GitTone.Caution));
-
-        WorktreeTooltip = BuildWorktreeTooltip(wt);
-    }
-
-    internal static string BuildWorktreeTooltip(GitWorktreeInfo wt)
-    {
-        var sb = new StringBuilder(Str.Get("Git.Worktree.Tip.Linked")).Append('\n');
-        sb.Append(Str.Format("Git.Worktree.Tip.BranchFormat", WorktreeBranchLabel(wt))).Append('\n');
-        sb.Append(wt.MergeTargetBranch is { } t
-            ? (wt.IsMerged ? Str.Format("Git.Worktree.Tip.MergedIntoFormat", t)
-                           : Str.Format("Git.Worktree.Tip.NotMergedIntoFormat", t))
-            : Str.Get("Git.Worktree.Tip.MergeTargetUnknown")).Append('\n');
-        sb.Append(!wt.HasUpstream ? Str.Get("Git.Worktree.Tip.NoUpstream")
-            : wt.IsPushed ? Str.Format("Git.Worktree.Tip.PushedToFormat", wt.Upstream)
-            : Str.Format("Git.Worktree.Tip.CommitsNotOnFormat", wt.AheadOfRemote, wt.Upstream));
-        if (wt.HasUncommittedChanges)
-            sb.Append('\n').Append(Str.Format("Git.Worktree.Tip.UncommittedFormat", wt.StagedCount + wt.ModifiedCount));
-        return sb.ToString();
+        foreach (var segment in GitStatusLine.OfWorktree(wt)) StatusSegments.Add(segment);
     }
 
     // ── Worktree removal ──────────────────────────────────────────────────
@@ -259,7 +211,7 @@ public sealed partial class GitViewletViewModel : ObservableObject, IViewletAiSu
         if (Worktree is not { } wt) return;
 
         if (!wt.CanRemoveWithoutConfirmation
-            && !await _shell.ConfirmAsync(Str.Get("Git.Worktree.Remove.Title"), BuildRemovalPrompt(wt),
+            && !await _shell.ConfirmAsync(Str.Get("Git.Worktree.Remove.Title"), GitWorktreeWords.RemovalPrompt(wt),
                                 Str.Get("Git.Worktree.Remove.Confirm"), Str.Get("Git.Worktree.Remove.Cancel")))
             return;
 
@@ -285,42 +237,6 @@ public sealed partial class GitViewletViewModel : ObservableObject, IViewletAiSu
         catch (Exception ex) { _shell.ShowError(Str.Format("Git.Worktree.Remove.FailedFormat", ex.Message)); }
         finally { busy.Dispose(); }   // clears the busy mark → the browser refreshes / re-homes
     }
-
-    /// <summary>The confirmation body shown for an unmerged / dirty / broken worktree — spells out exactly
-    /// what is lost so the user can make an informed call.</summary>
-    internal static string BuildRemovalPrompt(GitWorktreeInfo wt)
-    {
-        if (wt.IsBroken)
-            return Str.Format("Git.Worktree.Remove.BrokenPromptFormat", wt.DisplayName);
-
-        var branch = WorktreeBranchLabel(wt);
-        var sb = new StringBuilder(Str.Format("Git.Worktree.Remove.PromptFormat", wt.DisplayName)).Append("\n\n");
-
-        if (!wt.IsMerged)
-            sb.Append(wt.MergeTargetBranch is { } t
-                ? Str.Format("Git.Worktree.Remove.NotMergedFormat", branch, t)
-                : Str.Format("Git.Worktree.Remove.NoMergeTargetFormat", branch)).Append('\n');
-
-        if (!wt.HasUpstream)
-            sb.Append(Str.Get("Git.Worktree.Remove.NeverPushed")).Append('\n');
-        else if (!wt.IsPushed)
-            sb.Append(Str.Format("Git.Worktree.Remove.CommitsLostFormat", wt.AheadOfRemote)).Append('\n');
-
-        if (wt.HasUncommittedChanges)
-            sb.Append(Str.Format("Git.Worktree.Remove.ChangesLostFormat", wt.StagedCount + wt.ModifiedCount)).Append('\n');
-
-        sb.Append('\n').Append(wt.IsDetached
-            ? Str.Get("Git.Worktree.Remove.DeletesFolder")
-            : Str.Format("Git.Worktree.Remove.DeletesFolderAndBranchFormat", branch));
-        return sb.ToString();
-    }
-
-    /// <summary>The worktree's branch as a person reads it. <see cref="GitWorktreeInfo.Branch"/> carries git's
-    /// invariant markers for a detached or unreadable worktree; the flags beside it decide which words to show.</summary>
-    private static string WorktreeBranchLabel(GitWorktreeInfo wt) =>
-        wt.IsBroken     ? Str.Get("Git.Worktree.UnknownBranch")
-        : wt.IsDetached ? Str.Get("Git.Worktree.DetachedBranch")
-        : wt.Branch;
 
     // ── Branch switching ──────────────────────────────────────────────────
 
@@ -372,22 +288,17 @@ public sealed partial class GitViewletViewModel : ObservableObject, IViewletAiSu
         await RefreshAsync();
     }
 
-    /// <summary>Fallback when no credential is stored: prompt for a token, write it into the system store
-    /// keyed by the remote URL, then retry the pull once. Null when there's nothing to retry (no remote, or
+    /// <summary>Fallback when no credential is stored: ask for an access token for the repository's remote, store it
+    /// keyed by the remote's URL, then retry the pull once. Null when there's nothing to retry (no remote, or
     /// the user cancelled). Only a pull on this PC asks for it: a location's git keeps its own credentials.</summary>
     private async Task<GitPullResult?> TryCredentialFallbackAsync()
     {
-        var remotes   = _git.GetRemotes();
-        var remoteUrl = (remotes.FirstOrDefault(r => r.Name == "origin") ?? remotes.FirstOrDefault())?.Url;
-        if (string.IsNullOrWhiteSpace(remoteUrl)) return null;
+        if (GitTokenRequest.For(_git.GetRemotes()) is not { } request) return null;
 
-        var host  = Uri.TryCreate(remoteUrl, UriKind.Absolute, out var u) ? u.Host : remoteUrl;
-        var token = await PromptAsync(Str.Get("Git.Pull.TokenPrompt.Title"), Str.Format("Git.Pull.TokenPrompt.LabelFormat", host));
+        var token = await PromptAsync(Str.Get("Git.Pull.TokenPrompt.Title"), Str.Format("Git.Pull.TokenPrompt.LabelFormat", request.Host));
         if (string.IsNullOrWhiteSpace(token)) return null;
 
-        // Bitbucket repository/project/workspace access tokens authenticate with the fixed username
-        // "x-token-auth"; the token is the password. Store it so later pulls resolve natively.
-        await Task.Run(() => _credHelper.Approve(remoteUrl, new GitCredential("x-token-auth", token.Trim())));
+        await Task.Run(() => _credHelper.Approve(request.RemoteUrl, request.CredentialFor(token)));
 
         return await _workingCopy.PullAsync(CancellationToken.None);
     }
@@ -421,18 +332,6 @@ public sealed partial class GitViewletViewModel : ObservableObject, IViewletAiSu
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────
-
-    /// <summary>Humanised age of a commit — "just now", "3h ago", "2mo ago".</summary>
-    internal static string FormatTimeAgo(DateTimeOffset when)
-    {
-        var d = DateTimeOffset.Now - when;
-        if (d.TotalMinutes < 1)   return Str.Get("Git.Commit.JustNow");
-        if (d.TotalMinutes < 60)  return Str.Format("Git.Commit.MinutesAgoFormat", (int)d.TotalMinutes);
-        if (d.TotalHours   < 24)  return Str.Format("Git.Commit.HoursAgoFormat", (int)d.TotalHours);
-        if (d.TotalDays    < 30)  return Str.Format("Git.Commit.DaysAgoFormat", (int)d.TotalDays);
-        if (d.TotalDays    < 365) return Str.Format("Git.Commit.MonthsAgoFormat", (int)(d.TotalDays / 30));
-        return Str.Format("Git.Commit.YearsAgoFormat", (int)(d.TotalDays / 365));
-    }
 
     // ── AI surface (merged into the file browser's context + tools by IViewletAiSurface) ──────────
     // Read-only: the user can pull, switch branch and remove a worktree; the AI can only read. Mutating git
