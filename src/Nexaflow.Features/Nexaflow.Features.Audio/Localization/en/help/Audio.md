@@ -13,7 +13,7 @@ Plays audio files, shows the waveform and lyrics, and edits the track's tags.
 
 ## The queue
 
-- The playlist drawer lists every track. Double-click one to play it, or drag it to a new place — the track that is playing carries on.
+- The playlist drawer lists every track. Double-click one — or pick it and press **Enter** — to play it, or drag it to a new place: a line shows where it will land, and the track that is playing carries on.
 - **Previous** and **Next** step through the queue and keep playing if you were. A counter such as *3 / 12* shows where you are.
 - More than three seconds into a track, **Previous** starts it again rather than skipping back.
 - Each track rolls on to the next as it ends. Turn that off under **Audio Player** in [Options](locate:Chrome_OptionsButton), where you can also set how many bars the spectrum draws.
@@ -21,7 +21,8 @@ Plays audio files, shows the waveform and lyrics, and edits the track's tags.
 ## Playing
 
 - [Play/pause, stop and the volume slider](locate:Audio_PlayPause,Audio_Stop,Audio_Volume). The volume you close the player at is where the next one starts.
-- The waveform is the seek bar. Click anywhere on it to move to that point, lyrics and all. Elapsed and total time sit underneath.
+- The waveform is the seek bar. Click anywhere on it to move to that point, or drag along it to scrub, lyrics and all. Elapsed and total time sit underneath.
+- From the keyboard, **Space** plays and pauses, **←** and **→** go five seconds back or on, **Ctrl+←** and **Ctrl+→** skip tracks, and **↑** and **↓** set the volume — as does the wheel over the slider.
 - The waveform covers the whole track and is worked out as the file loads.
 - The spectrum is read before the volume control, so the bars still move with the sound turned right down.
 - Switch on [Background](locate:Audio_BackgroundToggle) and playback continues when you move to another tab, with a play/pause and next-track remote in the window's top bar. Coming back picks up wherever the track has got to. The switch is remembered.
@@ -31,7 +32,7 @@ Plays audio files, shows the waveform and lyrics, and edits the track's tags.
 ## Lyrics
 
 - Open [Lyrics](locate:Audio_LyricsToggle) to show the words beside the player.
-- Put an `.lrc` file with the same name next to the track and the line being sung is highlighted and scrolled into view. Seek on the waveform and the highlight follows.
+- Put an `.lrc` file with the same name next to the track and the line being sung is highlighted and scrolled into view. Seek on the waveform and the highlight follows, or click a line to play from it.
 - A line stamped several times appears at each time, an `[offset:]` tag shifts the whole file, and a line that cannot be read is skipped rather than spoiling the rest.
 - With no `.lrc` file, lyrics saved in the track's tags are shown as plain text.
 

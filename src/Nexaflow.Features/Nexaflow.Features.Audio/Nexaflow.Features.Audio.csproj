@@ -1,16 +1,25 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    The audio player: playback through NAudio with a spectrum tap, a play queue, the whole track's waveform as its seek bar, timed
+    lyrics and a tag editor; and the As Audio and Play Folder actions (FileActions/). What no view needs is its model (Models/: the
+    queue, the tags, the lyrics and where a seek lands) and its services (Services/: decoding, the playback engine, the FFT and the
+    waveform envelope, tag IO, the track's files on this disk); the page's view-models stand over them, drawn by Avalonia views
+    (Views/, [ViewFor]) with the code-drawn visualisers (Controls/), so the feature ships with the Avalonia shell, which finds it in
+    its catalog.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
     <!-- Playback + DSP. NAudio matches the version Core already ships. -->
     <PackageReference Include="NAudio" Version="3.3.0" />
     <!-- Vorbis (.ogg) decode — MediaFoundation can't. NVorbis directly, not the NAudio.Vorbis
@@ -27,7 +36,16 @@
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Media\Nexaflow.Media.csproj" />
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
+    <!-- [ViewFor], {loc:Str}, the draft strip, the playlist's drag-to-reorder and activation, and the minimize watcher that rests
+         the visualisers. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <!-- IconGlyph: the transport's and the cover placeholder's icons, tinted in the text colour as the shell draws every icon. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
 
 </Project>

@@ -63,15 +63,7 @@ PlaceholderPage_Headline
 # src/Nexaflow.Core/Views/SetupWizardWindow.xaml
 WizardBackButton
 
-# src/Nexaflow.Features/Nexaflow.Features.Audio/Controls/AudioMiniTransport.xaml
-Audio_Chrome_Next
-Audio_Chrome_PlayPause
 
-# src/Nexaflow.Features/Nexaflow.Features.Audio/Views/AudioView.xaml
-Audio_BackgroundToggle
-Audio_Next
-Audio_PlaylistToggle
-Audio_Previous
 
 
 

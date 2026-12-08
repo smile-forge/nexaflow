@@ -1,0 +1,74 @@
+<!--
+    Read-only reminder of the Audio page for the conversation context panel: the track's cover, its own title and artist where its
+    tags give them (the panel's header already names the file), then the queue with the current track picked out. Built fresh each
+    time the chip is selected; it binds to the page's now-playing state and queue but owns nothing. Brushes are DynamicResource so the
+    control also builds off-screen, where no theme is merged.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Audio.ViewModels"
+             xmlns:views="using:Nexaflow.Features.Audio.Views"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             x:Class="Nexaflow.Features.Audio.Views.AudioContextPreview"
+             x:DataType="vm:AudioViewModel">
+
+    <UserControl.Styles>
+        <!-- A line with nothing to say takes no room. -->
+        <Style Selector="TextBlock.line">
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style Selector="TextBlock.queued">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Margin" Value="0,1"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style Selector="TextBlock.queued.current">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid Margin="8" RowDefinitions="Auto,*">
+        <StackPanel Grid.Row="0">
+            <Border Width="160" Height="160" HorizontalAlignment="Left" CornerRadius="6" ClipToBounds="True"
+                    Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                <Panel>
+                    <icons:IconGlyph Icon="fluent:music_note_2" FontSize="56" Opacity="0.5"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center"
+                                     Foreground="{DynamicResource TextMutedBrush}"/>
+                    <Image Source="{Binding AlbumArt, Converter={x:Static views:CoverArtConverter.Instance}, ConverterParameter=320}"
+                           Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                </Panel>
+            </Border>
+
+            <TextBlock Classes="line" Text="{Binding TagTitle}" ToolTip.Tip="{Binding TagTitle}"
+                       IsVisible="{Binding TagTitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       Margin="0,8,0,0" FontSize="14" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextBrush}"/>
+            <TextBlock Classes="line" Text="{Binding Artist}"
+                       IsVisible="{Binding Artist, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       Margin="0,2,0,0" FontSize="12"
+                       Foreground="{DynamicResource TextMutedBrush}"/>
+        </StackPanel>
+
+        <!-- The queue. Virtualized, so a folder of a thousand tracks builds only the rows in view. -->
+        <ScrollViewer Grid.Row="1" Margin="0,12,0,0" IsVisible="{Binding HasPlaylist}"
+                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding Playlist}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <VirtualizingStackPanel/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:PlaylistItemViewModel">
+                        <TextBlock Classes="queued" Classes.current="{Binding IsCurrent}"
+                                   Text="{Binding Display}" ToolTip.Tip="{Binding Display}"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

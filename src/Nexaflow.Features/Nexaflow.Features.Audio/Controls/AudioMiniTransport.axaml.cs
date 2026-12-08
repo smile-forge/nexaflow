@@ -1,6 +1,6 @@
-using System.Windows.Controls;
+using Avalonia.Controls;
 using Nexaflow.Features.Audio.ViewModels;
-using Nexaflow.Visuals.Common.Viewing;
+using Nexaflow.Visuals.Avalonia.Common.Viewing;
 
 namespace Nexaflow.Features.Audio.Controls;
 
@@ -12,9 +12,7 @@ namespace Nexaflow.Features.Audio.Controls;
 [ViewFor(typeof(AudioRemote))]
 public partial class AudioMiniTransport : UserControl
 {
-    public AudioMiniTransport(AudioRemote remote)
-    {
-        InitializeComponent();
-        DataContext = remote.Player;
-    }
+    public AudioMiniTransport() => InitializeComponent();
+
+    public AudioMiniTransport(AudioRemote remote) : this() => DataContext = remote.Player;
 }

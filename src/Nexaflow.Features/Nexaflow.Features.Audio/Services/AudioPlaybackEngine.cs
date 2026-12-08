@@ -7,9 +7,10 @@ namespace Nexaflow.Features.Audio.Services;
 /// <summary>
 /// Owns the NAudio output device + decoder for one track and exposes a small transport surface
 /// (load / play / pause / stop / seek / volume) plus the live spectrum bands. The signal chain is
-/// <c>reader → SampleAggregator (FFT tap) → VolumeSampleProvider → WaveOut</c> so the visualiser
-/// always sees the music regardless of the volume setting. Created lazily by the view-model (no device
-/// is touched until the user actually plays something), and disposed when the tab closes.
+/// <c>reader → SampleAggregator (FFT tap) → VolumeSampleProvider → WaveOutEvent</c> so the visualiser
+/// always sees the music regardless of the volume setting. The output's callbacks run on a thread of its own rather than a
+/// window's, so no UI toolkit is involved in playing. Created lazily by the view-model (no device is touched until the user
+/// actually plays something), and disposed when the tab closes.
 /// </summary>
 public sealed class AudioPlaybackEngine : IDisposable
 {
@@ -49,7 +50,7 @@ public sealed class AudioPlaybackEngine : IDisposable
         _aggregator = new SampleAggregator(_reader.ToSampleProvider()) { BandCount = bandCount };
         _volume = new VolumeSampleProvider(_aggregator) { Volume = _targetVolume };
 
-        _output = new WaveOut();
+        _output = new WaveOutEvent();
         _output.PlaybackStopped += OnPlaybackStopped;
         _output.Init(_volume);
     }
@@ -59,7 +60,8 @@ public sealed class AudioPlaybackEngine : IDisposable
 
     public void Stop()
     {
-        _suppressEnded = true;
+        // Only a running or paused output reports the stop; flagging one already stopped would swallow the next track's end.
+        if (_output is { PlaybackState: not PlaybackState.Stopped }) _suppressEnded = true;
         _output?.Stop();
         if (_reader is not null) _reader.CurrentTime = TimeSpan.Zero;
         _aggregator?.Reset();
