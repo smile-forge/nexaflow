@@ -4,6 +4,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.FileSystems;
 using Nexaflow.Features.WindowsFileSystem.FileActions;
 using Nexaflow.Features.WindowsFileSystem.Services;
 using Nexaflow.Localization;
@@ -169,7 +170,7 @@ public sealed partial class ExternalAppsEditorViewModel : ObservableObject
     private async Task BrowseAppPathAsync()
     {
         if (SelectedApp is not { } app || _shell is null) return;
-        if (await _shell.PickOpenFileAsync() is { Length: > 0 } picked) app.ApplicationPath = picked;
+        if (await _shell.PickOpenFileAsync(reach: FileReach.ThisComputer) is { Length: > 0 } picked) app.ApplicationPath = picked;
     }
 
     [RelayCommand(CanExecute = nameof(HasSelectedApp))]
@@ -177,14 +178,14 @@ public sealed partial class ExternalAppsEditorViewModel : ObservableObject
     {
         if (SelectedApp is not { } app || _shell is null) return;
         var from = string.IsNullOrWhiteSpace(app.WorkingDirectory) ? null : app.WorkingDirectory;
-        if (await _shell.PickFolderAsync(from) is { Length: > 0 } picked) app.WorkingDirectory = picked;
+        if (await _shell.PickFolderAsync(from, reach: FileReach.ThisComputer) is { Length: > 0 } picked) app.WorkingDirectory = picked;
     }
 
     [RelayCommand(CanExecute = nameof(HasSelectedApp))]
     private async Task BrowseIconPathAsync()
     {
         if (SelectedApp is not { } app || _shell is null) return;
-        if (await _shell.PickOpenFileAsync([".ico", ".exe", ".dll"]) is { Length: > 0 } picked) app.IconPath = picked;
+        if (await _shell.PickOpenFileAsync([".ico", ".exe", ".dll"], reach: FileReach.ThisComputer) is { Length: > 0 } picked) app.IconPath = picked;
     }
 
     // ── Unsaved edits ────────────────────────────────────────────────────────

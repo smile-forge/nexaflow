@@ -11,6 +11,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using Nexaflow.Features.Common.FileSystems;
 
 namespace Nexaflow.Core.ViewModels;
 
@@ -129,7 +130,7 @@ public partial class PropertyEditViewModel : ObservableObject
     [RelayCommand]
     private async Task BrowseFolder()
     {
-        var selected = _shell is null ? FolderBrowserWindow.Show(Value as string) : await _shell.PickFolderAsync(Value as string);
+        var selected = _shell is null ? FolderBrowserWindow.Show(Value as string) : await _shell.PickFolderAsync(Value as string, reach: FileReach.ThisComputer);
         if (selected is not null) Value = selected;
     }
 
@@ -140,7 +141,7 @@ public partial class PropertyEditViewModel : ObservableObject
     {
         var selected = _shell is null
             ? FileBrowserWindow.Show(Value as string, _fileExtensions)
-            : await _shell.PickOpenFileAsync(_fileExtensions, Value as string);
+            : await _shell.PickOpenFileAsync(_fileExtensions, Value as string, reach: FileReach.ThisComputer);
         if (selected is not null) Value = selected;
     }
 

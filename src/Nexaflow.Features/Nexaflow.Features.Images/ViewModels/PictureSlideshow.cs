@@ -11,6 +11,7 @@ using Nexaflow.Localization;
 using SkiaSharp;
 using Nexaflow.Features.Images.Editing.Kept;
 using Nexaflow.IO.Common.Locations;
+using Nexaflow.Features.Common.FileSystems;
 
 namespace Nexaflow.Features.Images.ViewModels;
 
@@ -102,7 +103,7 @@ public sealed partial class PictureSlideshow : ObservableObject, IDisposable
     [RelayCommand]
     private async Task ChooseMusicAsync()
     {
-        if (_shell is null || await _shell.PickOpenFileAsync(SongTypes, Music is null ? null : Path.GetDirectoryName(Music)) is not { } song) return;
+        if (_shell is null || await _shell.PickOpenFileAsync(SongTypes, Music is null ? null : Path.GetDirectoryName(Music), reach: FileReach.ThisComputer) is not { } song) return;
         Music = song;
         if (IsPlaying) Play();
     }

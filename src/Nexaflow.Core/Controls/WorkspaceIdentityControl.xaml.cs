@@ -2,6 +2,7 @@ using Nexaflow.Core.Models;
 using Nexaflow.Core.Services;
 using Nexaflow.Core.ViewModels;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.FileSystems;
 using Nexaflow.Localization;
 using System.ComponentModel;
 using System.Linq;
@@ -119,7 +120,7 @@ public partial class WorkspaceIdentityControl : UserControl, IConfigChangeTracke
         var shell = owner?.DataContext as ShellViewModel;
 
         // The window's own picker, which lists its workspace's places.
-        var dest = _windowShell is null ? FolderBrowserWindow.Show(owner: owner) : await _windowShell.PickFolderAsync();
+        var dest = _windowShell is null ? FolderBrowserWindow.Show(owner: owner) : await _windowShell.PickFolderAsync(reach: FileReach.ThisComputer);
         if (string.IsNullOrEmpty(dest)) return;   // cancelled
 
         try

@@ -1,5 +1,6 @@
 using System.Linq;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.FileSystems;
 using Nexaflow.Features.OneDrive;
 using Nexaflow.Features.OneDrive.Services;
 using Nexaflow.Features.OneDrive.ViewModels;
@@ -25,7 +26,7 @@ public class OneDriveOptionsViewModelTests
     private static IShellServices Picking(string? folder)
     {
         var shell = Substitute.For<IShellServices>();
-        shell.PickFolderAsync(Arg.Any<string?>()).Returns(Task.FromResult(folder));
+        shell.PickFolderAsync(Arg.Any<string?>(), Arg.Any<FileReach>()).Returns(Task.FromResult(folder));
         return shell;
     }
 
@@ -69,7 +70,7 @@ public class OneDriveOptionsViewModelTests
 
         await model.AddFolderCommand.ExecuteAsync(null);
 
-        await shell.Received(1).PickFolderAsync(@"C:\Users\me\OneDrive - Contoso");
+        await shell.Received(1).PickFolderAsync(@"C:\Users\me\OneDrive - Contoso", FileReach.ThisComputer);
         Assert.AreEqual("Archive", model.Rows.Last().Label);
         Assert.IsTrue(model.Rows.Last().IsCustom);
         Assert.IsTrue(model.HasChanges);
@@ -84,7 +85,7 @@ public class OneDriveOptionsViewModelTests
 
         await model.AddFolderCommand.ExecuteAsync(null);
 
-        await shell.Received(1).PickFolderAsync(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        await shell.Received(1).PickFolderAsync(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), FileReach.ThisComputer);
         Assert.IsTrue(model.IsEmpty, "a cancelled picker adds nothing");
         Assert.IsFalse(model.HasChanges);
     }

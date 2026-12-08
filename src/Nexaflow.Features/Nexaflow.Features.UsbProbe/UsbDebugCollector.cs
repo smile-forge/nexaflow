@@ -13,6 +13,7 @@ using Nexaflow.IO.Usb.Tools;
 using Nexaflow.IO.Usb.Windows;
 using Nexaflow.Plugins;
 using Nexaflow.Localization;
+using Nexaflow.Features.Common.FileSystems;
 
 namespace Nexaflow.Features.UsbProbe;
 
@@ -40,7 +41,7 @@ sealed class UsbDebugCollector(IReadOnlyList<ISubfeatureHandle<IUsbToolProvider>
     }
 
     /// <summary>Where to save the details, asked before they are read so the reading is not waited on for nothing.</summary>
-    public Task<string?> PickSaveFileAsync(UsbDeviceNode device) => shell.PickSaveFileAsync(FileNameOf(device), [".json"]);
+    public Task<string?> PickSaveFileAsync(UsbDeviceNode device) => shell.PickSaveFileAsync(FileNameOf(device), [".json"], reach: FileReach.ThisComputer);
 
     /// <summary>The details, saved to <paramref name="path"/>; the status line saying where.</summary>
     [LocalDiskOnly("a debug report on a device plugged into this computer, saved where the Windows save dialog picked")]

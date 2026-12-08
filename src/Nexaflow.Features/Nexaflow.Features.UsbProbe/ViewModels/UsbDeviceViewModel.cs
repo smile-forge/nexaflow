@@ -14,6 +14,7 @@ using Nexaflow.IO.Usb.Tools;
 using Nexaflow.Plugins;
 using Nexaflow.Localization;
 using Nexaflow.Interaction;
+using Nexaflow.Features.Common.FileSystems;
 
 namespace Nexaflow.Features.UsbProbe.ViewModels;
 
@@ -528,14 +529,14 @@ public sealed partial class UsbDeviceViewModel : ObservableObject, IPageViewMode
 
         public string FetchedFilesFolder => IStoreBrowserHost.DefaultFetchedFilesFolder;
 
-        public Task<string?> PickOpenFileAsync(IReadOnlyList<string>? extensions) => page._shell.PickOpenFileAsync(extensions);
+        public Task<string?> PickOpenFileAsync(IReadOnlyList<string>? extensions) => page._shell.PickOpenFileAsync(extensions, reach: FileReach.ThisComputer);
 
-        public Task<IReadOnlyList<string>> PickOpenFilesAsync(IReadOnlyList<string>? extensions) => page._shell.PickOpenFilesAsync(extensions);
+        public Task<IReadOnlyList<string>> PickOpenFilesAsync(IReadOnlyList<string>? extensions) => page._shell.PickOpenFilesAsync(extensions, reach: FileReach.ThisComputer);
 
-        public Task<string?> PickFolderAsync() => page._shell.PickFolderAsync();
+        public Task<string?> PickFolderAsync() => page._shell.PickFolderAsync(reach: FileReach.ThisComputer);
 
         public Task<string?> PickSaveFileAsync(string defaultFileName, IReadOnlyList<string>? extensions) =>
-            page._shell.PickSaveFileAsync(defaultFileName, extensions);
+            page._shell.PickSaveFileAsync(defaultFileName, extensions, reach: FileReach.ThisComputer);
 
         public void OpenPage(string pageKind, IReadOnlyDictionary<string, string> parameters) =>
             page._shell.OpenTab(pageKind, new Dictionary<string, string>(parameters));

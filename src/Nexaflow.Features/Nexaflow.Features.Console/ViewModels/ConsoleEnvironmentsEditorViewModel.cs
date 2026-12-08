@@ -4,6 +4,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.FileSystems;
 using Nexaflow.IO.Terminal;
 using Nexaflow.Localization;
 
@@ -211,7 +212,7 @@ public sealed partial class ConsoleEnvironmentsEditorViewModel : ObservableObjec
     private async Task BrowseInitialCommand()
     {
         if (_shell is null || Selected is not { } row) return;
-        if (await _shell.PickOpenFileAsync([".exe", ".bat", ".cmd", ".com"]) is { } file)
+        if (await _shell.PickOpenFileAsync([".exe", ".bat", ".cmd", ".com"], reach: FileReach.ThisComputer) is { } file)
             row.InitialCommand = file.Contains(' ') ? $"\"{file}\"" : file;
     }
 
