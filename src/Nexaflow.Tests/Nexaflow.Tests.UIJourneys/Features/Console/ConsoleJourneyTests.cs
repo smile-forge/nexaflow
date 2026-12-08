@@ -166,10 +166,12 @@ public class ConsoleJourneyTests : UiJourneyTestBase
             WaitForFs(() => Occurrences(TerminalText(), Marker) >= 4, 15));
     }
 
-    /// <summary>The terminal's menu: Select all and Copy, Paste offered, Clear scrollback — each closing the menu.</summary>
+    /// <summary>The terminal's menu, on a console of its own (each step starts from the file browser): Select all and Copy, Paste
+    /// offered, Clear scrollback — each closing the menu.</summary>
     private void TerminalMenu()
     {
-        var terminal = WaitForId("Console_Terminal", 5);
+        Assert.IsNotNull(OpenConsole(), "ConsoleView did not open.");
+        var terminal = WaitForId("Console_Terminal", 10);
         Assert.IsNotNull(terminal, "The terminal surface is not there.");
 
         RightClickAt(CentreOf(terminal));
@@ -190,6 +192,7 @@ public class ConsoleJourneyTests : UiJourneyTestBase
     /// </summary>
     private void EnvironmentPanel()
     {
+        Assert.IsNotNull(OpenConsole(), "ConsoleView did not open.");
         CheckInvoke("Environment sub-tab", "Console_EnvironmentTab");
         Check("This computer's variables are listed", () => WaitForFs(() => ListCount("Console_EnvList") > 3, 10));
         var all = ListCount("Console_EnvList");
@@ -222,6 +225,7 @@ public class ConsoleJourneyTests : UiJourneyTestBase
     /// <summary>The Configure link opens the console's environments in the workspace panel, the remembered location listed under them.</summary>
     private void ConfigureEnvironments()
     {
+        Assert.IsNotNull(OpenConsole(), "ConsoleView did not open.");
         CheckDoes("Configure opens the console's environments", "Console_Configure", () => WaitForFs(() => Exists("ConsoleEnv_Name"), 10));
         CheckExists("The environment's tab title", "ConsoleEnv_TabTitle");
         CheckExists("Its start-up command", "ConsoleEnv_InitialCommand");

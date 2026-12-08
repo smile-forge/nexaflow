@@ -149,4 +149,15 @@ public sealed class TerminalColourTests
         Assert.AreEqual(TerminalColor.Palette(2), frame.Scrolled.Single().StyleAt(0).Foreground);
         Assert.AreEqual(2, frame.Changed.Count, "scrolling moved both rows");
     }
+
+    [TestMethod]
+    public void ALineThatRunsPastTheWidth_IsReadWhole_AndOnlyThat()
+    {
+        var screen = new TerminalScreen(10, 5);
+        screen.Feed("exactly10!\r\nC:\\long\\folder>echo hi");
+
+        Assert.AreEqual("hi", screen.CursorRowText.Split('>')[^1].Split(' ')[^1], "the cursor's row is the wrapped tail");
+        Assert.AreEqual("C:\\long\\folder>echo hi", screen.CursorLineText,
+                        "the rows it ran on from are part of the line; a full row ended by a line feed is not");
+    }
 }

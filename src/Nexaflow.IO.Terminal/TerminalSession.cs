@@ -219,15 +219,44 @@ public sealed partial class TerminalSession : ObservableObject, IDisposable
     /// </summary>
     public void Enter()
     {
-        var decision = TerminalEnterRouting.Decide(_atPrompt ? TypedAtPrompt() : null);
-        if (decision.Action == TerminalEnterAction.RunAsCommand)
+        if (_atPrompt)
         {
-            if (decision.Text.Length > 0) CommandRan?.Invoke(decision.Text);
+            // What was typed may not be on the screen yet — a shell echoes keys as it reads them — so the line is read once the shell
+            // has echoed the line break (ReadEntered), from where it starts.
+            lock (_screenGate) _entered = EnteredLineStart();
             IsBusy    = true;
             _atPrompt = false;
         }
         Send("\r");
     }
+
+    // Where the line entered at a prompt starts, while the shell has not yet echoed its line break: the line number of its first row,
+    // and the column typing starts at where the shell marked it (OSC 133 B); without a mark, the dialect reads where the prompt ends.
+    private (long Line, int? Column)? _entered;
+
+    /// <summary>Where the line at the cursor starts, and where typing starts on it when a marking shell said. Inside the screen's gate.</summary>
+    private (long Line, int? Column) EnteredLineStart()
+        => _marksPrompts && _inputStart is { } start && start.Line >= _screen.TopLine && start.Line - _screen.TopLine <= _screen.CursorRow
+            ? (start.Line, start.Column)
+            : (_screen.TopLine + _screen.CursorLineStartRow, null);
+
+    /// <summary>
+    /// The command a line entered at a prompt ran, once the shell has echoed its line break and moved past it; null while it has not.
+    /// Empty when the line is gone — scrolled away, or a full-screen program took the screen — so nothing is kept. Inside the screen's gate.
+    /// </summary>
+    private string? ReadEntered((long Line, int? Column) entered)
+        {
+            long row = entered.Line - _screen.TopLine;
+            if (row < 0 || row >= _screen.Rows || _screen.IsAltScreen) return string.Empty;
+
+            var text = _screen.LineFrom((int)row, out int lastRow);
+            if (_screen.CursorRow <= lastRow) return null;   // not echoed yet
+
+            var typed = entered.Column is { } column
+                ? column < text.Length ? text[column..] : string.Empty
+                : text[(Dialect.ReadPrompt(text)?.InputColumn ?? 0)..];
+            return TerminalEnterRouting.Decide(typed).Text;
+        }
 
     /// <summary>Interrupts the running program (Ctrl+C), or empties the line at a prompt.</summary>
     public void Interrupt()
@@ -286,35 +315,6 @@ public sealed partial class TerminalSession : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>The text typed after the prompt: from where a marking shell said typing starts, or past the prompt the cursor row starts
-    /// with.</summary>
-    private string? TypedAtPrompt()
-    {
-        lock (_screenGate)
-        {
-            var snap      = _screen.Snapshot();
-            int cursorRow = _screen.CursorRow;
-            if (_marksPrompts && _inputStart is { } start)
-            {
-                int row = (int)(start.Line - _screen.TopLine);
-                if (row >= 0 && row <= cursorRow)
-                {
-                    // A line longer than the screen wraps: what is typed runs on over the rows below.
-                    var typed = new StringBuilder();
-                    for (int r = row; r <= cursorRow; r++)
-                    {
-                        var text = snap.ElementAtOrDefault(r) ?? string.Empty;
-                        typed.Append(r != row ? text : start.Column < text.Length ? text[start.Column..] : string.Empty);
-                    }
-                    return typed.ToString().TrimEnd();
-                }
-            }
-
-            var line = (snap.ElementAtOrDefault(cursorRow) ?? string.Empty).TrimEnd();
-            return line[(Dialect.ReadPrompt(line)?.InputColumn ?? 0)..];
-        }
-    }
-
     private ITerminalTransport? CurrentTransport()
     {
         lock (_transportGate) return _transport;
@@ -358,18 +358,25 @@ public sealed partial class TerminalSession : ObservableObject, IDisposable
         TerminalFrame frame;
         ShellMark[] marks;
         string cursorRow;
+        string? entered = null;
         lock (_screenGate)
         {
             frame     = _screen.TakeFrame();
             marks     = [.. _marks];
-            cursorRow = _screen.CursorRowText;
+            cursorRow = _screen.CursorLineText;
             _marks.Clear();
+            if (_entered is { } line && ReadEntered(line) is { } command)
+            {
+                _entered = null;
+                entered  = command;
+            }
         }
 
         // Before the marks are followed: a prompt in this output ends a capture, which then waits for the folder asked for here.
         bool heard = Interlocked.Exchange(ref _heard, 0) == 1;
         if (heard) FollowFolder();
         Display.Apply(frame);
+        if (entered is { Length: > 0 }) CommandRan?.Invoke(entered);
         foreach (var mark in marks) OnShellMarked(mark);
         if (!heard) return;
 

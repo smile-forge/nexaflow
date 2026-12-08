@@ -37,6 +37,10 @@ public sealed class TerminalScreen
     private bool[] _changed;
     private bool _allChanged = true;
 
+    // Rows the program ran on from into the next by auto-wrap, rather than ending with a line feed: a prompt and what is typed after
+    // it, however long, are one line across them.
+    private bool[] _wrapped;
+
     // Cursor position (0-based). A column of _cols is the pending wrap after the last column was written.
     private int _curRow;
     private int _curCol;
@@ -73,6 +77,7 @@ public sealed class TerminalScreen
 
     // Alternate screen buffer support: while it is shown, the main screen's rows are held here.
     private TerminalCell[][]? _altCells;
+    private bool[]? _altWrapped;
     private int _altCurRow;
     private int _altCurCol;
     private bool _inAltBuffer;
@@ -105,6 +110,7 @@ public sealed class TerminalScreen
         _rows         = rows;
         _cells        = NewGrid(rows, cols);
         _changed      = new bool[rows];
+        _wrapped      = new bool[rows];
         _scrollTop    = 0;
         _scrollBottom = rows - 1;
         // Default tab stops every 8 columns
@@ -200,9 +206,42 @@ public sealed class TerminalScreen
     /// <summary>How the program asked for its input to be sent.</summary>
     public TerminalModes Modes => _modes;
 
-    /// <summary>The text of the cursor's row, trailing blanks trimmed — where a shell's prompt and what is typed after it
-    /// stand. The row is not modified.</summary>
+    /// <summary>The text of the cursor's row, trailing blanks trimmed. The row is not modified.</summary>
     public string CursorRowText => ReadRow(_curRow);
+
+    /// <summary>
+    /// The cursor's line as the program wrote it, trailing blanks trimmed: its row, after the rows above it that ran on into the next by
+    /// auto-wrap — where a shell's prompt and what is typed after it stand, however far past the width they run.
+    /// </summary>
+    public string CursorLineText => Joined(CursorLineStartRow, _curRow);
+
+    /// <summary>The row the cursor's line starts on: its own, or the first above it of the rows it ran on from.</summary>
+    public int CursorLineStartRow
+    {
+        get
+        {
+            int first = _curRow;
+            while (first > 0 && _wrapped[first - 1]) first--;
+            return first;
+        }
+    }
+
+    /// <summary>The line that starts on <paramref name="row"/>, as the program wrote it — its rows down to the first that did not run on
+    /// into the next, joined, trailing blanks trimmed — and the row it ends on.</summary>
+    public string LineFrom(int row, out int lastRow)
+        {
+            lastRow = Math.Clamp(row, 0, _rows - 1);
+            while (lastRow < _rows - 1 && _wrapped[lastRow]) lastRow++;
+            return Joined(Math.Clamp(row, 0, _rows - 1), lastRow);
+        }
+
+        private string Joined(int first, int last)
+        {
+            var line = new StringBuilder((last - first + 1) * _cols);
+            for (int row = first; row <= last; row++)
+                foreach (var cell in _cells[row]) line.Append(cell.Glyph == '\0' ? ' ' : cell.Glyph);
+            return line.ToString().TrimEnd();
+    }
 
     /// <summary>The number of the line on screen row 0, counting every line the screen has shown from 0: it grows as lines
     /// scroll off the top, so the line a <see cref="ShellMark"/> carries is on row <c>Line - TopLine</c> while it is still
@@ -237,6 +276,7 @@ public sealed class TerminalScreen
             _linesScrolledOff += drop;
         }
         _cells    = Fit(_cells, _rows, rows, cols, drop);
+        _wrapped  = Fit(_wrapped, rows, drop);
         _curRow   = Math.Clamp(_curRow - drop, 0, rows - 1);
         _savedRow = Math.Clamp(_savedRow - drop, 0, rows - 1);
 
@@ -245,6 +285,7 @@ public sealed class TerminalScreen
             int altDrop = Math.Max(0, _altCurRow + 1 - rows);
             for (int r = 0; r < altDrop; r++) _scrollback.Enqueue(TerminalLine.From(_altCells[r]));
             _altCells  = Fit(_altCells, _rows, rows, cols, altDrop);
+            _altWrapped = Fit(_altWrapped ?? new bool[_rows], rows, altDrop);
             _altCurRow = Math.Clamp(_altCurRow - altDrop, 0, rows - 1);
             _altCurCol = Math.Min(_altCurCol, cols - 1);
         }
@@ -276,6 +317,14 @@ public sealed class TerminalScreen
                 Array.Copy(from, fitted[r], Math.Min(cols, from.Length));
             }
         }
+        return fitted;
+    }
+
+    /// <summary><paramref name="flags"/> for <paramref name="rows"/> rows, its first <paramref name="skip"/> gone.</summary>
+    private static bool[] Fit(bool[] flags, int rows, int skip)
+    {
+        var fitted = new bool[rows];
+        if (skip < flags.Length) Array.Copy(flags, skip, fitted, 0, Math.Min(rows, flags.Length - skip));
         return fitted;
     }
 
@@ -373,7 +422,7 @@ public sealed class TerminalScreen
         switch (ch)
         {
             case '\r': _curCol = 0;        return;
-            case '\n': CommitLine();       return;
+            case '\n': _wrapped[_curRow] = false; CommitLine(); return;
             case '\b': if (_curCol > 0) _curCol = Math.Min(_curCol, _cols) - 1; return;
             case '\t':
             {
@@ -392,7 +441,8 @@ public sealed class TerminalScreen
 
         if (_curCol >= _cols)
         {
-            // Auto-wrap: commit current row and move to next
+            // Auto-wrap: the row runs on into the next
+            _wrapped[_curRow] = true;
             CommitLine();
         }
 
@@ -641,8 +691,10 @@ public sealed class TerminalScreen
             _linesScrolledOff++;
         }
         Array.Copy(_cells, top + 1, _cells, top, bottom - top);
+        Array.Copy(_wrapped, top + 1, _wrapped, top, bottom - top);
         Array.Fill(leaving, Blank);
         _cells[bottom] = leaving;
+        _wrapped[bottom] = false;
         MarkRows(top, bottom);
     }
 
@@ -652,14 +704,17 @@ public sealed class TerminalScreen
     {
         var leaving = _cells[bottom];
         Array.Copy(_cells, top, _cells, top + 1, bottom - top);
+        Array.Copy(_wrapped, top, _wrapped, top + 1, bottom - top);
         Array.Fill(leaving, Blank);
         _cells[top] = leaving;
+        _wrapped[top] = false;
         MarkRows(top, bottom);
     }
 
     private void ClearRow(int row)
     {
         Array.Fill(_cells[row], Blank);
+        _wrapped[row] = false;
         _changed[row] = true;
     }
 
@@ -786,7 +841,7 @@ public sealed class TerminalScreen
         // CHT – advance to nth next tab stop
         for (int i = 0; i < n; i++)
         {
-            if (_curCol >= _cols - 1) { _curCol = 0; CommitLine(); break; }
+            if (_curCol >= _cols - 1) { _wrapped[_curRow] = true; _curCol = 0; CommitLine(); break; }
             int next = _tabStops.FirstOrDefault(s => s > _curCol, _cols - 1);
             _curCol = Math.Min(next, _cols - 1);
         }
@@ -830,8 +885,10 @@ public sealed class TerminalScreen
     {
         if (_inAltBuffer) return;
         // The main screen's rows are kept aside whole, and the program draws on a clear grid.
-        _altCells  = _cells;
-        _altCurRow = _curRow;
+        _altCells   = _cells;
+        _altWrapped = _wrapped;
+        _wrapped    = new bool[_rows];
+        _altCurRow  = _curRow;
         _altCurCol = _curCol;
         _inAltBuffer = true;
         _cells = NewGrid(_rows, _cols);
@@ -845,6 +902,8 @@ public sealed class TerminalScreen
         if (!_inAltBuffer) return;
         // Restore main buffer
         if (_altCells != null) _cells = _altCells;
+        if (_altWrapped != null) _wrapped = _altWrapped;
+        _altWrapped = null;
         _curRow = _altCurRow;
         _curCol = _altCurCol;
         _inAltBuffer = false;

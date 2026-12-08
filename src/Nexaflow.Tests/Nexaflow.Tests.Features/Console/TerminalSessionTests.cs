@@ -195,6 +195,7 @@ public sealed class TerminalSessionTests
         Says($"{Esc}]133;A{St}adam@probe:~$ {Esc}]133;B{St}why is the disk full");
 
         session.Enter();
+        Says("\r\n");
 
         Assert.AreEqual("\r", _shell.Written, "Enter and nothing else: the line is neither cleared nor judged");
         CollectionAssert.AreEqual(new[] { "why is the disk full" }, ran);
@@ -280,5 +281,44 @@ public sealed class TerminalSessionTests
         session.Dispose();
 
         Assert.IsTrue(_shell.Disposed);
+    }
+
+    [TestMethod]
+    public async Task APromptLongerThanTheScreen_IsStillAPrompt_AndWhatIsTypedAfterItIsTheCommand()
+    {
+        using var session = new TerminalSession(_shell.AsCmd(@"C:\work"), RunsAtOnce, columns: 20, rows: 5);
+        await session.Start(null);
+        var ran = new List<string>();
+        session.CommandRan += ran.Add;
+        session.SendCommand("cd deep");
+
+        Says("\r\nC:\\a\\very\\long\\folder\\path>");
+        Assert.IsFalse(session.IsBusy, "the prompt back, though it wraps past the width");
+
+        Says("echo nexaflow");
+        session.Enter();
+        Says("\r\n");
+
+        CollectionAssert.AreEqual(new[] { "cd deep", "echo nexaflow" }, ran, "the command, not the prompt's tail");
+    }
+
+    [TestMethod]
+    public async Task EnterPressedBeforeTheShellEchoedTheLine_KeepsTheLineAsTheShellEchoesIt()
+    {
+        using var session = Cmd(@"C:\work");
+        await session.Start(null);
+        var ran = new List<string>();
+        session.CommandRan += ran.Add;
+        Says("C:\\work>");
+        Says("e");
+
+        session.Enter();
+        Assert.AreEqual(0, ran.Count, "keys typed fast are not all on the screen yet: the line waits for its echo");
+        Assert.IsTrue(session.IsBusy);
+
+        Says("cho fast\r\nfast\r\n\r\nC:\\work>");
+
+        CollectionAssert.AreEqual(new[] { "echo fast" }, ran);
+        Assert.IsFalse(session.IsBusy);
     }
 }
