@@ -17,7 +17,11 @@ public sealed record MediaInfoRow(string Label, string Value)
 }
 
 /// <summary>A selectable subtitle track in the CC menu. <c>Id</c> null means "Off".</summary>
-public sealed record SubtitleTrackOption(string? Id, string Label);
+public sealed record SubtitleTrackOption(string? Id, string Label)
+{
+    /// <summary>Whether this is what the picture shows now — the track drawn, or "Off" while none is.</summary>
+    public bool IsShown { get; init; }
+}
 
 /// <summary>A titled group of <see cref="MediaInfoRow"/>s (a track, or the file header).</summary>
 public sealed class MediaInfoSection

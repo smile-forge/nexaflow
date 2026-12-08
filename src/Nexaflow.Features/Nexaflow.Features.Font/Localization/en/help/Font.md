@@ -12,12 +12,13 @@ Sets your own text in several fonts at once, and shows what each font contains.
 
 ## Adding and removing fonts
 
-- Add an installed family: **Add font**, then pick from the list. Type to narrow it. [Show me](locate:FontAddButton)
+- Add an installed family: **Add font**, then pick from the list. Type to narrow it; Enter adds the first match. [Show me](locate:FontAddButton)
 - Add a font file: **Add font**, then **Load from file…**, and choose a `.ttf`, `.otf`, `.ttc` or `.woff`.
-- Nothing is installed and nothing is uninstalled. The page never writes to the Windows font store; a font file is read where it sits, and the remove control on a row only drops that row from the comparison. [Show me](locate:FontRemoveButton)
+- Or drop font files on the page — from the File System page or from Explorer. A font already in the list is selected rather than added twice. [Show me](locate:FontList)
+- Nothing is installed and nothing is uninstalled. The page never writes to the Windows font store; a font file is read where it sits, and the remove control on a row — or Delete on the list — only drops that row from the comparison. [Show me](locate:FontRemoveButton)
 - A `.ttc` holding several families adds one row per family.
-- A `.woff` is decoded to an ordinary font first and labelled *WOFF → decoded*. The decoded copy is deleted when the tab closes.
-- A font inside an archive or a disk image is copied to a real file first, then opened.
+- A `.woff` is decoded to an ordinary font in memory and labelled *WOFF → decoded*. Nothing is written to disk.
+- A font inside an archive or a disk image is read from where it sits, like any other file.
 - A file that will not load stays in the list with the reason in place of its preview.
 
 ## Faces
@@ -34,13 +35,13 @@ The details panel shows the selected face. [Show me](locate:FontDetailsPanel)
 - Style and metrics: weight with its OpenType number, style, stretch, whether it is a symbol font, glyph and mapped-character counts, and cap height, x-height, baseline, underline and strikethrough in ems.
 - Legal and licensing: copyright, trademark, licence text, embedding rights, and manufacturer, designer and vendor links.
 - Technical: version, file location and description.
-- Copy either identifier with **Copy name** or **Copy path**. Copy path appears only for fonts that came from a file.
+- Copy either identifier with **Copy name** or **Copy path**. Copy path appears only for fonts that came from a file. Any value in the panel can also be selected and copied.
 
 ## Glyph map
 
 - See every character the face maps: expand the glyph map under the details. [Show me](locate:FontGlyphMap)
 - Page through with Prev and Next; 500 characters a page, with the range and total shown.
-- Copy a character: right-click its glyph. Control codes and surrogate halves are not listed.
+- Copy a character: click its glyph. Hovering a glyph shows its code point. Control codes and surrogate halves are not listed.
 
 ## Elsewhere in the app
 

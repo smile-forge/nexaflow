@@ -8,8 +8,9 @@
              xmlns:viewport="using:Nexaflow.Visuals.Avalonia.Common.Viewport"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
              xmlns:views="using:Nexaflow.Features.Images.Views"
+             xmlns:sys="using:System"
              x:Class="Nexaflow.Features.Images.Views.FeaturedPicture"
-             x:DataType="vm:ImageViewModel">
+             x:DataType="vm:IFeaturedPicture">
 
     <Panel Name="Host" ClipToBounds="True" Background="Transparent">
         <!-- Ctrl+wheel and pinch zoom, a drag pans, a double-click fits or shows it at its own size; the zoom chips and the overview
@@ -73,6 +74,49 @@
                     <Panel Width="15" Height="15">
                         <Path Data="M 6.5,1 A 5.5,5.5 0 1 0 6.5,12 A 5.5,5.5 0 1 0 6.5,1  M 10.5,10.5 L 14,14"/>
                     </Panel>
+                </Button>
+            </StackPanel>
+        </Border>
+
+        <!-- Its rating, kept in its own file: a star pressed sets it, pressed again takes it away; the keys 1 to 5, 0 and X do the same. -->
+        <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,12" ZIndex="10" IsVisible="{Binding CanRateCurrent}"
+                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
+            <StackPanel Orientation="Horizontal" Margin="3">
+                <Button Classes="floating star" Classes.lit="{Binding CurrentRating, Converter={x:Static views:RatingMarks.Lit}, ConverterParameter=1}"
+                        Command="{Binding ToggleStarsCommand}" ToolTip.Tip="{loc:Str Images.Rating.OneTip}"
+                        AutomationProperties.AutomationId="Image_RateStar1" AutomationProperties.Name="{loc:Str Images.Rating.OneTip}">
+                    <Button.CommandParameter><sys:Int32>1</sys:Int32></Button.CommandParameter>
+                    <TextBlock Text="★"/>
+                </Button>
+                <Button Classes="floating star" Classes.lit="{Binding CurrentRating, Converter={x:Static views:RatingMarks.Lit}, ConverterParameter=2}"
+                        Command="{Binding ToggleStarsCommand}" ToolTip.Tip="{loc:Str Images.Rating.TwoTip}"
+                        AutomationProperties.AutomationId="Image_RateStar2" AutomationProperties.Name="{loc:Str Images.Rating.TwoTip}">
+                    <Button.CommandParameter><sys:Int32>2</sys:Int32></Button.CommandParameter>
+                    <TextBlock Text="★"/>
+                </Button>
+                <Button Classes="floating star" Classes.lit="{Binding CurrentRating, Converter={x:Static views:RatingMarks.Lit}, ConverterParameter=3}"
+                        Command="{Binding ToggleStarsCommand}" ToolTip.Tip="{loc:Str Images.Rating.ThreeTip}"
+                        AutomationProperties.AutomationId="Image_RateStar3" AutomationProperties.Name="{loc:Str Images.Rating.ThreeTip}">
+                    <Button.CommandParameter><sys:Int32>3</sys:Int32></Button.CommandParameter>
+                    <TextBlock Text="★"/>
+                </Button>
+                <Button Classes="floating star" Classes.lit="{Binding CurrentRating, Converter={x:Static views:RatingMarks.Lit}, ConverterParameter=4}"
+                        Command="{Binding ToggleStarsCommand}" ToolTip.Tip="{loc:Str Images.Rating.FourTip}"
+                        AutomationProperties.AutomationId="Image_RateStar4" AutomationProperties.Name="{loc:Str Images.Rating.FourTip}">
+                    <Button.CommandParameter><sys:Int32>4</sys:Int32></Button.CommandParameter>
+                    <TextBlock Text="★"/>
+                </Button>
+                <Button Classes="floating star" Classes.lit="{Binding CurrentRating, Converter={x:Static views:RatingMarks.Lit}, ConverterParameter=5}"
+                        Command="{Binding ToggleStarsCommand}" ToolTip.Tip="{loc:Str Images.Rating.FiveTip}"
+                        AutomationProperties.AutomationId="Image_RateStar5" AutomationProperties.Name="{loc:Str Images.Rating.FiveTip}">
+                    <Button.CommandParameter><sys:Int32>5</sys:Int32></Button.CommandParameter>
+                    <TextBlock Text="★"/>
+                </Button>
+                <Border Width="1" Margin="3,4" Background="{DynamicResource BorderBrush}"/>
+                <Button Classes="floating reject" Classes.lit="{Binding CurrentRating.IsRejected}" Command="{Binding ToggleRejectCommand}"
+                        ToolTip.Tip="{loc:Str Images.Rating.RejectTip}"
+                        AutomationProperties.AutomationId="Image_RateReject" AutomationProperties.Name="{loc:Str Images.Rating.RejectTip}">
+                    <TextBlock Text="✕"/>
                 </Button>
             </StackPanel>
         </Border>

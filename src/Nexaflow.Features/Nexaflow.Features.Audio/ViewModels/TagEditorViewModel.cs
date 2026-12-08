@@ -2,11 +2,9 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Threading.Tasks;
-using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Audio.Models;
-using Nexaflow.Features.Audio.Services;
 using Nexaflow.Features.Common;
 using Nexaflow.IO.Common;
 using Nexaflow.Localization;
@@ -49,7 +47,11 @@ public partial class TagEditorViewModel : ObservableObject
     [ObservableProperty] private string _comment = string.Empty;
     [ObservableProperty] private string _year = string.Empty;
     [ObservableProperty] private string _track = string.Empty;
-    [ObservableProperty] private BitmapSource? _artPreview;
+
+    /// <summary>The cover as it will be saved — the file's own, a picked picture, or null once removed — as encoded bytes the
+    /// view decodes to show.</summary>
+    [ObservableProperty] private byte[]? _artPreview;
+
     [ObservableProperty] private bool _isDirty;
     [ObservableProperty] private bool _isSaving;
 
@@ -69,7 +71,7 @@ public partial class TagEditorViewModel : ObservableObject
         Comment = tags.Comment;
         Year = tags.Year > 0 ? tags.Year.ToString(CultureInfo.InvariantCulture) : string.Empty;
         Track = tags.Track > 0 ? tags.Track.ToString(CultureInfo.InvariantCulture) : string.Empty;
-        ArtPreview = ImageHelpers.ToBitmap(tags.AlbumArt);
+        ArtPreview = tags.AlbumArt is { Length: > 0 } art ? art : null;
         _newArt = null;
         _replaceArt = false;
         IsDirty = false;
@@ -85,10 +87,10 @@ public partial class TagEditorViewModel : ObservableObject
         {
             _newArt = await _vfs.ReadAllBytesAsync(path);
             _replaceArt = true;
-            ArtPreview = ImageHelpers.ToBitmap(_newArt);
+            ArtPreview = _newArt;
             IsDirty = true;
         }
-        catch
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
         {
             _shell.ShowError(Str.Get("Audio.Error.ReadImageFailed"));
         }

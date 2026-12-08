@@ -1,0 +1,83 @@
+<!--
+    The Add-a-font overlay, drawn in the shell's overlay host: a title, a search box that narrows the installed families as a name is
+    typed (Enter picks the first), the families themselves — each named and set in itself — and Load from file… and Cancel. A fixed
+    size, so the panel does not jump as the list narrows.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Font.ViewModels"
+             xmlns:views="using:Nexaflow.Features.Font.Views"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Font.Views.FontPickerView"
+             x:DataType="vm:FontPickerViewModel">
+
+    <UserControl.Styles>
+        <!-- A family: the whole width, the surface colour under the pointer. -->
+        <Style Selector="Button.pickerRow">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            </Style>
+        </Style>
+        <Style Selector="ListBox.picker">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <Style Selector="ListBox.picker ListBoxItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Border Classes="popup" Width="560" Height="640" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="20">
+            <StackPanel Grid.Row="0" Margin="0,0,0,12">
+                <TextBlock Text="{loc:Str Font.Picker.Title}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                <TextBlock Text="{loc:Str Font.Picker.Hint}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,3,0,0"/>
+            </StackPanel>
+
+            <TextBox x:Name="Search" Grid.Row="1" Margin="0,0,0,10" AutomationProperties.AutomationId="FontPickerSearch"
+                     Text="{Binding SearchText}">
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding PickFirstCommand}"/>
+                </TextBox.KeyBindings>
+            </TextBox>
+
+            <Panel Grid.Row="2">
+                <ListBox Classes="picker" AutomationProperties.AutomationId="FontPickerList" ItemsSource="{Binding Fonts}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FontPickerRow">
+                            <Button Classes="pickerRow" AutomationProperties.AutomationId="FontPickerRow"
+                                    AutomationProperties.Name="{Binding DisplayName}"
+                                    Command="{Binding $parent[ListBox].((vm:FontPickerViewModel)DataContext).PickCommand}"
+                                    CommandParameter="{Binding}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding DisplayName}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    <TextBlock Text="Aa Bb Cc  Gg Qq  0123" FontSize="21" Foreground="{DynamicResource TextBrush}"
+                                               TextTrimming="CharacterEllipsis" views:FontLooks.Look="{Binding Look}"/>
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <TextBlock Text="{loc:Str Font.Picker.Loading}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding IsLoading}"/>
+            </Panel>
+
+            <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,14,0,0">
+                <Button Classes="dialog" Content="{loc:Str Font.Picker.LoadFromFile}" Command="{Binding LoadFromFileCommand}"
+                        AutomationProperties.AutomationId="FontPickerLoadFile"/>
+                <Button Classes="dialog" Content="{loc:Str Font.Picker.Cancel}" Command="{Binding CancelCommand}"
+                        AutomationProperties.AutomationId="FontPickerCancel"/>
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

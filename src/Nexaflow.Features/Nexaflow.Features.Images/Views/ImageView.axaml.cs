@@ -11,6 +11,7 @@ using Nexaflow.Localization;
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
 
 using KeyModifiers = Nexaflow.Interaction.KeyModifiers;
+using Avalonia.Threading;
 
 namespace Nexaflow.Features.Images.Views;
 
@@ -26,6 +27,8 @@ public partial class ImageView : UserControl, IKeyboardHandler, IDisposable
     private CollageOverview? _overview;
     private bool _collageCentred;
 
+    private LinkedSurfaces? _linked;
+
     public ImageView() => InitializeComponent();
 
     public ImageView(ImageViewModel viewModel) : this()
@@ -37,7 +40,13 @@ public partial class ImageView : UserControl, IKeyboardHandler, IDisposable
 
         foreach (var list in new[] { Album, ExploreStrip, CollageItems })
         {
-            list.Tapped += (_, e) => { if (ThumbAt(e.Source) is { } item) ViewModel.Select(item.Index); };
+            list.Tapped += (_, e) =>
+            {
+                if (ThumbAt(e.Source) is not { } item) return;
+                // Ctrl+click picks a card to compare, and leaves which one is on show alone.
+                if ((e.KeyModifiers & Avalonia.Input.KeyModifiers.Control) != 0) ViewModel.TogglePickCommand.Execute(item.Index);
+                else ViewModel.Select(item.Index);
+            };
             list.DoubleTapped += (_, e) =>
             {
                 if (ReferenceEquals(list, ExploreStrip) || ThumbAt(e.Source) is not { } item) return;
@@ -48,6 +57,9 @@ public partial class ImageView : UserControl, IKeyboardHandler, IDisposable
         }
         foreach (var picture in new Control[] { CarouselImageHost, ExplorePicture })
             picture.ContextRequested += (_, e) => ShowPictureMenu(picture, ViewModel.CurrentIndex, e);
+
+        ViewModel.ComparePanes.CollectionChanged += (_, _) => Dispatcher.UIThread.Post(LinkComparison, DispatcherPriority.Loaded);
+        if (ViewModel.IsCompare) Dispatcher.UIThread.Post(LinkComparison, DispatcherPriority.Loaded);
 
         _overview = new CollageOverview(CollageSurface, ViewModel.Thumbnails);
         CollageSurface.Overview = _overview;
@@ -95,7 +107,11 @@ public partial class ImageView : UserControl, IKeyboardHandler, IDisposable
             ConsoleKey.P when ctrl && !shift && ViewModel.Printing.CanPrint => () => ViewModel.Printing.IsOpen = true,
             ConsoleKey.E when bare && featured => () => ViewModel.OpenInArtistCommand.Execute(null),
             ConsoleKey.I when bare => () => ViewModel.Details.IsOpen = !ViewModel.Details.IsOpen,
+            >= ConsoleKey.D0 and <= ConsoleKey.D5 when bare => () => ViewModel.RateCommand.Execute(key - ConsoleKey.D0),
+            >= ConsoleKey.NumPad0 and <= ConsoleKey.NumPad5 when bare => () => ViewModel.RateCommand.Execute(key - ConsoleKey.NumPad0),
+            ConsoleKey.X when bare => () => ViewModel.ToggleRejectCommand.Execute(null),
             ConsoleKey.Escape when ViewModel.IsFullScreen => ViewModel.ExitFullScreen,
+            ConsoleKey.Escape when ViewModel.IsCompare => () => ViewModel.CloseCompareCommand.Execute(null),
             ConsoleKey.Spacebar or ConsoleKey.RightArrow when bare && ViewModel.IsCarousel => ViewModel.StepNext,
             ConsoleKey.LeftArrow when bare && ViewModel.IsCarousel => ViewModel.StepPrevious,
             _ => null,
@@ -142,6 +158,20 @@ public partial class ImageView : UserControl, IKeyboardHandler, IDisposable
         _collageCentred = true;
     }
 
+    // ── Compare ───────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// The comparison's pictures zoomed and panned as one, once their panes are laid out: whichever the reader moves, the others
+    /// follow. Let go of as the comparison changes or closes.
+    /// </summary>
+    private void LinkComparison()
+    {
+        _linked?.Dispose();
+        _linked = null;
+        var surfaces = CompareGrid.GetVisualDescendants().OfType<FeaturedPicture>().Select(p => p.PictureSurface).ToList();
+        if (surfaces.Count > 1) _linked = new LinkedSurfaces(surfaces);
+    }
+
     // ── Full-screen window lifecycle (a view concern, driven by the view-model's flag) ──
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -151,6 +181,9 @@ public partial class ImageView : UserControl, IKeyboardHandler, IDisposable
             case nameof(ImageViewModel.IsFullScreen):
                 if (ViewModel.IsFullScreen) OpenFullScreen();
                 else CloseFullScreen();
+                break;
+            case nameof(ImageViewModel.IsCompare):
+                Dispatcher.UIThread.Post(LinkComparison, DispatcherPriority.Loaded);
                 break;
             case nameof(ImageViewModel.IsCollage) when ViewModel.IsCollage:
                 CentreCollage();
@@ -184,6 +217,7 @@ public partial class ImageView : UserControl, IKeyboardHandler, IDisposable
         CloseFullScreen();
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _overview?.Dispose();
+        _linked?.Dispose();
         _overview = null;
         ViewModel.Dispose();
     }

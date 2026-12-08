@@ -1,0 +1,45 @@
+<!--
+    Read-only reminder of the Font page for the conversation context panel: one entry per compared font — its identity rows, then
+    "abcde" set in that font's chosen face, so the panel shows what the page shows. Built fresh each time the chip is selected; it binds
+    to the page's items but owns nothing.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Font.ViewModels"
+             xmlns:model="using:Nexaflow.Features.Font.Models"
+             xmlns:views="using:Nexaflow.Features.Font.Views"
+             x:Class="Nexaflow.Features.Font.Views.FontContextPreview"
+             x:DataType="vm:FontViewModel">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="8">
+        <ItemsControl ItemsSource="{Binding Fonts}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:FontItemViewModel">
+                    <Border Margin="0,0,0,10" Padding="0,0,0,10" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+                        <StackPanel>
+                            <ItemsControl ItemsSource="{Binding IdentityRows}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="model:DetailRow">
+                                        <Grid Margin="0,0,0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" MinWidth="86"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Label}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="11" Foreground="{DynamicResource TextBrush}"
+                                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Value}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- The specimen, set in this font's own chosen face at 14pt -->
+                            <TextBlock Text="abcde" Margin="0,6,0,0" FontSize="14" Foreground="{DynamicResource TextBrush}"
+                                       TextTrimming="CharacterEllipsis" views:FontLooks.Look="{Binding Look}"/>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </ScrollViewer>
+</UserControl>

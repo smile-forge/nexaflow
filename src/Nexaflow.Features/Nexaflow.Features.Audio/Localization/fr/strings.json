@@ -20,6 +20,8 @@
   "Audio.Transport.PlayPauseTip": "Lecture / pause",
   "Audio.Transport.StopTip": "Arrêter",
   "Audio.Transport.NextTip": "Suivant",
+  "Audio.Transport.VolumeTip": "Volume — la molette et les touches Haut et Bas le règlent aussi",
+  "Audio.Waveform.Tip": "Cliquez pour y aller, faites glisser pour parcourir",
   "Audio.Chrome.PlayPauseTip": "Lecture / pause",
   "Audio.Chrome.NextTip": "Piste suivante",
   "Audio.Tags.Header": "Balises",

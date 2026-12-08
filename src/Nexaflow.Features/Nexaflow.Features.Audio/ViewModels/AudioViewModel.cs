@@ -1,56 +1,48 @@
-using Nexaflow.Localization.Formatting;
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Globalization;
 using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
-using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using Nexaflow.Features.Audio.Models;
 using Nexaflow.Features.Audio.Services;
 using Nexaflow.Features.Common;
-using Nexaflow.Features.Common.ClientTools;
-using Nexaflow.Visuals.Common.Drafts;
-using Nexaflow.Features.Audio.Views;
-using Nexaflow.Localization;
-using Nexaflow.IO.Common;
 using Nexaflow.Interaction;
+using Nexaflow.IO.Common;
+using Nexaflow.Localization;
+using Nexaflow.Localization.Formatting;
+using Nexaflow.Visuals.Avalonia.Common.Behaviors;
 
 namespace Nexaflow.Features.Audio.ViewModels;
 
 /// <summary>
-/// The audio player tab. Owns the playback engine (created lazily — no audio device is touched until
-/// the user plays), a folder queue with next/previous/auto-advance, the spectrum + waveform visual
-/// feed, timed lyrics, and the tag editor. A render timer (~30 fps) pulls position + FFT bands while
-/// playing. Leaving the tab pauses playback (resumed on return); the engine + timer are torn down when
-/// the tab closes.
+/// The audio player tab. Stands over the play queue (<see cref="PlayQueue"/>), the track's files (<see cref="TrackFiles"/>) and the
+/// playback engine (created lazily — no audio device is touched until the user plays), and turns them into what the page shows:
+/// the now-playing header, the spectrum + waveform visual feed, the transport, timed lyrics and the tag editor. A render timer
+/// (~30 fps) pulls position + FFT bands while playing. Leaving the tab pauses playback (resumed on return) unless it plays in the
+/// background; the engine + timer are torn down when the tab closes.
 /// </summary>
 public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, IContextPreview, IDisposable
 {
     private const int WaveformBuckets = 800;
     private static readonly TimeSpan RestartThreshold = TimeSpan.FromSeconds(3);
 
-    private readonly List<string> _paths;
-    private readonly IShellServices _shell;
+    /// <summary>How far one press of an arrow key moves the playhead.</summary>
+    public static readonly TimeSpan SkipStep = TimeSpan.FromSeconds(5);
 
-    /// <summary>The runtime's file system the tracks, and the lyrics beside them, are reached through.</summary>
+    /// <summary>How far one press of an arrow key, or one notch of the wheel, moves the volume.</summary>
+    public const double VolumeStep = 0.05;
+
+    private readonly PlayQueue _queue;
+    private readonly TrackFiles _files;
+
+    /// <summary>The runtime's file system: the tracks and their lyrics are reached through it, and a picture picked for a cover.</summary>
     private readonly IVirtualFileSystem _vfs;
-
-    /// <summary>The track <see cref="_local"/> is the copy on this disk of.</summary>
-    private string? _localFor;
-
-    /// <summary>The current track as a file on this disk — asked once per track, by playback and the track's details alike.</summary>
-    private Task<string>? _local;
+    private readonly IShellServices _shell;
     private readonly AudioConfig _config;
     private readonly IUiTimer _renderTimer;
 
     private AudioPlaybackEngine? _engine;
     private string? _engineLoadedPath;
-    private int _index;
     private int _loadToken;
     private bool _disposed;
     private bool _resumeOnActivate;
@@ -65,13 +57,13 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
                           AudioConfig config, bool autoPlay = false)
     {
         _shell = shell;
-        _vfs = vfs;
         _config = config;
-        _paths = paths.Where(AudioFileTypes.IsAudio).ToList();
-        _index = _paths.Count == 0 ? -1 : Math.Clamp(startIndex, 0, _paths.Count - 1);
+        _vfs = vfs;
+        _files = new TrackFiles(vfs);
+        _queue = new PlayQueue(paths, startIndex);
         _volume = config.Volume;
         _backgroundPlay = config.BackgroundPlay;
-        _autoPlayPending = autoPlay && _paths.Count > 0;
+        _autoPlayPending = autoPlay && _queue.Count > 0;
 
         _renderTimer = shell.CreateUiTimer(TimeSpan.FromMilliseconds(33), OnRenderTick, UiTimerPriority.Render);
 
@@ -84,7 +76,7 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
 
     public ObservableCollection<PlaylistItemViewModel> Playlist { get; } = [];
 
-    public bool HasPlaylist => _paths.Count > 1;
+    public bool HasPlaylist => _queue.HasMany;
 
     [ObservableProperty] private bool _isPlaylistOpen;
 
@@ -92,38 +84,45 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
     [RelayCommand]
     private void TogglePlaylist() => IsPlaylistOpen = !IsPlaylistOpen;
 
-    /// <summary>Jumps to and plays the track at <paramref name="index"/> (playlist double-click).</summary>
+    /// <summary>Jumps to and plays the track at <paramref name="index"/>.</summary>
     public Task PlayAtAsync(int index)
     {
-        if (index < 0 || index >= _paths.Count) return Task.CompletedTask;
+        if (index < 0 || index >= _queue.Count) return Task.CompletedTask;
         return SwitchToAsync(index, keepPlaying: true);
     }
+
+    /// <summary>Plays a playlist row — double-clicked, or Enter on the selected one.</summary>
+    [RelayCommand]
+    private Task PlayTrack(PlaylistItemViewModel? item) => item is null ? Task.CompletedTask : PlayAtAsync(Playlist.IndexOf(item));
 
     /// <summary>Reorders the queue (playlist drag), keeping the currently-loaded track current.</summary>
     public void MovePlaylistItem(int from, int to)
     {
-        if (from < 0 || to < 0 || from >= _paths.Count || to >= _paths.Count || from == to) return;
-
-        var current = CurrentPath;
-        var path = _paths[from];
-        _paths.RemoveAt(from);
-        _paths.Insert(to, path);
+        if (!_queue.Move(from, to)) return;
         Playlist.Move(from, to);
-
-        if (current is not null) _index = _paths.IndexOf(current);
         NotifyQueue();
+    }
+
+    /// <summary>A playlist row dropped into a gap of the list, counted as the list stood before the move.</summary>
+    [RelayCommand]
+    private void Reorder(ReorderRequest request)
+    {
+        if (request.Item is not PlaylistItemViewModel row) return;
+        var from = Playlist.IndexOf(row);
+        if (from < 0) return;
+        MovePlaylistItem(from, request.ToIndex > from ? request.ToIndex - 1 : request.ToIndex);
     }
 
     private void BuildPlaylist()
     {
         Playlist.Clear();
-        foreach (var p in _paths) Playlist.Add(new PlaylistItemViewModel(p));
+        foreach (var p in _queue.Tracks) Playlist.Add(new PlaylistItemViewModel(p));
         UpdatePlaylistCurrent();
     }
 
     private void UpdatePlaylistCurrent()
     {
-        for (int i = 0; i < Playlist.Count; i++) Playlist[i].IsCurrent = i == _index;
+        for (int i = 0; i < Playlist.Count; i++) Playlist[i].IsCurrent = i == _queue.CurrentIndex;
     }
 
     // ── Side drawer (Tags / Lyrics) ──────────────────────────────────────────
@@ -151,9 +150,9 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
     /// switching between panels while open is instant.
     /// </summary>
     [RelayCommand]
-    private void TogglePanel(string which)
+    private void TogglePanel(string panel)
     {
-        var requested = string.Equals(which, "Lyrics", StringComparison.OrdinalIgnoreCase)
+        var requested = string.Equals(panel, "Lyrics", StringComparison.OrdinalIgnoreCase)
             ? AudioPanel.Lyrics : AudioPanel.Tags;
 
         if (IsPanelOpen && ActivePanel == requested)
@@ -171,7 +170,11 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
     [ObservableProperty][NotifyPropertyChangedFor(nameof(NowPlayingText), nameof(TagTitle))] private string _title = string.Empty;
     [ObservableProperty][NotifyPropertyChangedFor(nameof(NowPlayingText))] private string _artist = string.Empty;
     [ObservableProperty] private string _album = string.Empty;
-    [ObservableProperty] private BitmapSource? _albumArt;
+
+    /// <summary>The current track's embedded cover, as the file holds it (null when it has none) — the view decodes it at the size
+    /// it shows it.</summary>
+    [ObservableProperty] private byte[]? _albumArt;
+
     [ObservableProperty] private TagEditorViewModel? _tagEditor;
 
     /// <summary>Artist + title (or filename) for the now-playing line; used as the chrome remote's tooltip and
@@ -195,8 +198,8 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
     [NotifyPropertyChangedFor(nameof(HasQueue))]
     private int _queueCount;
 
-    public string QueueText => _paths.Count > 1 ? $"{_index + 1} / {_paths.Count}" : string.Empty;
-    public bool HasQueue => _paths.Count > 1;
+    public string QueueText => _queue.PositionText;
+    public bool HasQueue => _queue.HasMany;
 
     // ── Transport state ──────────────────────────────────────────────────────
 
@@ -230,14 +233,14 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
     public string DurationText => FormatTime(Duration);
     public string PlayPauseGlyph => IsPlaying ? "⏸" : "▶";
 
-    public bool HasNext => _index >= 0 && _index < _paths.Count - 1;
-    public bool HasPrevious => _index > 0;
+    public bool HasNext => _queue.HasNext;
+    public bool HasPrevious => _queue.HasPrevious;
 
-    private string? CurrentPath => _index >= 0 && _index < _paths.Count ? _paths[_index] : null;
+    private string? CurrentPath => _queue.Current;
 
     // ── Lifecycle (driven by the view) ───────────────────────────────────────
 
-    /// <summary>First-load entry point — call from the view's <c>Loaded</c>. Honours "Play folder" auto-play.</summary>
+    /// <summary>First-load entry point — called once, when the view is first shown. Honours "Play folder" auto-play.</summary>
     public async Task LoadAsync()
     {
         var playing = Task.CompletedTask;
@@ -291,6 +294,7 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
 
         if (BackgroundPlay && CurrentPath is not null)
         {
+            if (_mediatedHandle is not null) return;   // already handed over: one remote per player
             _backgrounded = true;
             _mediatedHandle = _shell.RegisterMediatedTask(
                 new MediatedTaskRegistration(NowPlayingText, new AudioRemote(this)));
@@ -331,21 +335,18 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
     /// so re-selecting the tab never interrupts playback.</summary>
     public async Task ReinitializeAsync(IReadOnlyList<string> paths, int startIndex)
     {
-        var list = paths.Where(AudioFileTypes.IsAudio).ToList();
-        if (list.Count == 0) return;
+        if (!paths.Any(AudioFileTypes.IsAudio)) return;
 
         // The queue identifies the tab, so an unchanged queue is a no-op — re-selecting the tab re-pushes its
         // ORIGINAL params, and we must never rewind to the start track or interrupt playback. The user may have
         // skipped ahead since (including from the chrome remote while backgrounded), so ignore the frozen
         // startIndex here; a real jump arrives as a different queue. (Tab adoption requires an exact param match,
         // so a same-queue-different-index request never reaches here — it opens a fresh tab instead.)
-        if (list.SequenceEqual(_paths)) return;
+        if (_queue.Holds(paths)) return;
 
         _engine?.Release();
         _engineLoadedPath = null;
-        _paths.Clear();
-        _paths.AddRange(list);
-        _index = Math.Clamp(startIndex, 0, _paths.Count - 1);
+        _queue.Replace(paths, startIndex);
         IsPlaying = false;
         BuildPlaylist();
         if (!HasPlaylist) IsPlaylistOpen = false;
@@ -359,7 +360,7 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
         if (CurrentPath is not { } path) return;
 
         int token = ++_loadToken;
-        FileName = _vfs.GetDisplayName(path);
+        FileName = _files.DisplayNameOf(path);
         Title = FileName;
         Artist = string.Empty;
         Album = string.Empty;
@@ -369,83 +370,24 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
         WaveformPeaks = [];
         NotifyQueue();
 
-        var local = await LocalCopyOf(path);
+        var local = await _files.LocalCopyOf(path);
         if (token != _loadToken || _disposed) return;
 
-        var tags = await Task.Run(() => TagService.Read(local));
+        var tags = await TrackFiles.TagsOfAsync(local);
         if (token != _loadToken || _disposed) return;
 
         Title = string.IsNullOrWhiteSpace(tags.Title) ? FileName : tags.Title;
         Artist = tags.Artist;
         Album = tags.Album;
         Duration = tags.Duration;
-        AlbumArt = ImageHelpers.ToBitmap(tags.AlbumArt);
-        TagEditor = new TagEditorViewModel(tags, _shell, _vfs, SaveTagsAsync, canSave: !_vfs.IsOnLocation(path));
+        AlbumArt = tags.AlbumArt is { Length: > 0 } art ? art : null;
+        TagEditor = new TagEditorViewModel(tags, _shell, _vfs, SaveTagsAsync, canSave: _files.CanWriteTags(path));
 
-        await LoadLyricsAsync(path, tags, token);
-        _ = LoadWaveformAsync(local, token);
-    }
-
-    /// <summary>
-    /// <paramref name="path"/> as a file on this disk — what NAudio and TagLib open by path: a track on disk as it is, one in
-    /// an archive extracted to a copy. The same track is asked for once, however many readers want it.
-    /// </summary>
-    private Task<string> LocalCopyOf(string path)
-    {
-        if (_localFor != path || _local is null)
-        {
-            _localFor = path;
-            _local    = MaterializeAsync(path);
-        }
-        return _local;
-    }
-
-    /// <summary>A track that cannot be had on this disk is handed over as it is, and its decoder says why it cannot play.</summary>
-    private async Task<string> MaterializeAsync(string path)
-    {
-        try { return await _vfs.MaterializeFileAsync(path); }
-        catch (Exception e) when (e is IOException or NotSupportedException or UnauthorizedAccessException) { return path; }
-    }
-
-    private async Task LoadLyricsAsync(string path, TrackTags tags, int token)
-    {
-        var lrc = Path.ChangeExtension(path, ".lrc");
-        IReadOnlyList<LyricLine> lines;
-        bool synced;
-
-        if (await LyricsBesideAsync(lrc) is { } text)
-        {
-            lines = LrcParser.Parse(text);
-            synced = true;
-        }
-        else if (!string.IsNullOrWhiteSpace(tags.Lyrics))
-        {
-            lines = tags.Lyrics.Split('\n')
-                .Select(t => new LyricLine(TimeSpan.Zero, t.TrimEnd('\r')))
-                .ToList();
-            synced = false;
-        }
-        else
-        {
-            lines = [];
-            synced = false;
-        }
-
+        var lyrics = await _files.LyricsOfAsync(path, tags);
         if (token != _loadToken || _disposed) return;
-        Lyrics.Load(lines, synced);
-    }
+        Lyrics.Load(lyrics.Lines, lyrics.Synced);
 
-    /// <summary>The text of the <c>.lrc</c> beside a track — empty when it is there but cannot be read, null when there is none.</summary>
-    private async Task<string?> LyricsBesideAsync(string lrc)
-    {
-        try
-        {
-            return await _vfs.ExistsAsync(lrc) ? await _vfs.ReadAllTextAsync(lrc) : null;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
-        {
-            return string.Empty;
-        }
+        _ = LoadWaveformAsync(local, token);
     }
 
     private async Task LoadWaveformAsync(string path, int token)
@@ -486,7 +428,7 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
     }
 
     [RelayCommand(CanExecute = nameof(HasNext))]
-    private Task Next() => SwitchToAsync(_index + 1, IsPlaying);
+    private Task Next() => SwitchToAsync(_queue.CurrentIndex + 1, IsPlaying);
 
     [RelayCommand(CanExecute = nameof(HasPrevious))]
     private Task Previous()
@@ -496,17 +438,30 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
         {
             return SeekToFractionAsync(0);
         }
-        return SwitchToAsync(_index - 1, IsPlaying);
+        return SwitchToAsync(_queue.CurrentIndex - 1, IsPlaying);
     }
 
-    /// <summary>Seeks to a 0..1 position in the current track (waveform click / restart).</summary>
-    public async Task SeekToFractionAsync(double fraction)
+    /// <summary>Seeks to a 0..1 position in the current track (a press or a drag on the waveform, a restart).</summary>
+    public Task SeekToFractionAsync(double fraction) =>
+        SeekToAsync(TimeSpan.FromSeconds(Duration.TotalSeconds * Math.Clamp(fraction, 0, 1)));
+
+    /// <summary>Moves the playhead by <paramref name="by"/> — forward or, negative, back — within the track (the arrow keys).</summary>
+    public Task SkipByAsync(TimeSpan by) => SeekToAsync(Position + by);
+
+    /// <summary>Plays from a synced lyric line — clicking a line of a track whose lyrics keep time.</summary>
+    [RelayCommand]
+    private Task SeekToLine(LyricLineViewModel? line) =>
+        line is null || !Lyrics.IsSynced ? Task.CompletedTask : SeekToAsync(line.Time);
+
+    /// <summary>Moves the volume by <paramref name="by"/>, kept within 0..1 (the arrow keys, the wheel over the slider).</summary>
+    public void StepVolume(double by) => Volume = Math.Clamp(Math.Round(Volume + by, 2), 0, 1);
+
+    private async Task SeekToAsync(TimeSpan target)
     {
         if (CurrentPath is null || !await EnsureEngineLoadedAsync()) return;
-        var target = TimeSpan.FromSeconds(Duration.TotalSeconds * Math.Clamp(fraction, 0, 1));
         _engine!.Seek(target);
-        Position = target;
-        Lyrics.UpdatePosition(target);
+        Position = _engine.Position;
+        Lyrics.UpdatePosition(Position);
     }
 
     private async Task StartPlaybackAsync()
@@ -519,14 +474,14 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
 
     private async Task SwitchToAsync(int newIndex, bool keepPlaying)
     {
-        if (newIndex < 0 || newIndex >= _paths.Count) return;
+        if (newIndex < 0 || newIndex >= _queue.Count) return;
 
         _engine?.Release();
         _engineLoadedPath = null;
         SpectrumBands = [];
         WaveformPeaks = [];
         Position = TimeSpan.Zero;
-        _index = newIndex;
+        _queue.MoveTo(newIndex);
         NotifyQueue();
 
         var playing = keepPlaying ? StartPlaybackAsync() : Task.CompletedTask;
@@ -541,7 +496,7 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
 
         if (_engineLoadedPath != path)
         {
-            var local = await LocalCopyOf(path);
+            var local = await _files.LocalCopyOf(path);
             // The queue may have moved on, the tab closed or another caller loaded it while the track was fetched.
             if (_disposed || CurrentPath != path) return false;
             if (_engineLoadedPath == path) return true;
@@ -574,7 +529,7 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
             if (_disposed) return;
             if (_config.AutoAdvance && HasNext)
             {
-                _ = SwitchToAsync(_index + 1, keepPlaying: true);
+                _ = SwitchToAsync(_queue.CurrentIndex + 1, keepPlaying: true);
             }
             else
             {
@@ -650,7 +605,7 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
 
     private void NotifyQueue()
     {
-        QueueCount = _paths.Count;
+        QueueCount = _queue.Count;
         OnPropertyChanged(nameof(QueueText));
         OnPropertyChanged(nameof(HasQueue));
         OnPropertyChanged(nameof(HasPlaylist));
@@ -662,262 +617,6 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
     }
 
     private static string FormatTime(TimeSpan t) => DurationFormatter.FormatMediaTime(t);
-
-    // ── IPageViewModel ───────────────────────────────────────────────────────
-
-    public string GetContext()
-    {
-        if (CurrentPath is null) return "Audio player — no track loaded.";
-        var state = IsPlaying ? "playing" : "paused";
-        var name = string.IsNullOrWhiteSpace(Title) ? FileName : Title;
-        var who = string.IsNullOrWhiteSpace(Artist) ? "" : $" by {Artist}";
-        var queue = _paths.Count > 1 ? $" (track {_index + 1} of {_paths.Count})" : "";
-        return $"Audio player — {state} \"{name}\"{who}{queue}.";
-    }
-
-    /// <summary>Scope boundary = the loaded track's path, so two pinned players on different files stay
-    /// distinguishable; null when the queue is empty (nothing to act on).</summary>
-    public string? GetSecurityContext() => CurrentPath;
-
-    /// <summary>The tracks this tab plays — what the user has it hold.</summary>
-    public ContextGrant GetContextGrant() => ContextGrant.OfFiles(_paths);
-
-    public string? GetAiSystemPromptGuidance() =>
-        "An audio player tab is open. Call read_now_playing to read the current track, play state, position and "
-      + "queue, and control_playback / seek / next_track / previous_track to drive playback. listen_to_track hands "
-      + "you up to 30 seconds of the track: the recording itself when you can hear audio, otherwise a transcript of "
-      + "the words in it. Describe only what that gave you; never claim to have heard more of the track than it did.";
-
-    /// <summary>
-    /// Client tools for the player. All are reversible view-state changes (play/pause/seek/skip) or pure
-    /// reads, so every one is <see cref="ToolSafety.SafeOperation"/>. The AI can't hear the audio — these
-    /// tools drive and report the transport, they don't "listen". Every tool that mutates UI-bound playback
-    /// state marshals the change through <see cref="IShellServices.RunOnUiAsync(System.Action)"/> because
-    /// client tools run off the UI thread and features must never touch the dispatcher.
-    /// </summary>
-    public IReadOnlyList<IClientTool> GetClientTools() =>
-    [
-        // ── Pure read: report transport state (no UI mutation, so no marshalling) ──
-        new DelegateClientTool(
-            "read_now_playing",
-            "Report the audio player's state: playing/paused, the resolved track title and artist, "
-          + "position and duration, and the track's place in the queue. Read-only.",
-            [],
-            ToolSafety.SafeOperation,
-                (_, _) => Task.FromResult(ReadNowPlaying()),
-                parallelizable: true),
-
-            // ── Pure read: a stretch of the track to hear (decoded off the UI thread; nothing changes) ──
-            new DelegateClientTool(
-                "listen_to_track",
-                "Hear part of the current track: up to 30 seconds from a position. A model that can hear audio receives "
-              + "the recording; otherwise the workspace's speech model transcribes the words in it.",
-                [new ClientToolParameter("start", "Where to start: whole seconds or mm:ss. Omit for the current position.", Required: false),
-                 new ClientToolParameter("seconds", "How much to hear, up to 30. Omit for 30.", Required: false)],
-                ToolSafety.SafeOperation,
-                (args, ct) => ListenAsync(ToolArgs.Str(args, "start"), ToolArgs.Str(args, "seconds"), ct),
-                parallelizable: true) { Needs = [AiAbility.SpeechIn] },
-
-        // ── Transport control (reversible; marshalled to the UI thread) ──
-        new DelegateClientTool(
-            "control_playback",
-            "Start, pause, toggle or stop playback of the current track.",
-            [new ClientToolParameter("action", "One of: play, pause, toggle, stop.")],
-            ToolSafety.SafeOperation,
-            (args, _) => ControlPlaybackAsync(ToolArgs.Str(args, "action"))),
-
-        new DelegateClientTool(
-            "seek",
-            "Seek the current track to a position given as whole seconds (e.g. 90) or mm:ss / h:mm:ss (e.g. 1:30).",
-            [new ClientToolParameter("position", "Target position: seconds, or mm:ss.")],
-            ToolSafety.SafeOperation,
-            (args, _) => SeekAsync(ToolArgs.Str(args, "position"))),
-
-        new DelegateClientTool(
-            "next_track",
-            "Advance to the next track in the queue (stops at the last one).",
-            [],
-            ToolSafety.SafeOperation,
-            (_, _) => NavigateAsync(forward: true)),
-
-        new DelegateClientTool(
-            "previous_track",
-            "Go back to the previous track in the queue (stops at the first one).",
-            [],
-            ToolSafety.SafeOperation,
-            (_, _) => NavigateAsync(forward: false)),
-    ];
-
-    /// <summary>Resolved display name for the current track — the tag title, else the loaded file name,
-    /// else the current path's basename (so a not-yet-loaded track still reads honestly, not blank).</summary>
-    private string ResolvedName()
-    {
-        if (!string.IsNullOrWhiteSpace(Title)) return Title;
-        if (!string.IsNullOrWhiteSpace(FileName)) return FileName;
-        return CurrentPath is null ? "(no track)" : _vfs.GetDisplayName(CurrentPath);
-    }
-
-    /// <summary>read_now_playing body — a pure read of transport state (never mutates, so never marshals).</summary>
-    private ToolResult ReadNowPlaying()
-    {
-        if (CurrentPath is null)
-            return ToolResult.Ok("no track", "No track is loaded in the audio player.");
-
-        var name = ResolvedName();
-        var lines = new List<string>
-        {
-            $"State: {(IsPlaying ? "playing" : "paused")}",
-            $"Track: {name}",
-            $"Artist: {(string.IsNullOrWhiteSpace(Artist) ? "unknown" : Artist)}",
-        };
-        if (!string.IsNullOrWhiteSpace(Album)) lines.Add($"Album: {Album}");
-        lines.Add($"Position: {PositionText} / {DurationText}");
-        lines.Add(_paths.Count > 1 ? $"Queue: track {_index + 1} of {_paths.Count}" : "Queue: single track");
-
-        return ToolResult.Ok($"{(IsPlaying ? "playing" : "paused")} \"{name}\"{ArtistSuffix()}", string.Join("\n", lines));
-    }
-
-    /// <summary>listen_to_track body — decodes a stretch of the current track into a recording for the model. A pure
-    /// read of the file, so it runs off the UI thread and marshals nothing.</summary>
-    private async Task<ToolResult> ListenAsync(string? startText, string? secondsText, CancellationToken ct)
-    {
-        if (CurrentPath is not { } path)
-            return ToolResult.Error("no track", "No track is loaded, so there is nothing to listen to.");
-
-        TimeSpan start = Position;
-        if (!string.IsNullOrWhiteSpace(startText))
-        {
-            if (ParsePosition(startText) is not { } parsed)
-                return ToolResult.Error("invalid position", $"Couldn't read a position from '{startText}'. Give whole seconds (e.g. 90) or mm:ss (e.g. 1:30).");
-            start = parsed;
-        }
-
-        var length = TrackClip.Longest;
-        if (!string.IsNullOrWhiteSpace(secondsText))
-        {
-            if (!double.TryParse(secondsText, NumberStyles.Any, CultureInfo.InvariantCulture, out var seconds) || seconds <= 0)
-                return ToolResult.Error("invalid length", $"Couldn't read a length from '{secondsText}'. Give a number of seconds up to 30.");
-            length = TimeSpan.FromSeconds(Math.Min(seconds, TrackClip.Longest.TotalSeconds));
-        }
-
-        (byte[] Wav, TimeSpan Length) clip;
-        var local = await LocalCopyOf(path);
-        try { clip = await Task.Run(() => TrackClip.Read(local, start, length), ct); }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return ToolResult.Error("couldn't read the track", $"The track couldn't be decoded: {ex.Message}");
-        }
-
-        var name = ResolvedName();
-        if (clip.Length == TimeSpan.Zero)
-            return ToolResult.Ok("nothing to hear", $"\"{name}\" ends before {FormatTime(start)}, so there is nothing to hear there.");
-
-        return ToolResult.Ok($"listened to {clip.Length.TotalSeconds:0} s of \"{name}\"",
-                             $"Attached {clip.Length.TotalSeconds:0} s of \"{name}\"{ArtistSuffix()} from {FormatTime(start)}.")
-            with { Audio = [new ContextAudio(clip.Wav, $"\"{name}\" from {FormatTime(start)}")] };
-    }
-
-    /// <summary>control_playback body — sets/toggles playback through the existing transport methods. The state
-    /// change touches UI-bound properties, so it is marshalled to the UI thread; errors when nothing is loaded.</summary>
-    private async Task<ToolResult> ControlPlaybackAsync(string? action)
-    {
-        var verb = action?.ToLowerInvariant();
-        if (verb is not ("play" or "pause" or "toggle" or "stop"))
-            return ToolResult.Error("invalid action",
-                $"Unknown action '{action}'. Use one of: play, pause, toggle, stop.");
-
-        if (CurrentPath is null)
-            return ToolResult.Error("no track", "No track is loaded, so there is nothing to control.");
-
-        await _shell.RunOnUiAsync(async () =>
-        {
-            switch (verb)
-            {
-                case "play":   if (!IsPlaying) await StartPlaybackAsync(); break;
-                case "pause":  if (IsPlaying)  await PlayPause();          break;   // PlayPause pauses when currently playing
-                case "toggle": await PlayPause();                          break;
-                case "stop":   Stop();                                     break;
-            }
-            return true;
-        });
-
-        var state = IsPlaying ? "playing" : verb == "stop" ? "stopped" : "paused";
-        return ToolResult.Ok(state, $"Playback {state} — \"{ResolvedName()}\" at {PositionText} / {DurationText}.");
-    }
-
-    /// <summary>seek body — parses a seconds/mm:ss position and seeks the engine. UI-bound (Position/lyrics), so
-    /// the seek is marshalled; errors when nothing is loaded or the position can't be parsed.</summary>
-    private async Task<ToolResult> SeekAsync(string? positionText)
-    {
-        if (CurrentPath is null)
-            return ToolResult.Error("no track", "No track is loaded to seek.");
-
-        if (ParsePosition(positionText) is not { } target)
-            return ToolResult.Error("invalid position",
-                $"Couldn't read a position from '{positionText}'. Give whole seconds (e.g. 90) or mm:ss (e.g. 1:30).");
-
-        bool ok = await _shell.RunOnUiAsync(async () =>
-        {
-            if (!await EnsureEngineLoadedAsync()) return false;
-            _engine!.Seek(target);
-            Position = _engine.Position;
-            Lyrics.UpdatePosition(Position);
-            return true;
-        });
-
-        return ok
-            ? ToolResult.Ok($"seeked to {PositionText}", $"Seeked to {PositionText} of {DurationText}.")
-            : ToolResult.Error("couldn't seek", "The track couldn't be loaded to seek to that position.");
-    }
-
-    /// <summary>next_track / previous_track body — steps the queue through the existing Next/Previous logic
-    /// (which changes CurrentPath and reloads UI-bound metadata), marshalled to the UI thread; no-ops at the ends.</summary>
-    private async Task<ToolResult> NavigateAsync(bool forward)
-    {
-        if (CurrentPath is null)
-            return ToolResult.Error("no track", "No track is loaded to navigate.");
-
-        if (forward ? !HasNext : !HasPrevious)
-            return ToolResult.Ok(
-                forward ? "already at the last track" : "already at the first track",
-                $"Already at the {(forward ? "last" : "first")} track ({_index + 1} of {_paths.Count}).");
-
-        Task? nav = null;
-        await _shell.RunOnUiAsync(() => nav = forward ? Next() : Previous());
-        if (nav is not null) await nav;
-
-        return ToolResult.Ok(
-            $"track {_index + 1} of {_paths.Count}",
-            $"Now on \"{ResolvedName()}\"{ArtistSuffix()} — track {_index + 1} of {_paths.Count}.");
-    }
-
-    /// <summary>" by {Artist}" when an artist is known, else empty — for one-line now-playing summaries.</summary>
-    private string ArtistSuffix() => string.IsNullOrWhiteSpace(Artist) ? "" : $" by {Artist}";
-
-    /// <summary>Parses a seek position: whole/fractional seconds, or mm:ss / h:mm:ss. Null if unparseable.</summary>
-    private static TimeSpan? ParsePosition(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return null;
-        var s = text.Trim();
-
-        if (s.Contains(':'))
-        {
-            var parts = s.Split(':');
-            if (parts.Length is < 2 or > 3) return null;
-            double total = 0;
-            foreach (var part in parts)
-            {
-                if (!double.TryParse(part, NumberStyles.Any, CultureInfo.InvariantCulture, out var v) || v < 0)
-                    return null;
-                total = total * 60 + v;
-            }
-            return TimeSpan.FromSeconds(total);
-        }
-
-        return double.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out var secs) && secs >= 0
-            ? TimeSpan.FromSeconds(secs)
-            : null;
-    }
 
     /// <summary>
     /// A reminder of the track for the conversation context panel: its cover, its own title and artist where the

@@ -55,4 +55,22 @@ public class MediaInfoTests
     [TestMethod]
     public void MediaInfo_Sections_DefaultToEmpty()
         => Assert.AreEqual(0, new MediaInfo { FileName = "x", Summary = "y" }.Sections.Count);
+
+    [TestMethod]
+    public void ChannelLayouts_ReadAsTheyAreKnown_InThePanelAndInTheReport()
+    {
+        Assert.AreEqual("5.1", MediaInfoReader.ChannelLabel(6));
+        Assert.AreEqual("7.1", MediaInfoReader.ChannelReportLabel(8));
+        Assert.AreEqual("Stereo", MediaInfoReader.ChannelReportLabel(2), "the report the assistant reads is English");
+        Assert.AreEqual("3 ch", MediaInfoReader.ChannelReportLabel(3));
+        Assert.AreEqual("—", MediaInfoReader.ChannelLabel(0));
+    }
+
+    [TestMethod]
+    public void ACodecWithNoDescription_IsNamedByItsFourCharacterCode()
+    {
+        Assert.AreEqual("H264", MediaInfoReader.FourCc(0x34363268));   // 'h','2','6','4'
+        Assert.AreEqual("MP4A", MediaInfoReader.FourCc(0x6134706D));   // 'm','p','4','a'
+        Assert.AreEqual("0", MediaInfoReader.FourCc(0));
+    }
 }

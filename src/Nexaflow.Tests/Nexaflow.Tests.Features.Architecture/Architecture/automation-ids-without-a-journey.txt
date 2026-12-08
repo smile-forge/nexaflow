@@ -63,15 +63,7 @@ PlaceholderPage_Headline
 # src/Nexaflow.Core/Views/SetupWizardWindow.xaml
 WizardBackButton
 
-# src/Nexaflow.Features/Nexaflow.Features.Audio/Controls/AudioMiniTransport.xaml
-Audio_Chrome_Next
-Audio_Chrome_PlayPause
 
-# src/Nexaflow.Features/Nexaflow.Features.Audio/Views/AudioView.xaml
-Audio_BackgroundToggle
-Audio_Next
-Audio_PlaylistToggle
-Audio_Previous
 
 
 
@@ -81,8 +73,7 @@ Dotnet_TargetButton
 
 
 
-# src/Nexaflow.Features/Nexaflow.Features.Font/Views/FontContextPreview.xaml
-FontContextPreview
+
 
 # src/Nexaflow.Features/Nexaflow.Features.Images/Views/ImageContextPreview.xaml
 ImageContextPreview
@@ -133,13 +124,12 @@ Projects_Refresh
 
 
 
-# src/Nexaflow.Features/Nexaflow.Features.Video/Views/VideoControls.xaml
+# src/Nexaflow.Features/Nexaflow.Features.Video/Views/VideoTransportBar.axaml
+# The CC button shows only when the file has text tracks; the corpus clip is a 24-byte container that decodes
+# nothing, so it cannot be reached.
 Video_Subtitles
-# A track row exists only inside the CC menu, and the CC button only when the file has text tracks; the
-# corpus clip is a 24-byte container that decodes nothing, so neither can be reached.
-Video_SubtitleTrack
 
-# src/Nexaflow.Features/Nexaflow.Features.Video/Views/VideoView.xaml
+# src/Nexaflow.Features/Nexaflow.Features.Video/Views/VideoView.axaml
 Video_BigPlay
 # Scene-strip thumbnails are built from decoded keyframes, which the undecodable corpus clip never yields.
 Video_Keyframe

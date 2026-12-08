@@ -3,8 +3,8 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Media;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Font.Models;
 using Nexaflow.Features.Common.Search;
 using Nexaflow.Features.Font.ViewModels;
 using Nexaflow.Search;
@@ -44,17 +44,16 @@ public class FontSearchableTests : SearchableContentConformanceTests
 
     /// <summary>
     /// Four fonts whose names the test controls. They are built through the failed-load route on purpose:
-    /// every other route takes its display name from the <see cref="FontFamily"/>, and WPF resolves a family
-    /// name it does not have installed to a fallback — seed "alpha42 Sans" and four rows come back called
-    /// "Arial". A file that couldn't be read keeps its filename, which is the only name a unit test can
+    /// every other route takes its display name from the font's own tables, which a unit test does not
+    /// write. A file that couldn't be read keeps its filename, which is the only name a unit test can
     /// choose. Search reads <c>DisplayName</c> and nothing else, so the load state doesn't affect what is
     /// under test.
     /// </summary>
     private static FontViewModel Build()
     {
-        var vm = new FontViewModel(null, RunningShell(), VirtualFileSystem.Instance);
+        var vm = new FontViewModel(null, RunningShell(), VirtualFileSystem.Instance, new InstalledFonts());
         foreach (var name in new[] { Alpha1, "beta-serif.ttf", Alpha2, "gamma-display.woff" })
-            vm.Fonts.Add(FontItemViewModel.Failed($@"C:\fonts\{name}", "not a real font file"));
+            vm.Fonts.Add(new FontItemViewModel(LoadedFont.Failed($@"C:\fonts\{name}", "not a real font file")));
 
         // Guard the fixture itself: a display name that stopped round-tripping would otherwise fail the
         // suite below in a dozen confusing places instead of one clear one.

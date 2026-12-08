@@ -18,19 +18,34 @@ Plays a video file in a tab.
 - Play and pause. Clicking anywhere on the picture does the same. [Show me](locate:Video_PlayPause)
 - Skip back or forward five seconds at a time. [Show me](locate:Video_StepBack,Video_StepForward)
 - Scrub with the timeline. Elapsed time is on its left, total on its right. [Show me](locate:Video_SeekBar)
-- Mute [Show me](locate:Video_Mute), or set the level on a 0–100 volume slider [Show me](locate:Video_Volume). The two are separate.
+- Mute [Show me](locate:Video_Mute), or set the level on a 0–100 volume slider — the mouse wheel over it steps it too [Show me](locate:Video_Volume). The two are separate.
 - Choose 1×, 1.25×, 1.5× or 2× speed. The button shows the rate you are on. [Show me](locate:Video_Speed)
 - Switching to another tab pauses the video. Press play again when you come back.
+
+## Keys
+
+The same keys work in the tab and in fullscreen:
+
+| Key | Does |
+|---|---|
+| Space or K | Play or pause |
+| ← / → | Back or forward five seconds |
+| ↑ / ↓ | Volume up or down |
+| M | Mute or unmute |
+| F | Fullscreen, or back to the tab |
+| I | Show or hide the info panel |
+| Esc | Leave fullscreen |
 
 ## Subtitles and scenes
 
 - If the file carries text tracks, a **CC** button appears on the bar. It lists every subtitle track the file declares — named from the track's own name, description or language — plus **Off**. A file with no text tracks does not show the button. [Show me](locate:Video_Subtitles)
 - The scene strip is 32 thumbnails sampled evenly across the clip, each stamped with the time it came from. Click one to jump there. Click one before you have started the video and it starts and lands on that point once the first frame is up. [Show me](locate:Video_SceneStripToggle)
+- The scene you are watching is framed in the accent colour, and the strip scrolls to keep it in view as the video plays.
 - Sampling runs on a second, short-lived decoder, so building the strip does not disturb what you are watching. The first thumbnail is the still you see before pressing play.
 
 ## File details
 
-- Open the info panel to see what the player read out of the media. Rows appear only when the file reports them. [Show me](locate:Video_InfoToggle)
+- Open the info panel to see what the player read out of the media. Rows appear only when the file reports them, and their values can be selected and copied. [Show me](locate:Video_InfoToggle)
 - File: name, container, size on disk and duration.
 - Video: codec, resolution, frame rate and bitrate.
 - Audio: codec, channel layout, sample rate and language.
@@ -38,13 +53,14 @@ Plays a video file in a tab.
 
 ## Cutting something out of a frame
 
-- Pause on the frame you want and press ✂. The frame opens at the video's own size in the image editor's Cut out, where you click the thing to keep — or name it — and copy or save it without its background. The frame opens as a draft: **Save as** keeps it, and until then it is kept only until Windows clears its temporary files. [Show me](locate:Video_CutOutFrame)
+- Pause on the frame you want and press the scissors. The frame opens at the video's own size in the image editor's Cut out, where you click the thing to keep — or name it — and copy or save it without its background. The frame opens as a draft: **Save as** keeps it, and until then it is kept only until Windows clears its temporary files. [Show me](locate:Video_CutOutFrame)
 - A clip the assistant makes with nowhere asked to save it opens here as a draft, with a strip over it saying it is not saved yet: **Save as** keeps it where you choose, and the tab becomes that file.
 
 ## Fullscreen
 
-- Open a borderless window over the whole display, with the same transport bar driving the same playback. [Show me](locate:Video_Fullscreen)
-- Esc returns you to the tab, and Space toggles playback while you are there.
+- Fill the whole display with the video, with the same transport bar driving the same playback. Double-clicking the picture does the same. [Show me](locate:Video_Fullscreen)
+- While the video plays and the mouse rests, the bar fades and the pointer hides; move the mouse to bring them back.
+- Esc, a double-click or the same button returns you to the tab.
 
 ## The assistant
 

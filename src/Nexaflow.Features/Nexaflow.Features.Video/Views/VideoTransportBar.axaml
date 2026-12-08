@@ -1,0 +1,143 @@
+<!--
+    The transport bar, shared by the tab and the fullscreen window over the same page: play/pause and the five-second steps on the
+    left; the time either side of the scrubber in the middle; mute, volume, speed, subtitles and the strip, info, cut-out and
+    fullscreen toggles on the right. The speed and subtitle menus are menu flyouts over their buttons, which close themselves once
+    an entry has run its command.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Video.ViewModels"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             x:Class="Nexaflow.Features.Video.Views.VideoTransportBar"
+             x:DataType="vm:VideoViewModel">
+
+    <Border Classes="transportBar">
+        <DockPanel LastChildFill="True">
+            <!-- Left: play/pause and the steps -->
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                <!-- Named for what it does now, as its glyph shows: Play, or Pause while playing. -->
+                <Button Classes="transport" Command="{Binding TogglePlayPauseCommand}"
+                        ToolTip.Tip="{loc:Str Video.Transport.PlayPause}"
+                        AutomationProperties.Name="{loc:Str Video.Transport.PlayPause}"
+                        AutomationProperties.AutomationId="Video_PlayPause">
+                    <Panel>
+                        <icons:IconGlyph Icon="fluent-filled:play" IsVisible="{Binding !IsPlaying}"/>
+                        <icons:IconGlyph Icon="fluent-filled:pause" IsVisible="{Binding IsPlaying}"/>
+                    </Panel>
+                </Button>
+                <Button Classes="transport" Command="{Binding StepBackCommand}"
+                        ToolTip.Tip="{loc:Str Video.Transport.Back}"
+                        AutomationProperties.Name="{loc:Str Video.Transport.Back}"
+                        AutomationProperties.AutomationId="Video_StepBack">
+                    <icons:IconGlyph Icon="fluent-filled:rewind"/>
+                </Button>
+                <Button Classes="transport" Command="{Binding StepForwardCommand}"
+                        ToolTip.Tip="{loc:Str Video.Transport.Forward}"
+                        AutomationProperties.Name="{loc:Str Video.Transport.Forward}"
+                        AutomationProperties.AutomationId="Video_StepForward">
+                    <icons:IconGlyph Icon="fluent-filled:fast_forward"/>
+                </Button>
+            </StackPanel>
+
+            <!-- Right: sound, speed, subtitles and the page's toggles -->
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Classes="transport" Command="{Binding ToggleMuteCommand}"
+                        ToolTip.Tip="{loc:Str Video.Transport.Mute}"
+                        AutomationProperties.Name="{loc:Str Video.Transport.Mute}"
+                        AutomationProperties.AutomationId="Video_Mute">
+                    <Panel>
+                        <icons:IconGlyph Icon="fluent:speaker_2" IsVisible="{Binding !IsMuted}"/>
+                        <icons:IconGlyph Icon="fluent:speaker_mute" IsVisible="{Binding IsMuted}"/>
+                    </Panel>
+                </Button>
+                <!-- The wheel over it steps the volume too (VideoTransportBar.OnVolumeWheel). -->
+                <Slider Name="VolumeSlider" Theme="{DynamicResource VideoSlider}" Width="70" Margin="2,0,6,0"
+                        Minimum="0" Maximum="100" SmallChange="5" LargeChange="10"
+                        Value="{Binding Volume, Mode=TwoWay}"
+                        ToolTip.Tip="{loc:Str Video.Transport.Volume}"
+                        AutomationProperties.Name="{loc:Str Video.Transport.Volume}"
+                        AutomationProperties.AutomationId="Video_Volume"/>
+
+                <!-- Playback speed: the button reads the rate it is on, and the menu ticks it. -->
+                <Button Name="SpeedButton" Classes="transport" Content="{Binding RateLabel}"
+                        ToolTip.Tip="{loc:Str Video.Transport.Speed}"
+                        AutomationProperties.AutomationId="Video_Speed">
+                    <Button.Flyout>
+                        <MenuFlyout Placement="TopEdgeAlignedLeft">
+                            <MenuItem Header="1×" ToggleType="Radio" GroupName="VideoSpeed"
+                                      IsChecked="{Binding RateLabel, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=1×}"
+                                      AutomationProperties.AutomationId="Video_Speed_1x"
+                                      Command="{Binding SetSpeedCommand}" CommandParameter="1"/>
+                            <MenuItem Header="1.25×" ToggleType="Radio" GroupName="VideoSpeed"
+                                      IsChecked="{Binding RateLabel, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=1.25×}"
+                                      AutomationProperties.AutomationId="Video_Speed_1_25x"
+                                      Command="{Binding SetSpeedCommand}" CommandParameter="1.25"/>
+                            <MenuItem Header="1.5×" ToggleType="Radio" GroupName="VideoSpeed"
+                                      IsChecked="{Binding RateLabel, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=1.5×}"
+                                      AutomationProperties.AutomationId="Video_Speed_1_5x"
+                                      Command="{Binding SetSpeedCommand}" CommandParameter="1.5"/>
+                            <MenuItem Header="2×" ToggleType="Radio" GroupName="VideoSpeed"
+                                      IsChecked="{Binding RateLabel, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=2×}"
+                                      AutomationProperties.AutomationId="Video_Speed_2x"
+                                      Command="{Binding SetSpeedCommand}" CommandParameter="2"/>
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+
+                <!-- Subtitles: only when the file has text tracks. The menu is filled as it opens, from the tracks the player
+                     has then, the one shown ticked (VideoTransportBar.OnSubtitleMenuOpening). -->
+                <Button Name="SubtitleButton" Classes="transport" IsVisible="{Binding HasSubtitles}"
+                        ToolTip.Tip="{loc:Str Video.Transport.Subtitles}"
+                        AutomationProperties.Name="{loc:Str Video.Transport.Subtitles}"
+                        AutomationProperties.AutomationId="Video_Subtitles">
+                    <icons:IconGlyph Icon="fluent:closed_caption"/>
+                    <Button.Flyout>
+                        <MenuFlyout Placement="TopEdgeAlignedLeft"/>
+                    </Button.Flyout>
+                </Button>
+
+                <Button Classes="transport" Command="{Binding ToggleSceneStripCommand}"
+                        ToolTip.Tip="{loc:Str Video.Transport.SceneStrip}"
+                        AutomationProperties.Name="{loc:Str Video.Transport.SceneStrip}"
+                        AutomationProperties.AutomationId="Video_SceneStripToggle">
+                    <icons:IconGlyph Icon="fluent:filmstrip"/>
+                </Button>
+                <Button Classes="transport" Command="{Binding ToggleInfoPanelCommand}"
+                        ToolTip.Tip="{loc:Str Video.Transport.Info}"
+                        AutomationProperties.Name="{loc:Str Video.Transport.Info}"
+                        AutomationProperties.AutomationId="Video_InfoToggle">
+                    <icons:IconGlyph Icon="fluent:info"/>
+                </Button>
+                <Button Classes="transport" Command="{Binding CutOutFrameCommand}"
+                        ToolTip.Tip="{loc:Str Video.CutOutFrame}"
+                        AutomationProperties.Name="{loc:Str Video.CutOutFrame}"
+                        AutomationProperties.AutomationId="Video_CutOutFrame">
+                    <icons:IconGlyph Icon="fluent:cut"/>
+                </Button>
+                <Button Classes="transport" Command="{Binding ToggleFullScreenCommand}"
+                        ToolTip.Tip="{loc:Str Video.Transport.Fullscreen}"
+                        AutomationProperties.Name="{loc:Str Video.Transport.Fullscreen}"
+                        AutomationProperties.AutomationId="Video_Fullscreen">
+                    <Panel>
+                        <icons:IconGlyph Icon="fluent:full_screen_maximize" IsVisible="{Binding !IsFullScreen}"/>
+                        <icons:IconGlyph Icon="fluent:full_screen_minimize" IsVisible="{Binding IsFullScreen}"/>
+                    </Panel>
+                </Button>
+            </StackPanel>
+
+            <!-- Centre: the time either side of the scrubber, which fills the rest -->
+            <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center" Margin="6,0">
+                <TextBlock Grid.Column="0" Text="{Binding PositionDisplay}" Margin="2,0,8,0"
+                           VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
+                <Slider Grid.Column="1" Theme="{DynamicResource VideoSlider}"
+                        Minimum="0" Maximum="{Binding DurationSeconds}"
+                        Value="{Binding PositionSeconds, Mode=TwoWay}"
+                        AutomationProperties.Name="{loc:Str Video.Transport.Seek}"
+                        AutomationProperties.AutomationId="Video_SeekBar"/>
+                <TextBlock Grid.Column="2" Text="{Binding DurationDisplay}" Margin="8,0,2,0"
+                           VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+            </Grid>
+        </DockPanel>
+    </Border>
+</UserControl>

@@ -1,22 +1,43 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    The Font viewer: an editable preview string set at once in every font on a compare list, a details panel for the selected font,
+    its faces and its paged glyph map, the Add-a-font overlay, and two read-only tools for the assistant. What it holds that no view
+    needs is its model (Models/: a font file's faces read from their own OpenType tables, the installed families, the detail rows,
+    and the specimen picture the assistant looks at); the view-models stand over it, drawn by Avalonia views (Views/, [ViewFor]) that
+    set text in each face, so the feature ships with the Avalonia shell, which finds it in its catalog.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <!-- SkiaSharp: the installed families and their faces, from the system's font manager — the list the shell draws text from —
+         and the specimen picture the assistant is shown, drawn from a face's own bytes and shaped by HarfBuzz. At the version the
+         shell's other Skia users carry, so one native Skia ships; x64 natives resolve because the solution is x64-pinned
+         (Directory.Build.props). -->
+    <PackageReference Include="SkiaSharp" Version="4.155.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.155.0" />
+    <PackageReference Include="SkiaSharp.HarfBuzz" Version="4.155.0" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
+    <!-- The VFS a font file is read through, on disk, in an archive or on a location. -->
+    <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- [ViewFor], {loc:Str} and the page search's chip. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
 
 </Project>

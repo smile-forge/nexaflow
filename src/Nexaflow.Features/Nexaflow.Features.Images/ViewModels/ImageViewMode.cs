@@ -29,4 +29,5 @@ public enum ImageViewMode
     Album,      // wrapping thumbnail grid
     Explore,    // thumbnail strip on the left, selected image on the right
     Collage,    // scattered, tilted thumbnails on a pan/zoom canvas
+    Compare,    // the pictures picked, side by side, zoomed together
 }

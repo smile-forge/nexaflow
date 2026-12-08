@@ -20,6 +20,8 @@
   "Audio.Transport.PlayPauseTip": "Play / Pause",
   "Audio.Transport.StopTip": "Stop",
   "Audio.Transport.NextTip": "Next",
+  "Audio.Transport.VolumeTip": "Volume — the wheel and the Up and Down keys set it too",
+  "Audio.Waveform.Tip": "Click to jump there, drag to scrub",
   "Audio.Chrome.PlayPauseTip": "Play / pause",
   "Audio.Chrome.NextTip": "Next track",
   "Audio.Tags.Header": "Tags",

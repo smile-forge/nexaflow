@@ -1,0 +1,21 @@
+<!--
+    The audio player's own colour tokens, shipped as an IThemeContribution so they merge BELOW the active theme: every theme gets
+    these defaults, and any theme may retune a key by name (a warmer spectrum on a given theme, say) without the shell or the
+    feature referencing each other. The code-drawn spectrum and waveform read them as brush properties bound in AudioView.axaml.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Spectrum bar gradient (bottom → top). -->
+    <SolidColorBrush x:Key="Audio.Spectrum.Low"  Color="#3B82F6"/>
+    <SolidColorBrush x:Key="Audio.Spectrum.High" Color="#22D3EE"/>
+
+    <!-- Waveform: the played portion vs the remainder. -->
+    <SolidColorBrush x:Key="Audio.Waveform.Played"   Color="#3B82F6"/>
+    <SolidColorBrush x:Key="Audio.Waveform.Unplayed" Color="#4B5563"/>
+
+    <!-- Lyrics: the current line vs the rest. -->
+    <SolidColorBrush x:Key="Audio.Lyrics.Active"   Color="#F8FAFC"/>
+    <SolidColorBrush x:Key="Audio.Lyrics.Inactive" Color="#7E8794"/>
+
+</ResourceDictionary>
