@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nexaflow.Features.WindowsFileSystem.Model;
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
+using Nexaflow.FilePane;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.Localization.Formatting;
@@ -39,15 +40,15 @@ internal static class FsTool
         FileSystemModel model, string folder, CancellationToken ct)
     {
         var folders    = new List<string>();
-        var files      = new List<FileSystemEntry>();
+        var files      = new List<FilePaneItem>();
         var companions = model.Companions.Listing();
         await foreach (var entry in model.Vfs.EnumerateAsync(folder, ct))
         {
             if (entry.IsDirectory) { folders.Add(entry.Name); continue; }
-            var row = new FileSystemEntry { Name = entry.Name, FullPath = Path.Combine(folder, entry.Name) };
+            var row = new FilePaneItem { Name = entry.Name, Path = Path.Combine(folder, entry.Name) };
             if (!companions.Hold(row)) files.Add(row);
         }
-        files.AddRange(companions.Finish());
+        files.AddRange(companions.Finish().Orphans);
         return (folders, [.. files.Select(f => f.Name)]);
     }
 
@@ -65,19 +66,19 @@ internal static class FsTool
         {
             var folder     = pending.Dequeue();
             var companions = model.Companions.Listing();
-            var rows       = new List<FileSystemEntry>();
+            var rows       = new List<FilePaneItem>();
             try
             {
                 await foreach (var entry in model.Vfs.EnumerateAsync(folder, ct))
                 {
-                    var row = new FileSystemEntry { Name = entry.Name, FullPath = Path.Combine(folder, entry.Name), IsDirectory = entry.IsDirectory };
-                    if (entry.IsDirectory && recursive) pending.Enqueue(row.FullPath);
+                    var row = new FilePaneItem { Name = entry.Name, Path = Path.Combine(folder, entry.Name), IsFolder = entry.IsDirectory };
+                    if (entry.IsDirectory && recursive) pending.Enqueue(row.Path);
                     if (!companions.Hold(row)) rows.Add(row);
                 }
             }
             catch (Exception ex) when (folder != basePath && ex is IOException or UnauthorizedAccessException) { continue; }
-            rows.AddRange(companions.Finish());
-            found.AddRange(rows.Where(r => System.IO.Enumeration.FileSystemName.MatchesWin32Expression(glob, r.Name, ignoreCase: true)).Select(r => r.FullPath));
+            rows.AddRange(companions.Finish().Orphans);
+            found.AddRange(rows.Where(r => System.IO.Enumeration.FileSystemName.MatchesWin32Expression(glob, r.Name, ignoreCase: true)).Select(r => r.Path));
         }
         return found.Count > max ? found.GetRange(0, max) : found;
     }

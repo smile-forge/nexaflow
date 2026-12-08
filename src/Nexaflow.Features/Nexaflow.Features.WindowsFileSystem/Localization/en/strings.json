@@ -1,5 +1,6 @@
 {
-  "WindowsFileSystem.ThisPc.Title": "This PC",
+  "WindowsFileSystem.ThisPc.HoldsNoFiles": "This PC holds places, not files.",
+    "WindowsFileSystem.ThisPc.Title": "This PC",
   "WindowsFileSystem.Folders.Desktop": "Desktop",
   "WindowsFileSystem.Folders.Documents": "Documents",
   "WindowsFileSystem.Folders.Downloads": "Downloads",

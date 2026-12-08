@@ -3,23 +3,23 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 
-namespace Nexaflow.Features.WindowsFileSystem.Controls;
+namespace Nexaflow.Visuals.Avalonia.FilePane.Controls;
 
 /// <summary>
-/// A sortable file-list column's header: its words, and beside them a pair of chevrons — or the one the rows run by, in the accent colour, on the column the
-/// rows are sorted by. The order is the listing's own (folders first, then by the column), so the header shows it rather
-/// than the grid working one out.
+/// A sortable column's header: its words, and beside them a pair of chevrons — or the one the rows run by, in the accent colour,
+/// on the column the rows are sorted by. The order is the listing's own (folders first, then by the column), so the header shows
+/// it rather than the grid working one out.
 /// </summary>
 public sealed class SortHeader : Grid
 {
     public static readonly StyledProperty<string> LabelProperty =
         AvaloniaProperty.Register<SortHeader, string>(nameof(Label), string.Empty);
 
-    /// <summary>The entry property this column sorts by.</summary>
+    /// <summary>The key this column sorts by.</summary>
     public static readonly StyledProperty<string> KeyProperty =
         AvaloniaProperty.Register<SortHeader, string>(nameof(Key), string.Empty);
 
-    /// <summary>The property the rows are sorted by now.</summary>
+    /// <summary>The key the rows are sorted by now.</summary>
     public static readonly StyledProperty<string?> ActiveKeyProperty =
         AvaloniaProperty.Register<SortHeader, string?>(nameof(ActiveKey));
 
@@ -32,7 +32,7 @@ public sealed class SortHeader : Grid
     private static readonly Geometry Down = Geometry.Parse("M0,0 L9,0 L4.5,5 Z");
     private static readonly Geometry Either = Geometry.Parse("M1,4 L4.5,0 L8,4 Z M1,6 L4.5,10 L8,6 Z");
 
-    private readonly Avalonia.Controls.Shapes.Path _glyph = new() { Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly global::Avalonia.Controls.Shapes.Path _glyph = new() { Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
 
     public SortHeader()
     {
@@ -80,6 +80,6 @@ public sealed class SortHeader : Grid
         _label.Text = Label;
         bool sorted = Key.Length > 0 && string.Equals(ActiveKey, Key, StringComparison.Ordinal);
         _glyph.Data = !sorted ? Either : Ascending ? Up : Down;
-        _glyph.Bind(Avalonia.Controls.Shapes.Shape.FillProperty, this.GetResourceObservable(sorted ? "AccentBrush" : "TextMutedBrush"));
+        _glyph.Bind(global::Avalonia.Controls.Shapes.Shape.FillProperty, this.GetResourceObservable(sorted ? "AccentBrush" : "TextMutedBrush"));
     }
 }

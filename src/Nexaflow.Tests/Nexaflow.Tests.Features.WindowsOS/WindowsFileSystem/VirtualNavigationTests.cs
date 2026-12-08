@@ -42,7 +42,7 @@ public class VirtualNavigationTests
     public async Task EnteringAProvidedLocationListsItsContents()
     {
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPc();
+        var vm = fx.ThisPcTab();
 
         await vm.BrowseToAsync(fx.VirtualRoot);
         WaitForEntries(vm, 2);
@@ -56,7 +56,7 @@ public class VirtualNavigationTests
     public async Task NothingInsideAProvidedLocationEverRevealsTheRealFolder()
     {
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPc();
+        var vm = fx.ThisPcTab();
 
         await vm.BrowseToAsync(fx.VirtualRoot);
         WaitForEntries(vm, 2);
@@ -73,7 +73,7 @@ public class VirtualNavigationTests
         // The regression this guards: the streaming loader reports FileSystemInfo.FullName, which IS the
         // real path. Child paths must be composed from the virtual parent instead.
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPc();
+        var vm = fx.ThisPcTab();
 
         await vm.BrowseToAsync(Path.Combine(fx.VirtualRoot, "Documents"));
         WaitForEntries(vm, 2);
@@ -87,7 +87,7 @@ public class VirtualNavigationTests
     public async Task GoingUpWalksBackToTheProvidedRootAndThenToThisPc()
     {
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPc();
+        var vm = fx.ThisPcTab();
 
         await vm.BrowseToAsync(Path.Combine(fx.VirtualRoot, "Documents", "Nested"));
         Assert.AreEqual($@"{fx.VirtualRoot}\Documents\Nested", vm.CurrentPath);
@@ -109,7 +109,7 @@ public class VirtualNavigationTests
     public async Task TheBreadcrumbNamesTheLocationNotItsId()
     {
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPc();
+        var vm = fx.ThisPcTab();
 
         await vm.BrowseToAsync(Path.Combine(fx.VirtualRoot, "Documents"));
 
@@ -124,13 +124,13 @@ public class VirtualNavigationTests
     public async Task AVirtualPathSurvivesTheRoundTripThroughSavedTabState()
     {
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPc();
+        var vm = fx.ThisPcTab();
         await vm.BrowseToAsync(Path.Combine(fx.VirtualRoot, "Documents"));
 
         // What the page registration persists is the last breadcrumb's path.
         var persisted = (await Crumbs(vm))[^1].Path;
 
-        var restored = fx.ThisPc();
+        var restored = fx.ThisPcTab();
         await restored.BrowseToAsync(persisted);
 
         Assert.AreEqual($@"{fx.VirtualRoot}\Documents", restored.CurrentPath);
@@ -140,7 +140,7 @@ public class VirtualNavigationTests
     public async Task TheTreeExpandsAProvidedLocationIntoItsRealSubfolders()
     {
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPc();
+        var vm = fx.ThisPcTab();
 
         var node = vm.TreeRoots.Single(n => n.Kind == TreeNodeKind.ThisPc)
                      .Children.Single(c => c.FullPath == fx.VirtualRoot);
@@ -196,7 +196,7 @@ public class VirtualNavigationTests
     public async Task ATabInsideAProvidedLocationCannotFollowItAfterItIsWithdrawn()
     {
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPc();
+        var vm = fx.ThisPcTab();
         await vm.BrowseToAsync(fx.VirtualRoot);
         Assert.AreEqual(fx.VirtualRoot, vm.CurrentPath);
 

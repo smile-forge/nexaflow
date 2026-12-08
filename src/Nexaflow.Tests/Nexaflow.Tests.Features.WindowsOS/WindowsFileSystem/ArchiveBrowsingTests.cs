@@ -10,6 +10,7 @@ using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.IO.Common;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Features.WindowsFileSystem.Model;
+using Nexaflow.FilePane;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -59,7 +60,7 @@ public class ArchiveBrowsingTests
     {
         using var fix = new Fixture();
         // Simulate the browser sitting in the real folder, then double-clicking the zip.
-        var zipEntry = new FileSystemEntry { Name = "a.zip", FullPath = fix.ZipPath, IsDirectory = false };
+        var zipEntry = new FilePaneItem { Name = "a.zip", FullPath = fix.ZipPath, IsDirectory = false };
         await fix.Vm.OpenEntryCommand.ExecuteAsync(zipEntry);
         await fix.Vm.EntriesLoaded;
 

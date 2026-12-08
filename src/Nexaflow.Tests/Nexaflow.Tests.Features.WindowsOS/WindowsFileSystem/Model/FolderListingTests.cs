@@ -4,6 +4,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.WindowsFileSystem.Model;
 using Nexaflow.IO.Common;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.FilePane;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem.Model;
 
@@ -45,10 +46,10 @@ public class FolderListingTests
     {
         var model = await ModelHarness.AtAsync(_scratch);
 
-        model.Listing.SortBy(nameof(FileSystemEntry.SizeBytes));
+        model.Listing.SortBy(nameof(FilePaneItem.SizeBytes));
         CollectionAssert.AreEqual(new[] { "zeta", "alpha.txt", "big.txt" }, model.Listing.Entries.Select(e => e.Name).ToArray());
 
-        model.Listing.SortBy(nameof(FileSystemEntry.SizeBytes));
+        model.Listing.SortBy(nameof(FilePaneItem.SizeBytes));
         Assert.IsFalse(model.Listing.SortAscending);
         CollectionAssert.AreEqual(new[] { "zeta", "big.txt", "alpha.txt" }, model.Listing.Entries.Select(e => e.Name).ToArray());
     }
@@ -56,8 +57,8 @@ public class FolderListingTests
     [TestMethod]
     public void AFilter_LetsThroughOnlyItsKind_AndNoFilterLetsThroughEverything()
     {
-        var folder = new FileSystemEntry { Name = "f", IsDirectory = true };
-        var file   = new FileSystemEntry { Name = "g" };
+        var folder = new FilePaneItem { Name = "f", IsDirectory = true };
+        var file   = new FilePaneItem { Name = "g" };
 
         var folders = FolderListing.FilterFor(EntryFilter.FoldersOnly)!;
         var files   = FolderListing.FilterFor(EntryFilter.FilesOnly)!;
@@ -80,11 +81,11 @@ public class FolderListingTests
         Assert.AreEqual(EntryFilter.None, model.Listing.ActiveFilter);
 
         model.Listing.ToggleFilter(EntryFilter.FoldersOnly);
-        model.Listing.SortBy(nameof(FileSystemEntry.Modified));
+        model.Listing.SortBy(nameof(FilePaneItem.Modified));
         await model.Navigation.BrowseToAsync(Path.Combine(_scratch, "zeta"));
 
         Assert.AreEqual(EntryFilter.None, model.Listing.ActiveFilter);
-        Assert.AreEqual(nameof(FileSystemEntry.Name), model.Listing.SortColumn);
+        Assert.AreEqual(nameof(FilePaneItem.Name), model.Listing.SortColumn);
         Assert.IsTrue(model.Listing.SortAscending);
     }
 

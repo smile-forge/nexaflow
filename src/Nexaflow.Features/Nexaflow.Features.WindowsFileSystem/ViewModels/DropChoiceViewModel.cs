@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.Input;
+using Nexaflow.FilePane;
 using Nexaflow.Icons;
 using Nexaflow.Localization;
 
@@ -26,13 +27,13 @@ public sealed class DropChoiceViewModel
                 new RelayCommand(() => Answer(DropChoice.Copy), () => !_answered && _target.CanExecute(_plan, DropChoice.Copy))),
             new(IconRef.Emoji("➡"), null, Str.Get("WindowsFileSystem.Drop.MoveHere"),
                 new RelayCommand(() => Answer(DropChoice.Move), () => !_answered && _target.CanExecute(_plan, DropChoice.Move))),
-            MenuEntry.Separator,
+            FilePaneMenuEntry.Separator,
             new(IconRef.Emoji("✕"), null, Str.Get("WindowsFileSystem.Common.Cancel"), new RelayCommand(Dismiss)),
         ];
     }
 
     /// <summary>The menu's lines. The destination is not among the words: the row washed under it says where "here" is.</summary>
-    public IReadOnlyList<MenuEntry> Entries { get; }
+    public IReadOnlyList<FilePaneMenuEntry> Entries { get; }
 
     /// <summary>Raised once, when the question has been answered or dismissed — the wash comes down then.</summary>
     public event Action? Answered;

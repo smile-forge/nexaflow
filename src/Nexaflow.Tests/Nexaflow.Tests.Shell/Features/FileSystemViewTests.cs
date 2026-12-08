@@ -18,6 +18,7 @@ using Nexaflow.Features.WindowsFileSystem.Operations;
 using Nexaflow.Features.WindowsFileSystem.Services;
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.Features.WindowsFileSystem.Views;
+using Nexaflow.FilePane;
 using Nexaflow.IO.Common;
 using Nexaflow.Session;
 using Nexaflow.Shell.Themes;
@@ -240,7 +241,7 @@ public class FileSystemViewTests
 
         Assert.IsFalse(drives.IsVisible);
         Assert.IsNull(drives.ItemsSource, "the drive list lets go of the rows once the folder's list has them");
-        Assert.AreEqual("one.txt", ((FileSystemEntry)RowsOnScreen(files).Single().DataContext!).Name);
+        Assert.AreEqual("one.txt", ((FilePaneItem)RowsOnScreen(files).Single().DataContext!).Name);
         window.Close();
     });
 
@@ -258,7 +259,7 @@ public class FileSystemViewTests
         vm.ToggleFolderFilterCommand.Execute(null);
         Settle(window);
         Assert.IsTrue(vm.ShowsFoldersOnly);
-        Assert.AreEqual("folder", ((FileSystemEntry)RowsOnScreen(files).Single().DataContext!).Name);
+        Assert.AreEqual("folder", ((FilePaneItem)RowsOnScreen(files).Single().DataContext!).Name);
 
         vm.ToggleFolderFilterCommand.Execute(null);
         Settle(window);
@@ -404,7 +405,7 @@ public class FileSystemViewTests
     // ── The reader's place ────────────────────────────────────────────────────
 
     /// <summary>A folder of <see cref="Photos"/> photos open in the browser, scrolled so <c>photo_0300</c> is on top.</summary>
-    private (FileSystemViewModel Vm, Window Window, NexaGrid List, FileSystemEntry Looking) ScrolledDown()
+    private (FileSystemViewModel Vm, Window Window, NexaGrid List, FilePaneItem Looking) ScrolledDown()
     {
         MakePhotos(Photos);
         var listed = Directory.EnumerateFileSystemEntries(_scratch).Count();
@@ -443,8 +444,8 @@ public class FileSystemViewTests
     {
         var (vm, window, list, looking) = ScrolledDown();
 
-        vm.Entries.Insert(0, new FileSystemEntry { Name = "new a", FullPath = Path.Combine(_scratch, "new a") });
-        vm.Entries.Insert(10, new FileSystemEntry { Name = "new b", FullPath = Path.Combine(_scratch, "new b") });
+        vm.Entries.Insert(0, new FilePaneItem { Name = "new a", FullPath = Path.Combine(_scratch, "new a") });
+        vm.Entries.Insert(10, new FilePaneItem { Name = "new b", FullPath = Path.Combine(_scratch, "new b") });
         vm.Entries.Move(5, 1000);
         Settle(window);
 

@@ -9,6 +9,7 @@ using Nexaflow.Features.WindowsFileSystem.ClientTools;
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Features.WindowsFileSystem.Model;
+using Nexaflow.FilePane;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -46,7 +47,7 @@ public class FileSystemViewModelTests
     private static FileSystemViewModel ThisPc()
     {
         var (shell, ai, configs) = Deps();
-        return new FileBrowserRuntime(shell, ai, configs, VirtualFileSystem.Instance).ThisPc();
+        return new FileBrowserRuntime(shell, ai, configs, VirtualFileSystem.Instance).ThisPcTab();
     }
 
     private static async Task<FileSystemViewModel> AtPathAsync(string path)
@@ -295,7 +296,7 @@ public class FileSystemViewModelTests
     public void OnSelectionChanged_SingleEntry_SetsSelectedEntry()
     {
         var vm    = ThisPc();
-        var entry = new FileSystemEntry { Name = "test.txt", FullPath = @"C:\test.txt" };
+        var entry = new FilePaneItem { Name = "test.txt", FullPath = @"C:\test.txt" };
 
         vm.OnSelectionChanged([entry]);
 
@@ -306,8 +307,8 @@ public class FileSystemViewModelTests
     public void OnSelectionChanged_MultipleEntries_SelectedEntry_IsNull()
     {
         var vm     = ThisPc();
-        var entry1 = new FileSystemEntry { Name = "a.txt", FullPath = @"C:\a.txt" };
-        var entry2 = new FileSystemEntry { Name = "b.txt", FullPath = @"C:\b.txt" };
+        var entry1 = new FilePaneItem { Name = "a.txt", FullPath = @"C:\a.txt" };
+        var entry2 = new FilePaneItem { Name = "b.txt", FullPath = @"C:\b.txt" };
 
         vm.OnSelectionChanged([entry1, entry2]);
 
@@ -678,7 +679,7 @@ public class FileSystemViewModelTests
         Assert.AreEqual("3 files",   vm.FileCountText);
 
         var selected = vm.Entries.First(e => !e.IsDirectory);
-        vm.Entries.Add(new FileSystemEntry { Name = "ghost", FullPath = @"X:\ghost", IsDirectory = true });
+        vm.Entries.Add(new FilePaneItem { Name = "ghost", FullPath = @"X:\ghost", IsDirectory = true });
 
         vm.OnSelectionChanged([selected]);
 

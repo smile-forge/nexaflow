@@ -5,6 +5,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.WindowsFileSystem.FileActions;
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
+using Nexaflow.Visuals.Avalonia.FilePane.Controls;
 
 namespace Nexaflow.Features.WindowsFileSystem.Controls;
 

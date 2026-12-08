@@ -8,6 +8,7 @@ using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Interaction;
 using Nexaflow.Features.WindowsFileSystem.Model;
+using Nexaflow.FilePane;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -48,11 +49,11 @@ public class FileSystemKeyboardHandlerTests
 
     /// <summary>A directory entry is the deterministic case: OpenEntry navigates rather than dispatching to
     /// the default-open resolver, so the effect is observable without the shell actually launching a viewer.</summary>
-    private FileSystemEntry Subfolder(string name)
+    private FilePaneItem Subfolder(string name)
     {
         var path = Path.Combine(_scratch, name);
         Directory.CreateDirectory(path);
-        return new FileSystemEntry { Name = name, FullPath = path, IsDirectory = true };
+        return new FilePaneItem { Name = name, FullPath = path, IsDirectory = true };
     }
 
     [TestMethod]

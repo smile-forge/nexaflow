@@ -8,6 +8,7 @@ using Nexaflow.Features.WindowsFileSystem.Services;
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Features.WindowsFileSystem.Model;
+using Nexaflow.FilePane;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -48,7 +49,7 @@ public class FolderActionMatchingTests
     private static IReadOnlyList<string> MatchedActions(string dir)
     {
         var manager = ManagerWithImageActions();
-        var selected = new List<FileSystemEntry>
+        var selected = new List<FilePaneItem>
         {
             new() { Name = Path.GetFileName(dir), FullPath = dir, IsDirectory = true },
         };
@@ -169,7 +170,7 @@ public class FolderActionMatchingTests
             var manager = new FileActionManager(new FileBrowserRuntime(shell, ai, new Dictionary<Type, IFeatureConfig>(), VirtualFileSystem.Instance).Registry);
 
             // Selecting the .zip (browsed as a container) — its entries include .dcm files, so "As DICOM" applies.
-            var selected = new List<FileSystemEntry> { new() { Name = "study.zip", FullPath = zip, IsDirectory = true } };
+            var selected = new List<FilePaneItem> { new() { Name = "study.zip", FullPath = zip, IsDirectory = true } };
             var names = manager.FilterFolderActions(selected, manager.SnapshotCanPerform().Folder)
                                .Select(a => a.DisplayName).ToList();
 

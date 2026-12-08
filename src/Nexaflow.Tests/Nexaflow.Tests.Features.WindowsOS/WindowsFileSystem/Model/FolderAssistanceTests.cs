@@ -54,7 +54,7 @@ public class FolderAssistanceTests
     [TestMethod]
     public void OnThisPc_TheAssistantReachesEveryDrive_AndActingIsHighRisk()
     {
-        var model = ModelHarness.ThisPc();
+        var model = ModelHarness.ThisPcTab();
 
         Assert.AreEqual("This PC", model.Assistance.GetSecurityContext());
         Assert.AreEqual(ContextSecurityRisk.High, model.Assistance.GetContextSecurityRisk());

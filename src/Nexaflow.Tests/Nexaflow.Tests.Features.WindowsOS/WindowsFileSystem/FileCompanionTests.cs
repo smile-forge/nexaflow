@@ -15,6 +15,7 @@ using Nexaflow.Tests.Fixtures;
 using NSubstitute;
 using Nexaflow.Icons;
 using Nexaflow.Features.WindowsFileSystem.Model;
+using Nexaflow.FilePane;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -237,7 +238,7 @@ public class FileCompanionTests
         Directory.CreateDirectory(Path.Combine(dir, "album"));
         var action = new RevertLike();
 
-        FileSystemEntry Entry(string name) => new() { Name = name, FullPath = Path.Combine(dir, name), IsDirectory = Directory.Exists(Path.Combine(dir, name)) };
+        FilePaneItem Entry(string name) => new() { Name = name, FullPath = Path.Combine(dir, name), IsDirectory = Directory.Exists(Path.Combine(dir, name)) };
         bool Offered(params string[] names) => FileActionManager.HasRequiredCompanions(action, [.. names.Select(Entry)], VirtualFileSystem.Instance);
 
         Assert.IsTrue(Offered("edited.jpg"));

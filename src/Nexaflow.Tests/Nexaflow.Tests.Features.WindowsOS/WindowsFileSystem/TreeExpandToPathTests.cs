@@ -8,6 +8,7 @@ using Nexaflow.Features.Common.Viewlets;
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Features.WindowsFileSystem.Model;
+using Nexaflow.FilePane;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -46,7 +47,7 @@ public class TreeExpandToPathTests
         return vm;
     }
 
-    private static FileSystemTreeNode Node(FileSystemViewModel vm, string name)
+    private static FilePaneTreeNode Node(FileSystemViewModel vm, string name)
         => vm.TreeRoots[0].Children.Single(c => c.Name == name);
 
     [TestMethod]

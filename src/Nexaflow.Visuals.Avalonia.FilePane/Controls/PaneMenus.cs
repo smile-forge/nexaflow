@@ -1,20 +1,19 @@
 using Avalonia.Controls;
-using Avalonia.Interactivity;
-using Nexaflow.Features.WindowsFileSystem.ViewModels;
+using Nexaflow.FilePane;
 using Nexaflow.Visuals.Avalonia.Common.Behaviors;
 using Nexaflow.Visuals.Avalonia.Icons;
 
-namespace Nexaflow.Features.WindowsFileSystem.Controls;
+namespace Nexaflow.Visuals.Avalonia.FilePane.Controls;
 
 /// <summary>
-/// The browser's right-click menus, made from the <see cref="MenuEntry"/> lines its view-model works out: each line an
-/// item with its icon and words, a destructive one in the danger colour, a rule a separator. Opened at the pointer.
+/// A pane's right-click menus, made from the <see cref="FilePaneMenuEntry"/> lines its host works out: each line an item with
+/// its icon and words, a destructive one in the danger colour, a rule a separator. Opened at the pointer.
 /// </summary>
-internal static class EntryMenus
+public static class PaneMenus
 {
-    /// <summary>Opens <paramref name="entries"/> as a menu at the pointer over <paramref name="target"/>; nothing when there
-    /// are none. <paramref name="closed"/> is told once the menu has gone, answered or not.</summary>
-    public static ContextMenu? Open(IReadOnlyList<MenuEntry> entries, Control target, Action? closed = null)
+    /// <summary>Opens <paramref name="entries"/> as a menu at the pointer over <paramref name="target"/>; nothing when there are
+    /// none. <paramref name="closed"/> is told once the menu has gone, answered or not.</summary>
+    public static ContextMenu? Open(IReadOnlyList<FilePaneMenuEntry> entries, Control target, Action? closed = null)
     {
         if (entries.Count == 0) return null;
 
@@ -24,7 +23,7 @@ internal static class EntryMenus
         return menu;
     }
 
-    private static Control ItemFor(MenuEntry entry)
+    private static Control ItemFor(FilePaneMenuEntry entry)
     {
         if (entry.IsSeparator) return new Separator();
 

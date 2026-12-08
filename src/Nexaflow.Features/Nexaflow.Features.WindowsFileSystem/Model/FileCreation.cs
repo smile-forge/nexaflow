@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nexaflow.Features.Common;
+using Nexaflow.FilePane;
 using Nexaflow.IO.Common;
 using Nexaflow.Localization;
 using System;
@@ -16,11 +17,11 @@ namespace Nexaflow.Features.WindowsFileSystem.Model;
 /// </summary>
 public sealed partial class FileCreation : ObservableObject
 {
-    private readonly FolderLocation _location;
+    private readonly FilePaneLocation _location;
     private readonly IVirtualFileSystem _vfs;
     private readonly IShellServices _shell;
 
-    public FileCreation(FolderLocation location, IVirtualFileSystem vfs, IShellServices shell)
+    public FileCreation(FilePaneLocation location, IVirtualFileSystem vfs, IShellServices shell)
     {
         _location = location;
         _vfs      = vfs;

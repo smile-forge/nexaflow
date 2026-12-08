@@ -54,7 +54,7 @@ internal sealed class ProvidedRootFixture : IDisposable
     }
 
     public FileSystemViewModel ThisPc()
-        => new FileBrowserRuntime(_shell, Substitute.For<IAIService>(), new Dictionary<Type, IFeatureConfig>(), VirtualFileSystem.Instance).ThisPc();
+        => new FileBrowserRuntime(_shell, Substitute.For<IAIService>(), new Dictionary<Type, IFeatureConfig>(), VirtualFileSystem.Instance).ThisPcTab();
 
     /// <summary>A browser opened directly at a folder (the "rooted" mode), for the real-path journey.</summary>
     public async Task<FileSystemViewModel> AtAsync(string folder)

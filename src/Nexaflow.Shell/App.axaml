@@ -26,6 +26,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://Nexaflow.Visuals.Avalonia.Common/Themes/Generic.axaml"/>
+                <ResourceInclude Source="avares://Nexaflow.Visuals.Avalonia.FilePane/Themes/FilePane.axaml"/>
                 <MergeResourceInclude Source="/Themes/ControlThemes.axaml"/>
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>

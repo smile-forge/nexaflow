@@ -23,7 +23,7 @@ public class ThisPcReattachTests
     public void ReattachingWithNothingChanged_KeepsTheRowsItAlreadyHad()
     {
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPc();
+        var vm = fx.ThisPcTab();
         vm.AttachToShell();
 
         var before = vm.Entries.ToArray();
@@ -41,7 +41,7 @@ public class ThisPcReattachTests
     public void ReattachingAfterALocationAppeared_RebuildsTheRows()
     {
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPc();
+        var vm = fx.ThisPcTab();
         vm.AttachToShell();
         var before = vm.Entries.Count;
 
@@ -60,7 +60,7 @@ public class ThisPcReattachTests
         using var fx = new ProvidedRootFixture();
         var going = new ProvidedRootFixture();
 
-        var vm = fx.ThisPc();
+        var vm = fx.ThisPcTab();
         vm.AttachToShell();
         Assert.IsTrue(vm.Entries.Any(e => e.ProviderId == going.MountId), "fixture never listed");
 

@@ -455,6 +455,9 @@
   <Project Path="src/Nexaflow.Visuals.Avalonia.Icons/Nexaflow.Visuals.Avalonia.Icons.csproj">
     <Platform Project="x64" />
   </Project>
+  <Project Path="src/Nexaflow.Visuals.Avalonia.FilePane/Nexaflow.Visuals.Avalonia.FilePane.csproj">
+    <Platform Project="x64" />
+  </Project>
   <Project Path="src/Nexaflow.Visuals.Avalonia.Common/Nexaflow.Visuals.Avalonia.Common.csproj">
     <Platform Project="x64" />
   </Project>

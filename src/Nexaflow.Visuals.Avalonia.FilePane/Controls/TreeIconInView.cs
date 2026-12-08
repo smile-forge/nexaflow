@@ -2,14 +2,14 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 
-namespace Nexaflow.Features.WindowsFileSystem.Behaviors;
+namespace Nexaflow.Visuals.Avalonia.FilePane.Controls;
 
 /// <summary>
-/// Keeps a tree node's icon in view when it scrolls into focus — never scrolls right to chase a long name, and never down
-/// past its row for the sake of the folders open beneath it. Every bring-into-view a node asks for, its own selection's or
-/// the tree's, is narrowed to the node's own row and the left edge of it the disclosure arrow and icon sit at; reaching the
-/// end of a long name would otherwise push the icon off the left of the narrow tree pane.
-/// Switch it on with <c>beh:TreeIconInView.IsEnabled="True"</c> on the tree.
+/// Keeps a tree node's icon in view when it scrolls into focus — never scrolls right to chase a long name, and never down past
+/// its row for the sake of the folders open beneath it. Every bring-into-view a node asks for, its own selection's or the
+/// tree's, is narrowed to the node's own row and the left edge of it the disclosure arrow and icon sit at; reaching the end of
+/// a long name would otherwise push the icon off the left of the narrow tree pane.
+/// Switch it on with <c>controls:TreeIconInView.IsEnabled="True"</c> on the tree.
 /// </summary>
 public static class TreeIconInView
 {
@@ -22,8 +22,8 @@ public static class TreeIconInView
     public static bool GetIsEnabled(TreeView tree) => tree.GetValue(IsEnabledProperty);
     public static void SetIsEnabled(TreeView tree, bool value) => tree.SetValue(IsEnabledProperty, value);
 
-    // A class handler, so it is heard at the node itself — before the tree's own scroll presenter, which a handler on the
-    // tree would hear only after the scroll had been made.
+    // A class handler, so it is heard at the node itself — before the tree's own scroll presenter, which a handler on the tree
+    // would hear only after the scroll had been made.
     static TreeIconInView()
         => Control.RequestBringIntoViewEvent.AddClassHandler<TreeViewItem>(OnRequestBringIntoView);
 

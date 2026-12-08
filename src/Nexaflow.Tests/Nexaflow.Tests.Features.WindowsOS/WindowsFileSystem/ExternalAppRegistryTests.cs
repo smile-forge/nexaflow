@@ -3,6 +3,7 @@ using Nexaflow.Features.WindowsFileSystem.FileActions;
 using Nexaflow.Features.WindowsFileSystem.Model;
 using Nexaflow.Features.WindowsFileSystem.Services;
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
+using Nexaflow.FilePane;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
@@ -12,13 +13,13 @@ namespace Nexaflow.Tests.Features.WindowsFileSystem;
 [CoversNode("winfs-act-customapp")]
 public class ExternalAppRegistryTests
 {
-    private static FileSystemEntry File(string path) =>
+    private static FilePaneItem File(string path) =>
         new() { Name = System.IO.Path.GetFileName(path), FullPath = path, IsDirectory = false, IsThisPcItem = false };
 
     private static int ResolveCount(ExternalAppDefinition def, params string[] paths)
     {
         ExternalAppRegistry.Instance.Update(new ExternalAppsConfig { Apps = [def] });
-        var selected = new List<FileSystemEntry>();
+        var selected = new List<FilePaneItem>();
         foreach (var p in paths) selected.Add(File(p));
         return ExternalAppRegistry.Instance.MatchingApps(selected).Count;
     }

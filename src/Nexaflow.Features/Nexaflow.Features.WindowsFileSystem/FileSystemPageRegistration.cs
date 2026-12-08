@@ -3,6 +3,7 @@ using Nexaflow.Features.WindowsFileSystem.FileActions;
 using Nexaflow.Features.WindowsFileSystem.Operations;
 using Nexaflow.Features.WindowsFileSystem.Services;
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
+using Nexaflow.FilePane;
 using Nexaflow.IO.Common;
 using Nexaflow.Localization;
 using System.Collections.Generic;
@@ -151,7 +152,7 @@ public sealed class FileSystemPageRegistration(
     private static void ApplyBreadcrumbs(
         Page tab,
         FileSystemViewModel vm,
-        IReadOnlyList<(string Label, string Path)> segments)
+        IReadOnlyList<FilePaneCrumb> segments)
     {
         var crumbs = segments.Select((seg, i) =>
         {
@@ -165,7 +166,7 @@ public sealed class FileSystemPageRegistration(
                 Path     = string.IsNullOrEmpty(capturedPath) ? null : capturedPath,
                 Content  = string.IsNullOrEmpty(capturedPath) ? null : new PlaceContent(capturedPath, PlaceNaming.OwnName),
                 Navigate = isLast ? null : (string.IsNullOrEmpty(capturedPath)
-                    ? () => vm.GoToThisPc(rebuildTree: true)
+                    ? () => _ = vm.GoToThisPcAsync()
                     : () => _ = vm.BrowseToAsync(capturedPath))
             };
         }).ToList();

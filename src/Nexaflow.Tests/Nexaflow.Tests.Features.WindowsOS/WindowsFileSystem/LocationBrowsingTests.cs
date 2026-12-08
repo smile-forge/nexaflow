@@ -9,6 +9,7 @@ using Nexaflow.IO.Location.Memory;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Localization;
 using Nexaflow.Features.WindowsFileSystem.Model;
+using Nexaflow.FilePane;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -157,7 +158,7 @@ public sealed class LocationBrowsingTests
     [DataRow(0b111_111_111, false, true, "lrwxrwxrwx", DisplayName = "a link")]
     public void PermissionsReadAsLsWritesThem(int mode, bool folder, bool link, string expected)
     {
-        var entry = new FileSystemEntry
+        var entry = new FilePaneItem
         {
             Name          = "x",
             IsDirectory   = folder,
@@ -169,7 +170,7 @@ public sealed class LocationBrowsingTests
 
     [TestMethod]
     public void AnEntryWithNoPermissions_ShowsNone()
-        => Assert.AreEqual(string.Empty, new FileSystemEntry { Name = "x" }.PermissionsLabel);
+        => Assert.AreEqual(string.Empty, new FilePaneItem { Name = "x" }.PermissionsLabel);
 
     [TestMethod]
     public async Task AFolderWindowsCanAlsoShow_IsStillWatchedThroughTheLocation()
@@ -293,7 +294,7 @@ public sealed class LocationBrowsingTests
         var row = vm.Entries.Single(e => e.Name == "at 12%3A30.txt");
         Assert.AreEqual("at 12:30.txt", row.ShownName, "the row shows the name, not the segment its path holds");
 
-        var node = new FileSystemTreeNode("docs", $@"{Root}\docs", _vfs);
+        var node = new FilePaneTreeNode("docs", $@"{Root}\docs", _vfs);
         await node.LoadChildrenAsync();
         CollectionAssert.Contains(node.Children.Select(c => c.Name).ToArray(), "q:3");
         Assert.AreEqual($@"{Root}\docs\q%3A3", node.Children.Single(c => c.Name == "q:3").FullPath);
@@ -302,8 +303,8 @@ public sealed class LocationBrowsingTests
     [TestMethod]
     public void ALink_ShowsWhereItPoints_AfterItsName()
     {
-        var link = new FileSystemEntry { Name = "python3", SymlinkTarget = "/usr/bin/python3.12" };
-        var file = new FileSystemEntry { Name = "notes.txt" };
+        var link = new FilePaneItem { Name = "python3", SymlinkTarget = "/usr/bin/python3.12" };
+        var file = new FilePaneItem { Name = "notes.txt" };
 
         Assert.IsTrue(link.IsLink);
         Assert.AreEqual("→ /usr/bin/python3.12", link.LinkTargetLabel, "as ls -l shows it");

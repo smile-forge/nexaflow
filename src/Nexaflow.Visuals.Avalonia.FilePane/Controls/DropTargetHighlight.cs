@@ -2,15 +2,14 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 
-namespace Nexaflow.Features.WindowsFileSystem.Behaviors;
+namespace Nexaflow.Visuals.Avalonia.FilePane.Controls;
 
 /// <summary>
-/// Washes the row a drag is over, so a drop says where it will land by pointing at it rather than by spelling the path
-/// out.
+/// Washes the row a drag is over, so a drop says where it will land by pointing at it rather than by spelling the path out.
 /// <para>
-/// One wash exists at a time — moving it is what the caller does on every hover, and <see cref="Clear"/> takes it down
-/// when the drag leaves or lands. Drawn on the adorner layer, so no host has to leave room for it and no shared row style
-/// has to learn about dragging.
+/// One wash exists at a time — moving it is what the caller does on every hover, and <see cref="Clear"/> takes it down when the
+/// drag leaves or lands. Drawn on the adorner layer, so no host has to leave room for it and no shared row style has to learn
+/// about dragging.
 /// </para>
 /// </summary>
 public sealed class DropTargetHighlight

@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nexaflow.Icons;
 using Nexaflow.Features.WindowsFileSystem.Model;
+using Nexaflow.FilePane;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -70,10 +71,10 @@ public class ThisPcDriveActionsTests
         shell.DiscoverImplementations<IFileCreateAction>().Returns(Array.Empty<Type>());
         shell.DiscoverImplementations<IFolderViewlet>().Returns(Array.Empty<Type>());
 
-        return new FileBrowserRuntime(shell, ai, new Dictionary<Type, IFeatureConfig>(), VirtualFileSystem.Instance).ThisPc();
+        return new FileBrowserRuntime(shell, ai, new Dictionary<Type, IFeatureConfig>(), VirtualFileSystem.Instance).ThisPcTab();
     }
 
-    private static FileSystemEntry Drive(string letter) =>
+    private static FilePaneItem Drive(string letter) =>
         new() { Name = $"{letter}:\\", FullPath = $"{letter}:\\", IsDirectory = true, IsThisPcItem = true };
 
     [TestMethod]
@@ -108,7 +109,7 @@ public class ThisPcDriveActionsTests
         var vm = ThisPc();
 
         var actions = vm.BuildContextActions(
-            [new FileSystemEntry { Name = "docs", FullPath = @"C:\docs", IsDirectory = true }]);
+            [new FilePaneItem { Name = "docs", FullPath = @"C:\docs", IsDirectory = true }]);
 
         CollectionAssert.Contains(actions.Select(a => a.DisplayName).ToList(), "Folder Only");
     }

@@ -1,5 +1,6 @@
 {
-  "WindowsFileSystem.ThisPc.Title": "Ce PC",
+  "WindowsFileSystem.ThisPc.HoldsNoFiles": "Ce PC contient des emplacements, pas des fichiers.",
+    "WindowsFileSystem.ThisPc.Title": "Ce PC",
   "WindowsFileSystem.Folders.Desktop": "Bureau",
   "WindowsFileSystem.Folders.Documents": "Documents",
   "WindowsFileSystem.Folders.Downloads": "Téléchargements",

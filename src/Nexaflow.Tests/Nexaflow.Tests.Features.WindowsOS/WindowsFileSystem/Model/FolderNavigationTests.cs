@@ -71,7 +71,7 @@ public class FolderNavigationTests
     [TestMethod]
     public void ThisPc_ListsItsPlaces_UnderOneCrumb_WithThisPcAtTheTreesRoot()
     {
-        var model = ModelHarness.ThisPc();
+        var model = ModelHarness.ThisPcTab();
 
         Assert.IsTrue(model.Location.IsThisPc);
         Assert.AreEqual(string.Empty, model.Location.CurrentPath);

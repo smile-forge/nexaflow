@@ -14,6 +14,7 @@ using Nexaflow.IO.Common;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.Features.WindowsFileSystem.Model;
+using Nexaflow.FilePane;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -246,7 +247,7 @@ public class ViewletBackingTests
         var canPerform = actions.SnapshotCanPerform().Folder;
 
         string[] Selected(string path) => actions.FilterFolderActions(
-            [new FileSystemEntry { Name = "repo", FullPath = path, IsDirectory = true }], canPerform).Select(a => a.DisplayName).ToArray();
+            [new FilePaneItem { Name = "repo", FullPath = path, IsDirectory = true }], canPerform).Select(a => a.DisplayName).ToArray();
         string[] Open(string path) => actions.FilterFolderActions([], canPerform, path).Select(a => a.DisplayName).ToArray();
 
         CollectionAssert.AreEquivalent(new[] { "Anywhere" }, Selected(@"::action-probe\repo"));

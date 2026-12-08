@@ -3,6 +3,7 @@ using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Common.Search;
 using Nexaflow.Features.Common.Viewlets;
 using Nexaflow.Features.WindowsFileSystem.ClientTools;
+using Nexaflow.FilePane;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.Localization;
@@ -27,7 +28,7 @@ public sealed class FolderAssistance
 
     public FolderAssistance(FileSystemModel model) => _model = model;
 
-    private FolderLocation Location => _model.Location;
+    private FilePaneLocation Location => _model.Location;
 
     /// <summary>AI surfaces of the viewlets active for the open folder; empty when none apply.</summary>
     private IReadOnlyList<IViewletAiSurface> _viewletSurfaces = [];
@@ -39,7 +40,7 @@ public sealed class FolderAssistance
     public string GetContext()
     {
         var entries = _model.Listing.Entries;
-        if (Location.IsThisPc)
+        if (Location.IsHome)
         {
             var drives = entries.Count;
             return $"File browser — This PC ({drives} drive{(drives == 1 ? "" : "s")}).";
@@ -49,8 +50,8 @@ public sealed class FolderAssistance
 
         // The entries are named, not only counted: "delete the folder called old" is answered from what is listed.
         var listed  = entries.ToList();
-        var folders = listed.Where(e => e.IsDirectory).Select(e => e.Name).ToList();
-        var files   = listed.Where(e => !e.IsDirectory).Select(e => e.Name).ToList();
+        var folders = listed.Where(e => e.IsFolder).Select(e => e.Name).ToList();
+        var files   = listed.Where(e => !e.IsFolder).Select(e => e.Name).ToList();
         var sb = new StringBuilder($"File browser at '{Location.CurrentPath}'");
         if (_model.Listing.IsLoadingEntries) sb.Append(" (still listing)");
         sb.Append('\n').Append(Listed("Folders", folders)).Append('\n').Append(Listed("Files", files));
@@ -113,14 +114,14 @@ public sealed class FolderAssistance
     /// <summary>The folder these tools resolve relative names against (their confinement boundary).
     /// Distinguishes one file-system tab from another when both are pinned as AI context.</summary>
     public string? GetSecurityContext()
-        => Location.IsThisPc                     ? "This PC"
+        => Location.IsHome                     ? "This PC"
          : string.IsNullOrEmpty(Location.CurrentPath) ? null
          : Location.CurrentPath;
 
     /// <summary>The folder this tab shows, with everything under it — where the bytes are, for a mounted one; on This PC, every
     /// drive it lists.</summary>
     public ContextGrant GetContextGrant()
-        => Location.IsThisPc ? ContextGrant.OfFolders(DriveInfo.GetDrives().Select(d => d.RootDirectory.FullName))
+        => Location.IsHome ? ContextGrant.OfFolders(DriveInfo.GetDrives().Select(d => d.RootDirectory.FullName))
          : string.IsNullOrEmpty(Location.CurrentPath) ? ContextGrant.None
          : ContextGrant.OfFolder(_model.Vfs.TryResolveReal(Location.CurrentPath));
 
@@ -132,7 +133,7 @@ public sealed class FolderAssistance
     {
         var vfs  = _model.Vfs;
         var path = Location.CurrentPath;
-        if (Location.IsThisPc) return ContextSecurityRisk.High;             // unconfined — AI can go anywhere
+        if (Location.IsHome) return ContextSecurityRisk.High;             // unconfined — AI can go anywhere
         if (string.IsNullOrEmpty(path)) return ContextSecurityRisk.High;
 
         // A location reached only through its session is another machine: what is read there leaves the host it lives on. One
@@ -173,7 +174,7 @@ public sealed class FolderAssistance
 
     public IContext? GetContextObject()
     {
-        if (Location.IsThisPc)
+        if (Location.IsHome)
             return new FileSystemContext
             {
                 RootPath        = string.Empty,
@@ -188,14 +189,14 @@ public sealed class FolderAssistance
             {
                 RootPath = Location.CurrentPath,
                 CurrentPath = "",
-                SelectedItems = _model.Selection.Select(e => e.FullPath).ToList()
+                SelectedItems = _model.Selection.Select(e => e.Path).ToList()
             };
         }
         return new FileSystemContext
         {
             RootPath      = Location.RootPath,
             CurrentPath   = Location.CurrentPath,
-            SelectedItems = _model.Selection.Select(e => e.FullPath).ToList()
+            SelectedItems = _model.Selection.Select(e => e.Path).ToList()
         };
     }
 
@@ -226,7 +227,7 @@ public sealed class FolderAssistance
         [new GlobTermRecognizer(), .. CorpusSearch?.TermRecognizers ?? []];
 
     public string SearchTargetDescription =>
-        Location.IsThisPc                         ? "files across this PC"
+        Location.IsHome                         ? "files across this PC"
         : string.IsNullOrEmpty(Location.RootPath) ? "files under the current folder"
                                                   : $"files under '{Location.RootPath}'";
 

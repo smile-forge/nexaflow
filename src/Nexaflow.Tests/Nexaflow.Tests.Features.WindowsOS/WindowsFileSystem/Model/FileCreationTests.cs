@@ -92,7 +92,7 @@ public class FileCreationTests
     [TestMethod]
     public void OnThisPc_NoItemCanBeMade()
     {
-        var model = ModelHarness.ThisPc();
+        var model = ModelHarness.ThisPcTab();
 
         Assert.IsFalse(model.Location.CanCreateHere);
     }

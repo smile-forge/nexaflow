@@ -52,7 +52,7 @@ public class SelectionActionsTests
     [TestMethod]
     public async Task OnThisPc_NothingClickedHasNoActions_AndNewIsNotOffered()
     {
-        var model = ModelHarness.ThisPc();
+        var model = ModelHarness.ThisPcTab();
 
         Assert.AreEqual(0, model.Actions.ForMenu([]).Count);
         Assert.AreEqual(0, model.Actions.TargetsOf([]).Count);

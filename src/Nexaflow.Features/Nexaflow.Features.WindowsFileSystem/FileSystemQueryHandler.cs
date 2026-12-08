@@ -111,10 +111,10 @@ public sealed class FileSystemQueryHandler : IQueryHandler
         var first = relative.Split(['\\', '/'], 2)[0];
         if (first is "." or "..") return true;
 
-        if (fs.Entries.Any(e => e.IsDirectory && string.Equals(e.Name, first, StringComparison.OrdinalIgnoreCase)))
+        if (fs.Model.Listing.Entries.Any(e => e.IsFolder && string.Equals(e.Name, first, StringComparison.OrdinalIgnoreCase)))
             return true;
-        return fs.TreeRoots.FirstOrDefault() is { } root
-               && string.Equals(root.FullPath, fs.RootPath, StringComparison.OrdinalIgnoreCase)
+        return fs.Model.Navigation.TreeRoots.FirstOrDefault() is { } root
+               && string.Equals(root.Path, fs.RootPath, StringComparison.OrdinalIgnoreCase)
                && root.Children.Any(c => string.Equals(c.Name, first, StringComparison.OrdinalIgnoreCase));
     }
 

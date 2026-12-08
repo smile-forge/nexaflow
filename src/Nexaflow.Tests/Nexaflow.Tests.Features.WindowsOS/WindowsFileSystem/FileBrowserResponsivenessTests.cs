@@ -148,7 +148,7 @@ public class FileBrowserResponsivenessTests
     {
         // This PC's places are shown by the drive list; the file list a folder opens into must not show them.
         var left = Path.Combine(_scratch, "left");
-        var vm = Runtime().ThisPc();
+        var vm = Runtime().ThisPcTab();
         Assert.IsTrue(vm.Entries.Count > 0, "This PC lists its places");
 
         var held = false;

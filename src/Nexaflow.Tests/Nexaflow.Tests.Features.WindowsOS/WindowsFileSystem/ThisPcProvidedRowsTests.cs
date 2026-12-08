@@ -6,6 +6,7 @@ using System.Threading;
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Features.WindowsFileSystem.Model;
+using Nexaflow.FilePane;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -32,14 +33,14 @@ public class ThisPcProvidedRowsTests
     }
 
     /// <summary>This fixture's row, by identity rather than position.</summary>
-    private static FileSystemEntry Row(ProvidedRootFixture fx, FileSystemViewModel vm)
+    private static FilePaneItem Row(ProvidedRootFixture fx, FileSystemViewModel vm)
         => vm.Entries.Single(e => e.ProviderId == fx.MountId);
 
     [TestMethod]
     public void AProvidedLocationAppearsAfterTheRealDrives()
     {
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPc();
+        var vm = fx.ThisPcTab();
 
         var driveCount = DriveInfo.GetDrives().Length;
         Assert.AreEqual(driveCount + 1, vm.Entries.Count);
@@ -50,7 +51,7 @@ public class ThisPcProvidedRowsTests
     public void AProvidedRowCarriesItsProviderIdTypeAndCloudIcon()
     {
         using var fx = new ProvidedRootFixture();
-        var row = Row(fx, fx.ThisPc());
+        var row = Row(fx, fx.ThisPcTab());
 
         Assert.AreEqual(fx.MountId, row.ProviderId);
         Assert.AreEqual("Test Cloud", row.DriveKindLabel);
@@ -64,7 +65,7 @@ public class ThisPcProvidedRowsTests
     public void AProvidedRowPointsAtItsVirtualRootNotTheRealFolder()
     {
         using var fx = new ProvidedRootFixture();
-        var row = Row(fx, fx.ThisPc());
+        var row = Row(fx, fx.ThisPcTab());
 
         Assert.AreEqual(fx.VirtualRoot, row.FullPath);
         Assert.IsFalse(row.FullPath.Contains(fx.RealRoot, StringComparison.OrdinalIgnoreCase));
@@ -74,7 +75,7 @@ public class ThisPcProvidedRowsTests
     public void AProvidedRowSettlesReadyWhenItsLocationIsThere()
     {
         using var fx = new ProvidedRootFixture();
-        var row = Row(fx, fx.ThisPc());
+        var row = Row(fx, fx.ThisPcTab());
 
         WaitFor(() => row.DriveStatus == DriveStatus.Ready, "an existing location settles Ready");
     }
@@ -85,7 +86,7 @@ public class ThisPcProvidedRowsTests
         using var fx = new ProvidedRootFixture();
         Directory.Delete(fx.RealRoot, recursive: true);
 
-        var row = Row(fx, fx.ThisPc());
+        var row = Row(fx, fx.ThisPcTab());
 
         WaitFor(() => row.DriveStatus == DriveStatus.Unavailable,
                 "a sync folder that has gone shows the unavailable badge rather than pretending to work");
@@ -95,7 +96,7 @@ public class ThisPcProvidedRowsTests
     public void AProvidedRowShowsNoSizeBecauseWeDoNotWalkTheTreeToInventOne()
     {
         using var fx = new ProvidedRootFixture();
-        var row = Row(fx, fx.ThisPc());
+        var row = Row(fx, fx.ThisPcTab());
 
         WaitFor(() => row.DriveStatus == DriveStatus.Ready, "settled");
         Assert.AreEqual(string.Empty, row.SizeLabel);
@@ -105,7 +106,7 @@ public class ThisPcProvidedRowsTests
     public async Task ReturningToThisPcRefreshesTheProvidedRowWithoutDuplicatingIt()
     {
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPc();
+        var vm = fx.ThisPcTab();
         var before = vm.Entries.Count;
 
         await vm.BrowseToAsync(fx.VirtualRoot);
@@ -119,7 +120,7 @@ public class ThisPcProvidedRowsTests
     public void WithNoProvidersThisPcIsExactlyTheDriveListItAlwaysWas()
     {
         using var fx = new ProvidedRootFixture(withProvider: false);
-        var vm = fx.ThisPc();
+        var vm = fx.ThisPcTab();
 
         Assert.AreEqual(DriveInfo.GetDrives().Length, vm.Entries.Count);
         Assert.IsTrue(vm.Entries.All(e => e.ProviderId is null));
@@ -129,7 +130,7 @@ public class ThisPcProvidedRowsTests
     public void TheFolderTreeGetsANodeForTheProvidedLocation()
     {
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPc();
+        var vm = fx.ThisPcTab();
 
         var thisPc = vm.TreeRoots.Single(n => n.Kind == TreeNodeKind.ThisPc);
         var node   = thisPc.Children.SingleOrDefault(c => c.FullPath == fx.VirtualRoot);
@@ -143,7 +144,7 @@ public class ThisPcProvidedRowsTests
     public void AProvidedRowGetsTheThisPcContextMenuJustLikeADrive()
     {
         using var fx = new ProvidedRootFixture();
-        var vm  = fx.ThisPc();
+        var vm  = fx.ThisPcTab();
         var row = Row(fx, vm);
 
         // The guard in BuildContextActions short-circuits This PC mode unless the selection is a

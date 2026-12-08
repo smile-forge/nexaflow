@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The file pane drawn on Avalonia: the folder tree, the list of what a place holds (or home's places) with its columns, its
+    footer of counts that filter, and what it says while a place is read, cannot be read or is being changed elsewhere. What it
+    draws is Nexaflow.FilePane's (FilePaneModel); a place's owner adds columns whose cells it draws with the template the owner
+    registers by the column's key. Every list of files in the app — the browser, the pickers, a terminal's files, a phone's —
+    is this view, so they read and behave alike. It reaches no file system and no feature: what it shows comes through the engine.
+  -->
+  <PropertyGroup>
+    <!-- Windows, as the icons library it draws with is: a file's shell icon is Windows' to draw. -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- What the pane is: its rows, tree, location, listing and footer. -->
+    <ProjectReference Include="..\Nexaflow.FilePane\Nexaflow.FilePane.csproj" />
+    <!-- NexaGrid, the drop routing and drag arming, the menus at the pointer, {loc:Str}. -->
+    <ProjectReference Include="..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <!-- A row's shell icon (FileIcon) and a menu line's (ResourceIcon). -->
+    <ProjectReference Include="..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
+    <ProjectReference Include="..\Nexaflow.Interaction\Nexaflow.Interaction.csproj" />
+    <ProjectReference Include="..\Nexaflow.Localization\Nexaflow.Localization.csproj" />
+  </ItemGroup>
+
+</Project>

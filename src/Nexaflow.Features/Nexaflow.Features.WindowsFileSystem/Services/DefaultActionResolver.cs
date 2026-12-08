@@ -2,6 +2,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.WindowsFileSystem.FileActions;
 using Nexaflow.Features.WindowsFileSystem.Model;
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
+using Nexaflow.FilePane;
 using Nexaflow.Localization;
 using System;
 using System.Collections.Generic;
@@ -74,7 +75,7 @@ internal static class DefaultActionResolver
                                                 Str.Get("WindowsFileSystem.DefaultActions.GroupInternal")));
 
         // ── External apps that match the extension.
-        var entry = new FileSystemEntry { Name = "dummy" + ext, FullPath = @"C:\dummy" + ext, IsDirectory = false };
+        var entry = new FilePaneItem { Name = "dummy" + ext, Path = @"C:\dummy" + ext, IsFolder = false };
         foreach (var app in ExternalAppRegistry.Instance.MatchingApps([entry]))
             if (!string.IsNullOrEmpty(app.Id))
                 list.Add(new DefaultActionCandidate(DefaultActionKind.ExternalApp, app.Id, app.DisplayName,
