@@ -24,7 +24,7 @@ public sealed class WslShellTabRegistration(IShellServices shell, IAIService ai,
     public Page CreatePageDefinition(Dictionary<string, string>? pageParams = null)
     {
         var folder = pageParams?.GetValueOrDefault("path") is { Length: > 0 } given ? given : string.Empty;
-        var title  = folder.Length > 0 ? files.GetDisplayName(files.GetBreadcrumbs(folder)[0].Path) : Str.Get("Wsl.Page.Title");
+        var title  = DistroNaming.Of(files, folder);
 
         var tab = new Page
         {

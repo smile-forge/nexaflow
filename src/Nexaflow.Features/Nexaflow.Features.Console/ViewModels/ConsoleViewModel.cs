@@ -3,7 +3,6 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
-using Nexaflow.Features.Console.Models;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Terminal;

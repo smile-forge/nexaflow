@@ -1,5 +1,40 @@
 {
   "Wsl.Page.Title": "Shell WSL",
   "Wsl.Action.ShellHere": "Shell ici",
-  "Wsl.Action.ShellHereTip": "Ouvrir le shell de cette distribution dans ce dossier"
+  "Wsl.Action.ShellHereTip": "Ouvrir le shell de cette distribution dans ce dossier",
+
+  "Wsl.PathBar.DistroTip": "La distribution Linux dans laquelle ce shell s'exécute",
+  "Wsl.PathBar.Running": "[en cours…]",
+
+  "Wsl.Side.Files": "Fichiers",
+  "Wsl.Side.Environment": "Environnement",
+  "Wsl.Side.FilterTip": "Filtrer les variables",
+  "Wsl.Side.AddTip": "Ajouter une variable",
+  "Wsl.EnvList.Copy": "Copier",
+  "Wsl.EnvList.Edit": "Modifier…",
+
+  "Wsl.Terminal.RunningFormat": "{0} s'exécute dans {1}",
+  "Wsl.Terminal.FinishedFormat": "{0} est terminé",
+  "Wsl.Terminal.WaitingFormat": "{0} attend une saisie",
+  "Wsl.Terminal.Unreachable": "Ce shell ne peut pas atteindre « {0} ».",
+
+  "Wsl.EnvEdit.Header": "Variable d'environnement",
+  "Wsl.EnvEdit.Name": "Nom",
+  "Wsl.EnvEdit.Value": "Valeur",
+  "Wsl.EnvEdit.ApplyTo": "Appliquer à",
+  "Wsl.EnvEdit.Scope.Live": "En direct — ce shell",
+  "Wsl.EnvEdit.Scope.Startup": "Démarrage — nouveaux shells",
+  "Wsl.EnvEdit.NotANameFormat": "« {0} » n'est pas un nom de variable que ce shell accepte.",
+  "Wsl.EnvEdit.NoStartupFile": "Ce shell ne lit aucun fichier de démarrage où conserver une variable.",
+  "Wsl.EnvEdit.CannotKeepFormat": "« {0} » ne peut pas être conservée pour les nouveaux shells : sa valeur doit tenir sur une ligne.",
+  "Wsl.EnvEdit.StartupFailedFormat": "Impossible de conserver « {0} » pour les nouveaux shells : {1}",
+  "Wsl.EnvEdit.Cancel": "Annuler",
+  "Wsl.EnvEdit.Save": "Enregistrer",
+  "Wsl.Env.Live": "En direct",
+  "Wsl.Env.LiveTip": "Les variables que ce shell contient maintenant",
+  "Wsl.Env.Startup": "Démarrage",
+  "Wsl.Env.StartupTip": "Les variables avec lesquelles un nouveau shell démarre",
+
+  "Wsl.History.Header": "Historique",
+  "Wsl.History.Empty": "Les commandes exécutées ici sont listées ici. Cliquez sur l'une d'elles pour la relancer."
 }

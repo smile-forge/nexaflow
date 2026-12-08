@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using Nexaflow.Visuals.Terminal;
 using Nexaflow.Tests.Fixtures;
 using System;
 using Nexaflow.IO.Terminal.Shells;

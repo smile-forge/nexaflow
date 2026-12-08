@@ -65,7 +65,7 @@
 
 
 
-        <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Wsl\Nexaflow.Features.Wsl.csproj" />
+
 
 
 

@@ -1,12 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Nexaflow.Visuals.Terminal for Avalonia: the terminal surface. A control that draws a terminal's display (Nexaflow.Terminal) cell by
+    The terminal surface. A control that draws a terminal's display (Nexaflow.Terminal) cell by
     cell — each line shaped once into glyph runs and kept while it is the same line, only the lines in view drawn — with its cursor, its
     selection, its scrollback and the theme's colours for the sixteen named ones; that turns keys, typed and composed text, pastes and
     the wheel into what a terminal sends; and that a screen reader and a UI journey read as a document. What runs the shell, and what a
-    page does with its words, is not here: a page hands the surface its display and takes its input (ITerminalInput). Its words are
-    Visuals.Terminal's own table: the two are one area, and every table ships in the one language pack.
+    page does with its words, is not here: a page hands the surface its display and takes its input (ITerminalInput) — the Console's
+    and the WSL shell's alike.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -15,8 +15,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
-    <!-- The WPF project this one replaces: the localization guard reads it as this project's twin, which may keep a copy of its words. -->
-    <WpfTwin>Nexaflow.Visuals.Terminal</WpfTwin>
   </PropertyGroup>
 
   <ItemGroup>

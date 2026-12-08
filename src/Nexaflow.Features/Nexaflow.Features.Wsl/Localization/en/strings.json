@@ -1,5 +1,40 @@
 {
   "Wsl.Page.Title": "WSL shell",
   "Wsl.Action.ShellHere": "Shell Here",
-  "Wsl.Action.ShellHereTip": "Open this distro's own shell in this folder"
+  "Wsl.Action.ShellHereTip": "Open this distro's own shell in this folder",
+
+  "Wsl.PathBar.DistroTip": "The Linux distro this shell runs in",
+  "Wsl.PathBar.Running": "[running…]",
+
+  "Wsl.Side.Files": "Files",
+  "Wsl.Side.Environment": "Environment",
+  "Wsl.Side.FilterTip": "Filter variables",
+  "Wsl.Side.AddTip": "Add a variable",
+  "Wsl.EnvList.Copy": "Copy",
+  "Wsl.EnvList.Edit": "Edit…",
+
+  "Wsl.Terminal.RunningFormat": "Running {0} in {1}",
+  "Wsl.Terminal.FinishedFormat": "{0} finished",
+  "Wsl.Terminal.WaitingFormat": "{0} is waiting for input",
+  "Wsl.Terminal.Unreachable": "This shell cannot reach '{0}'.",
+
+  "Wsl.EnvEdit.Header": "Environment variable",
+  "Wsl.EnvEdit.Name": "Name",
+  "Wsl.EnvEdit.Value": "Value",
+  "Wsl.EnvEdit.ApplyTo": "Apply to",
+  "Wsl.EnvEdit.Scope.Live": "Live — this shell",
+  "Wsl.EnvEdit.Scope.Startup": "Startup — new shells",
+  "Wsl.EnvEdit.NotANameFormat": "'{0}' is not a name this shell can give a variable.",
+  "Wsl.EnvEdit.NoStartupFile": "This shell reads no startup file a variable can be kept in.",
+  "Wsl.EnvEdit.CannotKeepFormat": "'{0}' can't be kept for new shells: its value has to fit on one line.",
+  "Wsl.EnvEdit.StartupFailedFormat": "Couldn't keep '{0}' for new shells: {1}",
+  "Wsl.EnvEdit.Cancel": "Cancel",
+  "Wsl.EnvEdit.Save": "Save",
+  "Wsl.Env.Live": "Live",
+  "Wsl.Env.LiveTip": "The variables this shell holds now",
+  "Wsl.Env.Startup": "Startup",
+  "Wsl.Env.StartupTip": "The variables a new shell starts with",
+
+  "Wsl.History.Header": "History",
+  "Wsl.History.Empty": "Commands run here are listed here. Click one to run it again."
 }

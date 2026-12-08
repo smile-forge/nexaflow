@@ -1,20 +1,19 @@
 using System.Reflection;
 using System.Windows.Threading;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Console;
+using Nexaflow.Features.Wsl;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.IO.Location.Wsl;
-using Nexaflow.IO.Terminal;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.IO.Terminal.Shells;
-using Nexaflow.Visuals.Terminal.ViewModels;
 
 namespace Nexaflow.Tests.Core.AiPaths;
 
 /// <summary>
-/// Telling the assistant what to do in the console, whole: a real model, the real <c>run_command</c>, a real shell. The
-/// answer is on the first line of a file longer than the screen, so it is found only if the command ran in that shell, in
-/// that folder, and all it printed came back.
+/// Telling the assistant what to do in a terminal page, whole: a real model, the real <c>run_command</c>, a real shell, the page opened
+/// as the app opens it (its registration). The answer is on the first line of a file longer than the screen, so it is found only if the
+/// command ran in that shell, in that folder, and all it printed came back.
 /// </summary>
 [TestClass]
 [DoNotParallelize]
@@ -50,19 +49,6 @@ public sealed class ConsoleAgentModelTests
         }
     }
 
-    private sealed class LiveTerminal(TerminalShellRoute route, IShellServices shell, IAIService ai) : TerminalViewModel(route, shell, ai)
-    {
-        protected override IReadOnlyList<TerminalEnvironment> Environments => [];
-        protected override string? FindBoundEnvName(string folderPath) => null;
-        protected override void PersistFolderBinding(string folderPath, string envName) { }
-
-        public Task StartAsync(TerminalEnvironment environment)
-        {
-            SetupInitialState(environment);
-            return ShellStarted;
-        }
-    }
-
     private sealed class NoSecrets : ISecretStore
     {
         public string? Read(string target) => null;
@@ -78,8 +64,7 @@ public sealed class ConsoleAgentModelTests
         var folder = TestTemp.CreateSubdirectory("nexa-agent-console-").FullName;
         await System.IO.File.WriteAllTextAsync(System.IO.Path.Combine(folder, "facts.txt"), Facts.Replace("\n", "\r\n"));
 
-        await AsksAsync(model, new TerminalShellRoute(new PseudoConsoleLauncher(), new CmdShellDialect(), folder,
-                                                      Nexaflow.IO.Common.VirtualFileSystem.Instance), []);
+        await AsksAsync(model, (shell, ai) => new ConsoleTabRegistration(new ConsoleConfig(), shell, ai, VirtualFileSystem.Instance), folder, null);
     }
 
     [TestMethod]
@@ -104,8 +89,8 @@ public sealed class ConsoleAgentModelTests
         try
         {
             await files.WriteAllTextAsync($@"{folder}\facts.txt", Facts);
-            await AsksAsync(model, TerminalShellRoute.ForLocationShell(files, folder),
-                            new() { ["HISTFILE"] = "/dev/null" });
+            // bash writes its history to HISTFILE as it exits: nowhere, for this one.
+            await AsksAsync(model, (shell, ai) => new WslShellTabRegistration(shell, ai, files), folder, "export HISTFILE=/dev/null");
         }
         finally
         {
@@ -114,7 +99,10 @@ public sealed class ConsoleAgentModelTests
         }
     }
 
-    private static async Task AsksAsync(RecordingModel model, TerminalShellRoute route, Dictionary<string, string> variables)
+    /// <summary>Opens the page <paramref name="registration"/> makes on <paramref name="folder"/>, on a UI thread of its own, and asks the
+    /// assistant there for the code.</summary>
+    private static async Task AsksAsync(RecordingModel model, Func<IShellServices, IAIService, IPageRegistration> registration,
+                                        string folder, string? first)
     {
         var running = new TaskCompletionSource<Dispatcher>(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread  = new Thread(() =>
@@ -132,22 +120,24 @@ public sealed class ConsoleAgentModelTests
 
         // Made and run on that thread, as the app's are: the service's shell services take the dispatcher they are made on.
         var service = ui.Invoke(() => OwnedModelHarness.Service(model));
-        LiveTerminal terminal = null!;
+        IPageViewModel page = null!;
         try
         {
-            await await ui.InvokeAsync(() =>
-            {
-                terminal = new LiveTerminal(route, shell, service);
-                return terminal.StartAsync(new TerminalEnvironment { Name = "Agent test", EnvOverrides = variables });
-            });
-            for (int i = 0; i < 100 && ui.Invoke(() => terminal.IsBusy || terminal.ScreenText.Trim().Length == 0); i++)
+            page = ui.Invoke(() => registration(shell, service).CreatePageDefinition(new() { ["path"] = folder }).GetOrCreateViewModel()
+                                 ?? throw new InvalidOperationException("The page made no view-model."));
+            for (int i = 0; i < 100 && ui.Invoke(() => IsBusy(page) || ScreenText(page).Trim().Length == 0); i++)
                 await Task.Delay(200);
+            if (first is not null)
+            {
+                ui.Invoke(() => SendCommand(page, first));
+                for (int i = 0; i < 50 && ui.Invoke(() => IsBusy(page)); i++) await Task.Delay(200);
+            }
             await Task.Delay(1000);
 
             var approver = new Approver();
             using var patience = new CancellationTokenSource(TimeSpan.FromMinutes(3));
             var response = await (await ui.InvokeAsync(() => service.RunAgentAsync(
-                               terminal, "Print facts.txt in this folder and tell me the code on its first line.",
+                               page, "Print facts.txt in this folder and tell me the code on its first line.",
                                true, approver, patience.Token))).WaitAsync(patience.Token);
 
             Assert.IsTrue(approver.Batches.Any(batch => batch.Contains("run_command")), "it was asked to approve the command\n" + model.Transcript);
@@ -155,8 +145,31 @@ public sealed class ConsoleAgentModelTests
         }
         finally
         {
-            ui.Invoke(() => terminal?.Dispose());
+            ui.Invoke(() => (page as IDisposable)?.Dispose());
             ui.InvokeShutdown();
+        }
+    }
+
+    private static bool IsBusy(IPageViewModel page) => page switch
+    {
+        Nexaflow.Features.Console.ViewModels.ConsoleViewModel console => console.IsBusy,
+        Nexaflow.Features.Wsl.ViewModels.WslShellViewModel distro      => distro.IsBusy,
+        _                                                               => false,
+    };
+
+    private static string ScreenText(IPageViewModel page) => page switch
+    {
+        Nexaflow.Features.Console.ViewModels.ConsoleViewModel console => console.Display.ScreenText(),
+        Nexaflow.Features.Wsl.ViewModels.WslShellViewModel distro      => distro.Display.ScreenText(),
+        _                                                               => string.Empty,
+    };
+
+    private static void SendCommand(IPageViewModel page, string command)
+    {
+        switch (page)
+        {
+            case Nexaflow.Features.Console.ViewModels.ConsoleViewModel console: console.SendCommand(command); break;
+            case Nexaflow.Features.Wsl.ViewModels.WslShellViewModel distro:     distro.SendCommand(command); break;
         }
     }
 }

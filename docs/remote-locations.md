@@ -269,8 +269,9 @@ full-screen programs, because over SSH that is half of what people run.
 - **Shell profiles are discovered, not configured.** cmd, Windows PowerShell, `pwsh` if installed, each WSL distro from
   `wsl.exe --list`, each saved SSH connection and each `Host` in `~/.ssh/config`. A profile can set its starting folder,
   environment and colours.
-- **Each host's shell is its own feature.** They share the terminal (`Visuals.Terminal`: `TerminalViewModel`, the view,
-  the dialects, `TerminalShellRoute`), never a page: the Console is cmd on this computer
+- **Each host's shell is its own feature.** They share the terminal — the engine (`Nexaflow.Terminal`), the surface
+  (`Visuals.Avalonia.Terminal`) and a shell's life in `IO.Terminal` (`TerminalSession`, the dialects, `TerminalShellRoute`,
+  `ShellVariables`, the assistant's runs and their words) — never a page: the Console is cmd on this computer
   (`TerminalShellRoute.ForThisComputer`, Cmd Here, offered on no location), the WSL shell (`Features.Wsl`) a distro's
   own (`ForLocationShell`, Shell Here, offered on a mounted distro), and an SSH shell will be a feature of its own. Each
   feature's AI-bar handlers serve only its own terminal (`TerminalQueryHandler`, `TerminalKeyHandler`).
