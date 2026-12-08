@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Data;
+
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Processes.Models;
 using Nexaflow.Features.Processes.ViewModels;
@@ -111,7 +111,7 @@ public class ProcessDetailViewModelTests
         var vm = Make(out _);
 
         CollectionAssert.IsSubsetOf(new[] { "Idle", "Normal", "High", "RealTime" },
-                                    vm.PriorityClasses.ToArray());
+                                    vm.PriorityChoices.Select(c => c.Value).ToArray());
     }
 
     // ── Performance ───────────────────────────────────────────────────────────
@@ -188,13 +188,13 @@ public class ProcessDetailViewModelTests
         Assert.AreEqual(nameof(ModuleInfo.Name), vm.ModuleSortColumn);
         Assert.IsTrue(vm.ModuleSortAscending);
         CollectionAssert.AreEqual(new[] { "advapi.dll", "zlib.dll" },
-                                  vm.ModulesView.Cast<ModuleInfo>().Select(m => m.Name).ToArray());
+                                  vm.ShownModules.Select(m => m.Name).ToArray());
 
         vm.SortModulesCommand.Execute(nameof(ModuleInfo.Name));
 
         Assert.IsFalse(vm.ModuleSortAscending);
         CollectionAssert.AreEqual(new[] { "zlib.dll", "advapi.dll" },
-                                  vm.ModulesView.Cast<ModuleInfo>().Select(m => m.Name).ToArray());
+                                  vm.ShownModules.Select(m => m.Name).ToArray());
     }
 
     [TestMethod]

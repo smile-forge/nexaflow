@@ -37,7 +37,12 @@ public sealed partial class AppAdvancedOptionsViewModel : ObservableObject
     [ObservableProperty] private bool _moveHighlighted;
 
     /// <summary>False until the add-on scan has run once, so "none" isn't claimed before we looked.</summary>
-    [ObservableProperty] private bool _addOnsScanned;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNoAddOns))]
+    private bool _addOnsScanned;
+
+    /// <summary>The scan ran and found no add-ons — only then does the pane say there are none.</summary>
+    public bool HasNoAddOns => AddOnsScanned && AddOns.Count == 0;
 
     public ObservableCollection<AppAddOn> AddOns { get; } = [];
     public ObservableCollection<AppVolume> Volumes { get; } = [];
@@ -48,7 +53,12 @@ public sealed partial class AppAdvancedOptionsViewModel : ObservableObject
     /// <summary>The drive Move would relocate the package to.</summary>
     [ObservableProperty] private AppVolume? _selectedVolume;
 
-    [ObservableProperty] private BackgroundModeOption? _selectedBackgroundMode;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BackgroundModeDescription))]
+    private BackgroundModeOption? _selectedBackgroundMode;
+
+    /// <summary>What the chosen background mode means, under the dropdown; nothing until the stored mode is read.</summary>
+    public string? BackgroundModeDescription => SelectedBackgroundMode?.Description;
 
     /// <summary>Guards the initial read from being written straight back as if the user had chosen it.</summary>
     private bool _applyingStoredMode;
@@ -61,6 +71,8 @@ public sealed partial class AppAdvancedOptionsViewModel : ObservableObject
         _ops     = service.StoreOperations;
         _item    = item;
         _close   = close;
+
+        AddOns.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasNoAddOns));
     }
 
     /// <summary>Dismisses the pane. Owned here so the view binds one DataContext, not its grandparent's.</summary>

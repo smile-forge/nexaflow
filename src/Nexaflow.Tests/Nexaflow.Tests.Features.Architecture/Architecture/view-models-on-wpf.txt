@@ -34,7 +34,7 @@ src/Nexaflow.Features/Nexaflow.Features.AIChat/ViewModels/ConversationViewModel.
 
 
 
-src/Nexaflow.Features/Nexaflow.Features.Processes/ViewModels/ProcessDetailViewModel.cs
+
 src/Nexaflow.Features/Nexaflow.Features.ProductManager/Graph/ViewModels/CommunitySegmentViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.ProductManager/Graph/ViewModels/GraphEdgeViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.ProductManager/Graph/ViewModels/GraphHyperEdgeViewModel.cs
@@ -52,6 +52,6 @@ src/Nexaflow.Features/Nexaflow.Features.Projects/ViewModels/ProjectsViewModel.Se
 
 src/Nexaflow.Features/Nexaflow.Features.UsbProbe/ViewModels/UsbToolTile.cs
 
-src/Nexaflow.Features/Nexaflow.Features.WindowsApps/ViewModels/WindowsAppsViewModel.cs
+
 
 src/Nexaflow.Visuals.Terminal/ViewModels/TerminalViewModel.cs

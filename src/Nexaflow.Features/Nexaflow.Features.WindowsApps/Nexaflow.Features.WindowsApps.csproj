@@ -1,21 +1,34 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    The Installed Apps page: Win32 programs read from the registry's uninstall records and Store (MSIX) packages read from the
+    package manager, with Uninstall, Modify, Remove from list and a Store app's Advanced options. What no view needs is its model
+    (Models/: the app as found, how the list orders and is filtered, what the disk says about an app, what the assistant is
+    told) and its services (Services/: the sources, the package operations, the background tasks); the page's view-models stand
+    over them, drawn by Avalonia views (Views/, [ViewFor]) over NexaGrid, so the feature ships with the Avalonia shell, which
+    finds it in its catalog.
+  -->
   <PropertyGroup>
     <!-- Win10 SDK moniker enables the WinRT projections (Windows.Management.Deployment.PackageManager)
          used to enumerate / remove Microsoft Store (MSIX) packages. -->
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- [ViewFor], {loc:Str}, NexaGrid for the list, and the filter box (SearchBox). -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
   </ItemGroup>
 
 </Project>
