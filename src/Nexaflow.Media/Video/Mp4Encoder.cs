@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
-namespace Nexaflow.IO.Common.Video;
+namespace Nexaflow.Media.Video;
 
 /// <summary>The sound a clip carries beside its frames: 16-bit PCM of <paramref name="Channels"/> interleaved at <paramref name="SampleRate"/>, written as AAC.</summary>
 public sealed record Mp4Audio(int SampleRate, int Channels);

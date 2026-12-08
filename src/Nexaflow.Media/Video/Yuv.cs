@@ -1,4 +1,4 @@
-namespace Nexaflow.IO.Common.Video;
+namespace Nexaflow.Media.Video;
 
 /// <summary>
 /// RGB to the YUV video encoders take: BT.709, limited range (luma 16–235, chroma 16–240), as NV12 — a full-size luma

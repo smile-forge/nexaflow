@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
-namespace Nexaflow.IO.Common.Audio;
+namespace Nexaflow.Media.Audio;
 
 /// <summary>
 /// A song played to the default speakers on a thread of its own, from the first note again when it ends, paused and resumed with

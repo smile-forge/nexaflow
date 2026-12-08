@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
-namespace Nexaflow.IO.Common.Audio;
+namespace Nexaflow.Media.Audio;
 
 /// <summary>
 /// Just enough WASAPI for a spoken conversation: shared-mode streams on the default endpoints, in the communications

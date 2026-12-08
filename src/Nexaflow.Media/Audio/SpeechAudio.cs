@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Threading.Channels;
 
-namespace Nexaflow.IO.Common.Audio;
+namespace Nexaflow.Media.Audio;
 
 /// <summary>The microphone for a spoken conversation: 16 kHz 16-bit mono PCM as it is captured.</summary>
 public interface ISpeechCapture : IDisposable

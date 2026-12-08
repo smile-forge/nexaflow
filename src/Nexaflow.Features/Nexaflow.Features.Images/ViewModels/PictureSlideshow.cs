@@ -6,7 +6,7 @@ using Nexaflow.Features.Images.Editing;
 using Nexaflow.Features.Images.Editing.Recipe;
 using Nexaflow.Features.Images.Model;
 using Nexaflow.Features.Images.Services;
-using Nexaflow.IO.Common.Audio;
+using Nexaflow.Media.Audio;
 using Nexaflow.Localization;
 using SkiaSharp;
 using Nexaflow.Features.Images.Editing.Kept;

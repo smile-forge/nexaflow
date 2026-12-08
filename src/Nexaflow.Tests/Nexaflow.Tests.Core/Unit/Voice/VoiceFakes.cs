@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 
 using Nexaflow.Features.Common.ClientTools;
-using Nexaflow.IO.Common.Audio;
+using Nexaflow.Media.Audio;
 using Nexaflow.Providers.Common;
 
 namespace Nexaflow.Tests.Core.Unit.Voice;

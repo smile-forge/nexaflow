@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Runtime.Versioning;
 
-namespace Nexaflow.IO.Common.Video;
+namespace Nexaflow.Media.Video;
 
 /// <summary>
 /// Just enough Media Foundation to encode a clip and to read a song: a sink writer onto a .NET stream, the media types that

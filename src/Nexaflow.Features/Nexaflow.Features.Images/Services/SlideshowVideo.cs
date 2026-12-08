@@ -1,6 +1,6 @@
 using Nexaflow.Features.Images.Model;
-using Nexaflow.IO.Common.Audio;
-using Nexaflow.IO.Common.Video;
+using Nexaflow.Media.Audio;
+using Nexaflow.Media.Video;
 using SkiaSharp;
 
 namespace Nexaflow.Features.Images.Services;

@@ -176,6 +176,19 @@ public class ImagesViewerJourneyTests : ImageEditJourneyBase
               && WaitForFs(() => WaitForId("Image_BurstsNote", 1)?.Name == "No bursts", 10));
         Check("So Keep the sharpest has nothing to do", () => WaitForId("Image_KeepSharpest", 3) is { IsEnabled: false });
         Check("The marks put away", () => SetToggle("Image_Bursts", false) && WaitForFs(() => !Exists("Image_KeepSharpest"), 3));
+
+        // The film: no song chosen, so none to clear; saved as an MP4 beside the pictures, how far it has got said, then called off.
+        CheckDoes("Film, to save the set as a video", "Image_Slideshow", () => WaitForId("Image_SlideshowExport", 3) is not null
+                  && !Exists("Image_SlideshowMusicClear"));
+        CheckDoes("Save as MP4 asks where", "Image_SlideshowExport", () => WaitFor(() => FindInAppWindows("FileBrowser_Ok"), 10) is not null);
+        Check("Saving says how far it has got", () => PressInDialog("FileBrowser_Ok") && WaitForFs(() => Exists("Image_SlideshowExportNote"), 20));
+        CheckDoes("Cancel calls it off, leaving no film behind", "Image_SlideshowExportCancel",
+                  () => WaitForFs(() => !Exists("Image_SlideshowExportNote") && !Directory.EnumerateFiles(folder, "*.mp4").Any(), 15));
+
+        // The map: two pictures that say nowhere, so it places none and lists nothing.
+        Check("The map says no picture is placed", () => SelectRadio("Image_ViewMap")
+              && WaitForFs(() => WaitForId("Image_MapNote", 1)?.Name == "None of these pictures says where it was taken", 10)
+              && !Exists("Image_MapChosenClose"));
     }
 
     /// <summary>A card picked with Ctrl+click, found by its picture's name among the album's cards — the tab and the breadcrumb bear it too.</summary>

@@ -1,8 +1,8 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using Nexaflow.IO.Common.Video;
+using Nexaflow.Media.Video;
 
-namespace Nexaflow.IO.Common.Audio;
+namespace Nexaflow.Media.Audio;
 
 /// <summary>
 /// A song read as 16-bit stereo PCM at <see cref="SampleRate"/>, whatever it is stored as — MP3, AAC, WMA, FLAC, WAV, whatever

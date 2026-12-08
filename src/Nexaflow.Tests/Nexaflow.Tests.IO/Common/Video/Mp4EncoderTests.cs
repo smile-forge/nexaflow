@@ -1,7 +1,7 @@
 
-using Nexaflow.IO.Common.Video;
+using Nexaflow.Media.Video;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.IO.Common.Audio;
+using Nexaflow.Media.Audio;
 
 namespace Nexaflow.Tests.IO.Common.Video;
 
