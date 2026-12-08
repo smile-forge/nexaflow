@@ -26,6 +26,7 @@ public sealed partial class SearchResultEntry : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsRejected))]
     [NotifyPropertyChangedFor(nameof(IsUnreadable))]
     [NotifyPropertyChangedFor(nameof(IsUncertain))]
+    [NotifyPropertyChangedFor(nameof(ConfidenceRank))]
     private SearchHitState _state = SearchHitState.Verified;
 
     /// <summary>Queued for checking — the badge shows it hasn't been looked at yet.</summary>
@@ -39,6 +40,17 @@ public sealed partial class SearchResultEntry : ObservableObject
 
     /// <summary>Found, but in a file type we can't read properly — a real hit worth eyeballing.</summary>
     public bool IsUncertain => State == SearchHitState.Uncertain;
+
+    /// <summary>Where the row sorts by how sure we are of it: what is proven above what is probable, above what has not been
+    /// looked at, above what couldn't be checked — and what was rejected, on its way out, last.</summary>
+    public int ConfidenceRank => State switch
+    {
+        SearchHitState.Verified   => 0,
+        SearchHitState.Uncertain  => 1,
+        SearchHitState.Candidate  => 2,
+        SearchHitState.Unreadable => 3,
+        _                         => 4,
+    };
 
     public bool IsFolder => Kind.Contains("folder", StringComparison.OrdinalIgnoreCase);
 

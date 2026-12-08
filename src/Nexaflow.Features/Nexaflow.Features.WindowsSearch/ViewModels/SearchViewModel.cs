@@ -12,16 +12,30 @@ using System.Data.OleDb;
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Nexaflow.Localization;
+using Nexaflow.Features.WindowsSearch.Models;
 
 namespace Nexaflow.Features.WindowsSearch.ViewModels;
 
 public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, ISearchable, IDisposable
 {
-    [ObservableProperty] private string             _searchQuery  = string.Empty;
-    [ObservableProperty] private string             _searchRoot   = string.Empty;
-    [ObservableProperty] private bool               _isSearching;
-    [ObservableProperty] private string             _statusText   = string.Empty;
-    [ObservableProperty] private int                _resultCount;
+    [ObservableProperty] private string _searchQuery = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ScopeLabel))]
+    private string _searchRoot = string.Empty;
+
+    /// <summary>Where this tab searches, as its header names it: the folder, or This PC.</summary>
+    public string ScopeLabel => _scope.Label;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsNoResults))]
+    private bool _isSearching;
+
+    [ObservableProperty] private string _statusText = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsNoResults))]
+    private int _resultCount;
+
     [ObservableProperty] private SearchResultEntry? _selectedEntry;
     [ObservableProperty] private bool               _hasSelection;
 
@@ -34,10 +48,13 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
 
     public ObservableCollection<SearchResultEntry> Results { get; } = [];
 
-    /// <summary>True when this tab has somewhere to search — a root, or the This-PC drive set (which
-    /// leaves <see cref="SearchRoot"/> empty). Mirrors the gate in <see cref="RunSearchAsync"/> so callers
-    /// (the refine handler) don't mistake a cross-drive search for an unscoped tab.</summary>
-    public bool HasSearchScope => !string.IsNullOrEmpty(SearchRoot) || _drives.Count > 0;
+    /// <summary>The empty state: nothing listed, and nothing still on its way.</summary>
+    public bool ShowsNoResults => !IsSearching && ResultCount == 0;
+
+    /// <summary>True when this tab has somewhere to search — a root, or the This-PC drive set (which leaves
+    /// <see cref="SearchRoot"/> empty). Mirrors the gate in <see cref="RunSearchAsync"/> so callers (the refine handler)
+    /// don't mistake a cross-drive search for an unscoped tab.</summary>
+    public bool HasSearchScope => _scope.CanSearch;
 
     /// <summary>Set by <see cref="SearchTabRegistration"/> so this VM can keep tab meta in sync.</summary>
     public Page? Tab
@@ -62,10 +79,10 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
     /// Pushes the current query out to the tab — title, breadcrumbs and the params a reopened tab is
     /// rebuilt from.
     /// <para>
-    /// Driven by <see cref="SearchQuery"/> changing rather than called from each search path, because
-    /// there are now several: a fresh run, a refinement, a re-scan, accepting "run as a new search", and
-    /// the header field being edited. Wiring them individually is how the breadcrumb ended up showing the
-    /// query the tab opened with rather than the one it is showing.
+    /// Driven by <see cref="SearchQuery"/> and <see cref="SearchRoot"/> changing rather than called from each search path,
+    /// because there are several: a fresh run, a refinement, a re-scan, accepting "run as a new search", and the header field
+    /// being edited. Wiring them individually is how the breadcrumb ended up showing the query the tab opened with rather
+    /// than the one it is showing.
     /// </para>
     /// </summary>
     private void SyncTab()
@@ -77,34 +94,28 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
         {
             ["query"]  = SearchQuery,
             ["root"]   = SearchRoot,
-            ["drives"] = string.Join(";", _drives),
+            ["drives"] = _scope.DrivesParameter,
         };
 
         Tab.Breadcrumbs.Clear();
-
-        // The scope as its own crumb, and a clickable one: a search under C:\temp should offer the way back
-        // to C:\temp. FileBreadcrumbs owns what a directory crumb points at, so this matches every other
-        // feature's trail rather than inventing a second convention.
-        if (!string.IsNullOrEmpty(SearchRoot))
-            Tab.Breadcrumbs.Add(FileBreadcrumbs.ForDirectory(SearchRoot));
-        else
-            Tab.Breadcrumbs.Add(new BreadcrumbSegment
-            {
-                Label = _drives.Count > 0
-                    ? Str.Get("WindowsSearch.Breadcrumb.ThisPc")
-                    : Str.Get("WindowsSearch.Breadcrumb.Search")
-            });
-
+        Tab.Breadcrumbs.Add(_scope.Crumb);
         Tab.Breadcrumbs.Add(new BreadcrumbSegment { Label = Str.Format("WindowsSearch.Breadcrumb.QueryFormat", SearchQuery) });
     }
 
     partial void OnSearchQueryChanged(string value) => SyncTab();
 
-    private readonly IShellServices      _shellServices;
-    private readonly IReadOnlyList<string> _drives;
-    private string _baseQuery  = string.Empty;
+    partial void OnSearchRootChanged(string value)
+    {
+        _scope = _scope with { Root = value };
+        SyncTab();
+    }
+
+    private readonly IShellServices _shellServices;
+    private SearchScope  _scope;
+    private string       _baseQuery = string.Empty;
     private ParsedQuery? _lastParsed;
     private CancellationTokenSource? _cts;
+    private bool _firstSearchRun;
 
     /// <summary>
     /// How long an index query runs before the wait is worth mentioning. Most answer well inside this, and
@@ -140,8 +151,20 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
     {
         _searchQuery   = query;
         _searchRoot    = root;
-        _drives        = drives;
+        _scope         = new SearchScope(root, drives);
         _shellServices = shellServices;
+    }
+
+    /// <summary>
+    /// Runs the search the tab opened with, the first time the page is shown — and only then. A tab shown again keeps the
+    /// results the user came back to look at: re-running would clear them, restart the query, and leave any scan in flight
+    /// writing into a list that had just been emptied.
+    /// </summary>
+    public Task RunFirstSearchAsync()
+    {
+        if (_firstSearchRun) return Task.CompletedTask;
+        _firstSearchRun = true;
+        return RunSearchAsync(CancellationToken.None);
     }
 
     [RelayCommand]
@@ -149,8 +172,9 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
 
     public async Task RunSearchAsync(CancellationToken externalCt)
     {
-        if (string.IsNullOrWhiteSpace(SearchQuery) ||
-            (string.IsNullOrEmpty(SearchRoot) && _drives.Count == 0))
+        _firstSearchRun = true;
+
+        if (string.IsNullOrWhiteSpace(SearchQuery) || !_scope.CanSearch)
         {
             StatusText = Str.Get("WindowsSearch.Status.EnterTerm");
             return;
@@ -168,7 +192,7 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
         // Anything beyond a single plain term needs the post-filter to apply the real query afterwards;
         // the index only ever narrows.
         _activeRequest = request;
-        _postFilter    = NeedsPostFilter(request) ? request : null;
+        _postFilter    = QueryRefinement.PostFilterFor(request);
 
         var parsed = SearchQueryParser.FromTerms(request.Terms, _aqs);
         if (parsed is null)
@@ -180,7 +204,7 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
 
         // Once the scan is this location's answer, a re-run is a re-scan. Going back to the index would
         // show an empty list and offer a scan the user has already asked for.
-        if (_scanChosen && CanScan)
+        if (_scanChosen && _scope.CanScan)
         {
             await RunScanAsync();
             return;
@@ -203,12 +227,6 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
         SearchRoot  = r;
         _ = RunSearchAsync(CancellationToken.None);
     }
-
-    /// <summary>True when the index query is only a superset — a regex, a glob, or several terms — so the
-    /// rows it returns still have to be judged against the real query.</summary>
-    private static bool NeedsPostFilter(SearchRequest request) =>
-        request.Terms.Count > 1 ||
-        request.Terms.Any(t => t.Kind == SearchTermKind.Regex || t.HasWildcards);
 
     private void ShowQueryProblem(string message)
     {
@@ -253,19 +271,14 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
     /// </summary>
     public async Task MergeAndSearchAsync(SearchRequest refinement)
     {
-        var combined = _activeRequest is { Terms.Count: > 0 } previous
-            ? previous with { Terms = [.. previous.Terms, .. refinement.Terms] }
-            : refinement;
+        var combined = QueryRefinement.Combine(_activeRequest, refinement);
 
-        // Built from the combined TERMS, not by re-parsing the base query's text. The rendered text is
-        // lossy on exactly the terms that need the index most: legacy parsing reads "kind:document" or
-        // "/ma(ths)/" as literal characters to look for, narrowing the query to the files that contain
-        // that punctuation — i.e. none. Same reason the post-filter is kept structured above.
+        // Built from the combined TERMS, not by re-parsing the base query's text (QueryRefinement says why).
         var merged = SearchQueryParser.FromTerms(combined.Terms, _aqs)
                      ?? SearchQueryParser.Parse(_baseQuery);
 
         _activeRequest = combined;
-        _postFilter    = NeedsPostFilter(combined) ? combined : null;
+        _postFilter    = QueryRefinement.PostFilterFor(combined);
         SearchQuery    = SearchSyntax.Format(combined);
         _lastParsed    = merged;
         await ExecuteSearch(merged, CancellationToken.None);
@@ -278,43 +291,50 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
     // ones whose name matches already proven and the rest marked as candidates. Stage two reads those
     // candidates in the background and settles each in place.
 
-    [ObservableProperty] private VerifyPhase _verificationPhase = VerifyPhase.None;
-    [ObservableProperty] private string      _verificationBanner = string.Empty;
-    [ObservableProperty] private int         _verifiedCount;
-    [ObservableProperty] private int         _pendingCount;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBannerShown), nameof(IsAskingToVerify), nameof(IsOfferingScan), nameof(IsScanning),
+                              nameof(CanScanAgain), nameof(IsOfferingNewSearch))]
+    private VerifyPhase _verificationPhase = VerifyPhase.None;
+
+    [ObservableProperty] private string _verificationBanner = string.Empty;
+    [ObservableProperty] private int    _verifiedCount;
+    [ObservableProperty] private int    _pendingCount;
+
+    /// <summary>The banner reports a phase; with none, there is nothing to say and it goes.</summary>
+    public bool IsBannerShown => VerificationPhase != VerifyPhase.None;
+
+    /// <summary>Candidates wait on the user's say-so: check them, or skip.</summary>
+    public bool IsAskingToVerify => VerificationPhase == VerifyPhase.Prompt;
+
+    /// <summary>The index had no answer and a folder scan is offered: scan, or no thanks.</summary>
+    public bool IsOfferingScan => VerificationPhase == VerifyPhase.OfferScan;
+
+    /// <summary>A folder scan is running, and can be stopped.</summary>
+    public bool IsScanning => VerificationPhase == VerifyPhase.Scanning;
+
+    /// <summary>A scan was stopped part-way, so the banner offers it again.</summary>
+    public bool CanScanAgain => VerificationPhase == VerifyPhase.Done && CanRescan;
+
+    /// <summary>A refinement had nothing to narrow, and running it as a fresh search is offered.</summary>
+    public bool IsOfferingNewSearch => VerificationPhase == VerifyPhase.OfferNewSearch;
 
     private CancellationTokenSource? _verifyCts;
 
     private List<SearchResultEntry> Candidates =>
         Results.Where(r => r.State == SearchHitState.Candidate).ToList();
 
-    // Counts are derived from the rows every time rather than incremented as the sweep reports. An
-    // increment double-counts the moment a row is swept twice (which "check them" does by design), and a
-    // count that drifts from the list is worse than no count.
     private void RefreshCounts()
     {
-        VerifiedCount = Results.Count(r => r.State == SearchHitState.Verified);
-        PendingCount  = Results.Count(r => r.State == SearchHitState.Candidate);
+        var tally = ResultTally.Of(Results);
+        VerifiedCount = tally.Verified;
+        PendingCount  = tally.Pending;
     }
-
-    private int UnreadableCount => Results.Count(r => r.State == SearchHitState.Unreadable);
-    private int UncertainCount  => Results.Count(r => r.State == SearchHitState.Uncertain);
-
-    /// <summary>Sort key placing what we know above what we're unsure of.</summary>
-    internal static int ConfidenceRank(SearchResultEntry e) => e.State switch
-    {
-        SearchHitState.Verified   => 0,   // proven
-        SearchHitState.Uncertain  => 1,   // found, but in bytes we couldn't decode properly
-        SearchHitState.Candidate  => 2,   // not looked at yet
-        SearchHitState.Unreadable => 3,   // looked at, couldn't tell
-        _                         => 4,   // rejected — on its way out
-    };
 
     // Re-sorts in place after a sweep so settled rows rise and unresolved ones sink, without rebuilding the
     // collection (which would drop the user's selection and scroll position).
     private void ResortByConfidence()
     {
-        var ordered = Results.OrderBy(ConfidenceRank).ToList();
+        var ordered = Results.OrderBy(r => r.ConfidenceRank).ToList();
         for (var target = 0; target < ordered.Count; target++)
         {
             var current = Results.IndexOf(ordered[target]);
@@ -347,12 +367,6 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
 
     // ── The folder scan ───────────────────────────────────────────────────────
 
-    /// <summary>Somewhere real to walk. "This PC" qualifies now that the scan is the user's own informed
-    /// choice — the reason it used to be excluded was that a whole-drive walk could start on its own.</summary>
-    [LocalDiskOnly("Windows Search scans a folder on the drives of this computer")]
-    private bool CanScan =>
-        (!string.IsNullOrEmpty(SearchRoot) && Directory.Exists(SearchRoot)) || _drives.Count > 0;
-
     /// <summary>
     /// How many rows a folder scan will add before it stops.
     /// <para>
@@ -382,11 +396,9 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
     /// back — retyping the query in the header works, but only if you already know that — so the banner
     /// offers to run it again.
     /// </summary>
-    [ObservableProperty] private bool _canRescan;
-
-    /// <summary>Every root a scan should cover — the tab's folder, or each drive for "This PC".</summary>
-    private IReadOnlyList<string> ScanRoots =>
-        string.IsNullOrEmpty(SearchRoot) ? _drives : [SearchRoot];
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanScanAgain))]
+    private bool _canRescan;
 
     /// <summary>
     /// Walks the location, reading files, showing each match the moment it is found. Slow by nature, so
@@ -406,7 +418,7 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
     /// </summary>
     private async Task RunScanAsync()
     {
-        if (_activeRequest is not { Terms.Count: > 0 } request || !CanScan) return;
+        if (_activeRequest is not { Terms.Count: > 0 } request || !_scope.CanScan) return;
 
         _scanChosen = true;
 
@@ -433,7 +445,7 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
         var reader = new FileContentReader(_shellServices.GetFileTextExtractor);
         try
         {
-            foreach (var root in ScanRoots)
+            foreach (var root in _scope.ScanRoots)
             {
                 ct.ThrowIfCancellationRequested();
 
@@ -510,12 +522,10 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
     /// </summary>
     private async Task RefineByRescan(SearchRequest refinement)
     {
-        var combined = _activeRequest is { Terms.Count: > 0 } previous
-            ? previous with { Terms = [.. previous.Terms, .. refinement.Terms] }
-            : refinement;
+        var combined = QueryRefinement.Combine(_activeRequest, refinement);
 
         _activeRequest = combined;
-        _postFilter    = NeedsPostFilter(combined) ? combined : null;
+        _postFilter    = QueryRefinement.PostFilterFor(combined);
         SearchQuery    = SearchSyntax.Format(combined);
 
         await RunScanAsync();
@@ -645,26 +655,19 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
 
         // "Confirmed" means proven — NOT the row count, which still includes everything unsettled and
         // reads as a far stronger claim than it is.
-        var plan = VerificationPlanner.AfterSweep(VerifiedCount, PendingCount, UnreadableCount, UncertainCount, OriginPrefix);
+        var tally = ResultTally.Of(Results);
+        var plan  = VerificationPlanner.AfterSweep(tally.Verified, tally.Pending, tally.Unreadable, tally.Uncertain, OriginPrefix);
         VerificationPhase  = plan.Phase;
         VerificationBanner = plan.Banner;
     }
 
-    /// <summary>
-    /// Offers the folder scan when the search has left nothing on screen, whether it started empty or was
-    /// emptied by verification. True when the offer was made.
-    /// <para>
-    /// Keyed on what the user can SEE, not on what the index returned — those differ by exactly the rows
-    /// the post-filter throws away, which is the case that used to fall through the gap.
-    /// </para>
-    /// </summary>
     /// <summary>
     /// Describes the result set in terms of what the indexer actually covers here — and offers the folder
     /// scan where it would tell the user something the index cannot.
     /// </summary>
     private void ApplyCoverageBanner()
     {
-        if (!CanScan)
+        if (!_scope.CanScan)
         {
             VerificationPhase = VerifyPhase.None;
             return;
@@ -682,18 +685,26 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
 
         // Coverage is a question about ONE location. Across drives there is no single answer, so the
         // reader is not asked and the wording falls back to what the search itself did.
-        var coverage = string.IsNullOrEmpty(SearchRoot)
-            ? IndexCoverageKind.Unknown
-            : _coverage.Coverage(SearchRoot);
+        var coverage = _scope.HasRoot
+            ? _coverage.Coverage(SearchRoot)
+            : IndexCoverageKind.Unknown;
 
         var plan = VerificationPlanner.ForCoverage(coverage, Results.Count > 0);
         VerificationPhase  = plan.Phase;
         VerificationBanner = plan.Banner;
     }
 
+    /// <summary>
+    /// Offers the folder scan when the search has left nothing on screen, whether it started empty or was
+    /// emptied by verification. True when the offer was made.
+    /// <para>
+    /// Keyed on what the user can SEE, not on what the index returned — those differ by exactly the rows
+    /// the post-filter throws away, which is the case that used to fall through the gap.
+    /// </para>
+    /// </summary>
     private bool OfferScanIfNothingToShow(bool afterSweep = false)
     {
-        if (Results.Count > 0 || !CanScan) return false;
+        if (Results.Count > 0 || !_scope.CanScan) return false;
 
         var offer = afterSweep
             ? VerificationPlanner.OfferScanAfterSweep(OriginPrefix)
@@ -735,14 +746,14 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
             var fetch = _postFilter is null ? DefaultResultCap : CandidateFetchCap;
 
             IReadOnlyList<SearchResultEntry> entries;
-            if (_drives.Count > 0 && string.IsNullOrEmpty(SearchRoot))
+            if (_scope.IsAcrossDrives)
             {
                 // Across drives the index is the only thing asked. A whole-machine scan is still possible,
                 // but only if the user asks for it after seeing the offer — it is not somewhere to arrive
                 // by accident. The origin is taken from the result, not assumed: an indexer that is down
                 // returns empty from every drive, and calling that "the index searched" hides the one
                 // fact that would let the user do something about it.
-                var across  = await WindowsSearchService.SearchAcrossWithOriginAsync(parsed, _drives, ct, fetch);
+                var across  = await WindowsSearchService.SearchAcrossWithOriginAsync(parsed, _scope.Drives, ct, fetch);
                 entries     = across.Entries;
                 _lastOrigin = across.Origin;
             }
@@ -774,7 +785,7 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
 
                 // Most-certain first, so what we know beats what we're guessing at. Within a confidence
                 // band the index's own recency order is preserved.
-                entries = entries.OrderBy(ConfidenceRank).ToList();
+                entries = entries.OrderBy(e => e.ConfidenceRank).ToList();
             }
 
             foreach (var e in entries) Results.Add(e);
@@ -798,7 +809,7 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
 
             // A dead end otherwise: the index is the one thing that can't answer this, and the scan is
             // the one thing that can.
-            if (CanScan)
+            if (_scope.CanScan)
             {
                 var offer = VerificationPlanner.OfferScan(SearchOrigin.IndexUnavailable);
                 VerificationPhase  = offer.Phase;
@@ -849,26 +860,49 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
         });
     }
 
+    // ── Acting on a result ────────────────────────────────────────────────────
+
+    /// <summary>Opens the selected result's containing folder in a new Files tab.</summary>
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void OpenLocation()
     {
         if (SelectedEntry is null) return;
-        var dir = Path.GetDirectoryName(SelectedEntry.FilePath);
-        if (string.IsNullOrEmpty(dir)) return;
-        _shellServices.OpenTab("FileSystem", new Dictionary<string, string>
-        {
-            ["mode"]  = "path",
-            ["path"]  = dir,
-            ["label"] = Path.GetFileName(dir.TrimEnd('\\', '/'))
-        });
+        if (Path.GetDirectoryName(SelectedEntry.FilePath) is { Length: > 0 } dir) OpenFolderTab(dir);
     }
 
+    /// <summary>Opens the selected result with its default application.</summary>
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void OpenFile()
     {
-        if (SelectedEntry is null) return;
-        try { Process.Start(new ProcessStartInfo(SelectedEntry.FilePath) { UseShellExecute = true }); }
-        catch (Exception ex) { Debug.WriteLine($"[SearchView] Open file: {ex.Message}"); }
+        if (SelectedEntry is { } entry) Launch(entry.FilePath);
+    }
+
+    /// <summary>
+    /// Opens a result as the file browser opens a row: a folder in a Files tab of its own — handing it to Explorer would take
+    /// the user out of the app for something the app shows itself — and a file with its default application.
+    /// </summary>
+    [RelayCommand]
+    private void OpenResult(SearchResultEntry? entry)
+    {
+        if (entry is null) return;
+        if (entry.IsFolder) OpenFolderTab(entry.FilePath);
+        else Launch(entry.FilePath);
+    }
+
+    private void OpenFolderTab(string folder) =>
+        _shellServices.OpenTab("FileSystem", new Dictionary<string, string>
+        {
+            ["mode"]  = "path",
+            ["path"]  = folder,
+            ["label"] = Path.GetFileName(folder.TrimEnd('\\', '/'))
+        });
+
+    // The index can be stale, so a row may name a file that has since gone: launching it fails quietly rather than taking
+    // the tab down with it.
+    private static void Launch(string path)
+    {
+        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose(); }
+        catch (Exception ex) { Debug.WriteLine($"[WindowsSearch] Open file: {ex.Message}"); }
     }
 
     // ── IPageViewModel ────────────────────────────────────────────────────
@@ -876,22 +910,18 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
     public string GetContext()
     {
         // A This-PC search has an empty SearchRoot but searches every drive — keying "performed" off the
-        // query (not the root) so a cross-drive search with results is no longer reported as "no search".
+        // query (not the root) so a cross-drive search with results is not reported as "no search".
         if (string.IsNullOrWhiteSpace(SearchQuery))
             return "Search tab: no search performed yet.";
-        var scope = string.IsNullOrEmpty(SearchRoot)
-            ? (_drives.Count > 0 ? "This PC (all drives)" : "no scope set")
-            : $"'{SearchRoot}'";
-        return $"Search tab: '{SearchQuery}' in {scope}. {ResultCount} result(s).";
+        return $"Search tab: '{SearchQuery}' in {_scope.Description}. {ResultCount} result(s).";
     }
 
     /// <summary>The search scope — its root path (or a This-PC sentinel) — so two pinned Search tabs on
     /// different roots stay distinguishable (aspect-4 disambiguation).</summary>
-    public string? GetSecurityContext() => string.IsNullOrEmpty(SearchRoot) ? "search:this-pc" : SearchRoot;
+    public string? GetSecurityContext() => _scope.SecurityContext;
 
     /// <summary>The folder this tab searches, with everything under it; searching This PC, every drive.</summary>
-    public ContextGrant GetContextGrant()
-        => string.IsNullOrEmpty(SearchRoot) ? ContextGrant.OfFolders(DriveInfo.GetDrives().Select(d => d.RootDirectory.FullName)) : ContextGrant.OfFolder(SearchRoot);
+    public ContextGrant GetContextGrant() => _scope.Grant;
 
     public IReadOnlyList<IClientTool> GetClientTools() =>
     [
@@ -946,25 +976,8 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
                         "This search covers several drives, so there is no single location to report on. " +
                         "Name a folder to explain."));
 
-                var coverage = _coverage.Coverage(path);
-                var rules    = _coverage.RulesFor(path);
-
-                var summary = coverage switch
-                {
-                    IndexCoverageKind.Full    => $"'{path}' is fully indexed.",
-                    IndexCoverageKind.Partial => $"'{path}' is indexed, but part of it is excluded.",
-                    IndexCoverageKind.None    => $"'{path}' is not indexed by Windows.",
-                    _                         => $"Windows Search could not be asked about '{path}'.",
-                };
-
-                // The rules ARE the explanation — a verdict on its own just restates what the user saw.
-                var detail = rules.Count == 0
-                    ? "No crawl-scope rule mentions this path, so it is covered (or not) by the indexer's defaults."
-                    : string.Join("\n", rules.Select(r => "  " + r));
-
-                return Task.FromResult(ToolResult.Ok(
-                    summary,
-                    $"{summary}\n\nCrawl-scope rules affecting it:\n{detail}"));
+                var report = IndexCoverageReport.For(path, _coverage.Coverage(path), _coverage.RulesFor(path));
+                return Task.FromResult(ToolResult.Ok(report.Summary, report.Detail));
             })
     ];
 
@@ -986,7 +999,7 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
 
     public string SearchTargetDescription =>
         $"files matching the current search '{SearchQuery}'" +
-        (string.IsNullOrEmpty(SearchRoot) ? " across this PC" : $" under '{SearchRoot}'");
+        (_scope.HasRoot ? $" under '{SearchRoot}'" : " across this PC");
 
     /// <summary>Refining is the overwhelmingly likely intent on a page that is already showing search
     /// results, so a well-formed query claims the input outright rather than competing with the agent.</summary>
@@ -1004,13 +1017,9 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
         termCount <= 0 ? 0f : Math.Max(0.5f, RefineScore - 0.1f * (termCount - 1));
 
     /// <summary>
-    /// Deliberately does NOT bow out while a search or scan is running.
-    /// <para>
-    /// It used to return zero, which sent a refinement typed during a long folder scan to the AI instead —
-    /// and a scan is precisely when the user is sat watching results arrive and deciding to narrow them.
-    /// Whether the page is busy is a question for whoever handles the query, not for whether it belongs
-    /// here.
-    /// </para>
+    /// Deliberately does NOT bow out while a search or scan is running: a scan is precisely when the user is sat watching
+    /// results arrive and deciding to narrow them, so a refinement typed then belongs here, not with the AI. Whether the
+    /// page is busy is a question for whoever handles the query, not for whether it belongs here.
     /// </summary>
     public float ScoreQuery(string input)
     {
@@ -1055,13 +1064,8 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
         if (refined is null)
             return SearchOutcome.Unsupported(UnseedableNote(request.Text));
 
-        // Merged from the combined TERMS, for the same reason as MergeAndSearchAsync: re-parsing the
-        // rendered base query reads a constraint or a pattern as literal characters to look for.
-        var combined = _activeRequest is { Terms.Count: > 0 } previous
-            ? (IReadOnlyList<SearchTerm>)[.. previous.Terms, .. request.Terms]
-            : request.Terms;
-
-        var merged = SearchQueryParser.FromTerms(combined, _aqs) ?? refined;
+        // Merged from the combined TERMS, for the same reason as MergeAndSearchAsync.
+        var merged = SearchQueryParser.FromTerms(QueryRefinement.Combine(_activeRequest, request).Terms, _aqs) ?? refined;
 
         if (!display)
         {
@@ -1071,14 +1075,14 @@ public sealed partial class SearchViewModel : ObservableObject, IPageViewModel, 
             IReadOnlyList<SearchResultEntry> entries;
             try
             {
-                entries = _drives.Count > 0 && string.IsNullOrEmpty(SearchRoot)
-                    ? await WindowsSearchService.SearchAcrossAsync(merged, _drives, ct)
+                entries = _scope.IsAcrossDrives
+                    ? await WindowsSearchService.SearchAcrossAsync(merged, _scope.Drives, ct)
                     : await WindowsSearchService.SearchAsync(merged, SearchRoot, ct);
             }
             catch (OperationCanceledException) { throw; }
             catch { entries = []; }
 
-            if (!NeedsPostFilter(request))
+            if (!QueryRefinement.NeedsPostFilter(request))
                 return entries.Count == 0 ? SearchOutcome.None() : SearchOutcome.Found(HitsFor(entries));
 
             // The agent asked for data, so give it settled data: verify inline rather than handing back

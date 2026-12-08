@@ -1,0 +1,344 @@
+{
+  "branch": "claude/windowssearch-avalonia-4fe3b5",
+  "nodes": {
+    "search-topbar": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/Views/SearchView.axaml.cs",
+          "class": "SearchView"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/Views/SearchView.axaml"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchSurfaceTests.cs",
+            "class": "SearchSurfaceTests",
+            "method": "TheHeaderReportsWhatWasSearchedAndWhereBeforeAnyResultsArrive"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchSurfaceTests.cs",
+            "class": "SearchSurfaceTests",
+            "method": "ASearchWithNoRootReadsAsTheWholeMachine"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/SearchViewTests.cs",
+            "class": "SearchViewTests",
+            "method": "TheHeader_NamesTheScope_AndTheQueryBoxEditsTheQuery"
+          }
+        ]
+      }
+    },
+    "search-results-list": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/SearchResultEntry.cs",
+          "class": "SearchResultEntry"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/Views/SearchView.axaml.cs",
+          "class": "SearchView"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/Views/SearchView.axaml"
+        }
+      ]
+    },
+    "search-actionstrip": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/Views/SearchView.axaml.cs",
+          "class": "SearchView"
+        }
+      ]
+    },
+    "search-result-row": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/SearchResultEntry.cs",
+          "class": "SearchResultEntry"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/Views/SearchView.axaml"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchResultEntryTests.cs",
+            "class": "SearchResultEntryTests",
+            "method": "SizeDisplay_Null_Empty"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchResultEntryTests.cs",
+            "class": "SearchResultEntryTests",
+            "method": "IsFolder_KindContainsFolder_True"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchSurfaceTests.cs",
+            "class": "SearchSurfaceTests",
+            "method": "AnEmptyListReadsDifferently_DependingOnWhetherASearchWasEvenAsked"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/SearchViewTests.cs",
+            "class": "SearchViewTests",
+            "method": "ARow_WearsTheBadgeItsStateNames_AndARejectedOneIsStruckThrough"
+          }
+        ]
+      }
+    },
+    "search-column-sort": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/Views/SearchView.axaml"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/SearchViewTests.cs",
+            "class": "SearchViewTests",
+            "method": "EveryColumn_SortsByAPropertyOfTheRow_AndAHeaderTurnsTheRows"
+          }
+        ]
+      }
+    },
+    "search-row-open": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/ViewModels/SearchViewModel.cs",
+          "class": "SearchViewModel",
+          "method": "OpenResult"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchModelTests.cs",
+            "class": "SearchModelTests",
+            "method": "OpeningAFolderResult_OpensItInAFilesTab_AndAFileResultOpensNoTab"
+          }
+        ]
+      }
+    },
+    "search-open-file": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchSurfaceTests.cs",
+            "class": "SearchSurfaceTests",
+            "method": "BothActionsAreDisabledUntilARowIsSelected"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchSurfaceTests.cs",
+            "class": "SearchSurfaceTests",
+            "method": "OpeningAResultThatIsNoLongerThere_FailsQuietly"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/SearchViewTests.cs",
+            "class": "SearchViewTests",
+            "method": "TheActionStrip_FollowsTheGridsSelection_AndAnOpenedRowIsOpenedAsTheModelOpensAResult"
+          }
+        ]
+      }
+    },
+    "search-scope-root": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/Services/WindowsSearchService.cs",
+          "class": "WindowsSearchService",
+          "method": "SearchAcrossAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/Models/SearchScope.cs",
+          "class": "SearchScope"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchSurfaceTests.cs",
+            "class": "SearchSurfaceTests",
+            "method": "ASearchWithNoRootReadsAsTheWholeMachine"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchViewModelTests.cs",
+            "class": "SearchViewModelTests",
+            "method": "GetContext_ThisPcSearch_ReportsQueryAndScope_NotNoSearch"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchModelTests.cs",
+            "class": "SearchModelTests",
+            "method": "AThisPcScope_SearchesEveryDrive_AndIsNamedThisPc"
+          }
+        ]
+      }
+    },
+    "search-refine": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/Services/SearchQueryParser.cs",
+          "class": "SearchQueryParser",
+          "method": "Merge"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/ViewModels/SearchViewModel.cs",
+          "class": "SearchViewModel",
+          "method": "SearchAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/Models/QueryRefinement.cs",
+          "class": "QueryRefinement"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchQueryParserTests.cs",
+            "class": "SearchQueryParserTests",
+            "method": "Merge_CombinesWithAnd"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchQueryParserTests.cs",
+            "class": "SearchQueryParserTests",
+            "method": "Merge_RawInputCombinesBothInputs"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/Search/SearchTabSearchableTests.cs",
+            "class": "SearchTabSearchableTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchModelTests.cs",
+            "class": "SearchModelTests",
+            "method": "ARefinement_IsAddedAfterWhatWasAsked_TermByTerm"
+          }
+        ]
+      }
+    },
+    "search-verify": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/Services/SearchVerifier.cs",
+          "class": "SearchVerifier"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/Services/PlainTextExtractor.cs",
+          "class": "PlainTextExtractor"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Common/Search/IFileTextExtractor.cs",
+          "class": "IFileTextExtractor"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/ViewModels/SearchViewModel.cs",
+          "class": "SearchViewModel",
+          "method": "BeginVerification"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/Services/VerificationPlanner.cs",
+          "class": "VerificationPlanner"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/Services/FileContentReader.cs",
+          "class": "FileContentReader"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/Models/ResultTally.cs",
+          "class": "ResultTally"
+        }
+      ]
+    },
+    "win-search-coverage": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/Services/IndexCoverage.cs",
+          "class": "IndexCoverageReader"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/Models/IndexCoverageReport.cs",
+          "class": "IndexCoverageReport"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/VerificationPlannerTests.cs",
+            "class": "VerificationPlannerTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchModelTests.cs",
+            "class": "SearchModelTests",
+            "method": "ACoverageReport_GivesItsVerdict_AndTheRulesBehindIt"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 18,
+  "touched_nodes": [
+    "search-actionstrip",
+    "search-column-sort",
+    "search-open-file",
+    "search-refine",
+    "search-result-row",
+    "search-results-list",
+    "search-row-open",
+    "search-scope-root",
+    "search-topbar",
+    "search-verify",
+    "win-search-coverage"
+  ]
+}

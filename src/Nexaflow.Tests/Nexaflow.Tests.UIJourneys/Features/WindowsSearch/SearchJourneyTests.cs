@@ -169,8 +169,10 @@ public class SearchJourneyTests : UiJourneyTestBase
         return el is null || el.IsOffscreen;
     }
 
+    /// <summary>The rows the results grid shows — its data items, not its headers.</summary>
     private int CountResults() =>
-        MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("ResultList"))?.FindAllChildren().Length ?? 0;
+        MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("ResultList"))
+                  ?.FindAllChildren(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.DataItem)).Length ?? 0;
 
     // ── The journey ───────────────────────────────────────────────────────────
 
@@ -185,9 +187,18 @@ public class SearchJourneyTests : UiJourneyTestBase
         Check("A glob query opens the results page", () => Search("*.txt"));
         CheckPresent("Search tab", "TabItem_Search");
 
+        CheckPresent("Search page", "SearchView");
         var results = CheckPresent("Result list", "ResultList");
         Check("Result list is on screen", () => results is { IsOffscreen: false });
         Check("The app survives loading a results page", () => !App.HasExited);
+        CheckPresent("The scope searched, named in the header", "SearchScope");
+        CheckPresent("Status line", "SearchStatus");
+
+        // Every column sorts, and a header clicked twice turns the rows the other way.
+        CheckSortsBy("The Name header orders the results", "ResultList", "Search_Column_Name", reorders: true);
+        CheckSortsBy("The Location header sorts", "ResultList", "Search_Column_Location");
+        CheckSortsBy("The Size header sorts", "ResultList", "Search_Column_Size");
+        CheckSortsBy("The Modified header sorts", "ResultList", "Search_Column_Modified");
 
         // The action strip. Present, never pressed: Open hands the file to its default application, which
         // takes focus away from the journey, and Location opens a Files tab in front of the results page.
@@ -276,6 +287,13 @@ public class SearchJourneyTests : UiJourneyTestBase
         // about a decision they have already made.
         Check("Declining takes the banner with it", () => Hidden("VerificationBannerText"));
 
+        // ── Refining an empty result set offers it as a new search ──────────────────────
+        // Narrowing nothing would find nothing; the page asks instead whether to run the refinement fresh, here.
+        Check("A refinement typed over no results is taken", () => Submit("?*.zqxwv7777"));
+        CheckPresent("Run as a new search", "RunAsNewSearch", 10);
+        CheckPresent("Leave the results alone", "DeclineNewSearch", 10);
+        CheckDoes("Declining the new search retires the offer", "DeclineNewSearch", () => Hidden("RunAsNewSearch"));
+
         // ── The scan, actually run ───────────────────────────────────────────────────────
         // Finding the button proves it is on screen; pressing it proves it is connected to something.
         // Without this the command could be unbound and every other assertion here would still pass.
@@ -290,6 +308,7 @@ public class SearchJourneyTests : UiJourneyTestBase
         // ── A running scan can be stopped, and stays stopped ─────────────────────────────
         Check("A big folder offers the scan too", () => Search($"?{AbsentTerm}", BigRoot, ScanTimeout));
         CheckInvoke("Run scan (big folder)", "ScanFolder", ScanTimeout);
+        CheckPresent("The progress bar runs while the scan does", "SearchProgress", ScanTimeout);
 
         // Stop only appears while a scan is running, so finding it is itself the proof that we caught one
         // mid-flight rather than after it had quietly finished.
@@ -307,6 +326,9 @@ public class SearchJourneyTests : UiJourneyTestBase
             var settled = CountResults();
             Thread.Sleep(3000);
             Check("No rows arrive after the scan reported it had stopped", () => CountResults() == settled);
+
+            // A stop is not a dead end: the banner offers the scan again.
+            CheckPresent("Scan again, after a stop", "RescanFolder", ScanTimeout);
         }
 
         AssertJourney();
