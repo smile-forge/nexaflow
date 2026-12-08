@@ -152,6 +152,7 @@ public partial class FilePaneView : UserControl
         model.PropertyChanged          += OnModelChanged;
         model.Location.PropertyChanged += OnLocationChanged;
         model.Listing.PropertyChanged  += OnListingChanged;
+        model.Listing.Shutting         += OnOutlineShutting;
         ShowRows();
         ApplyRowFilter();
         PlaceColumns();
@@ -163,6 +164,7 @@ public partial class FilePaneView : UserControl
         model.PropertyChanged          -= OnModelChanged;
         model.Location.PropertyChanged -= OnLocationChanged;
         model.Listing.PropertyChanged  -= OnListingChanged;
+        model.Listing.Shutting         -= OnOutlineShutting;
         if (this.IsAttachedToVisualTree()) model.Detach();
     }
 
@@ -333,7 +335,34 @@ public partial class FilePaneView : UserControl
     /// <summary>The place left behind is standing in until the new one's rows arrive: no key acts on either list.</summary>
     private void OnListKeyDown(object? sender, KeyEventArgs e)
     {
-        if (_model?.Listing.HoldsPreviousFolder == true && (Inside(e.Source, FileListView) || Inside(e.Source, DriveListView))) e.Handled = true;
+        if (_model?.Listing.HoldsPreviousFolder == true && (Inside(e.Source, FileListView) || Inside(e.Source, DriveListView)))
+        {
+            e.Handled = true;
+            return;
+        }
+
+        // An outline's Right opens the folder selected, or goes into it; Left shuts it, or goes out to the folder holding the row.
+        if (_model is { Layout: FilePaneLayout.Outline } model && e.Key is Key.Right or Key.Left && e.KeyModifiers == HeldKeys.None
+            && Inside(e.Source, FileListView) && FileListView.SelectedItems.Count == 1 && FileListView.SelectedItem is FilePaneItem row)
+        {
+            e.Handled = true;
+            _ = StepOutlineAsync(model, row, inward: e.Key == Key.Right);
+        }
+    }
+
+    private async Task StepOutlineAsync(FilePaneModel model, FilePaneItem row, bool inward)
+    {
+        var next = inward ? await model.Listing.StepInAsync(row) : model.Listing.StepOut(row);
+        if (next is null) return;
+        FileListView.SelectedItem = next;
+        FileListView.ScrollIntoView(next);
+    }
+
+    /// <summary>A folder of the outline shutting round the selection hands it to the folder, as the keyboard was on its way out of it.</summary>
+    private void OnOutlineShutting(FilePaneItem folder, IReadOnlyList<FilePaneItem> gone)
+    {
+        if (!FileListView.SelectedItems.OfType<FilePaneItem>().Any(gone.Contains)) return;
+        Dispatcher.UIThread.Post(() => FileListView.SelectedItem = folder);
     }
 
     /// <summary>Selects every row of the list on screen — Ctrl+A, wherever the host hears it.</summary>

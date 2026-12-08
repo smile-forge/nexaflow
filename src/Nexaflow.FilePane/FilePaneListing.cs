@@ -310,6 +310,7 @@ public sealed partial class FilePaneListing : ObservableObject
             }
         }
         _resortPending   = false;
+        _shut.Clear();   // what a shut folder held is read again, with the place
         IsLoadingEntries = true;
         var names = StringComparer.FromComparison(folder.NameComparison);
 
@@ -571,6 +572,14 @@ public sealed partial class FilePaneListing : ObservableObject
     // leaving it.
     private readonly HashSet<string> _opened = new(StringComparer.OrdinalIgnoreCase);
 
+    // Folders shut since the place was last read, with the rows that were beneath them: opened again, they are put back as they were
+    // rather than read again — a disk image's folder is slow to read. Let go of whenever the place is read again.
+    private readonly Dictionary<FilePaneItem, List<FilePaneItem>> _shut = [];
+
+    /// <summary>A folder of the outline about to be shut, and the rows about to go from beneath it — a view whose selection is among
+    /// them hands it to the folder.</summary>
+    public event Action<FilePaneItem, IReadOnlyList<FilePaneItem>>? Shutting;
+
     /// <summary>Opens <paramref name="folder"/> in place, or shuts it when it is open.</summary>
     public Task ToggleAsync(FilePaneItem folder)
     {
@@ -579,8 +588,8 @@ public sealed partial class FilePaneListing : ObservableObject
         return Task.CompletedTask;
     }
 
-    /// <summary>Shows what <paramref name="folder"/> holds beneath it, read from the source and sorted as a level; a folder opened
-    /// beneath it before is opened again.</summary>
+    /// <summary>Shows what <paramref name="folder"/> holds beneath it — read from the source, or, shut since the place was read, put
+    /// back as it was — sorted as the outline is; a folder opened beneath it before is opened again.</summary>
     public async Task ExpandAsync(FilePaneItem folder)
     {
         if (!IsOutline || !folder.IsFolder || folder.IsExpanded || !Entries.Contains(folder)) return;
@@ -588,7 +597,7 @@ public sealed partial class FilePaneListing : ObservableObject
         _opened.Add(folder.Path);
 
         var root = _location.CurrentPath;
-        var rows = await ReadLevelAsync(folder);
+        var rows = _shut.Remove(folder, out var held) ? Sorted(held, NamesHere) : await ReadLevelAsync(folder);
 
         // Shut again, gone, or the pane gone elsewhere while it was read; or not a place to open after all.
         var at = Entries.IndexOf(folder);
@@ -602,11 +611,11 @@ public sealed partial class FilePaneListing : ObservableObject
 
         Entries.InsertRange(at + 1, rows);
         foreach (var row in rows)
-            if (row.IsFolder && _opened.Contains(row.Path)) await ExpandAsync(row);
+            if (row.IsFolder && !row.IsExpanded && _opened.Contains(row.Path)) await ExpandAsync(row);
     }
 
-    /// <summary>Takes away what <paramref name="folder"/> holds from beneath it. The folders opened inside it stay remembered, so
-    /// opening it again opens them too.</summary>
+    /// <summary>Takes away what <paramref name="folder"/> holds from beneath it, and keeps it: opening the folder again puts it back as
+    /// it was, folders opened inside it included.</summary>
     public void Collapse(FilePaneItem folder)
     {
         if (!folder.IsExpanded) return;
@@ -617,7 +626,38 @@ public sealed partial class FilePaneListing : ObservableObject
         if (at < 0) return;
         var end = at + 1;
         while (end < Entries.Count && Entries[end].Depth > folder.Depth) end++;
-        Entries.RemoveRange(at + 1, end - at - 1);
+        var gone = Entries.Skip(at + 1).Take(end - at - 1).ToList();
+        Shutting?.Invoke(folder, gone);
+        Entries.RemoveRange(at + 1, gone.Count);
+        _shut[folder] = gone;
+    }
+
+    /// <summary>Right on <paramref name="row"/>: a shut folder opens; an open one answers its first row, for the selection to go to.</summary>
+    public async Task<FilePaneItem?> StepInAsync(FilePaneItem row)
+    {
+        if (!IsOutline || !row.IsFolder) return null;
+        if (!row.IsExpanded)
+        {
+            await ExpandAsync(row);
+            return null;
+        }
+        var at = Entries.IndexOf(row);
+        return at >= 0 && at + 1 < Entries.Count && Entries[at + 1].Depth > row.Depth ? Entries[at + 1] : null;
+    }
+
+    /// <summary>Left on <paramref name="row"/>: an open folder shuts; anything else answers the folder it is in, for the selection to
+    /// go to.</summary>
+    public FilePaneItem? StepOut(FilePaneItem row)
+    {
+        if (!IsOutline) return null;
+        if (row.IsExpanded)
+        {
+            Collapse(row);
+            return null;
+        }
+        for (var i = Entries.IndexOf(row) - 1; i >= 0; i--)
+            if (Entries[i].Depth < row.Depth) return Entries[i];
+        return null;
     }
 
     /// <summary>Opens every folder on the way to <paramref name="path"/> so that its row is shown, and answers that row; null when

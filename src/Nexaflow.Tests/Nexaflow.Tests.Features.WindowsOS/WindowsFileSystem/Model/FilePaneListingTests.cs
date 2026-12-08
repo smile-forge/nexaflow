@@ -249,6 +249,54 @@ public class FilePaneListingTests
 
     [TestMethod]
     [CoversNode("file-pane-engine")]
+    public async Task AFolderShutAndOpenedAgain_IsPutBackAsItWas_NotReadAgain()
+    {
+        var model = await OutlineAsync();
+        var zeta  = Row(model, "zeta");
+        await model.Listing.ExpandAsync(zeta);
+        await model.Listing.ExpandAsync(Row(model, "inner"));
+        model.Listing.Collapse(zeta);
+        File.Delete(Path.Combine(_scratch, "zeta", "b.txt"));
+
+        await model.Listing.ExpandAsync(zeta);
+
+        CollectionAssert.AreEqual(new[] { "zeta", "  inner", "    deep.txt", "  b.txt", "alpha.txt", "big.txt" }, Shown(model),
+                                  "what it held is put back, the folder opened inside it still open; reading the place again is what reads it");
+    }
+
+    [TestMethod]
+    [CoversNode("file-pane-engine")]
+    public async Task RightAndLeft_OpenAndGoIntoAFolder_ThenShutItAndGoOutToIt()
+    {
+        var model = await OutlineAsync();
+        var zeta  = Row(model, "zeta");
+
+        Assert.IsNull(await model.Listing.StepInAsync(zeta), "Right on a shut folder opens it");
+        Assert.IsTrue(zeta.IsExpanded);
+        Assert.AreEqual("inner", (await model.Listing.StepInAsync(zeta))?.Name, "Right on an open one goes to its first row");
+
+        Assert.AreSame(zeta, model.Listing.StepOut(Row(model, "b.txt")), "Left on a row inside goes out to its folder");
+        Assert.IsNull(model.Listing.StepOut(zeta), "Left on an open folder shuts it");
+        Assert.IsFalse(zeta.IsExpanded);
+    }
+
+    [TestMethod]
+    [CoversNode("file-pane-engine")]
+    public async Task ShuttingAFolder_SaysWhichRowsAreGoingFromBeneathIt_BeforeTheyGo()
+    {
+        var model = await OutlineAsync();
+        var zeta  = Row(model, "zeta");
+        await model.Listing.ExpandAsync(zeta);
+        string[]? going = null;
+        model.Listing.Shutting += (folder, gone) => going = [.. gone.Select(r => r.Name).Where(_ => model.Listing.Entries.Contains(gone[0]))];
+
+        model.Listing.Collapse(zeta);
+
+        CollectionAssert.AreEqual(new[] { "inner", "b.txt" }, going, "told while the rows are still listed, so a view can see its selection among them");
+    }
+
+    [TestMethod]
+    [CoversNode("file-pane-engine")]
     public void AHostsNarrowing_HidesFoldersAsWellAsFiles()
     {
         var pane   = new FilePaneModel(Substitute.For<IFilePaneSource>(), Substitute.For<IFilePaneHost>());
