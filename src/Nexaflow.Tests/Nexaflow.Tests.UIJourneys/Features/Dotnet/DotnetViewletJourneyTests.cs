@@ -61,6 +61,28 @@ public class DotnetViewletJourneyTests : UiJourneyTestBase
     private static bool Shows(AutomationElement viewlet, string text) =>
         viewlet.FindFirstDescendant(cf => cf.ByName(text)) is not null;
 
+    /// <summary>The app's menu items named <paramref name="name"/>, in whichever of its windows a menu is open — an Avalonia flyout is a
+    /// window of its own, not a WPF popup.</summary>
+    private List<AutomationElement> MenuItemsNamed(string name) =>
+        Automation.GetDesktop()
+            .FindAllChildren(cf => cf.ByProcessId(App.ProcessId))
+            .SelectMany(w => w.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.MenuItem)))
+            .Where(m => m.Name == name)
+            .ToList();
+
+    /// <summary>Whether an open menu offers <paramref name="name"/>, waiting a little for it to open.</summary>
+    private bool MenuOffers(string name) => WaitForFs(() => MenuItemsNamed(name).Count > 0);
+
+    /// <summary>Clicks the open menu's item <paramref name="name"/> — an Avalonia menu item offers UI Automation no Invoke, so it is
+    /// clicked as a person would — and says whether the menu then closed.</summary>
+    private bool ClickMenuItem(string name)
+    {
+        if (MenuItemsNamed(name).FirstOrDefault() is not { } item) return false;
+        item.Click();
+        FlaUI.Core.Input.Wait.UntilInputIsProcessed();
+        return WaitForFs(() => MenuItemsNamed(name).Count == 0);
+    }
+
     [TestMethod]
     [TestCategory("UI")]
     public void Dotnet_Controls_RespondInOnePass()
@@ -122,7 +144,8 @@ public class DotnetViewletJourneyTests : UiJourneyTestBase
         Check("The first project is the target", () => Shows(viewlet, "Alpha.csproj") && !Shows(viewlet, "Beta.csproj"));
 
         CheckInvoke("Open the target picker", "Dotnet_TargetButton");
-        Check("The picker offers the other project, and picking it closes the menu", () => PickMenuItem("Beta.csproj"));
+        Check("The picker offers both projects", () => MenuOffers("Alpha.csproj") && MenuOffers("Beta.csproj"));
+        Check("Picking the other closes the menu", () => ClickMenuItem("Beta.csproj"));
         Check("The picked project is the target", () => WaitForFs(() => Shows(viewlet, "Beta.csproj")) && !Shows(viewlet, "Alpha.csproj"));
         Check("The verbs act on the picked project", () => viewlet.FindFirstDescendant(cf => cf.ByAutomationId("Dotnet_BuildButton")) is { IsEnabled: true });
     }
@@ -136,8 +159,8 @@ public class DotnetViewletJourneyTests : UiJourneyTestBase
         if (viewlet is null) return;
 
         CheckInvoke("Open the startup project picker", "Dotnet_StartupButton");
-        Check("The picker offers each runnable project", () => MenuItemNamed("App.csproj") is not null && MenuItemNamed("Tool.csproj") is not null);
-        Check("Picking one closes the menu", () => PickMenuItem("Tool.csproj") && NoMenuOpen());
+        Check("The picker offers each runnable project", () => MenuOffers("App.csproj") && MenuOffers("Tool.csproj"));
+        Check("Picking one closes the menu", () => ClickMenuItem("Tool.csproj"));
         Check("Run stays enabled — the picked project runs", () => viewlet.FindFirstDescendant(cf => cf.ByAutomationId("Dotnet_RunButton")) is { IsEnabled: true });
     }
 }
