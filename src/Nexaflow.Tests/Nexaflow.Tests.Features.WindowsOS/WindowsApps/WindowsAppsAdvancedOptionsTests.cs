@@ -620,4 +620,25 @@ public class WindowsAppsAdvancedOptionsTests
         Assert.AreEqual(0, pane.AddOns.Count);
         Assert.AreEqual(1, vm.Apps.Count, "the app the add-on extended is untouched");
     }
+
+    // ── The pane follows the selection ────────────────────────────────────────
+
+    [TestMethod]
+    [CoversNode("windowsapps-advanced-follows")]
+    public void AnOpenPane_FollowsTheSelectionToTheNextStoreApp_AndNeverOpensItself()
+    {
+        var vm = Build(InlineShell(),
+                       [new FakeWin32Source(Win32App()), new FakeStoreSource(StoreApp("Contoso Notes"), StoreApp("Fabrikam Paint"))]);
+        vm.ShowAdvancedOptionsCommand.Execute(vm.Apps.Single(a => a.Name == "Contoso Notes"));
+
+        vm.SelectedApp = vm.Apps.Single(a => a.Name == "Fabrikam Paint");
+        Assert.AreEqual("Fabrikam Paint", vm.AdvancedOptions!.Item.Name, "an inspector shows what is selected");
+
+        vm.SelectedApp = vm.Apps.Single(a => !a.IsStore);
+        Assert.AreEqual("Fabrikam Paint", vm.AdvancedOptions!.Item.Name, "a Win32 row has no package options, so the pane stays");
+
+        vm.CloseAdvancedOptionsCommand.Execute(null);
+        vm.SelectedApp = vm.Apps.Single(a => a.Name == "Contoso Notes");
+        Assert.IsFalse(vm.IsAdvancedOpen, "selecting a row never opens the pane by itself");
+    }
 }

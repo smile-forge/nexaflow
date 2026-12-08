@@ -134,12 +134,18 @@ Video_BigPlay
 Video_Keyframe
 
 
-# src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/AppAdvancedOptionsPane.xaml
+# src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/AppAdvancedOptionsPane.axaml
+# The status line reports an operation, and every operation changes the machine; the drive picker and Move show only on
+# a PC with a second drive that can hold apps, which the journey machine cannot be relied on to have.
 WindowsApps_AdvancedStatus
 WindowsApps_Move
 WindowsApps_MoveVolume
-WindowsApps_NoAddOns
-WindowsApps_RefreshAddOns
+
+# src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/WindowsAppsView.axaml
+# Modify shows only for a Win32 program that registered a maintenance command, and Remove from list only for a leftover
+# record — neither of which a journey machine can be relied on to have — and both change the machine.
+WindowsApps_Modify
+WindowsApps_RemoveFromList
 
 
 # src/Nexaflow.Visuals.Terminal/Views/TerminalView.xaml
@@ -202,10 +208,7 @@ Conversation_ApprovalDeny
 ProcessDetail_LoadModulesAdmin
 ProcessDetail_ReloadHandles
 
-# src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/AppAdvancedOptionsPane.xaml
-# An add-on row exists only for a Store app with add-ons installed, which a journey machine cannot be relied on
-# to have — and Remove uninstalls that add-on from the machine.
-WindowsApps_RemoveAddOn
+
 Conversation_ToolBatchExpand
 # The chip, its preview and the attachment remove are all ItemTemplate children of collections the seeded
 # conversation.json leaves empty. A context item is a pinned live page rather than anything JSON can

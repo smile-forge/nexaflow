@@ -23,14 +23,29 @@ public sealed class WindowsAppsSearchableTests : SearchableContentConformanceTes
 
     protected override Task<ISearchable> CreateAsync()
     {
-        var vm = new WindowsAppsViewModel(Substitute.For<IShellServices>(), new InstalledAppsService());
+        // A shell whose background queue runs inline, over a source holding the seeded apps: the scan has landed by the time
+        // the page is handed back.
+        var shell = Substitute.For<IShellServices>();
+        shell.When(s => s.QueueBackgroundTask(Arg.Any<IBackgroundTask>(), Arg.Any<Action<bool>>(), Arg.Any<CancellationToken>()))
+             .Do(ci =>
+             {
+                 ci.Arg<IBackgroundTask>().RunAsync(CancellationToken.None).GetAwaiter().GetResult();
+                 ci.Arg<Action<bool>>()?.Invoke(true);
+             });
 
-        // Seed the list directly — the real load runs on the shell's background queue, which a substituted
-        // shell never pumps.
-        foreach (var name in new[] { "alpha42 Toolkit", "Beta Reader", "alpha42 Helper", "Gamma Suite" })
-            vm.Apps.Add(new InstalledAppItem(new InstalledApp { Name = name, Publisher = "Test", Version = "1.0" }));
+        var apps = new[] { "alpha42 Toolkit", "Beta Reader", "alpha42 Helper", "Gamma Suite" }
+            .Select(name => new InstalledApp { Name = name, Publisher = "Test", Version = "1.0" })
+            .ToList();
+        var vm = new WindowsAppsViewModel(shell, new InstalledAppsService([new SeededSource(apps)]));
 
         return Task.FromResult<ISearchable>(vm);
+    }
+
+    private sealed class SeededSource(IReadOnlyList<InstalledApp> apps) : IInstalledAppSource
+    {
+        public AppSource Source => AppSource.Win32;
+        public Task<IReadOnlyList<InstalledApp>> EnumerateAsync(CancellationToken ct) => Task.FromResult(apps);
+        public Task<AppOperationResult> UninstallAsync(InstalledApp app, CancellationToken ct) => Task.FromResult(AppOperationResult.Ok);
     }
 
     protected override string Snapshot(ISearchable page) => ((WindowsAppsViewModel)page).FilterText;
@@ -55,12 +70,13 @@ public sealed class WindowsAppsSearchableTests : SearchableContentConformanceTes
 
         await vm.SearchAsync(new SearchRequest(@"alpha\d+", IsRegex: true), display: true, default);
 
-        // Round-trips through SearchSyntax so the footer box shows what the user typed.
+        // Round-trips through SearchSyntax so the filter box shows what the user typed, and the list shows what it found.
         Assert.AreEqual(@"/alpha\d+/", vm.FilterText);
+        CollectionAssert.AreEquivalent(new[] { "alpha42 Toolkit", "alpha42 Helper" }, vm.Rows.Select(a => a.Name).ToArray());
     });
 
     [TestMethod]
-    public void TypingInTheFooterBox_DropsAnAiInstalledPattern() => WithPage(async page =>
+    public void TypingInTheFilterBox_DropsAnAiInstalledPattern() => WithPage(async page =>
     {
         var vm = (WindowsAppsViewModel)page;
         await vm.SearchAsync(new SearchRequest(@"alpha\d+", IsRegex: true), display: true, default);

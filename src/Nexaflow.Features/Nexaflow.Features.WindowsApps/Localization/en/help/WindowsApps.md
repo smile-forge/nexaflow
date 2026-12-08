@@ -9,16 +9,16 @@ Lists the applications installed on this PC and lets you remove, modify or repai
 - Microsoft Store packages installed for your account. The Source column shows Store. Framework, resource and Windows system packages are left out, and an add-on is listed under its app rather than beside it.
 - Refresh re-scans both. [Show me](locate:WindowsApps_Refresh)
 - A dash under Installed or Size means the app did not report one. Sizes no installer recorded are measured in the background and fill in after the list is already showing.
-- Click a column header to sort by it; click the same header again to reverse the order.
-- Select several rows with Ctrl or Shift.
+- Click a column header to sort by it; click the same header again to reverse the order. Versions sort by their numbers, so 10.0 follows 9.2, and an app that did not report a value sorts last either way. [Show me](locate:WindowsApps_Column_Name)
+- Select several rows with Ctrl or Shift, type the start of a name to jump to it, and press Ctrl+C to copy the selected rows.
 
 ## Finding an app
-- Type `?` and part of a name in the AI bar to narrow the list. [Show me](locate:AiInputBox)
-- Write it as `?/pattern/` to match with a regular expression; add `c` after the closing slash to make it case-sensitive.
+- Type part of a name in the filter box above the list to narrow it; its ✕ or Esc shows every app again. While a filter is on, the count says how many of the apps are shown. [Show me](locate:WindowsApps_Search)
+- Or type `?` and part of a name in the AI bar. [Show me](locate:AiInputBox) Write it as `?/pattern/` to match with a regular expression; add `c` after the closing slash to make it case-sensitive. The filter box shows what the AI bar searched for.
 - The filter matches the application name only, not the publisher.
 
 ## Row actions
-The ⋯ button on a row opens its menu. Which entries appear depends on the app.
+Right-click a row, or press its ⋯ button, to open its menu; the menu key opens it on the selected row. Which entries appear depends on the app. [Show me](locate:WindowsApps_RowMenu)
 
 - **Open Location** opens the install folder in a File Explorer tab. Offered when a folder is recorded and still exists on disk.
 - **Uninstall** asks you to confirm first. For a Win32 program it runs that program's own uninstaller, which may show its own prompts or ask for administrator approval; for a Store app it removes the package for your account. The list re-scans afterwards, and a failure is reported with the reason the uninstaller gave.
@@ -27,7 +27,7 @@ The ⋯ button on a row opens its menu. Which entries appear depends on the app.
 - **Move…** and **Advanced options** appear for Store apps, and both open the pane described below.
 
 ## Advanced options
-A pane beside the list, for one Store app. Drag its edge to resize it.
+A pane beside the list, for one Store app. Drag its edge to resize it. While it is open, selecting another Store app in the list shows that app's options instead.
 
 - **Let this app run in background** — Power optimized (recommended), Always or Never. The choice is written to the same setting Windows uses.
 - **Terminate** stops the app and its background processes and says how many it stopped. **Repair** re-registers the app from its own files, leaving your data alone. **Reset** deletes the app's data, settings and sign-in details and reinstalls it; it asks first and cannot be undone. [Show me](locate:WindowsApps_Terminate,WindowsApps_Repair,WindowsApps_Reset)
