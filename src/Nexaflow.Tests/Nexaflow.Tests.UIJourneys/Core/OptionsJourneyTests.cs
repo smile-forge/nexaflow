@@ -391,6 +391,32 @@ public class OptionsJourneyTests : OptionsOverlayJourney
     {
         SelectSection(list, "OneDrive", "OneDriveOpt_AddFolder");
         CheckExists("Add folder…", "OneDriveOpt_AddFolder");
+
+        // The sandbox has no OneDrive, so the in-app picker opens on the user's own folder, already chosen: OK adds it.
+        var added = 0;
+        Check("Add folder… adds the folder picked in the in-app folder picker, as one that can be removed", () =>
+        {
+            added = CountOf("OneDriveOpt_RemoveFolder");
+            return PressNth("OneDriveOpt_AddFolder", 0) && PickOpenedFolder()
+                && WaitForFs(() => CountOf("OneDriveOpt_RemoveFolder") == added + 1, 5);
+        });
+        Check("Picking a listed folder again says it is listed rather than adding it twice", () =>
+            PressNth("OneDriveOpt_AddFolder", 0) && PickOpenedFolder()
+            && WaitForFs(() => Exists("OneDriveOpt_AddNotice"), 5) && CountOf("OneDriveOpt_RemoveFolder") == added + 1);
+        Check("Its tick leaves it off This PC", () =>
+        {
+            var tick = MainWindow.FindAllDescendants(cf => cf.ByAutomationId("OneDriveOpt_Shown")).LastOrDefault()?.Patterns.Toggle.PatternOrDefault;
+            if (tick is null) return false;
+            tick.Toggle();
+            return WaitForFs(() => tick.ToggleState.Value == ToggleState.Off, 2);
+        });
+        Check("✕ removes it", () =>
+            PressNth("OneDriveOpt_RemoveFolder", -1) && WaitForFs(() => CountOf("OneDriveOpt_RemoveFolder") == added, 5));
+
+        // The picker reads its way to the folder it opens on before OK is offered.
+        bool PickOpenedFolder() =>
+            WaitFor(() => FindInAppWindows("FolderBrowser_Ok") is { IsEnabled: true } ok ? ok : null, 10) is not null
+            && PressInDialog("FolderBrowser_Ok");
     }
 
     /// <summary>

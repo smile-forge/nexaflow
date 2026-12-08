@@ -1,5 +1,4 @@
 using Nexaflow.Features.Common;
-using Nexaflow.Features.OneDrive.Controls;
 using Nexaflow.Localization;
 
 namespace Nexaflow.Features.OneDrive;
@@ -12,7 +11,8 @@ namespace Nexaflow.Features.OneDrive;
 public sealed record SyncFolderOverride(string Id, string? Label = null, bool Hidden = false);
 
 /// <summary>A folder the user added by hand, for a location detection can't find.</summary>
-public sealed record SyncFolderEntry(string Id, string Label, string FolderPath);
+/// <param name="Hidden">Kept in the list but left out of This PC.</param>
+public sealed record SyncFolderEntry(string Id, string Label, string FolderPath, bool Hidden = false);
 
 /// <summary>
 /// OneDrive's settings: which detected sync folders to show, what to call them, and any extra folders
