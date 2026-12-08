@@ -56,7 +56,7 @@ public class GitJourneyTests : UiJourneyTestBase
         Check("Escape closes the branch menu", () => NoMenuOpen());
 
         CheckInvoke("Branch picker reopens", "Git_BranchButton");
-        Check("Picking a branch checks it out", () => PickBranch("feature/journey")
+        Check("Picking a branch checks it out", () => PressMenuItem(MenuItemNamed("feature/journey"))
                                                       && WaitForFs(() => WaitForId("Git_BranchButton", 1)?.Name == "feature/journey", 8));
         Check("Branch picker stays interactive", () => WaitForId("Git_BranchButton", 3) is { IsEnabled: true });
 
@@ -79,27 +79,9 @@ public class GitJourneyTests : UiJourneyTestBase
         AssertJourney();
     }
 
-    /// <summary>The names of the branch menu's entries now open, found by their AutomationId in any of the app's windows —
-    /// the menu drops in a popup window of its own.</summary>
+    /// <summary>The names of the open branch menu's entries.</summary>
     private HashSet<string> BranchChoices() =>
-        Automation.GetDesktop()
-                  .FindAllChildren(cf => cf.ByProcessId(App.ProcessId))
-                  .SelectMany(w => w.FindAllDescendants(cf => cf.ByAutomationId("Git_BranchChoice")))
-                  .Select(e => e.Name)
-                  .ToHashSet();
-
-    /// <summary>Presses the open branch menu's entry for <paramref name="branch"/>. Avalonia's menu entries offer UI
-    /// Automation no Invoke pattern, so the entry is clicked as a person would, wherever it lacks one.</summary>
-    private bool PickBranch(string branch)
-    {
-        var entry = WaitFor(() => Automation.GetDesktop()
-                                            .FindAllChildren(cf => cf.ByProcessId(App.ProcessId))
-                                            .SelectMany(w => w.FindAllDescendants(cf => cf.ByAutomationId("Git_BranchChoice")))
-                                            .FirstOrDefault(e => e.Name == branch), 4);
-        if (entry is null) return false;
-        if (entry.Patterns.Invoke.PatternOrDefault is { } invoke) invoke.Invoke();
-        else entry.Click();
-        Wait.UntilInputIsProcessed();
-        return true;
-    }
+        OpenMenuItems().Where(e => e.Properties.AutomationId.ValueOrDefault == "Git_BranchChoice")
+                       .Select(e => e.Properties.Name.ValueOrDefault ?? "")
+                       .ToHashSet();
 }
