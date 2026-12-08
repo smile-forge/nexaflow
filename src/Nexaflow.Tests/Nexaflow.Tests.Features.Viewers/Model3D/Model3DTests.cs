@@ -133,6 +133,78 @@ public class Model3DTests
 
     [TestMethod]
     [CoversNode("model3d-loaders")]
+    public async Task ASmoothSurface_KeepsItsNormals_AndItsSize()
+    {
+        var file = new Model3DFile(Sample("torus.obj"), VirtualFileSystem.Instance, new ModelLoaderRegistry());
+        await file.ReadAsync(CategoricalPalette.Fallback);
+        Assert.IsNull(file.Failure, file.Failure);
+
+        var mesh = file.Model!.Scene.Meshes.Single();
+        Assert.AreEqual(32 * 16 * 2, mesh.TriangleCount, "two triangles per quad, 32 round the ring by 16 round the tube");
+        Assert.AreEqual(32 * 16, mesh.VertexCount, "each corner shared by the six triangles round it, its normal with it");
+        Assert.AreEqual("2.70 × 2.70 × 0.700", file.DimensionsText.Replace(',', '.'), "ring 1 and tube 0.35");
+
+        // Smooth: the corners of one triangle face different ways, as the surface curves under it.
+        var (a, b) = (Normal(mesh, mesh.Indices[0]), Normal(mesh, mesh.Indices[1]));
+        Assert.IsTrue(Vector3.Dot(a, b) < 0.999f, "the file's own vertex normals are kept, not flattened to the facet's");
+    }
+
+    [TestMethod]
+    [CoversNode("model3d-loaders")]
+    public void ABinaryStl_IsReadWithItsFacetNormals()
+    {
+        var loaded = new ModelLoaderRegistry().LoaderFor(Sample("cube.stl"))!.Load(Sample("cube.stl"), CategoricalPalette.Fallback);
+        var mesh = loaded.Scene.Meshes.Single();
+
+        Assert.AreEqual("STL", loaded.FormatName);
+        Assert.AreEqual(12, loaded.TriangleCount, "two triangles a side");
+        Assert.AreEqual(24, mesh.VertexCount, "each side's four corners its own, carrying that side's normal");
+        Assert.AreEqual(Vector3.One, loaded.Scene.Bounds.Size, "the unit cube");
+        for (var t = 0; t < mesh.Indices.Length; t += 3)
+        {
+            var n = Normal(mesh, mesh.Indices[t]);
+            Assert.AreEqual(1, Math.Abs(n.X) + Math.Abs(n.Y) + Math.Abs(n.Z), 1e-5, "each facet faces straight out along an axis");
+            Assert.AreEqual(n, Normal(mesh, mesh.Indices[t + 2]), "and all its corners with it");
+        }
+    }
+
+    [TestMethod]
+    [CoversNode("model3d-loaders")]
+    [CoversNode("model3d-textures")]
+    public void AGltfScene_KeepsEachMaterial_ItsPicture_AndItsCamera()
+    {
+        var loaded = new GltfModelLoader().Load(Sample("scene.gltf"), CategoricalPalette.Fallback);
+
+        CollectionAssert.AreEqual(new[] { "Painted", "Plain" }, loaded.Materials.Select(m => m.Name).ToArray());
+        Assert.AreEqual("checker", loaded.Materials[0].Texture, "the inspector names the picture");
+        Assert.AreEqual(SceneColour.FromLinear(0.1f, 0.3f, 0.8f), loaded.Materials[1].DiffuseColor, "and gives the plain one its colour");
+
+        var painted = loaded.Scene.Meshes.Single(m => m.Texture is not null);
+        var plain = loaded.Scene.Meshes.Single(m => m.Texture is null);
+        Assert.AreEqual(new SceneColour(0xFF, 0xFF, 0xFF), painted.Colour, "a picture with no factor is drawn as it is");
+        Assert.AreEqual(loaded.Materials[1].DiffuseColor, plain.Colour);
+        CollectionAssert.AreEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, painted.Texture!.Encoded.Slice(0, 4).ToArray(), "the PNG itself, for the view to decode");
+
+        var corner = Enumerable.Range(0, painted.VertexCount).Single(i => painted.Vertices[i * SceneMesh.Stride] == 0 && painted.Vertices[(i * SceneMesh.Stride) + 1] == 0);
+        Assert.AreEqual(new Vector2(0, 1), new Vector2(painted.Vertices[(corner * SceneMesh.Stride) + 6], painted.Vertices[(corner * SceneMesh.Stride) + 7]),
+                        "the quad's origin corner samples the picture's bottom-left, as the file says");
+
+        Assert.IsNotNull(loaded.InitialView, "the file's camera is where it opens");
+        Assert.AreEqual(new Vector3(1.25f, -4f, 0.5f), loaded.InitialView!.Position);
+        Assert.IsTrue(Vector3.Dot(loaded.InitialView.LookDirection, Vector3.UnitY) > 0.9999f, "looking along +Y");
+        Assert.IsTrue(Vector3.Dot(loaded.InitialView.UpDirection, Vector3.UnitZ) > 0.9999f, "standing on Z");
+        Assert.AreEqual(1, loaded.UnsupportedElements.Count, "the camera it opens from is not listed as left out; the picture's PBR is");
+        StringAssert.Contains(loaded.UnsupportedElements[0], "1 texture image");
+    }
+
+    private static Vector3 Normal(SceneMesh mesh, uint vertex)
+    {
+        var at = ((int)vertex * SceneMesh.Stride) + SceneMesh.NormalOffset;
+        return new Vector3(mesh.Vertices[at], mesh.Vertices[at + 1], mesh.Vertices[at + 2]);
+    }
+
+    [TestMethod]
+    [CoversNode("model3d-loaders")]
     public void GltfLoader_ReadsEmbeddedTriangle_AndItsMaterial()
     {
         var loaded = new GltfModelLoader().Load(Sample("triangle.gltf"), CategoricalPalette.Fallback);

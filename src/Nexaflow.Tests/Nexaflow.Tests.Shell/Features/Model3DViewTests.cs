@@ -230,6 +230,36 @@ public class Model3DViewTests
     });
 
     [TestMethod]
+    [CoversNode("model3d-camera")]
+    public void ASceneWithItsOwnCamera_OpensFromIt() => HeadlessShell.RunAsync(async () =>
+    {
+        var (page, _, window, _) = await OpenAsync("scene.gltf");
+
+        Assert.IsTrue(page.Camera.HasHome);
+        Assert.AreEqual(new Vector3(1.25f, -4f, 0.5f), page.Camera.Home.Position, "where the file's camera stands");
+        Assert.IsTrue(Vector3.Dot(Vector3.Normalize(page.Camera.Home.LookDirection), Vector3.UnitY) > 0.9999f, "looking the way it looks");
+        CollectionAssert.DoesNotContain(page.UnsupportedElements.ToList(), "1 camera(s)", "so it is not listed as left out");
+        window.Close();
+    });
+
+    [TestMethod]
+    [CoversNode("model3d-textures")]
+    public void AMeshesPicture_IsDecodedForTheGpu_AsRgbaTopRowFirst()
+    {
+        var mesh = new GltfModelLoader().Load(TestSampleData.Path("model3d", "scene.gltf"), CategoricalPalette.Fallback)
+                                        .Scene.Meshes.Single(m => m.Texture is not null);
+
+        var picture = TexturePictures.Decode(mesh.Texture!);
+
+        Assert.IsNotNull(picture, "a PNG the codec reads");
+        Assert.AreEqual((8, 8), (picture!.Width, picture.Height));
+        byte[] At(int x, int y) => picture.Rgba.AsSpan(((y * 8) + x) * 4, 4).ToArray();
+        CollectionAssert.AreEqual(new byte[] { 230, 120, 40, 255 }, At(0, 0), "orange at the top-left, red first: the GPU takes RGBA");
+        CollectionAssert.AreEqual(new byte[] { 40, 90, 200, 255 }, At(4, 0), "blue beside it");
+        CollectionAssert.AreEqual(new byte[] { 40, 90, 200, 255 }, At(0, 4), "and below it");
+    }
+
+    [TestMethod]
     [CoversNode("model3d-reset")]
     public void ResetView_AndCtrlZero_GlideHome_AndCtrlPlusZooms() => HeadlessShell.RunAsync(async () =>
     {

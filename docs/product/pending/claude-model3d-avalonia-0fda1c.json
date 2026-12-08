@@ -684,6 +684,30 @@
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/Model3DTests.cs",
             "class": "Model3DTests",
             "method": "EveryVertex_IsLit_EvenWhereTheFileGivesItNoNormal"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/Model3DTests.cs",
+            "class": "Model3DTests",
+            "method": "AFileThatWritesNoNormals_IsDrawnFacetByFacet"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/Model3DTests.cs",
+            "class": "Model3DTests",
+            "method": "ASmoothSurface_KeepsItsNormals_AndItsSize"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/Model3DTests.cs",
+            "class": "Model3DTests",
+            "method": "ABinaryStl_IsReadWithItsFacetNormals"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/Model3DTests.cs",
+            "class": "Model3DTests",
+            "method": "AGltfScene_KeepsEachMaterial_ItsPicture_AndItsCamera"
           }
         ]
       }
@@ -732,6 +756,12 @@
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/CameraMathTests.cs",
             "class": "CameraMathTests",
             "method": "FramingAModel_FitsItsSphereToTheNarrowerFieldOfView"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/Model3DViewTests.cs",
+            "class": "Model3DViewTests",
+            "method": "ASceneWithItsOwnCamera_OpensFromIt"
           }
         ]
       }
@@ -783,6 +813,18 @@
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/Model3DTests.cs",
             "class": "Model3DTests",
             "method": "AnObjsMap_IsCarriedToItsMesh_WithItsCoordinates"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Model3D/Model3DTests.cs",
+            "class": "Model3DTests",
+            "method": "AGltfScene_KeepsEachMaterial_ItsPicture_AndItsCamera"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/Model3DViewTests.cs",
+            "class": "Model3DViewTests",
+            "method": "AMeshesPicture_IsDecodedForTheGpu_AsRgbaTopRowFirst"
           }
         ]
       }
