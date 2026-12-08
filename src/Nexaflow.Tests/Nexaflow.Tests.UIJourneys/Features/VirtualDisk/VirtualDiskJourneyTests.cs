@@ -90,12 +90,12 @@ public class VirtualDiskJourneyTests : UiJourneyTestBase
             if (FolderRow() is not { } docs) return false;
             docs.Click();
             Wait.UntilInputIsProcessed();
-            Keyboard.Press(VirtualKeyShort.LEFT);
+            Keyboard.Type(VirtualKeyShort.LEFT);
             return WaitForFs(() => !HasGuide(), 6);
         });
         Check("Right opens it again", () =>
         {
-            Keyboard.Press(VirtualKeyShort.RIGHT);
+            Keyboard.Type(VirtualKeyShort.RIGHT);
             return WaitForFs(HasGuide, 6);
         });
 
