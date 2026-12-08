@@ -171,13 +171,26 @@ public sealed class SoundPlayback : IDisposable
                 if (_disposed) break;
                 try
                 {
-                    if (_deviceChanged || device is null) device = Reopen(device);
+                    if (_deviceChanged || device is null)
+                    {
+                        var gone = device;
+                        device = null;   // let go before opening, so a failed open leaves nothing disposed behind
+                        device = Reopen(gone);
+                    }
                     if (device is not null) Serve(device);
                 }
                 catch (COMException e) when (e.HResult == WasapiStreams.DeviceInvalidated)
                 {
                     _deviceChanged = true;   // the device went away mid-call: open the new default on the next pass
                     Wake();
+                }
+                catch (Exception failure)
+                {
+                    // Anything else the device refuses stops playback and says why; the thread lives on, and the next Play
+                    // opens the device afresh.
+                    _playing = false;
+                    _deviceChanged = true;
+                    Failed?.Invoke(failure);
                 }
             }
         }
@@ -291,7 +304,10 @@ public sealed class SoundPlayback : IDisposable
             _clock = WasapiStreams.Clock(client);
             _volume = WasapiStreams.StreamVolume(client);
             WasapiStreams.Check(_clock.GetFrequency(out _frequency));
-            _levels = new float[channels];
+            // The stream's volume has a level per channel of what Windows converts the sound to — the device's channels, which a
+            // mono sound on stereo speakers is not.
+            WasapiStreams.Check(_volume.GetChannelCount(out uint levels));
+            _levels = new float[levels];
         }
 
         public static Device Open(int rate, int channels, AutoResetEvent ready)

@@ -105,6 +105,25 @@ public class SoundFeedTests
         Assert.IsTrue(sound.Disposed);
     }
 
+    [TestMethod]
+    public void ASongOpenedOnAWindowsThread_IsDecodedOnTheFeedsOwnThread()
+    {
+        // A page opens a track on its window's thread, an STA; the feed reads it on a thread of its own. A Media Foundation reader
+        // made in the STA could not be reached from there.
+        ISoundSource? song = null;
+        var opener = new Thread(() => song = SoundFiles.Open(Path.Combine(AppContext.BaseDirectory, "Media", "Audio", "Fixtures", "tone-440hz-44100-stereo.mp3")));
+        opener.SetApartmentState(ApartmentState.STA);
+        opener.Start();
+        opener.Join();
+
+        using var feed = new SoundFeed(song!, loop: false, aheadSeconds: 0.25, tapped: false, tapSeconds: 0);
+        feed.TryJump(out _);
+        var taken = TakeUntilEnded(feed);
+
+        Assert.IsNull(feed.Failure, feed.Failure?.ToString());
+        Assert.IsTrue(taken.Length / 2 > 44100, "the whole song was decoded");
+    }
+
     private static float[] TakeUntilEnded(SoundFeed feed)
     {
         var all = new List<float>();

@@ -32,6 +32,16 @@ internal sealed class MediaFoundationSound : ISoundSource
     /// <exception cref="COMException">Windows cannot read the file as sound.</exception>
     public MediaFoundationSound(string path)
     {
+        // Made in the multithreaded apartment whatever thread opens it, so the thread that reads it — a player's decoding thread —
+        // calls it directly: a source reader made on an STA thread (a window's) cannot be reached from another apartment.
+        (_reader, SampleRate, Channels, Frames) = Thread.CurrentThread.GetApartmentState() == ApartmentState.MTA
+            ? Open(path)
+            : Task.Run(() => Open(path)).GetAwaiter().GetResult();
+    }
+
+    /// <summary>A source reader on <paramref name="path"/> decoding its first sound to float, and what it decodes to.</summary>
+    private static (MediaFoundation.IMFSourceReader Reader, int Rate, int Channels, long Frames) Open(string path)
+    {
         MediaFoundation.Check(MediaFoundation.MFStartup(MediaFoundation.Version, 0));
         MediaFoundation.IMFSourceReader? reader = null;
         try
@@ -50,20 +60,20 @@ internal sealed class MediaFoundationSound : ISoundSource
             }
             finally { Marshal.ReleaseComObject(wanted); }
 
+            uint rate, channels;
             MediaFoundation.Check(reader.GetCurrentMediaType(FirstAudioStream, out var decoded));
             try
             {
-                MediaFoundation.Check(decoded.GetUINT32(MediaFoundation.AudioSamplesPerSecond, out uint rate));
-                MediaFoundation.Check(decoded.GetUINT32(MediaFoundation.AudioChannels, out uint channels));
-                SampleRate = (int)rate;
-                Channels = (int)channels;
+                MediaFoundation.Check(decoded.GetUINT32(MediaFoundation.AudioSamplesPerSecond, out rate));
+                MediaFoundation.Check(decoded.GetUINT32(MediaFoundation.AudioChannels, out channels));
             }
             finally { Marshal.ReleaseComObject(decoded); }
 
             // A source that cannot say how long it lasts (a stream still being written) leaves the length unknown.
-            if (reader.GetPresentationAttribute(MediaSource, MediaFoundation.PresentationDuration, out var duration) >= 0)
-                Frames = FrameAt(duration.Value);
-            _reader = reader;
+            long frames = reader.GetPresentationAttribute(MediaSource, MediaFoundation.PresentationDuration, out var duration) >= 0
+                ? (duration.Value * rate + TicksPerSecond / 2) / TicksPerSecond
+                : 0;
+            return (reader, (int)rate, (int)channels, frames);
         }
         catch
         {

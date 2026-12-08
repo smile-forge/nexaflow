@@ -65,6 +65,24 @@ public class SoundPlaybackTests
         Assert.IsTrue(playback.CopyHeard(heard), "the stretch just heard is held");
     }
 
+    [TestMethod]
+    public async Task AMonoSound_PlaysOnTheSpeakers_AtTheVolumeAsked_WithoutFailing()
+    {
+        using var playback = Open(new ComputedSound(8000, 1, 8000, _ => 0f));
+        Exception? failed = null;
+        playback.Failed += failure => failed = failure;
+
+        playback.Volume = 0.3f;
+        playback.Play();
+        await Task.Delay(300);
+        playback.Volume = 0.6f;
+        await Task.Delay(100);
+
+        Assert.IsNull(failed, failed?.ToString());
+        Assert.IsTrue(playback.IsPlaying);
+        Assert.IsTrue(playback.Position > TimeSpan.FromSeconds(0.1), "it plays");
+    }
+
     private static ComputedSound Silence(double seconds) => new(48000, 2, (long)(seconds * 48000), _ => 0f);
 
     private static SoundPlayback Open(ISoundSource sound, bool tapped = false)

@@ -20,7 +20,7 @@ internal sealed record FeedMark(int Generation, long Start, long RingFrame, long
 /// (<see cref="TryJump"/>). The same marks say where a looping sound came round again and where a sound ended, or failed to
 /// decode. A tapped feed also folds what it decodes into a <see cref="SoundTap"/>, by the same ring frames.
 /// </para>
-/// Owns the sound it decodes.
+/// Owns the sound it decodes, and lets go of it on the decoding thread as that thread ends.
 /// </summary>
 internal sealed class SoundFeed : IDisposable
 {
@@ -165,7 +165,6 @@ internal sealed class SoundFeed : IDisposable
         _disposed = true;
         Signal();
         if (Thread.CurrentThread != _thread) _thread.Join();
-        _sound.Dispose();
         _room.Dispose();
     }
 
@@ -239,6 +238,11 @@ internal sealed class SoundFeed : IDisposable
         {
             Volatile.Write(ref _failure, failure);
             Publish(_mark with { End = _written });
+        }
+        finally
+        {
+            // Let go of on the thread that read it, in the apartment its decoder was reached from.
+            _sound.Dispose();
         }
     }
 
