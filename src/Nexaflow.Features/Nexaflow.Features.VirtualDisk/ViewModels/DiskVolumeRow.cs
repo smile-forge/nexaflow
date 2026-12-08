@@ -5,10 +5,14 @@ using Nexaflow.Localization;
 namespace Nexaflow.Features.VirtualDisk.ViewModels;
 
 /// <summary>A volume row in the inspector's metadata pane — the display-formatted view of a
-/// <see cref="DiskVolumeInfo"/>, in the person's language. The AI tools read the <see cref="DiskVolumeInfo"/>
-/// itself, never these labels.</summary>
-public sealed record DiskVolumeRow(string Title, string Detail, string Usage)
+/// <see cref="DiskVolumeInfo"/>, in the person's language, with how full it is as a share for its bar. The AI tools read the
+/// <see cref="DiskVolumeInfo"/> itself, never these labels.</summary>
+/// <param name="UsedShare">The used share of the volume, 0 to 1, or null where the filesystem reports no size.</param>
+public sealed record DiskVolumeRow(string Title, string Detail, string Usage, double? UsedShare)
 {
+    /// <summary>Whether the volume reports how full it is.</summary>
+    public bool HasUsage => UsedShare is not null;
+
     public static DiskVolumeRow From(DiskVolumeInfo v)
     {
         var fileSystem = v.FileSystem == DiskVolumeInfo.UnknownFileSystem
@@ -19,6 +23,7 @@ public sealed record DiskVolumeRow(string Title, string Detail, string Usage)
             ? Str.Format("VirtualDisk.Volume.UsageFormat",
                 SizeFormatter.FormatBytes(v.Used), SizeFormatter.FormatBytes(v.Capacity))
             : string.Empty;
-        return new DiskVolumeRow(Str.Format("VirtualDisk.Volume.TitleFormat", v.Index), detail, usage);
+        double? share = v.Capacity > 0 ? System.Math.Clamp((double)v.Used / v.Capacity, 0, 1) : null;
+        return new DiskVolumeRow(Str.Format("VirtualDisk.Volume.TitleFormat", v.Index), detail, usage, share);
     }
 }

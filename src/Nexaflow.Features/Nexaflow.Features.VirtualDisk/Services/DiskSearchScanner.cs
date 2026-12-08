@@ -1,11 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nexaflow.IO.Common;
-using Nexaflow.IO.Common.Locations;
+using Nexaflow.Features.VirtualDisk.Models;
 using Nexaflow.Search;
 
 namespace Nexaflow.Features.VirtualDisk.Services;
@@ -18,20 +15,17 @@ namespace Nexaflow.Features.VirtualDisk.Services;
 /// nobody asked, and one whose empty answer reads as "not in this image".
 /// </para>
 /// <para>
-/// Pure IO — it reads directories through the virtual file system and never touches the page, so the whole
+/// Pure IO — it reads directories through <see cref="DiskImageContents"/> and never touches the page, so the whole
 /// walk runs off the UI thread. Everything that bounds it lives here: a visited-folder cap, a hit cap, and
 /// a cancellation token checked per folder rather than per subtree.
 /// </para>
 /// </summary>
 internal static class DiskSearchScanner
 {
-    /// <summary>One entry inside the image that satisfied the query. Carries what the row needs so the
-    /// filtered tree can be built from the scan alone, without a second read of the image.</summary>
-    /// <param name="InnerPath">Path inside the image, forward-slash separated (e.g. <c>docs/guide.txt</c>).</param>
-    internal readonly record struct DiskMatch(string InnerPath, bool IsFolder, long Size, DateTime Modified);
-
+    /// <param name="Matches">The entries that satisfied the query — each carries what its row needs, so the filtered tree is
+    /// built from the scan alone, without a second read of the image.</param>
     internal readonly record struct ScanResult(
-        IReadOnlyList<DiskMatch> Matches, int FoldersVisited, bool Truncated);
+        IReadOnlyList<DiskEntry> Matches, int FoldersVisited, bool Truncated);
 
     /// <summary>
     /// Breadth-first from the image root. Breadth-first on purpose: under a cap, the matches worth keeping
@@ -39,10 +33,9 @@ internal static class DiskSearchScanner
     /// it happened to enter.
     /// </summary>
     internal static async Task<ScanResult> ScanAsync(
-        IVirtualFileSystem vfs, string diskPath, SearchRequest request,
-        int folderCap, int hitCap, CancellationToken ct)
+        DiskImageContents contents, SearchRequest request, int folderCap, int hitCap, CancellationToken ct)
     {
-        var matches = new List<DiskMatch>();
+        var matches = new List<DiskEntry>();
         var queue   = new Queue<string>();
         queue.Enqueue(string.Empty);          // "" = the image root
 
@@ -55,29 +48,27 @@ internal static class DiskSearchScanner
 
             if (visited >= folderCap) { truncated = true; break; }
 
-            var inner = queue.Dequeue();
+            var folder = queue.Dequeue();
             visited++;
 
-            var entries = new List<LocationEntry>();
-            // A directory the filesystem driver can't read is skipped rather than reported: a damaged or
-            // partly-unsupported image still has the rest of its tree worth searching.
-            try { await foreach (var entry in vfs.EnumerateAsync(Full(diskPath, inner), ct)) entries.Add(entry); }
-            catch (Exception) { continue; }
+            // In the order the tree first draws in, so the hit list and the filtered tree agree about what comes first.
+            // A directory the filesystem driver can't read is skipped rather than reported: a damaged or partly-unsupported
+            // image still has the rest of its tree worth searching.
+            IReadOnlyList<DiskEntry> entries;
+            try { entries = await contents.ListAsync(folder, DiskEntryOrder.ByName, ct); }
+            catch (Exception) when (!ct.IsCancellationRequested) { continue; }
 
-            foreach (var e in Order(entries))
+            foreach (var e in entries)
             {
                 // Inside the loop as well as outside it: one folder can hold more entries than the whole
                 // hit budget, and a cap only checked between folders would sail past it.
                 if (matches.Count >= hitCap) { truncated = true; break; }
 
-                var path = inner.Length == 0 ? e.Name : $"{inner}/{e.Name}";
-
                 // Name or path: a name-scoped term (a glob) is judged against the name alone, everything
                 // else may be satisfied by either.
-                if (request.MatchesFile(e.Name, path))
-                    matches.Add(new DiskMatch(path, e.IsDirectory, e.Size, e.Modified));
+                if (request.MatchesFile(e.Name, e.InnerPath)) matches.Add(e);
 
-                if (e.IsDirectory) queue.Enqueue(path);
+                if (e.IsFolder) queue.Enqueue(e.InnerPath);
             }
 
             if (truncated) break;
@@ -85,15 +76,4 @@ internal static class DiskSearchScanner
 
         return new ScanResult(matches, visited, truncated);
     }
-
-    /// <summary>The same folders-before-files order the tree draws in, so the hit list and the filtered
-    /// tree agree about what comes first.</summary>
-    private static IEnumerable<LocationEntry> Order(IReadOnlyList<LocationEntry> entries) =>
-        entries.OrderBy(e => e.IsDirectory ? 0 : 1)
-               .ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase);
-
-    private static string Full(string diskPath, string innerPath) =>
-        innerPath.Length == 0
-            ? diskPath
-            : Path.Combine(diskPath, innerPath.Replace('/', Path.DirectorySeparatorChar));
 }

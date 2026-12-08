@@ -1,0 +1,253 @@
+<!--
+    The "As Disk" inspector: what the image is on the left (its name, format, capacity, partition scheme, and a card per volume
+    with how full it is); its contents in the middle as a tree drawn in a grid — a chevron opens a folder, as do a double-click,
+    Enter and Right, and Left closes it again; a header orders each folder's entries by its column — with a thin bar running
+    while the image is being read and the status line beneath; and the action strip on the right.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.VirtualDisk.ViewModels"
+             xmlns:views="using:Nexaflow.Features.VirtualDisk.Views"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
+             xmlns:conv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             x:Class="Nexaflow.Features.VirtualDisk.Views.VirtualDiskView"
+             x:DataType="vm:VirtualDiskViewModel"
+             AutomationProperties.AutomationId="VirtualDiskView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <!-- A fact in the left pane: a muted caption over its value. -->
+        <Style Selector="TextBlock.caption">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="0,8,0,1"/>
+        </Style>
+        <Style Selector="TextBlock.fact">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+
+        <!-- An action down the right: its icon over a small label, as the file browser's strip and the archive inspector's draw
+             them. -->
+        <Style Selector="Button.action">
+            <Setter Property="Width" Value="54"/>
+            <Setter Property="Height" Value="58"/>
+            <Setter Property="Margin" Value="1"/>
+            <Setter Property="Padding" Value="2"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="ToolTip.ShowOnDisabled" Value="True"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                <Setter Property="Opacity" Value="0.75"/>
+            </Style>
+            <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                <Setter Property="Opacity" Value="0.4"/>
+            </Style>
+        </Style>
+        <Style Selector="Button.action icons|IconGlyph">
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.action TextBlock">
+            <Setter Property="FontSize" Value="9"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="MaxWidth" Value="48"/>
+            <Setter Property="Margin" Value="0,3,0,0"/>
+        </Style>
+
+        <!-- A size or a date in an entry's row. -->
+        <Style Selector="TextBlock.measure">
+            <Setter Property="Margin" Value="8,0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+
+        <!-- An entry's name; a folder's in a heavier weight, so the tree's shape reads at a glance. -->
+        <Style Selector="TextBlock.name">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.name.folder">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <!-- A folder's chevron: pointing right while shut, down while open. -->
+        <Style Selector="Button.chevron Path">
+            <Setter Property="Data" Value="M 6 4 L 10 8 L 6 12"/>
+            <Setter Property="Stroke" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="Button.chevron.open Path">
+            <Setter Property="Data" Value="M 4 6 L 8 10 L 12 6"/>
+            <Setter Property="Stroke" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <!-- A row a search found is washed; a folder on the way to one is not, so the wash marks what was asked for. Bound by
+             reflection: a row the grid hands on to another entry would otherwise keep its first entry's mark (Avalonia 12). -->
+        <Style Selector="tables|NexaGrid#Contents tables|NexaGridRow" x:DataType="vm:DiskNode">
+            <Setter Property="views:DiskRowMarks.IsSearchHit" Value="{ReflectionBinding IsSearchHit}"/>
+        </Style>
+        <Style Selector="tables|NexaGrid#Contents tables|NexaGridRow[(views|DiskRowMarks.IsSearchHit)=True]">
+            <Setter Property="Background" Value="{DynamicResource Search.RowWash}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid ColumnDefinitions="280,*,Auto">
+
+        <!-- ══ What the image is ══ -->
+        <Border Grid.Column="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,0,1,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="16,14">
+                <StackPanel>
+                    <DockPanel>
+                        <icons:IconGlyph DockPanel.Dock="Left" Icon="fluent:hard_drive" FontSize="20" Margin="0,0,8,0"
+                                         VerticalAlignment="Top" Foreground="{DynamicResource AccentBrush}"/>
+                        <SelectableTextBlock Text="{Binding FileName}" Foreground="{DynamicResource TextBrush}"
+                                   FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    </DockPanel>
+                    <TextBlock Text="{Binding Format}" Foreground="{DynamicResource AccentBrush}" FontSize="12" Margin="0,2,0,6"
+                               AutomationProperties.AutomationId="VirtualDisk_Format"/>
+
+                    <TextBlock Classes="caption" Text="{loc:Str VirtualDisk.Info.Capacity}"/>
+                    <TextBlock Classes="fact" Text="{Binding CapacityText}"/>
+
+                    <TextBlock Classes="caption" Text="{loc:Str VirtualDisk.Info.Partitions}"/>
+                    <TextBlock Classes="fact" Text="{Binding PartitionScheme}"/>
+
+                    <TextBlock Classes="caption" Text="{loc:Str VirtualDisk.Info.Volumes}" Margin="0,14,0,4"/>
+                    <ItemsControl ItemsSource="{Binding Volumes}" AutomationProperties.AutomationId="VirtualDisk_Volumes">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:DiskVolumeRow">
+                                <Border Background="{DynamicResource Surface2Brush}" CornerRadius="4" Padding="9,6" Margin="0,0,0,6">
+                                    <StackPanel Spacing="1">
+                                        <TextBlock Text="{Binding Title}" Foreground="{DynamicResource TextBrush}" FontSize="12" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap"/>
+                                        <!-- How full it is, as a bar as well as in words. -->
+                                        <ProgressBar IsVisible="{Binding HasUsage}" Minimum="0" Maximum="1" Value="{Binding UsedShare, TargetNullValue=0}"
+                                                     Height="4" MinHeight="4" Margin="0,4,0,2" CornerRadius="2"
+                                                     Background="{DynamicResource BorderBrush}" Foreground="{DynamicResource AccentBrush}"/>
+                                        <TextBlock Text="{Binding Usage}" IsVisible="{Binding HasUsage}"
+                                                   Foreground="{DynamicResource TextMutedBrush}" FontSize="11"/>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <!-- ══ What is inside it ══ -->
+        <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto">
+
+            <!-- Running while the image is read: its superblocks, a folder opened, an extract. -->
+            <ProgressBar Grid.Row="0" IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2"
+                         Background="Transparent" Foreground="{DynamicResource AccentBrush}"/>
+
+            <!-- The contents: a tree drawn as rows, each indented under its folder. A row activated — double-click or Enter —
+                 opens or closes a folder and does nothing to a file: this tab inspects, it never launches. A header orders
+                 each folder's entries by its column, folders still first; a third click goes back to by name. -->
+            <tables:NexaGrid x:Name="Contents" Grid.Row="1" ItemsSource="{Binding VisibleRows}"
+                             SelectedItem="{Binding SelectedRow, Mode=TwoWay}" RowActivatedCommand="{Binding ActivateRowCommand}"
+                             RowHeight="26" FontSize="13" ShowsRowLines="False" IsReadOnly="True" CanCopyRows="True" CanReturnToOwnOrder="True"
+                             Padding="4" Background="{DynamicResource BgBrush}" BorderThickness="0"
+                             AutomationProperties.AutomationId="VirtualDisk_Contents">
+                <tables:NexaGridTemplateColumn x:DataType="vm:DiskNode" Header="{loc:Str VirtualDisk.Column.Name}" Width="380"
+                                               MinWidth="160" SortKey="Name" Text="{Binding Name}" NamesRow="True"
+                                               AutomationProperties.AutomationId="VirtualDisk_Column_Name">
+                    <DataTemplate x:DataType="vm:DiskNode">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                    Margin="{Binding Depth, Converter={x:Static conv:DepthToMarginConverter.Instance}, ConverterParameter=14}">
+                            <!-- A folder's chevron opens it, read from the image the first time; a file keeps the room. -->
+                            <Panel Width="16" Height="16" Margin="4,0,0,0">
+                                <Button Classes="bare chevron" Classes.open="{Binding IsExpanded}" Focusable="False" IsVisible="{Binding IsFolder}"
+                                        Command="{Binding $parent[tables:NexaGrid].((vm:VirtualDiskViewModel)DataContext).ActivateRowCommand}"
+                                        CommandParameter="{Binding}"
+                                        AutomationProperties.Name="{Binding Name}"
+                                        AutomationProperties.AutomationId="VirtualDisk_RowExpand">
+                                    <Path Width="16" Height="16" StrokeThickness="1.5" StrokeJoin="Round"/>
+                                </Button>
+                            </Panel>
+                            <!-- Inside the disk image, so drawn by its kind from the name alone. -->
+                            <icons:FileIcon Path="{Binding Name}" IsFolder="{Binding IsFolder}" NameOnly="True"
+                                            VerticalAlignment="Center" Margin="2,0,6,0"/>
+                            <TextBlock Classes="name" Classes.folder="{Binding IsFolder}" Text="{Binding Name}"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+
+                <tables:NexaGridTemplateColumn x:DataType="vm:DiskNode" Header="{loc:Str VirtualDisk.Column.Size}" Width="100"
+                                               SortKey="Size" Text="{Binding SizeText}"
+                                               AutomationProperties.AutomationId="VirtualDisk_Column_Size">
+                    <DataTemplate x:DataType="vm:DiskNode">
+                        <TextBlock Classes="measure" Text="{Binding SizeText}"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+
+                <tables:NexaGridTemplateColumn x:DataType="vm:DiskNode" Header="{loc:Str VirtualDisk.Column.Modified}" Width="140"
+                                               SortKey="Modified" Text="{Binding ModifiedText}"
+                                               AutomationProperties.AutomationId="VirtualDisk_Column_Modified">
+                    <DataTemplate x:DataType="vm:DiskNode">
+                        <TextBlock Classes="measure" Text="{Binding ModifiedText}"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+            </tables:NexaGrid>
+
+            <!-- The status line, with the "?" search chip at its right edge. -->
+            <Border Grid.Row="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="0,1,0,0" Padding="10,5">
+                <DockPanel>
+                    <vcc:SearchStatusChip DockPanel.Dock="Right" PagePrefix="VirtualDisk" SuffixText="{Binding SearchCountSuffix}"/>
+                    <TextBlock Text="{Binding StatusText}" ToolTip.Tip="{Binding StatusText}" Foreground="{DynamicResource TextMutedBrush}"
+                               FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                               AutomationProperties.AutomationId="VirtualDisk_Status"/>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- ══ The action strip ══ -->
+        <Border Grid.Column="2" Width="64" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1,0,0,0">
+            <StackPanel Margin="4,6" VerticalAlignment="Top">
+                <Button Classes="action" Command="{Binding ExtractCommand}"
+                        ToolTip.Tip="{loc:Str VirtualDisk.Toolbar.Extract}"
+                        AutomationProperties.Name="{loc:Str VirtualDisk.Toolbar.Extract}"
+                        AutomationProperties.AutomationId="VirtualDisk_Extract">
+                    <StackPanel>
+                        <icons:IconGlyph Icon="fluent:arrow_download"/>
+                        <TextBlock Text="{loc:Str VirtualDisk.Toolbar.Extract}"/>
+                    </StackPanel>
+                </Button>
+                <!-- Only for a format Windows mounts itself. -->
+                <Button Classes="action" Command="{Binding MountCommand}" IsVisible="{Binding CanMount}"
+                        ToolTip.Tip="{loc:Str VirtualDisk.Toolbar.Mount}"
+                        AutomationProperties.Name="{loc:Str VirtualDisk.Toolbar.Mount}"
+                        AutomationProperties.AutomationId="VirtualDisk_Mount">
+                    <StackPanel>
+                        <icons:IconGlyph Icon="fluent:map_drive"/>
+                        <TextBlock Text="{loc:Str VirtualDisk.Toolbar.Mount}"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

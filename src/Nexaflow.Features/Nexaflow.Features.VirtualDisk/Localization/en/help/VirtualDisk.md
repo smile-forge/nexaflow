@@ -14,14 +14,17 @@ Shows what is inside a disk image — its volumes and the files they hold — wi
 
 ## The image and its volumes
 - The left pane names the format, then CAPACITY, PARTITIONS (GPT, MBR or None) and VOLUMES.
-- Each volume gets a row with its filesystem, label, and used of total size.
+- Each volume gets a card with its filesystem and label, and a bar showing how full it is beside its used of total size.
 
 ## Browsing the contents
-- Double-click a folder, or click its chevron, to expand it. A folder's children are read the first time it is opened.
+- Double-click a folder, press Enter on it, or click its chevron, to expand it; do it again to close it. A folder's children are read the first time it is opened. [Show me](locate:VirtualDisk_Contents)
+- From the keyboard, Right opens the selected folder — or, once it is open, moves to its first entry — and Left closes it, or moves up to the folder it is in.
+- Click a column header — Name, Size or Modified — to order each folder's entries by it; click again for the other way, and a third time to go back to by name. Folders stay above files, and every entry stays under its folder. [Show me](locate:VirtualDisk_Column_Size)
+- Ctrl+C copies the selected rows as text.
 - An image with more than one volume lists `Volume 1`, `Volume 2` and so on at the top level; everything under that is inside the volume you opened.
 - Double-clicking a file does nothing. This tab inspects the image and never launches anything out of it.
 - To open a file that is inside the image, double-click the image in the file browser instead — it walks into the image like a folder, and files open in their usual viewers.
-- The status line under the list says what the tab is doing — reading a directory, extracting — and carries the reason when one of those fails.
+- The status line under the list says what the tab is doing — reading a directory, extracting — and carries the reason when one of those fails. A thin bar runs above the list while the image is being read. [Show me](locate:VirtualDisk_Status)
 
 ## Extract
 - **Extract** writes the whole image out to a folder you pick. The status line then says where it went.

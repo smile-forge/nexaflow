@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -11,8 +10,8 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.VirtualDisk.Models;
 using Nexaflow.Features.VirtualDisk.Services;
+using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
-using Nexaflow.IO.Common.Locations;
 using Nexaflow.Localization.Formatting;
 using Nexaflow.Localization;
 
@@ -20,16 +19,15 @@ namespace Nexaflow.Features.VirtualDisk.ViewModels;
 
 /// <summary>
 /// The "As Disk" inspector: disk/partition/volume metadata on the left, a <b>lazily-expanded</b> contents
-/// tree on the right, and an action bar (Extract-all, Mount). Metadata comes from a short-lived
-/// <see cref="DiskImageReader"/> (superblock reads only); the tree reads one directory at a time through
-/// <see cref="IVirtualFileSystem"/> as folders are expanded. No disk handle is held between operations, so
-/// switching away from and back to the tab leaks nothing.
+/// tree in the middle, and an action bar (Extract-all, Mount). Everything it shows is read through
+/// <see cref="DiskImageContents"/> — the metadata from the image's superblocks, the tree one directory at a
+/// time as folders are opened — and no disk handle is held between operations, so switching away from and
+/// back to the tab leaks nothing.
 /// </summary>
 public sealed partial class VirtualDiskViewModel : ObservableObject, IPageViewModel
 {
     private readonly IShellServices _shell;
-    private readonly IVirtualFileSystem _vfs;
-    private readonly string _diskPath;
+    private readonly DiskImageContents _contents;
 
     [ObservableProperty] private string _fileName;
     [ObservableProperty] private string _format = "…";
@@ -52,13 +50,22 @@ public sealed partial class VirtualDiskViewModel : ObservableObject, IPageViewMo
     [NotifyCanExecuteChangedFor(nameof(MountCommand))]
     private bool _canMount;
 
+    /// <summary>The contents row the keyboard and the selection are on, which Right and Left open and close.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ExpandSelectedCommand), nameof(CollapseSelectedCommand))]
+    private DiskNode? _selectedRow;
+
     /// <summary>Formatted volume rows for the metadata pane.</summary>
     public ObservableCollection<DiskVolumeRow> Volumes { get; } = [];
 
-    /// <summary>Flattened, expand-aware list of visible contents rows.</summary>
-    public ObservableCollection<DiskNode> VisibleRows { get; } = [];
+    /// <summary>The contents tree as the rows on screen: every root entry, and under each opened folder its entries, in order.
+    /// A folder opened or closed inserts or removes only its own rows, so the list keeps its place and its selection.</summary>
+    public RangeObservableCollection<DiskNode> VisibleRows { get; } = [];
 
     private readonly List<DiskNode> _roots = [];
+
+    /// <summary>How each folder's entries are listed — by name until a column asks otherwise.</summary>
+    private DiskEntryOrder _order = DiskEntryOrder.ByName;
 
     /// <summary>The image's facts as read — invariant values the AI tools report. The bound <c>Format</c>,
     /// <c>PartitionScheme</c> and <see cref="Volumes"/> are their labels in the person's language.</summary>
@@ -70,10 +77,9 @@ public sealed partial class VirtualDiskViewModel : ObservableObject, IPageViewMo
     public VirtualDiskViewModel(string path, IShellServices shell, IVirtualFileSystem vfs)
     {
         _shell = shell;
-        _vfs = vfs;
-        _diskPath = path ?? string.Empty;
-        FileName = string.IsNullOrEmpty(_diskPath) ? Str.Get("VirtualDisk.Info.UntitledImage") : vfs.GetDisplayName(_diskPath);
-        CanMount = !string.IsNullOrEmpty(_diskPath) && MountSupport.CanMount(_diskPath);
+        _contents = new DiskImageContents(vfs, path);
+        _fileName = _contents.HasImage ? _contents.DisplayName : Str.Get("VirtualDisk.Info.UntitledImage");
+        CanMount = _contents.HasImage && MountSupport.CanMount(_contents.ImagePath);
         WhenLoaded = LoadAsync();
     }
 
@@ -85,7 +91,7 @@ public sealed partial class VirtualDiskViewModel : ObservableObject, IPageViewMo
         // always releases and GetContext can tell "still loading" apart from "genuinely unreadable".
         try
         {
-            if (string.IsNullOrEmpty(_diskPath) || !await IsImageFileAsync())
+            if (!await _contents.IsImageFileAsync())
             {
                 IsRecognised = false;
                 Format = Str.Get("VirtualDisk.Info.NoFile");
@@ -97,11 +103,7 @@ public sealed partial class VirtualDiskViewModel : ObservableObject, IPageViewMo
             string? error = null;
             await RunBusyAsync(Str.Get("VirtualDisk.Status.ReadingDisk"), async () =>
             {
-                try
-                {
-                    using var reader = new DiskImageReader(await _vfs.OpenReadAsync(_diskPath, ReadIntent.Random), Path.GetFileName(_diskPath));
-                    info = reader.Describe();
-                }
+                try { info = await _contents.DescribeAsync(); }
                 catch (Exception ex) { error = ex.Message; }
             });
 
@@ -131,13 +133,6 @@ public sealed partial class VirtualDiskViewModel : ObservableObject, IPageViewMo
         finally { IsLoaded = true; }
     }
 
-    /// <summary>True when the image is a file the file system can read — a folder or nothing at all is not.</summary>
-    private async Task<bool> IsImageFileAsync()
-    {
-        try { return await _vfs.GetEntryAsync(_diskPath) is { IsDirectory: false }; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException) { return false; }
-    }
-
     /// <summary>The format as the metadata pane shows it. Container and filesystem names are technical
     /// notation and read the same in every language; only the raw-image name is a phrase.</summary>
     private static string FormatLabel(string format) =>
@@ -151,40 +146,19 @@ public sealed partial class VirtualDiskViewModel : ObservableObject, IPageViewMo
         _                             => scheme,
     };
 
+    /// <summary>Reads the image root afresh and shows it as the whole tree, every folder closed.</summary>
     private async Task LoadRootAsync()
     {
+        IReadOnlyList<DiskEntry> entries = [];
+        await RunBusyAsync(Str.Get("VirtualDisk.Status.Reading"), async () => entries = await _contents.ListAsync(string.Empty, _order));
         _roots.Clear();
-        IReadOnlyList<LocationEntry> entries = [];
-        await RunBusyAsync(Str.Get("VirtualDisk.Status.Reading"), async () => entries = await ListAsync(_diskPath));
-        foreach (var e in Order(entries))
-            _roots.Add(NewNode(e, string.Empty, 0));
-        RebuildVisibleRows();
+        foreach (var e in entries) _roots.Add(new DiskNode(e, parent: null));
+        ShowTree();
     }
 
-    private static DiskNode NewNode(LocationEntry e, string parentInner, int depth) => new()
-    {
-        Name = e.Name,
-        InnerPath = parentInner.Length == 0 ? e.Name : parentInner + "/" + e.Name,
-        IsFolder = e.IsDirectory,
-        Depth = depth,
-        Size = e.Size,
-        Modified = e.Modified,
-    };
+    // ── Opening and closing folders ──────────────────────────────────────────
 
-    private static IEnumerable<LocationEntry> Order(IEnumerable<LocationEntry> entries) =>
-        entries.OrderBy(e => e.IsDirectory ? 0 : 1)
-               .ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>One in-disk folder's entries, read through the file system.</summary>
-    private async Task<IReadOnlyList<LocationEntry>> ListAsync(string path)
-    {
-        var entries = new List<LocationEntry>();
-        await foreach (var entry in _vfs.EnumerateAsync(path)) entries.Add(entry);
-        return entries;
-    }
-
-    // ── Row interaction (lazy expand) ────────────────────────────────────────
-
+    /// <summary>A row activated — its chevron, a double-click, Enter: a folder opens or closes. A file does nothing at all.</summary>
     [RelayCommand]
     private async Task ActivateRow(DiskNode? node)
     {
@@ -194,49 +168,114 @@ public sealed partial class VirtualDiskViewModel : ObservableObject, IPageViewMo
         // inspected here.
         if (node is null || !node.IsFolder) return;
 
-        if (node.IsExpanded)
-        {
-            node.IsExpanded = false;
-        }
-        else
-        {
-            await EnsureChildrenAsync(node);
-            node.IsExpanded = true;
-        }
-        RebuildVisibleRows();
+        if (node.IsExpanded) Collapse(node);
+        else await ExpandAsync(node);
+    }
+
+    /// <summary>Right on the selected row: a closed folder opens; an open one hands the selection to its first entry.</summary>
+    [RelayCommand(CanExecute = nameof(HasSelectedRow))]
+    private async Task ExpandSelected()
+    {
+        if (SelectedRow is not { IsFolder: true } node) return;
+
+        if (!node.IsExpanded) await ExpandAsync(node);
+        else if (node.Children.Count > 0) SelectedRow = node.Children[0];
+    }
+
+    /// <summary>Left on the selected row: an open folder closes; anything else hands the selection to the folder it is in.</summary>
+    [RelayCommand(CanExecute = nameof(HasSelectedRow))]
+    private void CollapseSelected()
+    {
+        if (SelectedRow is not { } node) return;
+
+        if (node.IsExpanded) Collapse(node);
+        else if (node.Parent is { } parent) SelectedRow = parent;
+    }
+
+    private bool HasSelectedRow() => SelectedRow is not null;
+
+    /// <summary>Opens a folder — read from the image the first time — and puts its rows under it.</summary>
+    private async Task ExpandAsync(DiskNode node)
+    {
+        await EnsureChildrenAsync(node);
+        if (node.IsExpanded) return;
+
+        node.IsExpanded = true;
+        var at = VisibleRows.IndexOf(node);
+        if (at < 0) return;
+        foreach (var row in Shown(node.Children)) VisibleRows.Insert(++at, row);
+    }
+
+    /// <summary>Closes a folder: its rows, and those of every folder open under it, leave the list. They stay read.</summary>
+    private void Collapse(DiskNode node)
+    {
+        var at = VisibleRows.IndexOf(node);
+        var count = Shown(node.Children).Count();
+        var selectionGoes = SelectedRow is { } selected && IsInside(selected, node);
+        node.IsExpanded = false;
+        if (at < 0) return;
+
+        // From the end of the run, so no row still to go is shifted by one already gone.
+        for (var i = at + count; i > at; i--) VisibleRows.RemoveAt(i);
+
+        // The selection was on a row that has gone: the folder that held it takes it, as the keyboard was on its way out of it.
+        if (selectionGoes) SelectedRow = node;
+    }
+
+    private static bool IsInside(DiskNode node, DiskNode folder)
+    {
+        for (var above = node.Parent; above is not null; above = above.Parent)
+            if (ReferenceEquals(above, folder)) return true;
+        return false;
     }
 
     private async Task EnsureChildrenAsync(DiskNode node)
     {
         if (node.Loaded) return;
-        var path = VfsPath(node.InnerPath);
-        IReadOnlyList<LocationEntry> entries = [];
-        await RunBusyAsync(Str.Get("VirtualDisk.Status.Reading"), async () => entries = await ListAsync(path));
+        IReadOnlyList<DiskEntry> entries = [];
+        await RunBusyAsync(Str.Get("VirtualDisk.Status.Reading"), async () => entries = await _contents.ListAsync(node.InnerPath, _order));
         node.Children.Clear();
-        foreach (var e in Order(entries))
-            node.Children.Add(NewNode(e, node.InnerPath, node.Depth + 1));
+        foreach (var e in entries) node.Children.Add(new DiskNode(e, node));
         node.Loaded = true;
     }
 
-    private string VfsPath(string innerPath) =>
-        Path.Combine(_diskPath, innerPath.Replace('/', Path.DirectorySeparatorChar));
-
-    private void RebuildVisibleRows()
+    /// <summary>The rows <paramref name="nodes"/> show: each, and under each open folder its own, in order.</summary>
+    private static IEnumerable<DiskNode> Shown(IEnumerable<DiskNode> nodes)
     {
-        VisibleRows.Clear();
-        void Walk(DiskNode n)
+        foreach (var node in nodes)
         {
-            foreach (var child in n.Children)
-            {
-                VisibleRows.Add(child);
-                if (child.IsFolder && child.IsExpanded) Walk(child);
-            }
+            yield return node;
+            if (node.IsFolder && node.IsExpanded)
+                foreach (var below in Shown(node.Children)) yield return below;
         }
-        foreach (var root in _roots)
-        {
-            VisibleRows.Add(root);
-            if (root.IsFolder && root.IsExpanded) Walk(root);
-        }
+    }
+
+    /// <summary>Shows the tree held as a new list of rows, read from its top.</summary>
+    private void ShowTree()
+    {
+        SelectedRow = null;
+        VisibleRows.ReplaceAll(Shown(_roots));
+    }
+
+    // ── Ordering ─────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Orders every folder's entries — the root's, and each folder already read — by <paramref name="key"/>, the way asked, or by
+    /// name for no key. Folders stay before files, and an entry never leaves its folder, so the tree keeps its shape; the rows
+    /// move rather than being replaced, so the selection and the place scrolled to are kept. Folders read later are listed the
+    /// same way.
+    /// </summary>
+    public void SortContents(string? key, bool ascending)
+    {
+        _order = key is null ? DiskEntryOrder.ByName : DiskEntryOrder.For(key, ascending);
+        OrderTree(_roots);
+        VisibleRows.MatchTo(Shown(_roots).ToList(), node => node, EqualityComparer<DiskNode>.Default, (_, _) => true);
+    }
+
+    private void OrderTree(List<DiskNode> nodes)
+    {
+        nodes.Sort((a, b) => _order.Compare(a.Entry, b.Entry));
+        foreach (var node in nodes) OrderTree(node.Children);
     }
 
     // ── Actions ──────────────────────────────────────────────────────────────
@@ -244,15 +283,14 @@ public sealed partial class VirtualDiskViewModel : ObservableObject, IPageViewMo
     [RelayCommand(CanExecute = nameof(IsRecognised))]
     private async Task Extract()
     {
-        var dest = await _shell.PickFolderAsync(Path.GetDirectoryName(_diskPath));
+        var dest = await _shell.PickFolderAsync(Path.GetDirectoryName(_contents.ImagePath));
         if (string.IsNullOrEmpty(dest)) return;
-        var path = _diskPath;
-        await RunBusyAsync(Str.Get("VirtualDisk.Status.Extracting"), () => _vfs.ExtractAllAsync(path, dest).AsTask());
+        await RunBusyAsync(Str.Get("VirtualDisk.Status.Extracting"), () => _contents.ExtractAllAsync(dest));
         StatusText = Str.Format("VirtualDisk.Status.ExtractedToFormat", dest);
     }
 
     [RelayCommand(CanExecute = nameof(CanMount))]
-    private Task Mount() => DiskMountService.MountAsync(_shell, _diskPath);
+    private Task Mount() => DiskMountService.MountAsync(_shell, _contents.ImagePath);
 
     private async Task RunBusyAsync(string status, Func<Task> work)
     {
@@ -270,7 +308,7 @@ public sealed partial class VirtualDiskViewModel : ObservableObject, IPageViewMo
 
     /// <summary>The image's name as the model reads it. <see cref="FileName"/> is the person's label, which for a
     /// tab with no file is a phrase in their language.</summary>
-    private string ContextFileName => string.IsNullOrEmpty(_diskPath) ? "Disk image" : _vfs.GetDisplayName(_diskPath);
+    private string ContextFileName => _contents.HasImage ? _contents.DisplayName : "Disk image";
 
     public string GetContext()
     {
@@ -286,10 +324,10 @@ public sealed partial class VirtualDiskViewModel : ObservableObject, IPageViewMo
     }
 
     /// <summary>The disk-image file path — the scope this page's tools act within (aspect-4 disambiguation).</summary>
-    public string? GetSecurityContext() => string.IsNullOrEmpty(_diskPath) ? null : _diskPath;
+    public string? GetSecurityContext() => _contents.HasImage ? _contents.ImagePath : null;
 
     /// <summary>The disk image this tab shows.</summary>
-    public ContextGrant GetContextGrant() => ContextGrant.OfFile(_diskPath);
+    public ContextGrant GetContextGrant() => ContextGrant.OfFile(_contents.ImagePath);
 
     public IReadOnlyList<IClientTool> GetClientTools() =>
     [
@@ -301,7 +339,7 @@ public sealed partial class VirtualDiskViewModel : ObservableObject, IPageViewMo
             [],
             ToolSafety.SafeOperation,
             (_, _) => Task.FromResult(
-                IsRecognised && _info is { } info ? ListVolumes(info) : ToolResult.Error("No readable disk image is loaded."))),
+                IsRecognised && _info is { } info ? DiskToolAnswers.Volumes(info) : NothingLoaded())),
 
         new DelegateClientTool(
             "list_files",
@@ -311,8 +349,8 @@ public sealed partial class VirtualDiskViewModel : ObservableObject, IPageViewMo
             [new ClientToolParameter("path", "In-disk folder path, forward-slash separated. Empty = disk root.", Required: false)],
             ToolSafety.SafeOperation,
             async (args, _) => IsRecognised
-                ? await ListFilesAsync(ToolArgs.Str(args, "path", "dir", "folder"))
-                : ToolResult.Error("No readable disk image is loaded.")),
+                ? await DiskToolAnswers.FolderAsync(_contents, ToolArgs.Str(args, "path", "dir", "folder"))
+                : NothingLoaded()),
 
         new DelegateClientTool(
             "read_file",
@@ -323,110 +361,13 @@ public sealed partial class VirtualDiskViewModel : ObservableObject, IPageViewMo
             ToolSafety.SafeOperation,
             async (args, _) =>
             {
-                if (!IsRecognised) return ToolResult.Error("No readable disk image is loaded.");
+                if (!IsRecognised) return NothingLoaded();
                 var inner = ToolArgs.Str(args, "path", "file", "name");
                 return string.IsNullOrEmpty(inner)
                     ? ToolResult.Error("No 'path' provided.")
-                    : await ReadFileTextAsync(inner);
+                    : await DiskToolAnswers.FileTextAsync(_contents, inner);
             }),
     ];
 
-    // ── AI read-tool helpers ─────────────────────────────────────────────────
-
-    private const int  MaxListedEntries = 1000;
-    private const long MaxFileReadBytes = 256 * 1024;
-
-    /// <summary>The volume table for the model, built from the image's own facts: the metadata pane's rows are
-    /// labels in the person's language, and the model reads English.</summary>
-    private static ToolResult ListVolumes(DiskInfo info)
-    {
-        var count = $"{info.Volumes.Count} volume{(info.Volumes.Count == 1 ? "" : "s")}";
-        var capacity = info.Capacity > 0 ? SizeFormatter.FormatBytes(info.Capacity) : "—";
-        var sb = new StringBuilder();
-        sb.Append($"{info.Format} image — {count}, {info.PartitionScheme} partition scheme, capacity {capacity}.\n");
-        foreach (var v in info.Volumes)
-        {
-            var detail = v.Label is null ? v.FileSystem : $"{v.FileSystem} · {v.Label}";
-            sb.Append($"  Volume {v.Index} — {detail}");
-            if (v.Capacity > 0)
-                sb.Append($" ({SizeFormatter.FormatBytes(v.Used)} used of {SizeFormatter.FormatBytes(v.Capacity)})");
-            sb.Append('\n');
-        }
-        return ToolResult.Ok(count, sb.ToString().TrimEnd('\n'));
-    }
-
-    private async Task<ToolResult> ListFilesAsync(string? innerPath)
-    {
-        var inner = (innerPath ?? string.Empty).Replace('\\', '/').Trim('/');
-        var full  = VfsPath(inner);
-        try
-        {
-            if (!await _vfs.ExistsAsync(full))
-                return ToolResult.Error(inner.Length == 0
-                    ? "The disk root could not be read." : $"No folder '{innerPath}' in the disk.");
-            if (!await _vfs.IsDirectoryAsync(full))
-                return ToolResult.Error($"'{inner}' is a file, not a folder — use read_file to read it.");
-
-            var entries = Order(await ListAsync(full)).ToList();
-            if (entries.Count == 0)
-                return ToolResult.Ok("empty folder",
-                    inner.Length == 0 ? "The disk root is empty." : $"'{inner}' is empty.");
-
-            var sb = new StringBuilder();
-            sb.Append(inner.Length == 0 ? "Disk root" : $"'{inner}'");
-            sb.Append(". name | type | size\n");
-            foreach (var e in entries.Take(MaxListedEntries))
-                sb.Append(e.IsDirectory
-                    ? $"  {e.Name}/  <dir>\n"
-                    : $"  {e.Name}  file  {SizeFormatter.FormatBytes(e.Size)}\n");
-            if (entries.Count > MaxListedEntries) sb.Append($"  … ({entries.Count - MaxListedEntries} more)\n");
-
-            var listed = Math.Min(entries.Count, MaxListedEntries);
-            return ToolResult.Ok($"{listed} entr{(listed == 1 ? "y" : "ies")} listed", sb.ToString().TrimEnd('\n'));
-        }
-        catch (Exception ex) { return ToolResult.Error($"Could not list '{inner}': {ex.Message}"); }
-    }
-
-    private async Task<ToolResult> ReadFileTextAsync(string innerPath)
-    {
-        var inner = innerPath.Replace('\\', '/').Trim('/');
-        var full  = VfsPath(inner);
-        try
-        {
-            if (!await _vfs.ExistsAsync(full))     return ToolResult.Error($"No file '{innerPath}' in the disk.");
-            if (await _vfs.IsDirectoryAsync(full)) return ToolResult.Error($"'{inner}' is a folder — use list_files to list it.");
-
-            var size = (await _vfs.GetEntryAsync(full))?.Size ?? 0;
-            if (size > MaxFileReadBytes)
-                return ToolResult.Error(
-                    $"'{inner}' is {SizeFormatter.FormatBytes(size)} — too large to read inline "
-                  + $"(limit {SizeFormatter.FormatBytes(MaxFileReadBytes)}). Extract it instead.");
-
-            var bytes = await _vfs.ReadAllBytesAsync(full);
-
-            if (LooksBinary(bytes))
-                return ToolResult.Error(
-                    $"'{inner}' looks binary ({SizeFormatter.FormatBytes(bytes.LongLength)}) — not shown as text.");
-
-            var text = DecodeText(bytes);
-            return ToolResult.Ok($"read {inner} ({SizeFormatter.FormatBytes(bytes.LongLength)})",
-                text.Length == 0 ? "(empty file)" : text);
-        }
-        catch (Exception ex) { return ToolResult.Error($"Could not read '{inner}': {ex.Message}"); }
-    }
-
-    /// <summary>NUL-byte heuristic: a text file has none in its first several KB.</summary>
-    private static bool LooksBinary(byte[] bytes)
-    {
-        var n = Math.Min(bytes.Length, 8000);
-        for (var i = 0; i < n; i++) if (bytes[i] == 0) return true;
-        return false;
-    }
-
-    /// <summary>UTF-8 decode, dropping a leading BOM so it doesn't surface as a stray character.</summary>
-    private static string DecodeText(byte[] bytes)
-    {
-        var start = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? 3 : 0;
-        return Encoding.UTF8.GetString(bytes, start, bytes.Length - start);
-    }
+    private static ToolResult NothingLoaded() => ToolResult.Error("No readable disk image is loaded.");
 }

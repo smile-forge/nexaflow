@@ -1,5 +1,7 @@
 using System.IO;
+using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Input;
+using FlaUI.Core.WindowsAPI;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 
@@ -64,17 +66,53 @@ public class VirtualDiskJourneyTests : UiJourneyTestBase
 
     private bool HasName(string name) => MainWindow.FindFirstDescendant(cf => cf.ByName(name)) is not null;
 
+    /// <summary>
+    /// The inspector through the As Disk action: its facts, the contents grid — a folder opened by its chevron, closed and opened
+    /// again by Left and Right, every column ordering the rows — the status line, and the action bar.
+    /// </summary>
     private void ActionBar()
     {
         var view = OpenFileVia(DiskFolder(), "sample.vhd", "OpenAsDiskAction", "VirtualDiskView");
         Assert.IsNotNull(view, "VirtualDiskView did not open via the 'As Disk' action.");
 
-        // One id on N controls: the chevron is in the row template and only renders for a row with children —
-        // the fixture's docs/ folder — so this presses whichever folder row comes first. Expanding is a lazy
-        // read of the image, never a write.
-        CheckInvoke("Row expand chevron", "VirtualDisk_RowExpand");
+        CheckPresent("Format", "VirtualDisk_Format");
+        CheckPresent("Volume cards", "VirtualDisk_Volumes");
+        CheckPresent("Contents grid", "VirtualDisk_Contents");
+        CheckPresent("Status line", "VirtualDisk_Status");
+
+        // One id on N controls: the chevron is in the row template and only renders for a folder row — the fixture's docs/
+        // folder — so this presses whichever folder row comes first. Expanding is a lazy read of the image, never a write.
+        CheckDoes("Row expand chevron opens the folder", "VirtualDisk_RowExpand", () => WaitForFs(HasGuide, 10));
+
+        // The tree's keys, on the folder's row: Left closes it, Right opens it again.
+        Check("Left closes the selected folder", () =>
+        {
+            if (FolderRow() is not { } docs) return false;
+            docs.Click();
+            Wait.UntilInputIsProcessed();
+            Keyboard.Press(VirtualKeyShort.LEFT);
+            return WaitForFs(() => !HasGuide(), 6);
+        });
+        Check("Right opens it again", () =>
+        {
+            Keyboard.Press(VirtualKeyShort.RIGHT);
+            return WaitForFs(HasGuide, 6);
+        });
+
+        // Every column orders each folder's entries within it.
+        CheckSortsBy("The Name header orders the rows", "VirtualDisk_Contents", "VirtualDisk_Column_Name");
+        CheckSortsBy("The Size header orders the rows", "VirtualDisk_Contents", "VirtualDisk_Column_Size");
+        CheckSortsBy("The Modified header orders the rows", "VirtualDisk_Contents", "VirtualDisk_Column_Modified");
 
         CheckPresent("Extract", "VirtualDisk_Extract");
         CheckPresent("Mount",   "VirtualDisk_Mount");
     }
+
+    /// <summary>Whether docs/guide.txt is on screen — FAT may report 8.3 upper-case names, so either casing.</summary>
+    private bool HasGuide() => HasName("guide.txt") || HasName("GUIDE.TXT");
+
+    /// <summary>The docs folder's name in the contents grid.</summary>
+    private AutomationElement? FolderRow() =>
+        MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("VirtualDisk_Contents"))
+                  ?.FindFirstDescendant(cf => cf.ByName("docs").Or(cf.ByName("DOCS")));
 }
