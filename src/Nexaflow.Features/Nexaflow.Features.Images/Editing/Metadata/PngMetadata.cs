@@ -107,14 +107,14 @@ public sealed class PngMetadata : IMetadataReader, IMetadataWriter
         output.Write(word);
     }
 
-    private static string Keyword(ReadOnlySpan<byte> data)
+    internal static string Keyword(ReadOnlySpan<byte> data)
     {
         int end = data.IndexOf((byte)0);
         return end < 0 ? string.Empty : Encoding.Latin1.GetString(data[..end]);
     }
 
     /// <summary>The text of an iTXt chunk: keyword, compression flag and method, language, translated keyword, text.</summary>
-    private static byte[]? ReadInternationalText(ReadOnlySpan<byte> data)
+    internal static byte[]? ReadInternationalText(ReadOnlySpan<byte> data)
     {
         int at = data.IndexOf((byte)0);
         if (at < 0 || at + 3 > data.Length) return null;

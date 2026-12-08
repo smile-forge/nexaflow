@@ -639,6 +639,79 @@
     <Style Selector="Border.card:pointerover, Border.card.selected">
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
     </Style>
+    <!-- A card picked to compare: the accent, heavier, and a tick in its corner. -->
+    <Style Selector="Border.card.picked">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="BorderThickness" Value="2"/>
+    </Style>
+    <Style Selector="Border.pickedBadge">
+        <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="CornerRadius" Value="9"/>
+        <Setter Property="Width" Value="18"/>
+        <Setter Property="Height" Value="18"/>
+        <Setter Property="Margin" Value="4"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="VerticalAlignment" Value="Top"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+    </Style>
+    <Style Selector="Border.pickedBadge TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <!-- A picture rejected stays in its place, dimmed, so the set still reads in order. -->
+    <Style Selector="Border.card.rejected">
+        <Setter Property="Opacity" Value="0.45"/>
+    </Style>
+    <!-- A card's rating, over the corner of its picture. -->
+    <Style Selector="Border.ratingBadge">
+        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+        <Setter Property="CornerRadius" Value="4"/>
+        <Setter Property="Padding" Value="4,0"/>
+        <Setter Property="Margin" Value="4"/>
+        <Setter Property="HorizontalAlignment" Value="Right"/>
+        <Setter Property="VerticalAlignment" Value="Bottom"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+    </Style>
+    <Style Selector="Border.ratingBadge TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource Swatch.Amber}"/>
+        <Setter Property="FontSize" Value="11"/>
+    </Style>
+    <Style Selector="Border.ratingBadge.rejected TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource Swatch.Red}"/>
+    </Style>
+    <!-- A card in a burst: where it lies in it, over the top right corner; the sharpest of the burst says so, in the accent. -->
+    <Style Selector="Border.burstBadge">
+        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+        <Setter Property="CornerRadius" Value="4"/>
+        <Setter Property="Padding" Value="4,0"/>
+        <Setter Property="Margin" Value="4"/>
+        <Setter Property="HorizontalAlignment" Value="Right"/>
+        <Setter Property="VerticalAlignment" Value="Top"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+    </Style>
+    <Style Selector="Border.burstBadge TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        <Setter Property="FontSize" Value="11"/>
+    </Style>
+    <Style Selector="Border.burstBadge.sharpest">
+        <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+    </Style>
+    <Style Selector="Border.burstBadge.sharpest TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+    </Style>
+    <!-- The stars over a picture: muted until lit, the lit ones in amber; Reject in red once it is. -->
+    <Style Selector="Button.star TextBlock, Button.reject TextBlock">
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+    </Style>
+    <Style Selector="Button.star.lit TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource Swatch.Amber}"/>
+    </Style>
+    <Style Selector="Button.reject.lit TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource Swatch.Red}"/>
+    </Style>
     <Style Selector="Border.card.collage">
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="3"/>

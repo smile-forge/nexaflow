@@ -78,6 +78,18 @@ public partial class FullScreenImageWindow : Window
                 _vm.StepPrevious();
                 e.Handled = true;
                 break;
+            case >= Key.D0 and <= Key.D5 when e.KeyModifiers == KeyModifiers.None:
+                _vm.RateCommand.Execute(e.Key - Key.D0);
+                e.Handled = true;
+                break;
+            case >= Key.NumPad0 and <= Key.NumPad5 when e.KeyModifiers == KeyModifiers.None:
+                _vm.RateCommand.Execute(e.Key - Key.NumPad0);
+                e.Handled = true;
+                break;
+            case Key.X when e.KeyModifiers == KeyModifiers.None:
+                _vm.ToggleRejectCommand.Execute(null);
+                e.Handled = true;
+                break;
         }
         base.OnKeyDown(e);
     }

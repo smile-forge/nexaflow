@@ -7,6 +7,7 @@ using Nexaflow.Features.Images.Editing.Recipe;
 using Nexaflow.Features.Images.Editing;
 using Nexaflow.IO.Common;
 using System.IO;
+using Nexaflow.Features.Images.Model;
 
 namespace Nexaflow.Tests.Features.Images;
 
@@ -299,6 +300,161 @@ public class ImagesViewModelTests
 
             vm.StepNext();
             Assert.IsNotNull(vm.CurrentSession!.Proxy, "so a step shows its picture at once, with no decode to wait for");
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    // ── Ratings ─────────────────────────────────────────────────────────────
+
+    private static string[] Photos(string dir, int count)
+    {
+        var paths = Enumerable.Range(0, count).Select(i => Path.Combine(dir, $"p{i}.jpg")).ToArray();
+        foreach (var path in paths)
+        {
+            using var bitmap = EditingFixtures.Flat(48, 32, new SkiaSharp.SKColor(40, 120, 200));
+            using var data = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 90);
+            File.WriteAllBytes(path, data.ToArray());
+        }
+        return paths;
+    }
+
+    private static IShellServices InlineShell()
+    {
+        var shell = Substitute.For<IShellServices>();
+        shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => { call.Arg<Action>()(); return Task.CompletedTask; });
+        return shell;
+    }
+
+    private static bool Within(Func<bool> done)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (!done() && clock.Elapsed < TimeSpan.FromSeconds(10)) Thread.Sleep(10);
+        return done();
+    }
+
+    [TestMethod]
+    [CoversNode("images-rating")]
+    public void AKey_RatesThePictureOnShow_AtOnce_AndIntoItsFile_OnceTheReaderSettles()
+    {
+        var dir = TestTemp.CreateSubdirectory("nexaflow-rate-").FullName;
+        try
+        {
+            var paths = Photos(dir, 2);
+            var editing = new ImageEditingServices(VirtualFileSystem.Instance);
+            using var vm = new ImageViewModel(paths, InlineShell(), ImageViewMode.Carousel, editing);
+
+            vm.RateCommand.Execute(3);
+            vm.RateCommand.Execute(4);
+            Assert.AreEqual(PictureRating.FromStars(4), vm.CurrentRating, "shown at once");
+            Assert.AreEqual("★★★★", vm.Thumbnails[0].RatingMark, "and on its card");
+            Assert.IsTrue(Within(() => editing.Ratings.Read(paths[0]) == PictureRating.FromStars(4)), "the last asked for written into its file");
+
+            vm.ToggleStarsCommand.Execute(4);
+            Assert.AreEqual(PictureRating.None, vm.CurrentRating, "a star pressed again takes the rating away");
+            vm.ToggleRejectCommand.Execute(null);
+            Assert.IsTrue(vm.Thumbnails[0].IsRejected, "X rejects it");
+            Assert.IsTrue(Within(() => editing.Ratings.Read(paths[0]) == PictureRating.Rejected));
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    [TestMethod]
+    [CoversNode("images-rating")]
+    public void TheRatingsTheFilesHold_AreShownOnOpening_AndAPictureThatCannotHoldOneSaysWhy()
+    {
+        var dir = TestTemp.CreateSubdirectory("nexaflow-rated-").FullName;
+        try
+        {
+            var paths = Photos(dir, 2);
+            var editing = new ImageEditingServices(VirtualFileSystem.Instance);
+            editing.Ratings.WriteAsync(paths[1], PictureRating.FromStars(5)).GetAwaiter().GetResult();
+            var gif = Path.Combine(dir, "anim.gif");
+            File.WriteAllBytes(gif, [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]);
+
+            var shell = InlineShell();
+            using var vm = new ImageViewModel([paths[0], paths[1], gif], shell, ImageViewMode.Carousel, editing);
+            Assert.IsTrue(Within(() => vm.Thumbnails[1].Rating == PictureRating.FromStars(5)), "a rating Explorer or Lightroom gave shows on opening");
+
+            vm.GoToIndexCommand.Execute(2);
+            Assert.IsFalse(vm.CanRateCurrent, "a GIF has no place for one, so no stars are offered");
+            vm.RateCommand.Execute(3);
+            shell.Received().ShowNotification(Arg.Is<string>(s => s.Contains("GIF")));
+            Assert.AreEqual(PictureRating.None, vm.CurrentRating);
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    [TestMethod]
+    [CoversNode("images-rating-filter")]
+    public void TheFilter_ShowsThePicturesRatedThatWay_KeepingThePictureOnShowWhereItPasses()
+    {
+        var dir = TestTemp.CreateSubdirectory("nexaflow-filter-").FullName;
+        try
+        {
+            var paths = Photos(dir, 4);
+            var editing = new ImageEditingServices(VirtualFileSystem.Instance);
+            editing.Ratings.WriteAsync(paths[0], PictureRating.FromStars(5)).GetAwaiter().GetResult();
+            editing.Ratings.WriteAsync(paths[1], PictureRating.Rejected).GetAwaiter().GetResult();
+            editing.Ratings.WriteAsync(paths[3], PictureRating.FromStars(3)).GetAwaiter().GetResult();
+            using var vm = new ImageViewModel(paths, InlineShell(), ImageViewMode.Carousel, editing);
+            Assert.IsTrue(Within(() => vm.Thumbnails[3].Rating == PictureRating.FromStars(3)), "the ratings are read as the set opens");
+
+            RatingFilter Named(string key) => vm.RatingFilters.Single(f => f.Label == Nexaflow.Localization.Str.Get(key));
+
+            vm.RatingFilter = Named("Images.Filter.ThreeUp");
+            CollectionAssert.AreEqual(new[] { "p0.jpg", "p3.jpg" }, vm.Thumbnails.Select(t => t.FileName).ToArray(), "three stars and up, in the set's order");
+            Assert.AreEqual("p0.jpg", vm.CurrentFileName, "the picture on show passes, so it stays");
+
+            vm.RatingFilter = Named("Images.Filter.Rejected");
+            Assert.AreEqual(1, vm.TotalImages);
+            Assert.AreEqual("p1.jpg", vm.CurrentFileName, "the picture on show did not pass: the next of the set that does");
+
+            vm.RatingFilter = Named("Images.Filter.Unrated");
+            Assert.AreEqual("p2.jpg", vm.CurrentFileName);
+            vm.RateCommand.Execute(4);
+            Assert.AreEqual(1, vm.TotalImages, "rated out of the filter, it stays while the filter does");
+
+            vm.RatingFilter = Named("Images.Filter.Unrated");
+            vm.RatingFilter = Named("Images.Filter.All");
+            Assert.AreEqual(4, vm.TotalImages, "all of them again");
+            Assert.AreEqual("p2.jpg", vm.CurrentFileName, "and on the picture last shown");
+            Assert.IsTrue(vm.ShowsRatingFilter);
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    // ── Compare ─────────────────────────────────────────────────────────────
+
+    [TestMethod]
+    [CoversNode("images-compare")]
+    public void PicturesPicked_AreComparedSideBySide_FourAtMost_AndDoneGoesBack()
+    {
+        var dir = TestTemp.CreateSubdirectory("nexaflow-compare-").FullName;
+        try
+        {
+            var paths = Photos(dir, 6);
+            using var vm = new ImageViewModel(paths, InlineShell(), ImageViewMode.Album, new ImageEditingServices(VirtualFileSystem.Instance));
+            Assert.IsFalse(vm.ShowsCompare, "nothing picked, nothing to compare");
+
+            vm.TogglePickCommand.Execute(1);
+            Assert.IsFalse(vm.CompareCommand.CanExecute(null), "one picture is no comparison");
+            foreach (var index in new[] { 2, 3, 4, 5 }) vm.TogglePickCommand.Execute(index);
+            Assert.IsTrue(vm.ShowsCompare);
+            Assert.IsFalse(vm.Thumbnails[1].IsPicked, "a fifth lets the first picked go");
+            Assert.AreEqual("Compare 4", vm.CompareText);
+
+            vm.CompareCommand.Execute(null);
+            Assert.IsTrue(vm.IsCompare);
+            CollectionAssert.AreEqual(new[] { "p2.jpg", "p3.jpg", "p4.jpg", "p5.jpg" }, vm.ComparePanes.Select(p => p.Item.FileName).ToArray(), "in the set's order");
+            Assert.AreEqual(2, vm.CompareColumns, "four, two by two");
+
+            vm.ComparePanes[0].ToggleStarsCommand.Execute(5);
+            Assert.AreEqual(PictureRating.FromStars(5), vm.Thumbnails[2].Rating, "a pane rates its picture, card and all");
+
+            vm.CloseCompareCommand.Execute(null);
+            Assert.IsTrue(vm.IsAlbum, "back where the comparison was opened from");
+            Assert.AreEqual(0, vm.ComparePanes.Count, "its panes let go");
+            Assert.IsTrue(vm.Thumbnails[2].IsPicked, "the pictures stay picked, to compare again");
         }
         finally { Directory.Delete(dir, recursive: true); }
     }

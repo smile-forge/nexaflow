@@ -26,9 +26,13 @@
         <!-- The picture going away, dissolving into the one coming. -->
         <views:PictureCrossFade Name="Fade" Target="{Binding #PictureLayer}"/>
 
-        <TextBlock Text="{Binding CurrentFileName}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"
-                   HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0"
-                   TextTrimming="CharacterEllipsis" MaxWidth="600"/>
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0">
+            <TextBlock Text="{Binding CurrentFileName}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"
+                       HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="600"/>
+            <!-- Its rating: the keys 1 to 5, 0 and X rate it here too. -->
+            <TextBlock Text="{Binding CurrentRatingMark}" FontSize="13" Foreground="{DynamicResource Swatch.Amber}" HorizontalAlignment="Center"
+                       IsVisible="{Binding CurrentRatingMark, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        </StackPanel>
 
         <TextBlock Foreground="{DynamicResource TextMutedBrush}" FontSize="12"
                    HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18"

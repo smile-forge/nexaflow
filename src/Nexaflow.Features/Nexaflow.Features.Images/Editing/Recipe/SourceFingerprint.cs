@@ -5,37 +5,40 @@ using Nexaflow.IO.Common;
 namespace Nexaflow.Features.Images.Editing.Recipe;
 
 /// <summary>
-/// Identifies the exact image a recipe was made against, so a photo replaced or re-saved by another program is
-/// noticed instead of having someone else's crop applied to it.
+/// The photo an edit was made for, as it was then: its length and time, a hash of its file sampled at both ends, and — what it
+/// is known by — a hash of its picture alone (<see cref="PictureDataHash"/>), so a rating, a title or a tag written into its
+/// metadata, by Nexaflow or by any other tool, leaves it the same photo. A fingerprint taken before that hash was kept has
+/// none, and is matched by its file as it was until it is taken again.
 /// </summary>
-/// <remarks>
-/// Size and write time answer the common case without reading the file. When they differ — a copy that did not keep
-/// the timestamp — the content hash decides, and it reads only the first and last 64 KB, which is where every format
-/// keeps its header, its metadata and the end of its pixel data.
-/// </remarks>
 [LocalDiskOnly("fingerprints a photo that is a file on this disk, the only kind a recipe sidecar or a kept file is known by content for")]
-public sealed record SourceFingerprint(long Length, DateTime LastWriteUtc, string ContentHash)
+public sealed record SourceFingerprint(long Length, DateTime LastWriteUtc, string ContentHash, string? PictureHash = null)
 {
     private const int SampleBytes = 64 * 1024;
 
     public static SourceFingerprint Of(string path)
     {
         var info = new FileInfo(path);
-        return new SourceFingerprint(info.Length, info.LastWriteTimeUtc, HashOf(path, info.Length));
+        using var stream = Open(path);
+        return new SourceFingerprint(info.Length, info.LastWriteTimeUtc, HashOf(stream, info.Length), PictureDataHash.Of(stream));
     }
 
-    /// <summary>True when <paramref name="path"/> still holds the image this fingerprint was taken from.</summary>
+    /// <summary>True when <paramref name="path"/> still holds the picture this fingerprint was taken from, whatever its metadata says now.</summary>
     public bool Matches(string path)
     {
         var info = new FileInfo(path);
-        if (!info.Exists || info.Length != Length) return false;
-        if (info.LastWriteTimeUtc == LastWriteUtc) return true;
-        return string.Equals(HashOf(path, info.Length), ContentHash, StringComparison.Ordinal);
+        if (!info.Exists) return false;
+        if (info.Length == Length && info.LastWriteTimeUtc == LastWriteUtc) return true;
+
+        using var stream = Open(path);
+        if (PictureHash is not null) return string.Equals(PictureDataHash.Of(stream), PictureHash, StringComparison.Ordinal);
+        return info.Length == Length && string.Equals(HashOf(stream, info.Length), ContentHash, StringComparison.Ordinal);
     }
 
-    private static string HashOf(string path, long length)
+    private static FileStream Open(string path) =>
+        new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.RandomAccess);
+
+    private static string HashOf(Stream stream, long length)
     {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var buffer = new byte[SampleBytes];
 

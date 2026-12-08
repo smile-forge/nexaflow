@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using Nexaflow.Features.Images.Model;
 
 namespace Nexaflow.Features.Images.Editing.Metadata;
 
@@ -10,6 +11,9 @@ public static class ExifBlock
 {
     public const ushort Orientation = 0x0112, ImageWidth = 0x0100, ImageLength = 0x0101;
     public const ushort PixelXDimension = 0xA002, PixelYDimension = 0xA003;
+
+    /// <summary>Windows' own rating tags in the first directory: the stars, and the same as a percentage.</summary>
+    public const ushort RatingTag = 0x4746, RatingPercentTag = 0x4749;
 
     /// <summary>
     /// The image-directory tags that describe pixels and their storage rather than the photo. Lifting EXIF out of a
@@ -61,6 +65,25 @@ public static class ExifBlock
 
         int link = reader.NextLinkAt(first);
         if (link + 4 <= patched.Length) patched.AsSpan(link, 4).Clear();
+        return patched;
+    }
+
+    /// <summary>
+    /// A TIFF structure — an EXIF block, or a whole TIFF file — with Windows' rating tags set to <paramref name="rating"/> where it
+    /// already has them, so Windows never reads one rating from them and another from the XMP beside them. A rejected picture reads
+    /// unrated there: those tags have no number for it.
+    /// </summary>
+    public static byte[] Rated(byte[] tiffStructure, PictureRating rating)
+    {
+        var patched = (byte[])tiffStructure.Clone();
+        if (TiffReader.Open(patched) is not { } reader) return patched;
+
+        foreach (var (tag, type, count, fieldAt) in reader.Fields(reader.FirstDirectoryOffset))
+        {
+            if (count != 1) continue;
+            if (tag == RatingTag) WriteInline(patched, reader.BigEndian, type, fieldAt, (uint)Math.Max(0, rating.Stars));
+            else if (tag == RatingPercentTag) WriteInline(patched, reader.BigEndian, type, fieldAt, (uint)(rating.Percent ?? 0));
+        }
         return patched;
     }
 

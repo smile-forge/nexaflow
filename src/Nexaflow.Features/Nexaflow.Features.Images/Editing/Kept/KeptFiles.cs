@@ -21,26 +21,44 @@ public sealed class KeptFiles(string folder, long budgetBytes, string extension)
         => CacheLocation.Folder(name);
 
     /// <summary>
-    /// Where what <paramref name="made"/> describes, made of <paramref name="photo"/>, is kept: by the photo's content, so
-    /// the same photo moved keeps it and a photo changed on disk has it made afresh.
+    /// Where what <paramref name="made"/> describes, made of <paramref name="photo"/>, is kept: by the photo's picture, so the same
+    /// photo moved, or rated, titled or tagged in its metadata, keeps it, and a photo whose picture changed has it made afresh.
     /// </summary>
-    public string PathOf(string photo, string made)
+    public string PathOf(string photo, string made) => PathFor(Content(photo).Picture, made);
+
+    /// <summary>
+    /// What a photo is known by: its picture, where it is a file on this disk, by where it is otherwise; and, for what was kept
+    /// before photos were known by their picture alone, its whole file as it was.
+    /// </summary>
+    private static (string Picture, string? File) Content(string photo)
     {
-        string content = $"vfs:{photo}";   // a photo inside an archive: by where it is
-        if (File.Exists(photo))
-        {
-            var print = SourceFingerprint.Of(photo);
-            content = $"{print.Length}:{print.ContentHash}";
-        }
+        if (!File.Exists(photo)) return ($"vfs:{photo}", null);   // a photo inside an archive: by where it is
+        var print = SourceFingerprint.Of(photo);
+        return ($"picture:{print.PictureHash}", $"{print.Length}:{print.ContentHash}");
+    }
+
+    private string PathFor(string content, string made)
+    {
         var key = Encoding.UTF8.GetBytes($"{content}|{made}");
         return Path.Combine(folder, Convert.ToHexStringLower(SHA256.HashData(key))[..32] + extension);
     }
 
-    /// <summary>What is kept, if it is here — marked as just used.</summary>
+    /// <summary>What is kept, if it is here — marked as just used. One kept when the photo was known by its whole file is found too,
+    /// and moved to where it is known by its picture.</summary>
     public string? Find(string photo, string made)
     {
-        var path = PathOf(photo, made);
-        if (!File.Exists(path)) return null;
+        var (picture, file) = Content(photo);
+        var path = PathFor(picture, made);
+        if (!File.Exists(path) && file is not null && PathFor(file, made) is var older && File.Exists(older))
+        {
+            try { File.Move(older, path, overwrite: false); }
+            catch (IOException) { return Touched(older); }   // in use: found where it is, moved another time
+        }
+        return File.Exists(path) ? Touched(path) : null;
+    }
+
+    private static string Touched(string path)
+    {
         Touch(path);
         return path;
     }

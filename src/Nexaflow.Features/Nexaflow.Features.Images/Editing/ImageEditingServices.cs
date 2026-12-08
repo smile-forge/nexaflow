@@ -13,6 +13,7 @@ using Nexaflow.Features.Images.Editing.Layers;
 using Nexaflow.Features.Images.Editing.Kept;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Images.Editing.SceneDepth;
+using Nexaflow.Features.Images.Model;
 
 namespace Nexaflow.Features.Images.Editing;
 
@@ -47,6 +48,7 @@ public sealed class ImageEditingServices : IDisposable
         var png  = new PngMetadata();
         var webp = new WebpMetadata();
         Metadata = new MetadataTransfer([jpeg, png, webp, new TiffMetadata()], [jpeg, png, webp]);
+        Ratings  = new PictureRatings(vfs, Metadata);
 
         var skia = new SkiaImageDecoder();
         Markup      = new MarkupPainter();
@@ -64,6 +66,9 @@ public sealed class ImageEditingServices : IDisposable
     public IVirtualFileSystem FileSystem { get; }
 
     public MetadataTransfer Metadata { get; }
+
+    /// <summary>The ratings kept in pictures' own files: what each says, and writing a new one in.</summary>
+    public PictureRatings Ratings { get; }
     public ImageDecoders Decoders { get; }
     public ImageEncoders Encoders { get; }
     public AdjustmentFilter Adjustments { get; }

@@ -31,6 +31,26 @@ When a tab holds more than one image, pick a view from the switch at the top lef
 - Jump to a picture: click its dot beneath the carousel. A long set shows twenty dots at a time, with arrows for the rest.
 - The pictures either side are made ready while you look, so a step shows its picture straight away, one dissolving into the next. A picture reached by a jump shows a quick preview while it sharpens.
 
+## Comparing pictures
+
+- Ctrl+click two to four cards in the album, Explore or the collage to pick them — a tick marks each — then choose **Compare** at the top. They show side by side, each with its own fit, zoom and stars. [Show me](locate:Image_Compare)
+- Zoom or drag any of them and the others follow, to the same magnification of their own picture and the same spot in it, so shots of one scene can be judged detail by detail. The plain wheel zooms here.
+- **Done**, or Esc, goes back to where you were; the pictures stay picked, to compare again. Picking a fifth lets the first one picked go. [Show me](locate:Image_CompareClose)
+
+## Rating pictures
+
+- Press 1 to 5 to give the picture on show that many stars, 0 to take its rating away, and X to reject it — or use the stars and ✕ at the bottom left of the picture, where pressing the lit star again takes the rating away. Full screen takes the same keys. [Show me](locate:Image_RateStar1,Image_RateStar2,Image_RateStar3,Image_RateStar4,Image_RateStar5,Image_RateReject)
+- The rating is kept in the picture's own file, as Windows keeps it, so File Explorer's Rating column, Lightroom and Bridge show the same stars, and a rejection reads as one in Lightroom too. Only the file's metadata changes — never its picture — and its date modified stays as it was. A picture's edits stay its own.
+- A card in the album, Explore or the collage shows its stars, and a rejected picture is dimmed in its place.
+- Narrow the set with **Show** at the top: all pictures, those not rejected, those with at least so many stars, the unrated, or only the rejected. The picture on show stays where it passes, else the next one that does. A picture you rate out of the filter stays until you change the filter, so nothing moves under your hand. [Show me](locate:Image_RatingFilter)
+- JPEG, PNG, WebP and TIFF can hold a rating. A GIF, BMP or icon has no place for one, nor can a picture inside an archive or a read-only file be rated in place; pressing a rating key on one says so.
+
+## Bursts
+
+- **Bursts** at the top marks runs of near-identical shots, as a camera's burst mode or a held shutter leaves them: neighbours taken within two seconds of each other, of one size and alike to look at. Each card in a burst shows where it lies in it, and the sharpest shot of each — the one with the crispest edges, so the one in focus and not shaken — is marked **Sharpest**. [Show me](locate:Image_Bursts,Image_BurstsNote)
+- Only pictures whose camera wrote when it took them can be in a burst, and only those taken close to a neighbour are looked at, so a folder without bursts is checked quickly.
+- **Keep the sharpest** rejects every other shot of each burst once you agree. A shot you have already rated keeps its rating, and X takes a rejection back. [Show me](locate:Image_KeepSharpest)
+
 ## Details
 
 - **Details** at the top left, or I, opens a panel beside the picture with what its file says about it: its name, type, size and dimensions; the camera and lens; the exposure — aperture, shutter speed, ISO, focal length and flash; when it was taken, by the camera's clock; where, from its GPS position; its description, author and copyright; and its colour profile. [Show me](locate:Image_Details)

@@ -30,7 +30,7 @@ using Nexaflow.Features.Images.Model;
 
 namespace Nexaflow.Features.Images.ViewModels;
 
-public partial class ImageViewModel : ObservableObject, IPageViewModel, IContextPreview, IDisposable
+public partial class ImageViewModel : ObservableObject, IPageViewModel, IContextPreview, IFeaturedPicture, IDisposable
 {
     private const int ThumbSize = 200;
 
@@ -66,6 +66,36 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     /// <summary>The picture a quick look stands in for, until its first frame is drawn.</summary>
     private ImageEditSession? _previewFor;
 
+    /// <summary>How long a rating waits for the reader to settle before it is written: 3 then 4 writes one rating.</summary>
+    private static readonly TimeSpan RatingPause = TimeSpan.FromMilliseconds(350);
+
+    /// <summary>Ratings on their way into the pictures' files.</summary>
+    private readonly RatingWrites _ratingWrites;
+
+    /// <summary>The pictures rated in this viewer, whose ratings a read of the files begun before is not to overwrite.</summary>
+    private readonly HashSet<string> _ratedHere = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The read of the set's ratings under way, stopped when the set changes.</summary>
+    private CancellationTokenSource? _ratingsRead;
+
+    /// <summary>Every picture of the set, rated or not; the cards shown are those the rating filter admits.</summary>
+    private readonly List<ImageThumbItem> _all = [];
+
+    /// <summary>The ways the set can be narrowed by rating, in the reader's language; the first shows all.</summary>
+    public IReadOnlyList<RatingFilter> RatingFilters { get; } = RatingFilter.Choices();
+
+    /// <summary>
+    /// Which pictures of the set are shown, by how they are rated. A picture rated out of it while it shows stays until the filter
+    /// changes, so nothing moves under the reader's hand.
+    /// </summary>
+    [ObservableProperty] private RatingFilter _ratingFilter = null!;
+
+    /// <summary>The filter is offered while the set has more than one picture, however few it shows.</summary>
+    public bool ShowsRatingFilter => _all.Count > 1;
+
+    /// <summary>The set has pictures, but none rated the way the filter asks: a note says so.</summary>
+    public bool IsFilteredOut => _all.Count > 0 && _paths.Count == 0;
+
     /// <summary>
     /// A quick look at the picture coming, while it has no pixels of its own yet — Windows' thumbnail of it, which it keeps for
     /// File Explorer, so a jump across the set or the first picture opened shows something at once; it gives way to the picture
@@ -95,6 +125,8 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     [NotifyPropertyChangedFor(nameof(IsAlbum))]
     [NotifyPropertyChangedFor(nameof(IsExplore))]
     [NotifyPropertyChangedFor(nameof(IsCollage))]
+    [NotifyPropertyChangedFor(nameof(IsCompare))]
+    [NotifyPropertyChangedFor(nameof(ShowsCompare))]
     [NotifyPropertyChangedFor(nameof(ShowsEditedMark))]
     private ImageViewMode _viewMode = ImageViewMode.Carousel;
 
@@ -102,6 +134,8 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     public bool IsAlbum    => ViewMode == ImageViewMode.Album;
     public bool IsExplore  => ViewMode == ImageViewMode.Explore;
     public bool IsCollage  => ViewMode == ImageViewMode.Collage;
+
+    public bool IsCompare  => ViewMode == ImageViewMode.Compare;
 
     /// <summary>"1 image" / "N images": the context preview's caption.</summary>
     public string ImageCountText => TotalImages == 1
@@ -146,7 +180,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     public bool ShowsEditedMark => IsEdited && (IsCarousel || IsExplore);
 
     /// <summary>The tab holds no picture any more — the last deleted: a note says so.</summary>
-    public bool IsEmpty => TotalImages == 0;
+    public bool IsEmpty => _all.Count == 0;
 
     // ── Auto-advance ──────────────────────────────────────────────────────
 
@@ -197,6 +231,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
             EnsureThumbnailsRequested();
         if (value == ImageViewMode.Collage)
             EnsureCollageLayout();
+        if (value != ImageViewMode.Compare) ClosePanes();
         RequestRender();
         WarmNeighbours(CurrentIndex);
     }
@@ -409,6 +444,8 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     /// <summary>Drops the image at <paramref name="index"/> from every collection and re-points the view.</summary>
     private void RemoveAt(int index)
     {
+        _picked.Remove(Thumbnails[index]);
+        _all.Remove(Thumbnails[index]);
         _paths.RemoveAt(index);
         Dots.RemoveAt(index);
         Thumbnails.RemoveAt(index);
@@ -421,8 +458,11 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         TotalImages = _paths.Count;
         OnPropertyChanged(nameof(HasMultiple));
         OnPropertyChanged(nameof(ShowsSubViewSelector));
+        OnPropertyChanged(nameof(ShowsRatingFilter));
+        OnPropertyChanged(nameof(IsEmpty));
         _collageComputed = false;   // re-scatter the smaller set when the collage is next shown
         _dotBlock        = -1;      // force the dot window to rebuild
+        if (ShowsBursts) FindBursts();   // a burst may have lost a shot, or its sharpest
 
         if (_paths.Count == 0)
         {
@@ -470,8 +510,8 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         _editing    = editing;
         TotalImages = _paths.Count;
 
-        // The picture on show, the three decoded ahead of it and two more already seen, so a step back past the last is quick too.
-        _sessions = new ImageSessionCache(_editing, capacity: 6);
+        // The picture on show and the three decoded ahead of it, or the four of a comparison beside it, with room to spare.
+        _sessions = new ImageSessionCache(_editing, capacity: 8);
         Stage = new PictureStage(_editing, shell, () => new ImageDisplayMode(false, false, RenderFrame.Output, FitToWindow), _cts.Token,
                                  pictures, selection, erasing);
         Stage.PropertyChanged += OnStagePropertyChanged;
@@ -487,7 +527,12 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         Details = new ImageDetailsViewModel(new PhotoDetailsReader(_editing.Metadata, _editing.FileSystem), runOnUi);
         Printing = new PicturePrinting(Stage, _editing, shell, printing);
 
+        _ratingFilter = RatingFilters[0];
+        _ratingWrites = new RatingWrites(_editing.Ratings, RatingPause);
+        _ratingWrites.Failed += OnRatingNotWritten;
+
         AddPictureItems();
+        ReadRatings();
 
         _autoTimer = shell.CreateUiTimer(_autoIntervals[Math.Clamp(AutoSpeed, 0, 2)], Advance);
 
@@ -500,20 +545,42 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         if (paths.Count > 1) ViewMode = initialMode;   // setter requests thumbnails / layout as needed
     }
 
-    /// <summary>A dot and a thumbnail for each picture, the first current.</summary>
+    /// <summary>A card for each picture of the set — <see cref="_paths"/> as it is now — shown through the rating filter.</summary>
     private void AddPictureItems()
     {
-        for (int i = 0; i < _paths.Count; i++)
+        _all.Clear();
+        foreach (var path in _paths)
+            _all.Add(new ImageThumbItem { FilePath = path, FileName = _editing.FileSystem.GetDisplayName(path) });
+        Fill();
+    }
+
+    /// <summary>
+    /// The cards, the dots and the paths stepped through: the pictures of the set the rating filter admits, in the set's order,
+    /// numbered afresh.
+    /// </summary>
+    private void Fill()
+    {
+        var shown = _all.Where(t => RatingFilter.Admits(t.Rating)).ToList();
+        _paths.Clear();
+        _paths.AddRange(shown.Select(t => t.FilePath));
+        Dots.Clear();
+        Thumbnails.Clear();
+        for (int i = 0; i < shown.Count; i++)
         {
-            Dots.Add(new ImageDotItem { Index = i, IsCurrent = i == 0 });
-            Thumbnails.Add(new ImageThumbItem
-            {
-                Index    = i,
-                FilePath = _paths[i],
-                FileName = _editing.FileSystem.GetDisplayName(_paths[i]),
-                IsSelected = i == 0,
-            });
+            shown[i].Index = i;
+            shown[i].IsSelected = false;
+            Thumbnails.Add(shown[i]);
+            Dots.Add(new ImageDotItem { Index = i });
         }
+        _dotBlock        = -1;      // the dot window is rebuilt
+        _collageComputed = false;   // the collage scattered afresh
+        _thumbsRequested = false;   // and any card still without a thumbnail given one, once a grid shows it
+        TotalImages = _paths.Count;
+        OnPropertyChanged(nameof(HasMultiple));
+        OnPropertyChanged(nameof(ShowsSubViewSelector));
+        OnPropertyChanged(nameof(ShowsRatingFilter));
+        OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(IsFilteredOut));
     }
 
     /// <summary>
@@ -550,6 +617,8 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         Dots.Clear();
         Thumbnails.Clear();
         AddPictureItems();
+        ReadRatings();
+        if (ShowsBursts) FindBursts();
         _dotBlock        = -1;      // the dot window is rebuilt for the larger set
         _collageComputed = false;   // and the collage scattered afresh
         _thumbsRequested = false;   // with thumbnails for every picture, once a grid shows them
@@ -565,6 +634,339 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
             finally { _joiningFolder = false; }
         }
         WarmNeighbours(at);
+    }
+
+    // ── Ratings: stars and Reject, kept in each picture's own file ───────────
+
+    /// <summary>How the reader has judged the picture on show.</summary>
+    public PictureRating CurrentRating => CurrentThumb?.Rating ?? PictureRating.None;
+
+    /// <summary>The picture on show's rating as shown beside it: its stars, ✕ rejected, nothing unrated.</summary>
+    public string CurrentRatingMark => CurrentThumb?.RatingMark ?? string.Empty;
+
+    /// <summary>The picture on show can hold a rating, so its stars and Reject are offered over it.</summary>
+    public bool CanRateCurrent => CurrentPath is { } path && _editing.Ratings.WhyNotRateable(path) == RatingRefusal.None;
+
+    private ImageThumbItem? CurrentThumb => CurrentIndex >= 0 && CurrentIndex < Thumbnails.Count ? Thumbnails[CurrentIndex] : null;
+
+    /// <summary>The picture on show given <paramref name="stars"/> — 1 to 5, or 0 to take its rating away: the keys 0 to 5.</summary>
+    [RelayCommand]
+    private void Rate(int stars) => Judge(PictureRating.FromStars(stars));
+
+    /// <summary>A star over the picture: its rating, or — pressed again — none.</summary>
+    [RelayCommand]
+    private void ToggleStars(int stars) => Judge(CurrentRating.Stars == stars ? PictureRating.None : PictureRating.FromStars(stars));
+
+    /// <summary>Reject, or take a rejection back: the key X, and the ✕ over the picture.</summary>
+    [RelayCommand]
+    private void ToggleReject() => Judge(CurrentRating.IsRejected ? PictureRating.None : PictureRating.Rejected);
+
+    /// <summary>The picture on show judged — see <see cref="Judge(ImageThumbItem, PictureRating)"/>.</summary>
+    private void Judge(PictureRating rating)
+    {
+        if (CurrentThumb is { } item) Judge(item, rating);
+    }
+
+    /// <summary>
+    /// A picture judged: shown so at once, on its card and wherever it is shown, and written into its file once the reader settles on
+    /// it. A picture that cannot hold a rating says why instead.
+    /// </summary>
+    private void Judge(ImageThumbItem item, PictureRating rating)
+    {
+        if (_shell is not { } shell) return;
+        var refusal = _editing.Ratings.WhyNotRateable(item.FilePath);
+        if (refusal != RatingRefusal.None)
+        {
+            shell.ShowNotification(WhyNotRateable(refusal, item.FilePath));
+            return;
+        }
+        if (item.Rating == rating) return;
+
+        item.Rating = rating;
+        _ratedHere.Add(item.FilePath);
+        _ratingWrites.Ask(item.FilePath, rating);
+        ShowCurrentRating();
+    }
+
+    private static string WhyNotRateable(RatingRefusal refusal, string path) => refusal switch
+    {
+        RatingRefusal.Format        => Str.Format("Images.Rating.CannotFormatFormat", Path.GetExtension(path).TrimStart('.').ToUpperInvariant()),
+        RatingRefusal.NotOnThisDisk => Str.Get("Images.Rating.CannotHere"),
+        _                           => Str.Get("Images.Rating.CannotReadOnly"),
+    };
+
+    /// <summary>A rating could not be written: the picture shows what its file still says, and the reader is told.</summary>
+    private void OnRatingNotWritten(string path, PictureRating held) => _ = _shell?.RunOnUiAsync(() =>
+    {
+        if (Thumbnails.FirstOrDefault(t => string.Equals(t.FilePath, path, StringComparison.OrdinalIgnoreCase)) is { } item) item.Rating = held;
+        ShowCurrentRating();
+        _shell.ShowError(Str.Format("Images.Rating.WriteFailedFormat", Path.GetFileName(path)));
+    });
+
+    private void ShowCurrentRating()
+    {
+        OnPropertyChanged(nameof(CurrentRating));
+        OnPropertyChanged(nameof(CurrentRatingMark));
+        OnPropertyChanged(nameof(CanRateCurrent));
+    }
+
+    /// <summary>
+    /// The ratings the set's files hold, read off the UI thread by seeking to each file's metadata, and shown as they come. A
+    /// picture rated here meanwhile keeps the rating given it.
+    /// </summary>
+    private void ReadRatings()
+    {
+        _ratingsRead?.Cancel();
+        if (_shell is not { } shell) return;
+        var read = _ratingsRead = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+        var token = read.Token;
+        var items = _all.ToList();
+        var ratings = _editing.Ratings;
+
+        _ = Task.Run(async () =>
+        {
+            var found = new List<(ImageThumbItem Item, PictureRating Rating)>();
+            foreach (var item in items)
+            {
+                if (token.IsCancellationRequested) return;
+                var rating = ratings.Read(item.FilePath);
+                if (rating != PictureRating.None) found.Add((item, rating));
+                if (found.Count < 64) continue;
+                await Shown(found);
+                found = [];
+            }
+            if (found.Count > 0) await Shown(found);
+        }, token);
+
+        Task Shown(List<(ImageThumbItem Item, PictureRating Rating)> batch) => shell.RunOnUiAsync(() =>
+        {
+            if (token.IsCancellationRequested) return;
+            foreach (var (item, rating) in batch)
+                if (!_ratedHere.Contains(item.FilePath)) item.Rating = rating;
+            ShowCurrentRating();
+        });
+    }
+
+    partial void OnRatingFilterChanged(RatingFilter value)
+    {
+        if (_all.Count > 0) ShowFiltered();
+    }
+
+    /// <summary>
+    /// The set narrowed afresh by the filter: the picture on show stays where it passes, else the next of the set that does, else
+    /// the last; with none passing, a note says so.
+    /// </summary>
+    private void ShowFiltered()
+    {
+        var was = CurrentThumb;
+        int wasAt = was is null ? -1 : _all.IndexOf(was);
+        Fill();
+        if (_paths.Count == 0)
+        {
+            ShowNothing();
+            CurrentFileName = string.Empty;
+            VisibleDots.Clear();
+            ShowCurrentRating();
+            return;
+        }
+
+        int at = was is null ? -1 : Thumbnails.IndexOf(was);
+        if (at < 0)
+        {
+            at = Thumbnails.Count - 1;
+            for (int i = 0; i < Thumbnails.Count; i++)
+                if (_all.IndexOf(Thumbnails[i]) > wasAt) { at = i; break; }
+        }
+        if (CurrentIndex == at) LoadImage(at);
+        else CurrentIndex = at;
+
+        if (IsAlbum || IsExplore || IsCollage) EnsureThumbnailsRequested();
+        if (IsCollage) EnsureCollageLayout();
+    }
+
+    // ── Bursts: runs of near-identical shots, and the sharpest of each ───────
+
+    /// <summary>What the set's shots were read to look like, kept while the viewer is open.</summary>
+    private ShotLooks? _shotLooks;
+
+    private CancellationTokenSource? _burstsFound;
+
+    /// <summary>The bursts marked on the cards: each one's shots in the set's order, and its sharpest.</summary>
+    private IReadOnlyList<(ImageThumbItem[] Shots, ImageThumbItem Sharpest)> _bursts = [];
+
+    /// <summary>Bursts found and marked on the cards: the toggle at the top.</summary>
+    [ObservableProperty] private bool _showsBursts;
+
+    /// <summary>The set's shots still being read for bursts.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(KeepSharpestCommand))]
+    private bool _isFindingBursts;
+
+    /// <summary>What was found, beside the toggle: still looking, how many bursts, or none.</summary>
+    [ObservableProperty] private string _burstsNote = string.Empty;
+
+    partial void OnShowsBurstsChanged(bool value)
+    {
+        if (value)
+        {
+            FindBursts();
+            return;
+        }
+        _burstsFound?.Cancel();
+        IsFindingBursts = false;
+        MarkBursts([]);
+    }
+
+    /// <summary>
+    /// The set's bursts found off the UI thread — see <see cref="ShotLooks"/> — and marked on its cards once every shot is read.
+    /// Found afresh whenever the set changes; what was read before is not read again.
+    /// </summary>
+    private void FindBursts()
+    {
+        _burstsFound?.Cancel();
+        if (_shell is not { } shell) return;
+        var found = _burstsFound = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+        var token = found.Token;
+        var items = _all.ToList();
+        var looks = _shotLooks ??= new ShotLooks(_editing);
+        IsFindingBursts = true;
+        BurstsNote = Str.Get("Images.Bursts.Finding");
+
+        _ = Task.Run(async () =>
+        {
+            IReadOnlyList<Burst> bursts;
+            try { bursts = await looks.FindBurstsAsync([.. items.Select(i => i.FilePath)], token); }
+            catch (OperationCanceledException) { return; }
+            await shell.RunOnUiAsync(() =>
+            {
+                if (token.IsCancellationRequested) return;
+                IsFindingBursts = false;
+                MarkBursts([.. bursts.Select(b => (b.Shots.Select(i => items[i]).ToArray(), items[b.Sharpest]))]);
+            });
+        }, token);
+    }
+
+    /// <summary>The cards of <paramref name="bursts"/> marked with where each lies in its burst, and the sharpest of each; the marks before taken off.</summary>
+    private void MarkBursts(IReadOnlyList<(ImageThumbItem[] Shots, ImageThumbItem Sharpest)> bursts)
+    {
+        foreach (var (shots, _) in _bursts)
+            foreach (var shot in shots)
+            {
+                shot.BurstMark = null;
+                shot.IsSharpest = false;
+            }
+        _bursts = bursts;
+        foreach (var (shots, sharpest) in bursts)
+        {
+            for (int i = 0; i < shots.Length; i++) shots[i].BurstMark = Str.Format("Images.Bursts.MarkFormat", i + 1, shots.Length);
+            sharpest.IsSharpest = true;
+        }
+        BurstsNote = !ShowsBursts ? string.Empty
+                   : bursts.Count == 0 ? Str.Get("Images.Bursts.None")
+                   : bursts.Count == 1 ? Str.Get("Images.Bursts.FoundOne")
+                   : Str.Format("Images.Bursts.FoundFormat", bursts.Count);
+        KeepSharpestCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>
+    /// In every burst, all but the sharpest shot rejected once the reader agrees; a shot already rated, or one whose file cannot hold a
+    /// rating, is left as it is.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanKeepSharpest))]
+    private async Task KeepSharpestAsync()
+    {
+        if (_shell is not { } shell) return;
+        var rejected = _bursts.SelectMany(b => b.Shots.Where(shot => shot != b.Sharpest && shot.Rating == PictureRating.None
+                                                                     && _editing.Ratings.WhyNotRateable(shot.FilePath) == RatingRefusal.None))
+                              .ToList();
+        if (rejected.Count == 0)
+        {
+            shell.ShowNotification(Str.Get("Images.Bursts.NothingToReject"));
+            return;
+        }
+        if (!await shell.ConfirmAsync(Str.Get("Images.Bursts.KeepSharpestTitle"), Str.Format("Images.Bursts.KeepSharpestMessageFormat", rejected.Count)))
+            return;
+        foreach (var shot in rejected.Where(_all.Contains))   // a picture deleted while the reader was asked is left out
+            Judge(shot, PictureRating.Rejected);
+    }
+
+    private bool CanKeepSharpest() => !IsFindingBursts && _bursts.Count > 0;
+
+    // ── Compare: the pictures picked, side by side, zoomed together ──────────
+
+    /// <summary>The most pictures compared at once: past four, each is too small to judge.</summary>
+    private const int MaxCompared = 4;
+
+    /// <summary>The cards picked for a comparison, in the order they were picked.</summary>
+    private readonly List<ImageThumbItem> _picked = [];
+
+    /// <summary>The view to go back to once the comparison is done.</summary>
+    private ImageViewMode _beforeCompare = ImageViewMode.Album;
+
+    /// <summary>The pictures compared, each on a stage of its own.</summary>
+    public ObservableCollection<ComparePane> ComparePanes { get; } = [];
+
+    /// <summary>Compare is offered once two pictures are picked.</summary>
+    public bool ShowsCompare => _picked.Count >= 2 && !IsCompare;
+
+    /// <summary>What the Compare button says: how many pictures it compares.</summary>
+    public string CompareText => Str.Format("Images.Compare.ButtonFormat", _picked.Count);
+
+    /// <summary>Two side by side, or four two by two.</summary>
+    public int CompareColumns => ComparePanes.Count <= 2 ? Math.Max(1, ComparePanes.Count) : 2;
+
+    /// <summary>The card at <paramref name="index"/> picked for a comparison, or let go; past four, the first picked is let go.</summary>
+    [RelayCommand]
+    private void TogglePick(int index)
+    {
+        if (index < 0 || index >= Thumbnails.Count) return;
+        var item = Thumbnails[index];
+        if (item.IsPicked)
+        {
+            item.IsPicked = false;
+            _picked.Remove(item);
+        }
+        else
+        {
+            if (_picked.Count == MaxCompared)
+            {
+                _picked[0].IsPicked = false;
+                _picked.RemoveAt(0);
+            }
+            item.IsPicked = true;
+            _picked.Add(item);
+        }
+        OnPropertyChanged(nameof(ShowsCompare));
+        OnPropertyChanged(nameof(CompareText));
+        CompareCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>The pictures picked, side by side in the set's order, each on a stage of its own.</summary>
+    [RelayCommand(CanExecute = nameof(CanCompare))]
+    private void Compare()
+    {
+        if (_shell is not { } shell) return;
+        ClosePanes();
+        foreach (var item in _all.Where(_picked.Contains))
+            ComparePanes.Add(new ComparePane(item, _sessions.Open(item.FilePath), _editing, shell, _cts.Token, Judge, _editing.Ratings.WhyNotRateable));
+        OnPropertyChanged(nameof(CompareColumns));
+        if (!IsCompare) _beforeCompare = ViewMode;
+        ViewMode = ImageViewMode.Compare;
+    }
+
+    private bool CanCompare() => _picked.Count >= 2;
+
+    /// <summary>Back to the view the comparison was opened from; the pictures stay picked, to compare again.</summary>
+    [RelayCommand]
+    private void CloseCompare()
+    {
+        if (IsCompare) ViewMode = _beforeCompare;
+    }
+
+    private void ClosePanes()
+    {
+        foreach (var pane in ComparePanes) pane.Dispose();
+        ComparePanes.Clear();
     }
 
     /// <summary>Print: the picture on show, as edited, laid on paper.</summary>
@@ -592,9 +994,11 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
     private void EnsureThumbnailsRequested()
     {
-        if (_thumbsRequested || _shell is null || Thumbnails.Count == 0) return;
+        if (_thumbsRequested || _shell is null) return;
+        var wanted = Thumbnails.Where(t => t.Thumbnail is null).ToList();   // a card shown before keeps the thumbnail it was given
         _thumbsRequested = true;
-        _shell.QueueBackgroundTask(new ThumbnailLoadTask([.. Thumbnails], ThumbSize, _shell, _editing, Stage.KeptByTools), ct: _cts.Token);
+        if (wanted.Count == 0) return;
+        _shell.QueueBackgroundTask(new ThumbnailLoadTask(wanted, ThumbSize, _shell, _editing, Stage.KeptByTools), ct: _cts.Token);
     }
 
 
@@ -722,6 +1126,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
         PreviousCommand.NotifyCanExecuteChanged();
         NextCommand.NotifyCanExecuteChanged();
+        ShowCurrentRating();
 
         if (_walksFolder && Host is { } page)
         {
@@ -825,6 +1230,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
             ImageViewMode.Album   => "album grid",
             ImageViewMode.Explore => "explore",
             ImageViewMode.Collage => "collage",
+            ImageViewMode.Compare => "comparing pictures side by side",
             _                     => "carousel",
         };
         var position = TotalImages == 1 ? string.Empty : $" ({CurrentIndex + 1} of {TotalImages})";
@@ -1015,6 +1421,8 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     {
         _autoTimer.Dispose();
         _thumbRefresh.Dispose();
+        _ratingWrites.Dispose();   // what is waiting is written now, not dropped
+        ClosePanes();
         _cts.Cancel();
         Stage.Show(null);
         _sessions.Dispose();

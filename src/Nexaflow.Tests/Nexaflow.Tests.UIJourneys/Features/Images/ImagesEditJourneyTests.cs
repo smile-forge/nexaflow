@@ -51,12 +51,10 @@ public class ImagesEditJourneyTests : ImageEditJourneyBase
     [CoversNode("images-start")]
     [CoversNode("made-file-drafts")]
     [CoversNode("images-layers-panel")]
-    public void Images_Journey()
+    public void ImagesEdit_Journey()
     {
         RunStep("a draft picture says it is not saved", DraftStrip);
 
-        RunStep("the image viewer's tools", ViewerControls);
-        RunStep("the slideshow's controls", SlideshowControls);
         RunStep("edit mode: every control, ending in a real Save", EditControls);
         RunStep("the histogram says when highlights clip", Histogram);
         RunStep("every tool's groups fold and open, and a typed value is taken", ToolPanels);
@@ -421,79 +419,6 @@ public class ImagesEditJourneyTests : ImageEditJourneyBase
         return draft;
     }
 
-    private void ViewerControls()
-    {
-        var file = Path.GetFileName(TestSampleData.Files("images").First());
-        var view = OpenFileVia(TestSampleData.Path("images"), file, "ShowImageAction", "ImageView");
-        Assert.IsNotNull(view, "ImageView did not open via the 'As Image' action.");
-
-        // The picture sits on its own pan/zoom surface, fitted to its room.
-        Check("The picture is shown on a surface to pan and zoom", () => WaitForFs(() => Exists("Image_Surface"), 5));
-
-        // Floating image-tools toolbar (rotate / fit) — pure in-place state, safe to invoke.
-        CheckInvoke("Rotate left", "Image_RotateLeft");
-        CheckInvoke("Rotate right", "Image_RotateRight");
-        CheckInvoke("Fit / actual-size toggle", "Image_FitMode");
-
-        // Details: what the picture's file says about it, in a panel beside it.
-        Check("Details opens beside the picture", () => SetToggle("Image_Details", true) && WaitForFs(() => Exists("Image_DetailsPanel"), 3));
-        Check("It names the picture's file", () => WaitForFs(() => MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Image_DetailsPanel"))
-                                                                        ?.FindFirstDescendant(cf => cf.ByName(file)) is not null, 5));
-        CheckDoes("Its close button puts it away", "Image_DetailsClose", () => WaitForGone("Image_DetailsPanel", 3));
-
-        // Full-screen — present for every image; invoking it opens a separate window, so only check presence.
-        CheckPresent("Full screen", "Image_FullScreen");
-
-        // Convert — offered, where this machine can read pages, for every picture until page reading is here to tell a page. Page
-        // reading is not in this run's model folder, so converting waits on its download, which the page offers above the picture;
-        // the conversion itself is the workspace's job, its pause left to WorkspaceJobsTests and PagesToMarkdownTests.
-        if (WaitForId("Image_Convert", 3) is not null)
-        {
-            CheckDoes("Convert lists what the picture converts into", "Image_Convert", () => WaitForId("Image_ConvertTo", 5) is not null);
-            CheckDoes("Converting to Markdown waits on page reading's download, offered above the picture", "Image_ConvertTo",
-                      () => WaitForId("Image_ConversionNotice", 5) is not null && WaitForId("Image_ConversionDownload", 5) is not null);
-            CheckDoes("Don't convert puts the offer away", "Image_ConversionOfferDismiss", () => WaitForGone("Image_ConversionDownload", 3));
-        }
-
-
-    }
-
-    /// <summary>
-    /// The multi-image pass. The "Slideshow" folder action opens the whole sample folder in the carousel, and the
-    /// sample set is larger than the 20-dot window, so the dot strip pages. Everything here is in-place view state.
-    /// </summary>
-    private void SlideshowControls()
-    {
-        NavigateFileBrowserTo(TestSampleData.Path("images"));
-        var slideshow = WaitForId("SlideshowFolderAction", 8);
-        Assert.IsNotNull(slideshow, "The 'Slideshow' folder action did not appear for the image samples folder.");
-        slideshow!.AsButton().Invoke();
-        Assert.IsNotNull(WaitForId("ImageView", 15), "Slideshow did not open the image viewer.");
-
-        // ── Carousel: arrows, then the dot strip ──────────────────────────────
-        CheckInvoke("Next image", "Image_Next");
-        CheckInvoke("Previous image", "Image_Previous");
-        Check("A dot jumps to its image", () =>
-            WaitForFs(() => CountOf("Image_DotJump") > 1, 5) && PressNth("Image_DotJump", 1));
-        CheckDoes("› pages the dots on by 20", "Image_DotsPageRight", () => WaitForFs(() => Exists("Image_DotsPageLeft"), 3));
-        CheckDoes("‹ pages back to the first 20", "Image_DotsPageLeft", () => WaitForFs(() => !Exists("Image_DotsPageLeft"), 3));
-
-        // ── Auto-advance: on, a different speed, and off again ────────────────
-        CheckInvoke("Auto-advance on", "Image_AutoAdvance");
-        Check("The speed slider moves", () => MoveSlider("Image_AutoSpeed"));
-        CheckInvoke("Auto-advance off", "Image_AutoAdvance");
-
-        // ── Sub-views, ending back on the carousel ────────────────────────────
-        Check("Album view", () => SelectRadio("Image_ViewAlbum"));
-        Check("Explore view", () => SelectRadio("Image_ViewExplore"));
-        Check("Collage view", () => SelectRadio("Image_ViewCollage"));
-        Check("The collage is a board to pan and zoom, the featured picture put away",
-              () => WaitForFs(() => Exists("Image_Collage") && !Exists("Image_Surface"), 3));
-        Check("Carousel view", () => SelectRadio("Image_ViewCarousel") && WaitForFs(() => Exists("Image_Next"), 3));
-
-
-    }
-
     private string? Status(string markId) => FindInAppWindows(markId)?.Properties.ItemStatus.ValueOrDefault;
 
     private bool SetsExposure(double stops)
@@ -675,19 +600,6 @@ public class ImagesEditJourneyTests : ImageEditJourneyBase
 
     private int Layers() => MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Image_LayersList"))
         ?.FindAllDescendants(cf => cf.ByControlType(ControlType.ListItem)).Length ?? 0;
-
-    private static string Picture(string folder, string name, byte shade)
-    {
-        var pixels = new byte[320 * 240 * 4];
-        Array.Fill(pixels, shade);
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(320, 240, 96, 96, PixelFormats.Bgra32, null, pixels, 320 * 4)));
-
-        var path = Path.Combine(folder, name);
-        using var file = File.Create(path);
-        encoder.Save(file);
-        return path;
-    }
 
     /// <summary>The start screen's row for the canvas opened before: its list item, named by what it lists.</summary>
     private AutomationElement? RecentRow() =>

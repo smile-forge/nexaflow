@@ -36,10 +36,13 @@ public partial class FeaturedPicture : UserControl
 
     private readonly Image _picture = new() { Stretch = Stretch.Fill };
     private readonly Border _frame = new() { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(2) };
-    private ImageViewModel? _page;
+    private IFeaturedPicture? _page;
     private SKSize _shown;
     private int _shownIndex = -1;
     private bool _following;
+
+    /// <summary>The picture stopped being fitted because the reader zoomed it, so the view stays where they put it.</summary>
+    private bool _readerZoomed;
 
     public FeaturedPicture()
     {
@@ -70,22 +73,36 @@ public partial class FeaturedPicture : UserControl
         set => SetValue(StepsOnWheelProperty, value);
     }
 
+    /// <summary>Whether the plain wheel zooms the picture rather than stepping — a comparison's pictures, which do not step.</summary>
+    public static readonly StyledProperty<bool> ZoomsOnWheelProperty =
+        AvaloniaProperty.Register<FeaturedPicture, bool>(nameof(ZoomsOnWheel));
+
+    public bool ZoomsOnWheel
+    {
+        get => GetValue(ZoomsOnWheelProperty);
+        set => SetValue(ZoomsOnWheelProperty, value);
+    }
+
+    /// <summary>The surface the picture is drawn on, for a comparison to zoom its pictures together.</summary>
+    internal PanZoomSurface PictureSurface => Surface;
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        Follow(DataContext as ImageViewModel);
+        Follow(DataContext as IFeaturedPicture);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
         if (change.Property == IsVisibleProperty && change.GetNewValue<bool>()) { ReportViewport(); Refit(); }
+        else if (change.Property == ZoomsOnWheelProperty) Surface.ZoomOnPlainWheel = change.GetNewValue<bool>();
     }
 
     protected override void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);
-        Follow(DataContext as ImageViewModel);
+        Follow(DataContext as IFeaturedPicture);
         ReportViewport();
     }
 
@@ -95,7 +112,7 @@ public partial class FeaturedPicture : UserControl
         base.OnUnloaded(e);
     }
 
-    private void Follow(ImageViewModel? page)
+    private void Follow(IFeaturedPicture? page)
     {
         if (ReferenceEquals(page, _page)) return;
         if (_page is { } old)
@@ -120,13 +137,13 @@ public partial class FeaturedPicture : UserControl
     {
         switch (e.PropertyName)
         {
-            case nameof(ImageViewModel.CurrentImage):
+            case nameof(IFeaturedPicture.CurrentImage):
                 _picture.Source = _page?.CurrentImage;
                 break;
-            case nameof(ImageViewModel.FitToWindow):
+            case nameof(IFeaturedPicture.FitToWindow) when !_readerZoomed:
                 Refit(force: true, glide: true);
                 break;
-            case nameof(ImageViewModel.Preview):
+            case nameof(IFeaturedPicture.Preview):
                 Fade.Release();   // the quick look, or the picture it stood in for, is what shows now
                 break;
         }
@@ -135,7 +152,7 @@ public partial class FeaturedPicture : UserControl
     /// <summary>Another picture is about to be shown, or a quick look to come or go: what is drawn now is held over it, to dissolve.</summary>
     private void OnPageChanging(object? sender, PropertyChangingEventArgs e)
     {
-        if (IsEffectivelyVisible && e.PropertyName is nameof(ImageViewModel.CurrentIndex) or nameof(ImageViewModel.Preview)) Fade.Hold();
+        if (IsEffectivelyVisible && e.PropertyName is nameof(IFeaturedPicture.CurrentIndex) or nameof(IFeaturedPicture.Preview)) Fade.Hold();
     }
 
     private void OnStageChanged(object? sender, PropertyChangedEventArgs e)
@@ -194,7 +211,11 @@ public partial class FeaturedPicture : UserControl
     {
         if (_following || _page is not { FitToWindow: true } page || Surface.Extent is not { } extent) return;
         var fitted = PanZoomGeometry.Fit(extent, Surface.Bounds.Width, Surface.Bounds.Height, Surface.MinScale, Math.Min(Surface.FitUpTo, Surface.MaxScale));
-        if (Math.Abs(e.View.Scale - fitted.Scale) > fitted.Scale * 0.01) page.FitToWindow = false;
+        if (Math.Abs(e.View.Scale - fitted.Scale) <= fitted.Scale * 0.01) return;
+        // The reader's zoom stands: the picture is only no longer fitted, not to be put anywhere else.
+        _readerZoomed = true;
+        try { page.FitToWindow = false; }
+        finally { _readerZoomed = false; }
     }
 
     private void OnWheel(object? sender, PointerWheelEventArgs e)

@@ -156,4 +156,19 @@ public abstract class ImageEditJourneyBase : UiJourneyTestBase
         else artist.Click();
         Wait.UntilInputIsProcessed();
     }
+
+    /// <summary>A flat grey picture of <paramref name="shade"/>, saved as a PNG named <paramref name="name"/> in <paramref name="folder"/>.</summary>
+    protected static string Picture(string folder, string name, byte shade)
+    {
+        var pixels = new byte[320 * 240 * 4];
+        Array.Fill(pixels, shade);
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(
+            320, 240, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, pixels, 320 * 4)));
+
+        var path = Path.Combine(folder, name);
+        using var file = File.Create(path);
+        encoder.Save(file);
+        return path;
+    }
 }

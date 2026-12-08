@@ -45,6 +45,7 @@
   <ItemGroup>
     <!-- The viewer is driven over pictures of the test's own, and what it holds open read back. -->
     <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
 
 </Project>
