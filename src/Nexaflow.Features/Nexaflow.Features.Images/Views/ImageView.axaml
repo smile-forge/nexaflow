@@ -365,7 +365,7 @@
             </Grid>
 
             <!-- ── Album ── -->
-            <ScrollViewer Name="AlbumSurface" Grid.Column="1" IsVisible="{Binding IsAlbum}"
+            <ScrollViewer Name="AlbumSurface" Grid.Column="1" IsVisible="{Binding IsAlbum}" AutomationProperties.AutomationId="Image_Album"
                           VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="{DynamicResource BgBrush}">
                 <ItemsControl Name="Album" ItemsSource="{Binding Thumbnails}" Margin="8">
                     <ItemsControl.ItemsPanel>

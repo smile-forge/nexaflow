@@ -197,15 +197,225 @@
           }
         ]
       }
+    },
+    "images-tools": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Views/ImageView.xaml",
+          "class": "ImageView",
+          "ast": "K:ImageToolsTemplate"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImagesViewModelTests.cs",
+          "class": "ImagesViewModelTests"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Images/ImagesViewerJourneyTests.cs",
+          "class": "ImagesViewerJourneyTests",
+          "method": "ImagesViewer_Journey"
+        }
+      ]
+    },
+    "images-fullscreen": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ImageViewModel.cs",
+          "class": "ImageViewModel",
+          "method": "EnterFullScreen"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Views/FullScreenImageWindow.xaml.cs",
+          "class": "FullScreenImageWindow"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImagesViewModelTests.cs",
+          "class": "ImagesViewModelTests"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Images/ImagesViewerJourneyTests.cs",
+          "class": "ImagesViewerJourneyTests",
+          "method": "ImagesViewer_Journey"
+        }
+      ]
+    },
+    "made-file-drafts": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Controls/DraftSavingTests.cs",
+            "class": "DraftSavingTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Drafts/DraftHandlerTests.cs",
+            "class": "DraftHandlerTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.IO/Common/DraftLocationTests.cs",
+            "class": "DraftLocationTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/DraftSweepingTests.cs",
+            "class": "DraftSweepingTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Images/ImagesEditJourneyTests.cs",
+            "class": "ImagesEditJourneyTests",
+            "method": "ImagesEdit_Journey"
+          }
+        ]
+      }
+    },
+    "images-edit-panels": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ArtistPanelTests.cs",
+            "class": "ArtistPanelTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Images/ImagesEditJourneyTests.cs",
+            "class": "ImagesEditJourneyTests",
+            "method": "ImagesEdit_Journey"
+          }
+        ]
+      }
+    },
+    "images-edit-histogram": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ToneHistogramTests.cs",
+            "class": "ToneHistogramTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Images/ImagesEditJourneyTests.cs",
+            "class": "ImagesEditJourneyTests",
+            "method": "ImagesEdit_Journey"
+          }
+        ]
+      }
+    },
+    "images-ui": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Images/ImagesViewerJourneyTests.cs",
+            "class": "ImagesViewerJourneyTests",
+            "method": "ImagesViewer_Journey"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Images/ImagesEditJourneyTests.cs",
+            "class": "ImagesEditJourneyTests",
+            "method": "ImagesEdit_Journey"
+          }
+        ]
+      }
+    },
+    "images": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Images/ImagesEditJourneyTests.cs",
+            "class": "ImagesEditJourneyTests",
+            "method": "ImagesEdit_Journey"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Images/ImagesViewerJourneyTests.cs",
+            "class": "ImagesViewerJourneyTests",
+            "method": "ImagesViewer_Journey"
+          }
+        ]
+      }
+    },
+    "images-start": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImageStartTests.cs",
+            "class": "ImageStartTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Images/ImagesGenerateJourneyTests.cs",
+            "class": "ImagesGenerateJourneyTests",
+            "method": "ImagesGenerate_Journey"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/BackgroundJobsTests.cs",
+            "class": "BackgroundJobsTests",
+            "method": "APictureWhoeverAskedTakesIn_IsHandedBackAsTheFileItWasSavedAs"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Images/ImagesEditJourneyTests.cs",
+            "class": "ImagesEditJourneyTests",
+            "method": "ImagesEdit_Journey"
+          }
+        ]
+      }
+    },
+    "images-read-page": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImageReadPageTests.cs",
+            "class": "ImageReadPageTests",
+            "method": "APictureOfAPage_IsOfferedToBeRead_OnceItHasArrived"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Images/ImagesViewerJourneyTests.cs",
+            "class": "ImagesViewerJourneyTests",
+            "method": "ImagesViewer_Journey"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 11,
+  "changed_sets": 20,
   "touched_nodes": [
+    "images",
     "images-bursts",
     "images-compare",
+    "images-edit-histogram",
+    "images-edit-panels",
+    "images-fullscreen",
     "images-rating",
     "images-rating-filter",
-    "images-recipe"
+    "images-read-page",
+    "images-recipe",
+    "images-start",
+    "images-tools",
+    "images-ui",
+    "made-file-drafts"
   ]
 }
