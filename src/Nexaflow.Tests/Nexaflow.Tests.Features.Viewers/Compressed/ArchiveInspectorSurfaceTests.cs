@@ -69,11 +69,11 @@ public class ArchiveInspectorSurfaceTests
         var extra = fix.NewFile("notes.txt", "added");
         var vm = new CompressedViewModel(fix.ZipPath, fix.Shell, fix.Vfs);
         await vm.Loaded;
-        Assert.IsFalse(vm.VisibleRows.Any(r => r.Name == "notes.txt"));
+        Assert.IsFalse(vm.Pane.Listing.Entries.Any(r => r.Name == "notes.txt"));
 
         await vm.AddSourcesAsync([extra]);
 
-        Assert.IsTrue(vm.VisibleRows.Any(r => r.Name == "notes.txt"),
+        Assert.IsTrue(vm.Pane.Listing.Entries.Any(r => r.Name == "notes.txt"),
                       "the tree reloads, so the archive on screen matches the archive on disk");
         StringAssert.Contains(vm.StatusText, "Added 1 file");
     }
@@ -114,11 +114,11 @@ public class ArchiveInspectorSurfaceTests
         using var fix = new Fixture();
         var vm = new CompressedViewModel(fix.ZipPath, fix.Shell, fix.Vfs);
         await vm.Loaded;
-        var before = vm.VisibleRows.Count;
+        var before = vm.Pane.Listing.Entries.Count;
 
         await vm.AddSourcesAsync([Path.Combine(fix.Dir, "not-here.txt")]);
 
-        Assert.AreEqual(before, vm.VisibleRows.Count);
+        Assert.AreEqual(before, vm.Pane.Listing.Entries.Count);
         Assert.IsFalse(vm.StatusText.StartsWith("Added"), "nothing was added, so nothing is claimed");
     }
 
@@ -221,7 +221,7 @@ public class ArchiveInspectorSurfaceTests
     private sealed class Fixture : IDisposable
     {
         public VirtualFileSystem Vfs { get; }
-        public IShellServices Shell { get; } = Substitute.For<IShellServices>();
+        public IShellServices Shell { get; }
         public string ZipPath { get; }
         public string Dir { get; }
 
@@ -229,6 +229,7 @@ public class ArchiveInspectorSurfaceTests
         {
             Vfs = new VirtualFileSystem();
             Vfs.RegisterHandler(new ZipArchiveHandler());
+            Shell = PaneShells.Over(Vfs);
             // The inspector discovers its encryptor through the shell, so the overlay tests need one offered.
             Shell.DiscoverImplementations<IArchiveEncryptor>().Returns([typeof(SecureZipEncryptor)]);
             Dir = Path.Combine(TestTemp.Root, "nexa-cinsp-" + Guid.NewGuid().ToString("N"));

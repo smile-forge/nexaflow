@@ -8,6 +8,7 @@ using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Compressed.ClientTools;
 using Nexaflow.Features.Compressed.Model;
 using Nexaflow.Features.Compressed.Services;
+using Nexaflow.FilePane;
 using Nexaflow.IO.Common;
 using Nexaflow.Localization;
 
@@ -79,17 +80,15 @@ public sealed partial class CompressedViewModel : ObservableObject, IPageViewMod
     [NotifyCanExecuteChangedFor(nameof(VerifyCommand))]
     private bool _hasSignature;
 
-    /// <summary>The rows on screen: every top-level entry and, beneath each open folder, what it holds — narrowed by a "?" search.</summary>
-    public ObservableCollection<ArchiveNode> VisibleRows { get; } = [];
+    /// <summary>The archive's entries: a file pane rooted at the archive, as an outline — each folder opens in place beneath itself,
+    /// read through the runtime's file systems as the browser reads an archive — narrowed by a "?" search.</summary>
+    public FilePaneModel Pane { get; }
+
+    // The pane has been started at the archive; a later reading reads it again in place.
+    private bool _paneStarted;
 
     /// <summary>What the archive holds, as last read; null while it is not, or no handler recognises it.</summary>
     private ArchiveContents? _contents;
-
-    /// <summary>The row of the archive's root, whose children are its top-level rows.</summary>
-    private ArchiveNode? _root;
-
-    /// <summary>Each entry's row, so the entries a search finds come back as the rows that show them.</summary>
-    private readonly Dictionary<ArchiveEntryNode, ArchiveNode> _rowOf = [];
 
     public CompressedViewModel(string path, IShellServices shell, IVirtualFileSystem vfs)
     {
@@ -100,6 +99,9 @@ public sealed partial class CompressedViewModel : ObservableObject, IPageViewMod
             .Select(t => { try { return Activator.CreateInstance(t) as IArchiveEncryptor; } catch { return null; } })
             .FirstOrDefault(e => e is not null);
         ArchivePath = path;
+        Pane = shell.FileSystems.CreatePane();
+        Pane.Layout = FilePaneLayout.Outline;
+        Pane.Commands = new ArchiveEntryCommands(shell);
         FileName = string.IsNullOrEmpty(path) ? Str.Get("Compressed.Page.Title") : vfs.GetDisplayName(path);
         Loaded = LoadAsync();
     }
@@ -111,13 +113,9 @@ public sealed partial class CompressedViewModel : ObservableObject, IPageViewMod
 
     private async Task LoadAsync()
     {
-        // Every action that reaches here rewrites the archive (add, recompress), so the tree is rebuilt from scratch — the search's
-        // rows would be entries that no longer exist.
+        // Every action that reaches here rewrites the archive (add, recompress), so its entries are read again — the search's rows
+        // would be entries that no longer exist.
         ClearSearch();
-
-        VisibleRows.Clear();
-        _rowOf.Clear();
-        _root = null;
         _contents = null;
 
         try { _contents = await _archive.ReadAsync(); }
@@ -148,47 +146,29 @@ public sealed partial class CompressedViewModel : ObservableObject, IPageViewMod
         Comment = contents.Comment;
         HasComment = contents.Comment is not null;
 
-        _root = ArchiveNode.Mirror(contents.Root, _rowOf);
-        // The first level opened, for an immediately useful view — unless there are so many folders that it would bury the files.
-        foreach (var child in _root.Children) child.IsExpanded = child.IsFolder && _root.Children.Count <= 12;
-        RebuildVisibleRows();
+        await ShowEntriesAsync();
     }
 
-    private void RebuildVisibleRows()
+    /// <summary>Reads the archive's entries onto the pane: the first time rooted at the archive, its first level opened for an
+    /// immediately useful view — unless there are so many entries that it would bury the files — and after a rewrite read again in
+    /// place, the folders that were open opened again.</summary>
+    private async Task ShowEntriesAsync()
     {
-        VisibleRows.Clear();
-        if (_root is null) return;
-
-        void Walk(ArchiveNode node)
+        if (_paneStarted)
         {
-            foreach (var child in node.Children)
-            {
-                // An active "?" search narrows this to the hits and the folders on the way to them.
-                if (_searchVisible is not null && !_searchVisible.Contains(child)) continue;
-                VisibleRows.Add(child);
-                if (child.IsFolder && child.IsExpanded) Walk(child);
-            }
+            Pane.Navigation.Refresh();
+            await Pane.Listing.EntriesLoaded;
+            return;
         }
 
-        Walk(_root);
+        _paneStarted = true;
+        await Pane.Navigation.StartAt(ArchivePath);
+        await Pane.Listing.EntriesLoaded;
+        if (Pane.Listing.Entries.Count > 12) return;
+        foreach (var folder in Pane.Listing.Entries.Where(row => row.IsFolder).ToList()) await Pane.Listing.ExpandAsync(folder);
     }
 
     // ── Row interaction ──────────────────────────────────────────────────────────
-
-    /// <summary>Opens or closes a folder; opens a file inside the archive in its own viewer.</summary>
-    [RelayCommand]
-    private void ActivateRow(ArchiveNode? node)
-    {
-        if (node is null) return;
-        if (node.IsFolder)
-        {
-            node.IsExpanded = !node.IsExpanded;
-            RebuildVisibleRows();
-            return;
-        }
-        // The shell routes the inner file through the VFS-aware opener.
-        _shell.HandleObject(_archive.EntryPath(node.ArchivePath));
-    }
 
     // ── Action bar ───────────────────────────────────────────────────────────────
 

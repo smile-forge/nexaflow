@@ -19,8 +19,9 @@ namespace Nexaflow.Tests.Shell.Features;
 /// </summary>
 internal static class TestFileSystems
 {
-    /// <summary>Gives <paramref name="shell"/> the runtime's file systems, and returns them.</summary>
-    public static IFileSystems Wire(IShellServices shell)
+    /// <summary>Gives <paramref name="shell"/> the runtime's file systems, reading through <paramref name="vfs"/> — the app's own when
+    /// none is given — and returns them.</summary>
+    public static IFileSystems Wire(IShellServices shell, IVirtualFileSystem? vfs = null)
     {
         shell.DiscoverImplementations<IFileAction>().Returns(Array.Empty<Type>());
         shell.DiscoverImplementations<IFolderAction>().Returns(Array.Empty<Type>());
@@ -32,7 +33,7 @@ internal static class TestFileSystems
 
         var ai         = Substitute.For<IAIService>();
         var configs    = new Dictionary<Type, IFeatureConfig>();
-        var vfs        = VirtualFileSystem.Instance;
+        vfs          ??= VirtualFileSystem.Instance;
         var companions = new FileCompanions(shell);
         var operations = new FileOperationQueue(shell, vfs, companions);
         var registry   = new FileSystemFeatureRegistry(shell, ai, configs, vfs, operations, companions);

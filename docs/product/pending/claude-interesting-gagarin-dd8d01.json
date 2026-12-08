@@ -531,11 +531,47 @@
           }
         ]
       }
+    },
+    "compressed-entry-tree": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Compressed/ViewModels/CompressedViewModel.cs",
+          "class": "CompressedViewModel",
+          "method": "ShowEntriesAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Compressed/ViewModels/ArchiveEntryCommands.cs",
+          "class": "ArchiveEntryCommands"
+        },
+        {
+          "type": "node",
+          "target": "file-pane"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Compressed/CompressedViewModelTests.cs",
+            "class": "CompressedViewModelTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/CompressedViewTests.cs",
+            "class": "CompressedViewTests",
+            "method": "TheEntriesAreThePanesRows_AndTheChevronOpensAFolder"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 29,
+  "changed_sets": 31,
   "touched_nodes": [
+    "compressed-entry-tree",
     "console-files-panel",
     "file-pane-engine",
     "file-pane-providers",
