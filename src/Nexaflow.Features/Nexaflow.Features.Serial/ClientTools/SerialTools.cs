@@ -3,6 +3,7 @@ using System.IO.Ports;
 using System.Text;
 using System.Text.Json.Nodes;
 using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Features.Serial.Models;
 using Nexaflow.Features.Serial.ViewModels;
 
 namespace Nexaflow.Features.Serial.ClientTools;
@@ -76,7 +77,7 @@ public static class SerialTools
                     "none" => SerialLineEnding.None, "cr" => SerialLineEnding.CR, "lf" => SerialLineEnding.LF, "crlf" => SerialLineEnding.CRLF,
                     _ => page.LineEnding,
                 };
-                if (!SerialViewModel.TryEncode(ToolArgs.Str(args, "text") ?? "", ToolArgs.Bool(args, "hex"), ending, out var bytes, out var error))
+                if (!SerialPayload.TryEncode(ToolArgs.Str(args, "text") ?? "", ToolArgs.Bool(args, "hex"), ending, out var bytes, out var error))
                     return ToolResult.Error(error!);
                 int before = page.Transcript.Count;
                 var (sent, message) = await page.SendCoreAsync(bytes, ct);

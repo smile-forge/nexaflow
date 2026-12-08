@@ -2,9 +2,8 @@ using System.Globalization;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nexaflow.Interaction;
-using Nexaflow.Visuals.Common.Behaviors;
 
-namespace Nexaflow.Features.Serial.ViewModels;
+namespace Nexaflow.Features.Serial.Models;
 
 public enum SerialDirection { Received, Sent, Note }
 
@@ -14,8 +13,6 @@ public enum SerialDirection { Received, Sent, Note }
 /// </summary>
 public sealed partial class SerialLine : ObservableObject, IClipboardText
 {
-    /// <summary>A copied line reads as the transcript shows it: when, which way, what.</summary>
-    public string ClipboardText => $"{Time} {Arrow} {Text}";
     readonly List<byte> _bytes = [];
 
     public SerialLine(DateTimeOffset at, SerialDirection direction, ReadOnlySpan<byte> bytes)
@@ -29,9 +26,15 @@ public sealed partial class SerialLine : ObservableObject, IClipboardText
     /// <summary>A line of the page's own, such as "Connected at 115200 8N1".</summary>
     public static SerialLine Note(string text) => new(DateTimeOffset.Now, SerialDirection.Note, Encoding.UTF8.GetBytes(text));
 
+    /// <summary>A copied line reads as the transcript shows it: when, which way, what.</summary>
+    public string ClipboardText => $"{Time} {Arrow} {Text}";
+
     public DateTimeOffset At { get; }
     public DateTimeOffset LastAt { get; private set; }
     public SerialDirection Direction { get; }
+    public bool IsReceived => Direction == SerialDirection.Received;
+    public bool IsSent => Direction == SerialDirection.Sent;
+    public bool IsNote => Direction == SerialDirection.Note;
     public int Length => _bytes.Count;
     public bool EndsLine => _bytes.Count > 0 && _bytes[^1] == (byte)'\n';
     public IReadOnlyList<byte> Bytes => _bytes;

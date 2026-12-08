@@ -3,22 +3,27 @@
   <!--
     The serial terminal: any COM port, its line settings and control lines, a transcript of what came and went, and a
     line to send from. Ports are listed by Nexaflow.IO.Common's catalog; the port itself is System.IO.Ports, the
-    published package, behind the feature's ISerialLink so the page is tested without a port. The USB device page opens
-    it by page kind for a CDC device's COM port.
+    published package, behind the feature's ISerialLink (Services/) so the page is tested without a port. What the page
+    keeps that no view needs is its model (Models/: the transcript and how bytes become its lines, what is typed made into
+    bytes, the lines sent before); the page's view-model stands over it, drawn by an Avalonia view (Views/, [ViewFor]), so
+    the feature ships with the Avalonia shell, which finds it in its catalog. The USB device page opens it by page kind for
+    a CDC device's COM port.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <UseWPF>true</UseWPF>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
+    <!-- The machine's COM ports, each with the device behind it. -->
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
+    <!-- [ViewFor], {loc:Str}, and the copy a list's rows are put on the clipboard by. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -27,6 +32,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Nexaflow.Tests.Features.WindowsOS" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
 
 </Project>

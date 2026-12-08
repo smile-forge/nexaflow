@@ -82,7 +82,7 @@
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.UsbProbe.SerialLink\Nexaflow.Features.UsbProbe.SerialLink.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.UsbProbe.PortableTools\Nexaflow.Features.UsbProbe.PortableTools.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.UsbProbe.RawTools\Nexaflow.Features.UsbProbe.RawTools.csproj" />
-    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Serial\Nexaflow.Features.Serial.csproj" />
+
 
     <ProjectReference Include="..\Nexaflow.Providers\Nexaflow.Providers.Common\Nexaflow.Providers.Common.csproj" />
     <ProjectReference Include="..\Nexaflow.Providers\Nexaflow.Providers.Local\Nexaflow.Providers.Local.csproj" />
