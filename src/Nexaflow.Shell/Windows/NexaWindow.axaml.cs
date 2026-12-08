@@ -118,6 +118,9 @@ public partial class NexaWindow : Window
         // control below acts on them. A focused text box keeps its own editing keys.
         AddHandler(KeyDownEvent, OnPageKeys, RoutingStrategies.Tunnel);
 
+        // Escape closes what is open only when nothing below claimed it as it came back up — a filter emptying, a card backing out.
+        AddHandler(KeyDownEvent, OnUnclaimedEscape, RoutingStrategies.Bubble);
+
         // Ctrl+Tab focuses the AI input; plain Tab is left to focus navigation and to accepting an inline completion.
         AddHandler(KeyDownEvent, OnCtrlTab, RoutingStrategies.Tunnel);
 
@@ -238,6 +241,17 @@ public partial class NexaWindow : Window
     {
         if (e.Handled || e.Key != Key.Tab || !e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Control) || AiInput.IsKeyboardFocusWithin) return;
         AiInput.Focus();
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// The window's Escape: the topmost thing open closes. Heard last, as the key bubbles up unclaimed, so a control that has a use
+    /// for Escape — a filter holding text, a find bar, an editor — has it first; a window key binding would take it from them all.
+    /// </summary>
+    private void OnUnclaimedEscape(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || e.KeyModifiers != Avalonia.Input.KeyModifiers.None) return;
+        _vm.EscapeCommand.Execute(null);
         e.Handled = true;
     }
 
