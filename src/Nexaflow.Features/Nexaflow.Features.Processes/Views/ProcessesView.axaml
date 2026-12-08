@@ -1,0 +1,230 @@
+<!--
+    The process list: the title with how many processes are shown and running, and the machine's CPU and memory over the last
+    minute; the filter box and the view's controls; then every process as a row of a grid — as a tree of who started whom, or
+    flat. A header sorts; a row opens its details with a double-click or Enter, its menu with a right-click or the menu key;
+    Right and Left open and close a branch, Delete asks to kill. Every colour is a theme token, reached dynamically.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Processes.ViewModels"
+             xmlns:conv="using:Nexaflow.Features.Processes.Converters"
+             xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
+             xmlns:vc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Processes.Views.ProcessesView"
+             x:DataType="vm:ProcessesViewModel"
+             AutomationProperties.AutomationId="ProcessesView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.Processes/Views/ProcessesStyles.axaml"/>
+    </UserControl.Styles>
+
+    <UserControl.Resources>
+        <!-- A row's menu, opened about the row under the pointer — or the selected one, from the keyboard. It keeps the page's
+             data context, so its items run the page's commands on the row it was opened about, its Tag. -->
+        <ContextMenu x:Key="RowMenu" x:DataType="vm:ProcessesViewModel">
+            <MenuItem Header="{loc:Str Processes.Menu.ViewDetails}" AutomationProperties.AutomationId="Proc_ViewDetails"
+                      Command="{Binding ViewDetailsCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"
+                      InputGesture="Enter"/>
+            <MenuItem Header="{loc:Str Processes.Menu.OpenLocation}"
+                      Command="{Binding OpenLocationCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"/>
+            <Separator/>
+            <MenuItem Header="{loc:Str Processes.Menu.CopyName}"
+                      Command="{Binding CopyNameCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"/>
+            <MenuItem Header="{loc:Str Processes.Menu.CopyPid}"
+                      Command="{Binding CopyPidCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"/>
+            <MenuItem Header="{loc:Str Processes.Menu.CopyPath}"
+                      Command="{Binding CopyPathCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"/>
+            <MenuItem Header="{loc:Str Processes.Menu.CopyDetails}"
+                      Command="{Binding CopyDetailsCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"/>
+            <Separator/>
+            <MenuItem Classes="danger" Header="{loc:Str Processes.Menu.Kill}"
+                      Command="{Binding KillCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"
+                      InputGesture="Delete"/>
+            <MenuItem Classes="danger" Header="{loc:Str Processes.Menu.KillTree}"
+                      Command="{Binding KillTreeCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"/>
+        </ContextMenu>
+    </UserControl.Resources>
+
+    <Grid Margin="16" RowDefinitions="Auto,Auto,*">
+
+        <!-- ══ The title, the counts, and the machine's CPU and memory ══ -->
+        <Grid Grid.Row="0" Margin="0,0,0,12" ColumnDefinitions="Auto,*,Auto">
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Classes="title" Text="{loc:Str Processes.Page.Title}"/>
+                <TextBlock Classes="muted" VerticalAlignment="Bottom" Margin="10,0,0,2"
+                           Text="{Binding ShownCount, StringFormat={loc:Str Processes.Header.ShownFormat}}"/>
+                <TextBlock Classes="muted" VerticalAlignment="Bottom" Margin="4,0,0,2"
+                           Text="{Binding ProcessCount, StringFormat={loc:Str Processes.Header.TotalFormat}}"/>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Margin="0,0,14,0"
+                            ToolTip.Tip="{Binding SystemCpuPercent, StringFormat={}{0:0.0}%}">
+                    <TextBlock Classes="gaugeName" Text="{loc:Str Processes.Header.Cpu}"/>
+                    <Border Classes="chart" Width="84" Height="28">
+                        <vc:SparklineChart Values="{Binding CpuHistory}" Maximum="100" Margin="2"
+                                           Stroke="{DynamicResource AccentBrush}" Fill="{DynamicResource AccentSubtleBrush}"/>
+                    </Border>
+                    <TextBlock Classes="gaugeValue" Text="{Binding SystemCpuPercent, StringFormat={}{0:0}%}"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal"
+                            ToolTip.Tip="{Binding MemoryLoadPercent, StringFormat={}{0:0.0}%}">
+                    <TextBlock Classes="gaugeName" Text="{loc:Str Processes.Header.Ram}"/>
+                    <Border Classes="chart" Width="84" Height="28">
+                        <vc:SparklineChart Values="{Binding MemoryHistory}" Maximum="100" Margin="2"
+                                           Stroke="{DynamicResource Swatch.Teal}"/>
+                    </Border>
+                    <TextBlock Classes="gaugeValue" Text="{Binding MemoryLoadPercent, StringFormat={}{0:0}%}"/>
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+
+        <!-- ══ The filter, and how the list is shown ══ -->
+        <Grid Grid.Row="1" Margin="0,0,0,10" ColumnDefinitions="*,Auto">
+            <!-- About as wide as the Name column. Esc empties it, as the ✕ does. -->
+            <vc:SearchBox Grid.Column="0" MinWidth="320" MaxWidth="460" HorizontalAlignment="Left"
+                          x:Name="Filter" AutomationPrefix="Proc"
+                          Placeholder="{loc:Str Processes.Toolbar.SearchPlaceholder}"
+                          Text="{Binding FilterText}"/>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <ToggleButton Classes="tool" Content="{loc:Str Processes.Toolbar.Tree}" IsChecked="{Binding TreeMode}"
+                              ToolTip.Tip="{loc:Str Processes.Toolbar.TreeTip}"
+                              AutomationProperties.AutomationId="Proc_ToggleTree"/>
+                <Button Classes="tool" Content="{loc:Str Processes.Toolbar.ExpandAll}" Command="{Binding ExpandAllCommand}"
+                        IsVisible="{Binding TreeMode}"
+                        AutomationProperties.AutomationId="Proc_ExpandAll"/>
+                <Button Classes="tool" Content="{loc:Str Processes.Toolbar.CollapseAll}" Command="{Binding CollapseAllCommand}"
+                        IsVisible="{Binding TreeMode}"
+                        AutomationProperties.AutomationId="Proc_CollapseAll"/>
+                <Border Classes="rule"/>
+                <ToggleButton Classes="tool" Content="{loc:Str Processes.Toolbar.Live}" IsChecked="{Binding AutoRefreshEnabled}"
+                              ToolTip.Tip="{loc:Str Processes.Toolbar.LiveTip}"
+                              AutomationProperties.AutomationId="Proc_ToggleLive"/>
+                <Button Classes="tool" Content="↻" FontSize="14" Command="{Binding RefreshNowCommand}"
+                        ToolTip.Tip="{loc:Str Processes.Toolbar.RefreshTip}"
+                        AutomationProperties.Name="{loc:Str Processes.Toolbar.RefreshTip}"
+                        AutomationProperties.AutomationId="Proc_Refresh"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- ══ The processes ══ Only the rows in view are made; a row keeps its place, its selection and its branch's state
+             as the figures change under it every second. -->
+        <tables:NexaGrid Grid.Row="2" x:Name="ProcList"
+                         ItemsSource="{Binding Rows}"
+                         SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+                         RowActivatedCommand="{Binding ViewDetailsCommand}"
+                         IsReadOnly="True" CanCopyRows="True" ShowsRowLines="False" RowHeight="26" FontSize="12"
+                         Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                         BorderThickness="1" CornerRadius="6"
+                         AutomationProperties.AutomationId="ProcList">
+
+            <tables:NexaGridTemplateColumn x:DataType="vm:ProcessRowViewModel" Width="300" SortKey="Name" Text="{Binding Name}"
+                                           NamesRow="True" Header="{loc:Str Processes.Column.Name}">
+                <tables:NexaGridTemplateColumn.SortDirection>
+                    <MultiBinding Converter="{x:Static conv:SortDirectionConverter.Instance}" ConverterParameter="Name">
+                        <ReflectionBinding Path="SortColumn"/>
+                        <ReflectionBinding Path="SortAscending"/>
+                    </MultiBinding>
+                </tables:NexaGridTemplateColumn.SortDirection>
+                <DataTemplate x:DataType="vm:ProcessRowViewModel">
+                    <StackPanel Orientation="Horizontal" Margin="{Binding Depth, Converter={x:Static vcc:DepthToMarginConverter.Instance}}">
+                        <!-- The expander shows in the tree only; a flat list has no branches to open. -->
+                        <Button Classes="expander" Classes.open="{Binding IsExpanded}" Classes.leaf="{Binding !HasChildren}"
+                                IsVisible="{Binding $parent[tables:NexaGrid].((vm:ProcessesViewModel)DataContext).TreeMode}"
+                                IsHitTestVisible="{Binding HasChildren}"
+                                Command="{Binding $parent[tables:NexaGrid].((vm:ProcessesViewModel)DataContext).ToggleExpandCommand}"
+                                CommandParameter="{Binding}"
+                                AutomationProperties.Name="{Binding Name}"
+                                AutomationProperties.AutomationId="Proc_RowExpand">
+                            <Path Classes="chevron" Width="10" Height="10"/>
+                        </Button>
+                        <TextBlock Classes="name" Classes.denied="{Binding AccessDenied}" Text="{Binding Name}"/>
+                    </StackPanel>
+                </DataTemplate>
+            </tables:NexaGridTemplateColumn>
+
+            <tables:NexaGridTemplateColumn x:DataType="vm:ProcessRowViewModel" Width="66" SortKey="CpuPercent" Text="{Binding CpuText}"
+                                           Header="{loc:Str Processes.Column.Cpu}">
+                <tables:NexaGridTemplateColumn.SortDirection>
+                    <MultiBinding Converter="{x:Static conv:SortDirectionConverter.Instance}" ConverterParameter="CpuPercent">
+                        <ReflectionBinding Path="SortColumn"/>
+                        <ReflectionBinding Path="SortAscending"/>
+                    </MultiBinding>
+                </tables:NexaGridTemplateColumn.SortDirection>
+                <DataTemplate x:DataType="vm:ProcessRowViewModel">
+                    <TextBlock Classes="cell number" Classes.busy="{Binding IsCpuBusy}" Classes.heavy="{Binding IsCpuHeavy}"
+                               Text="{Binding CpuText}"/>
+                </DataTemplate>
+            </tables:NexaGridTemplateColumn>
+
+            <tables:NexaGridTemplateColumn x:DataType="vm:ProcessRowViewModel" Width="96" SortKey="PrivateBytes" Text="{Binding PrivateText}"
+                                           Header="{loc:Str Processes.Column.Private}">
+                <tables:NexaGridTemplateColumn.SortDirection>
+                    <MultiBinding Converter="{x:Static conv:SortDirectionConverter.Instance}" ConverterParameter="PrivateBytes">
+                        <ReflectionBinding Path="SortColumn"/>
+                        <ReflectionBinding Path="SortAscending"/>
+                    </MultiBinding>
+                </tables:NexaGridTemplateColumn.SortDirection>
+                <DataTemplate x:DataType="vm:ProcessRowViewModel">
+                    <TextBlock Classes="cell number" Text="{Binding PrivateText}"/>
+                </DataTemplate>
+            </tables:NexaGridTemplateColumn>
+
+            <tables:NexaGridTemplateColumn x:DataType="vm:ProcessRowViewModel" Width="96" SortKey="WorkingSet" Text="{Binding WorkingSetText}"
+                                           Header="{loc:Str Processes.Column.Memory}">
+                <tables:NexaGridTemplateColumn.SortDirection>
+                    <MultiBinding Converter="{x:Static conv:SortDirectionConverter.Instance}" ConverterParameter="WorkingSet">
+                        <ReflectionBinding Path="SortColumn"/>
+                        <ReflectionBinding Path="SortAscending"/>
+                    </MultiBinding>
+                </tables:NexaGridTemplateColumn.SortDirection>
+                <DataTemplate x:DataType="vm:ProcessRowViewModel">
+                    <TextBlock Classes="cell number" Text="{Binding WorkingSetText}"/>
+                </DataTemplate>
+            </tables:NexaGridTemplateColumn>
+
+            <tables:NexaGridTemplateColumn x:DataType="vm:ProcessRowViewModel" Width="64" SortKey="Pid" Text="{Binding PidText}"
+                                           Header="{loc:Str Processes.Column.Pid}">
+                <tables:NexaGridTemplateColumn.SortDirection>
+                    <MultiBinding Converter="{x:Static conv:SortDirectionConverter.Instance}" ConverterParameter="Pid">
+                        <ReflectionBinding Path="SortColumn"/>
+                        <ReflectionBinding Path="SortAscending"/>
+                    </MultiBinding>
+                </tables:NexaGridTemplateColumn.SortDirection>
+                <DataTemplate x:DataType="vm:ProcessRowViewModel">
+                    <TextBlock Classes="cell number" Text="{Binding PidText}"/>
+                </DataTemplate>
+            </tables:NexaGridTemplateColumn>
+
+            <tables:NexaGridTemplateColumn x:DataType="vm:ProcessRowViewModel" Width="230" SortKey="Description" Text="{Binding Description}"
+                                           Header="{loc:Str Processes.Column.Description}">
+                <tables:NexaGridTemplateColumn.SortDirection>
+                    <MultiBinding Converter="{x:Static conv:SortDirectionConverter.Instance}" ConverterParameter="Description">
+                        <ReflectionBinding Path="SortColumn"/>
+                        <ReflectionBinding Path="SortAscending"/>
+                    </MultiBinding>
+                </tables:NexaGridTemplateColumn.SortDirection>
+                <DataTemplate x:DataType="vm:ProcessRowViewModel">
+                    <TextBlock Classes="cell" Text="{Binding Description}"/>
+                </DataTemplate>
+            </tables:NexaGridTemplateColumn>
+
+            <tables:NexaGridTemplateColumn x:DataType="vm:ProcessRowViewModel" Width="*" MinWidth="120" SortKey="Company" Text="{Binding Company}"
+                                           Header="{loc:Str Processes.Column.Company}">
+                <tables:NexaGridTemplateColumn.SortDirection>
+                    <MultiBinding Converter="{x:Static conv:SortDirectionConverter.Instance}" ConverterParameter="Company">
+                        <ReflectionBinding Path="SortColumn"/>
+                        <ReflectionBinding Path="SortAscending"/>
+                    </MultiBinding>
+                </tables:NexaGridTemplateColumn.SortDirection>
+                <DataTemplate x:DataType="vm:ProcessRowViewModel">
+                    <TextBlock Classes="cell" Text="{Binding Company}"/>
+                </DataTemplate>
+            </tables:NexaGridTemplateColumn>
+        </tables:NexaGrid>
+    </Grid>
+</UserControl>

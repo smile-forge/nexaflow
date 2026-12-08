@@ -1,0 +1,330 @@
+<!--
+    One process's details: its name and image path over the search chip, live sampling, refresh and kill; then its sections down a
+    rail — General (what it is, selectable and copyable, and its priority), Performance (its CPU over the last minute and its
+    figures), and its threads, modules and open handles as grids, each with a banner where reading it needs an administrator.
+    When the process exits, the sections give way to saying so. Every colour is a theme token, reached dynamically.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Processes.ViewModels"
+             xmlns:models="using:Nexaflow.Features.Processes.Models"
+             xmlns:conv="using:Nexaflow.Features.Processes.Converters"
+             xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
+             xmlns:vc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Processes.Views.ProcessDetailView"
+             x:DataType="vm:ProcessDetailViewModel"
+             AutomationProperties.AutomationId="ProcessDetailView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.Processes/Views/ProcessesStyles.axaml"/>
+    </UserControl.Styles>
+
+    <UserControl.Resources>
+        <!-- The sections' row menus. Each keeps the page's data context; what it was opened about is its Tag. -->
+        <ContextMenu x:Key="ThreadMenu" x:DataType="vm:ProcessDetailViewModel">
+            <MenuItem Header="{loc:Str Processes.Menu.Copy}"
+                      Command="{Binding CopyTextCommand}"
+                      CommandParameter="{Binding $parent[ContextMenu].((models:ThreadInfo)Tag).RowText}"/>
+        </ContextMenu>
+        <ContextMenu x:Key="ModuleMenu" x:DataType="vm:ProcessDetailViewModel">
+            <MenuItem Header="{loc:Str Processes.Menu.OpenLocation}"
+                      Command="{Binding OpenModuleLocationCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"/>
+            <MenuItem Header="{loc:Str Processes.Menu.CopyPath}"
+                      Command="{Binding CopyTextCommand}"
+                      CommandParameter="{Binding $parent[ContextMenu].((models:ModuleInfo)Tag).Path}"/>
+        </ContextMenu>
+        <ContextMenu x:Key="HandleMenu" x:DataType="vm:ProcessDetailViewModel">
+            <MenuItem Header="{loc:Str Processes.Menu.Copy}"
+                      Command="{Binding CopyTextCommand}"
+                      CommandParameter="{Binding $parent[ContextMenu].((models:HandleInfo)Tag).RowText}"/>
+            <MenuItem Header="{loc:Str Processes.Menu.CopyName}"
+                      Command="{Binding CopyTextCommand}"
+                      CommandParameter="{Binding $parent[ContextMenu].((models:HandleInfo)Tag).Name}"/>
+        </ContextMenu>
+    </UserControl.Resources>
+
+    <Grid Margin="16" RowDefinitions="Auto,*">
+
+        <!-- ══ The process, and what can be done to it ══ -->
+        <Grid Grid.Row="0" Margin="0,0,0,12" ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                <TextBlock Classes="title" Text="{Binding Title}"/>
+                <SelectableTextBlock Classes="muted" FontSize="11" Margin="0,2,0,0" Text="{Binding Detail.Path, FallbackValue=''}"
+                                     TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <vc:SearchStatusChip PagePrefix="ProcessDetail" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                <ToggleButton Classes="tool" Content="{loc:Str Processes.Toolbar.Live}" IsChecked="{Binding AutoRefreshEnabled}"
+                              ToolTip.Tip="{loc:Str Processes.Toolbar.LiveTip}"
+                              AutomationProperties.AutomationId="ProcessDetail_ToggleLive"/>
+                <Button Classes="tool" Content="↻" FontSize="14" Command="{Binding RefreshNowCommand}"
+                        ToolTip.Tip="{loc:Str Processes.Toolbar.RefreshTip}"
+                        AutomationProperties.Name="{loc:Str Processes.Toolbar.RefreshTip}"
+                        AutomationProperties.AutomationId="ProcessDetail_Refresh"/>
+                <Border Classes="rule"/>
+                <Button Classes="tool danger" Content="{loc:Str Processes.Toolbar.Kill}" Command="{Binding KillCommand}"
+                        IsEnabled="{Binding !IsGone}"
+                        AutomationProperties.AutomationId="ProcessDetail_Kill"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- ══ The sections ══ The selected one is named by its tab's Tag, so the page's search is scoped by name, not place. -->
+        <Panel Grid.Row="1">
+            <vc:VerticalTabControl SelectedValue="{Binding SelectedSection, Mode=TwoWay}" IsVisible="{Binding !IsGone}"
+                                   AutomationProperties.AutomationId="ProcessDetail_Sections">
+
+                <!-- General -->
+                <vc:VerticalTabItem Header="{loc:Str Processes.Detail.Tab.General}" Tag="General">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18,14">
+                        <Grid ColumnDefinitions="140,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+                            <TextBlock Grid.Row="0" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.Image}"/>
+                            <SelectableTextBlock Grid.Row="0" Grid.Column="1" Classes="fieldValue" Text="{Binding Detail.Name, FallbackValue=''}"/>
+
+                            <TextBlock Grid.Row="1" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.Description}"/>
+                            <SelectableTextBlock Grid.Row="1" Grid.Column="1" Classes="fieldValue" Text="{Binding Detail.Description, FallbackValue=''}"/>
+
+                            <TextBlock Grid.Row="2" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.Company}"/>
+                            <SelectableTextBlock Grid.Row="2" Grid.Column="1" Classes="fieldValue" Text="{Binding Detail.Company, FallbackValue=''}"/>
+
+                            <TextBlock Grid.Row="3" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.Version}"/>
+                            <SelectableTextBlock Grid.Row="3" Grid.Column="1" Classes="fieldValue" Text="{Binding Detail.FileVersion, FallbackValue=''}"/>
+
+                            <TextBlock Grid.Row="4" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.Path}"/>
+                            <SelectableTextBlock Grid.Row="4" Grid.Column="1" Classes="fieldValue" Text="{Binding Detail.Path, FallbackValue=''}"/>
+                            <StackPanel Grid.Row="4" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="8,2,0,0">
+                                <Button Classes="tool small" Content="{loc:Str Processes.Detail.Copy}"
+                                        Command="{Binding CopyTextCommand}" CommandParameter="{Binding Detail.Path, FallbackValue=''}"
+                                        AutomationProperties.AutomationId="ProcessDetail_CopyPath"/>
+                                <Button Classes="tool small" Content="{loc:Str Processes.Menu.OpenLocation}"
+                                        Command="{Binding OpenLocationCommand}"
+                                        AutomationProperties.AutomationId="ProcessDetail_OpenLocation"/>
+                            </StackPanel>
+
+                            <TextBlock Grid.Row="5" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.CommandLine}"/>
+                            <SelectableTextBlock Grid.Row="5" Grid.Column="1" Classes="fieldValue" Text="{Binding Detail.CommandLine, FallbackValue=''}"/>
+                            <Button Grid.Row="5" Grid.Column="2" Classes="tool small" Content="{loc:Str Processes.Detail.Copy}"
+                                    VerticalAlignment="Top" HorizontalAlignment="Left" Margin="8,2,0,0"
+                                    Command="{Binding CopyTextCommand}" CommandParameter="{Binding Detail.CommandLine, FallbackValue=''}"
+                                    AutomationProperties.AutomationId="ProcessDetail_CopyCommandLine"/>
+
+                            <TextBlock Grid.Row="6" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.User}"/>
+                            <SelectableTextBlock Grid.Row="6" Grid.Column="1" Classes="fieldValue" Text="{Binding Detail.User, FallbackValue=''}"/>
+
+                            <TextBlock Grid.Row="7" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.Parent}"/>
+                            <SelectableTextBlock Grid.Row="7" Grid.Column="1" Classes="fieldValue">
+                                <SelectableTextBlock.Text>
+                                    <MultiBinding StringFormat="{loc:Str Processes.Detail.Field.ParentFormat}">
+                                        <Binding Path="Detail.ParentName"/>
+                                        <Binding Path="Detail.ParentPid"/>
+                                    </MultiBinding>
+                                </SelectableTextBlock.Text>
+                            </SelectableTextBlock>
+
+                            <TextBlock Grid.Row="8" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.ArchitectureStarted}"/>
+                            <SelectableTextBlock Grid.Row="8" Grid.Column="1" Classes="fieldValue">
+                                <SelectableTextBlock.Text>
+                                    <MultiBinding StringFormat="{}{0}  ·  {1:g}">
+                                        <Binding Path="Detail.Architecture"/>
+                                        <Binding Path="Detail.StartTime"/>
+                                    </MultiBinding>
+                                </SelectableTextBlock.Text>
+                            </SelectableTextBlock>
+
+                            <TextBlock Grid.Row="9" Classes="fieldLabel" Text="{loc:Str Processes.Detail.Field.Priority}"/>
+                            <ComboBox Grid.Row="9" Grid.Column="1" Classes="tool" Width="170" HorizontalAlignment="Left" Margin="0,4"
+                                      ItemsSource="{Binding PriorityChoices}"
+                                      SelectedValueBinding="{ReflectionBinding Value}"
+                                      SelectedValue="{Binding SelectedPriority, Mode=TwoWay}"
+                                      AutomationProperties.Name="{loc:Str Processes.Detail.Field.Priority}"
+                                      AutomationProperties.AutomationId="ProcessDetail_Priority">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:PriorityChoice">
+                                        <TextBlock Text="{Binding Label}"/>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </Grid>
+                    </ScrollViewer>
+                </vc:VerticalTabItem>
+
+                <!-- Performance -->
+                <vc:VerticalTabItem Header="{loc:Str Processes.Detail.Tab.Performance}" Tag="Performance">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18,14">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,6" ColumnDefinitions="*,Auto">
+                                <TextBlock Grid.Column="0" Classes="metricLabel" VerticalAlignment="Center" Text="{loc:Str Processes.Detail.Perf.CpuUsage}"/>
+                                <TextBlock Grid.Column="1" Classes="metricLabel" VerticalAlignment="Center"
+                                           Text="{Binding CpuHistoryMax, StringFormat={loc:Str Processes.Detail.Perf.ScaleFormat}}"/>
+                            </Grid>
+                            <Border Classes="chart" Height="74" Margin="0,0,0,4">
+                                <vc:SparklineChart Values="{Binding CpuHistory}" Maximum="{Binding CpuHistoryMax}" Margin="3"
+                                                   Stroke="{DynamicResource AccentBrush}" Fill="{DynamicResource AccentSubtleBrush}"/>
+                            </Border>
+                            <TextBlock Classes="muted" FontSize="11" Margin="0,0,0,14"
+                                       Text="{Binding Detail.CpuPercent, StringFormat={loc:Str Processes.Detail.Perf.NowFormat}, FallbackValue=''}"/>
+
+                            <UniformGrid Columns="4">
+                                <StackPanel Margin="0,0,0,14">
+                                    <TextBlock Classes="metricLabel" Text="{loc:Str Processes.Detail.Perf.PrivateBytes}"/>
+                                    <TextBlock Classes="metricValue" Text="{Binding Detail.PrivateBytes, Converter={x:Static conv:BytesToTextConverter.Instance}, FallbackValue=''}"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,0,14">
+                                    <TextBlock Classes="metricLabel" Text="{loc:Str Processes.Detail.Perf.WorkingSet}"/>
+                                    <TextBlock Classes="metricValue" Text="{Binding Detail.WorkingSet, Converter={x:Static conv:BytesToTextConverter.Instance}, FallbackValue=''}"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,0,14">
+                                    <TextBlock Classes="metricLabel" Text="{loc:Str Processes.Detail.Perf.PeakWorkingSet}"/>
+                                    <TextBlock Classes="metricValue" Text="{Binding Detail.PeakWorkingSet, Converter={x:Static conv:BytesToTextConverter.Instance}, FallbackValue=''}"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,0,14">
+                                    <TextBlock Classes="metricLabel" Text="{loc:Str Processes.Detail.Perf.Threads}"/>
+                                    <TextBlock Classes="metricValue" Text="{Binding Detail.ThreadCount, FallbackValue=''}"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,0,14">
+                                    <TextBlock Classes="metricLabel" Text="{loc:Str Processes.Detail.Perf.Handles}"/>
+                                    <TextBlock Classes="metricValue" Text="{Binding Detail.HandleCount, FallbackValue=''}"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,0,14">
+                                    <TextBlock Classes="metricLabel" Text="{loc:Str Processes.Detail.Perf.GdiObjects}"/>
+                                    <TextBlock Classes="metricValue" Text="{Binding Detail.GdiObjects, FallbackValue=''}"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,0,14">
+                                    <TextBlock Classes="metricLabel" Text="{loc:Str Processes.Detail.Perf.UserObjects}"/>
+                                    <TextBlock Classes="metricValue" Text="{Binding Detail.UserObjects, FallbackValue=''}"/>
+                                </StackPanel>
+                            </UniformGrid>
+                        </StackPanel>
+                    </ScrollViewer>
+                </vc:VerticalTabItem>
+
+                <!-- Threads -->
+                <vc:VerticalTabItem Header="{loc:Str Processes.Detail.Tab.Threads}" Tag="Threads">
+                    <Grid Margin="14,12" RowDefinitions="Auto,*">
+                        <Border Grid.Row="0" Classes="banner" IsVisible="{Binding ThreadsDenied}">
+                            <TextBlock Text="{loc:Str Processes.Detail.Threads.Denied}" FontSize="12" Foreground="{DynamicResource TextBrush}"/>
+                        </Border>
+                        <tables:NexaGrid Grid.Row="1" x:Name="ThreadList" ItemsSource="{Binding ShownThreads}"
+                                         IsReadOnly="True" CanCopyRows="True" SelectionMode="Extended" ShowsRowLines="False" RowHeight="24"
+                                         AutomationProperties.AutomationId="ProcessDetail_Threads">
+                            <tables:NexaGridTextColumn x:DataType="models:ThreadInfo" Width="80"  SortKey="Tid" Text="{Binding Tid}" NamesRow="True"
+                                                       Header="{loc:Str Processes.Detail.Threads.Tid}"/>
+                            <tables:NexaGridTextColumn x:DataType="models:ThreadInfo" Width="120" SortKey="State" Text="{Binding State}"
+                                                       Header="{loc:Str Processes.Detail.Threads.State}"/>
+                            <tables:NexaGridTextColumn x:DataType="models:ThreadInfo" Width="120" SortKey="Priority" Text="{Binding Priority}"
+                                                       Header="{loc:Str Processes.Detail.Threads.Priority}"/>
+                            <tables:NexaGridTextColumn x:DataType="models:ThreadInfo" Width="100" SortKey="TotalProcessorTime" Text="{Binding CpuTimeText}"
+                                                       Header="{loc:Str Processes.Detail.Threads.CpuTime}"/>
+                            <tables:NexaGridTextColumn x:DataType="models:ThreadInfo" Width="*" MinWidth="150" SortKey="StartTime" Text="{Binding StartedText}"
+                                                       Header="{loc:Str Processes.Detail.Threads.Started}"/>
+                        </tables:NexaGrid>
+                    </Grid>
+                </vc:VerticalTabItem>
+
+                <!-- Modules -->
+                <vc:VerticalTabItem Header="{loc:Str Processes.Detail.Tab.Modules}" Tag="Modules">
+                    <Grid Margin="14,12" RowDefinitions="Auto,*">
+                        <Border Grid.Row="0" Classes="banner" IsVisible="{Binding ModulesDenied}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{loc:Str Processes.Detail.Modules.Denied}" FontSize="12" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextBrush}"/>
+                                <Button Classes="tool small" Margin="12,0,0,0" Content="{loc:Str Processes.Detail.Modules.LoadWithAdmin}"
+                                        Command="{Binding LoadHandlesCommand}"
+                                        AutomationProperties.AutomationId="ProcessDetail_LoadModulesAdmin"/>
+                            </StackPanel>
+                        </Border>
+                        <!-- The page keeps the modules' order, so a header click is handed to it. -->
+                        <tables:NexaGrid Grid.Row="1" x:Name="ModuleList" ItemsSource="{Binding ShownModules}"
+                                         IsReadOnly="True" CanCopyRows="True" SelectionMode="Extended" ShowsRowLines="False" RowHeight="24"
+                                         AutomationProperties.AutomationId="ProcessDetail_Modules">
+                            <tables:NexaGridTextColumn x:DataType="models:ModuleInfo" Width="200" SortKey="Name" Text="{Binding Name}" NamesRow="True"
+                                                       Header="{loc:Str Processes.Detail.Modules.Module}">
+                                <tables:NexaGridTextColumn.SortDirection>
+                                    <MultiBinding Converter="{x:Static conv:SortDirectionConverter.Instance}" ConverterParameter="Name">
+                                        <ReflectionBinding Path="ModuleSortColumn"/>
+                                        <ReflectionBinding Path="ModuleSortAscending"/>
+                                    </MultiBinding>
+                                </tables:NexaGridTextColumn.SortDirection>
+                            </tables:NexaGridTextColumn>
+                            <tables:NexaGridTextColumn x:DataType="models:ModuleInfo" Width="120" SortKey="Version" Text="{Binding Version}"
+                                                       Header="{loc:Str Processes.Detail.Modules.Version}">
+                                <tables:NexaGridTextColumn.SortDirection>
+                                    <MultiBinding Converter="{x:Static conv:SortDirectionConverter.Instance}" ConverterParameter="Version">
+                                        <ReflectionBinding Path="ModuleSortColumn"/>
+                                        <ReflectionBinding Path="ModuleSortAscending"/>
+                                    </MultiBinding>
+                                </tables:NexaGridTextColumn.SortDirection>
+                            </tables:NexaGridTextColumn>
+                            <tables:NexaGridTextColumn x:DataType="models:ModuleInfo" Width="90" SortKey="Size" Text="{Binding SizeText}"
+                                                       Header="{loc:Str Processes.Detail.Modules.Size}">
+                                <tables:NexaGridTextColumn.SortDirection>
+                                    <MultiBinding Converter="{x:Static conv:SortDirectionConverter.Instance}" ConverterParameter="Size">
+                                        <ReflectionBinding Path="ModuleSortColumn"/>
+                                        <ReflectionBinding Path="ModuleSortAscending"/>
+                                    </MultiBinding>
+                                </tables:NexaGridTextColumn.SortDirection>
+                            </tables:NexaGridTextColumn>
+                            <tables:NexaGridTextColumn x:DataType="models:ModuleInfo" Width="*" MinWidth="200" SortKey="Path" Text="{Binding Path}"
+                                                       Header="{loc:Str Processes.Detail.Modules.Path}">
+                                <tables:NexaGridTextColumn.SortDirection>
+                                    <MultiBinding Converter="{x:Static conv:SortDirectionConverter.Instance}" ConverterParameter="Path">
+                                        <ReflectionBinding Path="ModuleSortColumn"/>
+                                        <ReflectionBinding Path="ModuleSortAscending"/>
+                                    </MultiBinding>
+                                </tables:NexaGridTextColumn.SortDirection>
+                            </tables:NexaGridTextColumn>
+                        </tables:NexaGrid>
+                    </Grid>
+                </vc:VerticalTabItem>
+
+                <!-- Handles: read on demand, through one elevated inspection -->
+                <vc:VerticalTabItem Header="{loc:Str Processes.Detail.Tab.Handles}" Tag="Handles">
+                    <Grid Margin="14,12" RowDefinitions="Auto,*">
+                        <!-- Read: how many, and reading again. -->
+                        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8" IsVisible="{Binding HandlesLoaded}">
+                            <TextBlock Classes="muted" VerticalAlignment="Center"
+                                       Text="{Binding Handles.Count, StringFormat={loc:Str Processes.Detail.Handles.CountFormat}}"/>
+                            <Button Classes="tool small" Margin="10,0,0,0" Content="{loc:Str Processes.Detail.Handles.Reload}"
+                                    Command="{Binding LoadHandlesCommand}"
+                                    AutomationProperties.AutomationId="ProcessDetail_ReloadHandles"/>
+                        </StackPanel>
+                        <tables:NexaGrid Grid.Row="1" x:Name="HandleList" ItemsSource="{Binding ShownHandles}" IsVisible="{Binding HandlesLoaded}"
+                                         IsReadOnly="True" CanCopyRows="True" SelectionMode="Extended" ShowsRowLines="False" RowHeight="24"
+                                         AutomationProperties.AutomationId="ProcessDetail_Handles">
+                            <tables:NexaGridTextColumn x:DataType="models:HandleInfo" Width="120" SortKey="Type" Text="{Binding Type}"
+                                                       Header="{loc:Str Processes.Detail.Handles.Type}"/>
+                            <tables:NexaGridTextColumn x:DataType="models:HandleInfo" Width="90" SortKey="HandleValue" Text="{Binding HandleValue}"
+                                                       Header="{loc:Str Processes.Detail.Handles.Handle}"/>
+                            <tables:NexaGridTextColumn x:DataType="models:HandleInfo" Width="100" SortKey="Access" Text="{Binding Access}"
+                                                       Header="{loc:Str Processes.Detail.Handles.Access}"/>
+                            <tables:NexaGridTextColumn x:DataType="models:HandleInfo" Width="*" MinWidth="200" SortKey="Name" Text="{Binding Name}" NamesRow="True"
+                                                       Header="{loc:Str Processes.Detail.Handles.Name}"/>
+                        </tables:NexaGrid>
+
+                        <!-- Not read yet: the button, then progress, then what went wrong. -->
+                        <StackPanel Grid.Row="0" Grid.RowSpan="2" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    IsVisible="{Binding !HandlesLoaded}">
+                            <TextBlock Classes="muted" FontSize="13" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,0,0,12"
+                                       Text="{loc:Str Processes.Detail.Handles.Denied}"/>
+                            <Button Classes="tool" HorizontalAlignment="Center" Content="{loc:Str Processes.Detail.Handles.Load}"
+                                    Command="{Binding LoadHandlesCommand}" IsVisible="{Binding !HandlesLoading}"
+                                    AutomationProperties.AutomationId="ProcessDetail_LoadHandles"/>
+                            <TextBlock Classes="muted" HorizontalAlignment="Center" Text="{loc:Str Processes.Detail.Handles.Enumerating}"
+                                       IsVisible="{Binding HandlesLoading}"/>
+                            <TextBlock Text="{Binding HandlesError}" Foreground="{DynamicResource DangerBrush}" FontSize="12"
+                                       HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="360" Margin="0,12,0,0"
+                                       IsVisible="{Binding HandlesError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        </StackPanel>
+                    </Grid>
+                </vc:VerticalTabItem>
+            </vc:VerticalTabControl>
+
+            <!-- The process exited: its sections give way to saying so. -->
+            <Border Background="{DynamicResource BgBrush}" IsVisible="{Binding IsGone}">
+                <TextBlock Classes="muted" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Text="{loc:Str Processes.Detail.Exited}"/>
+            </Border>
+        </Panel>
+    </Grid>
+</UserControl>

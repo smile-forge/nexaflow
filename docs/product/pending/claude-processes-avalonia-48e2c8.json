@@ -1,0 +1,388 @@
+{
+  "branch": "claude/processes-avalonia-48e2c8",
+  "nodes": {
+    "process-columns": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ViewModels/ProcessesViewModel.cs",
+          "class": "ProcessesViewModel",
+          "method": "SortBy"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Views/ProcessesView.axaml.cs",
+          "class": "ProcessesView",
+          "method": "OnSortRequested"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Models/ProcessOrder.cs",
+          "class": "ProcessOrder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Converters/SortDirectionConverter.cs",
+          "class": "SortDirectionConverter"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Models/CpuLoad.cs",
+          "class": "CpuLoads"
+        }
+      ]
+    },
+    "process-view": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Views/ProcessesView.axaml",
+          "class": "ProcessesView"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ViewModels/ProcessesViewModel.cs",
+          "class": "ProcessesViewModel",
+          "method": "ApplySnapshot"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ViewModels/ProcessRowViewModel.cs",
+          "class": "ProcessRowViewModel"
+        }
+      ]
+    },
+    "system-gauges": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ViewModels/ProcessesViewModel.cs",
+          "class": "ProcessesViewModel",
+          "method": "UpdateGauges"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Views/ProcessesView.axaml",
+          "class": "ProcessesView"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Models/SampleHistory.cs",
+          "class": "SampleHistory"
+        }
+      ]
+    },
+    "process-toolbar": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Views/ProcessesView.axaml",
+          "class": "ProcessesView"
+        }
+      ]
+    },
+    "process-row-menu": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Views/ProcessesView.axaml",
+          "class": "ProcessesView"
+        }
+      ]
+    },
+    "processes-counts": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Views/ProcessesView.axaml"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ViewModels/ProcessesViewModel.cs",
+          "class": "ProcessesViewModel",
+          "method": "UpdateGauges"
+        }
+      ]
+    },
+    "details-view": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Views/ProcessDetailView.axaml",
+          "class": "ProcessDetailView"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ViewModels/ProcessDetailViewModel.cs",
+          "class": "ProcessDetailViewModel"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ProcessDetailPageRegistration.cs",
+          "class": "ProcessDetailPageRegistration"
+        }
+      ]
+    },
+    "general-info": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Views/ProcessDetailView.axaml",
+          "class": "ProcessDetailView"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ViewModels/ProcessDetailViewModel.cs",
+          "class": "ProcessDetailViewModel",
+          "method": "ApplyDetail"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ViewModels/ProcessDetailViewModel.cs",
+          "class": "ProcessDetailViewModel",
+          "method": "OpenLocation"
+        }
+      ]
+    },
+    "performance": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Views/ProcessDetailView.axaml",
+          "class": "ProcessDetailView"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Models/SampleHistory.cs",
+          "class": "SampleHistory",
+          "method": "PercentCeiling"
+        }
+      ]
+    },
+    "threads": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Views/ProcessDetailView.axaml",
+          "class": "ProcessDetailView"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Models/ThreadInfo.cs",
+          "class": "ThreadInfo"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Models/KeyedRows.cs",
+          "class": "KeyedRows"
+        }
+      ]
+    },
+    "modules": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Views/ProcessDetailView.axaml",
+          "class": "ProcessDetailView"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ViewModels/ProcessDetailViewModel.cs",
+          "class": "ProcessDetailViewModel",
+          "method": "OpenModuleLocation"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ViewModels/ProcessDetailViewModel.cs",
+          "class": "ProcessDetailViewModel",
+          "method": "SortModules"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Models/ModuleInfo.cs",
+          "class": "ModuleInfo",
+          "method": "Ordering"
+        }
+      ]
+    },
+    "handles": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Views/ProcessDetailView.axaml",
+          "class": "ProcessDetailView"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ViewModels/ProcessDetailViewModel.cs",
+          "class": "ProcessDetailViewModel",
+          "method": "LoadHandles"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Services/ProcessInspect.cs",
+          "class": "ProcessInspect",
+          "method": "InspectAsync"
+        }
+      ]
+    },
+    "filter": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ViewModels/ProcessesViewModel.cs",
+          "class": "ProcessesViewModel",
+          "method": "ClearFilter"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Models/ProcessFilter.cs",
+          "class": "ProcessFilter"
+        }
+      ]
+    },
+    "processes-tree-build": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Models/ProcessTree.cs",
+          "class": "ProcessTree",
+          "method": "Take"
+        }
+      ]
+    },
+    "tree-vs-list": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Models/ProcessTree.cs",
+          "class": "ProcessTree",
+          "method": "Lay"
+        }
+      ]
+    },
+    "processes-reconcile": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ViewModels/ProcessesViewModel.cs",
+          "class": "ProcessesViewModel",
+          "method": "ApplySnapshot"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Models/ProcessTree.cs",
+          "class": "ProcessTree",
+          "method": "Take"
+        }
+      ]
+    },
+    "set-priority": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ViewModels/ProcessDetailViewModel.cs",
+          "class": "ProcessDetailViewModel",
+          "method": "ApplyPriority"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Services/ProcessActions.cs",
+          "class": "ProcessActions",
+          "method": "SetPriorityAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Models/PriorityChoice.cs",
+          "class": "PriorityChoice"
+        }
+      ]
+    },
+    "copy-process-info": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ViewModels/ProcessesViewModel.cs",
+          "class": "ProcessesViewModel",
+          "method": "CopyDetails"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Models/ProcessWords.cs",
+          "class": "ProcessWords",
+          "method": "Details"
+        }
+      ]
+    },
+    "processes-keyboard": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/Views/ProcessesView.axaml.cs",
+          "class": "ProcessesView",
+          "method": "OnKeyDown"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ViewModels/ProcessesViewModel.cs",
+          "class": "ProcessesViewModel",
+          "method": "ExpandOrEnter"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Processes/ViewModels/ProcessesViewModel.cs",
+          "class": "ProcessesViewModel",
+          "method": "CollapseOrLeave"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 19,
+  "touched_nodes": [
+    "copy-process-info",
+    "details-view",
+    "filter",
+    "general-info",
+    "handles",
+    "modules",
+    "performance",
+    "process-columns",
+    "process-row-menu",
+    "process-toolbar",
+    "process-view",
+    "processes-counts",
+    "processes-keyboard",
+    "processes-reconcile",
+    "processes-tree-build",
+    "set-priority",
+    "system-gauges",
+    "threads",
+    "tree-vs-list"
+  ]
+}

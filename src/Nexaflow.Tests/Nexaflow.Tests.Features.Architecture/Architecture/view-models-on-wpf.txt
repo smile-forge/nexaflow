@@ -34,7 +34,7 @@ src/Nexaflow.Features/Nexaflow.Features.AIChat/ViewModels/ConversationViewModel.
 
 
 
-src/Nexaflow.Features/Nexaflow.Features.Processes/ViewModels/ProcessDetailViewModel.cs
+
 src/Nexaflow.Features/Nexaflow.Features.ProductManager/Graph/ViewModels/CommunitySegmentViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.ProductManager/Graph/ViewModels/GraphEdgeViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.ProductManager/Graph/ViewModels/GraphHyperEdgeViewModel.cs
