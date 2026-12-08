@@ -157,7 +157,22 @@
           "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ImageViewModel.cs",
           "class": "ImageViewModel",
           "method": "Advance"
-        },
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImagesViewModelTests.cs",
+            "class": "ImagesViewModelTests",
+            "method": "AutoSpeed_RoundTrips_AndLabelsCorrectly"
+          }
+        ],
+        "theming": []
+      }
+    },
+    "images-film": {
+      "links": [
         {
           "type": "code",
           "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/PictureSlideshow.cs",
@@ -201,12 +216,6 @@
         "tests": [
           {
             "type": "code",
-            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImagesViewModelTests.cs",
-            "class": "ImagesViewModelTests",
-            "method": "AutoSpeed_RoundTrips_AndLabelsCorrectly"
-          },
-          {
-            "type": "code",
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/PictureSlideshowTests.cs",
             "class": "PictureSlideshowTests"
           },
@@ -233,8 +242,9 @@
     }
   },
   "is_empty": false,
-  "changed_sets": 12,
+  "changed_sets": 15,
   "touched_nodes": [
+    "images-film",
     "images-fixes",
     "images-map",
     "images-slideshow",

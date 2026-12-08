@@ -18,7 +18,7 @@ namespace Nexaflow.Tests.Features.Images;
 /// rejected and burst repeats left out, the film made into an MP4 with its song, and played in the viewer a move at a time.
 /// </summary>
 [TestClass]
-[CoversNode("images-slideshow")]
+[CoversNode("images-film")]
 public class PictureSlideshowTests
 {
     private const double Tol = 1e-9;
