@@ -118,6 +118,17 @@ public sealed class NexaGridRowsPresenter : Panel
         foreach (var row in _spare) row.OnColumnsChanged();
     }
 
+    /// <summary>
+    /// The columns' widths, or those in view, changed: every row lays its cells out again — the rows waiting to be used again as
+    /// well as those in use, or a row coming back to the same item would keep the cells' old widths, its words giving them no
+    /// reason of their own to be laid out again.
+    /// </summary>
+    internal void OnColumnLayoutChanged()
+    {
+        foreach (var row in _realized.Values) row.OnColumnLayoutChanged();
+        foreach (var row in _spare) row.OnColumnLayoutChanged();
+    }
+
     /// <summary>Scrolls so the row at <paramref name="index"/> is in view — made or not.</summary>
     internal void BringRowIntoView(int index, double left = 0, double width = 1)
     {
@@ -186,12 +197,15 @@ public sealed class NexaGridRowsPresenter : Panel
         return new Size(width, extents.Total);
     }
 
+    // Each row is arranged at the width it measured — its columns' — not handed the whole width to shrink into: a row measured
+    // again only because the room it was offered changed keeps its arrangement marked valid, and one arranged in the same rect
+    // as before is not arranged again, so a row grown with a star column would stay the width it was first laid out at.
     protected override Size ArrangeOverride(Size finalSize)
     {
         if (_grid is null) return finalSize;
         var extents = _grid.Extents;
         foreach (var (index, row) in _realized)
-            row.Arrange(new Rect(0, extents.Top(index), finalSize.Width, extents.Height(index)));
+            row.Arrange(new Rect(0, extents.Top(index), row.DesiredSize.Width, extents.Height(index)));
         return finalSize;
     }
 

@@ -86,7 +86,10 @@ public class NexaGridTests
         Assert.AreEqual(path.ActualWidth, header.Bounds.Width, 0.5, "its header");
 
         foreach (var row in h.Rows)
+        {
             Assert.AreEqual(path.ActualWidth, row.CellFor(path)!.Bounds.Width, 0.5, $"row {row.Index}'s cell");
+            Assert.AreEqual(h.Grid.ColumnsWidth, row.Bounds.Width, 0.5, $"row {row.Index} reaches its last cell's edge, not short of it");
+        }
     }, setUp: grid =>
     {
         grid.Columns.Clear();
@@ -110,7 +113,10 @@ public class NexaGridTests
 
         Assert.IsTrue(path.ActualWidth > 400, $"the star column took the room left, not {path.ActualWidth}");
         foreach (var row in h.Rows)
+        {
             Assert.AreEqual(path.ActualWidth, row.CellFor(path)!.Bounds.Width, 0.5, $"row {row.Index}'s cell");
+            Assert.AreEqual(h.Grid.ColumnsWidth, row.Bounds.Width, 0.5, $"row {row.Index} reaches its last cell's edge, not short of it");
+        }
     }, setUp: grid =>
     {
         grid.Columns.Clear();
@@ -141,6 +147,7 @@ public class NexaGridTests
             var row = h.Row(0);
             foreach (var column in h.Grid.Columns)
                 Assert.AreEqual(column.ActualWidth, row.CellFor(column)!.Bounds.Width, 0.5, $"the {column.Header} cell");
+            Assert.AreEqual(h.Grid.ColumnsWidth, row.Bounds.Width, 0.5, "the row reaches its last cell's edge, not short of it");
         }, setUp: grid =>
         {
             grid.Columns.Clear();
@@ -165,7 +172,10 @@ public class NexaGridTests
         var path = h.Grid.Columns[^1];
         Assert.IsTrue(path.ActualWidth > 400, $"the star column took the room left, not {path.ActualWidth}");
         foreach (var row in h.Rows)
+        {
             Assert.AreEqual(path.ActualWidth, row.CellFor(path)!.Bounds.Width, 0.5, $"row {row.Index}'s cell");
+            Assert.AreEqual(h.Grid.ColumnsWidth, row.Bounds.Width, 0.5, $"row {row.Index} reaches its last cell's edge, not short of it");
+        }
     }, setUp: grid =>
     {
         grid.IsVisible = false;
