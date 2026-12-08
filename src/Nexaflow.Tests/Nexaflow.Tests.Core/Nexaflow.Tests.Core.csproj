@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- Matches Core's OS target (Core transitively pulls in the WinRT WindowsApps feature). -->
+    <!-- Matches Core's OS target (the Win10 SDK moniker, the session's floor). -->
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>

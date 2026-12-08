@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Processes.Models;
-using Nexaflow.Features.Processes.Converters;
+
 using Nexaflow.Features.Processes.ViewModels;
 
 namespace Nexaflow.Features.Processes.ClientTools;
@@ -135,8 +135,8 @@ internal static class ProcessTools
         sb.AppendLine($"Command line: {Dash(d.CommandLine)}");
         sb.AppendLine($"User: {Dash(d.User)}");
         sb.AppendLine($"Started: {(d.StartTime?.ToString("g") ?? "—")}    Priority: {Dash(d.PriorityClass)}");
-        sb.AppendLine($"CPU: {d.CpuPercent:0.0}%    Private bytes: {BytesToTextConverter.Format(d.PrivateBytes)}    " +
-                      $"Working set: {BytesToTextConverter.Format(d.WorkingSet)}");
+        sb.AppendLine($"CPU: {d.CpuPercent:0.0}%    Private bytes: {ProcessWords.Bytes(d.PrivateBytes)}    " +
+                      $"Working set: {ProcessWords.Bytes(d.WorkingSet)}");
         sb.AppendLine($"Threads: {d.ThreadCount}    Handles: {d.HandleCount}    GDI: {d.GdiObjects}    USER: {d.UserObjects}");
         return ToolResult.Ok($"Details for {d.Name}", sb.ToString().TrimEnd());
     }
@@ -155,32 +155,35 @@ internal static class ProcessTools
         var sb = new StringBuilder($"{d.Modules.Count} modules in {d.Name} (PID {d.Pid}):");
         sb.AppendLine();
         foreach (var m in d.Modules)
-            sb.AppendLine($"  {m.Name}  {Dash(m.Version)}  {BytesToTextConverter.Format(m.Size)}  {m.Path}");
+            sb.AppendLine($"  {m.Name}  {Dash(m.Version)}  {ProcessWords.Bytes(m.Size)}  {m.Path}");
         return ToolResult.Ok($"{d.Modules.Count} modules", sb.ToString().TrimEnd());
     }
 
     private static ToolResult Tree(ProcessesViewModel vm, JsonObject args)
     {
         var rows = vm.RowsSnapshot();
+        var tree = vm.Tree;
         var sb = new StringBuilder();
         var process = ToolArgs.Str(args, "process");
         if (!string.IsNullOrWhiteSpace(process))
         {
             if (Resolve(vm, args) is not { } root) return NotFound(args);
-            Walk(root, 0, sb);
+            Walk(root.Pid, 0);
         }
         else
         {
-            foreach (var r in rows.Where(r => r.Parent is null).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase))
-                Walk(r, 0, sb);
+            foreach (var r in rows.Where(r => tree.ParentOf(r.Pid) is null).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase))
+                Walk(r.Pid, 0);
         }
         return ToolResult.Ok("Process tree", sb.ToString().TrimEnd());
 
-        static void Walk(ProcessRowViewModel r, int depth, StringBuilder sb)
+        void Walk(int pid, int depth)
         {
-            sb.AppendLine($"{new string(' ', depth * 2)}{r.Name} (PID {r.Pid})");
-            foreach (var c in r.Children.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase))
-                Walk(c, depth + 1, sb);
+            if (tree.Find(pid) is not { } p) return;
+            sb.AppendLine($"{new string(' ', depth * 2)}{p.Name} (PID {p.Pid})");
+            foreach (var child in tree.ChildrenOf(pid).Select(tree.Find).OfType<ProcessSample>()
+                                      .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase))
+                Walk(child.Pid, depth + 1);
         }
     }
 
@@ -223,8 +226,8 @@ internal static class ProcessTools
         };
 
     private static string Line(ProcessRowViewModel r) =>
-        $"PID {r.Pid,-6} {r.Name,-28} CPU {r.CpuPercent,5:0.0}%  Priv {BytesToTextConverter.Format(r.PrivateBytes),-9}  " +
-        $"WS {BytesToTextConverter.Format(r.WorkingSet),-9}  {r.Company}";
+        $"PID {r.Pid,-6} {r.Name,-28} CPU {r.CpuPercent,5:0.0}%  Priv {ProcessWords.Bytes(r.PrivateBytes),-9}  " +
+        $"WS {ProcessWords.Bytes(r.WorkingSet),-9}  {r.Company}";
 
     private static string Dash(string? s) => string.IsNullOrWhiteSpace(s) ? "—" : s;
 }

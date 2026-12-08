@@ -44,9 +44,7 @@ AiGrid_RemoveColumn
 # which is a console journey's doing, not the configure panel's.
 ConsoleEnv_RemoveBinding
 
-# src/Nexaflow.Features/Nexaflow.Features.OneDrive/Controls/OneDriveOptionsControl.xaml
-# The ✕ is shown only on a folder the user added, and adding one goes through the system folder dialog.
-OneDriveOpt_RemoveFolder
+
 
 # src/Nexaflow.Features/Nexaflow.Features.Tabular/Controls/TabularTemplatesEditorControl.axaml
 # A template row exists only once a template has been saved from a Tabular tab; a fresh config has none.
@@ -134,12 +132,18 @@ Video_BigPlay
 Video_Keyframe
 
 
-# src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/AppAdvancedOptionsPane.xaml
+# src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/AppAdvancedOptionsPane.axaml
+# The status line reports an operation, and every operation changes the machine; the drive picker and Move show only on
+# a PC with a second drive that can hold apps, which the journey machine cannot be relied on to have.
 WindowsApps_AdvancedStatus
 WindowsApps_Move
 WindowsApps_MoveVolume
-WindowsApps_NoAddOns
-WindowsApps_RefreshAddOns
+
+# src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/WindowsAppsView.axaml
+# Modify shows only for a Win32 program that registered a maintenance command, and Remove from list only for a leftover
+# record — neither of which a journey machine can be relied on to have — and both change the machine.
+WindowsApps_Modify
+WindowsApps_RemoveFromList
 
 
 # src/Nexaflow.Visuals.Terminal/Views/TerminalView.xaml
@@ -195,17 +199,14 @@ Viewlet_ViewletView
 Conversation_ApprovalAccept
 Conversation_ApprovalDeny
 
-# src/Nexaflow.Features/Nexaflow.Features.Processes/Views/ProcessDetailView.xaml
+# src/Nexaflow.Features/Nexaflow.Features.Processes/Views/ProcessDetailView.axaml
 # The Modules banner shows only when a process's modules are denied, and the journey inspects a process it
 # started itself, whose modules it can read. Reload shows only once handles have loaded, which takes an
 # elevation — a UAC prompt no journey can answer. The initial Load handles is checked for in ProcessesJourneyTests.
 ProcessDetail_LoadModulesAdmin
 ProcessDetail_ReloadHandles
 
-# src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/AppAdvancedOptionsPane.xaml
-# An add-on row exists only for a Store app with add-ons installed, which a journey machine cannot be relied on
-# to have — and Remove uninstalls that add-on from the machine.
-WindowsApps_RemoveAddOn
+
 Conversation_ToolBatchExpand
 # The chip, its preview and the attachment remove are all ItemTemplate children of collections the seeded
 # conversation.json leaves empty. A context item is a pinned live page rather than anything JSON can

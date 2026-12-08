@@ -40,6 +40,7 @@ public class ProcessesJourneyTests : UiJourneyTestBase
 
     private void ToolbarControls()
     {
+        Assert.IsNotNull(WaitForId("ProcessesView", 15), "The Processes page did not open via --openTab Processes.");
         var view = WaitForId("ProcList", 15);
         Assert.IsNotNull(view, "ProcList did not open via --openTab Processes.");
         // Rows land after the first sample; until then expand/collapse have nothing to act on.
@@ -64,13 +65,9 @@ public class ProcessesJourneyTests : UiJourneyTestBase
 
         // ── Filter box — a read-only, in-memory name/PID/company/path filter. Typing mutates nothing on
         //    disk or in the OS; the clear (✕) button only appears once the box is non-empty. ──
-        var filter = CheckPresent("Filter box", "Proc_Filter");
-        if (filter is not null)
-        {
-            filter.AsTextBox().Text = "svchost";
-            System.Threading.Thread.Sleep(200);
-            CheckInvoke("Clear filter", "Proc_ClearFilter");   // now visible → resets the filter
-        }
+        CheckPresent("Filter box", "Proc_Search");
+        Check("Typing in the filter narrows the list", () => TypeInto("Proc_Search", "svchost") && Exists("Proc_SearchClear"));
+        CheckDoes("Clear filter", "Proc_SearchClear", () => WaitForGone("Proc_SearchClear"));   // now visible → resets the filter
 
         // ── Destructive controls (kill / kill-tree / set-priority) are NOT in the toolbar — they only
         //    exist in the per-row context menu and are intentionally untagged, so there is nothing safe
@@ -92,7 +89,19 @@ public class ProcessesJourneyTests : UiJourneyTestBase
         {
             var pid = target.Id.ToString();
             Check("Filtering by PID finds the started process", () =>
-                TypeInto("Proc_Filter", pid) && WaitForFs(() => RowFor(pid) is not null, 8));
+                TypeInto("Proc_Search", pid) && WaitForFs(() => RowFor(pid) is not null, 8));
+            // Delete on a selected row asks before killing; declined, the process runs on.
+            Check("Delete on a row asks first", () =>
+            {
+                var row = RowFor(pid);
+                if (row is null) return false;
+                row.Click();
+                Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.DELETE);
+                return WaitForId("Chrome_ConfirmCancel", 5) is not null;
+            });
+            CheckDoes("Declining the Delete leaves the process running", "Chrome_ConfirmCancel",
+                      () => WaitForGone("Chrome_ConfirmCancel") && !target.HasExited);
+
             Check("View details opens its detail tab", () =>
             {
                 var row = RowFor(pid);
@@ -110,10 +119,22 @@ public class ProcessesJourneyTests : UiJourneyTestBase
             CheckInvoke("Copy path", "ProcessDetail_CopyPath");
             CheckInvoke("Copy command line", "ProcessDetail_CopyCommandLine");
 
+            CheckExists("The section rail", "ProcessDetail_Sections");
+            CheckExists("Open file location", "ProcessDetail_OpenLocation");
+            CheckExists("The priority picker", "ProcessDetail_Priority");
+
+            // ── Threads and modules: read without elevation for a process this journey started ──
+            Check("The Threads section opens", () => SelectDetailSection("Threads"));
+            Check("Its threads are listed", () => WaitForFs(() => ListedRows("ProcessDetail_Threads") > 0, 5));
+            Check("The Modules section opens", () => SelectDetailSection("Modules"));
+            Check("Its modules are listed", () => WaitForFs(() => ListedRows("ProcessDetail_Modules") > 0, 5));
+
             // ── Handles: loading them elevates, which raises UAC, so it is only checked for ──
             Check("The Handles section opens", () => SelectDetailSection("Handles"));
             CheckExists("Load handles (admin)", "ProcessDetail_LoadHandles");
+            Check("The handle list waits for that load", () => !Exists("ProcessDetail_Handles"));
             Check("The General section opens again", () => SelectDetailSection("General"));
+            CheckExists("The details page", "ProcessDetailView");
 
             // ── Kill: declined once, then confirmed ───────────────────────────────
             Check("Kill asks first", () =>
@@ -135,6 +156,12 @@ public class ProcessesJourneyTests : UiJourneyTestBase
         MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("ProcList"))
                   ?.FindAllDescendants(cf => cf.ByControlType(ControlType.ListItem).Or(cf.ByControlType(ControlType.DataItem)))
                   .FirstOrDefault(r => r.FindFirstDescendant(cf => cf.ByName(pid)) is not null);
+
+    /// <summary>How many rows the grid <paramref name="automationId"/> shows.</summary>
+    private int ListedRows(string automationId) =>
+        MainWindow.FindFirstDescendant(cf => cf.ByAutomationId(automationId))
+                  ?.FindAllDescendants(cf => cf.ByControlType(ControlType.DataItem).Or(cf.ByControlType(ControlType.ListItem)))
+                  .Length ?? 0;
 
     /// <summary>Selects one of the detail view's vertical tabs by its header.</summary>
     private bool SelectDetailSection(string header)

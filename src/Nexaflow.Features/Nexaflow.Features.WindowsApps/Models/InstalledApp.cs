@@ -58,6 +58,15 @@ public sealed record InstalledApp
     /// removed. Null for Store apps.
     /// </summary>
     public RegistryEntryLocation? RegistryLocation { get; init; }
+
+    /// <summary>A Store/MSIX package — what Move and Advanced options act on, as a Win32 program has no package identity.</summary>
+    public bool IsStore => Source == AppSource.Store;
+
+    /// <summary>
+    /// The program registered a maintenance-mode command and did not set <c>NoModify</c> — so "Modify" is offered, exactly as
+    /// Add/remove programs decides it.
+    /// </summary>
+    public bool CanModify => Source == AppSource.Win32 && !ModifyBlocked && !string.IsNullOrWhiteSpace(ModifyPath);
 }
 
 /// <summary>The Uninstall-hive location of a Win32 entry (which root + bitness view + subkey name).</summary>

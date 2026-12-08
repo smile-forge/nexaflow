@@ -1,0 +1,195 @@
+<!--
+    The Installed Apps page: a header with the count, the filter box and Refresh; the apps in a grid ordered by any column;
+    one menu of row actions, opened by right-clicking a row or by its ⋯; and beside the grid, while one is open, a Store app's
+    Advanced options pane in a column the reader can drag wider. The pane's column closes to nothing with it, so at rest there
+    is no band of nothing beside the list.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.WindowsApps.ViewModels"
+             xmlns:v="using:Nexaflow.Features.WindowsApps.Views"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:c="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
+             x:Class="Nexaflow.Features.WindowsApps.Views.WindowsAppsView"
+             x:DataType="vm:WindowsAppsViewModel"
+             AutomationProperties.AutomationId="WindowsAppsView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.cell">
+            <Setter Property="Margin" Value="8,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style Selector="TextBlock.cell.name">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+
+        <!-- A row's ⋯: muted, brightening under the pointer. -->
+        <Style Selector="Button.rowMenu">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.rowMenu:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+
+        <!-- Remove from list clears a record rather than an app: a warning, where Uninstall is a danger. -->
+        <Style Selector="MenuItem.warning">
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid x:Name="Panes">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" MinWidth="320"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="0" MaxWidth="720"/>
+        </Grid.ColumnDefinitions>
+
+        <Grid Grid.Column="0" Margin="10" RowDefinitions="Auto,*">
+
+            <!-- ── Header: where the scan stands, the filter, Refresh ── -->
+            <Grid Grid.Row="0" Margin="0,0,0,8" ColumnDefinitions="Auto,*,Auto,Auto">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"
+                            IsVisible="{Binding IsLoading}">
+                    <TextBlock Text="{loc:Str WindowsApps.Header.Discovering}" FontSize="13" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextMutedBrush}"/>
+                    <ProgressBar IsIndeterminate="True" Width="64" MinWidth="0" Height="3" MinHeight="0" VerticalAlignment="Center"/>
+                </StackPanel>
+                <TextBlock Grid.Column="0" Text="{Binding CountText}" IsVisible="{Binding !IsLoading}"
+                           FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+
+                <!-- A search from the AI bar writes what it searched for here, so the box always says what the list is
+                     narrowed to — and its ✕ (or Esc) gives every app back. -->
+                <c:SearchBox Grid.Column="2" Width="260" Margin="0,0,8,0" VerticalAlignment="Center"
+                             Text="{Binding FilterText}" AutomationPrefix="WindowsApps"
+                             Placeholder="{loc:Str WindowsApps.Filter.Placeholder}"/>
+
+                <Button Grid.Column="3" Classes="row" Content="{loc:Str WindowsApps.Header.Refresh}"
+                        Command="{Binding RefreshCommand}"
+                        AutomationProperties.AutomationId="WindowsApps_Refresh"/>
+            </Grid>
+
+            <!-- ── The apps. The menu acts on the selected row: a right-click selects the row under it first, and a row's ⋯
+                 selects its row and opens the same menu beside it — see the code-behind. ── -->
+            <tables:NexaGrid Grid.Row="1" x:Name="AppList" ItemsSource="{Binding Rows}"
+                             SelectionMode="Extended" SelectedItem="{Binding SelectedApp, Mode=TwoWay}"
+                             RowHeight="32" CanCopyRows="True" FontSize="13"
+                             Background="{DynamicResource BgBrush}"
+                             AutomationProperties.AutomationId="WindowsApps_List">
+                <tables:NexaGridTemplateColumn x:DataType="vm:InstalledAppItem" Header="{loc:Str WindowsApps.Column.Name}"
+                                               Width="*" MinWidth="220" SortKey="Name" SortDirection="Ascending" Text="{Binding Name}" NamesRow="True"
+                                                                                              AutomationProperties.AutomationId="WindowsApps_Column_Name">
+                    <DataTemplate x:DataType="vm:InstalledAppItem">
+                        <TextBlock Classes="cell name" Text="{Binding Name}"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+
+                <tables:NexaGridTemplateColumn x:DataType="vm:InstalledAppItem" Header="{loc:Str WindowsApps.Column.Publisher}"
+                                               Width="200" SortKey="Publisher" Text="{Binding Publisher}">
+                    <DataTemplate x:DataType="vm:InstalledAppItem">
+                        <TextBlock Classes="cell" Text="{Binding Publisher}"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+
+                <tables:NexaGridTemplateColumn x:DataType="vm:InstalledAppItem" Header="{loc:Str WindowsApps.Column.Version}"
+                                               Width="110" SortKey="Version" Text="{Binding Version}">
+                    <DataTemplate x:DataType="vm:InstalledAppItem">
+                        <TextBlock Classes="cell" Text="{Binding Version}"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+
+                <tables:NexaGridTemplateColumn x:DataType="vm:InstalledAppItem" Header="{loc:Str WindowsApps.Column.Installed}"
+                                               Width="110" SortKey="InstallDate" Text="{Binding InstallDateText}">
+                    <DataTemplate x:DataType="vm:InstalledAppItem">
+                        <TextBlock Classes="cell" Text="{Binding InstallDateText}"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+
+                <tables:NexaGridTemplateColumn x:DataType="vm:InstalledAppItem" Header="{loc:Str WindowsApps.Column.Size}"
+                                               Width="90" SortKey="SizeBytes" Text="{Binding SizeText}"
+                                                                                              AutomationProperties.AutomationId="WindowsApps_Column_Size">
+                    <DataTemplate x:DataType="vm:InstalledAppItem">
+                        <TextBlock Classes="cell" Text="{Binding SizeText}" TextAlignment="Right" HorizontalAlignment="Stretch"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+
+                <tables:NexaGridTemplateColumn x:DataType="vm:InstalledAppItem" Header="{loc:Str WindowsApps.Column.Source}"
+                                               Width="70" SortKey="Source" Text="{Binding SourceLabel}">
+                    <DataTemplate x:DataType="vm:InstalledAppItem">
+                        <TextBlock Classes="cell" Text="{Binding SourceLabel}"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+
+                <tables:NexaGridTemplateColumn x:DataType="vm:InstalledAppItem" Width="44" CanSort="False" CanResize="False">
+                    <DataTemplate x:DataType="vm:InstalledAppItem">
+                        <Button Classes="rowMenu" Content="⋯" ToolTip.Tip="{loc:Str WindowsApps.Menu.ActionsTip}"
+                                AutomationProperties.AutomationId="WindowsApps_RowMenu"/>
+                    </DataTemplate>
+                </tables:NexaGridTemplateColumn>
+
+                <tables:NexaGrid.ContextMenu>
+                    <!-- The menu's data is the row it acts on; the page's commands are reached through the grid. It never
+                         opens without a row (see the code-behind), so nothing here reads through a missing one. -->
+                    <ContextMenu DataContext="{Binding SelectedApp}">
+                        <MenuItem x:DataType="vm:InstalledAppItem" Header="{loc:Str WindowsApps.Menu.OpenLocation}"
+                                  Command="{Binding #AppList.((vm:WindowsAppsViewModel)DataContext).OpenLocationCommand}"
+                                  CommandParameter="{Binding}" IsEnabled="{Binding HasLocation}"
+                                  AutomationProperties.AutomationId="WindowsApps_OpenLocation"/>
+                        <!-- Win32 only: reopens the vendor installer in maintenance mode. -->
+                        <MenuItem x:DataType="vm:InstalledAppItem" Header="{loc:Str WindowsApps.Menu.Modify}"
+                                  Command="{Binding #AppList.((vm:WindowsAppsViewModel)DataContext).ModifyCommand}"
+                                  CommandParameter="{Binding}" IsVisible="{Binding CanModify}"
+                                  AutomationProperties.AutomationId="WindowsApps_Modify"/>
+                        <!-- Store only: both open the Advanced options pane. -->
+                        <MenuItem x:DataType="vm:InstalledAppItem" Header="{loc:Str WindowsApps.Menu.Move}"
+                                  Command="{Binding #AppList.((vm:WindowsAppsViewModel)DataContext).ShowMoveCommand}"
+                                  CommandParameter="{Binding}" IsVisible="{Binding IsStore}"
+                                  AutomationProperties.AutomationId="WindowsApps_ShowMove"/>
+                        <MenuItem x:DataType="vm:InstalledAppItem" Header="{loc:Str WindowsApps.Menu.AdvancedOptions}"
+                                  Command="{Binding #AppList.((vm:WindowsAppsViewModel)DataContext).ShowAdvancedOptionsCommand}"
+                                  CommandParameter="{Binding}" IsVisible="{Binding IsStore}"
+                                  AutomationProperties.AutomationId="WindowsApps_AdvancedOptions"/>
+                        <MenuItem x:DataType="vm:InstalledAppItem" Header="{loc:Str WindowsApps.Menu.RemoveFromList}" Classes="warning"
+                                  Command="{Binding #AppList.((vm:WindowsAppsViewModel)DataContext).DeleteRecordCommand}"
+                                  CommandParameter="{Binding}" IsVisible="{Binding IsOrphaned}"
+                                  AutomationProperties.AutomationId="WindowsApps_RemoveFromList"/>
+                        <Separator/>
+                        <MenuItem x:DataType="vm:InstalledAppItem" Header="{loc:Str WindowsApps.Menu.Uninstall}" Classes="danger"
+                                  Command="{Binding #AppList.((vm:WindowsAppsViewModel)DataContext).UninstallCommand}"
+                                  CommandParameter="{Binding}"
+                                  AutomationProperties.AutomationId="WindowsApps_Uninstall"/>
+                    </ContextMenu>
+                </tables:NexaGrid.ContextMenu>
+            </tables:NexaGrid>
+
+            <!-- A filter that lets nothing through says so, rather than leaving an empty grid to explain itself. -->
+            <TextBlock Grid.Row="1" Margin="0,64,0,0" HorizontalAlignment="Center" VerticalAlignment="Top"
+                       IsVisible="{Binding IsFilteredEmpty}" Text="{loc:Str WindowsApps.List.NoMatches}"
+                       Foreground="{DynamicResource TextMutedBrush}"/>
+        </Grid>
+
+        <!-- ── Advanced options (Store apps): a resizable right-hand pane ── -->
+        <GridSplitter Grid.Column="1" Width="5" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}"
+                      IsVisible="{Binding IsAdvancedOpen}"/>
+
+        <!-- No id here: one set at the placement would override the pane's own WindowsApps_AdvancedPane, the id its journey
+             waits for. -->
+        <Border Grid.Column="2" IsVisible="{Binding IsAdvancedOpen}">
+            <v:AppAdvancedOptionsPane DataContext="{Binding AdvancedOptions}"/>
+        </Border>
+    </Grid>
+</UserControl>

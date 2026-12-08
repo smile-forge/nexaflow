@@ -65,48 +65,24 @@ public sealed class OneDriveThisPcProvider : IThisPcItemProvider
         return new ThisPcItemDetail { Available = true, HasChildren = await _vfs.HasChildFoldersAsync(item.TargetPath, ct) };
     }
 
+    /// <summary>The shown locations, detected ones first, in the order the Options page lists them.</summary>
     private IReadOnlyList<ThisPcItem> Build()
     {
-        var items = new List<ThisPcItem>();
         var order = 0;
-
-        IReadOnlyList<SyncAccount> detected;
-        try { detected = _detector.Detect(); }
-        catch { detected = []; }   // no OneDrive is the normal case, not a failure
-
-        foreach (var account in detected)
-        {
-            var over = _config.Overrides.FirstOrDefault(
-                o => string.Equals(o.Id, account.Id, StringComparison.OrdinalIgnoreCase));
-            if (over is { Hidden: true }) continue;
-
-            items.Add(new ThisPcItem
-            {
-                Id         = account.Id,
-                Label      = string.IsNullOrWhiteSpace(over?.Label) ? account.Label : over!.Label!,
-                TargetPath = account.FolderPath,
-                TypeLabel  = "OneDrive",
-                Icon       = ThisPcItemIcon.Cloud,
-                SortOrder  = order++,
-            });
-        }
-
-        foreach (var entry in _config.Custom)
-        {
-            if (string.IsNullOrWhiteSpace(entry.Id) || string.IsNullOrWhiteSpace(entry.FolderPath)) continue;
-
-            items.Add(new ThisPcItem
-            {
-                Id         = entry.Id,
-                Label      = string.IsNullOrWhiteSpace(entry.Label) ? entry.FolderPath : entry.Label,
-                TargetPath = entry.FolderPath,
-                TypeLabel  = "OneDrive",
-                Icon       = ThisPcItemIcon.Cloud,
-                SortOrder  = order++,
-            });
-        }
-
-        return items;
+        return
+        [
+            .. SyncLocations.Read(_detector, _config)
+                            .Where(location => location.Shown)
+                            .Select(location => new ThisPcItem
+                            {
+                                Id         = location.Id,
+                                Label      = location.ShownLabel,
+                                TargetPath = location.FolderPath,
+                                TypeLabel  = "OneDrive",
+                                Icon       = ThisPcItemIcon.Cloud,
+                                SortOrder  = order++,
+                            }),
+        ];
     }
 
     private void Invalidate()
