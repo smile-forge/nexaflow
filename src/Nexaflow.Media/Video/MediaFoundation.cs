@@ -5,9 +5,10 @@ using System.Runtime.Versioning;
 namespace Nexaflow.Media.Video;
 
 /// <summary>
-/// Just enough Media Foundation to encode a clip and to read a song: a sink writer onto a .NET stream, the media types that
-/// describe its video stream and its sound, the samples and buffers that carry them, and a source reader that decodes a song
-/// to PCM. Slots of an interface this code never calls are left as gaps (<c>_VtblGap</c>), so each declares only what is used.
+/// Just enough Media Foundation to encode a clip and to read a sound: a sink writer onto a .NET stream, the media types that
+/// describe its video stream and its sound, the samples and buffers that carry them, and a source reader that decodes a sound
+/// to float (<see cref="Nexaflow.Media.Audio.MediaFoundationSound"/>). Slots of an interface this code never calls are left as
+/// gaps (<c>_VtblGap</c>), so each declares only what is used.
 /// </summary>
 [SupportedOSPlatform("windows")]
 internal static class MediaFoundation
@@ -48,12 +49,16 @@ internal static class MediaFoundation
     public static readonly Guid MediaTypeAudio             = new("73647561-0000-0010-8000-00aa00389b71");
     public static readonly Guid FormatPcm                  = new("00000001-0000-0010-8000-00aa00389b71");
     public static readonly Guid FormatAac                  = new("00001610-0000-0010-8000-00aa00389b71");
+    public static readonly Guid FormatFloat                = new("00000003-0000-0010-8000-00aa00389b71");
     public static readonly Guid AudioChannels              = new("37e48bf5-645e-4c5b-89de-ada9e29b696a");
     public static readonly Guid AudioSamplesPerSecond      = new("5faeeae7-0290-4c31-9e8a-c534f68d9dba");
     public static readonly Guid AudioAverageBytesPerSecond = new("1aab75c8-cfef-451c-ab95-ac034b8e1731");
     public static readonly Guid AudioBlockAlignment        = new("322de230-9eeb-43bd-ab7a-ff412251541d");
     public static readonly Guid AudioBitsPerSample         = new("f2deb57f-40fa-4764-aa33-ed4f2d1ff669");
     public static readonly Guid AllSamplesIndependent      = new("c9173739-5e56-461c-b713-46fb995cb95f");
+
+    /// <summary>MF_PD_DURATION: how long a source lasts, in 100 ns.</summary>
+    public static readonly Guid PresentationDuration = new("6c990d33-bb8e-477a-8598-0d5d96fcd88a");
 
     [DllImport("mfplat.dll", ExactSpelling = true)]
     public static extern int MFStartup(uint version, uint flags);
@@ -87,7 +92,7 @@ internal static class MediaFoundation
         if (hr < 0) Marshal.ThrowExceptionForHR(hr);
     }
 
-    /// <summary>16-bit PCM of <paramref name="channels"/> interleaved at <paramref name="rate"/>: what a song is read as, and what a clip's sound is written from.</summary>
+    /// <summary>16-bit PCM of <paramref name="channels"/> interleaved at <paramref name="rate"/>: what a clip's sound is written from.</summary>
     public static void DescribePcm(IMFMediaType type, int rate, int channels)
     {
         Check(type.SetGUID(MajorType, MediaTypeAudio));
@@ -113,10 +118,12 @@ internal static class MediaFoundation
     [ComImport, Guid("44ae0fa8-ea31-4109-8d2e-4cae4997c555"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     internal interface IMFMediaType
     {
-        void _VtblGap1_18();
+        void _VtblGap1_4();    // GetItem, GetItemType, CompareItem, Compare
+        [PreserveSig] int GetUINT32(in Guid key, out uint value);
+        void _VtblGap2_13();   // GetUINT64 to GetUnknown, SetItem, DeleteItem, DeleteAllItems
         [PreserveSig] int SetUINT32(in Guid key, uint value);
         [PreserveSig] int SetUINT64(in Guid key, ulong value);
-        void _VtblGap2_1();
+        void _VtblGap3_1();    // SetDouble
         [PreserveSig] int SetGUID(in Guid key, in Guid value);
     }
 
@@ -157,14 +164,17 @@ internal static class MediaFoundation
     {
         void _VtblGap1_1();    // GetStreamSelection
         [PreserveSig] int SetStreamSelection(uint streamIndex, [MarshalAs(UnmanagedType.Bool)] bool selected);
-        void _VtblGap2_2();    // GetNativeMediaType, GetCurrentMediaType
+        void _VtblGap2_1();    // GetNativeMediaType
+        [PreserveSig] int GetCurrentMediaType(uint streamIndex, out IMFMediaType mediaType);
         [PreserveSig] int SetCurrentMediaType(uint streamIndex, IntPtr reserved, IMFMediaType mediaType);
         [PreserveSig] int SetCurrentPosition(in Guid timeFormat, in PropVariant position);
         [PreserveSig] int ReadSample(uint streamIndex, uint controlFlags, out uint actualStreamIndex, out uint streamFlags, out long timestamp,
                                      out IMFSample? sample);
+        void _VtblGap3_2();    // Flush, GetServiceForStream
+        [PreserveSig] int GetPresentationAttribute(uint streamIndex, in Guid attribute, out PropVariant value);
     }
 
-    /// <summary>A PROPVARIANT holding a 64-bit number — the only kind a position is given as here.</summary>
+    /// <summary>A PROPVARIANT holding a 64-bit number — the only kind used here: a position given, a duration read.</summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct PropVariant
     {

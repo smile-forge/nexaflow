@@ -28,7 +28,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The subjects: the shared component leaves that are neither IO nor UI — Media's codecs among them.
+    <!-- The subjects: the shared component leaves that are neither IO nor UI — Media among them: its codecs, and the sound and
+         video Windows plays and makes.
          Nothing else — no Core, no Features, no Visuals. -->
     <ProjectReference Include="..\..\Nexaflow.Media\Nexaflow.Media.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Search\Nexaflow.Search.csproj" />
@@ -61,6 +62,10 @@
     <!-- SerenityOS's JBIG2 test files, each a coding of one picture, and that picture. Downloaded, not made: see the
          README beside them. -->
     <Content Include="Media\Jbig2\Fixtures\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- A tone in each format SoundFiles decodes itself or leans on Windows for, made once with FFmpeg: see the README beside them. -->
+    <Content Include="Media\Audio\Fixtures\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

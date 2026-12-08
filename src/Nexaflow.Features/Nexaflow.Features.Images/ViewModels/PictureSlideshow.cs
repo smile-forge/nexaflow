@@ -30,7 +30,7 @@ public sealed partial class PictureSlideshow : ObservableObject, IDisposable
     /// <summary>The longest edge a picture is made at for the film: room for the closer framing at 1080p.</summary>
     private const int FilmEdge = 2560;
 
-    private static readonly string[] SongTypes = [".mp3", ".m4a", ".aac", ".wav", ".wma", ".flac"];
+    private static readonly string[] SongTypes = [".mp3", ".m4a", ".aac", ".wav", ".wma", ".flac", ".ogg", ".opus"];
 
     private readonly Func<IReadOnlyList<ImageThumbItem>> _set;
     private readonly Action<int> _show;
@@ -43,7 +43,7 @@ public sealed partial class PictureSlideshow : ObservableObject, IDisposable
     private IUiTimer? _timer;
     private IReadOnlyList<ImageThumbItem> _order = [];
     private int _shown;
-    private MusicPlayback? _playing;
+    private SoundPlayback? _playing;
     private CancellationTokenSource? _preparing, _exporting;
 
     /// <param name="set">The pictures the viewer shows now.</param>
@@ -222,8 +222,15 @@ public sealed partial class PictureSlideshow : ObservableObject, IDisposable
     {
         StopMusic();
         if (Music is not { } song) return;
-        try { _playing = new MusicPlayback(song); }
-        catch (Exception failure) when (failure is COMException or IOException or UnauthorizedAccessException)
+        try
+        {
+            var playing = new SoundPlayback(SoundFiles.Open(song), loop: true);
+            if (_shell is { } shell)
+                playing.Failed += _ => shell.RunOnUiAsync(() => shell.ShowError(Str.Format("Images.Slideshow.MusicFailedFormat", Path.GetFileName(song))));
+            playing.Play();
+            _playing = playing;
+        }
+        catch (Exception failure) when (failure is COMException or IOException or UnauthorizedAccessException or InvalidDataException)
         {
             _shell?.ShowError(Str.Format("Images.Slideshow.MusicFailedFormat", Path.GetFileName(song)));
         }

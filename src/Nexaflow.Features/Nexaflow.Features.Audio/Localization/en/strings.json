@@ -41,6 +41,7 @@
   "Audio.NowPlaying.Empty": "Audio player",
   "Audio.Status.TagsSaved": "Tags saved.",
   "Audio.Error.CantPlayFormat": "Can't play {0}: {1}",
+  "Audio.Error.PlaybackStopped": "Playback of {0} stopped: {1}",
   "Audio.Error.SaveTagsFailed": "Could not save tags.",
   "Audio.Error.ReadImageFailed": "Could not read that image."
 }

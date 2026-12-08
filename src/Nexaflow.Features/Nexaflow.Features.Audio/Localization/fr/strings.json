@@ -41,6 +41,7 @@
   "Audio.NowPlaying.Empty": "Lecteur audio",
   "Audio.Status.TagsSaved": "Balises enregistrées.",
   "Audio.Error.CantPlayFormat": "Impossible de lire {0} : {1}",
+  "Audio.Error.PlaybackStopped": "La lecture de {0} s'est arrêtée : {1}",
   "Audio.Error.SaveTagsFailed": "Impossible d'enregistrer les balises.",
   "Audio.Error.ReadImageFailed": "Impossible de lire cette image."
 }

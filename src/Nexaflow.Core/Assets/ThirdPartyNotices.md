@@ -11,7 +11,7 @@ licence shown; the full texts are in each project's repository. "via" names the 
 
 | [BouncyCastle](https://github.com/bcgit/bc-csharp) (via MimeKit) | MIT |
 | [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) (+ Common, Diagnostics, HighPerformance) | MIT |
-| [Concentus](https://github.com/lostromb/concentus) (+ Oggfile) | MIT |
+| [Concentus](https://github.com/lostromb/concentus) | MIT |
 | [DiscUtils](https://github.com/LTRData/DiscUtils) (built from source) | MIT |
 | [fo-dicom](https://github.com/fo-dicom/fo-dicom) (+ fo-dicom.Codecs, bundled native codecs) | MS-PL |
 | [GenericTensor](https://github.com/WhiteBlackGoose/GenericTensor) (via AngouriMath) | MIT |
@@ -39,7 +39,7 @@ licence shown; the full texts are in each project's repository. "via" names the 
 | [MimeKit](https://github.com/jstedfast/MimeKit) | MIT |
 | [MimeTypes](https://github.com/khellang/MimeTypes) (via Google.GenAI) | Apache-2.0 |
 | [MisakiSharp](https://www.nuget.org/packages/MisakiSharp), a C# port of [misaki](https://github.com/hexgrad/misaki) | Apache-2.0 |
-| [NAudio](https://github.com/naudio/NAudio) | MIT |
+
 | [Newtonsoft.Json](https://github.com/JamesNK/Newtonsoft.Json) (via Google APIs) | MIT |
 | [NVorbis](https://github.com/NVorbis/NVorbis) | MIT |
 | [Octokit](https://github.com/octokit/octokit.net) (via StageKit.Updatum) | MIT |

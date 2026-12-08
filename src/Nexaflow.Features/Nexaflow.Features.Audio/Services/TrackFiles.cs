@@ -5,7 +5,7 @@ using Nexaflow.IO.Common;
 namespace Nexaflow.Features.Audio.Services;
 
 /// <summary>
-/// A player's tracks as files, through the runtime's file system: the current track on this disk — what NAudio and TagLib open by
+/// A player's tracks as files, through the runtime's file system: the current track on this disk — what its decoders and TagLib open by
 /// path, a track in an archive extracted to a copy, asked for once however many readers want it — its tags, and the lyrics beside it.
 /// </summary>
 public sealed class TrackFiles(IVirtualFileSystem vfs)

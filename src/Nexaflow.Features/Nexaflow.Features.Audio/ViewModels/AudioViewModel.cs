@@ -518,6 +518,7 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
     {
         var engine = new AudioPlaybackEngine { Volume = (float)Volume };
         engine.PlaybackEnded += OnEnginePlaybackEnded;
+        engine.PlaybackFailed += OnEnginePlaybackFailed;
         return engine;
     }
 
@@ -538,6 +539,20 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
                 Position = Duration;
                 SpectrumBands = [];
             }
+        });
+    }
+
+    private void OnEnginePlaybackFailed(Exception failure)
+    {
+        // Fires on the playback thread, as the end does: the track stopped part-way — it could not be decoded further, or the
+        // speakers went with no others to play to.
+        _ = _shell.RunOnUiAsync(() =>
+        {
+            if (_disposed) return;
+            IsPlaying = false;
+            _renderTimer.Stop();
+            SpectrumBands = [];
+            _shell.ShowError(Str.Format("Audio.Error.PlaybackStopped", FileName, failure.Message));
         });
     }
 
@@ -588,7 +603,7 @@ public sealed partial class AudioViewModel : ObservableObject, IPageViewModel, I
         Position = _engine.Position;
         if (_engine.Duration > TimeSpan.Zero && _engine.Duration != Duration)
             Duration = _engine.Duration;
-        SpectrumBands = _engine.Bands;
+        SpectrumBands = _engine.MeasureBands();
         Lyrics.UpdatePosition(Position);
     }
 

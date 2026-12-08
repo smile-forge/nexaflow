@@ -11,7 +11,7 @@ namespace Nexaflow.Tests.Features.Audio;
 
 /// <summary>
 /// Headless command/state logic behind the Audio transport &amp; drawer buttons. The engine-bound commands
-/// (PlayPause / Next-Previous execution / Seek) need a real NAudio device + file and are covered by the
+/// (PlayPause / Next-Previous execution / Seek) need a real output device + file and are covered by the
 /// UI journey instead; everything here runs without touching an audio device.
 /// </summary>
 [TestClass]

@@ -1,0 +1,174 @@
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
+using Nexaflow.Media.Video;
+
+namespace Nexaflow.Media.Audio;
+
+/// <summary>
+/// A sound Windows reads — MP3, AAC, WMA, FLAC, WAV, whatever Media Foundation has a decoder for — through its source reader, decoded
+/// to float at the file's own rate and channel count. A seek lands where the reader's timestamps put the frame asked for: the reader
+/// starts at the packet before it, and what is decoded ahead of the frame is dropped — exact for PCM, within a few frames of a decode
+/// from the start for MP3, whose timestamps after a seek run a little apart from it. The buffer the decoded sound is held in grows
+/// to the largest the reader hands over and is kept, so reading allocates nothing past the first few buffers.
+/// </summary>
+[SupportedOSPlatform("windows")]
+internal sealed class MediaFoundationSound : ISoundSource
+{
+    private const uint FirstAudioStream = 0xFFFFFFFD;   // MF_SOURCE_READER_FIRST_AUDIO_STREAM
+    private const uint AllStreams = 0xFFFFFFFE;         // MF_SOURCE_READER_ALL_STREAMS
+    private const uint MediaSource = 0xFFFFFFFF;        // MF_SOURCE_READER_MEDIASOURCE
+    private const uint EndOfStream = 0x2;               // MF_SOURCE_READERF_ENDOFSTREAM
+    private const long TicksPerSecond = 10_000_000;     // Media Foundation counts time in 100 ns
+
+    private readonly MediaFoundation.IMFSourceReader _reader;
+    private float[] _held = new float[8192];
+    private int _heldAt, _heldCount;
+
+    /// <summary>The frame a seek asked for, until the decoded buffer that reaches it; -1 when no seek is landing.</summary>
+    private long _seekingTo = -1;
+
+    private bool _ended, _disposed;
+
+    /// <exception cref="COMException">Windows cannot read the file as sound.</exception>
+    public MediaFoundationSound(string path)
+    {
+        MediaFoundation.Check(MediaFoundation.MFStartup(MediaFoundation.Version, 0));
+        MediaFoundation.IMFSourceReader? reader = null;
+        try
+        {
+            MediaFoundation.Check(MediaFoundation.MFCreateSourceReaderFromURL(path, null, out reader));
+            MediaFoundation.Check(reader.SetStreamSelection(AllStreams, false));
+            MediaFoundation.Check(reader.SetStreamSelection(FirstAudioStream, true));
+
+            // Float at whatever rate and channel count the file holds: the reader decodes to it, and says which.
+            MediaFoundation.Check(MediaFoundation.MFCreateMediaType(out var wanted));
+            try
+            {
+                MediaFoundation.Check(wanted.SetGUID(MediaFoundation.MajorType, MediaFoundation.MediaTypeAudio));
+                MediaFoundation.Check(wanted.SetGUID(MediaFoundation.Subtype, MediaFoundation.FormatFloat));
+                MediaFoundation.Check(reader.SetCurrentMediaType(FirstAudioStream, IntPtr.Zero, wanted));
+            }
+            finally { Marshal.ReleaseComObject(wanted); }
+
+            MediaFoundation.Check(reader.GetCurrentMediaType(FirstAudioStream, out var decoded));
+            try
+            {
+                MediaFoundation.Check(decoded.GetUINT32(MediaFoundation.AudioSamplesPerSecond, out uint rate));
+                MediaFoundation.Check(decoded.GetUINT32(MediaFoundation.AudioChannels, out uint channels));
+                SampleRate = (int)rate;
+                Channels = (int)channels;
+            }
+            finally { Marshal.ReleaseComObject(decoded); }
+
+            // A source that cannot say how long it lasts (a stream still being written) leaves the length unknown.
+            if (reader.GetPresentationAttribute(MediaSource, MediaFoundation.PresentationDuration, out var duration) >= 0)
+                Frames = FrameAt(duration.Value);
+            _reader = reader;
+        }
+        catch
+        {
+            if (reader is not null) Marshal.ReleaseComObject(reader);
+            MediaFoundation.MFShutdown();
+            throw;
+        }
+    }
+
+    public int SampleRate { get; }
+
+    public int Channels { get; }
+
+    public long Frames { get; }
+
+    public long Position { get; private set; }
+
+    public int Read(Span<float> interleaved)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        int wanted = interleaved.Length - interleaved.Length % Channels, written = 0;
+        while (written < wanted)
+        {
+            if (_heldAt >= _heldCount && !Next()) break;
+            int n = Math.Min(wanted - written, _heldCount - _heldAt);
+            _held.AsSpan(_heldAt, n).CopyTo(interleaved[written..]);
+            _heldAt += n;
+            written += n;
+        }
+        Position += written / Channels;
+        return written;
+    }
+
+    public void Seek(long frame)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        frame = Math.Max(0, frame);
+        _heldAt = _heldCount = 0;
+        Position = frame;
+        if (Frames > 0 && frame >= Frames)
+        {
+            Position = Frames;
+            _ended = true;
+            _seekingTo = -1;
+            return;
+        }
+
+        var at = new MediaFoundation.PropVariant { Type = MediaFoundation.PropVariant.Int64, Value = frame * TicksPerSecond / SampleRate };
+        MediaFoundation.Check(_reader.SetCurrentPosition(Guid.Empty, in at));
+        _ended = false;
+        _seekingTo = frame;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        Marshal.ReleaseComObject(_reader);
+        MediaFoundation.MFShutdown();
+    }
+
+    /// <summary>The frame a time in Media Foundation's 100 ns falls on, to the nearest.</summary>
+    private long FrameAt(long ticks) => (ticks * SampleRate + TicksPerSecond / 2) / TicksPerSecond;
+
+    /// <summary>The next decoded buffer held, from the frame a seek asked for where one is landing; false once the sound has ended.</summary>
+    private bool Next()
+    {
+        while (!_ended)
+        {
+            MediaFoundation.Check(_reader.ReadSample(FirstAudioStream, 0, out _, out uint flags, out long time, out var sample));
+            if ((flags & EndOfStream) != 0) _ended = true;
+            if (sample is null) continue;
+            try { _heldCount = Hold(sample); }
+            finally { Marshal.ReleaseComObject(sample); }
+            _heldAt = 0;
+
+            if (_seekingTo >= 0)
+            {
+                long ahead = _seekingTo - FrameAt(time);
+                if (ahead * Channels >= _heldCount) continue;   // all of this buffer comes before the frame asked for
+                if (ahead > 0) _heldAt = (int)ahead * Channels;
+                _seekingTo = -1;
+            }
+            if (_heldAt < _heldCount) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Copies the sample's sound into <see cref="_held"/>; how many values it holds, whole frames only.</summary>
+    private int Hold(MediaFoundation.IMFSample sample)
+    {
+        MediaFoundation.Check(sample.ConvertToContiguousBuffer(out var buffer));
+        try
+        {
+            MediaFoundation.Check(buffer.Lock(out IntPtr data, out _, out uint length));
+            try
+            {
+                int count = (int)(length / sizeof(float));
+                count -= count % Channels;
+                if (_held.Length < count) _held = new float[count];
+                Marshal.Copy(data, _held, 0, count);
+                return count;
+            }
+            finally { buffer.Unlock(); }
+        }
+        finally { Marshal.ReleaseComObject(buffer); }
+    }
+}

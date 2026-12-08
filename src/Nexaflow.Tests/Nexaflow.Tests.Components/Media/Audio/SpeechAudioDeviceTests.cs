@@ -1,7 +1,7 @@
 using Nexaflow.Media.Audio;
 using Nexaflow.Tests.Fixtures;
 
-namespace Nexaflow.Tests.IO.Common.Audio;
+namespace Nexaflow.Tests.Components.Media;
 
 /// <summary>
 /// The real microphone and speakers through WASAPI — dev machines only. Playback is of silence, so nothing is heard.

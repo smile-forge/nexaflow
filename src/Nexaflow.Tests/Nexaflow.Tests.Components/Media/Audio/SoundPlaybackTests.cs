@@ -1,0 +1,79 @@
+using System.Runtime.InteropServices;
+using Nexaflow.Media.Audio;
+using Nexaflow.Tests.Fixtures;
+
+namespace Nexaflow.Tests.Components.Media;
+
+/// <summary>
+/// Playback to the real speakers — dev machines only; where there are none the tests are inconclusive, not passed. What is played is
+/// silence, so nothing is heard: the clock still runs, the end still comes, and the tap still holds what was played.
+/// </summary>
+[TestClass]
+[TestCategory("Interactive")]
+[DoNotParallelize]
+[CoversNode("media-sound-playback")]
+public class SoundPlaybackTests
+{
+    [TestMethod]
+    public async Task ASound_PlaysToItsEnd_ThenFromTheBeginningAgain()
+    {
+        using var playback = Open(Silence(seconds: 0.4));
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        playback.Ended += () => ended.TrySetResult();
+
+        Assert.IsFalse(playback.IsPlaying, "made paused");
+        playback.Play();
+        await ended.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.IsFalse(playback.IsPlaying);
+        Assert.AreEqual(0.4, playback.Position.TotalSeconds, 0.01, "it was heard to the end");
+
+        playback.Play();
+        await Task.Delay(100);
+        Assert.IsTrue(playback.Position < TimeSpan.FromSeconds(0.35), $"playing again starts over ({playback.Position})");
+    }
+
+    [TestMethod]
+    public async Task APause_HoldsThePosition_AndASeekMovesIt()
+    {
+        using var playback = Open(Silence(seconds: 5));
+        playback.Play();
+        await Task.Delay(400);
+
+        playback.Pause();
+        await Task.Delay(100);
+        var held = playback.Position;
+        Assert.IsTrue(held > TimeSpan.FromSeconds(0.2), $"the clock ran while it played ({held})");
+        await Task.Delay(300);
+        Assert.AreEqual(held, playback.Position, "and stood still once paused");
+
+        playback.Seek(TimeSpan.FromSeconds(3));
+        Assert.AreEqual(3.0, playback.Position.TotalSeconds, 1e-3, "a seek is where it is at once");
+        playback.Play();
+        await Task.Delay(300);
+        Assert.IsTrue(playback.Position.TotalSeconds is > 3.1 and < 3.5, $"and it plays on from there ({playback.Position})");
+    }
+
+    [TestMethod]
+    public async Task WhatWasHeard_IsInTheTap()
+    {
+        using var playback = Open(Silence(seconds: 2), tapped: true);
+        var heard = new float[1024];
+        playback.Play();
+        await Task.Delay(300);
+
+        Assert.IsTrue(playback.CopyHeard(heard), "the stretch just heard is held");
+    }
+
+    private static ComputedSound Silence(double seconds) => new(48000, 2, (long)(seconds * 48000), _ => 0f);
+
+    private static SoundPlayback Open(ISoundSource sound, bool tapped = false)
+    {
+        try { return new SoundPlayback(sound, tapped: tapped); }
+        catch (COMException ex)
+        {
+            Assert.Inconclusive($"no speakers here: {ex.Message}");
+            throw;
+        }
+    }
+}
