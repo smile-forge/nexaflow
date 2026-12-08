@@ -1,7 +1,7 @@
 using System.Runtime.ExceptionServices;
 using System.Windows.Threading;
 using Nexaflow.Core.Services;
-using Nexaflow.IO.Common.Audio;
+using Nexaflow.Media.Audio;
 using Nexaflow.Providers.Common;
 using Nexaflow.Tests.Fixtures;
 

@@ -15,7 +15,7 @@ using Nexaflow.AiHost.Provisioning;
 using Nexaflow.Providers.Local;
 using Nexaflow.AiHost.Catalog;
 using Nexaflow.Session.Localization;
-using Nexaflow.IO.Common.Audio;
+using Nexaflow.Media.Audio;
 using Nexaflow.Assistant.Requests;
 
 namespace Nexaflow.Assistant;

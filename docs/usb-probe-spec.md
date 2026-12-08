@@ -98,7 +98,8 @@ flowchart LR
 | Component | Privilege | Responsibility |
 |---|---|---|
 | **`Nexaflow.IO.Usb`** (class library, no WPF) | User | Inventory and hot-plug, descriptor parsing and byte-for-byte descriptor maps, the browsing model (locations and facts), usb.ids and its updates, the live-tool contract, USB disks and volumes, HID access, the take-over broker, policy and ledger, and the raw transport over WinUSB with its session log |
-| **`Nexaflow.IO.Common`** (shared) | User | Audio endpoints, test signals, playback and metering on owned WASAPI; the COM-port catalog; `FileTransferEngine` with read-back verification |
+| **`Nexaflow.IO.Common`** (shared) | User | The COM-port catalog; `FileTransferEngine` with read-back verification |
+| **`Nexaflow.Media`** (shared) | User | Audio endpoints, test signals, playback and metering on owned WASAPI |
 | **`Nexaflow.PrivilegeBridge`** (existing elevated exe) | Admin | Runs the bind and restore operations, and restore-all for the uninstaller; nothing else USB-specific |
 | **`Nexaflow.Features.UsbProbe`** (WPF feature) | User | The USB page and the device page, their agent tools |
 | **`Nexaflow.Features.UsbProbe.StorageTools`, `.PortableTools`, `.AudioTools`, `.HidTools`, `.SerialLink`, `.RawTools`** | User | Live-tool plugins, found by `[Subfeature("usbprobe", …)]`; the device page references none of them |

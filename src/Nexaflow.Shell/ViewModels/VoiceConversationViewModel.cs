@@ -6,7 +6,7 @@ using Nexaflow.Shell.Services;
 using Nexaflow.Assistant.Voice;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
-using Nexaflow.IO.Common.Audio;
+using Nexaflow.Media.Audio;
 using Nexaflow.Providers.Common;
 using Nexaflow.Localization;
 

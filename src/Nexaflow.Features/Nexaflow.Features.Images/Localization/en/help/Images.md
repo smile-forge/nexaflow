@@ -23,6 +23,8 @@ When a tab holds more than one image, pick a view from the switch at the top lef
 - Album shows thumbnails with file names. Click one to make it current, double-click to open it in the carousel.
 - Explore shows thumbnails beside the selected picture, with a draggable divider.
 - Collage scatters the whole set on a canvas.
+- Timeline groups the pictures by the day they were taken, the newest day first and each day's pictures in the order they were taken; the months down the side jump to theirs. A picture whose camera wrote no date goes by its file's date. [Show me](locate:Image_ViewTimeline,Image_TimelineMonth)
+- Map puts each picture whose camera wrote its position on a map of the world's land and borders; pins near each other gather into one with its count, and come apart as you zoom in. Press a pin to list its pictures beside the map. The map is carried in Nexaflow, so nothing is asked of a map service and no place leaves your PC. [Show me](locate:Image_ViewMap,Image_MapNote)
 
 ## Moving through a set
 
@@ -30,6 +32,12 @@ When a tab holds more than one image, pick a view from the switch at the top lef
 - The wheel steps to the next picture while it is fitted; zoomed in, it scrolls the picture instead, and with Shift scrolls across. In Explore the wheel over the picture always steps.
 - Jump to a picture: click its dot beneath the carousel. A long set shows twenty dots at a time, with arrows for the rest.
 - The pictures either side are made ready while you look, so a step shows its picture straight away, one dissolving into the next. A picture reached by a jump shows a quick preview while it sharpens.
+
+## Films
+
+- **Film** at the top plays the set as a film: each picture drifts slowly across the screen — moving in on one of its thirds, or drawing back from it — and dissolves into the next, six seconds each, shown at its own size so the drift never blurs it. The pictures go by the date each was taken; rejected pictures, and all but the sharpest of each burst, are left out. Esc, or the toggle, stops it. [Show me](locate:Image_Slideshow,Image_KenBurns)
+- Choose a song for it to play to — any MP3, AAC, WMA, FLAC or WAV — and it plays from the first note again if the film outlasts it. [Show me](locate:Image_SlideshowMusic,Image_SlideshowMusicClear)
+- **Save as MP4** makes the same film into a 1080p video, the pictures with their edits and the song faded in and out; a bar over the picture says how far it has got, and Cancel calls it off. [Show me](locate:Image_SlideshowExport,Image_SlideshowExportCancel)
 
 ## Comparing pictures
 
@@ -50,6 +58,14 @@ When a tab holds more than one image, pick a view from the switch at the top lef
 - **Bursts** at the top marks runs of near-identical shots, as a camera's burst mode or a held shutter leaves them: neighbours taken within two seconds of each other, of one size and alike to look at. Each card in a burst shows where it lies in it, and the sharpest shot of each — the one with the crispest edges, so the one in focus and not shaken — is marked **Sharpest**. [Show me](locate:Image_Bursts,Image_BurstsNote)
 - Only pictures whose camera wrote when it took them can be in a burst, and only those taken close to a neighbour are looked at, so a folder without bursts is checked quickly.
 - **Keep the sharpest** rejects every other shot of each burst once you agree. A shot you have already rated keeps its rating, and X takes a rejection back. [Show me](locate:Image_KeepSharpest)
+
+## Quick fixes
+
+- **Fix**, among the tools at the top right of the picture, or one key, mends the picture on show. Each fix is an edit like any other: kept with the photo and never written into it, undone with Ctrl+Z, and open in Artist to fine-tune. [Show me](locate:Image_Fix)
+- **Auto tone** (T) sets the exposure, contrast, highlights, shadows and white balance from the picture's own histogram, in place of the adjustments it had. [Show me](locate:Image_FixTone)
+- **Straighten** (L) levels the horizon or the verticals, read from the lines in the picture. A picture with no lines to go by, or level already, is left as it is, and a note says so. [Show me](locate:Image_FixStraighten)
+- **Remove background** (B) keeps the picture's main subject — what stands nearest, around the middle of the frame — and makes the rest clear; pressed again, it puts the background back. It needs the AI picture models, offered over the picture the first time. [Show me](locate:Image_FixBackground)
+- **AI upscale** (U) makes the picture twice as large by AI, then four times, then back to its own size. **Half size** (D) makes it half its size, then a quarter, then back. [Show me](locate:Image_FixUpscale,Image_FixDownscale)
 
 ## Details
 

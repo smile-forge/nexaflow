@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 
-namespace Nexaflow.IO.Common.Audio;
+namespace Nexaflow.Media.Audio;
 
 /// <summary>16-bit signed little-endian PCM — the form speech travels in — to and from samples in [-1, 1].</summary>
 public static class Pcm16

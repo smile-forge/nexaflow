@@ -38,7 +38,7 @@ using Microsoft.Extensions.Logging;
 using Nexaflow.Visuals.Common.Viewing;
 using Nexaflow.Core.Help;
 using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.IO.Common.Audio;
+using Nexaflow.Media.Audio;
 using Nexaflow.Visuals.Text.Printing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Visuals.Text.Painting;

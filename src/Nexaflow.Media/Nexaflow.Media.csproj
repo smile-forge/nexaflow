@@ -1,8 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- WPF-free media codecs Nexaflow carries as its own source: decoders inherited from elsewhere, kept memory-safe
-       managed code and grown here rather than wrapped as native libraries. Each lives in a folder of its own with
-       its licence beside it. -->
+  <!-- WPF-free media: the codecs Nexaflow carries as its own source — decoders inherited from elsewhere, kept memory-safe
+       managed code and grown here rather than wrapped as native libraries, each in a folder of its own with its licence
+       beside it — and the sound and video Windows plays and makes, through its own media stack: Audio (WASAPI speech
+       capture and playback, a song read through Media Foundation and played), Video (an MP4 written, its sound as AAC). -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -26,6 +27,9 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
     <InternalsVisibleTo Include="Nexaflow.Tests.Components" />
+    <!-- The Media Foundation interop and the WASAPI streams Audio and Video share, which their tests drive. -->
+    <InternalsVisibleTo Include="Nexaflow.Tests.IO" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Features.WindowsOS" />
   </ItemGroup>
 
 </Project>

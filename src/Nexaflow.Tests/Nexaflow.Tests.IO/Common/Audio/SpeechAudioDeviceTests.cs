@@ -1,4 +1,4 @@
-using Nexaflow.IO.Common.Audio;
+using Nexaflow.Media.Audio;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.IO.Common.Audio;

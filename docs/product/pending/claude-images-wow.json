@@ -1,0 +1,372 @@
+{
+  "branch": "claude/images-wow",
+  "nodes": {
+    "images-fixes": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/PictureFixes.cs",
+          "class": "PictureFixes"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Editing/Rendering/LevelFinder.cs",
+          "class": "LevelFinder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Editing/CuttingOut/MainSubject.cs",
+          "class": "MainSubject"
+        },
+        {
+          "type": "markdown",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Localization/en/help/Images.md",
+          "title_path": [
+            "Images",
+            "Quick fixes"
+          ]
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/PictureFixesTests.cs",
+            "class": "PictureFixesTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Images/ImagesViewerJourneyTests.cs",
+            "class": "ImagesViewerJourneyTests",
+            "method": "ImagesViewer_Journey"
+          }
+        ],
+        "theming": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Views/FeaturedPicture.axaml"
+          }
+        ]
+      }
+    },
+    "images-timeline": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/PictureTimeline.cs",
+          "class": "PictureTimeline"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Model/ShotFacts.cs",
+          "class": "ShotFactsCache"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Editing/Metadata/ExifLocator.cs",
+          "class": "ExifLocator"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/PictureTimelineTests.cs",
+            "class": "PictureTimelineTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Images/ImagesViewerJourneyTests.cs",
+            "class": "ImagesViewerJourneyTests",
+            "method": "ImagesViewer_Journey"
+          }
+        ],
+        "theming": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Views/ImageView.axaml",
+            "class": "ImageView",
+            "ast": "N:TimelineSurface"
+          }
+        ]
+      }
+    },
+    "images-map": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/PictureMap.cs",
+          "class": "PictureMap"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Views/Controls/WorldMap.cs",
+          "class": "WorldMap"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Map/WorldOutline.cs",
+          "class": "WorldOutline"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Map/PlaceClusters.cs",
+          "class": "PlaceClusters"
+        },
+        {
+          "type": "code",
+          "doc": "tools/maps/Build-Basemap.ps1"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/PictureMapTests.cs",
+            "class": "PictureMapTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Images/ImagesViewerJourneyTests.cs",
+            "class": "ImagesViewerJourneyTests",
+            "method": "ImagesViewer_Journey"
+          }
+        ],
+        "theming": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Views/Controls/WorldMap.cs",
+            "class": "WorldMap",
+            "method": "Render"
+          }
+        ]
+      }
+    },
+    "images-slideshow": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ImageViewModel.cs",
+          "class": "ImageViewModel",
+          "method": "OnIsAutoChanged"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ImageViewModel.cs",
+          "class": "ImageViewModel",
+          "method": "Advance"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImagesViewModelTests.cs",
+            "class": "ImagesViewModelTests",
+            "method": "AutoSpeed_RoundTrips_AndLabelsCorrectly"
+          }
+        ],
+        "theming": []
+      }
+    },
+    "images-film": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/PictureSlideshow.cs",
+          "class": "PictureSlideshow"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Model/KenBurns.cs",
+          "class": "KenBurns"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Model/KenBurns.cs",
+          "class": "SlideshowOrder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Services/SlideshowVideo.cs",
+          "class": "SlideshowVideo"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/MusicReader.cs",
+          "class": "MusicReader"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/MusicPlayback.cs",
+          "class": "MusicPlayback"
+        },
+        {
+          "type": "markdown",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Localization/en/help/Images.md",
+          "title_path": [
+            "Images",
+            "Films"
+          ]
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/PictureSlideshowTests.cs",
+            "class": "PictureSlideshowTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.IO/Common/Video/Mp4EncoderTests.cs",
+            "class": "Mp4EncoderTests",
+            "method": "AClipWithSound_CarriesItAsAac_WhichReadsBackAsTheToneWritten"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Images/ImagesViewerJourneyTests.cs",
+            "class": "ImagesViewerJourneyTests",
+            "method": "ImagesViewer_Journey"
+          }
+        ],
+        "theming": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Views/ImageView.axaml"
+          }
+        ]
+      }
+    },
+    "voice-session": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Assistant/Voice/VoiceSession.cs",
+          "class": "VoiceSession"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Assistant/Voice/SpokenConversation.cs",
+          "class": "SpokenConversation"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Assistant/Voice/PageVoiceAgent.cs",
+          "class": "PageVoiceAgent"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Audio/SpeechDevices.cs",
+          "class": "ISpeechDevices"
+        }
+      ]
+    },
+    "owned-video": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Providers/Nexaflow.Providers.AiHost/OwnedVideoGenerationProvider.cs",
+          "class": "OwnedVideoGenerationProvider"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Filming/FilmHandler.cs",
+          "class": "FilmHandler"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Filming/WanFilming.cs",
+          "class": "WanFilming"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Filming/WanSampler.cs",
+          "class": "WanSampler"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Filming/WanPromptEncoder.cs",
+          "class": "WanPromptEncoder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Filming/WanDenoiser.cs",
+          "class": "WanDenoiser"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Filming/WanDecoder.cs",
+          "class": "WanDecoder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Filming/WanFrameEncoder.cs",
+          "class": "WanFrameEncoder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost/Sampling/FlowUniPc.cs",
+          "class": "FlowUniPc"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Media/Video/Mp4Encoder.cs",
+          "class": "Mp4Encoder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Imaging/PictureDecoder.cs",
+          "class": "PictureDecoder"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.AiHost/Nexaflow.AiHost.Contracts/VideoMessages.cs",
+          "class": "FilmingMethod"
+        },
+        {
+          "type": "markdown",
+          "doc": "tools/ai-models/wan2.2-ti2v-5b/README.md",
+          "title_path": [
+            "Wan2.2-TI2V-5B and FastWan2.2-TI2V-5B for ONNX Runtime"
+          ]
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Providers/Nexaflow.Providers.AiHost/Nexaflow.Providers.AiHost.csproj"
+        }
+      ]
+    },
+    "images-thumbnails": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ImagesSurfaceTests.cs",
+            "class": "ImagesSurfaceTests",
+            "method": "ThumbnailsAreQueuedOnce_TheFirstTimeAGridViewIsShown"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/ThumbnailFallbackTests.cs",
+            "class": "ThumbnailFallbackTests"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 18,
+  "touched_nodes": [
+    "images-film",
+    "images-fixes",
+    "images-map",
+    "images-slideshow",
+    "images-thumbnails",
+    "images-timeline",
+    "owned-video",
+    "voice-session"
+  ]
+}

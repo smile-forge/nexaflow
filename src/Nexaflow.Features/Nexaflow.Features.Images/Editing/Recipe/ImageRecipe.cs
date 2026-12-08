@@ -18,9 +18,10 @@ public sealed record ImageRecipe
     /// <summary>The newest format version this build reads and writes. A recipe from a newer build is left alone, never
     /// rewritten. Version 2 added <see cref="Restore"/>, version 3 <see cref="CutOut"/>, version 4 <see cref="Erasures"/> and
     /// version 5 a <see cref="RecipeRegion"/> on a cut-out and an erasing step, and version 6 what the picture's scene depth
-    /// draws — <see cref="LensBlur"/> with the subject it keeps crisp, <see cref="DepthHaze"/> and a region step by distance (<see cref="RegionSceneDepth"/>);
+    /// draws — <see cref="LensBlur"/> with the subject it keeps crisp, <see cref="DepthHaze"/> and a region step by distance (<see cref="RegionSceneDepth"/>),
+    /// and version 7 a cut-out of the photo's main subject (<see cref="RecipeCutOut.MainSubject"/>);
     /// a recipe is written as the oldest version that holds what is in it, so a build from before reads every recipe it can.</summary>
-    public const int CurrentVersion = 6;
+    public const int CurrentVersion = 7;
 
     public static ImageRecipe Identity { get; } = new();
 
@@ -78,7 +79,7 @@ public sealed record ImageRecipe
 
     /// <summary>The version a file of this recipe is written as: the oldest that holds everything in it.</summary>
     [JsonIgnore]
-    public int WrittenVersion => AsksSceneDepth || SelectsByDistance ? 6 : UsesRegion ? 5 : !Erasures.IsEmpty ? 4 : CutOut is not null ? 3 : Restore is not null ? 2 : 1;
+    public int WrittenVersion => CutOut is { MainSubject: true } ? 7 : AsksSceneDepth || SelectsByDistance ? 6 : UsesRegion ? 5 : !Erasures.IsEmpty ? 4 : CutOut is not null ? 3 : Restore is not null ? 2 : 1;
 
     /// <summary>Whether anything in it selects by a region drawn by hand.</summary>
     private bool UsesRegion => Regions.Any();
@@ -370,14 +371,20 @@ public sealed record RecipeCutOut
     /// for nothing; null where none was drawn.</summary>
     public RecipeRegion? Region { get; init; }
 
+    /// <summary>The photo's main subject is kept — what stands nearest by its scene depth, around the middle of the frame — found
+    /// afresh by the models of the day and refined by <see cref="Clicks"/>, instead of a phrase or a box.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool MainSubject { get; init; }
+
     /// <summary>Whether picture selection is asked to pick anything: a phrase, a click or a box.</summary>
     [JsonIgnore]
-    public bool AsksPictureSelection => Phrase is not null || !Clicks.IsEmpty || Box is not null;
+    public bool AsksPictureSelection => Phrase is not null || !Clicks.IsEmpty || Box is not null || MainSubject;
 
     public bool Equals(RecipeCutOut? other) =>
-        other is not null && Clicks.AsSpan().SequenceEqual(other.Clicks.AsSpan()) && Box == other.Box && Phrase == other.Phrase && Region == other.Region;
+        other is not null && Clicks.AsSpan().SequenceEqual(other.Clicks.AsSpan()) && Box == other.Box && Phrase == other.Phrase && Region == other.Region
+        && MainSubject == other.MainSubject;
 
-    public override int GetHashCode() => HashCode.Combine(Clicks.Length, Box, Phrase, Region);
+    public override int GetHashCode() => HashCode.Combine(Clicks.Length, Box, Phrase, Region, MainSubject);
 
     /// <summary>The cut-out as one line of text, the same for the same cut-out: what its kept mask is filed by.</summary>
     public string Describe()
@@ -385,7 +392,9 @@ public sealed record RecipeCutOut
         string clicks = string.Create(System.Globalization.CultureInfo.InvariantCulture,
             $"clicks:{string.Join(";", Clicks.Select(c => $"{c.X:R},{c.Y:R},{(c.Include ? 1 : 0)}"))}");
         // A phrase's finds refined by clicks name the clicks too; a phrase alone is filed as it always was.
-        var picked = Phrase is { } phrase
+        var picked = MainSubject
+            ? Clicks.IsEmpty ? "subject" : $"subject|{clicks}"
+            : Phrase is { } phrase
             ? Clicks.IsEmpty ? $"phrase:{phrase}" : $"phrase:{phrase}|{clicks}"
             : string.Create(System.Globalization.CultureInfo.InvariantCulture,
                 $"{clicks}|box:{(Box is { } b ? $"{b.Left:R},{b.Top:R},{b.Right:R},{b.Bottom:R}" : "")}");

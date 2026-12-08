@@ -47,6 +47,17 @@ public class ImagesViewerJourneyTests : ImageEditJourneyBase
         CheckInvoke("Rotate right", "Image_RotateRight");
         CheckInvoke("Fit / actual-size toggle", "Image_FitMode");
 
+        // One-key fixes, from the Fix menu over the picture: each an edit, taken back here with Ctrl+Z. The AI ones are only looked for,
+        // as pressing them offers the models' download.
+        CheckDoes("Fix lists the one-key fixes", "Image_Fix", () => WaitForId("Image_FixTone", 3) is not null && Exists("Image_FixStraighten")
+                  && Exists("Image_FixBackground") && Exists("Image_FixUpscale") && Exists("Image_FixDownscale"));
+        CheckDoes("Auto tone is an edit, taken back with Ctrl+Z", "Image_FixTone", UndoEdit);
+        CheckDoes("Fix again", "Image_Fix", () => WaitForId("Image_FixDownscale", 3) is not null);
+        CheckDoes("Half size is an edit, taken back with Ctrl+Z", "Image_FixDownscale", UndoEdit);
+        CheckDoes("Fix once more", "Image_Fix", () => WaitForId("Image_FixStraighten", 3) is not null);
+        CheckInvoke("Straighten levels the picture, or says it stands level", "Image_FixStraighten");
+        Check("Whatever it did taken back", UndoEdit);
+
         // Details: what the picture's file says about it, in a panel beside it.
         Check("Details opens beside the picture", () => SetToggle("Image_Details", true) && WaitForFs(() => Exists("Image_DetailsPanel"), 3));
         Check("It names the picture's file", () => WaitForFs(() => MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Image_DetailsPanel"))
@@ -66,6 +77,14 @@ public class ImagesViewerJourneyTests : ImageEditJourneyBase
                       () => WaitForId("Image_ConversionNotice", 5) is not null && WaitForId("Image_ConversionDownload", 5) is not null);
             CheckDoes("Don't convert puts the offer away", "Image_ConversionOfferDismiss", () => WaitForGone("Image_ConversionDownload", 3));
         }
+    }
+
+    /// <summary>The last edit of the picture on show taken back, as a reader does with Ctrl+Z.</summary>
+    private bool UndoEdit()
+    {
+        FlaUI.Core.Input.Keyboard.TypeSimultaneously(FlaUI.Core.WindowsAPI.VirtualKeyShort.CONTROL, FlaUI.Core.WindowsAPI.VirtualKeyShort.KEY_Z);
+        FlaUI.Core.Input.Wait.UntilInputIsProcessed();
+        return true;
     }
 
     /// <summary>
@@ -93,12 +112,28 @@ public class ImagesViewerJourneyTests : ImageEditJourneyBase
         Check("The speed slider moves", () => MoveSlider("Image_AutoSpeed"));
         CheckInvoke("Auto-advance off", "Image_AutoAdvance");
 
+        // ── The film: played here, its music, its saving looked for ───────────
+        CheckDoes("Film offers playing, music and saving", "Image_Slideshow", () => WaitForId("Image_KenBurns", 3) is not null
+                  && Exists("Image_SlideshowMusic") && Exists("Image_SlideshowExport"));
+        Check("The film plays, each picture drifting", () => SetToggle("Image_KenBurns", true) && WaitForFs(() => Exists("Image_Next"), 10));
+        Check("Esc stops it", () =>
+        {
+            FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.ESCAPE);
+            FlaUI.Core.Input.Wait.UntilInputIsProcessed();
+            return true;
+        });
+
         // ── Sub-views, ending back on the carousel ────────────────────────────
         Check("Album view", () => SelectRadio("Image_ViewAlbum"));
         Check("Explore view", () => SelectRadio("Image_ViewExplore"));
         Check("Collage view", () => SelectRadio("Image_ViewCollage"));
         Check("The collage is a board to pan and zoom, the featured picture put away",
               () => WaitForFs(() => Exists("Image_Collage") && !Exists("Image_Surface"), 3));
+        Check("Timeline view, a day at a time", () => SelectRadio("Image_ViewTimeline")
+              && WaitForFs(() => Exists("Image_Timeline") && CountOf("Image_TimelineMonth") > 0, 15));
+        Check("A month jumps to its days", () => PressNth("Image_TimelineMonth", 0));
+        Check("Map view, saying how many pictures it places", () => SelectRadio("Image_ViewMap")
+              && WaitForFs(() => Exists("Image_Map") && WaitForId("Image_MapNote", 1)?.Name is { Length: > 0 } note && !note.Contains('…'), 15));
         Check("Carousel view", () => SelectRadio("Image_ViewCarousel") && WaitForFs(() => Exists("Image_Next"), 3));
     }
 
@@ -141,6 +176,19 @@ public class ImagesViewerJourneyTests : ImageEditJourneyBase
               && WaitForFs(() => WaitForId("Image_BurstsNote", 1)?.Name == "No bursts", 10));
         Check("So Keep the sharpest has nothing to do", () => WaitForId("Image_KeepSharpest", 3) is { IsEnabled: false });
         Check("The marks put away", () => SetToggle("Image_Bursts", false) && WaitForFs(() => !Exists("Image_KeepSharpest"), 3));
+
+        // The film: no song chosen, so none to clear; saved as an MP4 beside the pictures, how far it has got said, then called off.
+        CheckDoes("Film, to save the set as a video", "Image_Slideshow", () => WaitForId("Image_SlideshowExport", 3) is not null
+                  && !Exists("Image_SlideshowMusicClear"));
+        CheckDoes("Save as MP4 asks where", "Image_SlideshowExport", () => WaitFor(() => FindInAppWindows("FileBrowser_Ok"), 10) is not null);
+        Check("Saving says how far it has got", () => PressInDialog("FileBrowser_Ok") && WaitForFs(() => Exists("Image_SlideshowExportNote"), 20));
+        CheckDoes("Cancel calls it off, leaving no film behind", "Image_SlideshowExportCancel",
+                  () => WaitForFs(() => !Exists("Image_SlideshowExportNote") && !Directory.EnumerateFiles(folder, "*.mp4").Any(), 15));
+
+        // The map: two pictures that say nowhere, so it places none and lists nothing.
+        Check("The map says no picture is placed", () => SelectRadio("Image_ViewMap")
+              && WaitForFs(() => WaitForId("Image_MapNote", 1)?.Name == "None of these pictures says where it was taken", 10)
+              && !Exists("Image_MapChosenClose"));
     }
 
     /// <summary>A card picked with Ctrl+click, found by its picture's name among the album's cards — the tab and the breadcrumb bear it too.</summary>

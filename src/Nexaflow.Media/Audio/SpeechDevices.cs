@@ -1,4 +1,4 @@
-namespace Nexaflow.IO.Common.Audio;
+namespace Nexaflow.Media.Audio;
 
 /// <summary>
 /// The microphone and speakers a spoken conversation is held through, as the platform the app runs on opens them: the microphone
