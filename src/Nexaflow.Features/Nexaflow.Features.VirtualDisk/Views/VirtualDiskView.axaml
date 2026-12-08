@@ -1,16 +1,15 @@
 <!--
     The "As Disk" inspector: what the image is on the left (its name, format, capacity, partition scheme, and a card per volume
-    with how full it is); its contents in the middle as a tree drawn in a grid — a chevron opens a folder, as do a double-click,
-    Enter and Right, and Left closes it again; a header orders each folder's entries by its column — with a thin bar running
-    while the image is being read and the status line beneath; and the action strip on the right.
+    with how full it is); its contents in the middle on the shared file pane as an outline — a chevron opens a folder, as do a
+    double-click, Enter and Right, and Left closes it again; a header orders each folder's entries by its column — with a thin bar
+    running while the image is being read and the status line beneath; and the action strip on the right.
 -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Nexaflow.Features.VirtualDisk.ViewModels"
-             xmlns:views="using:Nexaflow.Features.VirtualDisk.Views"
+             xmlns:fpv="using:Nexaflow.Visuals.Avalonia.FilePane"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
-             xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
-             xmlns:conv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+
              xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
              xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
              x:Class="Nexaflow.Features.VirtualDisk.Views.VirtualDiskView"
@@ -72,43 +71,6 @@
             <Setter Property="MaxWidth" Value="48"/>
             <Setter Property="Margin" Value="0,3,0,0"/>
         </Style>
-
-        <!-- A size or a date in an entry's row. -->
-        <Style Selector="TextBlock.measure">
-            <Setter Property="Margin" Value="8,0"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
-        </Style>
-
-        <!-- An entry's name; a folder's in a heavier weight, so the tree's shape reads at a glance. -->
-        <Style Selector="TextBlock.name">
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-        </Style>
-        <Style Selector="TextBlock.name.folder">
-            <Setter Property="FontWeight" Value="SemiBold"/>
-        </Style>
-
-        <!-- A folder's chevron: pointing right while shut, down while open. -->
-        <Style Selector="Button.chevron Path">
-            <Setter Property="Data" Value="M 6 4 L 10 8 L 6 12"/>
-            <Setter Property="Stroke" Value="{DynamicResource TextMutedBrush}"/>
-        </Style>
-        <Style Selector="Button.chevron.open Path">
-            <Setter Property="Data" Value="M 4 6 L 8 10 L 12 6"/>
-            <Setter Property="Stroke" Value="{DynamicResource TextBrush}"/>
-        </Style>
-        <!-- A row a search found is washed; a folder on the way to one is not, so the wash marks what was asked for. Bound by
-             reflection: a row the grid hands on to another entry would otherwise keep its first entry's mark (Avalonia 12). -->
-        <Style Selector="tables|NexaGrid#Contents tables|NexaGridRow" x:DataType="vm:DiskNode">
-            <Setter Property="views:DiskRowMarks.IsSearchHit" Value="{ReflectionBinding IsSearchHit}"/>
-        </Style>
-        <Style Selector="tables|NexaGrid#Contents tables|NexaGridRow[(views|DiskRowMarks.IsSearchHit)=True]">
-            <Setter Property="Background" Value="{DynamicResource Search.RowWash}"/>
-        </Style>
     </UserControl.Styles>
 
     <Grid ColumnDefinitions="280,*,Auto">
@@ -163,54 +125,9 @@
             <ProgressBar Grid.Row="0" IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2"
                          Background="Transparent" Foreground="{DynamicResource AccentBrush}"/>
 
-            <!-- The contents: a tree drawn as rows, each indented under its folder. A row activated — double-click or Enter —
-                 opens or closes a folder and does nothing to a file: this tab inspects, it never launches. A header orders
-                 each folder's entries by its column, folders still first; a third click goes back to by name. -->
-            <tables:NexaGrid x:Name="Contents" Grid.Row="1" ItemsSource="{Binding VisibleRows}"
-                             SelectedItem="{Binding SelectedRow, Mode=TwoWay}" RowActivatedCommand="{Binding ActivateRowCommand}"
-                             RowHeight="26" FontSize="13" ShowsRowLines="False" IsReadOnly="True" CanCopyRows="True" CanReturnToOwnOrder="True"
-                             Padding="4" Background="{DynamicResource BgBrush}" BorderThickness="0"
-                             AutomationProperties.AutomationId="VirtualDisk_Contents">
-                <tables:NexaGridTemplateColumn x:DataType="vm:DiskNode" Header="{loc:Str VirtualDisk.Column.Name}" Width="380"
-                                               MinWidth="160" SortKey="Name" Text="{Binding Name}" NamesRow="True"
-                                               AutomationProperties.AutomationId="VirtualDisk_Column_Name">
-                    <DataTemplate x:DataType="vm:DiskNode">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
-                                    Margin="{Binding Depth, Converter={x:Static conv:DepthToMarginConverter.Instance}, ConverterParameter=14}">
-                            <!-- A folder's chevron opens it, read from the image the first time; a file keeps the room. -->
-                            <Panel Width="16" Height="16" Margin="4,0,0,0">
-                                <Button Classes="bare chevron" Classes.open="{Binding IsExpanded}" Focusable="False" IsVisible="{Binding IsFolder}"
-                                        Command="{Binding $parent[tables:NexaGrid].((vm:VirtualDiskViewModel)DataContext).ActivateRowCommand}"
-                                        CommandParameter="{Binding}"
-                                        AutomationProperties.Name="{Binding Name}"
-                                        AutomationProperties.AutomationId="VirtualDisk_RowExpand">
-                                    <Path Width="16" Height="16" StrokeThickness="1.5" StrokeJoin="Round"/>
-                                </Button>
-                            </Panel>
-                            <!-- Inside the disk image, so drawn by its kind from the name alone. -->
-                            <icons:FileIcon Path="{Binding Name}" IsFolder="{Binding IsFolder}" NameOnly="True"
-                                            VerticalAlignment="Center" Margin="2,0,6,0"/>
-                            <TextBlock Classes="name" Classes.folder="{Binding IsFolder}" Text="{Binding Name}"/>
-                        </StackPanel>
-                    </DataTemplate>
-                </tables:NexaGridTemplateColumn>
-
-                <tables:NexaGridTemplateColumn x:DataType="vm:DiskNode" Header="{loc:Str VirtualDisk.Column.Size}" Width="100"
-                                               SortKey="Size" Text="{Binding SizeText}"
-                                               AutomationProperties.AutomationId="VirtualDisk_Column_Size">
-                    <DataTemplate x:DataType="vm:DiskNode">
-                        <TextBlock Classes="measure" Text="{Binding SizeText}"/>
-                    </DataTemplate>
-                </tables:NexaGridTemplateColumn>
-
-                <tables:NexaGridTemplateColumn x:DataType="vm:DiskNode" Header="{loc:Str VirtualDisk.Column.Modified}" Width="140"
-                                               SortKey="Modified" Text="{Binding ModifiedText}"
-                                               AutomationProperties.AutomationId="VirtualDisk_Column_Modified">
-                    <DataTemplate x:DataType="vm:DiskNode">
-                        <TextBlock Classes="measure" Text="{Binding ModifiedText}"/>
-                    </DataTemplate>
-                </tables:NexaGridTemplateColumn>
-            </tables:NexaGrid>
+            <!-- The contents: the shared file pane rooted at the image, as an outline. A folder opens and shuts where it stands — its
+                 chevron, a double-click, Enter, Right and Left — and a file does nothing: this tab inspects, it never launches. -->
+            <fpv:FilePaneView Grid.Row="1" DataContext="{Binding Pane}" ShowsTree="False" AutomationProperties.AutomationId="VirtualDisk_Contents"/>
 
             <!-- The status line, with the "?" search chip at its right edge. -->
             <Border Grid.Row="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"

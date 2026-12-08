@@ -165,8 +165,8 @@ public sealed partial class FilePaneListing : ObservableObject
 
     private StringComparer NamesHere => StringComparer.FromComparison(_location.Folder?.NameComparison ?? StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Reorders <see cref="Entries"/> by the active sort without reading the place again. A sort needs the whole set,
-    /// so it commits with one Reset; a large set is sorted off the pane's thread.</summary>
+    /// <summary>Reorders <see cref="Entries"/> by the active sort without reading the place again: the rows move, or — a large set,
+    /// sorted off the pane's thread — the list is replaced with one Reset.</summary>
     private async void ResortEntries()
     {
         var path     = _location.CurrentPath;
@@ -179,7 +179,11 @@ public sealed partial class FilePaneListing : ObservableObject
 
         // A navigation may have replaced the contents while we were sorting.
         if (_location.CurrentPath != path) return;
-        Entries.ReplaceAll(sorted);
+
+        // The rows move rather than being replaced, so a view keeps its selection and the place it is scrolled to; past the streaming
+        // threshold moving every row costs more than drawing the list again, and it is replaced.
+        if (sorted.Count > StreamThreshold) Entries.ReplaceAll(sorted);
+        else Entries.MatchTo(sorted, row => (object)row, ReferenceEqualityComparer.Instance, (_, _) => true);
     }
 
     // ── Reading the place ─────────────────────────────────────────────────────

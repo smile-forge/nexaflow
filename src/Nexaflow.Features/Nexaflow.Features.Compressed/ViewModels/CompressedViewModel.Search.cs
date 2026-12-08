@@ -34,10 +34,6 @@ public sealed partial class CompressedViewModel : ISearchable
     /// tool result, not the filter — every match stays visible on the page.</summary>
     private const int SearchHitCap = 200;
 
-    /// <summary>Which folders the user had open before the search opened the way to its hits, so dismissing the search puts the tree
-    /// back rather than leaving it splayed open.</summary>
-    private HashSet<string>? _openBeforeSearch;
-
     [ObservableProperty] private bool _isSearchActive;
     [ObservableProperty] private int _searchMatchCount;
     [ObservableProperty] private string _currentSearchTerm = string.Empty;
@@ -108,51 +104,19 @@ public sealed partial class CompressedViewModel : ISearchable
 
     private async Task ApplyAsync(IReadOnlyList<ArchiveEntryNode> hits, string term)
     {
-        // Snapshot the user's own open folders once per search run, not per query — re-snapshotting on a second search would record
-        // the first search's opened way as "what they had open".
-        _openBeforeSearch ??= [.. Pane.Listing.Entries.Where(row => row.IsExpanded).Select(row => row.Path)];
-
-        var hitPaths = hits.Select(hit => _archive.EntryPath(hit.ArchivePath)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var shown    = new HashSet<string>(hitPaths, StringComparer.OrdinalIgnoreCase);
-        foreach (var hit in hits)
-            for (var above = ArchiveParentOf(hit.ArchivePath); above.Length > 0; above = ArchiveParentOf(above))
-                shown.Add(_archive.EntryPath(above));
-
-
-        Pane.Narrowing    = row => shown.Contains(row.Path);
         CurrentSearchTerm = term;
         SearchMatchCount  = hits.Count;
         IsSearchActive    = true;      // a zero-match search is still a result the user should see
-
-        // Every folder on the way to a hit is opened: a hit five folders down is no use to anyone if reaching it still takes five
-        // clicks.
-        foreach (var path in hitPaths) await Pane.Listing.RevealAsync(path);
-        foreach (var row in Pane.Listing.Entries) row.IsHighlighted = hitPaths.Contains(row.Path);
-    }
-
-    /// <summary>The folder an entry is in, as the archive names it; empty at the top.</summary>
-    private static string ArchiveParentOf(string archivePath)
-    {
-        var slash = archivePath.LastIndexOf('/');
-        return slash < 0 ? string.Empty : archivePath[..slash];
+        await Pane.ShowFoundAsync([.. hits.Select(hit => _archive.EntryPath(hit.ArchivePath))]);
     }
 
     [RelayCommand]
     private void ClearSearch()
     {
-
-        Pane.Narrowing    = null;
         IsSearchActive    = false;
         SearchMatchCount  = 0;
         CurrentSearchTerm = string.Empty;
-
-        foreach (var row in Pane.Listing.Entries) row.IsHighlighted = false;
-
-        // The folders the search opened shut again, the deepest first, so each shuts round what it holds.
-        if (_openBeforeSearch is { } open)
-            foreach (var row in Pane.Listing.Entries.Where(row => row.IsExpanded && !open.Contains(row.Path)).OrderByDescending(row => row.Depth).ToList())
-                Pane.Listing.Collapse(row);
-        _openBeforeSearch = null;
+        Pane.ClearFound();
     }
 
     /// <summary>Declared rather than omitted so the chip's bindings resolve instead of failing silently.

@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.VirtualDisk.Models;
 using Nexaflow.Features.VirtualDisk.ViewModels;
+using Nexaflow.FilePane;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.Tests.Fixtures;
@@ -75,6 +76,8 @@ public class VirtualDiskTreeTests
         vfs.EnumerateAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(_ => Listing([]));
         foreach (var (folder, entries) in folders)
             vfs.EnumerateAsync(folder, Arg.Any<CancellationToken>()).Returns(_ => Listing(entries));
+            // Each is a folder the page's pane opens, the image's own root among them.
+            PaneShells.AnswersAsFolders(vfs, folders.Keys);
         return vfs;
     }
 
@@ -83,14 +86,15 @@ public class VirtualDiskTreeTests
 
     private async Task<VirtualDiskViewModel> LoadedAsync(IVirtualFileSystem? vfs = null)
     {
-        var vm = new VirtualDiskViewModel(_vhd, Substitute.For<IShellServices>(), vfs ?? SeededVfs());
+        vfs ??= SeededVfs();
+        var vm = new VirtualDiskViewModel(_vhd, PaneShells.Over(vfs), vfs);
         await vm.WhenLoaded;
         return vm;
     }
 
-    private static string[] Rows(VirtualDiskViewModel vm) => vm.VisibleRows.Select(r => r.InnerPath).ToArray();
+    private string[] Rows(VirtualDiskViewModel vm) => PaneShells.InnerPaths(vm.Pane, _vhd);
 
-    private static DiskNode Row(VirtualDiskViewModel vm, string path) => vm.VisibleRows.Single(r => r.InnerPath == path);
+    private FilePaneItem Row(VirtualDiskViewModel vm, string path) => PaneShells.Row(vm.Pane, _vhd, path);
 
     // ── Right and Left ───────────────────────────────────────────────────────
 
@@ -98,59 +102,54 @@ public class VirtualDiskTreeTests
     public async Task Right_OpensTheSelectedFolder_ThenStepsIntoIt()
     {
         var vm = await LoadedAsync();
-        vm.SelectedRow = Row(vm, "docs");
+        var docs = Row(vm, "docs");
 
-        await vm.ExpandSelectedCommand.ExecuteAsync(null);
-
-        Assert.IsTrue(vm.SelectedRow!.IsExpanded, "the first Right opens the folder");
+        Assert.IsNull(await vm.Pane.Listing.StepInAsync(docs), "the first Right opens the folder, and leaves the selection on it");
+        Assert.IsTrue(docs.IsExpanded);
         CollectionAssert.AreEqual(new[] { "docs", "docs/img", "docs/a.txt", "docs/b.txt", "big.bin", "mid.log", "small.txt" }, Rows(vm));
-        Assert.AreEqual("docs", vm.SelectedRow.InnerPath, "and leaves the selection on it");
 
-        await vm.ExpandSelectedCommand.ExecuteAsync(null);
-
-        Assert.AreEqual("docs/img", vm.SelectedRow!.InnerPath, "the second steps into it, onto its first entry");
+        Assert.AreSame(Row(vm, "docs/img"), await vm.Pane.Listing.StepInAsync(docs), "the second steps into it, onto its first entry");
     }
 
     [TestMethod]
     public async Task Left_StepsOutToTheFolder_ThenClosesIt()
     {
         var vm = await LoadedAsync();
-        await vm.ActivateRowCommand.ExecuteAsync(Row(vm, "docs"));
-        vm.SelectedRow = Row(vm, "docs/a.txt");
+        var docs = Row(vm, "docs");
+        await vm.Pane.Navigation.OpenAsync(docs);
 
-        vm.CollapseSelectedCommand.Execute(null);
+        Assert.AreSame(docs, vm.Pane.Listing.StepOut(Row(vm, "docs/a.txt")), "a file has nothing to close, so Left goes up to its folder");
+        Assert.IsTrue(docs.IsExpanded);
 
-        Assert.AreEqual("docs", vm.SelectedRow!.InnerPath, "a file has nothing to close, so Left goes up to its folder");
-        Assert.IsTrue(vm.SelectedRow.IsExpanded);
-
-        vm.CollapseSelectedCommand.Execute(null);
-
-        Assert.IsFalse(Row(vm, "docs").IsExpanded, "and on an open folder it closes it");
+        Assert.IsNull(vm.Pane.Listing.StepOut(docs), "and on an open folder it closes it");
+        Assert.IsFalse(docs.IsExpanded);
         CollectionAssert.AreEqual(new[] { "docs", "big.bin", "mid.log", "small.txt" }, Rows(vm));
     }
 
     [TestMethod]
-    public async Task NothingSelected_TheKeysHaveNothingToDo()
+    public async Task Left_OnARowAtTheTop_HasNowhereToGo()
     {
         var vm = await LoadedAsync();
 
-        Assert.IsFalse(vm.ExpandSelectedCommand.CanExecute(null));
-        Assert.IsFalse(vm.CollapseSelectedCommand.CanExecute(null));
+        Assert.IsNull(vm.Pane.Listing.StepOut(Row(vm, "big.bin")), "the image's own root is no folder to step out to");
+        Assert.IsNull(await vm.Pane.Listing.StepInAsync(Row(vm, "big.bin")), "and a file has nothing to open");
     }
 
     [TestMethod]
     [CoversNode("vdisk-contents-tree")]
-    public async Task ClosingAFolderTheSelectionIsInside_HandsTheSelectionToIt()
+    public async Task ClosingAFolder_TakesEverythingUnderIt_AndSaysSoFirst()
     {
         var vm = await LoadedAsync();
         var docs = Row(vm, "docs");
-        await vm.ActivateRowCommand.ExecuteAsync(docs);
-        await vm.ActivateRowCommand.ExecuteAsync(Row(vm, "docs/img"));
-        vm.SelectedRow = Row(vm, "docs/img/logo.png");
+        await vm.Pane.Navigation.OpenAsync(docs);
+        await vm.Pane.Navigation.OpenAsync(Row(vm, "docs/img"));
+        var logo = Row(vm, "docs/img/logo.png");
+        IReadOnlyList<FilePaneItem> going = [];
+        vm.Pane.Listing.Shutting += (_, gone) => going = gone;
 
-        await vm.ActivateRowCommand.ExecuteAsync(docs);
+        await vm.Pane.Navigation.OpenAsync(docs);
 
-        Assert.AreSame(docs, vm.SelectedRow, "the row the selection was on has gone, so it goes to the folder that held it");
+        CollectionAssert.Contains(going.ToList(), logo, "told before the rows go, so a view whose selection is on one hands it to docs");
         CollectionAssert.AreEqual(new[] { "docs", "big.bin", "mid.log", "small.txt" }, Rows(vm),
                                   "and everything under docs leaves the list, img's rows too");
     }
@@ -161,10 +160,10 @@ public class VirtualDiskTreeTests
     {
         var vm = await LoadedAsync();
         var changes = new List<NotifyCollectionChangedAction>();
-        vm.VisibleRows.CollectionChanged += (_, e) => changes.Add(e.Action);
+        vm.Pane.Listing.Entries.CollectionChanged += (_, e) => changes.Add(e.Action);
 
-        await vm.ActivateRowCommand.ExecuteAsync(Row(vm, "docs"));
-        await vm.ActivateRowCommand.ExecuteAsync(Row(vm, "docs"));
+        await vm.Pane.Navigation.OpenAsync(Row(vm, "docs"));
+        await vm.Pane.Navigation.OpenAsync(Row(vm, "docs"));
 
         Assert.IsTrue(changes.Count > 0);
         CollectionAssert.DoesNotContain(changes, NotifyCollectionChangedAction.Reset,
@@ -178,32 +177,33 @@ public class VirtualDiskTreeTests
     public async Task AColumn_OrdersEveryFoldersEntries_WithinTheirFolder()
     {
         var vm = await LoadedAsync();
-        await vm.ActivateRowCommand.ExecuteAsync(Row(vm, "docs"));
-        var selected = vm.SelectedRow = Row(vm, "mid.log");
+        await vm.Pane.Navigation.OpenAsync(Row(vm, "docs"));
+        var selected = Row(vm, "mid.log");
         var changes = new List<NotifyCollectionChangedAction>();
-        vm.VisibleRows.CollectionChanged += (_, e) => changes.Add(e.Action);
+        vm.Pane.Listing.Entries.CollectionChanged += (_, e) => changes.Add(e.Action);
 
-        vm.SortContents("Size", ascending: false);
+        vm.Pane.Listing.SortBy(FilePaneSortKeys.Size);
+        vm.Pane.Listing.SortBy(FilePaneSortKeys.Size);   // the second click turns it round: largest first
 
         CollectionAssert.AreEqual(new[] { "docs", "docs/img", "docs/b.txt", "docs/a.txt", "big.bin", "mid.log", "small.txt" }, Rows(vm),
             "largest first in each folder, folders above files, and every entry still under its own folder");
-        Assert.AreSame(selected, vm.SelectedRow, "the rows move rather than being replaced, so the selection stays");
+        Assert.AreSame(selected, Row(vm, "mid.log"), "the rows move rather than being replaced, so a selection on one stays");
         CollectionAssert.DoesNotContain(changes, NotifyCollectionChangedAction.Reset);
     }
 
     [TestMethod]
     [CoversNode("vdisk-contents-order")]
-    public async Task AFolderOpenedAfterwards_IsListedTheSameWay_AndNoKeyGoesBackToByName()
+    public async Task AFolderOpenedAfterwards_IsListedTheSameWay_AndByNameAgainPutsItBack()
     {
         var vm = await LoadedAsync();
-        vm.SortContents("Size", ascending: true);
+        vm.Pane.Listing.SortBy(FilePaneSortKeys.Size);
 
-        await vm.ActivateRowCommand.ExecuteAsync(Row(vm, "docs"));
+        await vm.Pane.Navigation.OpenAsync(Row(vm, "docs"));
 
         CollectionAssert.AreEqual(new[] { "docs", "docs/img", "docs/a.txt", "docs/b.txt", "small.txt", "mid.log", "big.bin" }, Rows(vm),
             "docs is read after the order was chosen, and lists in it");
 
-        vm.SortContents(null, ascending: true);
+        vm.Pane.Listing.SortBy(FilePaneSortKeys.Name);
 
         CollectionAssert.AreEqual(new[] { "docs", "docs/img", "docs/a.txt", "docs/b.txt", "big.bin", "mid.log", "small.txt" }, Rows(vm));
     }

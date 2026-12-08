@@ -566,10 +566,73 @@
           }
         ]
       }
+    },
+    "vdisk-contents-tree": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.VirtualDisk/ViewModels/VirtualDiskViewModel.cs",
+          "class": "VirtualDiskViewModel",
+          "method": "ShowContentsAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.VirtualDisk/ViewModels/DiskEntryCommands.cs",
+          "class": "DiskEntryCommands"
+        },
+        {
+          "type": "node",
+          "target": "file-pane"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/VirtualDisk/VirtualDiskSurfaceTests.cs",
+            "class": "VirtualDiskSurfaceTests",
+            "method": "AFolderLoadsItsChildrenOnlyWhenItIsFirstOpened"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/VirtualDisk/VirtualDiskSurfaceTests.cs",
+            "class": "VirtualDiskSurfaceTests",
+            "method": "CollapsingAFolderTakesItsChildrenOffTheList_ButKeepsThemLoaded"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/VirtualDisk/VirtualDiskSurfaceTests.cs",
+            "class": "VirtualDiskSurfaceTests",
+            "method": "TheRootListsFoldersBeforeFiles"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/VirtualDisk/VirtualDiskViewModelTests.cs",
+            "class": "VirtualDiskViewModelTests",
+            "method": "OpeningAFile_NeverOpensAnything"
+          }
+        ]
+      }
+    },
+    "vdisk-contents-order": {
+      "links": [
+        {
+          "type": "node",
+          "target": "file-pane-engine"
+        }
+      ]
+    },
+    "vdisk-tree-keys": {
+      "links": [
+        {
+          "type": "node",
+          "target": "file-pane-engine"
+        }
+      ]
     }
   },
   "is_empty": false,
-  "changed_sets": 31,
+  "changed_sets": 35,
   "touched_nodes": [
     "compressed-entry-tree",
     "console-files-panel",
@@ -577,6 +640,9 @@
     "file-pane-providers",
     "file-pane-reach",
     "file-pane-view",
+    "vdisk-contents-order",
+    "vdisk-contents-tree",
+    "vdisk-tree-keys",
     "win-cux-file-picker",
     "win-cux-folder-picker",
     "winfs-cloud-status",

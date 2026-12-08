@@ -56,4 +56,16 @@ internal static class PaneShells
     public static FilePaneItem Row(FilePaneModel pane, string root, string innerPath) =>
         pane.Listing.Entries.Single(row => string.Equals(Path.GetRelativePath(root, row.Path).Replace(Path.DirectorySeparatorChar, '/'),
                                                          innerPath, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Makes a stubbed <paramref name="vfs"/> answer as a file system does about <paramref name="folders"/> — each a folder a pane can
+    /// open — and about any path: its parent is the folder holding it, and names compare as Windows compares them.
+    /// </summary>
+    public static void AnswersAsFolders(IVirtualFileSystem vfs, IEnumerable<string> folders)
+    {
+        vfs.GetNameComparison(Arg.Any<string>()).Returns(StringComparison.OrdinalIgnoreCase);
+        vfs.GetParentPath(Arg.Any<string>()).Returns(call => Path.GetDirectoryName(call.Arg<string>()));
+        foreach (var folder in folders)
+            vfs.IsDirectoryAsync(folder, Arg.Any<System.Threading.CancellationToken>()).Returns(new System.Threading.Tasks.ValueTask<bool>(true));
+    }
 }

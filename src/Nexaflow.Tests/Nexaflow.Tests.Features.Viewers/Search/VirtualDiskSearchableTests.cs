@@ -8,6 +8,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.Search;
 using Nexaflow.Features.VirtualDisk.Handlers;
 using Nexaflow.Features.VirtualDisk.ViewModels;
+using Nexaflow.FilePane;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.Search;
@@ -104,6 +105,8 @@ public class VirtualDiskSearchableTests : SearchableContentConformanceTests
         vfs.EnumerateAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(_ => Listing([]));
         foreach (var (folder, entries) in folders)
             vfs.EnumerateAsync(folder, Arg.Any<CancellationToken>()).Returns(_ => Listing(entries));
+        // Each is a folder the page's pane opens, the image's own root among them.
+        PaneShells.AnswersAsFolders(vfs, folders.Keys);
         return vfs;
     }
 
@@ -112,7 +115,8 @@ public class VirtualDiskSearchableTests : SearchableContentConformanceTests
 
     private async Task<VirtualDiskViewModel> BuildAsync(IVirtualFileSystem? vfs = null)
     {
-        var vm = new VirtualDiskViewModel(_vhd, RunningShell(), vfs ?? SeededVfs());
+        vfs ??= SeededVfs();
+        var vm = new VirtualDiskViewModel(_vhd, PaneShells.Over(vfs, RunningShell()), vfs);
         await vm.WhenLoaded;
         return vm;
     }
@@ -123,8 +127,10 @@ public class VirtualDiskSearchableTests : SearchableContentConformanceTests
     {
         var vm = (VirtualDiskViewModel)page;
         return $"{vm.IsSearchActive}|{vm.SearchMatchCount}|{vm.CurrentSearchTerm}|{vm.IsSearchTruncated}|" +
-               string.Join(",", vm.VisibleRows.Select(r => $"{r.InnerPath}{(r.IsSearchHit ? "*" : "")}"));
+               string.Join(",", PaneShells.Shown(vm.Pane).Select(r => $"{Inner(r)}{(r.IsHighlighted ? "*" : "")}"));
     }
+
+    private string Inner(FilePaneItem row) => Path.GetRelativePath(_vhd, row.Path).Replace(Path.DirectorySeparatorChar, '/');
 
     private static SearchRequest Query(string text) =>
         SearchSyntax.ParseRequest(text, [new GlobTermRecognizer()]);
@@ -132,8 +138,7 @@ public class VirtualDiskSearchableTests : SearchableContentConformanceTests
     private static string[] Ids(SearchOutcome outcome) =>
         outcome.Hits.Select(h => h.Id).OrderBy(s => s, StringComparer.Ordinal).ToArray();
 
-    private static string[] Rows(VirtualDiskViewModel vm) =>
-        vm.VisibleRows.Select(r => r.InnerPath).ToArray();
+    private string[] Rows(VirtualDiskViewModel vm) => PaneShells.InnerPaths(vm.Pane, _vhd);
 
     // ── Disk-specific behaviour beyond the shared contract ────────────────────
 
@@ -169,8 +174,8 @@ public class VirtualDiskSearchableTests : SearchableContentConformanceTests
         CollectionAssert.AreEqual(new[] { "docs", DeepHit, RootHit }, Rows(vm),
             "folders first, then files — and 'docs' is opened, or the hit inside it is unreachable");
         Assert.AreEqual(2, vm.SearchMatchCount, "the folder is context, not a match");
-        Assert.IsFalse(vm.VisibleRows.Single(r => r.InnerPath == "docs").IsSearchHit,
-            "…and it says so, so the wash marks only what was asked for");
+        Assert.IsFalse(PaneShells.Row(vm.Pane, _vhd, "docs").IsHighlighted, "…and it says so, so the wash marks only what was asked for");
+        Assert.IsTrue(PaneShells.Row(vm.Pane, _vhd, DeepHit).IsHighlighted);
     });
 
     [TestMethod]
@@ -192,20 +197,19 @@ public class VirtualDiskSearchableTests : SearchableContentConformanceTests
     });
 
     [TestMethod]
-    public void ClearSearch_ReReadsTheImageRoot() => WithPage(async page =>
+    public void ClearSearch_ShowsEveryRowAgain_WithTheFoldersItOpenedShut() => WithPage(async page =>
     {
         var vm = (VirtualDiskViewModel)page;
         var before = Rows(vm);
         await vm.SearchAsync(Query("alpha42"), display: true, default);
-        CollectionAssert.AreNotEqual(before, Rows(vm), "the search replaced the tree");
+        CollectionAssert.AreNotEqual(before, Rows(vm), "the search narrowed the rows");
 
-        await vm.ClearSearchCommand.ExecuteAsync(null);
+        vm.ClearSearchCommand.Execute(null);
 
         Assert.IsFalse(vm.IsSearchActive);
         Assert.AreEqual(string.Empty, vm.CurrentSearchTerm);
-        CollectionAssert.AreEqual(before, Rows(vm),
-            "the filtered tree is a different tree, so the real one is read back rather than un-hidden");
-        Assert.IsFalse(vm.VisibleRows.Any(r => r.IsSearchHit));
+        CollectionAssert.AreEqual(before, Rows(vm), "every row again, and 'docs' shut as it was before the search opened it");
+        Assert.IsFalse(vm.Pane.Listing.Entries.Any(r => r.IsHighlighted));
     });
 
     [TestMethod]
@@ -252,7 +256,8 @@ public class VirtualDiskSearchableTests : SearchableContentConformanceTests
     {
         var notADisk = Path.Combine(_dir, "notadisk.vhd");
         System.IO.File.WriteAllBytes(notADisk, [0x00, 0x01, 0x02, 0x03]);
-        var vm = new VirtualDiskViewModel(notADisk, RunningShell(), SeededVfs());
+        var vfs = SeededVfs();
+        var vm = new VirtualDiskViewModel(notADisk, PaneShells.Over(vfs, RunningShell()), vfs);
         await vm.WhenLoaded;
 
         var outcome = await vm.SearchAsync(Query("alpha42"), display: false, default);

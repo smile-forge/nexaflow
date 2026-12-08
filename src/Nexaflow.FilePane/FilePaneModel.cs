@@ -143,6 +143,48 @@ public sealed partial class FilePaneModel : ObservableObject
     [RelayCommand]
     private Task ToggleOutline(FilePaneItem? folder) => folder is null ? Task.CompletedTask : Listing.ToggleAsync(folder);
 
+    // ── What a host's search found ────────────────────────────────────────────
+
+    // The folders the person had open before a search opened the way to what it found, so clearing it hands the outline back as it
+    // was rather than splayed open; null while nothing found is shown.
+    private HashSet<string>? _openBeforeFound;
+
+    /// <summary>
+    /// Answers a host's search in place: only <paramref name="found"/> and the folders on the way to each are shown, every one of those
+    /// folders opened — a find five folders down is no use if reaching it still takes five clicks — and each found row washed, apart from
+    /// the folders that are only on the way to one. Shown again, the outline the person had open before the first stays remembered.
+    /// </summary>
+    public async Task ShowFoundAsync(IReadOnlyCollection<string> found)
+    {
+        var names = StringComparer.FromComparison(Location.Folder?.NameComparison ?? StringComparison.OrdinalIgnoreCase);
+        _openBeforeFound ??= new HashSet<string>(Listing.Entries.Where(row => row.IsExpanded).Select(row => row.Path), names);
+
+        var root  = CurrentPath;
+        var hits  = new HashSet<string>(found, names);
+        var shown = new HashSet<string>(hits, names);
+        foreach (var path in hits)
+            for (var above = Source.ParentOf(path); above is not null && !names.Equals(above, root) && Source.IsWithin(above, root);
+                 above = Source.ParentOf(above))
+                shown.Add(above);
+
+        Narrowing = row => shown.Contains(row.Path);
+        foreach (var path in hits) await Listing.RevealAsync(path);
+        foreach (var row in Listing.Entries) row.IsHighlighted = hits.Contains(row.Path);
+    }
+
+    /// <summary>Shows every row again, washes none, and shuts the folders the search opened — the deepest first, so each shuts round
+    /// what it holds — handing the outline back as the person had it.</summary>
+    public void ClearFound()
+    {
+        Narrowing = null;
+        foreach (var row in Listing.Entries) row.IsHighlighted = false;
+
+        if (_openBeforeFound is { } open)
+            foreach (var row in Listing.Entries.Where(row => row.IsExpanded && !open.Contains(row.Path)).OrderByDescending(row => row.Depth).ToList())
+                Listing.Collapse(row);
+        _openBeforeFound = null;
+    }
+
     private void OnLocationChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName != nameof(FilePaneLocation.Folder)) return;
