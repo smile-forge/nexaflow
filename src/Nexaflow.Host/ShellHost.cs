@@ -10,7 +10,7 @@ using Nexaflow.Providers.AiHost;
 using Nexaflow.Localization;
 using System.IO;
 using Nexaflow.Interaction;
-using Nexaflow.IO.Common.Audio;
+using Nexaflow.Media.Audio;
 using Nexaflow.Markdown.Layout.Printing;
 using Nexaflow.Features.Common.Help;
 using Nexaflow.Markdown.Mermaid;

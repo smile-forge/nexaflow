@@ -1,6 +1,6 @@
 using System.Threading.Channels;
 using Nexaflow.Features.Common.ClientTools;
-using Nexaflow.IO.Common.Audio;
+using Nexaflow.Media.Audio;
 using Nexaflow.IO.Common.Speech;
 using Nexaflow.Providers.Common;
 

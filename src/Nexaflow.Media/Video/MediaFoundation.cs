@@ -2,12 +2,12 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Runtime.Versioning;
 
-namespace Nexaflow.IO.Common.Video;
+namespace Nexaflow.Media.Video;
 
 /// <summary>
-/// Just enough Media Foundation to encode a clip: a sink writer onto a .NET stream, the media types that describe its
-/// one video stream, and the samples and buffers that carry its frames. Slots of an interface this code never calls are
-/// left as gaps (<c>_VtblGap</c>), so each declares only what is used.
+/// Just enough Media Foundation to encode a clip and to read a song: a sink writer onto a .NET stream, the media types that
+/// describe its video stream and its sound, the samples and buffers that carry them, and a source reader that decodes a song
+/// to PCM. Slots of an interface this code never calls are left as gaps (<c>_VtblGap</c>), so each declares only what is used.
 /// </summary>
 [SupportedOSPlatform("windows")]
 internal static class MediaFoundation
@@ -45,6 +45,16 @@ internal static class MediaFoundation
     public const uint PrimariesBt709  = 2;    // MFVideoPrimaries_BT709
     public const uint Transfer709     = 5;    // MFVideoTransFunc_709
 
+    public static readonly Guid MediaTypeAudio             = new("73647561-0000-0010-8000-00aa00389b71");
+    public static readonly Guid FormatPcm                  = new("00000001-0000-0010-8000-00aa00389b71");
+    public static readonly Guid FormatAac                  = new("00001610-0000-0010-8000-00aa00389b71");
+    public static readonly Guid AudioChannels              = new("37e48bf5-645e-4c5b-89de-ada9e29b696a");
+    public static readonly Guid AudioSamplesPerSecond      = new("5faeeae7-0290-4c31-9e8a-c534f68d9dba");
+    public static readonly Guid AudioAverageBytesPerSecond = new("1aab75c8-cfef-451c-ab95-ac034b8e1731");
+    public static readonly Guid AudioBlockAlignment        = new("322de230-9eeb-43bd-ab7a-ff412251541d");
+    public static readonly Guid AudioBitsPerSample         = new("f2deb57f-40fa-4764-aa33-ed4f2d1ff669");
+    public static readonly Guid AllSamplesIndependent      = new("c9173739-5e56-461c-b713-46fb995cb95f");
+
     [DllImport("mfplat.dll", ExactSpelling = true)]
     public static extern int MFStartup(uint version, uint flags);
 
@@ -69,9 +79,25 @@ internal static class MediaFoundation
     [DllImport("mfreadwrite.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
     public static extern int MFCreateSinkWriterFromURL(string? outputUrl, IntPtr byteStream, IMFAttributes attributes, out IMFSinkWriter writer);
 
+    [DllImport("mfreadwrite.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    public static extern int MFCreateSourceReaderFromURL(string url, IMFAttributes? attributes, out IMFSourceReader reader);
+
     public static void Check(int hr)
     {
         if (hr < 0) Marshal.ThrowExceptionForHR(hr);
+    }
+
+    /// <summary>16-bit PCM of <paramref name="channels"/> interleaved at <paramref name="rate"/>: what a song is read as, and what a clip's sound is written from.</summary>
+    public static void DescribePcm(IMFMediaType type, int rate, int channels)
+    {
+        Check(type.SetGUID(MajorType, MediaTypeAudio));
+        Check(type.SetGUID(Subtype, FormatPcm));
+        Check(type.SetUINT32(AudioChannels, (uint)channels));
+        Check(type.SetUINT32(AudioSamplesPerSecond, (uint)rate));
+        Check(type.SetUINT32(AudioBitsPerSample, 16));
+        Check(type.SetUINT32(AudioBlockAlignment, (uint)(2 * channels)));
+        Check(type.SetUINT32(AudioAverageBytesPerSecond, (uint)(2 * channels * rate)));
+        Check(type.SetUINT32(AllSamplesIndependent, 1));
     }
 
     [ComImport, Guid("2cd2d921-c447-44a7-a13c-4adabfc247e3"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -101,7 +127,8 @@ internal static class MediaFoundation
         [PreserveSig] int SetSampleTime(long time);
         void _VtblGap2_1();    // GetSampleDuration
         [PreserveSig] int SetSampleDuration(long duration);
-        void _VtblGap3_3();    // GetBufferCount, GetBufferByIndex, ConvertToContiguousBuffer
+        void _VtblGap3_2();    // GetBufferCount, GetBufferByIndex
+        [PreserveSig] int ConvertToContiguousBuffer(out IMFMediaBuffer buffer);
         [PreserveSig] int AddBuffer(IMFMediaBuffer buffer);
     }
 
@@ -123,6 +150,30 @@ internal static class MediaFoundation
         [PreserveSig] int WriteSample(uint streamIndex, IMFSample sample);
         void _VtblGap1_4();    // SendStreamTick, PlaceMarker, NotifyEndOfSegment, Flush
         [PreserveSig] int FinalizeWriting();
+    }
+
+    [ComImport, Guid("70ae66f2-c809-4e4f-8915-bdcb406b7993"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IMFSourceReader
+    {
+        void _VtblGap1_1();    // GetStreamSelection
+        [PreserveSig] int SetStreamSelection(uint streamIndex, [MarshalAs(UnmanagedType.Bool)] bool selected);
+        void _VtblGap2_2();    // GetNativeMediaType, GetCurrentMediaType
+        [PreserveSig] int SetCurrentMediaType(uint streamIndex, IntPtr reserved, IMFMediaType mediaType);
+        [PreserveSig] int SetCurrentPosition(in Guid timeFormat, in PropVariant position);
+        [PreserveSig] int ReadSample(uint streamIndex, uint controlFlags, out uint actualStreamIndex, out uint streamFlags, out long timestamp,
+                                     out IMFSample? sample);
+    }
+
+    /// <summary>A PROPVARIANT holding a 64-bit number — the only kind a position is given as here.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct PropVariant
+    {
+        public const ushort Int64 = 20;   // VT_I8
+
+        public ushort Type;
+        private readonly ushort _reserved1, _reserved2, _reserved3;
+        public long Value;
+        private readonly long _rest;
     }
 
     /// <summary>A .NET stream as the COM stream Media Foundation writes the file through.</summary>

@@ -288,6 +288,30 @@ public class PanZoomSurfaceTests
     });
 
     [TestMethod]
+    public void AHostsSlowMove_GlidesOverItsOwnLength_AboutThePointTheViewsShare_AndAHandStopsItWhereItIs() => AvaloniaSession.Run(() =>
+    {
+        var surface = Over(800, 600);
+        Showing(surface, window =>
+        {
+            var from = new PanZoomView(0.5, 0, 0);
+            var to = new PanZoomView(0.625, -50, -37.5);   // in on the middle: the content's (400, 300) drawn at the viewport's middle throughout
+            surface.RestoreView(from);
+            surface.MoveTo(to, TimeSpan.FromSeconds(2));
+
+            Assert.AreEqual(to, surface.View, "where it is going is its view at once");
+            Frames(window, 20);
+            var drawn = Drawn(surface);
+            Assert.IsTrue(drawn.Scale > from.Scale && drawn.Scale < to.Scale, "a while on, still on its way: it takes its own length, not a step's");
+            Assert.AreEqual(200, (200 - drawn.X) / drawn.Scale * from.Scale + from.X, 1e-6, "the point the two views share stays put");
+
+            window.MouseDown(new Point(100, 100), MouseButton.Left);
+            window.MouseUp(new Point(100, 100), MouseButton.Left);
+            Assert.AreEqual(drawn.Scale, surface.View.Scale, 0.02, "a hand stops it where it is drawn");
+            Assert.AreEqual(surface.View, Drawn(surface));
+        });
+    });
+
+    [TestMethod]
     public void AHostsRestoredView_AFitForSomethingNew_AndNoGlideTime_LandAtOnce() => AvaloniaSession.Run(() =>
     {
         var surface = Over(800, 600);

@@ -1,5 +1,5 @@
 using System.Text.Json.Nodes;
-using Nexaflow.IO.Common.Audio;
+using Nexaflow.Media.Audio;
 using Nexaflow.IO.Usb.Diagnostics;
 
 namespace Nexaflow.Features.UsbProbe.AudioTools;

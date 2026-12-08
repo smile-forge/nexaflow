@@ -1,5 +1,5 @@
 using Nexaflow.Features.Common.ClientTools;
-using Nexaflow.IO.Common.Audio;
+using Nexaflow.Media.Audio;
 using Nexaflow.Session.Localization;
 
 namespace Nexaflow.Assistant;

@@ -36,6 +36,12 @@ public sealed partial class ComparePane : ObservableObject, IFeaturedPicture, ID
 
     public PictureStage Stage { get; }
 
+    /// <summary>A comparison only shows its pictures: they are fixed where each is viewed on its own.</summary>
+    public PictureFixes? Fixes => null;
+
+    /// <summary>A comparison's pictures hold still.</summary>
+    public KenBurnsShot? Moving => null;
+
     public Bitmap? CurrentImage => Stage.CurrentImage;
 
     public Bitmap? Preview => null;

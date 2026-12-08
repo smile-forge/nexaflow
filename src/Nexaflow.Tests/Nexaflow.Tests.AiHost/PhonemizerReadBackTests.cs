@@ -5,7 +5,7 @@ using Nexaflow.AiHost.Client;
 using Nexaflow.AiHost.Contracts;
 using Nexaflow.AiHost.Speech;
 using Nexaflow.AiHost.Speech.Phonemes;
-using Nexaflow.IO.Common.Audio;
+using Nexaflow.Media.Audio;
 using Nexaflow.Media.Audio;
 using Nexaflow.Tests.Fixtures;
 

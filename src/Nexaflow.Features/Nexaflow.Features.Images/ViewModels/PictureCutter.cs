@@ -214,12 +214,12 @@ public sealed partial class PictureCutter : ObservableObject
     /// </summary>
     public async Task KeepPickedAsync(RecipeCutOut cutOut, CancellationToken ct)
     {
-        if (_selection is not { State: ToolModelsState.Ready } selection || _photo is not { } photo || cutOut.Phrase is not null || cutOut.Region is not null) return;
+        if (_selection is not { State: ToolModelsState.Ready } selection || _photo is not { } photo || cutOut.Phrase is not null || cutOut.Region is not null || cutOut.MainSubject) return;
         var opened = await Open();
         int width = opened.Photo.Width, height = opened.Photo.Height;
         var mask = await opened.Session.SelectAsync([.. cutOut.Clicks.Select(c => new PicturePoint(c.X, c.Y, c.Include))],
                                                     cutOut.Box is { } b ? new PictureBox(b.Left, b.Top, b.Right, b.Bottom) : null, width, height, ct);
-        await _services.CutOuts.KeepPickedAsync(photo, cutOut, CutOutMasks.ModelsVersionFor(cutOut, selection), mask.Pixels, width, height, ct);
+        await _services.CutOuts.KeepPickedAsync(photo, cutOut, CutOutMasks.ModelsVersionFor(cutOut, selection, _services.SceneDepth), mask.Pixels, width, height, ct);
     }
 
     /// <summary>Everything <paramref name="phrase"/> names in the photo, surest first, each at the size picks are shown at — asked
