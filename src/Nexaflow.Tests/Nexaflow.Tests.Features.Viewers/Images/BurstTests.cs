@@ -174,33 +174,10 @@ public class BurstTests
         using var data = scene.Encode(SKEncodedImageFormat.Jpeg, 95);
         var file = data.ToArray();
         if (taken is { } when)
-            file = editing.Metadata.Write(file, ImageContainer.Jpeg, new MetadataBlocks { Exif = TakenAt(when) });
+            file = editing.Metadata.Write(file, ImageContainer.Jpeg, new MetadataBlocks { Exif = ExifShots.Block(when) });
         var path = Path.Combine(dir, name);
         File.WriteAllBytes(path, file);
         return path;
-    }
-
-    /// <summary>A little-endian EXIF block saying only when the shot was taken: the first directory pointing to the EXIF one, holding DateTimeOriginal.</summary>
-    private static byte[] TakenAt(DateTime when)
-    {
-        var block = new byte[64];
-        "II"u8.CopyTo(block);
-        BitConverter.TryWriteBytes(block.AsSpan(2), (ushort)42);
-        BitConverter.TryWriteBytes(block.AsSpan(4), 8u);
-        Entry(8, 0x8769, 4, 1, 26);          // the first directory: where the EXIF one is
-        Entry(26, 0x9003, 2, 20, 44);        // the EXIF directory: DateTimeOriginal, out of line
-        Encoding.ASCII.GetBytes(when.ToString("yyyy:MM:dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)).CopyTo(block, 44);
-        return block;
-
-        void Entry(int at, ushort tag, ushort type, uint count, uint value)
-        {
-            BitConverter.TryWriteBytes(block.AsSpan(at), (ushort)1);
-            BitConverter.TryWriteBytes(block.AsSpan(at + 2), tag);
-            BitConverter.TryWriteBytes(block.AsSpan(at + 4), type);
-            BitConverter.TryWriteBytes(block.AsSpan(at + 6), count);
-            BitConverter.TryWriteBytes(block.AsSpan(at + 10), value);
-            // the next directory's offset, at + 14, stays zero
-        }
     }
 
     private static bool Within(Func<bool> condition, int seconds = 20)

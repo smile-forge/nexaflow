@@ -22,7 +22,8 @@ namespace Nexaflow.Features.Images.Services;
 /// <summary>
 /// Populates album thumbnails off the UI thread and marshals the results onto their <see cref="ImageThumbItem"/>s in
 /// batches, so cells fill in progressively while their placeholders show in the meantime. An edited photo's
-/// thumbnail is drawn through its recipe, as the viewer shows it; every other comes from the shell's thumbnail cache.
+/// thumbnail is drawn through its recipe, as the viewer shows it; every other comes from the shell's thumbnail cache, or,
+/// where Windows has none, is decoded small by the feature's own decoders.
 /// </summary>
 public sealed class ThumbnailLoadTask : IBackgroundTask
 {
@@ -71,7 +72,9 @@ public sealed class ThumbnailLoadTask : IBackgroundTask
             ct.ThrowIfCancellationRequested();
             if (loaded >= MaxThumbnails) break;
 
-            var bmp = await EditedThumbnailAsync(item.FilePath) ?? ShellThumbnail.TryGet(item.FilePath, _size);
+            var bmp = await EditedThumbnailAsync(item.FilePath)
+                   ?? ShellThumbnail.TryGet(item.FilePath, _size)
+                   ?? await DecodedThumbnailAsync(item.FilePath, ct);
             if (bmp is null) continue;
 
             loaded++;
@@ -111,6 +114,25 @@ public sealed class ThumbnailLoadTask : IBackgroundTask
         catch (Exception ex) when (ex is ImageDecodeException or IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException)
         {
             return null;   // the shell's thumbnail of the unedited photo is shown instead
+        }
+    }
+
+    /// <summary>
+    /// The photo decoded at the thumbnail's size by the feature's own decoders and stood upright, for a file the shell has no
+    /// thumbnail of; null when no decoder reads it, so its card keeps its placeholder.
+    /// </summary>
+    private async Task<Bitmap?> DecodedThumbnailAsync(string path, CancellationToken ct)
+    {
+        try
+        {
+            using var decoded = await _editing.DecodeAsync(path, _size, ct);
+            double scale = Math.Min(1, _size / Math.Max(decoded.SourceSize.Width, decoded.SourceSize.Height));
+            using var pipeline = _editing.Pipeline(decoded, cache: false);
+            return SkiaBitmaps.ToBitmap(pipeline.Render(ImageRecipe.Identity, new RenderRequest(RenderFrame.Output, scale)));
+        }
+        catch (Exception ex) when (ex is ImageDecodeException or IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException)
+        {
+            return null;
         }
     }
 

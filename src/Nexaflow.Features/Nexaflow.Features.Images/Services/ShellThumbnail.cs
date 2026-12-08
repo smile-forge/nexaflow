@@ -7,12 +7,14 @@ namespace Nexaflow.Features.Images.Services;
 
 /// <summary>
 /// Wraps the Windows shell's <c>IShellItemImageFactory</c> so album thumbnails come from the same
-/// cache Explorer uses (real image previews, falling back to the file's icon). The returned bitmap
-/// is immutable, so it can be handed to the UI thread from a background populate loop.
+/// cache Explorer uses. It asks for a picture of the file only, never its type's icon: where Windows
+/// has no thumbnail (no handler for the type, or a folder it makes none for) the answer is null, so
+/// the caller draws one itself rather than showing an icon as if it were the photo. The returned
+/// bitmap is immutable, so it can be handed to the UI thread from a background populate loop.
 /// </summary>
 internal static class ShellThumbnail
 {
-    /// <summary>Returns a thumbnail (≈<paramref name="size"/> px square) for <paramref name="path"/>, or null.</summary>
+    /// <summary>Returns the shell's thumbnail (≈<paramref name="size"/> px square) of <paramref name="path"/>, or null where it has none.</summary>
     public static Bitmap? TryGet(string path, int size)
     {
         IShellItemImageFactory? factory = null;
@@ -23,7 +25,7 @@ internal static class ShellThumbnail
             SHCreateItemFromParsingName(path, IntPtr.Zero, ref iid, out factory);
             if (factory is null) return null;
 
-            int hr = factory.GetImage(new SIZE { cx = size, cy = size }, SIIGBF.ResizeToFit, out hbitmap);
+            int hr = factory.GetImage(new SIZE { cx = size, cy = size }, SIIGBF.ThumbnailOnly, out hbitmap);
             if (hr != 0 || hbitmap == IntPtr.Zero) return null;
             return Pixels(hbitmap);
         }

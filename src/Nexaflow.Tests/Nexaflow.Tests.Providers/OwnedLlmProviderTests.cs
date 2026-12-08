@@ -5,7 +5,7 @@ using Nexaflow.AiHost.Contracts;
 using Nexaflow.Providers.AiHost;
 using Nexaflow.Providers.Common;
 using Nexaflow.Tests.Providers.Support;
-using Nexaflow.IO.Common.Audio;
+using Nexaflow.Media.Audio;
 using Nexaflow.Providers.Local;
 using Nexaflow.Media.Audio;
 using Nexaflow.AiHost.Catalog;

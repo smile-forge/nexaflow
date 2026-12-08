@@ -12,6 +12,8 @@ using Nexaflow.Visuals.Avalonia.Common.Viewing;
 
 using KeyModifiers = Nexaflow.Interaction.KeyModifiers;
 using Avalonia.Threading;
+using Nexaflow.Interaction.Viewport;
+using Nexaflow.Visuals.Avalonia.Common.Viewport;
 
 namespace Nexaflow.Features.Images.Views;
 
@@ -38,7 +40,7 @@ public partial class ImageView : UserControl, IKeyboardHandler, IDisposable
 
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
 
-        foreach (var list in new[] { Album, ExploreStrip, CollageItems })
+        foreach (var list in new[] { Album, ExploreStrip, CollageItems, TimelineDays, MapChosen })
         {
             list.Tapped += (_, e) =>
             {
@@ -64,6 +66,21 @@ public partial class ImageView : UserControl, IKeyboardHandler, IDisposable
         _overview = new CollageOverview(CollageSurface, ViewModel.Thumbnails);
         CollageSurface.Overview = _overview;
         CollageSurface.SizeChanged += (_, _) => CentreCollage();
+
+        // The map: the world as the surface's content, its lines and pins drawn against the zoom as shown; a pin pressed lists its pictures.
+        MapSurface.Extent = new CanvasBounds(0, 0, WorldMap.WorldSize, WorldMap.WorldSize);
+        MapSurface.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == PanZoomSurface.ShownViewProperty) WorldMapView.Scale = MapSurface.ShownView.Scale;
+        };
+        WorldMapView.PinPressed += (_, places) => ViewModel.Map.Choose(places.Select(p => p.Item));
+    }
+
+    /// <summary>A month on the timeline's rail pressed: the timeline scrolled so its first day heads the view.</summary>
+    private void OnTimelineMonth(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is not TimelineMonth month || TimelineDays.ContainerFromItem(month.First) is not { } day) return;
+        if (day.TranslatePoint(default, TimelineDays) is { } at) TimelineScroller.Offset = TimelineScroller.Offset.WithY(at.Y);
     }
 
     public ImageViewModel ViewModel { get; } = null!;
@@ -107,9 +124,15 @@ public partial class ImageView : UserControl, IKeyboardHandler, IDisposable
             ConsoleKey.P when ctrl && !shift && ViewModel.Printing.CanPrint => () => ViewModel.Printing.IsOpen = true,
             ConsoleKey.E when bare && featured => () => ViewModel.OpenInArtistCommand.Execute(null),
             ConsoleKey.I when bare => () => ViewModel.Details.IsOpen = !ViewModel.Details.IsOpen,
+            ConsoleKey.T when bare && featured && ViewModel.Fixes.CanFix => () => ViewModel.Fixes.AutoToneCommand.Execute(null),
+            ConsoleKey.L when bare && featured && ViewModel.Fixes.CanFix => () => ViewModel.Fixes.StraightenCommand.Execute(null),
+            ConsoleKey.B when bare && featured && ViewModel.Fixes.RemoveBackgroundCommand.CanExecute(null) => () => ViewModel.Fixes.RemoveBackgroundCommand.Execute(null),
+            ConsoleKey.U when bare && featured && ViewModel.Fixes.UpscaleCommand.CanExecute(null) => () => ViewModel.Fixes.UpscaleCommand.Execute(null),
+            ConsoleKey.D when bare && featured && ViewModel.Fixes.CanFix => () => ViewModel.Fixes.DownscaleCommand.Execute(null),
             >= ConsoleKey.D0 and <= ConsoleKey.D5 when bare => () => ViewModel.RateCommand.Execute(key - ConsoleKey.D0),
             >= ConsoleKey.NumPad0 and <= ConsoleKey.NumPad5 when bare => () => ViewModel.RateCommand.Execute(key - ConsoleKey.NumPad0),
             ConsoleKey.X when bare => () => ViewModel.ToggleRejectCommand.Execute(null),
+            ConsoleKey.Escape when ViewModel.Slideshow.IsPlaying => () => ViewModel.Slideshow.IsPlaying = false,
             ConsoleKey.Escape when ViewModel.IsFullScreen => ViewModel.ExitFullScreen,
             ConsoleKey.Escape when ViewModel.IsCompare => () => ViewModel.CloseCompareCommand.Execute(null),
             ConsoleKey.Spacebar or ConsoleKey.RightArrow when bare && ViewModel.IsCarousel => ViewModel.StepNext,
@@ -187,6 +210,10 @@ public partial class ImageView : UserControl, IKeyboardHandler, IDisposable
                 break;
             case nameof(ImageViewModel.IsCollage) when ViewModel.IsCollage:
                 CentreCollage();
+                break;
+                case nameof(ImageViewModel.IsMap) when ViewModel.IsMap:
+                // The whole world in the room, once the room is laid out.
+                Dispatcher.UIThread.Post(() => MapSurface.FitToContent(glide: false), DispatcherPriority.Loaded);
                 break;
         }
     }

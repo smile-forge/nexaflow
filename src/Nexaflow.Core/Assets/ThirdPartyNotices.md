@@ -82,6 +82,7 @@ licence shown; the full texts are in each project's repository. "via" names the 
 | [HTML named character references](https://html.spec.whatwg.org/multipage/named-characters.html), © WHATWG (`Nexaflow.Markdown/Prose/MarkdownEntities.cs`) | CC-BY-4.0 |
 | [Unicode case folding](https://www.unicode.org/Public/UCD/latest/ucd/CaseFolding.txt), © Unicode, Inc. (`Nexaflow.Markdown/Prose/MarkdownLabels.cs`) | Unicode-3.0 |
 | [The USB ID Repository](http://www.linux-usb.org/usb-ids.html) (`usb.ids`) | BSD-3-Clause |
+| [Natural Earth](https://www.naturalearthdata.com/)'s countries at 1:50m — the land and borders of the image viewer's map (`Nexaflow.Features.Images/Map`, made by `tools/maps/Build-Basemap.ps1`) | Public domain |
 
 ## Downloaded for local AI
 

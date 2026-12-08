@@ -81,6 +81,9 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     /// <summary>Every picture of the set, rated or not; the cards shown are those the rating filter admits.</summary>
     private readonly List<ImageThumbItem> _all = [];
 
+    /// <summary>When and where each picture was taken, read once and kept: what the timeline, the map and the bursts go by.</summary>
+    private readonly ShotFactsCache _facts;
+
     /// <summary>The ways the set can be narrowed by rating, in the reader's language; the first shows all.</summary>
     public IReadOnlyList<RatingFilter> RatingFilters { get; } = RatingFilter.Choices();
 
@@ -126,6 +129,8 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     [NotifyPropertyChangedFor(nameof(IsExplore))]
     [NotifyPropertyChangedFor(nameof(IsCollage))]
     [NotifyPropertyChangedFor(nameof(IsCompare))]
+    [NotifyPropertyChangedFor(nameof(IsTimeline))]
+    [NotifyPropertyChangedFor(nameof(IsMap))]
     [NotifyPropertyChangedFor(nameof(ShowsCompare))]
     [NotifyPropertyChangedFor(nameof(ShowsEditedMark))]
     private ImageViewMode _viewMode = ImageViewMode.Carousel;
@@ -134,6 +139,10 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     public bool IsAlbum    => ViewMode == ImageViewMode.Album;
     public bool IsExplore  => ViewMode == ImageViewMode.Explore;
     public bool IsCollage  => ViewMode == ImageViewMode.Collage;
+
+    public bool IsTimeline => ViewMode == ImageViewMode.Timeline;
+
+    public bool IsMap      => ViewMode == ImageViewMode.Map;
 
     public bool IsCompare  => ViewMode == ImageViewMode.Compare;
 
@@ -227,8 +236,12 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
     partial void OnViewModeChanged(ImageViewMode value)
     {
-        if (value is ImageViewMode.Album or ImageViewMode.Explore or ImageViewMode.Collage)
+        if (value is ImageViewMode.Album or ImageViewMode.Explore or ImageViewMode.Collage or ImageViewMode.Timeline or ImageViewMode.Map)
             EnsureThumbnailsRequested();
+            if (value == ImageViewMode.Timeline)
+            Timeline.Show(Thumbnails);
+            if (value == ImageViewMode.Map)
+            Map.Show(Thumbnails);
         if (value == ImageViewMode.Collage)
             EnsureCollageLayout();
         if (value != ImageViewMode.Compare) ClosePanes();
@@ -463,6 +476,8 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         _collageComputed = false;   // re-scatter the smaller set when the collage is next shown
         _dotBlock        = -1;      // force the dot window to rebuild
         if (ShowsBursts) FindBursts();   // a burst may have lost a shot, or its sharpest
+        if (IsTimeline) Timeline.Show(Thumbnails);
+        if (IsMap) Map.Show(Thumbnails);
 
         if (_paths.Count == 0)
         {
@@ -515,6 +530,13 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         Stage = new PictureStage(_editing, shell, () => new ImageDisplayMode(false, false, RenderFrame.Output, FitToWindow), _cts.Token,
                                  pictures, selection, erasing);
         Stage.PropertyChanged += OnStagePropertyChanged;
+        Fixes = new PictureFixes(Stage, shell, pictures, selection, _editing.SceneDepth);
+        _facts = new ShotFactsCache(_editing.FileSystem);
+        Timeline = new PictureTimeline(_facts, shell, _cts.Token);
+        Map = new PictureMap(_facts, shell, _cts.Token);
+        Slideshow = new PictureSlideshow(() => Thumbnails, index => CurrentIndex = index, _facts, () => _shotLooks ??= new ShotLooks(_editing, _facts),
+                                         _editing, Stage.KeptByTools, shell, _cts.Token);
+        Slideshow.PropertyChanged += OnSlideshowChanged;
         Stage.SessionShown    += OnSessionShown;
         Stage.FrameShown      += OnFrameShownForPreview;
         Stage.Changed         += OnRecipeChanged;
@@ -581,6 +603,9 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         OnPropertyChanged(nameof(ShowsRatingFilter));
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(IsFilteredOut));
+        if (IsTimeline) Timeline.Show(Thumbnails);   // the timeline and the map follow the set as it is narrowed or grows
+        if (IsMap) Map.Show(Thumbnails);
+        Slideshow.IsPlaying = false;   // the film is of the set it started with: narrowed or grown, it stops
     }
 
     /// <summary>
@@ -828,7 +853,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         var found = _burstsFound = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
         var token = found.Token;
         var items = _all.ToList();
-        var looks = _shotLooks ??= new ShotLooks(_editing);
+        var looks = _shotLooks ??= new ShotLooks(_editing, _facts);
         IsFindingBursts = true;
         BurstsNote = Str.Get("Images.Bursts.Finding");
 
@@ -971,6 +996,47 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
     /// <summary>Print: the picture on show, as edited, laid on paper.</summary>
     public PicturePrinting Printing { get; }
+
+    /// <summary>The photo on show fixed with one key: its tone, its level, its background and its size.</summary>
+    public PictureFixes Fixes { get; }
+
+    /// <summary>The set by the day each picture was taken, with its months to jump by.</summary>
+    public PictureTimeline Timeline { get; }
+
+    /// <summary>Where the set's pictures were taken, on an offline map of the world.</summary>
+    public PictureMap Map { get; }
+
+    /// <summary>The set as a film: played here, each picture moving slowly, to a song — or saved as an MP4.</summary>
+    public PictureSlideshow Slideshow { get; }
+
+    /// <summary>The slow move the picture on show makes while the film plays.</summary>
+    public KenBurnsShot? Moving => Slideshow.Moving;
+
+    /// <summary>Whether the picture was fitted before the film took it to its own size.</summary>
+    private bool _fitBeforeFilm = true;
+
+    /// <summary>
+    /// The film playing takes the carousel, the picture at its own size, so a slow zoom magnifies the picture's own pixels; stopped, the
+    /// picture is fitted as it was.
+    /// </summary>
+    private void OnSlideshowChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(PictureSlideshow.Moving):
+                OnPropertyChanged(nameof(Moving));
+                break;
+            case nameof(PictureSlideshow.IsPlaying) when Slideshow.IsPlaying:
+                _fitBeforeFilm = FitToWindow;
+                IsAuto = false;
+                ViewMode = ImageViewMode.Carousel;
+                FitToWindow = false;
+                break;
+            case nameof(PictureSlideshow.IsPlaying):
+                FitToWindow = _fitBeforeFilm;
+                break;
+        }
+    }
 
     private static readonly HashSet<string> RaisedStageProperties =
     [
@@ -1423,6 +1489,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         _thumbRefresh.Dispose();
         _ratingWrites.Dispose();   // what is waiting is written now, not dropped
         ClosePanes();
+        Slideshow.Dispose();
         _cts.Cancel();
         Stage.Show(null);
         _sessions.Dispose();

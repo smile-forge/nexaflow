@@ -1,6 +1,6 @@
 using System.IO;
 using Nexaflow.Features.UsbProbe.AudioTools;
-using Nexaflow.IO.Common.Audio;
+using Nexaflow.Media.Audio;
 using Nexaflow.IO.Usb.Diagnostics;
 using Nexaflow.IO.Usb.Tools;
 using Nexaflow.Media.Audio;

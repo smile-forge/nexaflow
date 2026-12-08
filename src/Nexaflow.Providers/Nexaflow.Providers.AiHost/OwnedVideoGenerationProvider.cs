@@ -3,7 +3,7 @@ using Nexaflow.AiHost.Contracts;
 
 using Nexaflow.AiHost.Provisioning;
 using Nexaflow.IO.Common.Imaging;
-using Nexaflow.IO.Common.Video;
+using Nexaflow.Media.Video;
 using Nexaflow.Providers.Common;
 using Nexaflow.Providers.Local;
 using Nexaflow.AiHost.Catalog;

@@ -202,6 +202,9 @@ public class PictureRatingsTests
         using (var other = EditingFixtures.Flat(48, 32, new SKColor(200, 40, 40)))
         using (var data = other.Encode(SKEncodedImageFormat.Jpeg, 90))
             File.WriteAllBytes(path, data.ToArray());
+            // Written later than the photo it replaces, as any other picture put in its place is: two writes inside one tick of the clock, at
+            // one length, would pass the fingerprint's quick look, and the picture's own data would never be asked.
+            File.SetLastWriteTimeUtc(path, File.GetLastWriteTimeUtc(path).AddMinutes(1));
 
         Assert.AreEqual(RecipeLoadStatus.SourceChanged, _services.Recipes.Load(path).Status, "another picture in its place is not the photo the edits were made for");
     }

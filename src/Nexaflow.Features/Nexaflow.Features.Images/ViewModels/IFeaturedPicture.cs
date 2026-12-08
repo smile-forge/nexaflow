@@ -44,4 +44,10 @@ public interface IFeaturedPicture : INotifyPropertyChanged, INotifyPropertyChang
     void StepNext();
 
     void StepPrevious();
+
+    /// <summary>The picture fixed with one key — its tone, its level, its background, its size; none where it is only shown, as in a comparison.</summary>
+    PictureFixes? Fixes { get; }
+
+    /// <summary>The slow move the picture makes while a film plays; none otherwise, and never in a comparison.</summary>
+    KenBurnsShot? Moving { get; }
 }

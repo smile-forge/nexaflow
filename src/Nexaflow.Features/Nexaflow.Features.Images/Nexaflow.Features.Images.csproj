@@ -18,6 +18,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The map view's land and borders: Natural Earth's countries at 1:50m, public domain, made compact by
+         tools/maps/Build-Basemap.ps1 and read by WorldOutline, so no map server is ever asked where a photo was taken. -->
+    <EmbeddedResource Include="Map\world.basemap" LogicalName="Nexaflow.Features.Images.Map.world.basemap" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
     <!-- SkiaSharp: the editing engine — decode, render (geometry, the SkSL adjustment filter, markup) and encode.

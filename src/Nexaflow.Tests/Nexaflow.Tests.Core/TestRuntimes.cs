@@ -12,7 +12,7 @@ using Nexaflow.Core.Services;
 using Nexaflow.Core.ViewModels;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
-using Nexaflow.IO.Common.Audio;
+using Nexaflow.Media.Audio;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout.Printing;
