@@ -1,0 +1,329 @@
+<!--
+    The Windows Search results page: a header with the scope searched and the query, editable in place and run again with
+    Enter; a thin bar running while the index or a folder scan is at work; the banner that reports how the results were
+    obtained and asks the questions they raise (check the candidates, scan the folder, stop the scan, run a refinement as a new
+    search); the results grid, sortable by any column, a row opened by double-click or Enter; the action strip beside it; and
+    the status line.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.WindowsSearch.ViewModels"
+             xmlns:ws="using:Nexaflow.Features.WindowsSearch"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             x:Class="Nexaflow.Features.WindowsSearch.Views.SearchView"
+             x:DataType="vm:SearchViewModel"
+             AutomationProperties.AutomationId="SearchView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Resources>
+        <!-- An action in the strip: a tile of its icon over its name, as the file browser's strip draws one. -->
+        <ControlTheme x:Key="ActionTile" TargetType="Button">
+            <Setter Property="Width" Value="54"/>
+            <Setter Property="Height" Value="58"/>
+            <Setter Property="Margin" Value="1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Tile" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="2">
+                        <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#Tile">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ Border#Tile">
+                <Setter Property="Opacity" Value="0.75"/>
+            </Style>
+            <Style Selector="^:disabled /template/ Border#Tile">
+                <Setter Property="Opacity" Value="0.35"/>
+            </Style>
+        </ControlTheme>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <!-- The query: chromeless until pointed at or focused, so it reads as the page's title rather than a form field in the
+             header — a rule under it while pointed at, the accent rule while it has the focus. -->
+        <Style Selector="TextBox.query">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="CornerRadius" Value="0"/>
+            <Setter Property="Padding" Value="0,1"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBox.query /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        </Style>
+        <Style Selector="TextBox.query:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        </Style>
+        <Style Selector="TextBox.query:focus /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        </Style>
+
+        <Style Selector="TextBlock.cell">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="8,0"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+
+        <!-- A row's name: struck through on its way out once checked and rejected, a little faded while not yet looked at. -->
+        <Style Selector="TextBlock.name.unverified">
+            <Setter Property="Opacity" Value="0.75"/>
+        </Style>
+        <Style Selector="TextBlock.name.rejected">
+            <Setter Property="TextDecorations" Value="Strikethrough"/>
+            <Setter Property="Opacity" Value="0.5"/>
+        </Style>
+
+        <!-- The verification badge sitting ON the row's icon — an opaque disc, not a mark floating beside it, which reads as
+             separate content rather than status. Queued and unreadable are muted, so a list mid-sweep doesn't shout; a hit in
+             a file type that can't be read properly is the warning colour, a real hit worth a look; rejected is the danger
+             colour, and crossed. -->
+        <Style Selector="Border.badge">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="Border.badge TextBlock">
+            <Setter Property="Text" Value="?"/>
+        </Style>
+        <Style Selector="Border.badge.queued">
+            <Setter Property="IsVisible" Value="True"/>
+            <Setter Property="Background" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="ToolTip.Tip" Value="{loc:Str WindowsSearch.Badge.Queued}"/>
+        </Style>
+        <Style Selector="Border.badge.uncertain">
+            <Setter Property="IsVisible" Value="True"/>
+            <Setter Property="Background" Value="{DynamicResource WarningBrush}"/>
+            <Setter Property="ToolTip.Tip" Value="{loc:Str WindowsSearch.Badge.Uncertain}"/>
+        </Style>
+        <Style Selector="Border.badge.unreadable">
+            <Setter Property="IsVisible" Value="True"/>
+            <Setter Property="Background" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="ToolTip.Tip" Value="{loc:Str WindowsSearch.Badge.Unreadable}"/>
+        </Style>
+        <Style Selector="Border.badge.rejected">
+            <Setter Property="IsVisible" Value="True"/>
+            <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+            <Setter Property="ToolTip.Tip" Value="{loc:Str WindowsSearch.Badge.Rejected}"/>
+        </Style>
+        <Style Selector="Border.badge.rejected TextBlock">
+            <Setter Property="Text" Value="✕"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+
+        <!-- ══ The header ══ -->
+        <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,0,0,1" Padding="12,8">
+            <!-- Two halves. The scope gets the whole left half — it is the longest thing here and the one that reads worst when
+                 trimmed — and the query starts exactly at the midpoint; the status shares the right half rather than taking a
+                 column of its own, which would push the query off centre. -->
+            <Grid ColumnDefinitions="*,*">
+                <TextBlock Grid.Column="0" Text="{Binding ScopeLabel}" ToolTip.Tip="{Binding ScopeLabel}"
+                           Foreground="{DynamicResource TextMutedBrush}" FontSize="11" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" AutomationProperties.AutomationId="SearchScope"/>
+
+                <!-- The query, editable in place. Terms can be dropped or reworded here and re-run, which is the only way to
+                     UNDO a refinement — everything else on this page narrows. -->
+                <DockPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" Margin="8,0,0,0"
+                               Foreground="{DynamicResource TextMutedBrush}" FontSize="12" VerticalAlignment="Center"/>
+                    <icons:IconGlyph DockPanel.Dock="Left" Icon="🔍" FontSize="14" Foreground="{DynamicResource AccentBrush}"
+                                     Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    <TextBox Classes="query" Text="{Binding SearchQuery}"
+                             PlaceholderText="{loc:Str WindowsSearch.Query.Placeholder}"
+                             ToolTip.Tip="{loc:Str WindowsSearch.Query.ToolTip}"
+                             AutomationProperties.AutomationId="SearchQueryBox">
+                        <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding RunSearchCommand}"/>
+                        </TextBox.KeyBindings>
+                    </TextBox>
+                </DockPanel>
+            </Grid>
+        </Border>
+
+        <!-- Running: the index being asked, or a folder being walked. -->
+        <ProgressBar Grid.Row="1" IsIndeterminate="True" IsVisible="{Binding IsSearching}" Height="2" MinHeight="2"
+                     Background="Transparent" Foreground="{DynamicResource AccentBrush}"
+                     AutomationProperties.AutomationId="SearchProgress"/>
+
+        <!-- ══ The results, and the action strip beside them ══ -->
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+            <Grid Grid.Column="0" RowDefinitions="Auto,*">
+
+                <!-- The banner: how the results were obtained, and the question they raise. A content regex can't be answered
+                     by the index alone, so rows appear speculatively and this reports the pass that settles them. -->
+                <Border Grid.Row="0" IsVisible="{Binding IsBannerShown}" Background="{DynamicResource SurfaceBrush}"
+                        BorderBrush="{DynamicResource WarningBrush}" BorderThickness="0,0,0,1" Padding="10,6"
+                        AutomationProperties.AutomationId="VerificationBanner">
+                    <DockPanel>
+                        <!-- Check the candidates: seconds. -->
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" Margin="8,0,0,0"
+                                    VerticalAlignment="Center" IsVisible="{Binding IsAskingToVerify}">
+                            <Button Classes="row" Content="{loc:Str WindowsSearch.Banner.CheckThem}"
+                                    Command="{Binding VerifyRemainingCommand}" AutomationProperties.AutomationId="VerifyRemaining"/>
+                            <Button Classes="row" Content="{loc:Str WindowsSearch.Banner.Skip}"
+                                    Command="{Binding SkipVerificationCommand}" AutomationProperties.AutomationId="SkipVerification"/>
+                        </StackPanel>
+
+                        <!-- Scan the folder: minutes — a separate pair from the prompt above. -->
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" Margin="8,0,0,0"
+                                    VerticalAlignment="Center" IsVisible="{Binding IsOfferingScan}">
+                            <Button Classes="row" Content="{loc:Str WindowsSearch.Banner.Scan}"
+                                    Command="{Binding ScanFolderCommand}" AutomationProperties.AutomationId="ScanFolder"/>
+                            <Button Classes="row" Content="{loc:Str WindowsSearch.Banner.NoThanks}"
+                                    Command="{Binding StopScanCommand}" AutomationProperties.AutomationId="DeclineScan"/>
+                        </StackPanel>
+
+                        <Button DockPanel.Dock="Right" Classes="row" Margin="8,0,0,0" VerticalAlignment="Center"
+                                IsVisible="{Binding IsScanning}" Content="{loc:Str WindowsSearch.Banner.Stop}"
+                                Command="{Binding StopScanCommand}" AutomationProperties.AutomationId="StopScan"/>
+
+                        <!-- After a stopped scan. Re-running from the query field works, but only if you already know that — a
+                             stop with no way back reads as a dead end. -->
+                        <Button DockPanel.Dock="Right" Classes="row" Margin="8,0,0,0" VerticalAlignment="Center"
+                                IsVisible="{Binding CanScanAgain}" Content="{loc:Str WindowsSearch.Banner.ScanAgain}"
+                                Command="{Binding ScanFolderCommand}" AutomationProperties.AutomationId="RescanFolder"/>
+
+                        <!-- A refinement with nothing to narrow, offered as a fresh search instead. -->
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" Margin="8,0,0,0"
+                                    VerticalAlignment="Center" IsVisible="{Binding IsOfferingNewSearch}">
+                            <Button Classes="row" Content="{loc:Str WindowsSearch.Banner.Yes}"
+                                    Command="{Binding RunAsNewSearchCommand}" AutomationProperties.AutomationId="RunAsNewSearch"/>
+                            <Button Classes="row" Content="{loc:Str WindowsSearch.Banner.No}"
+                                    Command="{Binding DeclineNewSearchCommand}" AutomationProperties.AutomationId="DeclineNewSearch"/>
+                        </StackPanel>
+
+                        <!-- The words, named for UI Automation: a Border is not a control it reliably finds; the text is. -->
+                        <TextBlock Text="{Binding VerificationBanner}" Foreground="{DynamicResource TextBrush}" FontSize="12"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding VerificationBanner}"
+                                   AutomationProperties.AutomationId="VerificationBannerText"/>
+                    </DockPanel>
+                </Border>
+
+                <!-- The results. A header click sorts by its column, again the other way; a row opens on double-click or
+                     Enter — a folder in a Files tab, a file in its program; Ctrl+C copies the rows. -->
+                <tables:NexaGrid Grid.Row="1" ItemsSource="{Binding Results}" SelectedItem="{Binding SelectedEntry, Mode=TwoWay}"
+                                 RowActivatedCommand="{Binding OpenResultCommand}" RowHeight="28" FontSize="13"
+                                 ShowsRowLines="False" CanCopyRows="True" Padding="4"
+                                 Background="{DynamicResource BgBrush}" BorderThickness="0"
+                                 AutomationProperties.AutomationId="ResultList">
+                    <tables:NexaGridTemplateColumn x:DataType="ws:SearchResultEntry" Header="{loc:Str WindowsSearch.Column.Name}"
+                                                   Width="340" SortKey="FileName" Text="{Binding FileName}" NamesRow="True"
+                                                   AutomationProperties.AutomationId="Search_Column_Name">
+                        <DataTemplate x:DataType="ws:SearchResultEntry">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0">
+                                <Panel Width="22" Height="18" Margin="0,0,6,0" VerticalAlignment="Center">
+                                    <icons:FileIcon Path="{Binding FilePath}" IsFolder="{Binding IsFolder}"
+                                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <Border Classes="badge" Classes.queued="{Binding IsUnverified}"
+                                            Classes.uncertain="{Binding IsUncertain}" Classes.unreadable="{Binding IsUnreadable}"
+                                            Classes.rejected="{Binding IsRejected}"
+                                            Width="12" Height="12" CornerRadius="6" BorderThickness="1"
+                                            BorderBrush="{DynamicResource BgBrush}"
+                                            HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                                        <TextBlock FontSize="9" FontWeight="Bold" Foreground="{DynamicResource OnAccentBrush}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                </Panel>
+                                <TextBlock Classes="name" Classes.unverified="{Binding IsUnverified}"
+                                           Classes.rejected="{Binding IsRejected}" Text="{Binding FileName}" FontSize="13"
+                                           Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </tables:NexaGridTemplateColumn>
+
+                    <!-- Where it is, relative to the root searched. -->
+                    <tables:NexaGridTemplateColumn x:DataType="ws:SearchResultEntry" Header="{loc:Str WindowsSearch.Column.Location}"
+                                                   Width="240" SortKey="Directory" Text="{Binding Directory}"
+                                                   AutomationProperties.AutomationId="Search_Column_Location">
+                        <DataTemplate x:DataType="ws:SearchResultEntry">
+                            <TextBlock Classes="cell" Text="{Binding Directory}" ToolTip.Tip="{Binding Directory}"/>
+                        </DataTemplate>
+                    </tables:NexaGridTemplateColumn>
+
+                    <tables:NexaGridTemplateColumn x:DataType="ws:SearchResultEntry" Header="{loc:Str WindowsSearch.Column.Size}"
+                                                   Width="80" SortKey="SizeBytes" Text="{Binding SizeDisplay}"
+                                                   AutomationProperties.AutomationId="Search_Column_Size">
+                        <DataTemplate x:DataType="ws:SearchResultEntry">
+                            <TextBlock Classes="cell" Text="{Binding SizeDisplay}" HorizontalAlignment="Right"/>
+                        </DataTemplate>
+                    </tables:NexaGridTemplateColumn>
+
+                    <tables:NexaGridTemplateColumn x:DataType="ws:SearchResultEntry" Header="{loc:Str WindowsSearch.Column.Modified}"
+                                                   Width="140" SortKey="Modified" Text="{Binding ModifiedDisplay}"
+                                                   AutomationProperties.AutomationId="Search_Column_Modified">
+                        <DataTemplate x:DataType="ws:SearchResultEntry">
+                            <TextBlock Classes="cell" Text="{Binding ModifiedDisplay}"/>
+                        </DataTemplate>
+                    </tables:NexaGridTemplateColumn>
+                </tables:NexaGrid>
+
+                <!-- The empty state, over the LIST: that is the area that is empty, not the banner above it. -->
+                <TextBlock Grid.Row="1" Text="{loc:Str WindowsSearch.Results.Empty}" IsVisible="{Binding ShowsNoResults}"
+                           Foreground="{DynamicResource TextMutedBrush}" FontSize="14" IsHitTestVisible="False"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
+
+            <!-- The action strip, as the file browser's: what can be done with the selected result. -->
+            <Border Grid.Column="1" Width="120" Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <UniformGrid Columns="2" Margin="4,6" VerticalAlignment="Top">
+                        <Button Theme="{StaticResource ActionTile}" Command="{Binding OpenLocationCommand}"
+                                ToolTip.Tip="{loc:Str WindowsSearch.Actions.LocationToolTip}"
+                                AutomationProperties.Name="{loc:Str WindowsSearch.Actions.Location}"
+                                AutomationProperties.AutomationId="OpenResultLocation">
+                            <StackPanel>
+                                <icons:IconGlyph Icon="📁" FontSize="18" HorizontalAlignment="Center"/>
+                                <TextBlock Text="{loc:Str WindowsSearch.Actions.Location}" FontSize="9" MaxWidth="48" Margin="0,3,0,0"
+                                           HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Theme="{StaticResource ActionTile}" Command="{Binding OpenFileCommand}"
+                                ToolTip.Tip="{loc:Str WindowsSearch.Actions.OpenToolTip}"
+                                AutomationProperties.Name="{loc:Str WindowsSearch.Actions.Open}"
+                                AutomationProperties.AutomationId="OpenResult">
+                            <StackPanel>
+                                <icons:IconGlyph Icon="📄" FontSize="18" HorizontalAlignment="Center"/>
+                                <TextBlock Text="{loc:Str WindowsSearch.Actions.Open}" FontSize="9" MaxWidth="48" Margin="0,3,0,0"
+                                           HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                            </StackPanel>
+                        </Button>
+                    </UniformGrid>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+
+        <!-- ══ The status line ══ -->
+        <Border Grid.Row="3" Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,1,0,0" Padding="10,4">
+            <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11"
+                       VerticalAlignment="Center" AutomationProperties.AutomationId="SearchStatus"/>
+        </Border>
+    </Grid>
+</UserControl>

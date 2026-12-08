@@ -141,10 +141,6 @@ WindowsApps_MoveVolume
 WindowsApps_NoAddOns
 WindowsApps_RefreshAddOns
 
-# src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/Views/SearchView.xaml
-DeclineNewSearch
-RescanFolder
-RunAsNewSearch
 
 # src/Nexaflow.Visuals.Terminal/Views/TerminalView.xaml
 Console_AddEnvVar

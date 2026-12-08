@@ -15,7 +15,7 @@ using Nexaflow.Features.Projects;
 
 
 
-using Nexaflow.Features.WindowsSearch;
+
 using Nexaflow.IO.Common;
 using System.Diagnostics;
 using System.IO;

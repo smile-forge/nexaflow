@@ -13,7 +13,8 @@ namespace Nexaflow.Tests.Features.WindowsSearch;
 
 /// <summary>
 /// What the search tab shows around its results: the header that says what was searched and where, the
-/// empty state, the column sorting, and the two actions on a selected row.
+/// empty state, and the two actions on a selected row. The column sorting is the grid's, over the keys its view
+/// names — SearchViewTests in Tests.Shell holds each to a property of the row.
 /// <para>
 /// The index query itself needs a live SystemIndex, so what is asserted here is everything either side of
 /// it — the readouts a user reads to know whether a search ran at all, and the guards that keep the action
@@ -68,42 +69,7 @@ public class SearchSurfaceTests
         StringAssert.Contains(ran.GetContext(), "0 result(s)");
     }
 
-    // ── Column sort ───────────────────────────────────────────────────────────
 
-    [TestMethod]
-    [CoversNode("search-column-sort")]
-    public void EveryColumnHeaderMapsToTheFieldItClaimsToSortBy()
-    {
-        // Rename a column in the XAML without updating this map and clicking it silently stops sorting.
-        Assert.AreEqual("FileName", SearchResultSort.PropertyFor("Name"));
-        Assert.AreEqual("Directory", SearchResultSort.PropertyFor("Location"));
-        Assert.AreEqual("SizeBytes", SearchResultSort.PropertyFor("Size"));
-        Assert.AreEqual("Modified", SearchResultSort.PropertyFor("Modified"));
-        Assert.IsNull(SearchResultSort.PropertyFor("Something Else"));
-    }
-
-    [TestMethod]
-    [CoversNode("search-column-sort")]
-    public void AHeaderStillResolvesOnceItIsWearingItsSortArrow()
-    {
-        var sorted = SearchResultSort.WithArrow("Size", ascending: true);
-
-        Assert.AreEqual("SizeBytes", SearchResultSort.PropertyFor(sorted),
-                        "the arrow is part of the header text, so it has to be stripped to read the column back");
-        Assert.AreEqual("Size", SearchResultSort.Strip(sorted));
-        Assert.AreEqual("Size", SearchResultSort.Strip(SearchResultSort.WithArrow(sorted, ascending: false)),
-                        "re-sorting must not leave two arrows stacked up");
-    }
-
-    [TestMethod]
-    [CoversNode("search-column-sort")]
-    public void ClickingANewColumnStartsAscending_AndClickingItAgainFlips()
-    {
-        Assert.IsTrue(SearchResultSort.NextAscending(isSameHeaderAsLast: false, lastWasAscending: true));
-        Assert.IsTrue(SearchResultSort.NextAscending(isSameHeaderAsLast: false, lastWasAscending: false));
-        Assert.IsFalse(SearchResultSort.NextAscending(isSameHeaderAsLast: true, lastWasAscending: true));
-        Assert.IsTrue(SearchResultSort.NextAscending(isSameHeaderAsLast: true, lastWasAscending: false));
-    }
 
     // ── Action strip ──────────────────────────────────────────────────────────
 
