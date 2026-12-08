@@ -74,29 +74,6 @@ public class FileSystemViewTests
         return shell;
     }
 
-    /// <summary>A shell delay on the UI dispatcher: stopped, then told, as the shell's own are.</summary>
-    private sealed class DispatcherDelay : IUiTimer
-    {
-        private readonly DispatcherTimer _timer;
-
-        public DispatcherDelay(TimeSpan interval, Action elapsed)
-        {
-            _timer = new DispatcherTimer { Interval = interval };
-            _timer.Tick += (_, _) =>
-            {
-                _timer.Stop();
-                elapsed();
-            };
-        }
-
-        public TimeSpan Interval { get => _timer.Interval; set => _timer.Interval = value; }
-        public bool IsRunning => _timer.IsEnabled;
-        public void Start() => _timer.Start();
-        public void Stop() => _timer.Stop();
-        public void Restart() { _timer.Stop(); _timer.Start(); }
-        public void Dispose() => _timer.Stop();
-    }
-
     /// <summary>Lays the window out and lets the dispatcher idle — its timers come due — until <paramref name="done"/>.</summary>
     private static async Task Pumped(Window window, Func<bool> done, string what)
     {

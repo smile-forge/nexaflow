@@ -17,8 +17,9 @@ public interface IFileSystems
     /// <summary>What every pane reads through: each request handed to the provider owning its path.</summary>
     IFilePaneSource Source { get; }
 
-    /// <summary>A new pane over <see cref="Source"/>, living on the shell's thread; where it goes first is its host's to say.</summary>
-    FilePaneModel CreatePane();
+    /// <summary>A new pane over <see cref="Source"/> — or over this computer only, as <paramref name="reach"/> says — living on the
+    /// shell's thread; where it goes first is its host's to say.</summary>
+    FilePaneModel CreatePane(FileReach reach = FileReach.Anywhere);
 
     /// <inheritdoc cref="IFileSystemProvider.AddressOf"/>
     string AddressOf(string path, FileAddress use);
@@ -35,4 +36,19 @@ public interface IFileSystems
 
     /// <inheritdoc cref="IFileSystemProvider.NameRefusal"/>
     string? NameRefusal(string folder, string name);
+}
+
+/// <summary>
+/// How far a pane or a picker goes. Everywhere by default: a path it answers with is the runtime's — on this computer, in an
+/// archive, in a WSL distro, on a phone — and is read and written through <c>IVirtualFileSystem</c>. A caller that hands the path to
+/// Windows' own file calls or to another program asks for <see cref="ThisComputer"/>, is offered only what is on this computer, and
+/// is answered with the path Windows names it by.
+/// </summary>
+public enum FileReach
+{
+    /// <summary>Every place the runtime reaches.</summary>
+    Anywhere,
+
+    /// <summary>Only what is on this computer, named as Windows names it.</summary>
+    ThisComputer,
 }

@@ -1,12 +1,14 @@
+<!--
+    The shell's folder picker: the shared file pane — This PC's places, the folder tree and the folders each holds — with the folder
+    chosen beneath it.
+-->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
-        xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
-        xmlns:ctrl="using:Nexaflow.Shell.Controls"
+        xmlns:fpv="using:Nexaflow.Visuals.Avalonia.FilePane"
         x:Class="Nexaflow.Shell.Windows.FolderBrowserWindow"
-        x:DataType="ctrl:FolderBrowserViewModel"
         Title="{loc:Str Shell.Picker.SelectFolder}"
-        Width="640" Height="600" MinWidth="520" MinHeight="440"
+        Width="900" Height="620" MinWidth="600" MinHeight="440"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         ExtendClientAreaToDecorationsHint="True" WindowDecorations="BorderOnly"
         Background="{DynamicResource BgBrush}">
@@ -20,22 +22,7 @@
             </StackPanel>
         </Border>
 
-        <TreeView x:Name="FolderTree" Grid.Row="1" Classes="picker" ItemsSource="{Binding Roots}" SelectionChanged="OnSelectionChanged">
-            <TreeView.Styles>
-                <Style Selector="TreeViewItem" x:DataType="ctrl:FolderNodeViewModel">
-                    <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
-                    <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
-                </Style>
-            </TreeView.Styles>
-            <TreeView.ItemTemplate>
-                <TreeDataTemplate x:DataType="ctrl:FolderNodeViewModel" ItemsSource="{Binding Children}">
-                    <StackPanel Orientation="Horizontal">
-                        <icons:FileIcon Path="{Binding IconPath}" IsFolder="True" Fallback="{Binding Glyph}" Margin="0,0,4,0" VerticalAlignment="Center"/>
-                        <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
-                    </StackPanel>
-                </TreeDataTemplate>
-            </TreeView.ItemTemplate>
-        </TreeView>
+        <fpv:FilePaneView x:Name="PaneView" Grid.Row="1"/>
 
         <Border Grid.Row="2" Classes="pickerFoot">
             <StackPanel Orientation="Horizontal">

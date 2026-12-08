@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Nexaflow.Elevation.Contracts;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.FileSystems;
 using Nexaflow.Features.Common.Jobs;
 using Nexaflow.Interaction;
 
@@ -80,12 +81,12 @@ internal sealed class IntegrityShellStub : IShellServices
     public void ShowConfirmation(string title, string message, Action onConfirm, Action onCancel) => throw new NotSupportedException();
     public Task<bool> ConfirmAsync(string title, string message, CancellationToken ct = default) => throw new NotSupportedException();
     public Task<bool> ConfirmAsync(string title, string message, string? confirmLabel, string? cancelLabel, CancellationToken ct = default) => throw new NotSupportedException();
-    public Task<string?> PickOpenFileAsync(IReadOnlyList<string>? extensions = null, string? initialPath = null) => throw new NotSupportedException();
+    public Task<string?> PickOpenFileAsync(IReadOnlyList<string>? extensions = null, string? initialPath = null, FileReach reach = FileReach.Anywhere) => throw new NotSupportedException();
 
-    public Task<IReadOnlyList<string>> PickOpenFilesAsync(IReadOnlyList<string>? extensions = null, string? initialPath = null) => throw new NotSupportedException();
-    public Task<string?> PickFolderAsync(string? initialPath = null) => throw new NotSupportedException();
-    public Task<string?> PickSaveFileAsync(string defaultFileName, IReadOnlyList<string>? extensions = null, string? initialPath = null, long bytes = 0) => throw new NotSupportedException();
-    public Task<string?> PickSaveFileAsync(string defaultFileName, IReadOnlyList<SaveFileType> types, string? initialPath = null, long bytes = 0) => throw new NotSupportedException();
+    public Task<IReadOnlyList<string>> PickOpenFilesAsync(IReadOnlyList<string>? extensions = null, string? initialPath = null, FileReach reach = FileReach.Anywhere) => throw new NotSupportedException();
+    public Task<string?> PickFolderAsync(string? initialPath = null, FileReach reach = FileReach.Anywhere) => throw new NotSupportedException();
+    public Task<string?> PickSaveFileAsync(string defaultFileName, IReadOnlyList<string>? extensions = null, string? initialPath = null, long bytes = 0, FileReach reach = FileReach.Anywhere) => throw new NotSupportedException();
+    public Task<string?> PickSaveFileAsync(string defaultFileName, IReadOnlyList<SaveFileType> types, string? initialPath = null, long bytes = 0, FileReach reach = FileReach.Anywhere) => throw new NotSupportedException();
     public void RequestRefresh() => throw new NotSupportedException();
     public void MoveFolderInBackground(string sourcePath, string destinationPath, string busyMessage, Action<bool>? onComplete = null) => throw new NotSupportedException();
     public event Action? FolderBusyChanged { add { } remove { } }

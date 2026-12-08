@@ -26,6 +26,10 @@ public interface IFileSystemProvider
     /// <summary>Whether this provider answers for <paramref name="path"/>.</summary>
     bool Owns(string path);
 
+    /// <summary>Whether <paramref name="path"/> is on this computer, where Windows' own file calls and other programs reach it by the
+    /// path <see cref="HandOverAsync"/> gives — what a picker opened for <see cref="FileReach.ThisComputer"/> offers.</summary>
+    bool IsOnThisComputer(string path);
+
     /// <summary>Where a pane with nowhere else to be stands, when this provider is what offers it — This PC; null for any
     /// other.</summary>
     FilePaneHome? Home => null;

@@ -35,6 +35,9 @@ public sealed class WindowsFileSystemProvider(IShellServices shell, IVirtualFile
 
     public bool Owns(string path) => true;
 
+    /// <summary>What is wholly on this disk — a mount where it really is among it — and on no location; never the inside of an archive.</summary>
+    public bool IsOnThisComputer(string path) => vfs.GetBacking(path).IsFullyOnDisk() && !vfs.IsOnLocation(path);
+
     /// <summary>
     /// A folder, an archive browsable as one, or a place inside one — asked of the file system, a round trip on a location —
     /// with what holds there: how names are told apart, whether its rows carry POSIX permissions, and whether it lies in a

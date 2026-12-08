@@ -294,11 +294,175 @@
           "class": "DropPlan"
         }
       ]
+    },
+    "win-cux-file-picker": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/Windows/FileBrowserWindow.axaml.cs",
+          "class": "FileBrowserWindow",
+          "method": "PickAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/ViewModels/Pickers/PickerPane.cs",
+          "class": "PickerPane"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Services/SavePickingTests.cs",
+            "class": "SavePickingTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.IO/Common/SaveRoomTests.cs",
+            "class": "SaveRoomTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Windows/PickerWindowTests.cs",
+            "class": "PickerWindowTests"
+          }
+        ]
+      }
+    },
+    "win-cux-folder-picker": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/Windows/FolderBrowserWindow.axaml.cs",
+          "class": "FolderBrowserWindow",
+          "method": "PickAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/ViewModels/Pickers/PickerPane.cs",
+          "class": "PickerPane"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Windows/PickerWindowTests.cs",
+            "class": "PickerWindowTests"
+          }
+        ]
+      }
+    },
+    "file-pane-engine": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.FilePane/FilePaneModel.cs",
+          "class": "FilePaneModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/Model/FilePaneListingTests.cs",
+            "class": "FilePaneListingTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/Model/FilePaneNavigationTests.cs",
+            "class": "FilePaneNavigationTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FilePaneTreeNodeTests.cs",
+            "class": "FilePaneTreeNodeTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FilePaneItemTests.cs",
+            "class": "FilePaneItemTests"
+          }
+        ]
+      }
+    },
+    "file-pane-view": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.FilePane/FilePaneView.axaml.cs",
+          "class": "FilePaneView"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/FileSystemViewTests.cs",
+            "class": "FileSystemViewTests"
+          }
+        ],
+        "theming": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Visuals.Avalonia.FilePane/Themes/FilePane.axaml"
+          }
+        ]
+      }
+    },
+    "file-pane-providers": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Common/FileSystems/IFileSystemProvider.cs",
+          "class": "IFileSystemProvider"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Session/FileSystems/RuntimeFileSystems.cs",
+          "class": "RuntimeFileSystems"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/RuntimeFileSystemsTests.cs",
+            "class": "RuntimeFileSystemsTests"
+          }
+        ]
+      }
+    },
+    "file-pane-reach": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Session/FileSystems/ThisComputerSource.cs",
+          "class": "ThisComputerSource"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/RuntimeFileSystemsTests.cs",
+            "class": "RuntimeFileSystemsTests"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 12,
+  "changed_sets": 25,
   "touched_nodes": [
+    "file-pane-engine",
+    "file-pane-providers",
+    "file-pane-reach",
+    "file-pane-view",
+    "win-cux-file-picker",
+    "win-cux-folder-picker",
     "winfs-cloud-status",
     "winfs-context-menu",
     "winfs-drag-drop",

@@ -34,6 +34,9 @@ public sealed class ThisPcFileSystemProvider(IShellServices shell, IVirtualFileS
 
     public bool Owns(string path) => path.Length == 0;
 
+    /// <summary>This PC is where this computer's places are listed.</summary>
+    public bool IsOnThisComputer(string path) => true;
+
     public FilePaneHome? Home => new(Str.Get("WindowsFileSystem.ThisPc.Title"), HomePath);
 
     public ValueTask<FilePaneFolder?> OpenFolderAsync(string path, CancellationToken ct)

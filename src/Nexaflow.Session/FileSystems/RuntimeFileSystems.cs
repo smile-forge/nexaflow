@@ -33,7 +33,8 @@ public sealed class RuntimeFileSystems : IFileSystems, IFilePaneSource
 
     public IFilePaneSource Source => this;
 
-    public FilePaneModel CreatePane() => new(this, _host);
+    public FilePaneModel CreatePane(FileReach reach = FileReach.Anywhere)
+        => new(reach == FileReach.ThisComputer ? new ThisComputerSource(this) : this, _host);
 
     public string AddressOf(string path, FileAddress use) => ProviderFor(path).AddressOf(path, use);
 

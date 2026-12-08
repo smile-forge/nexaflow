@@ -943,25 +943,26 @@ public sealed class ShellServices : IShellServices, IDisposable
     // ── File pickers (reuse the shell's themed picker windows) ───────────────
 
     public Task<string?> PickOpenFileAsync(IReadOnlyList<string>? extensions = null,
-                                           string? initialPath = null)
-        => _ui.RunAsync(() => _pickers.PickOpenFileAsync(FocusedWindow, _workspace, extensions, initialPath));
+                                           string? initialPath = null, FileReach reach = FileReach.Anywhere)
+        => _ui.RunAsync(() => _pickers.PickOpenFileAsync(FocusedWindow, _workspace, extensions, initialPath, reach));
 
     public Task<IReadOnlyList<string>> PickOpenFilesAsync(IReadOnlyList<string>? extensions = null,
-                                                          string? initialPath = null)
-        => _ui.RunAsync(() => _pickers.PickOpenFilesAsync(FocusedWindow, _workspace, extensions, initialPath));
+                                                          string? initialPath = null, FileReach reach = FileReach.Anywhere)
+        => _ui.RunAsync(() => _pickers.PickOpenFilesAsync(FocusedWindow, _workspace, extensions, initialPath, reach));
 
-    public Task<string?> PickFolderAsync(string? initialPath = null)
-        => _ui.RunAsync(() => _pickers.PickFolderAsync(FocusedWindow, _workspace, initialPath));
+    public Task<string?> PickFolderAsync(string? initialPath = null, FileReach reach = FileReach.Anywhere)
+        => _ui.RunAsync(() => _pickers.PickFolderAsync(FocusedWindow, _workspace, initialPath, reach));
 
     public Task<string?> PickSaveFileAsync(string defaultFileName,
                                            IReadOnlyList<string>? extensions = null,
                                            string? initialPath = null,
-                                           long bytes = 0)
-        => PickSaveFileAsync(defaultFileName, [.. (extensions ?? []).Select(ext => new SaveFileType(ext, ext))], initialPath, bytes);
+                                           long bytes = 0,
+                                           FileReach reach = FileReach.Anywhere)
+        => PickSaveFileAsync(defaultFileName, [.. (extensions ?? []).Select(ext => new SaveFileType(ext, ext))], initialPath, bytes, reach);
 
     public Task<string?> PickSaveFileAsync(string defaultFileName, IReadOnlyList<SaveFileType> types,
-                                           string? initialPath = null, long bytes = 0)
-        => _ui.RunAsync(() => _pickers.PickSaveFileAsync(FocusedWindow, _workspace, defaultFileName, types, initialPath, bytes));
+                                           string? initialPath = null, long bytes = 0, FileReach reach = FileReach.Anywhere)
+        => _ui.RunAsync(() => _pickers.PickSaveFileAsync(FocusedWindow, _workspace, defaultFileName, types, initialPath, bytes, reach));
 
     // Refreshes the focused window's active page by re-initialising it with its current params.
     // Reinitialize is the established refresh idiom (tab (re)activation calls it too); for the file

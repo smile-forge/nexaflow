@@ -70,8 +70,31 @@ public sealed partial class FilePaneModel : ObservableObject
 
     public string ListingFailureText => Listing.ListingFailure is { } failure ? Str.Format("FilePane.List.FailedFormat", failure) : string.Empty;
 
-    /// <summary>Which rows the list shows under the footer's filter; null shows them all.</summary>
-    public Predicate<FilePaneItem>? RowFilter => FilePaneListing.FilterFor(Listing.ActiveFilter);
+    /// <summary>The files the host offers — a picker's extensions; null offers every file. Folders are always shown, so the way to a
+    /// file is.</summary>
+    public Predicate<FilePaneItem>? ItemFilter
+    {
+        get => _itemFilter;
+        set
+        {
+            _itemFilter = value;
+            OnPropertyChanged(nameof(RowFilter));
+        }
+    }
+
+    private Predicate<FilePaneItem>? _itemFilter;
+
+    /// <summary>Which rows the list shows: the footer's filter and the host's files together; null shows them all.</summary>
+    public Predicate<FilePaneItem>? RowFilter
+    {
+        get
+        {
+            var footer = FilePaneListing.FilterFor(Listing.ActiveFilter);
+            var host   = _itemFilter;
+            if (host is null) return footer;
+            return item => (footer is null || footer(item)) && (item.IsFolder || item.Place is not null || host(item));
+        }
+    }
 
     /// <summary>True while the footer's folder count filters the list to folders, which it shows in the accent colour.</summary>
     public bool ShowsFoldersOnly => Listing.ActiveFilter == FilePaneFilter.FoldersOnly;
