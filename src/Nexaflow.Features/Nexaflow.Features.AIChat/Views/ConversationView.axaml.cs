@@ -11,6 +11,8 @@ using Nexaflow.Visuals.Avalonia.Common.Theming;
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
 using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Page = Nexaflow.Features.Common.Page;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 
 namespace Nexaflow.Features.AIChat.Views;
 
@@ -50,9 +52,9 @@ internal partial class ConversationView : UserControl, IDisposable
         // Copying the thread's text: placed on the clipboard as IO.Documents writes a copy.
         NexaTextSurface.AddCopyingHandler(this, (_, e) => e.Placed = ContentClipboard.PlaceAsync(ClipboardRouter.ClipboardFor(this), e.Copy));
 
-        // One menu per anchor, the same items in each: the [+] opens it on a press or Enter, the banner on a right-click.
-        AddContextButton.Flyout   = NewContextSourceMenu();
-        ContextBanner.ContextFlyout = NewContextSourceMenu();
+        // The add-context menu: the [+] opens it on a press or Enter, the banner on a right-click.
+        AddContextButton.Click         += (_, _) => ShowContextSourceMenu(AddContextButton, atPointer: false);
+        ContextBanner.ContextRequested += OnBannerContextRequested;
 
         model.PropertyChanged            += OnModelChanged;
         model.Timeline.CollectionChanged += OnTimelineChanged;
@@ -73,21 +75,31 @@ internal partial class ConversationView : UserControl, IDisposable
 
     // ── The add-context menu ──────────────────────────────────────────────
 
-    private MenuFlyout NewContextSourceMenu()
+    private void OnBannerContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        var menu = new MenuFlyout();
-        menu.Opening += (sender, _) => FillContextSourceMenu((MenuFlyout)sender!);
-        return menu;
+        ShowContextSourceMenu(ContextBanner, atPointer: true);
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// Opens a menu made for this opening, so it lists what can be pinned now — tabs open and close while it is shut — whole before it is
+    /// measured. It is <paramref name="anchor"/>'s attached flyout while it is open.
+    /// </summary>
+    private void ShowContextSourceMenu(Control anchor, bool atPointer)
+    {
+        if (_model is not { } model) return;
+        var menu = ContextSourceMenu(model);
+        FlyoutBase.SetAttachedFlyout(anchor, menu);
+        menu.ShowAt(anchor, atPointer);
     }
 
     /// <summary>
     /// What can be pinned now, read as the menu opens since tabs open and close while it is shut: the open tabs (a submenu — the route
     /// without a drag to what the banner's drop already takes), then the pages this workspace can make with no tab of their own.
     /// </summary>
-    private void FillContextSourceMenu(MenuFlyout menu)
+    private static MenuFlyout ContextSourceMenu(ConversationViewModel model)
     {
-        menu.Items.Clear();
-        if (_model is not { } model) return;
+        var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
 
         var tabs = model.AvailableOpenTabs;
         var openTabs = new MenuItem { Header = Str.Get("AIChat.Conversation.Context.OpenTabs"), IsEnabled = tabs.Count > 0 };
@@ -96,11 +108,12 @@ internal partial class ConversationView : UserControl, IDisposable
         menu.Items.Add(openTabs);
 
         var pages = model.AvailableContextPages;
-        if (pages.Count == 0) return;
+        if (pages.Count == 0) return menu;
 
         menu.Items.Add(new Separator());
         foreach (var page in pages)
             menu.Items.Add(new MenuItem { Header = Label(page), Command = model.AddContextPageCommand, CommandParameter = page });
+        return menu;
     }
 
     private static string Label(Page page)
@@ -176,6 +189,7 @@ internal partial class ConversationView : UserControl, IDisposable
     public void Dispose()
     {
         MotionPolicy.Changed -= ShowMotion;
+        ContextBanner.ContextRequested -= OnBannerContextRequested;
         MessageScroller.LayoutUpdated -= ScrollToEndNow;
         if (_model is null) return;
 

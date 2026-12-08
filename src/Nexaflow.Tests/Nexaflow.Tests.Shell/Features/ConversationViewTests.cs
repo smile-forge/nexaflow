@@ -25,6 +25,7 @@ using NSubstitute;
 
 using Page = Nexaflow.Features.Common.Page;
 using Avalonia.Threading;
+using Avalonia.Interactivity;
 
 namespace Nexaflow.Tests.Shell.Features;
 
@@ -302,10 +303,11 @@ public class ConversationViewTests
         var vm  = await LoadedAsync(Shell(tab));
         var (view, window) = Show(vm);
 
-        var add  = ById<Button>(view, "Conversation_AddContext")!;
-        var menu = (MenuFlyout)add.Flyout!;
-        menu.ShowAt(add);
+        var add = ById<Button>(view, "Conversation_AddContext")!;
+        add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Settle(window);
+        var menu = (MenuFlyout)FlyoutBase.GetAttachedFlyout(add)!;
+        Assert.IsTrue(menu.IsOpen);
 
         var openTabs = menu.Items.OfType<MenuItem>().First();
         Assert.AreEqual("Open tabs", openTabs.Header);
@@ -318,10 +320,12 @@ public class ConversationViewTests
         Assert.AreSame(tab, vm.ContextItems.Single().Page);
         Assert.IsNotNull(ById<Button>(view, "Conversation_ContextChip"));
 
-        menu.ShowAt(add);
+        add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Settle(window);
-        Assert.IsFalse(menu.Items.OfType<MenuItem>().First().IsEnabled, "a tab already pinned is not offered again");
-        menu.Hide();
+        var again = (MenuFlyout)FlyoutBase.GetAttachedFlyout(add)!;
+        Assert.AreNotSame(menu, again, "each opening lists what can be pinned then");
+        Assert.IsFalse(again.Items.OfType<MenuItem>().First().IsEnabled, "a tab already pinned is not offered again");
+        again.Hide();
         window.Close();
         view.Dispose();
     });

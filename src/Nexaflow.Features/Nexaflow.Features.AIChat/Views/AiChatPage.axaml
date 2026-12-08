@@ -206,96 +206,106 @@
         <controls:ModalCard Grid.Row="0" Grid.RowSpan="2" Background="{DynamicResource Surface2Brush}"
                             CardWidth="640" CardMaxHeight="560"
                             IsOpen="{Binding IsAnalysisOverlayOpen}" CancelCommand="{Binding CloseAnalysisCommand}">
-            <Grid RowDefinitions="Auto,*,Auto">
-                <Grid Margin="0,0,0,8" ColumnDefinitions="*,Auto">
-                    <TextBlock Text="{Binding AnalysisOverlayItem.Title}" FontSize="16" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                    <Button Grid.Column="1" Classes="flat" Padding="9,5" BorderThickness="0"
-                            ToolTip.Tip="{loc:Str AIChat.Browser.Analysis.CloseTip}"
-                            Command="{Binding CloseAnalysisCommand}"
-                            AutomationProperties.AutomationId="AiChat_CloseAnalysis">
-                        <TextBlock Text="✕" FontSize="13"/>
-                    </Button>
-                </Grid>
+            <!-- The overlay draws its row only while there is one, so nothing in it reads a row that is not there. -->
+            <ContentControl Content="{Binding AnalysisOverlayItem}">
+                <ContentControl.ContentTemplate>
+                    <DataTemplate x:DataType="vm:ConversationRowViewModel">
+                        <Grid RowDefinitions="Auto,*,Auto">
+                            <Grid Margin="0,0,0,8" ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                <Button Grid.Column="1" Classes="flat" Padding="9,5" BorderThickness="0"
+                                        ToolTip.Tip="{loc:Str AIChat.Browser.Analysis.CloseTip}"
+                                        Command="{Binding $parent[UserControl].((vm:AiChatViewModel)DataContext).CloseAnalysisCommand}"
+                                        AutomationProperties.AutomationId="AiChat_CloseAnalysis">
+                                    <TextBlock Text="✕" FontSize="13"/>
+                                </Button>
+                            </Grid>
 
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <Panel>
-                        <!-- No analysis yet, or analysis turned off: why. -->
-                        <TextBlock Text="{Binding AnalysisOverlayItem.SummaryText}" FontSize="13" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource TextMutedBrush}"
-                                   IsVisible="{Binding !AnalysisOverlayItem.HasAnalysis}"/>
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <Panel>
+                                    <!-- No analysis yet, or analysis turned off: why. -->
+                                    <TextBlock Text="{Binding SummaryText}" FontSize="13" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding !HasAnalysis}"/>
 
-                        <!-- Each part the analysis produced; a part it has nothing for is left out rather than headed and empty. -->
-                        <StackPanel IsVisible="{Binding AnalysisOverlayItem.HasAnalysis}">
-                            <StackPanel DataContext="{Binding AnalysisOverlayItem.Analysis}" x:DataType="aichat:ConversationAnalysis">
-                                <SelectableTextBlock Classes="body" Text="{Binding Summary}" FontSize="14" FontWeight="Medium"/>
+                                    <!-- Each part the analysis produced; a part it has nothing for is left out rather than headed and empty. -->
+                                    <ContentControl Content="{Binding Analysis}">
+                                        <ContentControl.ContentTemplate>
+                                            <DataTemplate x:DataType="aichat:ConversationAnalysis">
+                                                <StackPanel>
+                                                    <SelectableTextBlock Classes="body" Text="{Binding Summary}" FontSize="14" FontWeight="Medium"/>
 
-                                <StackPanel IsVisible="{Binding Topic, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                                    <TextBlock Classes="heading" Text="{loc:Str AIChat.Browser.Analysis.Topic}"/>
-                                    <SelectableTextBlock Classes="body" Text="{Binding Topic}"/>
-                                </StackPanel>
-                                <StackPanel IsVisible="{Binding Tone, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                                    <TextBlock Classes="heading" Text="{loc:Str AIChat.Browser.Analysis.Tone}"/>
-                                    <SelectableTextBlock Classes="body" Text="{Binding Tone}"/>
-                                </StackPanel>
-                                <StackPanel IsVisible="{Binding ToneEvolution, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                                    <TextBlock Classes="heading" Text="{loc:Str AIChat.Browser.Analysis.ToneEvolution}"/>
-                                    <SelectableTextBlock Classes="body" Text="{Binding ToneEvolution}"/>
-                                </StackPanel>
-                                <StackPanel IsVisible="{Binding UnderstandingOfUser, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                                    <TextBlock Classes="heading" Text="{loc:Str AIChat.Browser.Analysis.UnderstandingOfUser}"/>
-                                    <SelectableTextBlock Classes="body" Text="{Binding UnderstandingOfUser}"/>
-                                </StackPanel>
-                                <StackPanel IsVisible="{Binding UnderstandingOfAgent, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                                    <TextBlock Classes="heading" Text="{loc:Str AIChat.Browser.Analysis.UnderstandingOfAgent}"/>
-                                    <SelectableTextBlock Classes="body" Text="{Binding UnderstandingOfAgent}"/>
-                                </StackPanel>
+                                                    <StackPanel IsVisible="{Binding Topic, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                                        <TextBlock Classes="heading" Text="{loc:Str AIChat.Browser.Analysis.Topic}"/>
+                                                        <SelectableTextBlock Classes="body" Text="{Binding Topic}"/>
+                                                    </StackPanel>
+                                                    <StackPanel IsVisible="{Binding Tone, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                                        <TextBlock Classes="heading" Text="{loc:Str AIChat.Browser.Analysis.Tone}"/>
+                                                        <SelectableTextBlock Classes="body" Text="{Binding Tone}"/>
+                                                    </StackPanel>
+                                                    <StackPanel IsVisible="{Binding ToneEvolution, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                                        <TextBlock Classes="heading" Text="{loc:Str AIChat.Browser.Analysis.ToneEvolution}"/>
+                                                        <SelectableTextBlock Classes="body" Text="{Binding ToneEvolution}"/>
+                                                    </StackPanel>
+                                                    <StackPanel IsVisible="{Binding UnderstandingOfUser, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                                        <TextBlock Classes="heading" Text="{loc:Str AIChat.Browser.Analysis.UnderstandingOfUser}"/>
+                                                        <SelectableTextBlock Classes="body" Text="{Binding UnderstandingOfUser}"/>
+                                                    </StackPanel>
+                                                    <StackPanel IsVisible="{Binding UnderstandingOfAgent, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                                        <TextBlock Classes="heading" Text="{loc:Str AIChat.Browser.Analysis.UnderstandingOfAgent}"/>
+                                                        <SelectableTextBlock Classes="body" Text="{Binding UnderstandingOfAgent}"/>
+                                                    </StackPanel>
 
-                                <StackPanel IsVisible="{Binding !!KeyDecisionPoints.Count}">
-                                    <TextBlock Classes="heading" Text="{loc:Str AIChat.Browser.Analysis.KeyDecisionPoints}"/>
-                                    <ItemsControl ItemsSource="{Binding KeyDecisionPoints}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="x:String">
-                                                <SelectableTextBlock Classes="body bullet" Text="{Binding StringFormat='• {0}'}"/>
+                                                    <StackPanel IsVisible="{Binding !!KeyDecisionPoints.Count}">
+                                                        <TextBlock Classes="heading" Text="{loc:Str AIChat.Browser.Analysis.KeyDecisionPoints}"/>
+                                                        <ItemsControl ItemsSource="{Binding KeyDecisionPoints}">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate x:DataType="x:String">
+                                                                    <SelectableTextBlock Classes="body bullet" Text="{Binding StringFormat='• {0}'}"/>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </StackPanel>
+                                                    <StackPanel IsVisible="{Binding !!ImportantFacts.Count}">
+                                                        <TextBlock Classes="heading" Text="{loc:Str AIChat.Browser.Analysis.ImportantFacts}"/>
+                                                        <ItemsControl ItemsSource="{Binding ImportantFacts}">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate x:DataType="x:String">
+                                                                    <SelectableTextBlock Classes="body bullet" Text="{Binding StringFormat='• {0}'}"/>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </StackPanel>
+                                                    <StackPanel IsVisible="{Binding !!ValuableAttachments.Count}">
+                                                        <TextBlock Classes="heading" Text="{loc:Str AIChat.Browser.Analysis.ValuableAttachments}"/>
+                                                        <ItemsControl ItemsSource="{Binding ValuableAttachments}">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate x:DataType="x:String">
+                                                                    <SelectableTextBlock Classes="body bullet" Text="{Binding StringFormat='• {0}'}"/>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </StackPanel>
+                                                </StackPanel>
                                             </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
-                                <StackPanel IsVisible="{Binding !!ImportantFacts.Count}">
-                                    <TextBlock Classes="heading" Text="{loc:Str AIChat.Browser.Analysis.ImportantFacts}"/>
-                                    <ItemsControl ItemsSource="{Binding ImportantFacts}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="x:String">
-                                                <SelectableTextBlock Classes="body bullet" Text="{Binding StringFormat='• {0}'}"/>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
-                                <StackPanel IsVisible="{Binding !!ValuableAttachments.Count}">
-                                    <TextBlock Classes="heading" Text="{loc:Str AIChat.Browser.Analysis.ValuableAttachments}"/>
-                                    <ItemsControl ItemsSource="{Binding ValuableAttachments}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="x:String">
-                                                <SelectableTextBlock Classes="body bullet" Text="{Binding StringFormat='• {0}'}"/>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
-                            </StackPanel>
-                        </StackPanel>
-                    </Panel>
-                </ScrollViewer>
+                                        </ContentControl.ContentTemplate>
+                                    </ContentControl>
+                                </Panel>
+                            </ScrollViewer>
 
-                <Button Grid.Row="2" Classes="flat" HorizontalAlignment="Right" Margin="0,12,0,0" Padding="14,7"
-                        Command="{Binding OpenConversationCommand}"
-                        CommandParameter="{Binding AnalysisOverlayItem}"
-                        AutomationProperties.AutomationId="AiChat_AnalysisOpenConversation">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="💬" FontSize="13" Margin="0,0,6,0"/>
-                        <TextBlock Text="{loc:Str AIChat.Browser.Analysis.OpenConversation}" FontSize="12"/>
-                    </StackPanel>
-                </Button>
-            </Grid>
+                            <Button Grid.Row="2" Classes="flat" HorizontalAlignment="Right" Margin="0,12,0,0" Padding="14,7"
+                                    Command="{Binding $parent[UserControl].((vm:AiChatViewModel)DataContext).OpenConversationCommand}"
+                                    CommandParameter="{Binding}"
+                                    AutomationProperties.AutomationId="AiChat_AnalysisOpenConversation">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="💬" FontSize="13" Margin="0,0,6,0"/>
+                                    <TextBlock Text="{loc:Str AIChat.Browser.Analysis.OpenConversation}" FontSize="12"/>
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </DataTemplate>
+                </ContentControl.ContentTemplate>
+            </ContentControl>
         </controls:ModalCard>
     </Grid>
 </UserControl>
