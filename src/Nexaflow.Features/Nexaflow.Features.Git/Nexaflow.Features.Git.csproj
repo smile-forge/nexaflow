@@ -1,12 +1,19 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    Git in the file browser: the bar over a repository folder or a linked worktree (Viewlets/) — branch, status, last commit,
+    pull, worktree removal — and the read-only git tools and context it gives the assistant (ClientTools/). The repository is
+    read and changed through its services (Services/: LibGit2Sharp on this PC, the host's git on a location, the forges); what
+    its state says in words is its model (Models/); the bar's view-model stands over both, drawn by an Avalonia view (Views/,
+    [ViewFor]), so the feature ships with the Avalonia shell, which finds it in its catalog.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
@@ -15,12 +22,15 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
+    <!-- The VFS: a folder may be a mount or on a location, whose host's git does the work. -->
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- [ViewFor], {loc:Str} and the converters the bar's view binds with. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Nexaflow.Tests.Features" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
 
 </Project>

@@ -4,6 +4,7 @@ using NSubstitute;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Git;
+using Nexaflow.Features.Git.Models;
 using Nexaflow.Features.Git.Services;
 using Nexaflow.Features.Git.ViewModels;
 using Nexaflow.IO.Common;
@@ -131,30 +132,19 @@ public class GitViewletViewModelTests
         Assert.AreEqual(string.Empty, vm.LastCommitLine, "a repo with no commits shows nothing");
     }
 
-    [TestMethod]
-    [CoversNode("git-last-commit")]
-    public void FormatTimeAgo_StepsThroughEachUnit()
-    {
-        var now = DateTimeOffset.Now;
-        Assert.AreEqual("just now", GitViewletViewModel.FormatTimeAgo(now.AddSeconds(-5)));
-        Assert.AreEqual("5m ago",   GitViewletViewModel.FormatTimeAgo(now.AddMinutes(-5)));
-        Assert.AreEqual("2h ago",   GitViewletViewModel.FormatTimeAgo(now.AddHours(-2)));
-        Assert.AreEqual("3d ago",   GitViewletViewModel.FormatTimeAgo(now.AddDays(-3)));
-        Assert.AreEqual("2mo ago",  GitViewletViewModel.FormatTimeAgo(now.AddDays(-70)));
-        Assert.AreEqual("2y ago",   GitViewletViewModel.FormatTimeAgo(now.AddDays(-800)));
-    }
-
     // ── Branch Picker (git-branch-picker) ─────────────────────────────────────
 
     [TestMethod]
     [CoversNode("git-branch-picker")]
-    public void BranchPicker_IsFedByTheStatus_AndNamesTheCurrentBranch()
+    public void BranchPicker_IsFedByTheStatus_ChecksTheCurrentBranch_AndSwitchesThroughTheBar()
     {
         var vm = Vm();
         vm.ApplyStatus(Status(branch: "main", localBranches: ["main", "dev", "release"]));
 
         Assert.AreEqual("main", vm.BranchName);
-        CollectionAssert.AreEqual(new[] { "main", "dev", "release" }, vm.LocalBranches.ToArray());
+        CollectionAssert.AreEqual(new[] { "main", "dev", "release" }, vm.Branches.Select(b => b.Name).ToArray());
+        CollectionAssert.AreEqual(new[] { true, false, false }, vm.Branches.Select(b => b.IsCheckedOut).ToArray());
+        Assert.IsTrue(vm.Branches.All(b => ReferenceEquals(b.Switch, vm.SwitchBranchCommand)), "every entry switches through the bar's own command");
     }
 
     [TestMethod]
@@ -170,6 +160,22 @@ public class GitViewletViewModelTests
         vm.IsBusy = true;
         Assert.IsFalse(vm.SwitchBranchCommand.CanExecute("dev"), "no switching mid-operation");
         Assert.IsFalse(vm.IsInteractive);
+    }
+
+    [TestMethod]
+    [CoversNode("git-branch-picker")]
+    public void BranchPicker_OffersNothing_WhenTheFolderIsNoLongerARepository()
+    {
+        var dir = InitRepo();
+        var vm = Vm(dir);
+        vm.ApplyStatus(Status(branch: "main", localBranches: ["main", "dev"]));
+
+        foreach (var f in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
+        Directory.Delete(Path.Combine(dir, ".git"), recursive: true);
+        vm.RefreshAsync().GetAwaiter().GetResult();
+
+        Assert.AreEqual(0, vm.Branches.Count, "a folder that cannot be read has no branch to switch to");
+        Assert.AreEqual("not a repo", vm.BranchName);
     }
 
     // ── Pull Button (git-pull) ────────────────────────────────────────────────
@@ -299,50 +305,6 @@ public class GitViewletViewModelTests
 
         vm.ApplyWorktree(Worktree());
         Assert.IsTrue(vm.RemoveWorktreeCommand.CanExecute(null));
-    }
-
-    [TestMethod]
-    [CoversNode("git-worktree-remove")]
-    public void RemovalPrompt_SpellsOutEverythingThatWouldBeLost()
-    {
-        var prompt = GitViewletViewModel.BuildRemovalPrompt(
-            Worktree(merged: false, hasUpstream: true, pushed: false, aheadOfRemote: 2, staged: 1, modified: 3));
-
-        StringAssert.Contains(prompt, "not merged into main");
-        StringAssert.Contains(prompt, "2 commit(s) are not on the remote");
-        StringAssert.Contains(prompt, "4 uncommitted change(s)");
-        StringAssert.Contains(prompt, "the branch 'feature/x'");
-    }
-
-    [TestMethod]
-    [CoversNode("git-worktree-remove")]
-    public void RemovalPrompt_NeverPushed_AndDetached_AreCalledOutDistinctly()
-    {
-        var neverPushed = GitViewletViewModel.BuildRemovalPrompt(Worktree(merged: false, hasUpstream: false));
-        StringAssert.Contains(neverPushed, "never been pushed");
-
-        var detached = GitViewletViewModel.BuildRemovalPrompt(Worktree(detached: true));
-        StringAssert.Contains(detached, "This deletes the folder.");
-        Assert.IsFalse(detached.Contains("and the branch"), "there is no branch to delete when detached");
-    }
-
-    [TestMethod]
-    [CoversNode("git-worktree-remove")]
-    public void RemovalPrompt_ForABrokenRemnant_ExplainsTheDanglingLink()
-    {
-        var prompt = GitViewletViewModel.BuildRemovalPrompt(Worktree(broken: true));
-        StringAssert.Contains(prompt, "dangling");
-        StringAssert.Contains(prompt, "leftover folder");
-    }
-
-    [TestMethod]
-    [CoversNode("git-worktree-remove")]
-    public void AMergedCleanWorktree_RemovesWithoutConfirmation()
-    {
-        Assert.IsTrue(Worktree(merged: true, staged: 0, modified: 0).CanRemoveWithoutConfirmation);
-        Assert.IsFalse(Worktree(merged: false).CanRemoveWithoutConfirmation);
-        Assert.IsFalse(Worktree(merged: true, modified: 1).CanRemoveWithoutConfirmation);
-        Assert.IsFalse(Worktree(broken: true).CanRemoveWithoutConfirmation);
     }
 
     // ── AI surface (git-ai-context / git-ai-act) ──────────────────────────────

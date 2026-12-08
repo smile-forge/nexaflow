@@ -52,7 +52,7 @@
 
 
 
-    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Git\Nexaflow.Features.Git.csproj" />
+
 
 
 
