@@ -1,0 +1,154 @@
+<!--
+    Options → Projects: the enable switch; the three project-folder locations, each with a folder picker, usable once Projects
+    is on; and the backlog statuses top to bottom in the order Progress steps through them — each one's label (ringed in red
+    while it is blank or repeats another), its colour, whether it is the terminal "cancelled" state, and moving or removing it.
+    DataContext = a ProjectsConfigEditorViewModel.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Projects.ViewModels"
+             xmlns:pv="using:Nexaflow.Features.Projects.Views"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Projects.Controls.ProjectsConfigEditorControl"
+             x:DataType="vm:ProjectsConfigEditorViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.field">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="0,8,0,3"/>
+        </Style>
+        <Style Selector="TextBlock.hint">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style Selector="TextBlock.sectionHeading">
+            <Setter Property="Margin" Value="0,16,0,4"/>
+        </Style>
+        <Style Selector="TextBox">
+            <Setter Property="FontSize" Value="11"/>
+        </Style>
+        <!-- A status's label, ringed in red while it breaks the rules. -->
+        <Style Selector="Border.label">
+            <Setter Property="BorderThickness" Value="1.5"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Style Selector="^.error">
+                <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+            </Style>
+        </Style>
+    </UserControl.Styles>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="12">
+
+            <CheckBox Content="{loc:Str Projects.Config.Projects.EnableProjects}" FontSize="12"
+                      IsChecked="{Binding EnableProjects}"
+                      AutomationProperties.AutomationId="ProjectsConfig_Enable"/>
+
+            <!-- ── Locations ── -->
+            <TextBlock Classes="sectionHeading" Text="{loc:Str Projects.Config.Projects.Locations}"/>
+            <TextBlock Classes="hint" Text="{loc:Str Projects.Config.Projects.LocationsHint}"/>
+
+            <StackPanel IsEnabled="{Binding EnableProjects}">
+                <TextBlock Classes="field" Text="{loc:Str Projects.Config.Projects.ProjectDirectory}"/>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Classes="icon" Content="…" Margin="4,0,0,0"
+                            Command="{Binding BrowseProjectCommand}"
+                            AutomationProperties.AutomationId="ProjectsConfig_BrowseProject"/>
+                    <TextBox Text="{Binding ProjectDirectory}"
+                             AutomationProperties.Name="{loc:Str Projects.Config.Projects.ProjectDirectory}"
+                             AutomationProperties.AutomationId="ProjectDirectoryBox"/>
+                </DockPanel>
+
+                <TextBlock Classes="field" Text="{loc:Str Projects.Config.Projects.ShelfDirectory}"/>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Classes="icon" Content="…" Margin="4,0,0,0"
+                            Command="{Binding BrowseShelfCommand}"
+                            AutomationProperties.AutomationId="ProjectsConfig_BrowseShelf"/>
+                    <TextBox Text="{Binding ShelfDirectory}"
+                             AutomationProperties.Name="{loc:Str Projects.Config.Projects.ShelfDirectory}"/>
+                </DockPanel>
+
+                <TextBlock Classes="field" Text="{loc:Str Projects.Config.Projects.ArchiveDirectory}"/>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Classes="icon" Content="…" Margin="4,0,0,0"
+                            Command="{Binding BrowseArchiveCommand}"
+                            AutomationProperties.AutomationId="ProjectsConfig_BrowseArchive"/>
+                    <TextBox Text="{Binding ArchiveDirectory}"
+                             AutomationProperties.Name="{loc:Str Projects.Config.Projects.ArchiveDirectory}"/>
+                </DockPanel>
+            </StackPanel>
+
+            <!-- ── Backlog statuses ── -->
+            <Grid ColumnDefinitions="*,Auto" Margin="0,16,0,0">
+                <TextBlock Classes="sectionHeading" Text="{loc:Str Projects.Config.Projects.BacklogStatuses}" Margin="0,0,0,4"/>
+                <Button Grid.Column="1" Classes="row" Content="{loc:Str Projects.Config.Projects.AddStatus}" MinWidth="56"
+                        VerticalAlignment="Center" Command="{Binding AddStatusCommand}"
+                        AutomationProperties.AutomationId="ProjectsConfig_AddStatus"/>
+            </Grid>
+            <TextBlock Classes="hint" Margin="0,0,0,6" Text="{loc:Str Projects.Config.Projects.BacklogStatusesHint}"/>
+
+            <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4">
+                <ItemsControl x:Name="StatusList" ItemsSource="{Binding Statuses}" Margin="6,4">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:BacklogStatusRow">
+                            <Grid ColumnDefinitions="Auto,*,130,Auto,Auto" Margin="0,3">
+                                <!-- Move -->
+                                <StackPanel Orientation="Horizontal" Margin="0,0,6,0">
+                                    <Button Classes="icon" Width="24" Content="▲" FontSize="9"
+                                            ToolTip.Tip="{loc:Str Projects.Config.Projects.MoveUp}"
+                                            Command="{Binding #StatusList.((vm:ProjectsConfigEditorViewModel)DataContext).MoveStatusUpCommand}"
+                                            CommandParameter="{Binding}"
+                                            AutomationProperties.AutomationId="ProjectsConfig_MoveUp"/>
+                                    <Button Classes="icon" Width="24" Content="▼" FontSize="9"
+                                            ToolTip.Tip="{loc:Str Projects.Config.Projects.MoveDown}"
+                                            Command="{Binding #StatusList.((vm:ProjectsConfigEditorViewModel)DataContext).MoveStatusDownCommand}"
+                                            CommandParameter="{Binding}"
+                                            AutomationProperties.AutomationId="ProjectsConfig_MoveDown"/>
+                                </StackPanel>
+
+                                <!-- Label -->
+                                <Border Grid.Column="1" Classes="label" Classes.error="{Binding HasLabelError}" Margin="0,0,6,0">
+                                    <TextBox Text="{Binding Label}"/>
+                                </Border>
+
+                                <!-- Colour -->
+                                <ComboBox Grid.Column="2" Margin="0,0,6,0" FontSize="11" HorizontalAlignment="Stretch"
+                                          ItemsSource="{Binding #StatusList.((vm:ProjectsConfigEditorViewModel)DataContext).SwatchKeys}"
+                                          SelectedItem="{Binding SwatchKey}"
+                                          ToolTip.Tip="{loc:Str Projects.Config.Projects.StatusColour}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Width="14" Height="14" CornerRadius="3" Margin="0,0,6,0"
+                                                        Background="{Binding Converter={x:Static pv:ProjectConverters.SwatchBrush}}"/>
+                                                <TextBlock Text="{Binding Converter={x:Static pv:ProjectConverters.SwatchName}}"
+                                                           VerticalAlignment="Center" FontSize="11"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+
+                                <!-- Terminal (cancelled) -->
+                                <CheckBox Grid.Column="3" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="10"
+                                          Content="{loc:Str Projects.Config.Projects.CancelState}"
+                                          Foreground="{DynamicResource TextMutedBrush}"
+                                          IsChecked="{Binding IsTerminalCancelled}"
+                                          ToolTip.Tip="{loc:Str Projects.Config.Projects.CancelStateTip}"/>
+
+                                <!-- Remove -->
+                                <Button Grid.Column="4" Classes="icon" Content="✕" FontSize="10"
+                                        ToolTip.Tip="{loc:Str Projects.Config.Projects.RemoveStatus}"
+                                        Command="{Binding #StatusList.((vm:ProjectsConfigEditorViewModel)DataContext).RemoveStatusCommand}"
+                                        CommandParameter="{Binding}"
+                                        AutomationProperties.AutomationId="ProjectsConfig_RemoveStatus"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

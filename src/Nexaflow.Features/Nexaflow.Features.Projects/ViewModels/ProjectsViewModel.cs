@@ -3,101 +3,70 @@ using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Projects.Model;
+using Nexaflow.Interaction;
 using Nexaflow.Localization;
 using System.Collections.ObjectModel;
 using System.IO;
-using System.Text.Json.Nodes;
 
 namespace Nexaflow.Features.Projects.ViewModels;
 
-/// <summary>Which project folder location the list is showing.</summary>
-public enum ProjectBucket { Projects, Shelf, Archive }
-
-// ── Summary row shown in the project list ─────────────────────────────────────
-
-public partial class ProjectSummaryItem : ObservableObject
-{
-    public string FolderName { get; init; } = string.Empty;
-
-    /// <summary>Absolute folder path (used for moves, Open Files, and opening the detail view).</summary>
-    public string FolderPath { get; init; } = string.Empty;
-
-    [ObservableProperty] private string _displayName  = string.Empty;
-    [ObservableProperty] private string _description  = string.Empty;   // raw markdown
-    [ObservableProperty] private string _detailMarkdown = string.Empty; // status pie + description
-    [ObservableProperty] private string _countsText   = string.Empty;
-    [ObservableProperty] private string _lastModified = string.Empty;
-
-    /// <summary>How many backlog items the project has.</summary>
-    public int BacklogCount { get; init; }
-
-    /// <summary><see cref="BacklogCount"/> as the assistant reads it: English whatever the display language,
-    /// beside the shown <see cref="CountsText"/>.</summary>
-    public string CountsForModel => BacklogCount == 0 ? "No backlog items" : $"{BacklogCount} backlog item(s)";
-
-    /// <summary>First two non-empty lines of the description, shown on the list row.</summary>
-    public string DescriptionPreview
-    {
-        get
-        {
-            if (string.IsNullOrWhiteSpace(Description)) return string.Empty;
-            var lines = Description.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(2);
-            return string.Join(" ", lines);
-        }
-    }
-}
-
-// ── Main view-model ───────────────────────────────────────────────────────────
-
+/// <summary>
+/// The Projects page: one bucket's projects (Projects, Shelf or Archives) listed from its folder, the one selected shown in
+/// the summary pane, and the ways out of it — open its detail tab or its folder, archive or shelve an active project, or
+/// reactivate one put away, which moves its folder in the background and lists the bucket again once it lands.
+/// </summary>
 public partial class ProjectsViewModel : ObservableObject, IPageViewModel
 {
     private readonly ProjectsConfig  _config;
     private readonly IShellServices? _shell;
 
+    /// <summary>Every project in the bucket, whatever a search narrows the list to.</summary>
     public ObservableCollection<ProjectSummaryItem> Projects { get; } = [];
+
+    /// <summary>The rows the list shows: <see cref="Projects"/> as a search narrows them, in the same order.</summary>
+    public RangeObservableCollection<ProjectSummaryItem> ShownProjects { get; } = new();
 
     [ObservableProperty] private ProjectSummaryItem? _selectedProject;
     [ObservableProperty] private int _projectCount;
     [ObservableProperty] private bool _isEnabled;
 
-    [ObservableProperty] private ProjectBucket _selectedBucket = ProjectBucket.Projects;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanArchiveOrShelf), nameof(CanReactivate))]
+    private ProjectBucket _selectedBucket = ProjectBucket.Projects;
 
-    // Moving overlay (shown in place of the detail pane while a background move runs).
-    [ObservableProperty] private bool   _isMoving;
+    /// <summary>A project's folder is being moved: the summary pane says so in its place until the move lands.</summary>
+    [ObservableProperty] private bool _isMoving;
     [ObservableProperty] private string _movingMessage = string.Empty;
 
     /// <summary>In the Projects bucket a project can be archived or shelved…</summary>
-    public bool CanArchiveOrShelf => SelectedBucket == ProjectBucket.Projects;
-    /// <summary>…in Shelf / Archive it can be reactivated.</summary>
-    public bool CanReactivate => SelectedBucket != ProjectBucket.Projects;
+    public bool CanArchiveOrShelf => SelectedBucket.IsActive();
 
-    // Raised when "Open Project" / "Open Files" is clicked (absolute path). Wired by the registration.
+    /// <summary>…in Shelf or Archives it can be reactivated.</summary>
+    public bool CanReactivate => !SelectedBucket.IsActive();
+
+    /// <summary>Open Project was asked for: the project's absolute folder path. Wired by the registration.</summary>
     public event Action<string>? OpenProjectRequested;
+
+    /// <summary>Open Files was asked for: the project's absolute folder path. Wired by the registration.</summary>
     public event Action<string>? OpenFilesRequested;
 
     public ProjectsViewModel(ProjectsConfig config, IShellServices? shell = null)
     {
-        _config = config;
-        _shell  = shell;
+        _config   = config;
+        _shell    = shell;
         IsEnabled = config.EnableProjects;
         if (IsEnabled) Load();
     }
 
     partial void OnSelectedBucketChanged(ProjectBucket value)
     {
-        OnPropertyChanged(nameof(CanArchiveOrShelf));
-        OnPropertyChanged(nameof(CanReactivate));
         if (IsEnabled) Load();
     }
 
-    private string RootFor(ProjectBucket bucket) => bucket switch
-    {
-        ProjectBucket.Shelf   => _config.ShelfDirectory,
-        ProjectBucket.Archive => _config.ArchiveDirectory,
-        _                     => _config.ProjectDirectory,
-    };
+    /// <summary>The folder the bucket on screen reads from.</summary>
+    private string Root => _config.RootOf(SelectedBucket);
 
-    private ProjectOperations OpsFor(ProjectBucket bucket) => new(_config, RootFor(bucket));
+    private ProjectOperations Operations => new(_config, Root);
 
     [RelayCommand]
     private void Refresh()
@@ -111,52 +80,26 @@ public partial class ProjectsViewModel : ObservableObject, IPageViewModel
         if (pageParams.Count == 0) Refresh();
     }
 
+    /// <summary>
+    /// Lists the bucket from its folder. A reload replaces every row — on a bucket switch too, where a search of the old
+    /// bucket would describe projects no longer on screen — so a search is dropped with it.
+    /// </summary>
     private void Load()
     {
-        // A reload replaces every row — including on a bucket switch, where a search of the old bucket
-        // would describe projects that are no longer on screen.
         ClearSearch();
 
-        Projects.Clear();
-        SelectedProject = null;
+        IReadOnlyList<ProjectSummary> summaries;
+        try { summaries = Operations.GetProjectSummaries(); }
+        catch (IOException)                 { summaries = []; }   // the bucket's folder cannot be listed
+        catch (UnauthorizedAccessException) { summaries = []; }
 
-        var ops  = OpsFor(SelectedBucket);
-        var root = RootFor(SelectedBucket);
-        try
-        {
-            foreach (var (folder, name) in ops.GetProjectListTyped())
-            {
-                var info = ops.GetProjectInfo(folder);
-                Projects.Add(BuildSummary(ops, root, folder, name, info));
-            }
-        }
-        catch { /* show empty list on error (e.g. root folder missing) */ }
+        SelectedProject = null;
+        Projects.Clear();
+        foreach (var summary in summaries) Projects.Add(new ProjectSummaryItem(summary));
+        ShownProjects.ReplaceAll(Projects);
 
         ProjectCount    = Projects.Count;
         SelectedProject = Projects.FirstOrDefault();
-    }
-
-    private static ProjectSummaryItem BuildSummary(ProjectOperations ops, string root, string folder, string name, ProjectInfo info)
-    {
-        var statusMd = ops.GetBacklogStatusMarkdown(info);
-        var detail = string.Join("\n\n",
-            new[] { statusMd, info.Description }.Where(s => !string.IsNullOrWhiteSpace(s)));
-
-        return new ProjectSummaryItem
-        {
-            FolderName     = folder,
-            FolderPath     = Path.Combine(root, folder),
-            DisplayName    = string.IsNullOrWhiteSpace(info.Name) ? folder : info.Name,
-            Description    = info.Description,
-            DetailMarkdown = detail,
-            BacklogCount   = info.Backlog.Count,
-            CountsText     = info.Backlog.Count == 0
-                                ? Str.Get("Projects.Backlog.None")
-                                : Str.Format("Projects.List.BacklogCountFormat", info.Backlog.Count),
-            LastModified   = info.LastUpdate.HasValue
-                                ? info.LastUpdate.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm")
-                                : "—",
-        };
     }
 
     // ── Open ──
@@ -164,40 +107,39 @@ public partial class ProjectsViewModel : ObservableObject, IPageViewModel
     [RelayCommand]
     private void OpenProject(ProjectSummaryItem? item)
     {
-        item ??= SelectedProject;
-        if (item is null) return;
-        OpenProjectRequested?.Invoke(item.FolderPath);
+        if ((item ?? SelectedProject)?.FolderPath is { } path) OpenProjectRequested?.Invoke(path);
     }
 
     [RelayCommand]
     private void OpenFiles(ProjectSummaryItem? item)
     {
-        var path = (item ?? SelectedProject)?.FolderPath;
-        if (path is null) return;
-        OpenFilesRequested?.Invoke(path);
+        if ((item ?? SelectedProject)?.FolderPath is { } path) OpenFilesRequested?.Invoke(path);
     }
 
     // ── Move (archive / shelf / reactivate) ──
 
     [RelayCommand]
-    private void Archive(ProjectSummaryItem? item)   => Move(item, _config.ArchiveDirectory);
+    private void Archive(ProjectSummaryItem? item) => Move(item, ProjectBucket.Archive);
 
     [RelayCommand]
-    private void Shelf(ProjectSummaryItem? item)     => Move(item, _config.ShelfDirectory);
+    private void Shelf(ProjectSummaryItem? item) => Move(item, ProjectBucket.Shelf);
 
     [RelayCommand]
-    private void Reactivate(ProjectSummaryItem? item) => Move(item, _config.ProjectDirectory);
+    private void Reactivate(ProjectSummaryItem? item) => Move(item, ProjectBucket.Projects);
 
-    private void Move(ProjectSummaryItem? item, string targetRoot)
+    /// <summary>Moves the project's folder into <paramref name="bucket"/>'s with the shell's safe background copy-then-delete,
+    /// then lists the bucket on screen again.</summary>
+    private void Move(ProjectSummaryItem? item, ProjectBucket bucket)
     {
         item ??= SelectedProject;
         if (item is null || _shell is null || IsMoving) return;
+
+        var targetRoot = _config.RootOf(bucket);
         if (string.IsNullOrWhiteSpace(targetRoot)) { _shell.ShowError(Str.Get("Projects.Move.TargetNotConfigured")); return; }
 
-        var dest = Path.Combine(targetRoot, item.FolderName);
         MovingMessage = Str.Get("Projects.Move.InProgress");
-        IsMoving = true;
-        _shell.MoveFolderInBackground(item.FolderPath, dest, MovingMessage, ok =>
+        IsMoving      = true;
+        _shell.MoveFolderInBackground(item.FolderPath, Path.Combine(targetRoot, item.FolderName), MovingMessage, ok =>
         {
             IsMoving = false;
             if (!ok) _shell.ShowError(Str.Format("Projects.Move.FailedFormat", item.DisplayName));
@@ -207,33 +149,15 @@ public partial class ProjectsViewModel : ObservableObject, IPageViewModel
 
     // ── IPageViewModel ──
 
-    public string GetContext()
-    {
-        if (ProjectCount == 0)
-            return IsEnabled
-                ? $"Projects list ({SelectedBucket}): no projects."
-                : "Projects list: no projects (the feature is disabled for this workspace).";
+    public string GetContext() =>
+        ProjectReadouts.ListContext(IsEnabled, SelectedBucket, Summaries(), SelectedProject?.Summary);
 
-        var lines = Projects.Take(40).Select(p =>
-        {
-            var desc = string.IsNullOrWhiteSpace(p.DescriptionPreview) ? string.Empty : $" — {p.DescriptionPreview}";
-            return $"• {p.DisplayName} ({p.CountsForModel}){desc}";
-        });
-        var more     = ProjectCount > 40 ? $"\n(+{ProjectCount - 40} more)" : string.Empty;
-        var selected = SelectedProject is { } s ? $" Selected: '{s.DisplayName}'." : string.Empty;
-
-        return $"Projects list ({SelectedBucket}): {ProjectCount} project(s).{selected}\n"
-             + string.Join("\n", lines) + more + "\n"
-             + "Use list_projects for every project, or read_project to read a project's description, "
-             + "completion criteria and backlog items.";
-    }
-
-    /// <summary>Scope = the folder root the current bucket reads from, so two Projects tabs on different
-    /// buckets stay distinguishable when pinned together.</summary>
-    public string? GetSecurityContext() => RootFor(SelectedBucket);
+    /// <summary>Scope = the folder root the current bucket reads from, so two Projects tabs on different buckets stay
+    /// distinguishable when pinned together.</summary>
+    public string? GetSecurityContext() => Root;
 
     /// <summary>The folder of the projects shown, with everything under it.</summary>
-    public ContextGrant GetContextGrant() => ContextGrant.OfFolder(RootFor(SelectedBucket));
+    public ContextGrant GetContextGrant() => ContextGrant.OfFolder(Root);
 
     public IReadOnlyList<IClientTool> GetClientTools() =>
     [
@@ -250,12 +174,7 @@ public partial class ProjectsViewModel : ObservableObject, IPageViewModel
                 if (Projects.Count == 0)
                     return Task.FromResult(ToolResult.Ok("no projects", $"No projects in the {SelectedBucket} bucket."));
 
-                var body = string.Join("\n", Projects.Select(p =>
-                {
-                    var desc = string.IsNullOrWhiteSpace(p.DescriptionPreview) ? string.Empty : $" — {p.DescriptionPreview}";
-                    return $"- {p.DisplayName} [{p.FolderName}] ({p.CountsForModel}, updated {p.LastModified}){desc}";
-                }));
-                return Task.FromResult(ToolResult.Ok($"{Projects.Count} project(s)", body));
+                return Task.FromResult(ToolResult.Ok($"{Projects.Count} project(s)", ProjectReadouts.ProjectList(Summaries())));
             }),
 
         new DelegateClientTool(
@@ -284,8 +203,7 @@ public partial class ProjectsViewModel : ObservableObject, IPageViewModel
                                     : $"No project named '{key}' in the {SelectedBucket} bucket."));
                 try
                 {
-                    var readout = OpsFor(SelectedBucket).GetProjectReadout(item.FolderName);
-                    return Task.FromResult(ToolResult.Ok($"read '{item.DisplayName}'", readout));
+                    return Task.FromResult(ToolResult.Ok($"read '{item.DisplayName}'", Operations.GetProjectReadout(item.FolderName)));
                 }
                 catch (Exception ex)
                 {
@@ -293,4 +211,6 @@ public partial class ProjectsViewModel : ObservableObject, IPageViewModel
                 }
             }),
     ];
+
+    private IReadOnlyList<ProjectSummary> Summaries() => [.. Projects.Select(p => p.Summary)];
 }

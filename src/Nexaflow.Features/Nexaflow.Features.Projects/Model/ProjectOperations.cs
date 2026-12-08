@@ -211,6 +211,26 @@ public class ProjectOperations : IProjectTools
                 return (object)new { Id = folder, project.Name };
             })];
 
+    /// <summary>
+    /// Every project under the root as its list shows it, each project's file read once. A project whose file cannot be read
+    /// is still listed, named after its folder, so one locked or unreadable file never empties the whole bucket.
+    /// </summary>
+    public IReadOnlyList<ProjectSummary> GetProjectSummaries()
+    {
+        if (!Directory.Exists(_rootPath)) return [];
+
+        var summaries = new List<ProjectSummary>();
+        foreach (var dir in Directory.GetDirectories(_rootPath))
+        {
+            var folder = Path.GetFileName(dir);
+            ProjectInfo info;
+            try { info = LoadProjectFile(dir, folder); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { info = new ProjectInfo { Name = folder }; }
+            summaries.Add(ProjectSummary.Of(this, folder, info));
+        }
+        return summaries;
+    }
+
     public ProjectInfo GetProjectInfo(string folderName) => LoadProject(folderName);
 
     public string GetProjectDetails(string folderName)
@@ -360,6 +380,20 @@ public class ProjectOperations : IProjectTools
     {
         var p = LoadProject(folderName);
         p.Backlog.RemoveAll(i => i.Id == id);
+        SaveProject(folderName, p);
+    }
+
+    /// <summary>Moves an item to <paramref name="toIndex"/> in the backlog's order — the order it is worked through —
+    /// counted once the item is out of its old place, and held inside the backlog.</summary>
+    public void MoveToDo(string folderName, Guid id, int toIndex)
+    {
+        var p = LoadProject(folderName);
+        var from = p.Backlog.FindIndex(i => i.Id == id);
+        if (from < 0) throw new ArgumentException($"Backlog item {id} not found.");
+
+        var item = p.Backlog[from];
+        p.Backlog.RemoveAt(from);
+        p.Backlog.Insert(Math.Clamp(toIndex, 0, p.Backlog.Count), item);
         SaveProject(folderName, p);
     }
 

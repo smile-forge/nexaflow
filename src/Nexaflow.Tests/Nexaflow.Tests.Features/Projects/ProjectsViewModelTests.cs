@@ -6,15 +6,16 @@ using Nexaflow.Features.Projects;
 using Nexaflow.Features.Projects.Model;
 using Nexaflow.Features.Projects.ViewModels;
 
+using Nexaflow.Search;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Visuals.Avalonia.Common.Behaviors;
 
 namespace Nexaflow.Tests.Features.Projects;
 
 /// <summary>
 /// <see cref="ProjectsViewModel"/> list/selection/context, bucket switching, and the archive/shelf/
 /// reactivate move commands (driven through <see cref="FakeShellServices"/>, which performs the real
-/// safe move). Projects here carry no backlog items, so the brush code paths (which need a live WPF
-/// theme) are never hit.
+/// safe move), and the detail page's backlog board: its order, and Save offered only for edits not yet saved.
 /// </summary>
 [TestClass]
 public class ProjectsViewModelTests
@@ -272,13 +273,76 @@ public class ProjectsViewModelTests
         Assert.IsFalse(Directory.Exists(Path.Combine(ShelfDir, "gamma")));
     }
 
-    // ── ProjectSummaryItem text helper (pure) ───────────────────────────────
+    // ── ProjectSummary text helper (pure) ───────────────────────────────────
 
     [TestMethod]
     [CoversNode("projects-list-rows")]
     public void DescriptionPreview_TakesFirstTwoNonEmptyLines()
     {
-        var item = new ProjectSummaryItem { Description = "line one\n\nline two\nline three" };
-        Assert.AreEqual("line one line two", item.DescriptionPreview);
+        Assert.AreEqual("line one line two", ProjectSummary.Preview("line one\n\nline two\nline three"));
+    }
+
+    // ── The backlog board: order and unsaved edits ────────────────────────
+
+    [TestMethod]
+    [CoversNode("projects-backlog-reorder")]
+    public void DraggingAnItem_MovesItInTheBacklog_AndThatOrderIsSaved()
+    {
+        var cfg = Config();
+        Seed(cfg, "alpha", "Alpha");
+        var ops = new ProjectOperations(cfg, ActiveDir);
+        ops.AddToDo("alpha", "Second");
+        ops.AddToDo("alpha", "Third");
+        var detail = new ProjectDetailViewModel(ops, cfg, "alpha");
+        var third = detail.Backlog.Single(b => b.Title == "Third");
+
+        // Dropped in the gap before the first row.
+        detail.MoveBacklogItemCommand.Execute(new ReorderRequest(third, 0));
+
+        CollectionAssert.AreEqual(new[] { "Third", "Wire the widget", "Second" }, detail.Backlog.Select(b => b.Title).ToArray());
+        CollectionAssert.AreEqual(new[] { "Third", "Wire the widget", "Second" }, detail.ShownBacklog.Select(b => b.Title).ToArray());
+        CollectionAssert.AreEqual(new[] { "Third", "Wire the widget", "Second" },
+            ops.GetProjectInfo("alpha").Backlog.Select(b => b.Title).ToArray(), "the order is the project's, kept in its file");
+    }
+
+    [TestMethod]
+    [CoversNode("projects-backlog-reorder")]
+    public async Task WhileASearchNarrowsTheBoard_ItemsCannotBeDragged()
+    {
+        var cfg = Config();
+        Seed(cfg, "alpha", "Alpha");
+        new ProjectOperations(cfg, ActiveDir).AddToDo("alpha", "Second");
+        var detail = new ProjectDetailViewModel(new ProjectOperations(cfg, ActiveDir), cfg, "alpha");
+        var second = detail.Backlog.Single(b => b.Title == "Second");
+
+        await detail.SearchAsync(SearchSyntax.ParseRequest("Second"), display: true, default);
+
+        Assert.IsFalse(detail.MoveBacklogItemCommand.CanExecute(new ReorderRequest(second, 0)),
+            "a drop between two rows of a narrowed board would not say where the item goes among the hidden ones");
+    }
+
+    [TestMethod]
+    [CoversNode("projects-backlog-editor")]
+    public void Save_IsOfferedOnlyWhileTheItemHoldsEditsNotYetSaved()
+    {
+        var cfg = Config();
+        Seed(cfg, "alpha", "Alpha");
+        var ops = new ProjectOperations(cfg, ActiveDir);
+        var detail = new ProjectDetailViewModel(ops, cfg, "alpha");
+        var item = detail.Backlog.Single();
+        detail.SelectedItem = item;
+
+        Assert.IsFalse(item.HasUnsavedChanges);
+        Assert.IsFalse(detail.SaveItemCommand.CanExecute(null), "nothing to save");
+
+        item.Title = "Wire the widget twice";
+        Assert.IsTrue(item.HasUnsavedChanges);
+        Assert.IsTrue(detail.SaveItemCommand.CanExecute(null));
+
+        detail.SaveItemCommand.Execute(null);
+
+        Assert.IsFalse(item.HasUnsavedChanges);
+        Assert.IsFalse(detail.SaveItemCommand.CanExecute(null));
+        Assert.AreEqual("Wire the widget twice", ops.GetProjectInfo("alpha").Backlog.Single().Title);
     }
 }

@@ -1,0 +1,212 @@
+<!--
+    The Projects page: on the left the bucket tabs (Projects, Shelf, Archives) over the bucket's projects, each row its name, the
+    start of its description and its backlog count; on the right the selected project — its name and when it was last written,
+    its backlog by status and its description rendered as markdown, and the ways out of it. A double-click or Enter on a row
+    opens the project. While a project's folder is being moved the right side says so. DataContext = a ProjectsViewModel.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Projects.ViewModels"
+             xmlns:pv="using:Nexaflow.Features.Projects.Views"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:beh="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
+             xmlns:md="using:Nexaflow.Visuals.Avalonia.Text.Surface"
+             x:Class="Nexaflow.Features.Projects.Views.ProjectsView"
+             x:DataType="vm:ProjectsViewModel"
+             AutomationProperties.AutomationId="ProjectsView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.Projects/Views/ProjectStyles.axaml"/>
+
+        <!-- A bucket tab: muted words over a clear underline; the bucket shown is underlined in the accent. -->
+        <Style Selector="TabStrip.buckets TabStripItem">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="PART_Underline" Background="{TemplateBinding Background}"
+                            BorderThickness="0,0,0,2" BorderBrush="Transparent" Padding="10,7">
+                        <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^ TextBlock">
+                <Setter Property="FontSize" Value="12"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            </Style>
+            <Style Selector="^:pointerover /template/ Border#PART_Underline">
+                <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            </Style>
+            <Style Selector="^:selected /template/ Border#PART_Underline">
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+            <Style Selector="^:selected TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+            </Style>
+            </Style>
+
+        <!-- Each row answers to its project's name, so a screen reader and a journey find it by what it says. -->
+        <Style Selector="ListBox#ProjectList ListBoxItem" x:DataType="vm:ProjectSummaryItem">
+            <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Panel>
+        <!-- ══ Feature switched off ══ -->
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                    IsVisible="{Binding !IsEnabled}"
+                    AutomationProperties.AutomationId="Projects_DisabledPlaceholder">
+            <TextBlock Text="🗂" FontSize="48" HorizontalAlignment="Center" Opacity="0.3"/>
+            <TextBlock Text="{loc:Str Projects.List.Disabled}" FontSize="16" FontWeight="SemiBold"
+                       Margin="0,12,0,0" HorizontalAlignment="Center"/>
+            <TextBlock Text="{loc:Str Projects.List.DisabledHint}" FontSize="13" Foreground="{DynamicResource TextMutedBrush}"
+                       Margin="0,6,0,0" HorizontalAlignment="Center"/>
+        </StackPanel>
+
+        <!-- 40/60: the list on the left, the selected project on the right. -->
+        <Grid IsVisible="{Binding IsEnabled}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*" MinWidth="220"/>
+                <ColumnDefinition Width="5"/>
+                <ColumnDefinition Width="3*" MinWidth="300"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- ══ Left: bucket tabs over the projects ══ -->
+            <DockPanel Grid.Column="0" Background="{DynamicResource SurfaceBrush}">
+                <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="8,4">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <vcc:SearchStatusChip PagePrefix="Projects" Margin="0,0,8,0"/>
+                            <Button Classes="icon" Content="↻" FontSize="14"
+                                    ToolTip.Tip="{loc:Str Projects.List.Refresh}" Command="{Binding RefreshCommand}"
+                                    AutomationProperties.AutomationId="Projects_Refresh"/>
+                        </StackPanel>
+                        <!-- One tab per bucket, in ProjectBucket's order: the tab selected is the bucket listed. -->
+                        <TabStrip Classes="buckets"
+                                  SelectedIndex="{Binding SelectedBucket, Converter={x:Static pv:ProjectConverters.BucketTab}}">
+                            <TabStripItem AutomationProperties.AutomationId="Projects_BucketProjects">
+                                <TextBlock Text="{loc:Str Projects.List.Bucket.Projects}"/>
+                            </TabStripItem>
+                            <TabStripItem AutomationProperties.AutomationId="Projects_BucketShelf">
+                                <TextBlock Text="{loc:Str Projects.List.Bucket.Shelf}"/>
+                            </TabStripItem>
+                            <TabStripItem AutomationProperties.AutomationId="Projects_BucketArchive">
+                                <TextBlock Text="{loc:Str Projects.List.Bucket.Archive}"/>
+                            </TabStripItem>
+                        </TabStrip>
+                    </DockPanel>
+                </Border>
+
+                <Panel>
+                    <TextBlock Text="{loc:Str Projects.List.Empty}" FontSize="13" Foreground="{DynamicResource TextMutedBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               IsVisible="{Binding ProjectCount, Converter={x:Static cv:CountConverters.IsZero}}"/>
+
+                    <ListBox x:Name="ProjectList" Classes="rows"
+                             ItemsSource="{Binding ShownProjects}"
+                             SelectedItem="{Binding SelectedProject, Mode=TwoWay}"
+                             beh:ListActivation.Command="{Binding OpenProjectCommand}"
+                             AutomationProperties.AutomationId="Projects_List">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ProjectSummaryItem">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding DisplayName}" FontSize="13" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding DescriptionPreview}" FontSize="11" Margin="0,2,0,0"
+                                               Foreground="{DynamicResource TextMutedBrush}"
+                                               TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                                    <TextBlock Text="{Binding CountsText}" FontSize="10" Margin="0,3,0,0"
+                                               Foreground="{DynamicResource TextMutedBrush}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Panel>
+            </DockPanel>
+
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}"/>
+
+            <!-- ══ Right: the selected project ══ -->
+            <Panel Grid.Column="2">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.3"
+                            IsVisible="{Binding SelectedProject, Converter={x:Static ObjectConverters.IsNull}}">
+                    <TextBlock Text="🗂" FontSize="48" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{loc:Str Projects.List.SelectProject}" FontSize="14" Margin="0,12,0,0"
+                               Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center"/>
+                </StackPanel>
+
+                <DockPanel IsVisible="{Binding SelectedProject, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <!-- name + last modified -->
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="32,28,32,8" DataContext="{Binding SelectedProject}">
+                        <TextBlock x:DataType="vm:ProjectSummaryItem" Text="{Binding DisplayName}" FontSize="22" FontWeight="Bold"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Margin="16,0,0,0" x:DataType="vm:ProjectSummaryItem">
+                            <TextBlock Text="{loc:Str Projects.List.LastModified}" FontSize="10" HorizontalAlignment="Right"
+                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                            <TextBlock Text="{Binding LastModified}" FontSize="12" HorizontalAlignment="Right"
+                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- the ways out of it -->
+                    <WrapPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="32,12,32,28">
+                        <Button Classes="lead" Margin="0,0,10,6" Command="{Binding OpenProjectCommand}" CommandParameter="{Binding SelectedProject}"
+                                AutomationProperties.Name="{loc:Str Projects.List.OpenProject}"
+                                                                AutomationProperties.AutomationId="Projects_OpenProject">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="📂" FontSize="13" Margin="0,0,6,0"/>
+                                <TextBlock Text="{loc:Str Projects.List.OpenProject}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="ghost" Margin="0,0,10,6" Command="{Binding OpenFilesCommand}" CommandParameter="{Binding SelectedProject}"
+                                AutomationProperties.Name="{loc:Str Projects.List.OpenFiles}"
+                                                                AutomationProperties.AutomationId="Projects_OpenFiles">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="🗁" FontSize="13" Margin="0,0,6,0"/>
+                                <TextBlock Text="{loc:Str Projects.List.OpenFiles}"/>
+                            </StackPanel>
+                        </Button>
+
+                        <!-- An active project can be put away… -->
+                        <Button Classes="ghost" Margin="0,0,10,6" IsVisible="{Binding CanArchiveOrShelf}"
+                                Command="{Binding ArchiveCommand}" CommandParameter="{Binding SelectedProject}"
+                                AutomationProperties.AutomationId="Projects_Archive">
+                            <TextBlock Text="{loc:Str Projects.List.Archive}"/>
+                        </Button>
+                        <Button Classes="ghost" Margin="0,0,10,6" IsVisible="{Binding CanArchiveOrShelf}"
+                                Command="{Binding ShelfCommand}" CommandParameter="{Binding SelectedProject}"
+                                AutomationProperties.AutomationId="Projects_Shelf">
+                            <TextBlock Text="{loc:Str Projects.List.Shelf}"/>
+                        </Button>
+
+                        <!-- …and one put away brought back. -->
+                        <Button Classes="ghost" Margin="0,0,10,6" IsVisible="{Binding CanReactivate}"
+                                Command="{Binding ReactivateCommand}" CommandParameter="{Binding SelectedProject}"
+                                AutomationProperties.AutomationId="Projects_Reactivate">
+                            <TextBlock Text="{loc:Str Projects.List.Reactivate}"/>
+                        </Button>
+                    </WrapPanel>
+
+                    <!-- the backlog by status, then the description -->
+                    <ScrollViewer Margin="32,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                  DataContext="{Binding SelectedProject}">
+                        <md:NexaTextSurface IsReadOnly="True" x:DataType="vm:ProjectSummaryItem"
+                                            Document="{Binding DetailMarkdown, Converter={x:Static md:AsEditedDocument.Instance}}"/>
+                    </ScrollViewer>
+                </DockPanel>
+
+                <!-- A move under way stands in for the project until it lands. -->
+                <Border Background="{DynamicResource BgBrush}" IsVisible="{Binding IsMoving}" ZIndex="10">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock Text="⏳" FontSize="36" HorizontalAlignment="Center" Opacity="0.5"/>
+                        <TextBlock Text="{Binding MovingMessage}" FontSize="14" Margin="0,12,0,0" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+            </Panel>
+        </Grid>
+    </Panel>
+</UserControl>

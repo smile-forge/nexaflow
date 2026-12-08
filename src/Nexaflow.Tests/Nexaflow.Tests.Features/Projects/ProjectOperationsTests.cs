@@ -376,4 +376,51 @@ public class ProjectOperationsTests
     [TestMethod]
     public void GetProjectFileContents_Missing_Throws()
         => Assert.ThrowsExactly<ArgumentException>(() => _ops.GetProjectFileContents(NewFolder(), "absent.txt"));
+
+    [TestMethod]
+    [CoversNode("projects-backlog-reorder")]
+    public void MoveToDo_PutsTheItemWhereItWasDropped_AndKeepsTheRestInOrder()
+    {
+        var f = NewFolder();
+        var a = _ops.AddToDo(f, "A");
+        _ops.AddToDo(f, "B");
+        var c = _ops.AddToDo(f, "C");
+
+        _ops.MoveToDo(f, c, 0);
+        CollectionAssert.AreEqual(new[] { "C", "A", "B" }, _ops.GetProjectInfo(f).Backlog.Select(i => i.Title).ToArray());
+
+        _ops.MoveToDo(f, a, 99);   // past the end: held inside the backlog
+        CollectionAssert.AreEqual(new[] { "C", "B", "A" }, _ops.GetProjectInfo(f).Backlog.Select(i => i.Title).ToArray());
+
+        Assert.ThrowsExactly<ArgumentException>(() => _ops.MoveToDo(f, Guid.NewGuid(), 0));
+    }
+
+    [TestMethod]
+    [CoversNode("projects-list-rows")]
+    public void GetProjectSummaries_ReadsEachProject_NamingAnUnnamedOneAfterItsFolder()
+    {
+        var named = NewFolder("named");
+        _ops.ModifyProjectHeader(named, "Named project", "First line\n\nSecond line\nThird line");
+        _ops.AddToDo(named, "Item");
+        NewFolder("bare");
+
+        var summaries = _ops.GetProjectSummaries().OrderBy(s => s.FolderName).ToList();
+
+        Assert.AreEqual(2, summaries.Count);
+        Assert.AreEqual("bare", summaries[0].DisplayName, "no .project: named after its folder");
+        Assert.AreEqual(0, summaries[0].BacklogCount);
+        Assert.AreEqual("Named project", summaries[1].DisplayName);
+        Assert.AreEqual(Path.Combine(_ops.RootPath, "named"), summaries[1].FolderPath);
+        Assert.AreEqual("First line Second line", summaries[1].DescriptionPreview);
+        Assert.AreEqual(1, summaries[1].BacklogCount);
+        StringAssert.StartsWith(summaries[1].DetailMarkdown, "```mermaid", "the summary pane leads with the backlog by status");
+    }
+
+    [TestMethod]
+    [CoversNode("projects-list-rows")]
+    public void GetProjectSummaries_IsEmpty_WhenRootMissing()
+    {
+        var ops = new ProjectOperations(new ProjectsConfig { ProjectDirectory = Path.Combine(_root, "nowhere") });
+        Assert.AreEqual(0, ops.GetProjectSummaries().Count);
+    }
 }

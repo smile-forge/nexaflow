@@ -74,6 +74,8 @@
   "Projects.Detail.TaskToAi": "Task to AI",
   "Projects.Detail.PlanWithAi": "Plan with AI",
   "Projects.Detail.Save": "Save",
+  "Projects.Detail.SaveTip": "Save the title and detail (Ctrl+S)",
+  "Projects.Detail.UnsavedTip": "Edits not saved yet",
   "Projects.Detail.Delete": "Delete",
   "Projects.Detail.DeleteTitle": "Delete backlog item",
   "Projects.Detail.DeleteMessageFormat": "Delete \"{0}\"? This cannot be undone.",
