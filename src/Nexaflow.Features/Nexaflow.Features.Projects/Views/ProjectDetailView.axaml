@@ -1,0 +1,322 @@
+<!--
+    A project's tab. Over it, while the project is in the old format, a banner offering the upgrade. Then two tabs: Project
+    Details — the name, when it was last written, its solution file, its markdown description and its completion criteria,
+    each with its status — and Backlog: the add box over the items in the order they are worked through (drag one to move
+    it), and beside them the selected item's editor — its status, Progress, title, markdown detail, the two AI actions, and
+    Save (offered while it holds edits not yet saved; Ctrl+S too) and Delete. DataContext = a ProjectDetailViewModel.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Projects.ViewModels"
+             xmlns:model="using:Nexaflow.Features.Projects.Model"
+             xmlns:pv="using:Nexaflow.Features.Projects.Views"
+             xmlns:common="using:Nexaflow.Features.Common"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:beh="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
+             xmlns:md="using:Nexaflow.Visuals.Avalonia.Text.Surface"
+             x:Class="Nexaflow.Features.Projects.Views.ProjectDetailView"
+             x:DataType="vm:ProjectDetailViewModel"
+             AutomationProperties.AutomationId="ProjectDetailView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveItemCommand}"/>
+    </UserControl.KeyBindings>
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.Projects/Views/ProjectStyles.axaml"/>
+
+        <!-- Each row answers to its item's title, so a screen reader and a journey find it by what it says. -->
+        <Style Selector="ListBox#BacklogList ListBoxItem" x:DataType="vm:BacklogItemViewModel">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="Margin" Value="0,2"/>
+        </Style>
+
+        <!-- A cancelled item fades and is struck through. -->
+        <Style Selector="TextBlock.itemTitle.cancelled">
+            <Setter Property="Opacity" Value="0.4"/>
+            <Setter Property="TextDecorations" Value="Strikethrough"/>
+        </Style>
+
+        <!-- The name is edited where it is read: a heading until the caret is in it. -->
+        <Style Selector="TextBox.heading">
+            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Style Selector="^ /template/ Border#PART_BorderElement">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="BorderThickness" Value="0"/>
+            </Style>
+        </Style>
+    </UserControl.Styles>
+
+    <DockPanel>
+        <!-- ══ The old format: read-only until upgraded ══ -->
+        <Border DockPanel.Dock="Top" Background="{DynamicResource WarningBrush}" Padding="16,10" IsVisible="{Binding NeedsUpgrade}">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource OnAccentBrush}"
+                           Text="{loc:Str Projects.Detail.UpgradeBanner}"/>
+                <Button Grid.Column="1" Classes="lead" Margin="12,0,0,0" Content="{loc:Str Projects.Detail.Upgrade}"
+                        Command="{Binding UpgradeCommand}"
+                        AutomationProperties.AutomationId="Projects_Detail_Upgrade"/>
+            </Grid>
+        </Border>
+
+        <TabControl SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}" Padding="0">
+
+            <!-- ══ Project Details ══ -->
+            <TabItem Classes="themed" Header="{loc:Str Projects.Detail.Tab.Details}" AutomationProperties.AutomationId="Projects_Tab_Details">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="28,20" IsEnabled="{Binding IsEditable}">
+
+                        <!-- Name + modified -->
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBox Classes="heading" Text="{Binding ProjectName, UpdateSourceTrigger=LostFocus}"
+                                     ToolTip.Tip="{loc:Str Projects.Detail.ProjectNameTip}"
+                                     AutomationProperties.Name="{loc:Str Projects.Detail.ProjectNameTip}"/>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{loc:Str Projects.Detail.Modified}" FontSize="10" HorizontalAlignment="Right"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                                <TextBlock Text="{Binding LastModified}" FontSize="11" HorizontalAlignment="Right"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Solution file (read-only, when set) -->
+                        <StackPanel Margin="0,14,0,0" IsVisible="{Binding SolutionFile, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                            <TextBlock Classes="section" Text="{loc:Str Projects.Detail.SolutionFile}"/>
+                            <TextBlock Text="{Binding SolutionFile}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                        </StackPanel>
+
+                        <!-- Description (markdown) -->
+                        <StackPanel Margin="0,14,0,0">
+                            <TextBlock Classes="section" Text="{loc:Str Projects.Detail.Description}"/>
+                            <Border Classes="editorFrame">
+                                <md:NexaTextSurface IsReadOnly="False" Document="{Binding DescriptionDocument}"/>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Completion criteria -->
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,18,0,0">
+                            <TextBlock Classes="section" Text="{loc:Str Projects.Detail.CompletionCriteria}" VerticalAlignment="Center"/>
+                            <Button Grid.Column="1" Classes="ghost" Padding="10,4" Content="{loc:Str Projects.Detail.AddCriterion}"
+                                    Command="{Binding AddCriterionCommand}"
+                                    AutomationProperties.AutomationId="Projects_Detail_AddCriterion"/>
+                        </Grid>
+                        <ItemsControl x:Name="Criteria" ItemsSource="{Binding CompletionCriteria}" Margin="0,6,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:CompletionCriterionViewModel">
+                                    <Grid ColumnDefinitions="150,*,Auto" Margin="0,3">
+                                        <ComboBox Margin="0,0,8,0" FontSize="11" HorizontalAlignment="Stretch"
+                                                  ItemsSource="{Binding AllStatuses}" SelectedItem="{Binding Status, Mode=TwoWay}">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="common:CompletionStatus">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Border Classes="criterion"
+                                                                Classes.should="{Binding Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Should}"
+                                                                Classes.done="{Binding Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Done}"
+                                                                Classes.faulted="{Binding Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Faulted}"/>
+                                                        <TextBlock Text="{Binding Converter={x:Static pv:ProjectConverters.CriterionWord}}"
+                                                                   VerticalAlignment="Center" FontSize="11"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                        <TextBox Grid.Column="1" FontSize="12" VerticalAlignment="Center"
+                                                 Text="{Binding Text, UpdateSourceTrigger=LostFocus}"/>
+                                        <Button Grid.Column="2" Classes="icon" Content="✕" FontSize="10" Margin="6,0,0,0"
+                                                ToolTip.Tip="{loc:Str Projects.Detail.RemoveCriterion}"
+                                                Command="{Binding #Criteria.((vm:ProjectDetailViewModel)DataContext).RemoveCriterionCommand}"
+                                                CommandParameter="{Binding}"
+                                                AutomationProperties.AutomationId="Projects_Detail_RemoveCriterion"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ══ Backlog ══ -->
+            <TabItem Classes="themed" Header="{loc:Str Projects.Detail.Tab.Backlog}" AutomationProperties.AutomationId="Projects_Tab_Backlog">
+                <Grid IsEnabled="{Binding IsEditable}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MinWidth="240"/>
+                        <ColumnDefinition Width="5"/>
+                        <ColumnDefinition Width="*" MinWidth="280"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- The items, under the add box -->
+                    <DockPanel Grid.Column="0">
+                        <StackPanel DockPanel.Dock="Top" Margin="16,14,16,8">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Classes="section" Text="{loc:Str Projects.Detail.BacklogHeader}"/>
+                                <!-- Beside the label it narrows: "?" filters this board and nothing else. -->
+                                <vcc:SearchStatusChip Grid.Column="1" PagePrefix="ProjectDetail"/>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBox Margin="0,0,8,0" Text="{Binding NewTodoTitle}"
+                                         AutomationProperties.AutomationId="Projects_Detail_NewTodoTitle">
+                                    <TextBox.KeyBindings>
+                                        <KeyBinding Gesture="Enter" Command="{Binding AddTodoCommand}"/>
+                                    </TextBox.KeyBindings>
+                                </TextBox>
+                                <Button Grid.Column="1" Classes="lead" Padding="12,7" Content="{loc:Str Projects.Detail.AddTodo}"
+                                        Command="{Binding AddTodoCommand}"
+                                        AutomationProperties.AutomationId="Projects_Detail_AddTodo"/>
+                            </Grid>
+                        </StackPanel>
+
+                        <ListBox x:Name="BacklogList" Classes="rows" Margin="12,0"
+                                 ItemsSource="{Binding ShownBacklog}"
+                                 SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
+                                 beh:DragReorder.Command="{Binding MoveBacklogItemCommand}"
+                                 beh:DragReorder.ShowsInsertion="True"
+                                 beh:DragReorder.AutoScrolls="True"
+                                 AutomationProperties.AutomationId="Projects_Detail_Backlog">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:BacklogItemViewModel">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <Ellipse Width="8" Height="8" Margin="0,0,10,0" VerticalAlignment="Center"
+                                                 Fill="{Binding StatusSwatch, Converter={x:Static pv:ProjectConverters.SwatchBrush}}"/>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Classes="itemTitle" Classes.cancelled="{Binding IsCancelled}"
+                                                           Text="{Binding Title}" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                                                <!-- Edits not yet saved: a dot after the title, as an editor's tab marks one. -->
+                                                <TextBlock Text=" •" FontSize="13" Foreground="{DynamicResource AccentBrush}"
+                                                           IsVisible="{Binding HasUnsavedChanges}"
+                                                           ToolTip.Tip="{loc:Str Projects.Detail.UnsavedTip}"/>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding StatusLabel}" FontSize="10" Margin="0,2,0,0"
+                                                       Foreground="{Binding StatusSwatch, Converter={x:Static pv:ProjectConverters.SwatchBrush}}"/>
+                                        </StackPanel>
+                                        <Button Grid.Column="2" Classes="icon" Width="22" Height="22" Content="▶" FontSize="9"
+                                                ToolTip.Tip="{loc:Str Projects.Detail.ProgressTip}"
+                                                Command="{Binding ProgressCommand}" IsVisible="{Binding CanProgress}"
+                                                AutomationProperties.AutomationId="Projects_Detail_RowProgress"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+
+                    <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}"/>
+
+                    <!-- The selected item's editor -->
+                    <Panel Grid.Column="2" x:Name="ItemEditor" Background="{DynamicResource SurfaceBrush}">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.3"
+                                    IsVisible="{Binding SelectedItem, Converter={x:Static ObjectConverters.IsNull}}">
+                            <TextBlock Text="📝" FontSize="36" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{loc:Str Projects.Detail.SelectItem}" FontSize="12" Margin="0,8,0,0"
+                                       Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center"/>
+                        </StackPanel>
+
+                        <DockPanel IsVisible="{Binding SelectedItem, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <!-- Save / Delete -->
+                            <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16,10">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Button Classes="lead" HorizontalAlignment="Left" Command="{Binding SaveItemCommand}"
+                                            ToolTip.Tip="{loc:Str Projects.Detail.SaveTip}" AutomationProperties.Name="{loc:Str Projects.Detail.Save}"
+                                            AutomationProperties.AutomationId="Projects_Detail_SaveItem">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#x1F4BE;" FontSize="12" Margin="0,0,6,0"/>
+                                            <TextBlock Text="{loc:Str Projects.Detail.Save}"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Grid.Column="1" Classes="danger" HorizontalAlignment="Right"
+                                            Command="{Binding DeleteTodoCommand}" CommandParameter="{Binding SelectedItem}" AutomationProperties.Name="{loc:Str Projects.Detail.Delete}"
+                                            AutomationProperties.AutomationId="Projects_Detail_DeleteTodo">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#x1F5D1;" FontSize="12" Margin="0,0,6,0"/>
+                                            <TextBlock Text="{loc:Str Projects.Detail.Delete}"/>
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+                            </Border>
+
+                            <!-- Drawn over the selected item itself, so with none selected there is nothing for it to bind. -->
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                          DataContext="{Binding SelectedItem}">
+                                <StackPanel Margin="16,14,16,8" x:DataType="vm:BacklogItemViewModel">
+
+                                    <!-- Status: any status from the dropdown, or the next one with Progress -->
+                                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,14">
+                                        <ComboBox MinWidth="150" FontSize="11"
+                                                  ItemsSource="{Binding Config.BacklogStatuses}"
+                                                  SelectedValue="{Binding StatusKey, Mode=TwoWay}"
+                                                  SelectedValueBinding="{Binding Key, DataType=model:BacklogStatusDef}"
+                                                  AutomationProperties.AutomationId="Projects_Detail_StatusCombo">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="model:BacklogStatusDef">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Border Width="12" Height="12" CornerRadius="3" Margin="0,0,6,0"
+                                                                Background="{Binding SwatchKey, Converter={x:Static pv:ProjectConverters.SwatchBrush}}"/>
+                                                        <TextBlock Text="{Binding Label}" VerticalAlignment="Center" FontSize="11"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                        <TextBlock Grid.Column="1" Text="{loc:Str Projects.Detail.InvalidStatus}" FontSize="10"
+                                                   VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource DangerBrush}"
+                                                   IsVisible="{Binding IsInvalidStatus}"/>
+                                        <Button Grid.Column="2" Classes="lead" Padding="10,6" Command="{Binding ProgressCommand}" AutomationProperties.Name="{loc:Str Projects.Detail.Progress}"
+                                                AutomationProperties.AutomationId="Projects_Detail_Progress">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="▶" FontSize="11" Margin="0,0,5,0"/>
+                                                <TextBlock Text="{loc:Str Projects.Detail.Progress}"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+
+                                    <StackPanel Margin="0,0,0,12">
+                                        <TextBlock Classes="section" Text="{loc:Str Projects.Detail.ItemTitle}"/>
+                                        <TextBox Text="{Binding Title}"
+                                                 AutomationProperties.Name="{loc:Str Projects.Detail.ItemTitle}"/>
+                                    </StackPanel>
+
+                                    <StackPanel Margin="0,0,0,12">
+                                        <TextBlock Classes="section" Text="{loc:Str Projects.Detail.Description}"/>
+                                        <Border Classes="editorFrame">
+                                            <md:NexaTextSurface IsReadOnly="False" Document="{Binding DescriptionDocument}"/>
+                                        </Border>
+                                    </StackPanel>
+
+                                    <!-- AI actions: a new conversation seeded with the item, the project folder pinned to it -->
+                                    <WrapPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                        <Button Classes="ghost" Margin="0,0,10,4"
+                                                vcc:AiAbilityGating.Gate="{Binding #ItemEditor.((vm:ProjectDetailViewModel)DataContext).Answering}"
+                                                Command="{Binding #ItemEditor.((vm:ProjectDetailViewModel)DataContext).TaskToAiCommand}" CommandParameter="{Binding}"
+                                                AutomationProperties.Name="{loc:Str Projects.Detail.TaskToAi}"
+                                                AutomationProperties.AutomationId="Projects_Detail_TaskToAi">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="🤖" FontSize="12" Margin="0,0,6,0"/>
+                                                <TextBlock Text="{loc:Str Projects.Detail.TaskToAi}"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Classes="ghost" Margin="0,0,10,4"
+                                                vcc:AiAbilityGating.Gate="{Binding #ItemEditor.((vm:ProjectDetailViewModel)DataContext).Answering}"
+                                                Command="{Binding #ItemEditor.((vm:ProjectDetailViewModel)DataContext).PlanWithAiCommand}" CommandParameter="{Binding}"
+                                                AutomationProperties.Name="{loc:Str Projects.Detail.PlanWithAi}"
+                                                AutomationProperties.AutomationId="Projects_Detail_PlanWithAi">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="💬" FontSize="12" Margin="0,0,6,0"/>
+                                                <TextBlock Text="{loc:Str Projects.Detail.PlanWithAi}"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Panel>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

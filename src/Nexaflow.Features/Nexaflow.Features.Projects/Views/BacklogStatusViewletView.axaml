@@ -1,0 +1,74 @@
+<!--
+    The backlog bar over a project folder: the projects mark in a strip of the accent, then one chip per status with items in it —
+    its colour, its name and how many — and at the end the way into the project. DataContext = a BacklogStatusViewletViewModel.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Projects.ViewModels"
+             xmlns:pv="using:Nexaflow.Features.Projects.Views"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Projects.Views.BacklogStatusViewletView"
+             x:DataType="vm:BacklogStatusViewletViewModel"
+             AutomationProperties.AutomationId="Projects_BacklogViewlet"
+             Background="{DynamicResource SurfaceBrush}">
+
+    <UserControl.Styles>
+        <!-- A flat text button, as the other folder bars' are: accent words, lifted under the pointer. -->
+        <Style Selector="Button.flat">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+            </Style>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid ColumnDefinitions="44,*">
+        <!-- ── The projects mark ── -->
+        <Border Grid.Column="0" Background="{DynamicResource AccentSubtleBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
+            <TextBlock Text="📋" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+
+        <!-- ── The chips, then the way in ── -->
+        <Grid Grid.Column="1" ColumnDefinitions="*,Auto" Margin="9,0,8,0">
+            <ItemsControl ItemsSource="{Binding Tallies}" VerticalAlignment="Center" ClipToBounds="True"
+                          IsVisible="{Binding HasTallies}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:BacklogStatusViewletViewModel+StatusTally">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,12,0" VerticalAlignment="Center" ToolTip.Tip="{Binding Label}">
+                            <Ellipse Width="9" Height="9" Margin="0,0,5,0" VerticalAlignment="Center"
+                                     Fill="{Binding SwatchKey, Converter={x:Static pv:ProjectConverters.SwatchBrush}}"/>
+                            <TextBlock Text="{Binding Label}" FontSize="11" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Count}" FontSize="11" FontWeight="SemiBold" Margin="4,0,0,0"
+                                       Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Text="{loc:Str Projects.Backlog.None}" FontSize="11" VerticalAlignment="Center"
+                       Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding !HasTallies}"/>
+
+            <Button Grid.Column="1" Classes="flat" VerticalAlignment="Center" HorizontalAlignment="Right"
+                    Content="{loc:Str Projects.Viewlet.Backlog.OpenProject}"
+                    ToolTip.Tip="{loc:Str Projects.Viewlet.Backlog.OpenProjectTip}"
+                    Command="{Binding OpenProjectCommand}"
+                    AutomationProperties.AutomationId="Projects_BacklogViewlet_OpenProject"/>
+        </Grid>
+    </Grid>
+</UserControl>

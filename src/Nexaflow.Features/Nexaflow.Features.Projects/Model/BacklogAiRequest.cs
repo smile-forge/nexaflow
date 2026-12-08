@@ -1,0 +1,47 @@
+using Nexaflow.Features.Common;
+using Nexaflow.Localization;
+
+namespace Nexaflow.Features.Projects.Model;
+
+/// <summary>
+/// What Task to AI and Plan with AI hand the assistant for one backlog item: a new conversation titled for the item with
+/// the project's folder pinned to it as context, and the first message, sent as the conversation opens.
+/// </summary>
+/// <param name="Conversation">The conversation to save and open.</param>
+/// <param name="Prompt">Its first message.</param>
+public sealed record BacklogAiRequest(ConversationRecord Conversation, string Prompt)
+{
+    /// <summary>The request for one item: to carry it out, or with <paramref name="plan"/> to plan how to.</summary>
+    public static BacklogAiRequest For(bool plan, string projectName, string projectPath,
+                                       string itemTitle, string statusLabel, string itemDescription)
+    {
+        var lead = plan
+            ? "Let's plan how to approach the following backlog task. Ask any clarifying questions, then propose a plan."
+            : "Please carry out the following backlog task.";
+
+        var prompt =
+            $"{lead}\n\n" +
+            $"Project: {projectName}\n" +
+            $"Backlog item: {itemTitle}\n" +
+            $"Status: {statusLabel}\n" +
+            (string.IsNullOrWhiteSpace(itemDescription) ? string.Empty : $"\nDetails:\n{itemDescription}\n") +
+            "\nThe project folder is attached as context — read its .project file and the files as needed.";
+
+        var conversation = new ConversationRecord
+        {
+            Title = plan
+                ? Str.Format("Projects.Detail.PlanConversationFormat", itemTitle)
+                : Str.Format("Projects.Detail.TaskConversationFormat", itemTitle),
+            Context =
+            [
+                new ContextRef
+                {
+                    PageKind   = "FileSystem",
+                    PageParams = new() { ["mode"] = "path", ["path"] = projectPath, ["label"] = projectName },
+                },
+            ],
+        };
+
+        return new BacklogAiRequest(conversation, prompt);
+    }
+}

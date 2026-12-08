@@ -102,13 +102,13 @@ ProductSearch_Run
 ProductSearch_Status
 ProductSearchView
 
-# src/Nexaflow.Features/Nexaflow.Features.Projects/Views/ProjectDetailView.xaml
+# src/Nexaflow.Features/Nexaflow.Features.Projects/Views/ProjectDetailView.axaml
 Projects_Detail_AddCriterion
 Projects_Detail_Backlog
 Projects_Detail_SaveItem
 Projects_Detail_Upgrade
 
-# src/Nexaflow.Features/Nexaflow.Features.Projects/Views/ProjectsView.xaml
+# src/Nexaflow.Features/Nexaflow.Features.Projects/Views/ProjectsView.axaml
 Projects_DisabledPlaceholder
 Projects_Refresh
 
@@ -231,7 +231,7 @@ Options_Toggle
 
 
 
-# src/Nexaflow.Features/Nexaflow.Features.Projects/Views/ProjectDetailView.xaml
+# src/Nexaflow.Features/Nexaflow.Features.Projects/Views/ProjectDetailView.axaml
 # Stamped per acceptance-criterion row, and the seeded Alpha project has no criteria — nor is the Add
 # button present on the Details tab for it, so the criteria section wants project state the UI fixture does
 # not carry (the upgrade path is the likely gate). It also deletes and writes with no confirmation, unlike

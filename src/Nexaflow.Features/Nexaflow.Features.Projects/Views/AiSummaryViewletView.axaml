@@ -1,0 +1,100 @@
+<!--
+    The AI summary over a folder: a header bar — the title in the two-bar mode (in the large mode the host's banner carries it),
+    and Edit, or Save while the summary is being written — over the summary itself, clipped to the room there is, with a ···
+    at its foot that expands it when it does not fit. Writing, it is a text box: Save keeps it, Escape leaves it as it was.
+    DataContext = an AiSummaryViewletViewModel.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Projects.ViewModels"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Projects.Views.AiSummaryViewletView"
+             x:DataType="vm:AiSummaryViewletViewModel"
+             AutomationProperties.AutomationId="Projects_AiSummaryViewlet"
+             Background="{DynamicResource SurfaceBrush}">
+
+    <UserControl.Styles>
+        <Style Selector="Button.bar">
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Padding" Value="8,2"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <!-- Edit: flat words, lifted under the pointer. -->
+        <Style Selector="Button.bar.edit">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+        </Style>
+        <!-- Save: the accent, faded until there is something to keep. -->
+        <Style Selector="Button.bar.save">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+                <Setter Property="Opacity" Value="0.85"/>
+            </Style>
+            <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+                <Setter Property="Opacity" Value="0.35"/>
+            </Style>
+        </Style>
+        <!-- ···: a small tab at the summary's foot. -->
+        <Style Selector="Button.bar.more">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="Padding" Value="4,1"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+        </Style>
+    </UserControl.Styles>
+
+    <DockPanel>
+        <!-- Header: the title (two-bar mode only) and Edit / Save -->
+        <Border DockPanel.Dock="Top" Background="{DynamicResource Surface2Brush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="10,4">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{loc:Str Projects.Viewlet.AiSummary}" FontSize="10" FontWeight="SemiBold"
+                           VerticalAlignment="Bottom" Margin="0,0,0,2" IsVisible="{Binding IsDoubleBar}"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Classes="bar edit" Content="{loc:Str Projects.Viewlet.AiSummary.Edit}"
+                            Command="{Binding EditCommand}" IsVisible="{Binding !IsEditing}"
+                            AutomationProperties.AutomationId="Projects_AiSummaryEdit"/>
+                    <Button Classes="bar save" Content="{loc:Str Projects.Viewlet.AiSummary.Save}"
+                            Command="{Binding SaveEditCommand}" IsVisible="{Binding IsEditing}"
+                            AutomationProperties.AutomationId="Projects_AiSummarySave"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- The summary, clipped to the room there is, with no scroll bar -->
+        <Panel x:Name="ContentArea" ClipToBounds="True">
+            <TextBlock x:Name="SummaryText" Text="{Binding SavedText}" TextWrapping="Wrap" Padding="10,6" FontSize="12"
+                       VerticalAlignment="Top" IsVisible="{Binding !IsEditing}"/>
+
+            <TextBox x:Name="EditBox" Text="{Binding EditText}" TextWrapping="Wrap" AcceptsReturn="True" Padding="10,6" FontSize="12"
+                     VerticalAlignment="Top" Background="Transparent" BorderThickness="0" IsVisible="{Binding IsEditing}"
+                     AutomationProperties.AutomationId="Projects_AiSummaryText">
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Escape" Command="{Binding CancelEditCommand}"/>
+                </TextBox.KeyBindings>
+            </TextBox>
+
+            <!-- Shown by the view while the summary does not fit the two-bar mode -->
+            <Button x:Name="OverflowButton" Classes="bar more" Content="···" IsVisible="False"
+                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,4"
+                    Command="{Binding ExpandCommand}"
+                    AutomationProperties.AutomationId="Projects_AiSummaryOverflow"/>
+        </Panel>
+    </DockPanel>
+</UserControl>

@@ -99,8 +99,7 @@ public class ProjectsSearchableTests : SearchableContentConformanceTests
     }
 
     private static string[] Visible(ProjectsViewModel vm) =>
-        System.Windows.Data.CollectionViewSource.GetDefaultView(vm.Projects)
-              .Cast<ProjectSummaryItem>().Select(p => p.FolderName).ToArray();
+        vm.ShownProjects.Select(p => p.FolderName).ToArray();
 
     private static SearchRequest Query(string text) => SearchSyntax.ParseRequest(text);
 

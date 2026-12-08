@@ -3,10 +3,10 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.IO.Ports;
-using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Serial.Models;
 using Nexaflow.Features.Serial.Services;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Hardware;
@@ -15,20 +15,17 @@ using Nexaflow.Localization;
 namespace Nexaflow.Features.Serial.ViewModels;
 
 /// <summary>A choice in a list: the invariant value and the words shown for it.</summary>
-public sealed record SerialChoice<T>(T Value, string Label);
-
-/// <summary>What goes after a line that is sent as text.</summary>
-public enum SerialLineEnding { None, CR, LF, CRLF }
+public sealed record SerialChoice(Enum Value, string Label);
 
 /// <summary>
 /// A serial terminal on one COM port: the line settings, connect and disconnect, DTR and RTS, a transcript of what came
-/// and went — as text or hex, with or without times — and a line to send from.
+/// and went — as text or hex, with or without times — and a line to send from, with the lines sent before a key away.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Bytes arrive on the link's thread and wait in a queue; the page takes them in every 50 ms, so a device streaming at
-/// 921600 baud costs twenty updates a second, not one per read. A received line stays open, gathering bytes, until a
-/// newline ends it, it reaches 512 bytes, or the port has been quiet for a quarter of a second.
+/// 921600 baud costs twenty updates a second, not one per read. How they are gathered into lines is the transcript's
+/// (<see cref="SerialTranscript"/>).
 /// </para>
 /// <para>
 /// Sending is the one thing here that reaches the device, so the first send on each connection asks first.
@@ -36,13 +33,14 @@ public enum SerialLineEnding { None, CR, LF, CRLF }
 /// </remarks>
 public sealed partial class SerialViewModel : ObservableObject, IPageViewModel, IDisposable
 {
-    const int TranscriptLines = 10_000, LongestLine = 512;
-    static readonly TimeSpan Quiet = TimeSpan.FromMilliseconds(250), Intake = TimeSpan.FromMilliseconds(50);
+    static readonly TimeSpan Intake = TimeSpan.FromMilliseconds(50);
 
     readonly ISerialLink _link;
     readonly Func<IReadOnlyList<SerialPortInfo>> _ports;
     readonly IShellServices _shell;
     readonly TimeProvider _time;
+    readonly SerialTranscript _transcript = new();
+    readonly SerialSendHistory _history = new();
     readonly ConcurrentQueue<(DateTimeOffset At, byte[] Bytes)> _incoming = new();
     readonly Timer _intake;
     bool _sendConfirmed, _disposed;
@@ -62,7 +60,7 @@ public sealed partial class SerialViewModel : ObservableObject, IPageViewModel, 
         BaudRates = [300, 1200, 2400, 4800, 9600, 19_200, 38_400, 57_600, 74_880, 115_200, 230_400, 250_000, 460_800, 500_000,
                      921_600, 1_000_000, 2_000_000];
         DataBitsChoices = [5, 6, 7, 8];
-        Parities = [.. Enum.GetValues<Parity>().Select(p => new SerialChoice<Parity>(p, ParityLabel(p)))];
+        Parities = [.. Enum.GetValues<Parity>().Select(p => new SerialChoice(p, ParityLabel(p)))];
         StopBitsChoices = [new(StopBits.One, "1"), new(StopBits.OnePointFive, 1.5.ToString(CultureInfo.CurrentCulture)), new(StopBits.Two, "2")];
         Handshakes =
         [
@@ -80,9 +78,7 @@ public sealed partial class SerialViewModel : ObservableObject, IPageViewModel, 
         ];
 
         RefreshPorts();
-        if (!string.IsNullOrWhiteSpace(port))
-            SelectedPort = Ports.FirstOrDefault(p => p.Name.Equals(port, StringComparison.OrdinalIgnoreCase))
-                ?? new SerialPortInfo(port.ToUpperInvariant(), null, null);
+        if (!string.IsNullOrWhiteSpace(port)) Retarget(port);
         _status = Str.Get("Serial.Status.Closed");
     }
 
@@ -101,12 +97,13 @@ public sealed partial class SerialViewModel : ObservableObject, IPageViewModel, 
     public ObservableCollection<SerialPortInfo> Ports { get; } = [];
     public IReadOnlyList<int> BaudRates { get; }
     public IReadOnlyList<int> DataBitsChoices { get; }
-    public IReadOnlyList<SerialChoice<Parity>> Parities { get; }
-    public IReadOnlyList<SerialChoice<StopBits>> StopBitsChoices { get; }
-    public IReadOnlyList<SerialChoice<Handshake>> Handshakes { get; }
-    public IReadOnlyList<SerialChoice<SerialLineEnding>> LineEndings { get; }
+    public IReadOnlyList<SerialChoice> Parities { get; }
+    public IReadOnlyList<SerialChoice> StopBitsChoices { get; }
+    public IReadOnlyList<SerialChoice> Handshakes { get; }
+    public IReadOnlyList<SerialChoice> LineEndings { get; }
 
-    public ObservableCollection<SerialLine> Transcript { get; } = [];
+    /// <summary>The transcript's lines, oldest first.</summary>
+    public ObservableCollection<SerialLine> Transcript => _transcript.Lines;
 
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ConnectCommand))] private SerialPortInfo? _selectedPort;
     [ObservableProperty] private int _baudRate = SerialSettings.Default.BaudRate;
@@ -117,7 +114,7 @@ public sealed partial class SerialViewModel : ObservableObject, IPageViewModel, 
     [ObservableProperty] private bool _dtr;
     [ObservableProperty] private bool _rts;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsDisconnected)), NotifyCanExecuteChangedFor(nameof(ConnectCommand), nameof(DisconnectCommand), nameof(SendCommand))]
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ConnectCommand), nameof(DisconnectCommand), nameof(SendCommand))]
     private bool _isConnected;
 
     [ObservableProperty] private bool _showHex;
@@ -129,7 +126,6 @@ public sealed partial class SerialViewModel : ObservableObject, IPageViewModel, 
     [ObservableProperty] private long _bytesIn;
     [ObservableProperty] private long _bytesOut;
 
-    public bool IsDisconnected => !IsConnected;
     public string Title => SelectedPort?.Name ?? Str.Get("Serial.Page.Title");
     public string Port => SelectedPort?.Name ?? "";
 
@@ -155,13 +151,47 @@ public sealed partial class SerialViewModel : ObservableObject, IPageViewModel, 
 
     // ── Ports ──────────────────────────────────────────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// Lists the machine's ports again, in place: a port still there keeps its row, so the one chosen stays chosen; one
+    /// gone is dropped unless it is the one chosen, which stays listed (a board unplugged for a moment is still the
+    /// port this tab is about).
+    /// </summary>
     [RelayCommand]
     private void RefreshPorts()
     {
-        var keep = SelectedPort?.Name;
-        Ports.Clear();
-        foreach (var port in _ports()) Ports.Add(port);
-        if (keep is not null) SelectedPort = Ports.FirstOrDefault(p => p.Name.Equals(keep, StringComparison.OrdinalIgnoreCase)) ?? SelectedPort;
+        var fresh = _ports().ToList();
+        if (SelectedPort is { } chosen && !fresh.Any(p => SamePort(p, chosen.Name))) fresh.Add(chosen);
+
+        for (int i = Ports.Count - 1; i >= 0; i--)
+            if (!fresh.Any(p => SamePort(p, Ports[i].Name))) Ports.RemoveAt(i);
+
+        // Into the machine's order, never taking the chosen row out: a list's selection does not survive its item leaving.
+        int next = 0;
+        while (next < fresh.Count)
+        {
+            int at = IndexOfPort(fresh[next].Name);
+            if (at < 0) Ports.Insert(next, fresh[next]);
+            else if (at != next && ReferenceEquals(Ports[at], SelectedPort))
+            {
+                Ports.RemoveAt(next);   // what stands in the chosen row's place belongs further on, and comes back when its turn does
+                continue;
+            }
+            else if (at != next)
+            {
+                Ports.RemoveAt(at);
+                Ports.Insert(next, fresh[next]);
+            }
+            else if (Ports[next] != fresh[next] && !ReferenceEquals(Ports[next], SelectedPort)) Ports[next] = fresh[next];
+            next++;
+        }
+    }
+
+    static bool SamePort(SerialPortInfo port, string name) => port.Name.Equals(name, StringComparison.OrdinalIgnoreCase);
+
+    int IndexOfPort(string name)
+    {
+        for (int i = 0; i < Ports.Count; i++) if (SamePort(Ports[i], name)) return i;
+        return -1;
     }
 
     /// <summary>Shown again with a port: talks to that port.</summary>
@@ -175,7 +205,8 @@ public sealed partial class SerialViewModel : ObservableObject, IPageViewModel, 
     {
         if (port.Equals(SelectedPort?.Name, StringComparison.OrdinalIgnoreCase)) return;
         RefreshPorts();
-        SelectedPort = Ports.FirstOrDefault(p => p.Name.Equals(port, StringComparison.OrdinalIgnoreCase)) ?? new SerialPortInfo(port.ToUpperInvariant(), null, null);
+        SelectedPort = Ports.FirstOrDefault(p => SamePort(p, port)) ?? new SerialPortInfo(port.ToUpperInvariant(), null, null);
+        if (IndexOfPort(SelectedPort.Name) < 0) Ports.Add(SelectedPort);
     }
 
     // ── Connection ─────────────────────────────────────────────────────────────────────────────────────────
@@ -201,7 +232,7 @@ public sealed partial class SerialViewModel : ObservableObject, IPageViewModel, 
         }
         IsConnected = true;
         _sendConfirmed = false;
-        Add(SerialLine.Note(Str.Format("Serial.Note.Connected", port.Name, settings.Summary)));
+        _transcript.Note(Str.Format("Serial.Note.Connected", port.Name, settings.Summary));
         return Str.Format("Serial.Status.Open", port.Name, settings.Summary);
     }
 
@@ -214,7 +245,7 @@ public sealed partial class SerialViewModel : ObservableObject, IPageViewModel, 
         _link.Close();
         TakeIn();
         IsConnected = false;
-        Add(SerialLine.Note(Str.Get("Serial.Note.Disconnected")));
+        _transcript.Note(Str.Get("Serial.Note.Disconnected"));
         Status = Str.Get("Serial.Status.Closed");
     }
 
@@ -224,7 +255,7 @@ public sealed partial class SerialViewModel : ObservableObject, IPageViewModel, 
         _link.Close();
         TakeIn();
         IsConnected = false;
-        Add(SerialLine.Note(Str.Format("Serial.Note.Lost", message)));
+        _transcript.Note(Str.Format("Serial.Note.Lost", message));
         Status = Str.Format("Serial.Status.Lost", Port, message);
     });
 
@@ -232,31 +263,14 @@ public sealed partial class SerialViewModel : ObservableObject, IPageViewModel, 
 
     void OnReceived(byte[] bytes) => _incoming.Enqueue((_time.GetLocalNow(), bytes));
 
-    /// <summary>Takes in what arrived since last time, line by line.</summary>
+    /// <summary>Takes in what arrived since last time.</summary>
     internal void TakeIn()
     {
         while (_incoming.TryDequeue(out var block))
         {
             BytesIn += block.Bytes.Length;
-            var rest = block.Bytes.AsSpan();
-            while (rest.Length > 0)
-            {
-                var open = Transcript.Count > 0 ? Transcript[^1] : null;
-                bool extend = open is { Direction: SerialDirection.Received, EndsLine: false } && open.Length < LongestLine && block.At - open.LastAt < Quiet;
-                int newline = rest.IndexOf((byte)'\n');
-                int room = extend ? LongestLine - open!.Length : LongestLine;
-                int take = Math.Min(newline >= 0 ? newline + 1 : rest.Length, room);
-                if (extend) open!.Append(rest[..take], block.At);
-                else Add(new SerialLine(block.At, SerialDirection.Received, rest[..take]));
-                rest = rest[take..];
-            }
+            _transcript.Receive(block.At, block.Bytes);
         }
-    }
-
-    void Add(SerialLine line)
-    {
-        Transcript.Add(line);
-        if (Transcript.Count > TranscriptLines) Transcript.RemoveAt(0);
     }
 
     // ── Sending ────────────────────────────────────────────────────────────────────────────────────────────
@@ -264,7 +278,7 @@ public sealed partial class SerialViewModel : ObservableObject, IPageViewModel, 
     [RelayCommand(CanExecute = nameof(CanDisconnect))]
     private async Task SendAsync()
     {
-        if (!TryEncode(SendText, SendHex, LineEnding, out var bytes, out var error)) { Status = error!; return; }
+        if (!SerialPayload.TryEncode(SendText, SendHex, LineEnding, out var bytes, out var error)) { Status = error!; return; }
         if (!_sendConfirmed)
         {
             if (!await _shell.ConfirmAsync(Str.Format("Serial.Confirm.Title", Port), Str.Format("Serial.Confirm.Message", Port))) return;
@@ -272,7 +286,9 @@ public sealed partial class SerialViewModel : ObservableObject, IPageViewModel, 
         }
         var (sent, message) = await SendCoreAsync(bytes, CancellationToken.None);
         Status = message;
-        if (sent) SendText = "";
+        if (!sent) return;
+        _history.Remember(SendText);
+        SendText = "";
     }
 
     /// <summary>Writes the bytes and puts them in the transcript; says whether it did, and what to tell the user.</summary>
@@ -288,27 +304,22 @@ public sealed partial class SerialViewModel : ObservableObject, IPageViewModel, 
             return (false, Str.Format("Serial.Status.SendFailed", e.Message));
         }
         BytesOut += bytes.Length;
-        Add(new SerialLine(DateTimeOffset.Now, SerialDirection.Sent, bytes));
+        _transcript.Sent(DateTimeOffset.Now, bytes);
         return (true, Str.Format("Serial.Status.Sent", bytes.Length));
     }
 
-    /// <summary>Text with its line ending as UTF-8, or hex as the bytes it names.</summary>
-    internal static bool TryEncode(string text, bool hex, SerialLineEnding ending, out byte[] bytes, out string? error)
+    /// <summary>The line sent before the one shown, into the line to send — as Up does in a terminal.</summary>
+    [RelayCommand]
+    private void RecallOlder()
     {
-        error = null;
-        if (hex)
-        {
-            var digits = string.Concat(text.Split([' ', ',', ';', '\t'], StringSplitOptions.RemoveEmptyEntries)
-                .Select(t => t.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? t[2..] : t)
-                .Select(t => t.Length % 2 == 1 ? "0" + t : t));
-            if (digits.Length == 0 || !digits.All(Uri.IsHexDigit)) { bytes = []; error = Str.Get("Serial.Status.NotHex"); return false; }
-            bytes = Convert.FromHexString(digits);
-            return true;
-        }
-        string suffix = ending switch { SerialLineEnding.CR => "\r", SerialLineEnding.LF => "\n", SerialLineEnding.CRLF => "\r\n", _ => "" };
-        bytes = Encoding.UTF8.GetBytes(text + suffix);
-        if (bytes.Length == 0) { error = Str.Get("Serial.Status.NothingToSend"); return false; }
-        return true;
+        if (_history.Older(SendText) is { } line) SendText = line;
+    }
+
+    /// <summary>The line sent after the one shown, and past the newest what was being typed — as Down does in a terminal.</summary>
+    [RelayCommand]
+    private void RecallNewer()
+    {
+        if (_history.Newer() is { } line) SendText = line;
     }
 
     // ── The transcript ─────────────────────────────────────────────────────────────────────────────────────
@@ -316,7 +327,7 @@ public sealed partial class SerialViewModel : ObservableObject, IPageViewModel, 
     [RelayCommand]
     private void Clear()
     {
-        Transcript.Clear();
+        _transcript.Clear();
         BytesIn = BytesOut = 0;
     }
 
@@ -330,16 +341,7 @@ public sealed partial class SerialViewModel : ObservableObject, IPageViewModel, 
     }
 
     /// <summary>The last <paramref name="lines"/> lines as text: time, direction, text, and the hex beneath when asked.</summary>
-    internal string TranscriptText(int lines, bool withHex)
-    {
-        var sb = new StringBuilder();
-        foreach (var line in Transcript.Skip(Math.Max(0, Transcript.Count - lines)))
-        {
-            sb.Append(line.Time).Append(' ').Append(line.Arrow).Append(' ').AppendLine(line.Text);
-            if (withHex && line.Direction != SerialDirection.Note) sb.Append("               ").AppendLine(line.Hex);
-        }
-        return sb.ToString();
-    }
+    internal string TranscriptText(int lines, bool withHex) => _transcript.Text(lines, withHex);
 
     public void Dispose()
     {

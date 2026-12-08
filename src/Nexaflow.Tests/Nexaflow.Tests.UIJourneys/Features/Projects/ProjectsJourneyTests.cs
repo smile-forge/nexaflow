@@ -81,7 +81,11 @@ public class ProjectsJourneyTests : UiJourneyTestBase
                   () => WaitForId("ProjectDetailView", 10) is not null);
 
         // ── Tab surface: open Projects from the ribbon ──
-        Assert.IsNotNull(TryOpenTabWithElement("ProjectsView"), "ProjectsView did not open from the ribbon.");
+        // Its own ribbon button, pressed by id. Sweeping every ribbon button for the page (TryOpenTabWithElement) presses
+        // the workspace selector on the way, and the switcher it opens is a light-dismiss popup that swallows the next
+        // real click — here the Shelf bucket tab's.
+        Assert.IsTrue(PressNth("Ribbon_Projects", 0) && WaitForId("ProjectsView", 10) is not null,
+            "ProjectsView did not open from the ribbon's Projects button.");
 
         // Enabled → the list + bucket tabs render (not the disabled placeholder).
         CheckPresent("Project list", "Projects_List");

@@ -95,8 +95,7 @@ public class ProjectDetailSearchableTests : SearchableContentConformanceTests
     }
 
     private static string[] Visible(ProjectDetailViewModel vm) =>
-        System.Windows.Data.CollectionViewSource.GetDefaultView(vm.Backlog)
-              .Cast<BacklogItemViewModel>().Select(b => b.Title).ToArray();
+        vm.ShownBacklog.Select(b => b.Title).ToArray();
 
     private static SearchRequest Query(string text) => SearchSyntax.ParseRequest(text);
 

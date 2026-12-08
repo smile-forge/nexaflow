@@ -43,16 +43,12 @@ src/Nexaflow.Features/Nexaflow.Features.ProductManager/ViewModels/ProductDetailR
 src/Nexaflow.Features/Nexaflow.Features.ProductManager/ViewModels/ProductIntegrityViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.ProductManager/ViewModels/ProductViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.ProductManager/ViewModels/RestructureNode.cs
-src/Nexaflow.Features/Nexaflow.Features.Projects/ViewModels/BacklogItemViewModel.cs
-src/Nexaflow.Features/Nexaflow.Features.Projects/ViewModels/ProjectDetailViewModel.Search.cs
-src/Nexaflow.Features/Nexaflow.Features.Projects/ViewModels/ProjectsViewModel.Search.cs
+
 
 
 
 
 src/Nexaflow.Features/Nexaflow.Features.UsbProbe/ViewModels/UsbToolTile.cs
-
-src/Nexaflow.Features/Nexaflow.Features.VirtualDisk/ViewModels/DiskNode.cs
 
 
 

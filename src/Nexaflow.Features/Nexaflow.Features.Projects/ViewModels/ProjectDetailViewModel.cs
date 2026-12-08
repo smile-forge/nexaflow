@@ -3,18 +3,20 @@ using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Projects.Model;
-using Nexaflow.Markdown.Editing;
+using Nexaflow.Interaction;
 using Nexaflow.Localization;
+using Nexaflow.Markdown.Editing;
+using Nexaflow.Visuals.Avalonia.Common.Behaviors;
 using System.Collections.ObjectModel;
-using System.Text.Json.Nodes;
 
 namespace Nexaflow.Features.Projects.ViewModels;
 
 /// <summary>
-/// The tabbed project detail editor (Project Details + Backlog). Markdown description, a completion-
-/// criteria list, and a backlog with per-item markdown + a configurable status (forward "Progress" step
-/// plus an any-status dropdown). Opening a legacy (pre-2.0) project prompts to upgrade; until upgraded the
-/// editor is read-only. Two AI buttons open a new conversation seeded with the item and the project folder.
+/// The tabbed project detail editor (Project Details + Backlog). Markdown description, a completion-criteria list, and a
+/// backlog in the order it is worked through — each item with its markdown detail and a configurable status (a forward
+/// "Progress" step plus an any-status dropdown), reordered by dragging. Opening a legacy (pre-2.0) project prompts to
+/// upgrade; until upgraded the editor is read-only. Two AI buttons open a new conversation seeded with the item and the
+/// project folder.
 /// </summary>
 public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
 {
@@ -26,7 +28,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
 
     public string FolderName { get; }
 
-    /// <summary>The workspace config — child VMs resolve statuses through it.</summary>
+    /// <summary>The workspace config — the status dropdown lists its statuses, and each item resolves its own through it.</summary>
     public ProjectsConfig Config => _config;
 
     /// <summary>Whether the workspace has a model to take a task or plan one: General Intelligence. Null without an AI service.</summary>
@@ -37,6 +39,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
 
     // ── Project header ──
     [ObservableProperty] private string  _projectName  = string.Empty;
+
     /// <summary>The project's description, shown and written in by its editor; written in, it is saved as the header.</summary>
     public EditedDocument DescriptionDocument { get; } = new();
 
@@ -48,7 +51,8 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
         {
             if (!string.Equals(DescriptionDocument.ToString(), value ?? string.Empty, StringComparison.Ordinal)) DescriptionDocument.Load(value);
         }
-    }   // markdown
+    }
+
     [ObservableProperty] private string  _lastModified = string.Empty;
     [ObservableProperty] private string? _solutionFile;
 
@@ -57,16 +61,27 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
 
     // ── Legacy-schema upgrade gating ──
     [ObservableProperty] private bool _needsUpgrade;
-    [ObservableProperty] private bool _isReadOnly;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEditable))]
+    [NotifyCanExecuteChangedFor(nameof(SaveItemCommand), nameof(MoveBacklogItemCommand))]
+    private bool _isReadOnly;
 
     /// <summary>Inverse of <see cref="IsReadOnly"/> — bound to the editors' IsEnabled.</summary>
     public bool IsEditable => !IsReadOnly;
-    partial void OnIsReadOnlyChanged(bool value) => OnPropertyChanged(nameof(IsEditable));
 
     public ObservableCollection<CompletionCriterionViewModel> CompletionCriteria { get; } = [];
-    public ObservableCollection<BacklogItemViewModel>          Backlog            { get; } = [];
 
-    [ObservableProperty] private BacklogItemViewModel? _selectedItem;
+    /// <summary>Every backlog item, in the backlog's order, whatever a search narrows the board to.</summary>
+    public ObservableCollection<BacklogItemViewModel> Backlog { get; } = [];
+
+    /// <summary>The rows the board shows: <see cref="Backlog"/> as a search narrows it, in the same order.</summary>
+    public RangeObservableCollection<BacklogItemViewModel> ShownBacklog { get; } = new();
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveItemCommand))]
+    private BacklogItemViewModel? _selectedItem;
+
     [ObservableProperty] private string _newTodoTitle = string.Empty;
 
     public event Action<string>? OpenFilesRequested;
@@ -108,7 +123,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
             ProjectName  = string.IsNullOrWhiteSpace(info.Name) ? FolderName : info.Name;
             Description  = info.Description;
             SolutionFile = info.SolutionFile;
-            LastModified = Format(info.LastUpdate);
+            LastModified = ProjectTimes.Shown(info.LastUpdate);
 
             NeedsUpgrade = info.SchemaVersion < ProjectInfo.CurrentSchemaVersion;
             IsReadOnly   = NeedsUpgrade;
@@ -117,9 +132,11 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
             foreach (var c in info.CompletionCriteria)
                 CompletionCriteria.Add(new CompletionCriterionViewModel(c, OnCriteriaChanged));
 
+            SelectedItem = null;
             Backlog.Clear();
             foreach (var item in info.Backlog)
                 Backlog.Add(new BacklogItemViewModel(item, this));
+            ShownBacklog.ReplaceAll(Backlog);
 
             // More room where it's needed: no description → open on details; otherwise open on the backlog.
             SelectedTabIndex = string.IsNullOrWhiteSpace(Description) ? 0 : 1;
@@ -129,11 +146,8 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
         if (NeedsUpgrade) _ = PromptUpgradeAsync();
     }
 
-    private static string Format(DateTime? t)
-        => t.HasValue ? t.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm") : "—";
-
     private void RefreshLastModified()
-        => LastModified = Format(_svc.GetProjectInfo(FolderName).LastUpdate);
+        => LastModified = ProjectTimes.Shown(_svc.GetProjectInfo(FolderName).LastUpdate);
 
     // ── Legacy upgrade ──
 
@@ -144,13 +158,13 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
             Str.Get("Projects.Detail.UpgradeTitle"),
             Str.Get("Projects.Detail.UpgradeMessage"),
             Str.Get("Projects.Detail.Upgrade"), Str.Get("Projects.Detail.UpgradeKeep"));
-        if (ok) DoUpgrade();
+        if (ok) UpgradeSchema();
     }
 
     [RelayCommand]
-    private void Upgrade() => DoUpgrade();
+    private void Upgrade() => UpgradeSchema();
 
-    private void DoUpgrade()
+    private void UpgradeSchema()
     {
         _svc.UpgradeSchema(FolderName);
         Load();   // reloads as v2 → NeedsUpgrade/IsReadOnly clear
@@ -159,6 +173,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
     // ── Header saves ──
 
     partial void OnProjectNameChanged(string value) => SaveHeader();
+
     /// <summary>The description changed — written in, or loaded: said again, and saved with the header.</summary>
     private void DescriptionWritten()
     {
@@ -205,17 +220,27 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
 
     // ── Backlog ──
 
-    [RelayCommand]
+    /// <summary>Saves the selected item's title and detail — offered while it holds edits not yet saved.</summary>
+    [RelayCommand(CanExecute = nameof(CanSaveItem))]
     private void SaveItem()
     {
         if (SelectedItem is not null) SaveBacklogItem(SelectedItem);
     }
 
+    private bool CanSaveItem() => !IsReadOnly && SelectedItem is { HasUnsavedChanges: true };
+
     internal void SaveBacklogItem(BacklogItemViewModel vm)
     {
         if (_loading || IsReadOnly) return;
         _svc.ModifyToDo(FolderName, vm.Id, vm.Title, vm.Description);
+        vm.MarkSaved();
         RefreshLastModified();
+    }
+
+    /// <summary>An item's title or detail changed: whether Save is offered may have too.</summary>
+    internal void ItemEdited(BacklogItemViewModel vm)
+    {
+        if (ReferenceEquals(vm, SelectedItem)) SaveItemCommand.NotifyCanExecuteChanged();
     }
 
     internal bool CanProgress(string statusKey) => _svc.CanProgress(statusKey);
@@ -252,6 +277,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
                       ?? new BacklogItem { Id = id, Title = title };
         var vm = new BacklogItemViewModel(created, this);
         Backlog.Add(vm);
+        if (IsShown(vm)) ShownBacklog.Add(vm);
         SelectedItem = vm;
         NewTodoTitle = string.Empty;
         RefreshLastModified();
@@ -269,9 +295,33 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
 
         _svc.RemoveToDo(FolderName, item.Id);
         Backlog.Remove(item);
+        ShownBacklog.Remove(item);
         if (SelectedItem == item) SelectedItem = null;
         RefreshLastModified();
     }
+
+    /// <summary>
+    /// Moves an item dragged on the board to where it was dropped — the order the backlog is worked through, saved with the
+    /// project. Offered while the whole board shows: a drop between two rows of a narrowed board would not say where the
+    /// item goes among the ones hidden.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanReorderBacklog))]
+    private void MoveBacklogItem(ReorderRequest? request)
+    {
+        if (request?.Item is not BacklogItemViewModel item || !CanReorderBacklog(request)) return;
+
+        var from = Backlog.IndexOf(item);
+        if (from < 0) return;
+        var to = Math.Clamp(request.ToIndex > from ? request.ToIndex - 1 : request.ToIndex, 0, Backlog.Count - 1);
+        if (to == from) return;
+
+        _svc.MoveToDo(FolderName, item.Id, to);
+        Backlog.Move(from, to);
+        ShownBacklog.Move(from, to);
+        RefreshLastModified();
+    }
+
+    private bool CanReorderBacklog(ReorderRequest? request) => !IsReadOnly && !IsSearchActive;
 
     [RelayCommand]
     private void OpenFiles()
@@ -290,73 +340,25 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
         item ??= SelectedItem;
         if (item is null || _shell is null || _ai is null) return;
 
-        var status = Config.Resolve(item.StatusKey).Label;
-        var lead = plan
-            ? "Let's plan how to approach the following backlog task. Ask any clarifying questions, then propose a plan."
-            : "Please carry out the following backlog task.";
-        var prompt =
-            $"{lead}\n\n" +
-            $"Project: {ProjectName}\n" +
-            $"Backlog item: {item.Title}\n" +
-            $"Status: {status}\n" +
-            (string.IsNullOrWhiteSpace(item.Description) ? string.Empty : $"\nDetails:\n{item.Description}\n") +
-            "\nThe project folder is attached as context — read its .project file and the files as needed.";
-
-        var record = new ConversationRecord
-        {
-            Title = plan
-                ? Str.Format("Projects.Detail.PlanConversationFormat", item.Title)
-                : Str.Format("Projects.Detail.TaskConversationFormat", item.Title),
-            Context =
-            [
-                new ContextRef
-                {
-                    PageKind   = "FileSystem",
-                    PageParams = new() { ["mode"] = "path", ["path"] = _projectPath, ["label"] = ProjectName },
-                },
-            ],
-        };
-
-        try { await _ai.SaveConversationAsync(record); } catch { return; }
+        var request = BacklogAiRequest.For(plan, ProjectName, _projectPath, item.Title, item.StatusLabel, item.Description);
+        try { await _ai.SaveConversationAsync(request.Conversation); } catch { return; }
 
         _shell.OpenTab("Conversation", new()
         {
-            ["conversationId"] = record.Id,
-            ["initialPrompt"]  = prompt,
+            ["conversationId"] = request.Conversation.Id,
+            ["initialPrompt"]  = request.Prompt,
         });
     }
 
     // ── IPageViewModel ──
 
-    public string GetContext()
-    {
-        if (string.IsNullOrEmpty(ProjectName)) return "Project detail: no project loaded.";
+    public string GetContext() => ProjectReadouts.DetailContext(
+        ProjectName, NeedsUpgrade, Description,
+        [.. CompletionCriteria.Select(c => c.ToModel())],
+        [.. Backlog.Select(b => new ProjectReadouts.BacklogLine(b.Title, b.StatusLabel))]);
 
-        var parts = new List<string>
-        {
-            $"Project '{ProjectName}'" + (NeedsUpgrade ? " (legacy format, read-only until upgraded)" : string.Empty) + ".",
-        };
-
-        if (!string.IsNullOrWhiteSpace(Description))
-            parts.Add("Description: " + Truncate(Description, 280));
-
-        if (CompletionCriteria.Count > 0)
-            parts.Add($"Completion criteria ({CompletionCriteria.Count}): "
-                + string.Join("; ", CompletionCriteria.Take(8).Select(c => $"[{c.Status}] {Truncate(c.Text, 60)}")) + ".");
-
-        parts.Add(Backlog.Count == 0
-            ? "No backlog items."
-            : $"{Backlog.Count} backlog item(s): "
-              + string.Join("; ", Backlog.Take(12).Select(b => $"{Truncate(b.Title, 50)} [{b.StatusLabel}]"))
-              + (Backlog.Count > 12 ? "; …" : string.Empty) + ".");
-
-        parts.Add("Use read_project for the full description, criteria and backlog detail, or "
-                + "read_backlog_item to read a single item.");
-        return string.Join(" ", parts);
-    }
-
-    /// <summary>Scope = this project's folder path, so two Project Detail tabs stay distinguishable when
-    /// pinned together and the tools act only within this project.</summary>
+    /// <summary>Scope = this project's folder path, so two Project Detail tabs stay distinguishable when pinned together
+    /// and the tools act only within this project.</summary>
     public string? GetSecurityContext() => _projectPath;
 
     /// <summary>The project's folder, with everything under it.</summary>
@@ -404,15 +406,8 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
                 if (vm is null)
                     return Task.FromResult(ToolResult.Error($"No backlog item matching '{key}'."));
 
-                var body = $"### [{vm.StatusLabel}] {vm.Title}\n**ID:** {vm.Id}\n\n"
-                         + (string.IsNullOrWhiteSpace(vm.Description) ? "_No detail._" : vm.Description);
-                return Task.FromResult(ToolResult.Ok($"read '{vm.Title}'", body));
+                return Task.FromResult(ToolResult.Ok($"read '{vm.Title}'",
+                    ProjectReadouts.BacklogItem(vm.Id, vm.Title, vm.StatusLabel, vm.Description)));
             }),
     ];
-
-    private static string Truncate(string s, int max)
-    {
-        s = s.Replace('\r', ' ').Replace('\n', ' ').Trim();
-        return s.Length <= max ? s : s[..max].TrimEnd() + "…";
-    }
 }

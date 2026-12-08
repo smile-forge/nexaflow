@@ -24,6 +24,7 @@ public class SerialJourneyTests : UiJourneyTestBase
     static readonly string[] Settings = ["Serial_Port", "Serial_Baud", "Serial_DataBits", "Serial_Parity", "Serial_StopBits", "Serial_Handshake",
                                          "Serial_Connect", "Serial_Dtr", "Serial_Rts"];
     static readonly string[] Sending = ["Serial_Transcript", "Serial_SendText", "Serial_LineEnding", "Serial_SendHex", "Serial_Send", "Serial_Save"];
+    static readonly string[] StatusBar = ["Serial_Status", "Serial_ByteCounts"];
     const string ShownWhileConnected = "Serial_Disconnect";
 
     [TestMethod]
@@ -36,6 +37,7 @@ public class SerialJourneyTests : UiJourneyTestBase
 
         foreach (var id in Settings) CheckPresent(id, id, 5);
         foreach (var id in Sending) CheckPresent(id, id);
+        foreach (var id in StatusBar) CheckPresent(id, id);
         CheckInvoke("list the ports again", "Serial_RefreshPorts");
         Check("not connected", () => !Exists(ShownWhileConnected));
 
