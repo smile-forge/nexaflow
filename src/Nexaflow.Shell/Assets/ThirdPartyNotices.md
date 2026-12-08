@@ -18,7 +18,6 @@ licence shown; the full texts are in each project's repository. "via" names the 
 | [Google APIs Client Library](https://github.com/googleapis/google-api-dotnet-client) (Google.Apis, .Auth, .Core — via Google.GenAI) | Apache-2.0 |
 | [Google.Protobuf](https://github.com/protocolbuffers/protobuf) (via Microsoft.ML.Tokenizers) | BSD-3-Clause |
 | [HarfBuzzSharp](https://github.com/mono/SkiaSharp), with native [HarfBuzz](https://github.com/harfbuzz/harfbuzz) (via SkiaSharp.HarfBuzz and Svg.Skia) | MIT |
-| [HelixToolkit.Wpf](https://github.com/helix-toolkit/helix-toolkit) (+ HelixToolkit, .Geometry, .Maths) | MIT |
 | [HonkSharp](https://github.com/WhiteBlackGoose/HonkSharp) (via AngouriMath) | MIT |
 | [HtmlAgilityPack](https://github.com/zzzprojects/html-agility-pack) | MIT |
 | [JsonPath.Net](https://github.com/json-everything/json-everything) (+ Json.More.Net) | MIT |

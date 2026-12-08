@@ -1,35 +1,40 @@
 using System.IO;
-using System.Windows.Media;
-using System.Windows.Media.Media3D;
-using SharpAssimp;
-using AssimpMaterial = SharpAssimp.Material;
-using WpfMaterial = System.Windows.Media.Media3D.Material;
+using System.Numerics;
+using Nexaflow.Features.Model3D.Models;
 using Nexaflow.Localization;
+using SharpAssimp;
+using SharpAssimp.Configs;
+using AssimpMaterial = SharpAssimp.Material;
+using Nexaflow.IO.Common;
 
 namespace Nexaflow.Features.Model3D.Loaders;
 
 /// <summary>
-/// The catch-all mesh loader, backed by the native Assimp library (via SharpAssimp). Assimp imports dozens
-/// of formats; this loader claims the genuine 3D-model ones that the dedicated HelixToolkit/SharpGLTF
-/// loaders don't already handle (FBX, 3MF, AMF, Collada, Blender, DirectX X, and many more). We let Assimp
-/// triangulate, smooth-normal where missing, weld vertices and bake node transforms, then map meshes +
-/// diffuse materials to WPF — animations, cameras, lights and rigs are reported, not rendered.
+/// The mesh loader for every format but glTF, backed by the native Assimp library (via SharpAssimp). Assimp imports dozens of formats;
+/// this loader claims the genuine 3D-model ones: the plain meshes (STL, OBJ with its .mtl, 3DS, PLY) and the long tail (FBX, 3MF, AMF,
+/// Collada, Blender, DirectX X and many more). Assimp triangulates, makes normals where the file has none (smooth across edges gentler than
+/// <see cref="SmoothingAngle"/>), welds vertices and bakes node transforms. Meshes, diffuse colours and diffuse textures come through;
+/// animations, cameras, lights and rigs are reported, not rendered.
 /// </summary>
 /// <remarks>
-/// Registered after the dedicated loaders, so STL/OBJ/3DS/PLY (HelixToolkit) and glTF/glb (SharpGLTF) keep
-/// their tuned readers; Assimp covers the long tail. Ambiguous or non-mesh formats Assimp also lists
-/// (e.g. <c>.xml</c>, <c>.raw</c>, <c>.uc</c>, motion-capture <c>.bvh</c>) are deliberately excluded so they
-/// don't hijack other file types. The native binary ships for win-x64/x86; elsewhere the import throws and
-/// the viewer shows a friendly error rather than crashing.
+/// Registered after the glTF loader, so glTF/glb keep SharpGLTF's reader. Ambiguous or non-mesh formats Assimp also lists (e.g.
+/// <c>.xml</c>, <c>.raw</c>, <c>.uc</c>, motion-capture <c>.bvh</c>) are deliberately left out so they don't take over other file types.
+/// The native binary ships for win-x64/x86; elsewhere the import throws and the viewer shows a friendly error rather than crashing.
 /// </remarks>
 public sealed class AssimpModelLoader : IModelLoader
 {
-    public string Name => "Assimp (FBX/3MF/AMF/Collada/…)";
+    /// <summary>The widest angle, in degrees, between two faces that a made normal smooths across; a sharper edge stays sharp.</summary>
+    public const float SmoothingAngle = 66f;
 
-    // Curated from Assimp's import list — real 3D-model formats minus those the dedicated loaders own
-    // (STL/OBJ/3DS/PLY/glTF/glb) and minus generic/animation-only/ambiguous ones.
+    private static readonly SceneColour White = new(0xFF, 0xFF, 0xFF);
+
+    public string Name => "Assimp (STL/OBJ/FBX/3MF/Collada/…)";
+
+    // Curated from Assimp's import list: real 3D-model formats minus glTF/glb (the dedicated loader's) and minus generic,
+    // animation-only or ambiguous ones.
     public IReadOnlyList<string> SupportedExtensions { get; } =
     [
+        ".stl", ".obj", ".3ds", ".ply",
         ".3d", ".3mf", ".ac", ".ac3d", ".acc", ".amf", ".ase", ".b3d", ".blend", ".bsp", ".cob", ".dae",
         ".dxf", ".enff", ".fbx", ".hmp", ".ifc", ".ifczip", ".iqm", ".irr", ".irrmesh", ".lwo", ".lws",
         ".lxo", ".md2", ".md3", ".md5mesh", ".mdc", ".mdl", ".mesh", ".ms3d", ".ndo", ".nff", ".off",
@@ -40,46 +45,55 @@ public sealed class AssimpModelLoader : IModelLoader
     public bool CanLoad(string path) =>
         SupportedExtensions.Contains(Path.GetExtension(path).ToLowerInvariant());
 
-    public LoadedModel Load(string path, IReadOnlyList<Color> palette)
+    public LoadedModel Load(string path, IReadOnlyList<SceneColour> palette)
     {
         using var context = new AssimpContext();
+        context.SetConfig(new NormalSmoothingAngleConfig(SmoothingAngle));
         var scene = context.ImportFile(path,
             PostProcessSteps.Triangulate
             | PostProcessSteps.GenerateSmoothNormals
             | PostProcessSteps.JoinIdenticalVertices
             | PostProcessSteps.PreTransformVertices);
 
-        var group = new Model3DGroup();
+        var meshes = new List<SceneMesh>();
         var materials = new List<ModelMaterial>();
-        int triangles = 0, vertices = 0;
         var hasBones = false;
 
         if (scene is { MeshCount: > 0 })
         {
             var source = scene.Materials;
-            // Resolve a display colour per source material with the shared tinting rule (so multiple
-            // materials the file left the same colour become individually visible).
+            // Resolve a display colour per source material with the shared tinting rule (so materials the file left the same colour
+            // become individually visible).
             var described = source.Select(Describe).ToList();
             var resolved = CategoricalTinting.Resolve(
-                described.Select(d => (d.Colour, d.Texture is not null)).ToList(), palette);
+                described.Select(d => (d.Colour, d.TexturePath is not null)).ToList(), palette);
 
-            var wpfByIndex = new WpfMaterial?[source.Count]; // one shared material per source material
+            var pictures = new SceneTexture?[source.Count]; // read once per material, shared by its meshes
+            var read = new bool[source.Count];
             var used = new bool[source.Count];
 
             foreach (var mesh in scene.Meshes)
             {
-                var geometry = BuildMesh(mesh);
-                if (geometry.Positions.Count == 0) continue;
-                triangles += geometry.TriangleIndices.Count / 3;
-                vertices += geometry.Positions.Count;
+                var triangles = Triangles(mesh);
+                if (mesh.VertexCount == 0 || triangles.Count == 0) continue;
                 hasBones |= mesh.HasBones;
 
                 var index = mesh.MaterialIndex >= 0 && mesh.MaterialIndex < source.Count ? mesh.MaterialIndex : -1;
-                var wpfMaterial = index >= 0
-                    ? (wpfByIndex[index] ??= CategoricalTinting.ToDiffuseMaterial(resolved[index]))
-                    : CategoricalTinting.ToDiffuseMaterial(null);
-                if (index >= 0) used[index] = true;
-                group.Children.Add(new GeometryModel3D(geometry, wpfMaterial) { BackMaterial = wpfMaterial });
+                SceneTexture? texture = null;
+                if (index >= 0)
+                {
+                    used[index] = true;
+                    if (!read[index]) { pictures[index] = Picture(scene, described[index].TexturePath, path); read[index] = true; }
+                    texture = pictures[index];
+                }
+
+                // A picture is drawn as it is (OBJ's convention); without one, the material's resolved colour.
+                var colour = texture is not null ? White : (index >= 0 ? resolved[index] : null) ?? SceneColour.Untinted;
+                meshes.Add(MeshBuilder.FromIndexed(
+                    mesh.Vertices,
+                    mesh.HasNormals ? mesh.Normals : null,
+                    texture is not null && mesh.HasTextureCoords(0) ? TexCoords(mesh) : null,
+                    triangles, colour, texture));
             }
 
             // Inspector: one row per material actually used, with its resolved colour.
@@ -88,67 +102,72 @@ public sealed class AssimpModelLoader : IModelLoader
                 if (!used[i]) continue;
                 materials.Add(new ModelMaterial(
                     string.IsNullOrWhiteSpace(source[i].Name) ? Str.Format("Model3D.Inspector.MaterialFallbackFormat", materials.Count + 1) : source[i].Name,
-                    resolved[i], described[i].Texture));
+                    resolved[i], described[i].TextureLabel));
             }
         }
 
-        if (group.CanFreeze) group.Freeze();
-
         return new LoadedModel
         {
-            Geometry = group,
+            Scene = new ModelScene(meshes),
             FormatName = Path.GetExtension(path).TrimStart('.').ToUpperInvariant(),
-            TriangleCount = triangles,
-            VertexCount = vertices,
-            MeshCount = group.Children.Count,
             Materials = materials,
             UnsupportedElements = DescribeUnsupported(scene, hasBones),
         };
     }
 
-    private static MeshGeometry3D BuildMesh(Mesh mesh)
+    private static List<int> Triangles(Mesh mesh)
     {
-        var positions = new Point3DCollection(mesh.VertexCount);
-        foreach (var v in mesh.Vertices) positions.Add(new Point3D(v.X, v.Y, v.Z));
-
-        var indices = new Int32Collection();
+        var triangles = new List<int>(mesh.FaceCount * 3);
         foreach (var face in mesh.Faces)
             if (face.IndexCount == 3)
-            {
-                indices.Add(face.Indices[0]);
-                indices.Add(face.Indices[1]);
-                indices.Add(face.Indices[2]);
-            }
-
-        var geometry = new MeshGeometry3D { Positions = positions, TriangleIndices = indices };
-        if (mesh.HasNormals && mesh.Normals.Count == mesh.VertexCount)
-        {
-            var normals = new Vector3DCollection(mesh.VertexCount);
-            foreach (var n in mesh.Normals) normals.Add(new Vector3D(n.X, n.Y, n.Z));
-            geometry.Normals = normals;
-        }
-
-        if (geometry.CanFreeze) geometry.Freeze();
-        return geometry;
+                triangles.AddRange(face.Indices);
+        return triangles;
     }
 
-    /// <summary>Reads an Assimp material's diffuse colour and whether it has a diffuse texture.
-    /// The shared tinter decides the final display colour.</summary>
-    private static (Color? Colour, string? Texture) Describe(AssimpMaterial material)
-    {
-        Color? colour = null;
-        string? texture = null;
+    /// <summary>The first coordinate set, with v flipped: Assimp counts it from the picture's bottom, the stage from its top.</summary>
+    private static List<Vector2> TexCoords(Mesh mesh) =>
+        mesh.TextureCoordinateChannels[0].Select(uv => new Vector2(uv.X, 1f - uv.Y)).ToList();
 
+    /// <summary>
+    /// The diffuse picture a material names: one embedded in the file (<c>*0</c>, or a name the file's own textures carry) when it is
+    /// stored compressed (PNG, JPEG, …), else a file beside the model. Null when there is none the view could draw.
+    /// </summary>
+    [LocalDiskOnly("the model was copied to this disk before Assimp read it by its path, and a picture it names is read from beside that copy")]
+    private static SceneTexture? Picture(Scene scene, string? named, string modelPath)
+    {
+        if (string.IsNullOrWhiteSpace(named)) return null;
+
+        if (scene.GetEmbeddedTexture(named) is { } embedded)
+            return embedded is { IsCompressed: true, HasCompressedData: true } ? new SceneTexture(named, embedded.CompressedData) : null;
+
+        var folder = Path.GetDirectoryName(modelPath) ?? string.Empty;
+        foreach (var candidate in new[] { Path.Combine(folder, named), Path.Combine(folder, Path.GetFileName(named)) })
+        {
+            try
+            {
+                if (File.Exists(candidate)) return new SceneTexture(named, File.ReadAllBytes(candidate));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                // A picture that cannot be read leaves the mesh in its colour; the model itself still opens.
+            }
+        }
+        return null;
+    }
+
+    /// <summary>An Assimp material's diffuse colour, and the diffuse texture it names. The shared tinter decides the final display colour.</summary>
+    private static (SceneColour? Colour, string? TexturePath, string? TextureLabel) Describe(AssimpMaterial material)
+    {
+        SceneColour? colour = null;
         if (material.HasColorDiffuse)
         {
-            var c = material.ColorDiffuse; // RGBA 0..1; ignore alpha so a 0-alpha material isn't invisible
-            colour = Color.FromRgb(ToByte(c.X), ToByte(c.Y), ToByte(c.Z));
+            var c = material.ColorDiffuse; // RGBA 0..1; alpha ignored so a 0-alpha material isn't invisible
+            colour = SceneColour.FromUnit(c.X, c.Y, c.Z);
         }
-        if (material.HasTextureDiffuse)
-            texture = string.IsNullOrWhiteSpace(material.TextureDiffuse.FilePath)
-                ? Str.Get("Model3D.Inspector.Texture") : material.TextureDiffuse.FilePath;
+        if (!material.HasTextureDiffuse) return (colour, null, null);
 
-        return (colour, texture);
+        var path = material.TextureDiffuse.FilePath;
+        return (colour, path, string.IsNullOrWhiteSpace(path) ? Str.Get("Model3D.Inspector.Texture") : path);
     }
 
     private static IReadOnlyList<string> DescribeUnsupported(Scene? scene, bool hasBones)
@@ -161,6 +180,4 @@ public sealed class AssimpModelLoader : IModelLoader
         if (hasBones) list.Add(Str.Get("Model3D.Inspector.Omission.SkeletalRig"));
         return list;
     }
-
-    private static byte ToByte(float v) => (byte)(v <= 0 ? 0 : v >= 1 ? 255 : v * 255f + 0.5f);
 }

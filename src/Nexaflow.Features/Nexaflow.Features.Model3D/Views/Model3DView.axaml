@@ -1,0 +1,117 @@
+<!--
+    The 3D model page: the toolbar (Wireframe, Reset view, how to move the camera, and the Inspector switch on the right); the stage,
+    where the model is drawn on the GPU, with the view cube in its top-right corner and the axes in its bottom-left, and why the file
+    shows nothing in place of a model that could not be drawn; the footer with the format, the counts, the size and the file's size;
+    and the inspector beside the stage, listing the materials and what the file holds that is not drawn.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Model3D.ViewModels"
+             xmlns:stage="using:Nexaflow.Features.Model3D.Controls"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Model3D.Views.Model3DView"
+             x:DataType="vm:Model3DViewModel"
+             AutomationProperties.AutomationId="Model3DView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.Model3D/Views/Model3DStyles.axaml"/>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- ══ Toolbar (the full width; the inspector switch sits on the right) ══ -->
+        <Border Grid.Row="0" Classes="toolbar">
+            <DockPanel>
+                <ToggleButton DockPanel.Dock="Right" Classes="tool" Content="{loc:Str Model3D.Toolbar.Inspector}"
+                              IsChecked="{Binding ShowInspector}" IsVisible="{Binding HasInspectorContent}"
+                              ToolTip.Tip="{loc:Str Model3D.Toolbar.InspectorTip}" AutomationProperties.AutomationId="Model3D_InspectorToggle"/>
+                <StackPanel Orientation="Horizontal">
+                    <ToggleButton Classes="tool" Content="{loc:Str Model3D.Toolbar.Wireframe}" IsChecked="{Binding ShowWireframe}"
+                                  ToolTip.Tip="{loc:Str Model3D.Toolbar.WireframeTip}" AutomationProperties.AutomationId="Model3D_Wireframe"/>
+                    <Button Classes="tool" Content="{loc:Str Model3D.Toolbar.ResetView}" Command="{Binding ResetViewCommand}"
+                            ToolTip.Tip="{loc:Str Model3D.Toolbar.ResetViewTip}" AutomationProperties.AutomationId="Model3D_ResetView"/>
+                    <TextBlock Classes="hint" Text="{loc:Str Model3D.Toolbar.TurnHint}"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ══ The stage (+ footer) on the left, the inspector beside it ══ -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+
+            <Grid Grid.Column="0" RowDefinitions="*,Auto">
+
+                <Panel Grid.Row="0" Background="{DynamicResource Model3D.ViewportBg}" ClipToBounds="True">
+                    <stage:StageViewport x:Name="Stage" AutomationProperties.AutomationId="Model3D_Stage"
+                                         Scene="{Binding Scene}" Camera="{Binding Camera}" ShowWireframe="{Binding ShowWireframe}"
+                                         StageBackground="{DynamicResource Model3D.ViewportBg}"
+                                         WireframeBrush="{DynamicResource Model3D.WireframeColor}"/>
+
+                    <stage:ViewCube Classes="cube" Camera="{Binding Camera}" AutomationProperties.AutomationId="Model3D_ViewCube"
+                                    ToolTip.Tip="{loc:Str Model3D.ViewCube.Tip}"
+                                    FaceBrush="{DynamicResource Model3D.CubeFace}" HoverBrush="{DynamicResource AccentBrush}"
+                                    EdgeBrush="{DynamicResource BorderBrush}" LabelBrush="{DynamicResource TextMutedBrush}"
+                                    HoverLabelBrush="{DynamicResource OnAccentBrush}"/>
+
+                    <stage:AxisTriad Classes="axes" Camera="{Binding Camera}"
+                                     XBrush="{DynamicResource Model3D.AxisX}" YBrush="{DynamicResource Model3D.AxisY}"
+                                     ZBrush="{DynamicResource Model3D.AxisZ}"/>
+
+                    <!-- Why the file shows nothing, in place of the model. -->
+                    <Border Classes="problem" IsVisible="{Binding HasError}">
+                        <TextBlock Text="{Binding ErrorMessage}"/>
+                    </Border>
+
+                    <!-- A display with no GPU to share draws nothing; say so rather than show an empty stage. -->
+                    <Border Classes="problem" IsVisible="{Binding #Stage.CannotDraw}">
+                        <TextBlock Text="{loc:Str Model3D.Error.NoGpu}"/>
+                    </Border>
+                </Panel>
+
+                <!-- Footer: what the file holds. -->
+                <Border Grid.Row="1" Classes="footer">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding FormatName}"/>
+                        <TextBlock Text="{Binding TrianglesText}"/>
+                        <TextBlock Text="{Binding VerticesText}"/>
+                        <TextBlock Text="{Binding MeshesText}"/>
+                        <TextBlock Text="{Binding DimensionsText}" IsVisible="{Binding HasDimensions}"
+                                   ToolTip.Tip="{loc:Str Model3D.Footer.SizeTip}"/>
+                        <TextBlock Text="{Binding FileSizeText}"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- ══ Inspector (materials + what is not drawn) ══ -->
+            <Border Grid.Column="1" Classes="inspector" IsVisible="{Binding ShowInspector}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="12">
+                        <TextBlock Classes="heading" Text="{loc:Str Model3D.Inspector.Materials}" Margin="0,0,0,6" IsVisible="{Binding HasMaterials}"/>
+                        <ItemsControl ItemsSource="{Binding Materials}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:MaterialRowViewModel">
+                                    <Grid ColumnDefinitions="Auto,*" Margin="0,3">
+                                        <Border Grid.Column="0" Classes="swatch" Background="{Binding Swatch}" IsVisible="{Binding HasSwatch}"/>
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Classes="material" Text="{Binding Name}"/>
+                                            <TextBlock Classes="detail" Text="{Binding Detail}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Classes="heading" Text="{loc:Str Model3D.Inspector.NotRendered}" Margin="0,16,0,6" IsVisible="{Binding HasUnsupported}"/>
+                        <ItemsControl ItemsSource="{Binding UnsupportedElements}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <TextBlock Classes="detail" Text="{Binding}" Margin="0,2"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

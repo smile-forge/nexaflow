@@ -38,8 +38,7 @@ src/Nexaflow.Features/Nexaflow.Features.Font/ViewModels/FontViewModel.cs
 
 
 
-src/Nexaflow.Features/Nexaflow.Features.Model3D/ViewModels/MaterialRowViewModel.cs
-src/Nexaflow.Features/Nexaflow.Features.Model3D/ViewModels/Model3DViewModel.cs
+
 
 src/Nexaflow.Features/Nexaflow.Features.Processes/ViewModels/ProcessDetailViewModel.cs
 src/Nexaflow.Features/Nexaflow.Features.ProductManager/Graph/ViewModels/CommunitySegmentViewModel.cs

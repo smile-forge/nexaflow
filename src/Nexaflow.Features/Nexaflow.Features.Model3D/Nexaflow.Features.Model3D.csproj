@@ -1,29 +1,43 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    The 3D model viewer: one model file (STL, OBJ, glTF, FBX, 3MF, Collada and some fifty more), turned, zoomed and panned on a stage drawn
+    with OpenGL, solid or as a wireframe, with its counts, size, materials and what it holds that is not drawn. What the file holds is its
+    model (Models/: the scene, read by the loaders in Loaders/); the camera is state of its own (Viewing/); the page's view-model stands
+    over both, drawn by an Avalonia view (Views/, [ViewFor]) whose stage, view cube and axes are the controls in Controls/, the stage
+    drawing through the renderer in Rendering/. So the feature ships with the Avalonia shell, which finds it in its catalog. The As 3D
+    Model file action (FileActions/) opens it, and the assistant's camera tools (ClientTools/) move the same camera the mouse does.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- The renderer calls the few GL entry points Avalonia's GlInterface lacks through function pointers, and hands GL its buffers pinned. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
-    <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="HelixToolkit.Wpf" Version="3.1.2" />
+    <!-- glTF / glb, with the scene graph evaluated into world-space triangles. -->
     <PackageReference Include="SharpGLTF.Toolkit" Version="1.0.7" />
+    <!-- Every other format, through the native Assimp library (win-x64 / x86 natives ship in the package). -->
     <PackageReference Include="SharpAssimp" Version="6.0.12" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
+    <!-- The VFS the file is read through, on disk, in an archive or on a location. -->
+    <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- [ViewFor], {loc:Str} and the page snapshot the context preview shows; Avalonia itself, OpenGlControlBase among it. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
 
 </Project>

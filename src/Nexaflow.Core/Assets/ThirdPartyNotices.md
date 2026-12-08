@@ -19,7 +19,6 @@ licence shown; the full texts are in each project's repository. "via" names the 
 | [Google APIs Client Library](https://github.com/googleapis/google-api-dotnet-client) (Google.Apis, .Auth, .Core — via Google.GenAI) | Apache-2.0 |
 | [Google.Protobuf](https://github.com/protocolbuffers/protobuf) (via Microsoft.ML.Tokenizers) | BSD-3-Clause |
 | [HarfBuzzSharp](https://github.com/mono/SkiaSharp), with native [HarfBuzz](https://github.com/harfbuzz/harfbuzz) (via SkiaSharp.HarfBuzz) | MIT |
-| [HelixToolkit.Wpf](https://github.com/helix-toolkit/helix-toolkit) (+ HelixToolkit, .Geometry, .Maths) | MIT |
 | [HonkSharp](https://github.com/WhiteBlackGoose/HonkSharp) (via AngouriMath) | MIT |
 | [HtmlAgilityPack](https://github.com/zzzprojects/html-agility-pack) | MIT |
 | [JsonPath.Net](https://github.com/json-everything/json-everything) (+ Json.More.Net) | MIT |
@@ -51,9 +50,7 @@ licence shown; the full texts are in each project's repository. "via" names the 
 | [PdfPig](https://github.com/UglyToad/PdfPig) (built from source) | Apache-2.0 |
 | [PeterO.Numbers](https://github.com/peteroupc/Numbers) (via AngouriMath) | CC0-1.0 |
 | [PureHDF](https://github.com/Apollo3zehn/PureHDF) | MIT |
-| [SharpAssimp](https://github.com/JeremyAnsel/SharpAssimp) | MIT (bundled native Assimp: BSD-3-Clause) |
 | [SharpCompress](https://github.com/adamhathcock/sharpcompress) | MIT |
-| [SharpGLTF.Toolkit](https://github.com/vpenades/SharpGLTF) (+ Core, Runtime) | MIT |
 | [SharpZipLib](https://github.com/icsharpcode/SharpZipLib) | MIT |
 | [SkiaSharp](https://github.com/mono/SkiaSharp) (+ SkiaSharp.HarfBuzz) | MIT (bundled native Skia: BSD-3-Clause) |
 | [StageKit](https://github.com/sn4k3/StageKit) (StageKit.Updatum, with StageKit.Runtime and StageKit.Primitives) | MIT |

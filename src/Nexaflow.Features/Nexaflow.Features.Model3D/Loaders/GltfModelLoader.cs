@@ -1,18 +1,18 @@
 using System.IO;
-using System.Windows.Media;
-using System.Windows.Media.Media3D;
+using System.Numerics;
+using Nexaflow.Features.Model3D.Models;
+using Nexaflow.Localization;
 using SharpGLTF.Geometry;
 using SharpGLTF.Schema2;
 using GltfMaterial = SharpGLTF.Schema2.Material;
-using Nexaflow.Localization;
 
 namespace Nexaflow.Features.Model3D.Loaders;
 
 /// <summary>
-/// Loads glTF / glb via SharpGLTF and converts it to WPF geometry. SharpGLTF evaluates the scene graph
-/// into world-space triangles (applying node transforms and instancing), which we group per material into
-/// frozen <see cref="MeshGeometry3D"/> meshes. Only base-colour shading is reproduced — richer glTF
-/// content (animations, cameras, lights, skins, PBR textures) is reported as unsupported, not rendered.
+/// Loads glTF / glb through SharpGLTF. SharpGLTF evaluates the scene graph into world-space triangles, applying node transforms and
+/// repeating instanced parts, and these are grouped one mesh per material. Base colour is reproduced: the factor, and the base-colour
+/// texture where the file carries a picture the view can decode. Richer glTF content (animations, cameras other than the one opened from,
+/// lights, skins, the rest of PBR) is reported as not rendered.
 /// </summary>
 public sealed class GltfModelLoader : IModelLoader
 {
@@ -23,103 +23,104 @@ public sealed class GltfModelLoader : IModelLoader
     public bool CanLoad(string path) =>
         SupportedExtensions.Contains(Path.GetExtension(path).ToLowerInvariant());
 
-    public LoadedModel Load(string path, IReadOnlyList<Color> palette)
+    public LoadedModel Load(string path, IReadOnlyList<SceneColour> palette)
     {
         var model = ModelRoot.Load(path);
         var scene = model.DefaultScene ?? (model.LogicalScenes.Count > 0 ? model.LogicalScenes[0] : null);
 
-        var group = new Model3DGroup();
+        var meshes = new List<SceneMesh>();
         var materials = new List<ModelMaterial>();
-        int triangles = 0, vertices = 0;
 
         if (scene is not null)
         {
-            // Group triangles by source material (keyed by logical index; -1 = no material) so each
-            // material becomes one shaded mesh.
-            var buckets = new Dictionary<int, MeshAccumulator>();
+            // Group triangles by source material (keyed by logical index; -1 = no material), so each material becomes one mesh.
+            var described = new Dictionary<int, Described>();
+            var buckets = new Dictionary<int, MeshBuilder>();
             foreach (var (a, b, c, material) in scene.EvaluateTriangles())
             {
                 var key = material?.LogicalIndex ?? -1;
-                if (!buckets.TryGetValue(key, out var accum))
-                    buckets[key] = accum = new MeshAccumulator();
-                accum.AddTriangle(a, b, c);
+                if (!buckets.TryGetValue(key, out var builder))
+                {
+                    buckets[key] = builder = new MeshBuilder();
+                    described[key] = Describe(material);
+                }
+                var set = described[key].TexCoordSet;
+                builder.AddTriangle(Corner(a, set), Corner(b, set), Corner(c, set));
             }
 
             // Resolve a display colour per material with the shared tinting rule, then build a mesh each.
-            var ordered = buckets.ToList();
-            var described = ordered.Select(kv => Describe(kv.Key >= 0 ? model.LogicalMaterials[kv.Key] : null)).ToList();
+            var ordered = buckets.Keys.ToList();
             var resolved = CategoricalTinting.Resolve(
-                described.Select(d => (d.Colour, d.Texture is not null)).ToList(), palette);
+                ordered.Select(k => (described[k].Colour, described[k].TextureName is not null)).ToList(), palette);
 
             for (var i = 0; i < ordered.Count; i++)
             {
-                var mesh = ordered[i].Value.Build();
-                if (mesh.Positions.Count == 0) continue;
-                triangles += ordered[i].Value.TriangleCount;
-                vertices += mesh.Positions.Count;
+                var builder = buckets[ordered[i]];
+                if (builder.VertexCount == 0) continue;
 
-                var wpfMaterial = CategoricalTinting.ToDiffuseMaterial(resolved[i]);
-                group.Children.Add(new GeometryModel3D(mesh, wpfMaterial) { BackMaterial = wpfMaterial });
+                var about = described[ordered[i]];
+                var drawn = about.Texture is not null ? about.Colour ?? new SceneColour(0xFF, 0xFF, 0xFF) : resolved[i] ?? SceneColour.Untinted;
+                meshes.Add(builder.Build(drawn, about.Texture));
                 materials.Add(new ModelMaterial(
-                    string.IsNullOrWhiteSpace(described[i].Name) ? Str.Format("Model3D.Inspector.MaterialFallbackFormat", materials.Count + 1) : described[i].Name,
-                    resolved[i], described[i].Texture));
+                    string.IsNullOrWhiteSpace(about.Name) ? Str.Format("Model3D.Inspector.MaterialFallbackFormat", materials.Count + 1) : about.Name,
+                    resolved[i], about.TextureName));
             }
         }
-
-        if (group.CanFreeze) group.Freeze();
 
         var initialView = ExtractCamera(model);
         var isGlb = Path.GetExtension(path).Equals(".glb", StringComparison.OrdinalIgnoreCase);
         return new LoadedModel
         {
-            Geometry = group,
+            Scene = new ModelScene(meshes),
             FormatName = isGlb ? "glTF (GLB)" : "glTF",
-            TriangleCount = triangles,
-            VertexCount = vertices,
-            MeshCount = group.Children.Count,
             Materials = materials,
             UnsupportedElements = DescribeUnsupported(model, usedCamera: initialView is not null),
             InitialView = initialView,
         };
     }
 
-    /// <summary>The first node with a camera becomes the authored view: glTF cameras look down local -Z
-    /// with +Y up, so derive world position/look/up from the node's world matrix.</summary>
+    private static MeshVertex Corner(IVertexBuilder vertex, int texCoordSet)
+    {
+        var geometry = vertex.GetGeometry();
+        Vector3? normal = geometry.TryGetNormal(out var n) ? n : null;
+        var material = vertex.GetMaterial();
+        var uv = texCoordSet < material.MaxTextCoords ? material.GetTexCoord(texCoordSet) : Vector2.Zero;
+        return new MeshVertex(geometry.GetPosition(), normal, uv);
+    }
+
+    /// <summary>The first node with a camera becomes the authored view: glTF cameras look down local -Z with +Y up, so the world
+    /// position, look and up come from the node's world matrix.</summary>
     private static ModelCameraView? ExtractCamera(ModelRoot model)
     {
         foreach (var node in model.LogicalNodes)
         {
             if (node.Camera is null) continue;
             var m = node.WorldMatrix; // translation in M41..M43; basis rows M11.. / M21.. / M31..
-            var look = new Vector3D(-m.M31, -m.M32, -m.M33);
-            if (look.Length < 1e-9) continue;
-            look.Normalize();
-            var up = new Vector3D(m.M21, m.M22, m.M23);
-            if (up.Length < 1e-9) up = new Vector3D(0, 1, 0); else up.Normalize();
-            return new ModelCameraView(new Point3D(m.M41, m.M42, m.M43), look, up);
+            var look = new Vector3(-m.M31, -m.M32, -m.M33);
+            if (look.LengthSquared() < 1e-12f) continue;
+            var up = new Vector3(m.M21, m.M22, m.M23);
+            up = up.LengthSquared() < 1e-12f ? Vector3.UnitY : Vector3.Normalize(up);
+            return new ModelCameraView(new Vector3(m.M41, m.M42, m.M43), Vector3.Normalize(look), up);
         }
         return null;
     }
 
-    /// <summary>Reads a glTF material's name, base colour and whether it has a base-colour texture.
-    /// The shared tinter decides the final display colour.</summary>
-    private static (string Name, Color? Colour, string? Texture) Describe(GltfMaterial? material)
+    /// <summary>What a glTF material shows: its name, base colour factor, and its base-colour texture with the coordinate set it samples.
+    /// The shared tinter decides the colour of an untextured one.</summary>
+    private static Described Describe(GltfMaterial? material)
     {
-        var name = material?.Name ?? string.Empty;
-        Color? colour = null;
-        string? texture = null;
+        if (material?.FindChannel("BaseColor") is not { } channel) return new Described(material?.Name ?? string.Empty, null, null, null, 0);
 
-        if (material?.FindChannel("BaseColor") is { } channel)
-        {
-#pragma warning disable CS0618 // Parameter (single Vector4) is the base-colour factor; ample for a viewer.
-            var p = channel.Parameter; // Vector4 RGBA, linear 0..1
-#pragma warning restore CS0618
-            colour = Color.FromScRgb(Clamp01(p.W), Clamp01(p.X), Clamp01(p.Y), Clamp01(p.Z));
-            if (channel.Texture is { } tex)
-                texture = string.IsNullOrWhiteSpace(tex.PrimaryImage?.Name) ? Str.Get("Model3D.Inspector.EmbeddedTexture") : tex.PrimaryImage!.Name;
-        }
+        var factor = channel.Color; // RGBA, linear 0..1
+        var colour = SceneColour.FromLinear(factor.X, factor.Y, factor.Z);
+        if (channel.Texture?.PrimaryImage is not { } image) return new Described(material.Name ?? string.Empty, colour, null, null, 0);
 
-        return (name, colour, texture);
+        var name = string.IsNullOrWhiteSpace(image.Name) ? Str.Get("Model3D.Inspector.EmbeddedTexture") : image.Name;
+        var content = image.Content;
+        // A picture the view can decode is drawn; a GPU-compressed one (DDS, KTX2) leaves the mesh in its base colour.
+        var drawable = content.IsPng || content.IsJpg || content.IsWebp;
+        var texture = drawable ? new SceneTexture(name, content.Content.ToArray()) : null;
+        return new Described(material.Name ?? string.Empty, colour, name, texture, channel.TextureCoordinate);
     }
 
     private static IReadOnlyList<string> DescribeUnsupported(ModelRoot model, bool usedCamera)
@@ -129,54 +130,9 @@ public sealed class GltfModelLoader : IModelLoader
         if (model.LogicalCameras.Count > 0 && !usedCamera) list.Add(Str.Format("Model3D.Inspector.Omission.CamerasFormat", model.LogicalCameras.Count));
         if (model.LogicalSkins.Count > 0) list.Add(Str.Format("Model3D.Inspector.Omission.SkinsFormat", model.LogicalSkins.Count));
         if (model.LogicalPunctualLights.Count > 0) list.Add(Str.Format("Model3D.Inspector.Omission.PunctualLightsFormat", model.LogicalPunctualLights.Count));
-        if (model.LogicalImages.Count > 0)
-            list.Add(Str.Format("Model3D.Inspector.Omission.TextureImagesFormat", model.LogicalImages.Count));
+        if (model.LogicalImages.Count > 0) list.Add(Str.Format("Model3D.Inspector.Omission.TextureImagesFormat", model.LogicalImages.Count));
         return list;
     }
 
-    private static float Clamp01(float v) => v < 0f ? 0f : v > 1f ? 1f : v;
-
-    /// <summary>Accumulates world-space triangles into a WPF mesh, sharing vertices by position+normal.</summary>
-    private sealed class MeshAccumulator
-    {
-        private readonly Point3DCollection _positions = new();
-        private readonly Vector3DCollection _normals = new();
-        private readonly Int32Collection _indices = new();
-        private readonly Dictionary<(float, float, float, float, float, float), int> _index = new();
-        private bool _allHaveNormals = true;
-
-        public int TriangleCount { get; private set; }
-
-        public void AddTriangle(IVertexBuilder a, IVertexBuilder b, IVertexBuilder c)
-        {
-            _indices.Add(Resolve(a));
-            _indices.Add(Resolve(b));
-            _indices.Add(Resolve(c));
-            TriangleCount++;
-        }
-
-        private int Resolve(IVertexBuilder vertex)
-        {
-            var geometry = vertex.GetGeometry();
-            var p = geometry.GetPosition();
-            if (!geometry.TryGetNormal(out var n)) _allHaveNormals = false;
-
-            var key = (p.X, p.Y, p.Z, n.X, n.Y, n.Z);
-            if (_index.TryGetValue(key, out var existing)) return existing;
-
-            var idx = _positions.Count;
-            _positions.Add(new Point3D(p.X, p.Y, p.Z));
-            _normals.Add(new Vector3D(n.X, n.Y, n.Z));
-            _index[key] = idx;
-            return idx;
-        }
-
-        public MeshGeometry3D Build()
-        {
-            var mesh = new MeshGeometry3D { Positions = _positions, TriangleIndices = _indices };
-            if (_allHaveNormals && _normals.Count == _positions.Count) mesh.Normals = _normals;
-            if (mesh.CanFreeze) mesh.Freeze();
-            return mesh;
-        }
-    }
+    private sealed record Described(string Name, SceneColour? Colour, string? TextureName, SceneTexture? Texture, int TexCoordSet);
 }

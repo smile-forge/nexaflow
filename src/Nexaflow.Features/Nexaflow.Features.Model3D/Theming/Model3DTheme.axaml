@@ -1,0 +1,19 @@
+<!--
+    The 3D viewer's colour tokens, shipped as an IThemeContribution so they merge BELOW the active theme: every theme gets these stage
+    defaults, and any theme may retune a Model3D.* key by name without the shell or the feature naming the other. The stage reads
+    ViewportBg (also the background of a capture) and WireframeColor (the wireframe's edges); the view cube's faces are CubeFace; the
+    axes are AxisX / AxisY / AxisZ. GridColor and EdgeColor are provided for theme authors.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <SolidColorBrush x:Key="Model3D.ViewportBg"     Color="#0B0E14"/>
+    <SolidColorBrush x:Key="Model3D.WireframeColor" Color="#7FB0FF"/>
+    <SolidColorBrush x:Key="Model3D.GridColor"      Color="#2A3047"/>
+    <SolidColorBrush x:Key="Model3D.EdgeColor"      Color="#9AA4BF"/>
+    <SolidColorBrush x:Key="Model3D.CubeFace"       Color="#C81E2433"/>
+    <SolidColorBrush x:Key="Model3D.AxisX"          Color="#E5534B"/>
+    <SolidColorBrush x:Key="Model3D.AxisY"          Color="#57AB5A"/>
+    <SolidColorBrush x:Key="Model3D.AxisZ"          Color="#539BF5"/>
+
+</ResourceDictionary>
