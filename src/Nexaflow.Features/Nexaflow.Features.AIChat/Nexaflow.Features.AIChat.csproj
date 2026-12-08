@@ -1,22 +1,38 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    AI Chat: the browser over saved conversations and the conversation page the assistant answers in. What a conversation puts in front
+    of the model is its model (Model/: the prompt with its budget, what stands in for older messages, the pinned pages' tools, the analysis
+    kept beside the transcript, the browser's date ranges); the pages' view-models stand over it, drawn by Avalonia views (Views/,
+    [ViewFor]) on the shared text surface, so the feature ships with the Avalonia shell, which finds it in its catalog.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Text\Nexaflow.Visuals.Text.csproj" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
-    <!-- What this page's text is copied to the clipboard as, and pasted from it as (ContentClipboard). -->
-    <ProjectReference Include="..\..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
     <!-- Whether an attached file is still there, asked of the file system wherever it is (IVirtualFileSystem). -->
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- What the thread's text is copied to the clipboard as (ContentClipboard). -->
+    <ProjectReference Include="..\..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
+    <!-- [ViewFor], {loc:Str}, the search chip, the modal card, list activation, following the thread's end, and the window's clipboard. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <!-- The text surface every bubble is drawn on. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Text\Nexaflow.Visuals.Avalonia.Text.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
 
 </Project>

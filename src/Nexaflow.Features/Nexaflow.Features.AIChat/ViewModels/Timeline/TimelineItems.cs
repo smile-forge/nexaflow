@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Localization.Formatting;
 using Nexaflow.Localization;
+using Nexaflow.Markdown.Editing;
 
 namespace Nexaflow.Features.AIChat.ViewModels.Timeline;
 
@@ -39,12 +40,31 @@ public sealed partial class TimelineAssistantMessage(string text) : ObservableOb
     [ObservableProperty] private bool _isSearchHit;
 }
 
-/// <summary>The assistant's prose for one model step while it is being written, and after it when the step
-/// went on to run tools — its account of what it is doing. Session-only, like the tool batches it sits between:
-/// the conversation keeps the finished answer.</summary>
+/// <summary>
+/// The assistant's prose for one model step while it is being written, and after it when the step went on to run tools — its account
+/// of what it is doing. Session-only, like the tool batches it sits between: the conversation keeps the finished answer.
+/// <para>
+/// The bubble shows one <see cref="Document"/> for its whole life. A reply arrives as the whole of it so far, again and again; when what
+/// arrives carries on from what was shown, only the new part is added to the document (<see cref="EditedDocument.Grow"/>), so what
+/// draws it lays out the end that grew rather than the whole reply for every word written. Anything else — the model starting the
+/// step over — is shown in its place, whole.
+/// </para>
+/// </summary>
 public sealed partial class TimelineReplyDraft : ObservableObject
 {
+    /// <summary>What the bubble shows: the reply so far.</summary>
+    public EditedDocument Document { get; } = new();
+
     [ObservableProperty] private string _text = string.Empty;
+
+    partial void OnTextChanged(string? oldValue, string newValue)
+    {
+        var shown = oldValue ?? string.Empty;
+        if (shown.Length > 0 && newValue.Length > shown.Length && newValue.StartsWith(shown, StringComparison.Ordinal))
+            Document.Grow(ContentDocument.Of(newValue[shown.Length..]));
+        else
+            Document.Load(newValue);
+    }
 }
 
 /// <summary>A muted, session-only line — e.g. the model finished a turn without saying anything. Never
@@ -67,7 +87,11 @@ public sealed class TimelineToolRun(string tool, bool isError, string summary)
 public sealed partial class TimelineToolBatch : ObservableObject
 {
     public TimelineToolBatch()
-        => Tools.CollectionChanged += (_, _) => OnPropertyChanged(nameof(Header));
+        => Tools.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(Header));
+            OnPropertyChanged(nameof(HasErrors));
+        };
 
     public ObservableCollection<TimelineToolRun> Tools { get; } = [];
 
@@ -76,6 +100,9 @@ public sealed partial class TimelineToolBatch : ObservableObject
     public string Header => Tools.Count == 1
         ? Str.Get("AIChat.Conversation.ToolBatch.RanOne")
         : Str.Format("AIChat.Conversation.ToolBatch.RanFormat", Tools.Count);
+
+    /// <summary>Whether any tool in the batch failed — the collapsed header says so, so a failure is not hidden by folding it away.</summary>
+    public bool HasErrors => Tools.Any(t => t.IsError);
 }
 
 /// <summary>The single live "Considering… / Running X…" line shown while the agent works.</summary>
@@ -105,8 +132,16 @@ public sealed partial class TimelineApproval : ObservableObject
     /// leave an empty gap.</summary>
     public bool HasExplanation => !string.IsNullOrWhiteSpace(Explanation);
 
-    [ObservableProperty] private bool _resolved;
-    [ObservableProperty] private bool _approved;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDeclined))]
+    private bool _resolved;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDeclined))]
+    private bool _approved;
+
+    /// <summary>Resolved without approval: denied, or the run was cancelled under it.</summary>
+    public bool IsDeclined => Resolved && !Approved;
 
     /// <summary>Completes true (approve) / false (deny or cancel).</summary>
     public Task<bool> Decision => _tcs.Task;

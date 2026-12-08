@@ -18,6 +18,7 @@
   "AIChat.Browser.Filter.ThisYear": "This year",
   "AIChat.Browser.NewConversation": "New conversation",
   "AIChat.Browser.NewConversationTip": "Start a new conversation",
+  "AIChat.Browser.Empty": "No conversations in this range. Pick a wider one, or start a new conversation.",
   "AIChat.Browser.Row.DeleteTip": "Delete conversation",
   "AIChat.Browser.Row.DateFormat": "MMM d, HH:mm",
   "AIChat.Browser.Row.MessagesFormat": "{0} messages",

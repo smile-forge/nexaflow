@@ -5,8 +5,7 @@
 #
 # A view-model reaches the UI thread, a timer and the clipboard through IShellServices; brushes, bitmaps and controls
 # belong to its view.
-src/Nexaflow.Features/Nexaflow.Features.AIChat/ViewModels/AiChatViewModel.cs
-src/Nexaflow.Features/Nexaflow.Features.AIChat/ViewModels/ConversationViewModel.cs
+
 
 
 

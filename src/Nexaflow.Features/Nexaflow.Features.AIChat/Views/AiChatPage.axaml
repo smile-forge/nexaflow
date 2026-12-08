@@ -1,0 +1,301 @@
+<!--
+    The AI Chat page: the saved conversations, newest activity first, for the date range picked (or the "?" search that replaced it),
+    each a card with its span, message count and summary and its Open, Analysis and Delete buttons — and the analysis of one over it all,
+    modal. The list is a list: arrows move along it, Enter or a double-click opens the conversation under them.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.AIChat.ViewModels"
+             xmlns:aichat="using:Nexaflow.Features.AIChat"
+             xmlns:controls="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:beh="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.AIChat.Views.AiChatPage"
+             x:ClassModifier="internal"
+             x:DataType="vm:AiChatViewModel"
+             AutomationProperties.AutomationId="AiChatPage"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <!-- A conversation's card. The list's own row chrome gives way to it: the card is what shows hover and selection. -->
+        <Style Selector="ListBox.conversations">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="16,12"/>
+        </Style>
+        <Style Selector="ListBox.conversations ListBoxItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0,3"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
+        <Style Selector="ListBox.conversations ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                         ListBox.conversations ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter,
+                         ListBox.conversations ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                         ListBox.conversations ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Border.card">
+            <Setter Property="Padding" Value="12,10"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.12"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="ListBoxItem:pointerover Border.card, ListBoxItem:selected Border.card">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+
+        <!-- The flat, framed buttons of the header and the rows. -->
+        <Style Selector="Button.flat">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.12"/>
+                </Transitions>
+            </Setter>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+            </Style>
+        </Style>
+        <!-- A row's delete: no frame of its own, in the card's corner. -->
+        <Style Selector="Button.flat.delete">
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="5,1"/>
+            <Setter Property="Margin" Value="0,-4,-4,0"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+            </Style>
+        </Style>
+
+        <!-- The analysis overlay's headings and paragraphs. -->
+        <Style Selector="TextBlock.heading">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="Margin" Value="0,12,0,3"/>
+        </Style>
+        <Style Selector="SelectableTextBlock.body">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="SelectableTextBlock.bullet">
+            <Setter Property="Margin" Value="8,1,0,1"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- ══ Header ══ The title, the date range, the search chip that replaces it, and a new conversation. -->
+        <Grid Margin="16,12,16,0" ColumnDefinitions="*,Auto">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="{loc:Str AIChat.Browser.Header}" FontSize="15" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                <ComboBox Width="130" Margin="12,0,0,0" VerticalAlignment="Center"
+                          ToolTip.Tip="{loc:Str AIChat.Browser.FilterTip}"
+                          ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilterChoice}"
+                          AutomationProperties.AutomationId="AiChat_DateFilter">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{ReflectionBinding Label}"/>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <!-- Beside the date filter, because it replaces it: a "?" search spans every conversation whatever range is picked. -->
+                <controls:SearchStatusChip PagePrefix="AiChat" Margin="16,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+
+            <Button Grid.Column="1" Classes="flat" Padding="12,6"
+                    controls:AiAbilityGating.Gate="{Binding Answering}"
+                    ToolTip.Tip="{loc:Str AIChat.Browser.NewConversationTip}"
+                    Command="{Binding NewConversationCommand}"
+                    AutomationProperties.AutomationId="AiChat_NewConversation">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="➕" FontSize="12" Margin="0,0,6,0" Foreground="{DynamicResource AccentBrush}"/>
+                    <TextBlock Text="{loc:Str AIChat.Browser.NewConversation}" FontSize="12"/>
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <!-- ══ The conversations ══ -->
+        <ListBox Grid.Row="1" Classes="conversations"
+                 ItemsSource="{Binding Items}"
+                 beh:ListActivation.Command="{Binding OpenConversationCommand}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 AutomationProperties.AutomationId="AiChat_Conversations">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:ConversationRowViewModel">
+                    <Border Classes="card">
+                        <Grid ColumnDefinitions="260,*,Auto">
+                            <!-- Delete (✕), in the corner. -->
+                            <Button Grid.ColumnSpan="3" Classes="flat delete"
+                                    ToolTip.Tip="{loc:Str AIChat.Browser.Row.DeleteTip}"
+                                    Command="{Binding $parent[UserControl].((vm:AiChatViewModel)DataContext).DeleteConversationCommand}"
+                                    CommandParameter="{Binding}"
+                                    AutomationProperties.AutomationId="AiChat_DeleteConversation">
+                                <TextBlock Text="✕" FontSize="11"/>
+                            </Button>
+
+                            <!-- Its title, the span it covers and how many messages it holds. -->
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="Medium"
+                                           Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding Title}"/>
+                                <TextBlock Text="{Binding SpanDisplay}" FontSize="10" Margin="0,3,0,0"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                                <TextBlock Text="{Binding MessageCountDisplay}" FontSize="10" Margin="0,1,0,0"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                            </StackPanel>
+
+                            <!-- What it was about, once the background analysis has said. -->
+                            <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding SummaryText}"
+                                       FontSize="12" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource TextMutedBrush}"/>
+
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Classes="flat" Padding="12,6" Margin="0,0,6,0"
+                                        Command="{Binding $parent[UserControl].((vm:AiChatViewModel)DataContext).OpenConversationCommand}"
+                                        CommandParameter="{Binding}"
+                                        AutomationProperties.AutomationId="AiChat_OpenConversation">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="💬" FontSize="13" Margin="0,0,6,0"/>
+                                        <TextBlock Text="{loc:Str AIChat.Browser.Row.Open}" FontSize="12"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="flat" Padding="9,6"
+                                        ToolTip.Tip="{loc:Str AIChat.Browser.Row.AnalysisTip}"
+                                        Command="{Binding $parent[UserControl].((vm:AiChatViewModel)DataContext).ShowAnalysisCommand}"
+                                        CommandParameter="{Binding}"
+                                        AutomationProperties.AutomationId="AiChat_ShowAnalysis">
+                                    <TextBlock Text="🔍" FontSize="14"/>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <!-- Nothing in the range: said, rather than an empty page. -->
+        <TextBlock Grid.Row="1" Text="{loc:Str AIChat.Browser.Empty}" IsVisible="{Binding HasNoItems}"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="420"
+                   TextAlignment="Center" FontSize="13" Foreground="{DynamicResource TextMutedBrush}"/>
+
+        <!-- ══ Analysis ══ Modal: the list behind it cannot be reached until it closes (✕, or Escape). -->
+        <controls:ModalCard Grid.Row="0" Grid.RowSpan="2" Background="{DynamicResource Surface2Brush}"
+                            CardWidth="640" CardMaxHeight="560"
+                            IsOpen="{Binding IsAnalysisOverlayOpen}" CancelCommand="{Binding CloseAnalysisCommand}">
+            <Grid RowDefinitions="Auto,*,Auto">
+                <Grid Margin="0,0,0,8" ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding AnalysisOverlayItem.Title}" FontSize="16" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    <Button Grid.Column="1" Classes="flat" Padding="9,5" BorderThickness="0"
+                            ToolTip.Tip="{loc:Str AIChat.Browser.Analysis.CloseTip}"
+                            Command="{Binding CloseAnalysisCommand}"
+                            AutomationProperties.AutomationId="AiChat_CloseAnalysis">
+                        <TextBlock Text="✕" FontSize="13"/>
+                    </Button>
+                </Grid>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Panel>
+                        <!-- No analysis yet, or analysis turned off: why. -->
+                        <TextBlock Text="{Binding AnalysisOverlayItem.SummaryText}" FontSize="13" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   IsVisible="{Binding !AnalysisOverlayItem.HasAnalysis}"/>
+
+                        <!-- Each part the analysis produced; a part it has nothing for is left out rather than headed and empty. -->
+                        <StackPanel IsVisible="{Binding AnalysisOverlayItem.HasAnalysis}">
+                            <StackPanel DataContext="{Binding AnalysisOverlayItem.Analysis}" x:DataType="aichat:ConversationAnalysis">
+                                <SelectableTextBlock Classes="body" Text="{Binding Summary}" FontSize="14" FontWeight="Medium"/>
+
+                                <StackPanel IsVisible="{Binding Topic, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                    <TextBlock Classes="heading" Text="{loc:Str AIChat.Browser.Analysis.Topic}"/>
+                                    <SelectableTextBlock Classes="body" Text="{Binding Topic}"/>
+                                </StackPanel>
+                                <StackPanel IsVisible="{Binding Tone, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                    <TextBlock Classes="heading" Text="{loc:Str AIChat.Browser.Analysis.Tone}"/>
+                                    <SelectableTextBlock Classes="body" Text="{Binding Tone}"/>
+                                </StackPanel>
+                                <StackPanel IsVisible="{Binding ToneEvolution, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                    <TextBlock Classes="heading" Text="{loc:Str AIChat.Browser.Analysis.ToneEvolution}"/>
+                                    <SelectableTextBlock Classes="body" Text="{Binding ToneEvolution}"/>
+                                </StackPanel>
+                                <StackPanel IsVisible="{Binding UnderstandingOfUser, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                    <TextBlock Classes="heading" Text="{loc:Str AIChat.Browser.Analysis.UnderstandingOfUser}"/>
+                                    <SelectableTextBlock Classes="body" Text="{Binding UnderstandingOfUser}"/>
+                                </StackPanel>
+                                <StackPanel IsVisible="{Binding UnderstandingOfAgent, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                    <TextBlock Classes="heading" Text="{loc:Str AIChat.Browser.Analysis.UnderstandingOfAgent}"/>
+                                    <SelectableTextBlock Classes="body" Text="{Binding UnderstandingOfAgent}"/>
+                                </StackPanel>
+
+                                <StackPanel IsVisible="{Binding !!KeyDecisionPoints.Count}">
+                                    <TextBlock Classes="heading" Text="{loc:Str AIChat.Browser.Analysis.KeyDecisionPoints}"/>
+                                    <ItemsControl ItemsSource="{Binding KeyDecisionPoints}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <SelectableTextBlock Classes="body bullet" Text="{Binding StringFormat='• {0}'}"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                                <StackPanel IsVisible="{Binding !!ImportantFacts.Count}">
+                                    <TextBlock Classes="heading" Text="{loc:Str AIChat.Browser.Analysis.ImportantFacts}"/>
+                                    <ItemsControl ItemsSource="{Binding ImportantFacts}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <SelectableTextBlock Classes="body bullet" Text="{Binding StringFormat='• {0}'}"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                                <StackPanel IsVisible="{Binding !!ValuableAttachments.Count}">
+                                    <TextBlock Classes="heading" Text="{loc:Str AIChat.Browser.Analysis.ValuableAttachments}"/>
+                                    <ItemsControl ItemsSource="{Binding ValuableAttachments}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <SelectableTextBlock Classes="body bullet" Text="{Binding StringFormat='• {0}'}"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Panel>
+                </ScrollViewer>
+
+                <Button Grid.Row="2" Classes="flat" HorizontalAlignment="Right" Margin="0,12,0,0" Padding="14,7"
+                        Command="{Binding OpenConversationCommand}"
+                        CommandParameter="{Binding AnalysisOverlayItem}"
+                        AutomationProperties.AutomationId="AiChat_AnalysisOpenConversation">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="💬" FontSize="13" Margin="0,0,6,0"/>
+                        <TextBlock Text="{loc:Str AIChat.Browser.Analysis.OpenConversation}" FontSize="12"/>
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </controls:ModalCard>
+    </Grid>
+</UserControl>

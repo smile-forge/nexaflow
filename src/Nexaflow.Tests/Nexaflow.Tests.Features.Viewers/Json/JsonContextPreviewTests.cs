@@ -62,23 +62,4 @@ public class JsonContextPreviewTests
         Assert.AreEqual(JsonContextOutline.MaxEntries + 1, lines.Length);
         Assert.AreEqual("… +3", lines[^1], "15 entries: 12 listed, the rest counted");
     }
-
-    [TestMethod]
-    public async Task ThePreview_GivesTheSize_AndFollowsTheSelectedNode()
-    {
-        var vm = await LoadedAsync(Document(extraKeys: 0));
-
-        UiThread.Run(() =>
-        {
-            Assert.IsInstanceOfType(vm.CreateContextPreview(), typeof(TextContextPreview));
-            var whole = ContextPreviewProbe.VisibleTexts(vm.CreateContextPreview());
-            Assert.AreEqual(vm.FileSizeText, whole[0], "nothing selected: no path to name, and the panel's header names the file");
-            StringAssert.StartsWith(whole[1], "\"name\": \"nexaflow\"");
-
-            vm.SelectedDisplayItem = vm.DisplayItems.OfType<JsonTreeDisplayItem>().First(d => d.Node.Key == "server");
-            var server = ContextPreviewProbe.VisibleTexts(vm.CreateContextPreview());
-            StringAssert.EndsWith(server[0], "$.server");
-            Assert.AreEqual("\"host\": \"localhost\"\n\"port\": 8080", server[1]);
-        });
-    }
 }

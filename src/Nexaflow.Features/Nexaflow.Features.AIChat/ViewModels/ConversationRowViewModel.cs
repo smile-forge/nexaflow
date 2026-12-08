@@ -1,5 +1,5 @@
-using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Nexaflow.Features.AIChat.Model;
 using Nexaflow.Features.Common;
 using Nexaflow.Localization;
 
@@ -10,8 +10,6 @@ namespace Nexaflow.Features.AIChat.ViewModels;
 /// </summary>
 public partial class ConversationRowViewModel : ObservableObject
 {
-    private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
-
     private readonly IAIService    _ai;
     private readonly bool          _analysisEnabled;
     private readonly Func<string?> _disabledTip;
@@ -38,7 +36,15 @@ public partial class ConversationRowViewModel : ObservableObject
     public string EndDisplay   => Record.Messages.Count > 0
         ? Record.Messages.Max(m => m.Timestamp).ToString(Str.Get("AIChat.Browser.Row.DateFormat"))
         : StartDisplay;
+
+    /// <summary>The span the conversation covers, start to last message, as the row's second line shows it.</summary>
+    public string SpanDisplay  => $"{StartDisplay} → {EndDisplay}";
+
     public int    MessageCount => Record.Messages.Count;
+
+    /// <summary>How many messages it holds, in words.</summary>
+    public string MessageCountDisplay => Str.Format("AIChat.Browser.Row.MessagesFormat", MessageCount);
+
     public bool   HasAnalysis  => Analysis is not null;
 
     /// <summary>Loads this row's analysis artifact (if enabled) and sets the middle-column summary text.</summary>
@@ -50,13 +56,7 @@ public partial class ConversationRowViewModel : ObservableObject
             return;
         }
 
-        try
-        {
-            var json = await _ai.LoadConversationArtifactAsync(Record.Id, ConversationAnalysisTask.ArtifactName);
-            if (!string.IsNullOrWhiteSpace(json))
-                Analysis = JsonSerializer.Deserialize<ConversationAnalysis>(json, JsonOpts);
-        }
-        catch { Analysis = null; }
+        Analysis = await ConversationAnalysisStore.LoadAsync(_ai, Record.Id);
 
         SummaryText = Analysis is { Summary.Length: > 0 } a ? a.Summary
                     : _disabledTip() is { } disabled      ? disabled

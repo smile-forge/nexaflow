@@ -1,0 +1,751 @@
+<!--
+    One conversation: the Context Items banner (the pages and files pinned to it, folded to a one-line summary on demand), the thread —
+    bubbles, the reply being written, tool batches, approvals and the live activity line, each drawn by the template for its type — the
+    messages queued for the next turn, the token footer with the search chip, and the preview of the selected chip beside it all.
+    Everything shown is the view-model's; what changes is said by style classes, and what moves (a chip pulsing, the arrow turning, the
+    typing dots) moves only while the reader's Windows lets controls animate (the root's .motion class).
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.AIChat.ViewModels"
+             xmlns:tl="using:Nexaflow.Features.AIChat.ViewModels.Timeline"
+             xmlns:conv="using:Nexaflow.Features.AIChat.Converters"
+             xmlns:surface="using:Nexaflow.Visuals.Avalonia.Text.Surface"
+             xmlns:controls="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:viewing="using:Nexaflow.Visuals.Avalonia.Common.Viewing"
+             xmlns:beh="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.AIChat.Views.ConversationView"
+             x:ClassModifier="internal"
+             x:DataType="vm:ConversationViewModel"
+             AutomationProperties.AutomationId="ConversationView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <!-- ══ Bubbles ══ A "?" search marks a bubble in place with the search wash: a thread is read in order, so hiding the ones
+             that missed would leave replies with nothing to reply to. -->
+        <Style Selector="Border.bubble">
+            <Setter Property="Padding" Value="14,10"/>
+            <Setter Property="MaxWidth" Value="720"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.15"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.bubble.user">
+            <Setter Property="Background" Value="{DynamicResource UserBubbleBrush}"/>
+            <Setter Property="CornerRadius" Value="14,14,4,14"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="Margin" Value="0,6,0,0"/>
+        </Style>
+        <Style Selector="Border.bubble.assistant">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="14,14,14,4"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Margin" Value="0,6"/>
+        </Style>
+        <Style Selector="Border.bubble.hit">
+            <Setter Property="Background" Value="{DynamicResource Search.RowWash}"/>
+        </Style>
+
+        <!-- The rewind affordance under the newest user message: a quiet outlined pill, the accent under the pointer. -->
+        <Style Selector="Button.rewind">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="6,1"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            </Style>
+        </Style>
+
+        <!-- ══ Tool batch ══ "Ran N tools", folded; the chevron turns as it opens. A batch with a failure says so while folded. -->
+        <Style Selector="ToggleButton.batch">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+            <Style Selector="^:checked /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            </Style>
+        </Style>
+        <Style Selector="TextBlock.chevron">
+            <Setter Property="RenderTransform" Value="rotate(0deg)"/>
+        </Style>
+        <Style Selector="ToggleButton.batch:checked TextBlock.chevron">
+            <Setter Property="RenderTransform" Value="rotate(90deg)"/>
+        </Style>
+        <Style Selector="TextBlock.toolSummary.error">
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+        </Style>
+
+        <!-- ══ Approval ══ The two answers, drawn as the ribbon's flat buttons are. -->
+        <Style Selector="Button.answer">
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+        </Style>
+        <Style Selector="Button.answer.accept">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+                <Setter Property="Opacity" Value="0.9"/>
+            </Style>
+        </Style>
+
+        <!-- ══ Activity ══ Three dots that rise and fall in turn while the agent works; still when animation is off. -->
+        <Style Selector="TextBlock.dot">
+            <Setter Property="Text" Value="•"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Margin" Value="1,0"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="UserControl.motion TextBlock.dot">
+            <Style.Animations>
+                <Animation Duration="0:0:1.2" IterationCount="INFINITE">
+                    <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0.25"/></KeyFrame>
+                    <KeyFrame Cue="30%"><Setter Property="Opacity" Value="1"/></KeyFrame>
+                    <KeyFrame Cue="60%"><Setter Property="Opacity" Value="0.25"/></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="Opacity" Value="0.25"/></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+        <Style Selector="UserControl.motion TextBlock.dot.second">
+            <Style.Animations>
+                <Animation Duration="0:0:1.2" IterationCount="INFINITE" Delay="0:0:0.2">
+                    <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0.25"/></KeyFrame>
+                    <KeyFrame Cue="30%"><Setter Property="Opacity" Value="1"/></KeyFrame>
+                    <KeyFrame Cue="60%"><Setter Property="Opacity" Value="0.25"/></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="Opacity" Value="0.25"/></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+        <Style Selector="UserControl.motion TextBlock.dot.third">
+            <Style.Animations>
+                <Animation Duration="0:0:1.2" IterationCount="INFINITE" Delay="0:0:0.4">
+                    <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0.25"/></KeyFrame>
+                    <KeyFrame Cue="30%"><Setter Property="Opacity" Value="1"/></KeyFrame>
+                    <KeyFrame Cue="60%"><Setter Property="Opacity" Value="0.25"/></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="Opacity" Value="0.25"/></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+
+        <!-- ══ Context banner ══ -->
+        <!-- The disclosure arrow: a triangle pointing at the chips, turned to point at the summary it folds them into. -->
+        <Style Selector="Button.disclosure">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Width" Value="18"/>
+            <Setter Property="Height" Value="18"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            </Style>
+            <Style Selector="^:pointerover Path">
+                <Setter Property="Fill" Value="{DynamicResource TextBrush}"/>
+            </Style>
+        </Style>
+        <Style Selector="Path.arrow">
+            <Setter Property="Fill" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="RenderTransform" Value="rotate(0deg)"/>
+        </Style>
+        <Style Selector="Path.arrow.collapsed">
+            <Setter Property="RenderTransform" Value="rotate(-90deg)"/>
+        </Style>
+        <Style Selector="UserControl.motion Path.arrow, UserControl.motion TextBlock.chevron">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15"/>
+                </Transitions>
+            </Setter>
+        </Style>
+
+        <!-- A pinned page's chip: a tile the size of the drop hint it replaces. The accent frames the chip under the pointer and the one
+             whose preview is open; its remove button shows under the pointer or while it has the keyboard. -->
+        <Style Selector="Button.chip">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="Margin" Value="6,0"/>
+            <Setter Property="MinWidth" Value="140"/>
+            <Setter Property="Height" Value="60"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+        </Style>
+        <Style Selector="Button.chip.selected /template/ ContentPresenter#PART_ContentPresenter,
+                         Button.chip.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderThickness" Value="2"/>
+        </Style>
+
+        <!-- Pinned again while already here: the accent ring pulses, so "why did nothing happen?" answers itself. Without animation the
+             ring holds still for as long as the pulse would have run. -->
+        <Style Selector="Border.ring">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Margin" Value="-14,-8"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Setter Property="Opacity" Value="0"/>
+        </Style>
+        <Style Selector="Button.chip.flashing Border.ring">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+        <Style Selector="UserControl.motion Button.chip.flashing Border.ring">
+            <Style.Animations>
+                <Animation Duration="0:0:0.4" IterationCount="INFINITE">
+                    <KeyFrame Cue="0%"><Setter Property="Opacity" Value="1"/></KeyFrame>
+                    <KeyFrame Cue="50%"><Setter Property="Opacity" Value="0"/></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1"/></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+
+        <!-- An attached file's tile: as a chip, but not a button — a file has no preview to open. -->
+        <Style Selector="Border.attachment">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="Margin" Value="6,0"/>
+            <Setter Property="MinWidth" Value="140"/>
+            <Setter Property="Height" Value="60"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.attachment:pointerover">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+
+        <!-- The small round ✕ in a chip's corner. -->
+        <Style Selector="Button.remove">
+            <Setter Property="Width" Value="18"/>
+            <Setter Property="Height" Value="18"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="CornerRadius" Value="9"/>
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="Margin" Value="0,-6,-6,0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Opacity" Value="0"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            </Style>
+        </Style>
+        <Style Selector="Button.chip:pointerover Button.remove, Border.attachment:pointerover Button.remove, Button.remove:focus-visible">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+
+        <!-- A security-risk badge on an icon's corner. -->
+        <Style Selector="Border.badge">
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="VerticalAlignment" Value="Bottom"/>
+        </Style>
+        <Style Selector="Border.badge TextBlock">
+            <Setter Property="Text" Value="!"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.badge.medium">
+            <Setter Property="Background" Value="{DynamicResource WarningBrush}"/>
+        </Style>
+        <Style Selector="Border.badge.high">
+            <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+        </Style>
+
+        <!-- The add-context tile: held faint beside the chips so it reads as an affordance rather than one of them. -->
+        <Style Selector="Button.addContext">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Margin" Value="6,0"/>
+            <Setter Property="Width" Value="46"/>
+            <Setter Property="Height" Value="60"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Opacity" Value="0.45"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.12"/>
+                </Transitions>
+            </Setter>
+            <Style Selector="^:pointerover, ^:focus-visible">
+                <Setter Property="Opacity" Value="1"/>
+            </Style>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+        </Style>
+
+        <!-- The preview panel's round close button. -->
+        <Style Selector="Button.closePreview">
+            <Setter Property="Width" Value="22"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="CornerRadius" Value="11"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            </Style>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid x:Name="Layout" RowDefinitions="Auto,*,32">
+        <Grid.ColumnDefinitions>
+            <!-- The conversation, never crushed by the drag; the splitter and the preview, nothing while no chip is selected. Their
+                 widths are the view's to set (OnPreviewOpenChanged): a closed preview must reach 0, an open one resists being dragged
+                 to nothing, and the width it was dragged to comes back when it reopens. -->
+            <ColumnDefinition Width="65*" MinWidth="320"/>
+            <ColumnDefinition Width="0"/>
+            <ColumnDefinition Width="0"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ══ Context Items banner ══ Right-click it for the same menu as the [+]. -->
+        <Border x:Name="ContextBanner" Grid.Row="0"
+                Margin="12,12,12,0" Padding="16,10" CornerRadius="10"
+                Background="{DynamicResource Surface2Brush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+            <Grid RowDefinitions="Auto,Auto">
+
+                <!-- Header line. Collapsed, the whole summary rides here too, centred over the banner as the chips are. -->
+                <Panel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                        <Button Classes="disclosure" Margin="0,0,6,0"
+                                Command="{Binding ToggleContextCollapsedCommand}"
+                                AutomationProperties.AutomationId="Conversation_ToggleContext"
+                                AutomationProperties.Name="Toggle context items">
+                            <Path Classes="arrow" Classes.collapsed="{Binding IsContextCollapsed}"
+                                  Width="7" Height="5" Stretch="Fill" Data="M 0,0 L 7,0 L 3.5,5 Z"
+                                  RenderTransformOrigin="50%,50%"/>
+                        </Button>
+                        <TextBlock Text="{loc:Str AIChat.Conversation.Context.Header}"
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <!-- Collapsed summary: names what is pinned, nothing more. No remove buttons — everything you can DO about the
+                         context lives in the expanded chips — but the risk badge stays: collapsing hides the detail, never the warning. -->
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                IsVisible="{Binding IsContextCollapsed}">
+                        <TextBlock Text="{loc:Str AIChat.Conversation.Context.None}"
+                                   Foreground="{DynamicResource TextMutedBrush}" FontSize="12" VerticalAlignment="Center"
+                                   IsVisible="{Binding HasNoContext}"/>
+
+                        <ItemsControl ItemsSource="{Binding CollapsedContext}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ContextSummaryEntry">
+                                    <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="8,3"
+                                            Margin="0,0,6,0" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Panel Margin="0,0,5,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Icon}" FontSize="12" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextBrush}"/>
+                                                <Border Classes="badge medium" Width="9" Height="9" CornerRadius="4.5" Margin="0,0,-3,-2"
+                                                        ToolTip.Tip="{loc:Str AIChat.Conversation.Context.MediumRiskTip}"
+                                                        IsVisible="{Binding Risk, Converter={x:Static conv:ContextRiskConverters.IsMedium}}">
+                                                    <TextBlock FontSize="6"/>
+                                                </Border>
+                                                <Border Classes="badge high" Width="9" Height="9" CornerRadius="4.5" Margin="0,0,-3,-2"
+                                                        ToolTip.Tip="{loc:Str AIChat.Conversation.Context.HighRiskTip}"
+                                                        IsVisible="{Binding Risk, Converter={x:Static conv:ContextRiskConverters.IsHigh}}">
+                                                    <TextBlock FontSize="6"/>
+                                                </Border>
+                                            </Panel>
+                                            <TextBlock Text="{Binding Title}" FontSize="12" MaxWidth="180"
+                                                       Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Text="{Binding CollapsedContextOverflow}"
+                                   Foreground="{DynamicResource TextMutedBrush}" FontSize="12" VerticalAlignment="Center"
+                                   IsVisible="{Binding HasCollapsedOverflow}"/>
+                    </StackPanel>
+                </Panel>
+
+                <!-- The chips, centred: the drop hint where the first will stand, the pinned pages, the attached files, then the [+]. -->
+                <ScrollViewer Grid.Row="1" Margin="0,6,0,0" Background="Transparent"
+                              HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                              IsVisible="{Binding !IsContextCollapsed}">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+
+                        <!-- Chip-height, so the row keeps its height when the first item lands; not hit-testable, so drops reach the page. -->
+                        <Border IsVisible="{Binding !HasContextItems}" IsHitTestVisible="False"
+                                VerticalAlignment="Center" Height="60" Padding="14,8" CornerRadius="10"
+                                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                            <TextBlock Text="{loc:Str AIChat.Conversation.Context.DropHint}"
+                                       Foreground="{DynamicResource TextMutedBrush}" FontSize="12" VerticalAlignment="Center"/>
+                        </Border>
+
+                        <ItemsControl ItemsSource="{Binding ContextItems}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <!-- The chip is a button: pressing it selects the page and opens its preview; pressing the selected one
+                                     closes it again. -->
+                                <DataTemplate x:DataType="vm:ContextItemViewModel">
+                                    <Button Classes="chip" Classes.selected="{Binding IsSelected}" Classes.flashing="{Binding IsFlashing}"
+                                            Command="{Binding $parent[UserControl].((vm:ConversationViewModel)DataContext).SelectContextItemCommand}"
+                                            CommandParameter="{Binding}"
+                                            AutomationProperties.AutomationId="Conversation_ContextChip"
+                                            AutomationProperties.Name="{Binding Page.Title}">
+                                        <Panel>
+                                            <Border Classes="ring"/>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,10,0,0">
+                                                <Panel Margin="0,0,10,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Page.Icon}" FontSize="22" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource TextBrush}"/>
+                                                    <!-- Medium: a whole (non-system) drive. High: unconfined or system-critical. -->
+                                                    <Border Classes="badge medium" Width="14" Height="14" CornerRadius="7" Margin="0,0,-4,-2"
+                                                            ToolTip.Tip="{loc:Str AIChat.Conversation.Context.MediumRiskTip}"
+                                                            IsVisible="{Binding Page.SecurityRisk, Converter={x:Static conv:ContextRiskConverters.IsMedium}}">
+                                                        <TextBlock FontSize="9"/>
+                                                    </Border>
+                                                    <Border Classes="badge high" Width="14" Height="14" CornerRadius="7" Margin="0,0,-4,-2"
+                                                            ToolTip.Tip="{loc:Str AIChat.Conversation.Context.HighRiskTip}"
+                                                            IsVisible="{Binding Page.SecurityRisk, Converter={x:Static conv:ContextRiskConverters.IsHigh}}">
+                                                        <TextBlock FontSize="9"/>
+                                                    </Border>
+                                                </Panel>
+                                                <TextBlock Text="{Binding Page.Title}" FontSize="13" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextBrush}"/>
+                                            </StackPanel>
+                                            <Button Classes="remove"
+                                                    ToolTip.Tip="{loc:Str AIChat.Conversation.Context.RemoveTip}"
+                                                    Command="{Binding $parent[UserControl].((vm:ConversationViewModel)DataContext).RemoveContextItemCmdCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    AutomationProperties.AutomationId="Conversation_ContextRemove">
+                                                <TextBlock Text="✕" FontSize="9" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            </Button>
+                                        </Panel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <ItemsControl ItemsSource="{Binding AttachmentRows}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:AttachmentRow">
+                                    <Border Classes="attachment" ToolTip.Tip="{Binding Path}">
+                                        <Panel>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,10,0,0">
+                                                <TextBlock Text="📎" FontSize="20" Margin="0,0,10,0" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextBrush}"/>
+                                                <TextBlock Text="{Binding Path}" FontSize="13" MaxWidth="260" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextBrush}" TextTrimming="PathSegmentEllipsis"/>
+                                            </StackPanel>
+                                            <!-- The attachment is only a reference: flagged when the file system finds nothing at its path. -->
+                                            <TextBlock Text="⚠" FontSize="14" Margin="-4,-6,0,0"
+                                                       HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                       Foreground="{DynamicResource DangerBrush}"
+                                                       ToolTip.Tip="{loc:Str AIChat.Conversation.Context.MissingFileTip}"
+                                                       IsVisible="{Binding IsMissing}"/>
+                                            <Button Classes="remove"
+                                                    ToolTip.Tip="{loc:Str AIChat.Conversation.Context.RemoveTip}"
+                                                    Command="{Binding $parent[UserControl].((vm:ConversationViewModel)DataContext).RemoveAttachmentCmdCommand}"
+                                                    CommandParameter="{Binding Path}"
+                                                    AutomationProperties.AutomationId="Conversation_AttachmentRemove">
+                                                <TextBlock Text="✕" FontSize="9" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            </Button>
+                                        </Panel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- The visible half of the add-context affordance: a press (or Enter) opens the menu right-click opens. -->
+                        <Button x:Name="AddContextButton" Classes="addContext"
+                                ToolTip.Tip="{loc:Str AIChat.Conversation.Context.AddTip}"
+                                AutomationProperties.AutomationId="Conversation_AddContext"
+                                AutomationProperties.Name="Add context">
+                            <TextBlock Text="+" FontSize="22" Foreground="{DynamicResource TextMutedBrush}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Button>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+
+        <!-- ══ The thread, and the messages queued for the next turn ══ -->
+        <Grid Grid.Row="1" RowDefinitions="*,Auto">
+            <!-- Follows its end while it grows, unless the reader scrolled back to read; a message of theirs brings it back down. -->
+            <ScrollViewer x:Name="MessageScroller" beh:ScrollFollowsEnd.IsEnabled="True"
+                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          Padding="24,16">
+                <ItemsControl x:Name="MessageList" ItemsSource="{Binding Timeline}"
+                              AutomationProperties.AutomationId="Conversation_Thread">
+                    <ItemsControl.DataTemplates>
+
+                        <DataTemplate x:DataType="tl:TimelineUserMessage">
+                            <StackPanel HorizontalAlignment="Right" MaxWidth="720">
+                                <Border Classes="bubble user" Classes.hit="{Binding IsSearchHit}">
+                                    <surface:NexaTextSurface Document="{Binding Text, Converter={x:Static surface:AsEditedDocument.Instance}}"
+                                                             Background="Transparent"/>
+                                </Border>
+                                <!-- Its time, and on the newest message the rewind. -->
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,3,4,6">
+                                    <TextBlock Text="{Binding TimestampDisplay}" FontSize="10" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextMutedBrush}"/>
+                                    <Button Classes="rewind" Margin="7,0,0,0"
+                                            Content="{loc:Str AIChat.Conversation.Rewind}"
+                                            ToolTip.Tip="{loc:Str AIChat.Conversation.RewindTip}"
+                                            IsVisible="{Binding IsLast}"
+                                            Command="{Binding $parent[UserControl].((vm:ConversationViewModel)DataContext).RewindToCommand}"
+                                            CommandParameter="{Binding}"
+                                            AutomationProperties.AutomationId="Conversation_Rewind"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </DataTemplate>
+
+                        <DataTemplate x:DataType="tl:TimelineAssistantMessage">
+                            <Border Classes="bubble assistant" Classes.hit="{Binding IsSearchHit}">
+                                <surface:NexaTextSurface Document="{Binding Text, Converter={x:Static surface:AsEditedDocument.Instance}}"
+                                                         Background="Transparent"/>
+                            </Border>
+                        </DataTemplate>
+
+                        <!-- The reply being written, and the narration a step leaves above the tools it ran: one document, grown. -->
+                        <DataTemplate x:DataType="tl:TimelineReplyDraft">
+                            <Border Classes="bubble assistant">
+                                <surface:NexaTextSurface Document="{Binding Document}" Background="Transparent"/>
+                            </Border>
+                        </DataTemplate>
+
+                        <!-- The model ended a turn saying nothing: reported, not drawn as an empty bubble. -->
+                        <DataTemplate x:DataType="tl:TimelineNotice">
+                            <TextBlock Text="{Binding Text}" Margin="2,8" FontSize="12" FontStyle="Italic"
+                                       HorizontalAlignment="Left" Foreground="{DynamicResource TextMutedBrush}"/>
+                        </DataTemplate>
+
+                        <DataTemplate x:DataType="tl:TimelineToolBatch">
+                            <StackPanel Margin="0,4" HorizontalAlignment="Left" MaxWidth="720">
+                                <ToggleButton Classes="batch" IsChecked="{Binding IsExpanded}"
+                                              AutomationProperties.AutomationId="Conversation_ToolBatchExpand">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Classes="chevron" Text="▸" Margin="0,0,7,0" RenderTransformOrigin="50%,50%"
+                                                   Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <TextBlock Text="🛠" Margin="0,0,7,0" FontSize="12"/>
+                                        <TextBlock Text="{Binding Header}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <TextBlock Text="⚠" FontSize="11" Margin="7,0,0,0" Foreground="{DynamicResource DangerBrush}"
+                                                   IsVisible="{Binding HasErrors}"/>
+                                    </StackPanel>
+                                </ToggleButton>
+                                <ItemsControl ItemsSource="{Binding Tools}" Margin="20,4,0,0" IsVisible="{Binding IsExpanded}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="tl:TimelineToolRun">
+                                            <StackPanel Orientation="Horizontal" Margin="0,1">
+                                                <TextBlock Text="{Binding Tool}" FontSize="12"
+                                                           FontFamily="Cascadia Mono, Consolas, Courier New, monospace"
+                                                           Foreground="{DynamicResource TextBrush}"/>
+                                                <TextBlock Classes="toolSummary" Classes.error="{Binding IsError}"
+                                                           Text="{Binding Summary}" FontSize="11" Margin="8,0,0,0" MaxWidth="540"
+                                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Summary}"
+                                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DataTemplate>
+
+                        <DataTemplate x:DataType="tl:TimelineApproval">
+                            <Border Background="{DynamicResource Surface2Brush}"
+                                    BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1"
+                                    CornerRadius="10" Padding="14,10" Margin="0,6" MaxWidth="720" HorizontalAlignment="Left">
+                                <StackPanel>
+                                    <!-- The model's reason for wanting the tools; folded away when it gave none. -->
+                                    <surface:NexaTextSurface Document="{Binding Explanation, Converter={x:Static surface:AsEditedDocument.Instance}}"
+                                                             Margin="0,0,0,8" Background="Transparent"
+                                                             IsVisible="{Binding HasExplanation}"/>
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" TextWrapping="Wrap"
+                                                   VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
+
+                                        <!-- The answers beside the question while it is open; what was answered in their place after. -->
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0"
+                                                    IsVisible="{Binding !Resolved}">
+                                            <Button Classes="answer" Margin="0,0,8,0"
+                                                    Content="{loc:Str AIChat.Conversation.Approval.Deny}" Command="{Binding DenyCommand}"
+                                                    AutomationProperties.AutomationId="Conversation_ApprovalDeny"/>
+                                            <Button Classes="answer accept"
+                                                    Content="{loc:Str AIChat.Conversation.Approval.Accept}" Command="{Binding ApproveCommand}"
+                                                    AutomationProperties.AutomationId="Conversation_ApprovalAccept"/>
+                                        </StackPanel>
+                                        <Panel Grid.Column="1" VerticalAlignment="Center" Margin="14,0,0,0">
+                                            <TextBlock Text="{loc:Str AIChat.Conversation.Approval.Approved}" FontSize="12"
+                                                       Foreground="{DynamicResource SuccessBrush}" IsVisible="{Binding Approved}"/>
+                                            <TextBlock Text="{loc:Str AIChat.Conversation.Approval.Declined}" FontSize="12"
+                                                       Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding IsDeclined}"/>
+                                        </Panel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+
+                        <DataTemplate x:DataType="tl:TimelineActivity">
+                            <StackPanel Orientation="Horizontal" Margin="2,8" HorizontalAlignment="Left">
+                                <TextBlock Text="{Binding Text}" FontStyle="Italic" FontSize="14" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                                <StackPanel Orientation="Horizontal" Margin="4,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Classes="dot"/>
+                                    <TextBlock Classes="dot second"/>
+                                    <TextBlock Classes="dot third"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.DataTemplates>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- Messages typed while the agent works, awaiting delivery at the next turn boundary. -->
+            <ItemsControl Grid.Row="1" ItemsSource="{Binding PendingInterjections}" Margin="24,2,24,6"
+                          IsVisible="{Binding HasPendingInterjections}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1" CornerRadius="9" Padding="8,3" Margin="0,2,6,2" Opacity="0.75">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="⏳" FontSize="10" Margin="0,0,5,0"/>
+                                <TextBlock Text="{Binding}" FontSize="11" MaxWidth="280" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Grid>
+
+        <!-- ══ Footer ══ The search chip is about the thread, the count about the budget. -->
+        <Border Grid.Row="2" Background="{DynamicResource Surface2Brush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+            <Panel Margin="20,0">
+                <controls:SearchStatusChip PagePrefix="Conversation" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding TokenFooterText}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                           FontSize="11" Foreground="{DynamicResource TextMutedBrush}"
+                           AutomationProperties.AutomationId="Conversation_TokenFooter"/>
+            </Panel>
+        </Border>
+
+        <!-- The drag handle between the thread and the preview, there only while the preview is. -->
+        <GridSplitter Grid.Row="0" Grid.RowSpan="3" Grid.Column="1"
+                      ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                      Background="{DynamicResource BorderBrush}"
+                      IsVisible="{Binding IsPreviewOpen}"/>
+
+        <!-- ══ Context preview ══ The selected page's own read-only view when it offers one (IContextPreview); otherwise what the
+             model sees of it. A live tab's view is parented in the tab host already and cannot be shown here too. -->
+        <Border Grid.Row="0" Grid.RowSpan="3" Grid.Column="2"
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0"
+                IsVisible="{Binding IsPreviewOpen}">
+            <Grid RowDefinitions="Auto,*">
+                <Grid Margin="12,10,10,8" ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding PreviewTitle}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextBrush}"/>
+                    <Button Grid.Column="1" Classes="closePreview"
+                            ToolTip.Tip="{loc:Str AIChat.Conversation.Preview.CloseTip}"
+                            Command="{Binding ClosePreviewCommand}"
+                            AutomationProperties.AutomationId="Conversation_ClosePreview">
+                        <TextBlock Text="✕" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+                    </Button>
+                </Grid>
+
+                <viewing:ModelHost Grid.Row="1" Model="{Binding PreviewContent}" IsVisible="{Binding HasPreviewContent}"/>
+
+                <ScrollViewer Grid.Row="1" Margin="12,0,12,12" VerticalScrollBarVisibility="Auto"
+                              IsVisible="{Binding !HasPreviewContent}">
+                    <StackPanel>
+                        <TextBlock Text="{loc:Str AIChat.Conversation.Preview.None}" FontSize="12" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextMutedBrush}"/>
+                        <TextBlock Text="{loc:Str AIChat.Conversation.Preview.AiSees}" Margin="0,12,0,4"
+                                   FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}"/>
+                        <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1" CornerRadius="8" Padding="10">
+                            <SelectableTextBlock Text="{Binding PreviewFallbackText}" FontSize="11" TextWrapping="Wrap"
+                                                 FontFamily="Cascadia Mono, Consolas, Courier New, monospace"
+                                                 Foreground="{DynamicResource TextBrush}"/>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

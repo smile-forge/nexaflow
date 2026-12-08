@@ -1,18 +1,12 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
-using System.Text;
-using System.Text.Json;
-using System.Text.RegularExpressions;
-using System.Windows;
-// Aliased, not imported: System.Windows.Controls also has a `Page`, which would collide with ours.
-using UserControl = System.Windows.Controls.UserControl;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nexaflow.Features.AIChat.Model;
 using Nexaflow.Features.AIChat.ViewModels.Timeline;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
-using Nexaflow.Localization.Formatting;
 using Nexaflow.Localization;
 using Nexaflow.IO.Common;
 using Nexaflow.Interaction;
@@ -20,9 +14,11 @@ using Nexaflow.Interaction;
 namespace Nexaflow.Features.AIChat.ViewModels;
 
 /// <summary>
-/// View-model for a single conversation page. Owns the conversation record,
-/// the context items dragged onto the banner, file attachments, and the
-/// estimated-token / context-window footer values.
+/// View-model for a single conversation page: the thread as it is drawn (<see cref="Timeline"/>), the pages and files pinned to it as
+/// context, the preview of the selected one and the token footer — and the agent's turns rendered into the thread as they run. What a
+/// conversation puts in front of the model is the model's: the prompt (<see cref="ConversationPrompt"/>), what stands in for older
+/// messages (<see cref="ConversationMemory"/>), the pinned pages' tools (<see cref="PinnedToolUnion"/>) and the analysis kept for it
+/// (<see cref="ConversationAnalysisStore"/>).
 /// </summary>
 public partial class ConversationViewModel : ObservableObject, IPageViewModel, IAIResponseHandler, IContextItemReceiver
 {
@@ -43,36 +39,30 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
     /// the tab strip owns those.</summary>
     private readonly HashSet<Page> _ownedContextPages = [];
 
-    /// <summary>Prior analysis loaded on resume; when set, history before <see cref="_analyzedMessageCount"/> is summarized rather than replayed.</summary>
-    private ConversationAnalysis? _resumeAnalysis;
-    private int _analyzedMessageCount;
+    /// <summary>What stands in for the conversation's older messages: an earlier session's analysis, and this session's notes.</summary>
+    private readonly ConversationMemory _memory = new();
 
-    /// <summary>
-    /// This session's conversation, its older part condensed into notes once replaying it outgrew its room
-    /// (<see cref="CondenseIfOutgrownAsync"/>); null until then. Earlier sessions' turns stay with the analysis made when
-    /// they closed — these notes are this session's alone, and go with it: the analysis made at close covers everything.
-    /// </summary>
-    private string? _sessionNotes;
-
-    /// <summary>How many of the conversation's messages <see cref="_sessionNotes"/> stand in for, from its start.</summary>
-    private int _condensedThrough;
+    /// <summary>The handles the prompt labels security contexts by and the tool union routes by — one set for the conversation.</summary>
+    private readonly SecurityContextNames _contextNames = new();
 
     /// <summary>Condensing is under way: the next request waits for it rather than replaying what is being condensed.</summary>
     private bool _condensing;
 
-    /// <summary>The share of the model's context this session's replayed messages may fill before their older part is condensed.</summary>
-    private const double ReplayRoom = 0.5;
-
-    /// <summary>The share the newest of them, kept word for word, may fill once the rest is condensed.</summary>
-    private const double KeptWhole = 0.25;
-
-    /// <summary>Message-count cap used as history fallback when the model's context window is unknown.</summary>
-    private const int FallbackHistoryMessages = 12;
-
     [ObservableProperty] private ConversationRecord? _conversation;
     [ObservableProperty] private string _title = Str.Get("AIChat.Conversation.Title");
-    [ObservableProperty] private int   _estimatedTokens;
-    [ObservableProperty] private int?  _contextWindow;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TokenFooterText))]
+    private int _estimatedTokens;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TokenFooterText))]
+    private int? _contextWindow;
+
+    /// <summary>The footer's reading: the conversation's reckoned size against the model's context window, when that is known.</summary>
+    public string TokenFooterText => ContextWindow is { } window
+        ? Str.Format("AIChat.Conversation.Footer.TokensFormat", EstimatedTokens, window)
+        : Str.Format("AIChat.Conversation.Footer.TokensUnknownFormat", EstimatedTokens);
 
     public ObservableCollection<ConversationMessage>  Messages     { get; } = [];
     public ObservableCollection<ContextItemViewModel> ContextItems { get; } = [];
@@ -81,9 +71,8 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
     /// <summary>One chip per attachment, in <see cref="Attachments"/>' order, each saying whether its file is still there.</summary>
     public ObservableCollection<AttachmentRow>        AttachmentRows { get; } = [];
 
-    /// <summary>Drives the "drag tabs or files here" empty-state — the count binding went through a bool
-    /// converter (always Visible), so the hint never cleared once an item was pinned.</summary>
-    public bool HasContextItems => ContextItems.Count > 0;
+    /// <summary>Drives the "drag tabs or files here" empty-state, which stands where the first chip will.</summary>
+    public bool HasContextItems => ContextCount > 0;
 
     // ── Collapsed banner ──────────────────────────────────────────────────
 
@@ -124,6 +113,7 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
         OnPropertyChanged(nameof(CollapsedContextOverflow));
         OnPropertyChanged(nameof(HasCollapsedOverflow));
         OnPropertyChanged(nameof(HasNoContext));
+        OnPropertyChanged(nameof(HasContextItems));
     }
 
     /// <summary>The chip whose preview is open, or null when the panel is collapsed.</summary>
@@ -145,7 +135,7 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
     /// <summary>The context text this page contributes to the prompt — shown in the placeholder so an
     /// un-previewable page still tells you what the AI actually sees of it.</summary>
     public string PreviewFallbackText =>
-        SelectedContextItem is { } item ? GetContextFor(item.Page) : string.Empty;
+        SelectedContextItem is { } item ? ContextSources.PageText(item.Page) : string.Empty;
 
     /// <summary>The rendered thread: user/assistant bubbles plus live agent activity (tool batches,
     /// approval prompts, the "considering/running" line). Tool/activity items are session-only — only
@@ -158,6 +148,9 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
     /// <summary>Messages the user submitted while the current turn was generating, awaiting delivery to
     /// the model at the next turn boundary. Shown as faint "queued" chips.</summary>
     public ObservableCollection<string> PendingInterjections { get; } = [];
+
+    /// <summary>Whether any message waits for the next turn boundary — the queued strip shows only then.</summary>
+    public bool HasPendingInterjections => PendingInterjections.Count > 0;
 
     // Current in-flight turn: the user messages (original + delivered interjections) to persist on
     // ShowFinal / revert on Abort, the live activity line, and every Timeline item added this turn.
@@ -180,7 +173,6 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
         {
             RecomputeTokens();
             OnPropertyChanged(nameof(IsContextReady));
-            OnPropertyChanged(nameof(HasContextItems));
             NotifyCollapsedSummary();
             SyncContext();
         };
@@ -191,6 +183,7 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
             ShowAttachments();
             SyncAttachments();
         };
+        PendingInterjections.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasPendingInterjections));
 
         _ownerPage.Closed += OnOwnerClosed;
     }
@@ -220,7 +213,7 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
 
         // Analyze when the transcript changed this session, OR when this conversation has no prior
         // analysis yet (so opening + closing an older, never-summarized conversation still generates one).
-        if (!_contentAddedThisSession && _resumeAnalysis is not null) return;
+        if (!_contentAddedThisSession && _memory.Analysis is not null) return;
 
         _shell.QueueBackgroundTask(new ConversationAnalysisTask(_aiService, Conversation));
     }
@@ -245,8 +238,6 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
 
         Conversation = rec;
         Title        = DisplayTitle(rec);
-        _sessionNotes     = null;   // a session's notes are its own: a conversation loaded starts without them
-        _condensedThrough = 0;
         Messages.Clear();
         Timeline.Clear();
         foreach (var m in rec.Messages.OrderBy(m => m.Timestamp))
@@ -281,28 +272,14 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
 
         UpdateBreadcrumb();
 
-        // Resume context: prefer a prior analysis (only replay messages it doesn't already cover).
-        try
-        {
-            var json = await _aiService.LoadConversationArtifactAsync(rec.Id, ConversationAnalysisTask.ArtifactName);
-            if (!string.IsNullOrWhiteSpace(json))
-            {
-                _resumeAnalysis = JsonSerializer.Deserialize<ConversationAnalysis>(json, AnalysisJsonOpts);
-                _analyzedMessageCount = _resumeAnalysis?.AnalyzedMessageCount ?? 0;
-            }
-        }
-        catch { _resumeAnalysis = null; }
+        // Resume context: a prior analysis stands in for the messages it covers; this session starts with no notes of its own.
+        _memory.Resume(await ConversationAnalysisStore.LoadAsync(_aiService, rec.Id));
 
         try { ContextWindow = await _aiService.GetConversationContextWindowAsync(); }
         catch { ContextWindow = null; }
 
         RecomputeTokens();
     }
-
-    private static readonly JsonSerializerOptions AnalysisJsonOpts = new()
-    {
-        PropertyNameCaseInsensitive = true,
-    };
 
     /// <summary>Default title carried by a fresh record until the first exchange derives a real one.</summary>
     private const string DefaultTitle = "New conversation";
@@ -325,6 +302,7 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
         Title        = DisplayTitle(Conversation);
         Messages.Clear();
         Attachments.Clear();
+        _memory.Resume(null);
         UpdateBreadcrumb();
 
         try { ContextWindow = await _aiService.GetConversationContextWindowAsync(); }
@@ -499,9 +477,7 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
         if (_activity is not null) _activity.Text = Str.Get("AIChat.Conversation.Activity.Considering");   // back to thinking
     });
 
-    // The model's prose is the *explanation* and the tool list is the *question* — passing the prose as both
-    // (as this used to) meant an approval prompt could only ever show the bare "Run x?" and the reason was
-    // dropped on the floor. An empty explanation now simply collapses in the template.
+    // The model's prose is the *explanation* and the tool list is the *question*; an empty explanation collapses in the template.
     public Task<bool> RequestToolBatchApprovalAsync(string explanationMarkdown, IReadOnlyList<ToolCall> batch, CancellationToken ct)
         => RequestApproval(explanationMarkdown, BuildBatchSummary(batch), ct);
 
@@ -527,13 +503,8 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
         });
 
     /// <summary>
-    /// Render the final answer and persist the exchange (original prompt + any interjections).
-    /// <para>
-    /// A model can end a turn saying nothing — most often after a denied or exhausted tool batch. Rendering
-    /// that verbatim produced an empty bubble and wrote an empty message to disk, so the conversation
-    /// carried a permanent blank. An empty answer is now reported as what it is (a session-only notice) and
-    /// only the user's message is kept.
-    /// </para>
+    /// Render the final answer and persist the exchange (original prompt + any interjections). A model can end a turn saying nothing —
+    /// most often after a denied or exhausted tool batch — which is reported as a session-only notice; only the user's message is kept.
     /// </summary>
     public void ShowFinal(string finalMarkdown) => OnUi(async () =>
     {
@@ -566,39 +537,25 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
     });
 
     /// <summary>
-    /// Once this session's messages — those after any earlier sessions' analysis and any notes already made — no longer fit
-    /// <see cref="ReplayRoom"/> of the model's context, the older of them are condensed into notes, from a request on the
-    /// newest kept word for word; the notes so far are carried into the new ones. Nothing is dropped unread.
+    /// Once this session's messages outgrow their room in the model's context (<see cref="ConversationMemory.Outgrown"/>), the older of
+    /// them are condensed into notes, from a request on the newest kept word for word; the notes so far are carried into the new ones.
+    /// Nothing is dropped unread.
     /// </summary>
     private async Task CondenseIfOutgrownAsync()
     {
-        if (Conversation is not { } conversation || ContextWindow is not int window || window <= 0 || _condensing) return;
+        if (Conversation is not { } conversation || ContextWindow is not int window || _condensing) return;
         var messages = conversation.Messages;
-        int from = Math.Max(Math.Min(_analyzedMessageCount, messages.Count), _condensedThrough);
-        if (messages.Skip(from).Sum(m => EstTokens(m.Text)) <= window * ReplayRoom) return;
-
-        int keep = messages.Count;
-        long kept = 0;
-        for (int i = messages.Count - 1; i > from; i--)
-        {
-            kept += EstTokens(messages[i].Text);
-            if (kept > window * KeptWhole && keep < messages.Count) break;
-            if (messages[i].IsUser) keep = i;
-        }
-        if (keep >= messages.Count) return;
+        if (_memory.Outgrown(messages, window) is not { } span) return;
 
         _condensing = true;
         OnPropertyChanged(nameof(IsContextReady));
         try
         {
-            var older = messages.Skip(from).Take(keep - from).Select(m => (m.IsUser ? "User" : "Assistant", m.Text)).ToList();
-            if (await _aiService.CondenseConversationAsync(older, _sessionNotes) is { } notes)
-            {
-                _sessionNotes     = notes;
-                _condensedThrough = keep;
-            }
+            var older = messages.Skip(span.From).Take(span.Keep - span.From).Select(m => (m.IsUser ? "User" : "Assistant", m.Text)).ToList();
+            if (await _aiService.CondenseConversationAsync(older, _memory.SessionNotes) is { } notes)
+                _memory.Condensed(notes, span.Keep);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException) { /* the newest-first fit below still bounds what is replayed */ }
+        catch (Exception ex) when (ex is not OperationCanceledException) { /* the newest-first fit of the prompt still bounds what is replayed */ }
         finally
         {
             _condensing = false;
@@ -724,19 +681,8 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
         if (recordCut >= 0)
             Conversation.Messages.RemoveRange(recordCut, Conversation.Messages.Count - recordCut);
 
-        // The resume analysis indexes into the message list by count, so a truncation that lands before it
-        // would make it summarize messages that no longer exist.
-        if (_analyzedMessageCount > Conversation.Messages.Count)
-        {
-            _analyzedMessageCount = 0;
-            _resumeAnalysis       = null;
-        }
-        // So do this session's notes: a rewind into what they cover leaves them speaking of messages gone.
-        if (_condensedThrough > Conversation.Messages.Count)
-        {
-            _condensedThrough = 0;
-            _sessionNotes     = null;
-        }
+        // The analysis and this session's notes count messages from the start; any covering what was cut would speak of things gone.
+        _memory.Truncated(Conversation.Messages.Count);
 
         RebuildTimeline();
         _contentAddedThisSession = true;
@@ -1079,75 +1025,16 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
         if (!present) OnUi(() => row.IsMissing = true);
     }
 
+    /// <summary>The footer's figure: the messages, each pinned page's context and the attachments' paths, reckoned together.</summary>
     private void RecomputeTokens()
     {
-        // 1.1 tokens per word, summed over messages + context-item-derived context strings.
         long words = 0;
-        foreach (var m in Messages)          words += CountWords(m.Text);
-        foreach (var c in ContextItems)      words += CountWords(GetContextFor(c.Page));
-        foreach (var a in Attachments)       words += CountWords(a);
+        foreach (var m in Messages)     words += TokenEstimate.Words(m.Text);
+        foreach (var c in ContextItems) words += TokenEstimate.Words(ContextSources.PageText(c.Page));
+        foreach (var a in Attachments)  words += TokenEstimate.Words(a);
 
-        EstimatedTokens = (int)Math.Min(int.MaxValue, words * 11 / 10);
+        EstimatedTokens = (int)Math.Min(int.MaxValue, TokenEstimate.OfWords(words));
     }
-
-    private static int CountWords(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return 0;
-        return Regex.Matches(text, "[\\S]+").Count;
-    }
-
-    private static string GetContextFor(Page page)
-    {
-        if (page.ViewModel is not IPageViewModel vm) return string.Empty;
-
-        var baseText = vm.GetContext();
-
-        // For FileSystem tabs, augment with a directory listing so the AI sees
-        // real folder content, not just the path. The page identifies itself via
-        // its structured FileSystemContext.
-        if (vm.GetContextObject() is FileSystemContext fsCtx
-            && !string.IsNullOrEmpty(fsCtx.CurrentPath))
-        {
-            var listing = BuildFolderListing(fsCtx.CurrentPath);
-            if (!string.IsNullOrEmpty(listing))
-                return string.IsNullOrEmpty(baseText) ? listing : $"{baseText}\n{listing}";
-        }
-
-        return baseText;
-    }
-
-    [LocalDiskOnly("a pinned folder listed for the context when it is on this disk; the context is built synchronously, so one anywhere else is given by its path")]
-    private static string BuildFolderListing(string folderPath)
-    {
-        try
-        {
-            if (!Directory.Exists(folderPath)) return string.Empty;
-            var di = new DirectoryInfo(folderPath);
-            var sb = new StringBuilder();
-            sb.Append("Path: ").AppendLine(folderPath);
-            sb.AppendLine("Contents:");
-
-            foreach (var d in di.EnumerateDirectories().Take(200))
-            {
-                sb.Append("  [DIR]  ")
-                  .Append(d.Name).Append('/')
-                  .Append("  ")
-                  .AppendLine(d.LastWriteTime.ToString("yyyy-MM-dd HH:mm"));
-            }
-            foreach (var f in di.EnumerateFiles().Take(400))
-            {
-                var ext = string.IsNullOrEmpty(f.Extension) ? "FILE" : f.Extension.TrimStart('.').ToUpperInvariant();
-                sb.Append("  [").Append(ext).Append("]  ")
-                  .Append(f.Name).Append("  ")
-                  .Append(FormatSize(f.Length)).Append("  ")
-                  .AppendLine(f.LastWriteTime.ToString("yyyy-MM-dd HH:mm"));
-            }
-            return sb.ToString();
-        }
-        catch { return string.Empty; }
-    }
-
-    private static string FormatSize(long bytes) => SizeFormatter.FormatBytes(bytes);
 
     private void UpdateBreadcrumb()
     {
@@ -1156,7 +1043,7 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
         _ownerPage.Breadcrumbs.Add(new BreadcrumbSegment
         {
             Label          = Str.Get("AIChat.Browser.Header"),
-            TargetPageKind = "AIChat",
+            TargetPageKind = AIChatTabRegistration.StaticPageKind,
         });
         _ownerPage.Breadcrumbs.Add(new BreadcrumbSegment { Label = Title });
     }
@@ -1170,171 +1057,19 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
     public bool IsContextReady =>
         !_condensing && ContextItems.All(c => c.Page.ViewModel?.IsContextReady ?? true);
 
-    /// <summary>
-    /// Combined context handed to the AI on every call: pinned context items, attachments, then
-    /// conversation history. When the conversation was resumed with a prior analysis, that analysis
-    /// is included in place of the messages it already covers; this session's older messages, once
-    /// condensed (<see cref="CondenseIfOutgrownAsync"/>), are included as their notes; and only later
-    /// messages are replayed, budgeted to 75% of the model's context window as a last bound. With an unknown context window, the last
-    /// <see cref="FallbackHistoryMessages"/> messages are used.
-    /// </summary>
+    /// <summary>The context handed to the AI on every call — see <see cref="ConversationPrompt"/>.</summary>
     public string GetContext()
-    {
-        var sb = new StringBuilder();
+        => ConversationPrompt.Build(
+            [.. ContextItems.Select(c => c.Page)],
+            [.. Attachments],
+            Conversation?.Messages ?? [],
+            _memory,
+            ContextWindow,
+            _contextNames);
 
-        // When ≥2 pinned pages have DISTINCT security contexts, label each block with its context
-        // handle so the agent can match a listing to a tool's security_context selector.
-        var multiContext = ContextItems
-            .Select(c => c.Page.ViewModel?.GetSecurityContext())
-            .Where(s => s is not null)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Count() >= 2;
-
-        foreach (var c in ContextItems)
-        {
-            var page = c.Page;
-            var part = GetContextFor(page);
-            if (string.IsNullOrWhiteSpace(part)) continue;
-            sb.AppendLine("---");
-            var security = page.ViewModel?.GetSecurityContext();
-            sb.AppendLine(multiContext && security is not null
-                ? $"[Context item: {page.Title} — security context: {NameFor(security)} (scope: {security})]"
-                : $"[Context item: {page.Title}]");
-            sb.AppendLine(part);
-        }
-
-        if (Attachments.Count > 0)
-        {
-            sb.AppendLine("---");
-            sb.AppendLine("[Attachments]");
-            foreach (var a in Attachments)
-            {
-                sb.AppendLine($"File: {a}");
-                var content = TryReadText(a);
-                if (content is not null)
-                {
-                    sb.AppendLine(content);
-                    sb.AppendLine();
-                }
-            }
-        }
-
-        var hasWindow  = ContextWindow is int w && w > 0;
-        long budget    = hasWindow ? (long)(ContextWindow!.Value * 0.75) : long.MaxValue;
-        long remaining = budget - EstTokens(sb.ToString());
-
-        var messages   = Conversation?.Messages ?? [];
-        var startIndex = 0;
-
-        if (_resumeAnalysis is not null)
-        {
-            var block = BuildAnalysisBlock(_resumeAnalysis);
-            sb.AppendLine("---");
-            sb.AppendLine("[Prior conversation analysis]");
-            sb.AppendLine(block);
-            remaining -= EstTokens(block);
-            startIndex = Math.Min(_analyzedMessageCount, messages.Count);
-        }
-
-        if (_sessionNotes is not null)
-        {
-            sb.AppendLine("---");
-            sb.AppendLine("[Earlier in this session, condensed]");
-            sb.AppendLine(_sessionNotes);
-            remaining -= EstTokens(_sessionNotes);
-            startIndex = Math.Max(startIndex, Math.Min(_condensedThrough, messages.Count));
-        }
-
-        sb.AppendLine("---");
-        sb.AppendLine("[Conversation]");
-
-        var pool = messages.Skip(startIndex).ToList();
-        if (pool.Count == 0)
-        {
-            sb.AppendLine(_resumeAnalysis is not null || _sessionNotes is not null ? "(no messages since)" : "(empty)");
-            return sb.ToString();
-        }
-
-        // Pick the most recent messages that fit the budget (always keep at least the latest).
-        List<ConversationMessage> selected;
-        if (hasWindow)
-        {
-            selected = [];
-            long acc = 0;
-            for (int i = pool.Count - 1; i >= 0; i--)
-            {
-                var t = EstTokens((pool[i].IsUser ? "User: " : "Assistant: ") + pool[i].Text);
-                if (acc + t > remaining && selected.Count > 0) break;
-                acc += t;
-                selected.Insert(0, pool[i]);
-            }
-        }
-        else
-        {
-            selected = [.. pool.TakeLast(FallbackHistoryMessages)];
-        }
-
-        if (selected.Count < pool.Count)
-            sb.AppendLine("(earlier messages omitted — context budget)");
-        foreach (var m in selected)
-            sb.AppendLine((m.IsUser ? "User: " : "Assistant: ") + m.Text);
-
-        return sb.ToString();
-    }
-
-    /// <summary>Stable short handle per security-context string, shared between <see cref="GetContext"/>
-    /// labelling and <see cref="GetClientTools"/> routing so the agent can correlate a context listing
-    /// with the right tool security context. Persists for the VM's life; idempotent per scope string.</summary>
-    private readonly Dictionary<string, string> _securityContextNames = new(StringComparer.OrdinalIgnoreCase);
-
-    private string NameFor(string securityContext)
-    {
-        if (!_securityContextNames.TryGetValue(securityContext, out var name))
-            _securityContextNames[securityContext] = name = $"context-{_securityContextNames.Count + 1}";
-        return name;
-    }
-
-    /// <summary>
-    /// The conversation is a meta of its context-item tabs: it exposes the union of every pinned page's
-    /// client tools to the agent, so the AI can act on those tabs (read files, query JSON, …) — not just
-    /// read their text context. When the same tool name appears in two or more pages with DISTINCT
-    /// security contexts (e.g. two file-system tabs rooted at different folders), it is exposed once as a
-    /// <see cref="MultiContextClientTool"/> with a <c>security_context</c> selector that routes the call
-    /// to the right page — so the agent can target either, and never act in the wrong scope. Tools that
-    /// live in a single context (or context-less pages) are first-wins as before.
-    /// </summary>
+    /// <summary>The union of every pinned page's client tools — see <see cref="PinnedToolUnion"/>.</summary>
     public IReadOnlyList<IClientTool> GetClientTools()
-    {
-        // Every tool across pinned pages, tagged with its page's security context (null = none).
-        var entries = new List<(string? Security, IClientTool Tool)>();
-        foreach (var c in ContextItems)
-        {
-            if (c.Page.ViewModel is not IPageViewModel vm) continue;
-            var security = vm.GetSecurityContext();
-            foreach (var t in vm.GetClientTools())
-                entries.Add((security, t));
-        }
-
-        var result = new List<IClientTool>();
-        foreach (var group in entries.GroupBy(e => e.Tool.Name, StringComparer.OrdinalIgnoreCase))
-        {
-            // One bound tool per distinct named security context within this tool name.
-            var byContextName = new Dictionary<string, IClientTool>(StringComparer.Ordinal);
-            var scopeByName   = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var (security, tool) in group)
-            {
-                if (security is null) continue;
-                var name = NameFor(security);
-                if (byContextName.TryAdd(name, tool)) scopeByName[name] = security;
-            }
-
-            result.Add(byContextName.Count >= 2
-                ? new MultiContextClientTool(group.First().Tool, byContextName, scopeByName)
-                : group.First().Tool);
-        }
-
-        return result;
-    }
+        => PinnedToolUnion.Of(ContextItems.Select(c => c.Page), _contextNames);
 
     /// <summary>What the pinned pages put in front of the assistant together, with the files dropped on the conversation —
     /// all its tools may reach by path.</summary>
@@ -1344,47 +1079,5 @@ public partial class ConversationViewModel : ObservableObject, IPageViewModel, I
         foreach (var c in ContextItems)
             if (c.Page.ViewModel is IPageViewModel vm) grant = grant.With(vm.GetContextGrant());
         return grant;
-    }
-
-    /// <summary>Estimated tokens for a string, using the same 1.1-tokens-per-word heuristic as the footer.</summary>
-    private static long EstTokens(string? text) => CountWords(text) * 11L / 10L;
-
-    /// <summary>Renders a prior analysis as a compact context block.</summary>
-    private static string BuildAnalysisBlock(ConversationAnalysis a)
-    {
-        var sb = new StringBuilder();
-        if (!string.IsNullOrWhiteSpace(a.Summary))              sb.Append("Summary: ").AppendLine(a.Summary);
-        if (!string.IsNullOrWhiteSpace(a.Topic))               sb.Append("Topic: ").AppendLine(a.Topic);
-        if (!string.IsNullOrWhiteSpace(a.Tone))                sb.Append("Tone: ").AppendLine(a.Tone);
-        if (!string.IsNullOrWhiteSpace(a.ToneEvolution))       sb.Append("Tone evolution: ").AppendLine(a.ToneEvolution);
-        if (!string.IsNullOrWhiteSpace(a.UnderstandingOfUser)) sb.Append("Understanding of user: ").AppendLine(a.UnderstandingOfUser);
-        if (!string.IsNullOrWhiteSpace(a.UnderstandingOfAgent))sb.Append("Understanding of agent: ").AppendLine(a.UnderstandingOfAgent);
-        if (a.KeyDecisionPoints.Count > 0)   sb.Append("Key decisions: ").AppendLine(string.Join("; ", a.KeyDecisionPoints));
-        if (a.ImportantFacts.Count > 0)      sb.Append("Important facts: ").AppendLine(string.Join("; ", a.ImportantFacts));
-        if (a.ValuableAttachments.Count > 0) sb.Append("Valuable attachments: ").AppendLine(string.Join("; ", a.ValuableAttachments));
-        return sb.ToString();
-    }
-
-    /// <summary>
-    /// Reads an attached file's text (capped, binary-guarded) for inclusion in context, so the AI
-    /// can actually see the file's content. Returns null when missing, binary, too unwieldy, or unreadable.
-    /// </summary>
-    [LocalDiskOnly("a pinned file read for the context when it is on this disk; the context is built synchronously, so one anywhere else is given by its path")]
-    private static string? TryReadText(string path, int capBytes = 32 * 1024)
-    {
-        try
-        {
-            if (!File.Exists(path)) return null;
-            var take  = (int)Math.Min(new FileInfo(path).Length, capBytes);
-            var bytes = new byte[take];
-            using (var fs = File.OpenRead(path))
-                fs.ReadExactly(bytes, 0, take);
-            if (Array.IndexOf(bytes, (byte)0) >= 0) return null;   // looks binary
-            var text = Encoding.UTF8.GetString(bytes);
-            return new FileInfo(path).Length > capBytes
-                ? text + $"\n…(truncated — first {capBytes / 1024} KB)"
-                : text;
-        }
-        catch { return null; }
     }
 }
