@@ -19,8 +19,7 @@ namespace Nexaflow.Tests.Features.WindowsApps.UI;
 /// the menu is dismissed. Terminate / Repair / Reset / Move are asserted present, never invoked. Their behaviour is covered
 /// headlessly at their own leaf nodes, where the confirmation gate can be declined and the package backend faked.
 /// </para>
-/// The row menu drops in a popup window of its own, so its entries are looked for in every window of the app, and pressed
-/// with a click where they offer UI Automation no Invoke pattern.
+/// The row menu drops in a popup window of its own, where the shared menu helpers look for its entries and press them.
 /// Interactive desktop only — run with --filter "TestCategory=UI".
 /// </summary>
 [TestClass]
@@ -86,10 +85,10 @@ public class WindowsAppsJourneyTests : UiJourneyTestBase
 
         button.Click();
         Wait.UntilInputIsProcessed();
-        Check("⋯ opens the row menu, with Uninstall", () => MenuEntry("WindowsApps_Uninstall", 4) is not null);
-        Check("The row menu offers Open Location", () => MenuEntry("WindowsApps_OpenLocation", 1) is not null);
+        Check("⋯ opens the row menu, with Uninstall", () => MenuOffers("WindowsApps_Uninstall"));
+        Check("The row menu offers Open Location", () => MenuOffers("WindowsApps_OpenLocation"));
         Keyboard.Type(VirtualKeyShort.ESCAPE);
-        Check("Escape closes the row menu", () => WaitFor(() => MenuEntry("WindowsApps_Uninstall", 1) is null ? button : null, 4) is not null);
+        Check("Escape closes the row menu", () => WaitFor(() => NoMenuOpen() ? button : null, 4) is not null);
 
         // A right-click on a row's name opens the same menu on that row — a row's, not a header's, which opens nothing.
         var list = WaitForId("WindowsApps_List", 5);
@@ -104,9 +103,9 @@ public class WindowsAppsJourneyTests : UiJourneyTestBase
         }
         cell.RightClick();
         Wait.UntilInputIsProcessed();
-        Check("A right-click opens the row menu", () => MenuEntry("WindowsApps_Uninstall", 4) is not null);
+        Check("A right-click opens the row menu", () => MenuOffers("WindowsApps_Uninstall"));
         Keyboard.Type(VirtualKeyShort.ESCAPE);
-        Thread.Sleep(150);
+        Check("Escape closes it again", () => WaitFor(() => NoMenuOpen() ? cell : null, 4) is not null);
     }
 
     /// <summary>
@@ -166,13 +165,7 @@ public class WindowsAppsJourneyTests : UiJourneyTestBase
                 Wait.UntilInputIsProcessed();
                 Thread.Sleep(150);
 
-                if (MenuEntry(entryId, 1) is { } entry)
-                {
-                    if (entry.Patterns.Invoke.PatternOrDefault is { } invoke) invoke.Invoke();
-                    else entry.Click();
-                    Wait.UntilInputIsProcessed();
-                    return true;
-                }
+                if (MenuOffers(entryId, seconds: 1) && PickMenuItemById(entryId)) return true;
 
                 Keyboard.Type(VirtualKeyShort.ESCAPE);   // a Win32 row — close and try the next
                 Thread.Sleep(100);
@@ -197,15 +190,7 @@ public class WindowsAppsJourneyTests : UiJourneyTestBase
         catch { return []; }   // the tree churns while the list virtualises — the caller retries
     }
 
-    /// <summary>An entry of the open row menu, found by its AutomationId in any of the app's windows.</summary>
-    private AutomationElement? MenuEntry(string automationId, int seconds) => WaitFor(() =>
-    {
-        try
-        {
-            return App.GetAllTopLevelWindows(Automation)
-                      .Select(w => w.FindFirstDescendant(cf => cf.ByAutomationId(automationId)))
-                      .FirstOrDefault(e => e is not null);
-        }
-        catch { return null; }
-    }, seconds);
+    /// <summary>The open row menu offers the entry <paramref name="automationId"/> — shown, so this row is one it applies to.</summary>
+    private bool MenuOffers(string automationId, int seconds = 4) =>
+        WaitFor(() => OpenMenuItems().FirstOrDefault(item => item.Properties.AutomationId.ValueOrDefault == automationId), seconds) is not null;
 }
