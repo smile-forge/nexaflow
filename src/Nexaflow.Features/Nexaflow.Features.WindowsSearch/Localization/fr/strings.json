@@ -5,6 +5,7 @@
   "WindowsSearch.Breadcrumb.QueryFormat": "Requête : {0}",
 
   "WindowsSearch.Query.ToolTip": "Modifiez la recherche et appuyez sur Entrée pour la relancer",
+  "WindowsSearch.Query.Placeholder": "Rechercher…",
   "WindowsSearch.Query.InvalidPatternFormat": "Modèle non valide : {0}",
   "WindowsSearch.Query.UnseedableFormat": "/{0}/ ne contient aucun texte littéral sur lequel rechercher ; l'index ne peut donc pas restreindre la recherche. Ajoutez des caractères littéraux au modèle, ou recherchez dans un dossier plus petit.",
   "WindowsSearch.Query.NoScope": "Cet onglet de recherche n'a aucune portée à parcourir.",

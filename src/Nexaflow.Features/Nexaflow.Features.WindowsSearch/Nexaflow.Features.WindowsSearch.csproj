@@ -1,12 +1,18 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    Windows Search: a results tab for a query run against the Windows index (Services/: the SystemIndex over OLE DB, the AQS
+    parser, the content verifier, the folder scan and the index's coverage), what a search decides in no view (Models/: its
+    scope, how a refinement joins the query, how its rows stand), and the page's view-model over both (ViewModels/), drawn by
+    an Avalonia view (Views/, [ViewFor]), so the feature ships with the Avalonia shell, which finds it in its catalog.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
@@ -15,10 +21,18 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Icons\Nexaflow.Visuals.Icons.csproj" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Features.WindowsOS" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
+    <!-- The file text extractors a content check reads through, and the local-disk marker the folder scan wears. -->
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- [ViewFor], {loc:Str} and the grid (NexaGrid) with its theme. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <!-- The shell's file and folder icons on each result, and the glyphs of the header and the action strip. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
   </ItemGroup>
 
 </Project>

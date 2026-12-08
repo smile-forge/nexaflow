@@ -8,7 +8,8 @@ Finds files by name or by what is inside them, using the Windows Search index.
 - The query sits in the box at the top of the page. Edit it and press Enter to run it again. [Show me](locate:SearchQueryBox)
 - Editing the box replaces the query, so that is how you drop a term you added earlier.
 - Typing `?` and a query in the input bar narrows what is already here instead of replacing it — the new terms are added to the ones in the box.
-- The breadcrumb names the folder being searched, or This PC when the search covers every drive.
+- The header and the breadcrumb name the folder being searched, or This PC when the search covers every drive.
+- A thin bar runs under the header while the index is being asked or a folder is being scanned.
 
 ## What the box accepts
 - Words separated by spaces are all required. A word matches whole, so `needle` does not match `needless`.
@@ -37,7 +38,9 @@ Finds files by name or by what is inside them, using the Windows Search index.
 - Past that the banner asks: Check them reads the rest, Skip leaves them unchecked. [Show me](locate:VerifyRemaining,SkipVerification)
 - The badge on a row's icon says what the check found — not looked at yet, probably matches, could not be read, or does not match.
 - Click a column header to sort by Name, Location, Size or Modified; click it again to reverse the order.
-- Select a row, then Open to open the file with its default application, or Location to open the containing folder in a new Files tab. Both stay disabled until a row is selected.
+- Double-click a row, or select it and press Enter, to open it: a folder opens in a new Files tab, a file in its default application.
+- Select a row, then Open to open the file with its default application, or Location to open the containing folder in a new Files tab. Both stay disabled until a row is selected. [Show me](locate:OpenResult,OpenResultLocation)
+- Ctrl+C copies the selected rows; typing a name jumps to the row it begins.
 
 ## The assistant
 - Ask it to search and it runs the query in this tab. It replies before results arrive, so it has to look again to read them.
