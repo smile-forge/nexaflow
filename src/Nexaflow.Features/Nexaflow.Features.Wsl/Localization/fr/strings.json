@@ -56,5 +56,25 @@
   "Wsl.Env.StartupTip": "Les variables avec lesquelles un nouveau shell démarre",
 
   "Wsl.History.Header": "Historique",
-  "Wsl.History.Empty": "Les commandes exécutées ici sont listées ici. Cliquez sur l'une d'elles pour la relancer."
+  "Wsl.History.Empty": "Les commandes exécutées ici sont listées ici. Cliquez sur l'une d'elles pour la relancer. Ctrl+Entrée dans la barre IA exécute une commande en arrière-plan.",
+  "Wsl.History.RunAgain": "Relancer",
+  "Wsl.History.RunInBackground": "Exécuter en arrière-plan",
+
+  "Wsl.Config.Title": "WSL",
+
+  "Wsl.Command.SucceededFormat": "✓ {0} terminé dans {1} après {2}",
+  "Wsl.Command.FailedFormat": "✗ {0} a échoué dans {1} (code {2}) après {3}",
+  "Wsl.Command.EndedFormat": "{0} s'est arrêté dans {1} après {2}",
+
+  "Wsl.Remote.DescriptionFormat": "Shell {0}",
+  "Wsl.Remote.ShowTip": "Revenir au shell",
+  "Wsl.Remote.StopTip": "Interrompre la commande en cours (Ctrl+C)",
+
+  "Wsl.Run.DescriptionFormat": "{0} s'exécute dans {1}",
+  "Wsl.Run.NoHostFormat": "Impossible d'exécuter des programmes dans {0}.",
+  "Wsl.Runs.Header": "Arrière-plan",
+  "Wsl.Runs.ClearTip": "Effacer les exécutions terminées",
+  "Wsl.Runs.Stop": "Arrêter",
+  "Wsl.Runs.Copy": "Copier la sortie",
+  "Wsl.Runs.Close": "Fermer"
 }

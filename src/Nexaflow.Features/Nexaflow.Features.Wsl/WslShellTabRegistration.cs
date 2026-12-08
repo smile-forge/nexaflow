@@ -11,9 +11,12 @@ namespace Nexaflow.Features.Wsl;
 /// folder of the distro and spoken to as Linux speaks (<see cref="TerminalShellRoute.ForLocationShell"/>). Its tab is named
 /// after the distro. The Windows command prompt is the Console's.
 /// </summary>
-public sealed class WslShellTabRegistration(IShellServices shell, IAIService ai, IVirtualFileSystem files) : IPageRegistration
+public sealed class WslShellTabRegistration(IShellServices shell, IAIService ai, IVirtualFileSystem files, WslConfig config) : IPageRegistration
 {
     public static string StaticPageKind => "WslShell";
+
+    /// <summary>The tab's icon, while nothing runs out of sight in it.</summary>
+    internal const string TabIcon = "🐧";
     public string PageKind => StaticPageKind;
 
     public IReadOnlyList<PageParameter> Parameters =>
@@ -29,11 +32,11 @@ public sealed class WslShellTabRegistration(IShellServices shell, IAIService ai,
         var tab = new Page
         {
             Title       = title,
-            Icon        = "🐧",
+            Icon        = TabIcon,
             PageParams  = new Dictionary<string, string> { ["path"] = folder },
             Breadcrumbs = { new BreadcrumbSegment { Label = title } },
         };
-        tab.ViewModelFactory = () => new WslShellViewModel(TerminalShellRoute.ForLocationShell(files, folder), shell, ai) { Tab = tab };
+        tab.ViewModelFactory = () => new WslShellViewModel(TerminalShellRoute.ForLocationShell(files, folder), shell, ai, config) { Tab = tab };
         return tab;
     }
 }

@@ -1,0 +1,49 @@
+<!--
+    The WSL shell's remote, held by the shell chrome beside the activity ticker while the shell's tab is out of sight: the distro, the
+    command running there and for how long, with a way to stop it and a way back to the shell.
+    Its colours are theme tokens reached dynamically, so it retints with the chrome around it.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Wsl.ViewModels"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Wsl.Controls.WslShellRemoteControl"
+             x:DataType="vm:WslShellViewModel"
+             AutomationProperties.AutomationId="Wsl_Remote">
+
+    <UserControl.Styles>
+        <Style Selector="Button.mini">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="MinWidth" Value="24"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="Padding" Value="6,0"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Spacing="2">
+        <!-- The distro, and what runs there: pressed, it brings the shell back. -->
+        <Button Classes="mini" Command="{Binding ShowShellCommand}" ToolTip.Tip="{loc:Str Wsl.Remote.ShowTip}"
+                AutomationProperties.AutomationId="Wsl_RemoteShow">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+                <TextBlock Text="&#x1F427;" FontSize="12" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding RunningCommand}" FontSize="11" MaxWidth="180" TextTrimming="CharacterEllipsis"
+                           FontFamily="Cascadia Mono, Consolas" VerticalAlignment="Center" IsVisible="{Binding IsCommandRunning}"/>
+                <TextBlock Text="{Binding RunningFor}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"
+                           VerticalAlignment="Center" IsVisible="{Binding IsCommandRunning}"/>
+            </StackPanel>
+        </Button>
+        <Button Classes="mini" Content="&#x25A0;" Command="{Binding InterruptCommandCommand}" IsVisible="{Binding IsCommandRunning}"
+                ToolTip.Tip="{loc:Str Wsl.Remote.StopTip}" AutomationProperties.AutomationId="Wsl_RemoteStop"/>
+    </StackPanel>
+</UserControl>

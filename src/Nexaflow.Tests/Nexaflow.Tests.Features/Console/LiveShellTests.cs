@@ -19,6 +19,7 @@ using Nexaflow.IO.Terminal.Shells;
 using Nexaflow.Terminal;
 using NSubstitute;
 using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Interaction;
 
 namespace Nexaflow.Tests.Features.Console;
 
@@ -42,6 +43,9 @@ public abstract class LiveShellTests
 
         public List<string> Asked { get; } = [];
 
+        /// <summary>A clipboard that holds nothing, as every shell has one.</summary>
+        private IShellClipboard Clipboard { get; } = Substitute.For<IShellClipboard>();
+
         protected override object? Invoke(MethodInfo? method, object?[]? args)
         {
             switch (method!.Name)
@@ -50,6 +54,8 @@ public abstract class LiveShellTests
                     if (args![0] is Action action) return Ui.InvokeAsync(action).Task;
                     var asked = (Delegate)args[0]!;
                     return Ui.CheckAccess() ? asked.DynamicInvoke() : Ui.Invoke(() => asked.DynamicInvoke());
+                case "get_" + nameof(IShellServices.Clipboard):
+                    return Clipboard;
                 case nameof(IShellServices.SubmitAiQuery):
                     Asked.Add((string)args![0]!);
                     return null;
@@ -425,7 +431,7 @@ public sealed class LiveWslShellTests : LiveShellTests
     }
 
     protected override ILiveTerminal Open(TerminalShellRoute route, IShellServices shell)
-        => new LiveDistroShell(new WslShellViewModel(route, shell, Substitute.For<IAIService>()));
+        => new LiveDistroShell(new WslShellViewModel(route, shell, Substitute.For<IAIService>(), new Nexaflow.Features.Wsl.WslConfig()));
 
     /// <summary>bash writes its history to HISTFILE as it exits: nowhere, for this one.</summary>
     protected override string? KeepsHistoryToItself => "export HISTFILE=/dev/null";

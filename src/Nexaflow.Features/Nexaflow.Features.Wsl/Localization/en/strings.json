@@ -56,5 +56,25 @@
   "Wsl.Env.StartupTip": "The variables a new shell starts with",
 
   "Wsl.History.Header": "History",
-  "Wsl.History.Empty": "Commands run here are listed here. Click one to run it again."
+  "Wsl.History.Empty": "Commands run here are listed here. Click one to run it again. Ctrl+Enter in the AI bar runs a command in the background.",
+  "Wsl.History.RunAgain": "Run again",
+  "Wsl.History.RunInBackground": "Run in the background",
+
+  "Wsl.Config.Title": "WSL",
+
+  "Wsl.Command.SucceededFormat": "✓ {0} finished in {1} after {2}",
+  "Wsl.Command.FailedFormat": "✗ {0} failed in {1} (exit {2}) after {3}",
+  "Wsl.Command.EndedFormat": "{0} ended in {1} after {2}",
+
+  "Wsl.Remote.DescriptionFormat": "{0} shell",
+  "Wsl.Remote.ShowTip": "Back to the shell",
+  "Wsl.Remote.StopTip": "Interrupt the running command (Ctrl+C)",
+
+  "Wsl.Run.DescriptionFormat": "Running {0} in {1}",
+  "Wsl.Run.NoHostFormat": "Programs cannot be run in {0}.",
+  "Wsl.Runs.Header": "Background",
+  "Wsl.Runs.ClearTip": "Clear the finished runs",
+  "Wsl.Runs.Stop": "Stop",
+  "Wsl.Runs.Copy": "Copy output",
+  "Wsl.Runs.Close": "Close"
 }

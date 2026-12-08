@@ -43,10 +43,12 @@ public sealed partial class WslShellViewModel : ObservableObject, IPageViewModel
     private bool _disposed;
 
     /// <param name="route">The distro's shell, started in the folder the page was opened on.</param>
-    internal WslShellViewModel(TerminalShellRoute route, IShellServices shell, IAIService ai)
+    /// <param name="config">When a command that ends out of sight is told about.</param>
+    internal WslShellViewModel(TerminalShellRoute route, IShellServices shell, IAIService ai, WslConfig config)
     {
         _shell = shell;
-        _ai    = ai;
+        _ai     = ai;
+        _config = config;
 
         DistroName = DistroNaming.Of(route.Files, route.StartFolder);
 
@@ -55,6 +57,7 @@ public sealed partial class WslShellViewModel : ObservableObject, IPageViewModel
         _session.FolderMoved     += _ => { RefreshFiles(); SyncTabMeta(); };
         _session.PromptReturned  += OnPromptReturned;
         _session.CommandRan      += RecordHistory;
+        _session.CommandRan      += OnCommandBegan;
         _session.Ready           += AdoptShellEnvironment;
 
         _runner    = new TerminalCommandRunner(_session, JudgeRunAsync, () => FirstRunCheck, () => LongestRunCheck);
@@ -87,8 +90,9 @@ public sealed partial class WslShellViewModel : ObservableObject, IPageViewModel
 
     private void OnTabChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(Page.IsActive) || _tab is not { } tab) return;
-        if (tab.IsActive) LastShown = DateTime.UtcNow;
+    if (e.PropertyName != nameof(Page.IsActive) || _tab is not { } tab) return;
+    if (tab.IsActive) LastShown = DateTime.UtcNow;
+    ReconcileRemote();
     }
 
     /// <summary>The distro the shell runs in, as This PC names it.</summary>
@@ -234,9 +238,11 @@ public sealed partial class WslShellViewModel : ObservableObject, IPageViewModel
 
     // ── Prompts and the tab ───────────────────────────────────────────────
 
-    /// <summary>The shell is back at its own prompt: the variables catch up and the tab follows.</summary>
+    /// <summary>The shell is back at a prompt: the command that ran has ended. At its own prompt the variables catch up and the tab
+    /// follows.</summary>
     private void OnPromptReturned(bool shellsOwn)
     {
+        OnCommandEnded();
         if (!shellsOwn) return;
         RefreshEnvVars(atPrompt: true);
         SyncTabMeta();
@@ -307,6 +313,9 @@ public sealed partial class WslShellViewModel : ObservableObject, IPageViewModel
         _closing.Cancel();
         _closing.Dispose();
         _shell.Clipboard.KindsChanged -= OnClipboardKindsChanged;
+        ReconcileRemote();
+        _remoteClock?.Dispose();
+        ShownRun = null;
         Tab = null;
         _session.PropertyChanged -= OnSessionChanged;
         _session.Dispose();

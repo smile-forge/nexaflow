@@ -130,7 +130,7 @@ public class WslShellViewTests
     {
         var shell = new FakeDistro();
         var route = new TerminalShellRoute(shell, new PosixShellDialect(Distro, "Probe", StringComparison.Ordinal), $@"{Distro}\home\adam", DistroFiles());
-        var page  = new WslShellViewModel(route, Services(), Substitute.For<IAIService>());
+        var page  = new WslShellViewModel(route, Services(), Substitute.For<IAIService>(), new Nexaflow.Features.Wsl.WslConfig());
         await page.ShellStarted;
         var view   = new WslShellView(page);
         var window = Show(view);

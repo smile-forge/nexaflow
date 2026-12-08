@@ -35,6 +35,9 @@ public sealed class ConsoleAgentModelTests
     {
         public Dispatcher Ui { get; set; } = null!;
 
+        /// <summary>A clipboard that holds nothing, as every shell has one.</summary>
+        private Nexaflow.Interaction.IShellClipboard Clipboard { get; } = NSubstitute.Substitute.For<Nexaflow.Interaction.IShellClipboard>();
+
         protected override object? Invoke(MethodInfo? method, object?[]? args)
         {
             if (method!.Name == nameof(IShellServices.RunOnUiAsync))
@@ -43,6 +46,7 @@ public sealed class ConsoleAgentModelTests
                 var asked = (Delegate)args[0]!;
                 return Ui.CheckAccess() ? asked.DynamicInvoke() : Ui.Invoke(() => asked.DynamicInvoke());
             }
+            if (method.Name == "get_" + nameof(IShellServices.Clipboard)) return Clipboard;
             var returns = method.ReturnType;
             if (returns == typeof(Task)) return Task.CompletedTask;
             return returns != typeof(void) && returns.IsValueType ? Activator.CreateInstance(returns) : null;
@@ -90,7 +94,7 @@ public sealed class ConsoleAgentModelTests
         {
             await files.WriteAllTextAsync($@"{folder}\facts.txt", Facts);
             // bash writes its history to HISTFILE as it exits: nowhere, for this one.
-            await AsksAsync(model, (shell, ai) => new WslShellTabRegistration(shell, ai, files), folder, "export HISTFILE=/dev/null");
+            await AsksAsync(model, (shell, ai) => new WslShellTabRegistration(shell, ai, files, new WslConfig()), folder, "export HISTFILE=/dev/null");
         }
         finally
         {

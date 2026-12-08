@@ -67,7 +67,7 @@ public sealed class WslShellTerminalTests
 
     private async Task<WslShellViewModel> StartedOn(string folder)
     {
-        var terminal = new WslShellViewModel(TerminalShellRoute.ForLocationShell(_files, folder), _shell, Substitute.For<IAIService>());
+        var terminal = new WslShellViewModel(TerminalShellRoute.ForLocationShell(_files, folder), _shell, Substitute.For<IAIService>(), new Nexaflow.Features.Wsl.WslConfig());
         await terminal.ShellStarted;
         return terminal;
     }
