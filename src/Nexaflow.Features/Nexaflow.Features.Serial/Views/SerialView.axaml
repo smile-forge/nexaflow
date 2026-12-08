@@ -1,0 +1,166 @@
+<!--
+    The Serial page: the port and how it is set (fixed while connected, as both ends must agree) with Connect and the control
+    lines; the transcript of what came and went, as text or hex, with or without times; the line to send from with how it is
+    sent; and the status bar with the link's light and the bytes counted each way.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Serial.ViewModels"
+             xmlns:models="using:Nexaflow.Features.Serial.Models"
+             xmlns:hw="using:Nexaflow.IO.Common.Hardware"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:beh="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
+             x:Class="Nexaflow.Features.Serial.Views.SerialView"
+             x:DataType="vm:SerialViewModel"
+             AutomationProperties.AutomationId="SerialView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.Serial/Views/SerialStyles.axaml"/>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*,Auto,Auto">
+
+        <!-- ══ The port and how it is set ══ -->
+        <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="6,5">
+            <WrapPanel>
+                <ComboBox Classes="tool" Width="260" IsEnabled="{Binding !IsConnected}"
+                          ItemsSource="{Binding Ports}" SelectedItem="{Binding SelectedPort}"
+                          DisplayMemberBinding="{Binding DisplayName, x:DataType=hw:SerialPortInfo}"
+                          AutomationProperties.AutomationId="Serial_Port"/>
+                <Button Classes="tool" Content="⟳" Command="{Binding RefreshPortsCommand}"
+                        ToolTip.Tip="{loc:Str Serial.Toolbar.RefreshTip}"
+                        AutomationProperties.AutomationId="Serial_RefreshPorts"/>
+
+                <TextBlock Classes="label" Text="{loc:Str Serial.Label.Baud}"/>
+                <ComboBox Classes="tool" Width="104" IsEnabled="{Binding !IsConnected}"
+                          ItemsSource="{Binding BaudRates}" SelectedItem="{Binding BaudRate}"
+                          AutomationProperties.AutomationId="Serial_Baud"/>
+                <TextBlock Classes="label" Text="{loc:Str Serial.Label.DataBits}"/>
+                <ComboBox Classes="tool" Width="56" IsEnabled="{Binding !IsConnected}"
+                          ItemsSource="{Binding DataBitsChoices}" SelectedItem="{Binding DataBits}"
+                          AutomationProperties.AutomationId="Serial_DataBits"/>
+                <TextBlock Classes="label" Text="{loc:Str Serial.Label.Parity}"/>
+                <ComboBox Classes="tool" Width="84" IsEnabled="{Binding !IsConnected}"
+                          ItemsSource="{Binding Parities}" SelectedValue="{Binding Parity}"
+                          DisplayMemberBinding="{Binding Label, x:DataType=vm:SerialChoice}"
+                          SelectedValueBinding="{Binding Value, x:DataType=vm:SerialChoice}"
+                          AutomationProperties.AutomationId="Serial_Parity"/>
+                <TextBlock Classes="label" Text="{loc:Str Serial.Label.StopBits}"/>
+                <ComboBox Classes="tool" Width="60" IsEnabled="{Binding !IsConnected}"
+                          ItemsSource="{Binding StopBitsChoices}" SelectedValue="{Binding StopBits}"
+                          DisplayMemberBinding="{Binding Label, x:DataType=vm:SerialChoice}"
+                          SelectedValueBinding="{Binding Value, x:DataType=vm:SerialChoice}"
+                          AutomationProperties.AutomationId="Serial_StopBits"/>
+                <TextBlock Classes="label" Text="{loc:Str Serial.Label.Handshake}"/>
+                <ComboBox Classes="tool" Width="130" IsEnabled="{Binding !IsConnected}"
+                          ItemsSource="{Binding Handshakes}" SelectedValue="{Binding Handshake}"
+                          DisplayMemberBinding="{Binding Label, x:DataType=vm:SerialChoice}"
+                          SelectedValueBinding="{Binding Value, x:DataType=vm:SerialChoice}"
+                          AutomationProperties.AutomationId="Serial_Handshake"/>
+
+                <Border Classes="rule"/>
+
+                <!-- Connect is the page's main action, in the accent; while connected, Disconnect stands in its place. -->
+                <Button Classes="tool primary" Content="{loc:Str Serial.Toolbar.Connect}" Command="{Binding ConnectCommand}"
+                        IsVisible="{Binding !IsConnected}"
+                        AutomationProperties.AutomationId="Serial_Connect"/>
+                <Button Classes="tool" Content="{loc:Str Serial.Toolbar.Disconnect}" Command="{Binding DisconnectCommand}"
+                        IsVisible="{Binding IsConnected}"
+                        AutomationProperties.AutomationId="Serial_Disconnect"/>
+                <ToggleButton Classes="tool" Margin="8,0,2,0" Content="DTR" IsChecked="{Binding Dtr}"
+                              ToolTip.Tip="{loc:Str Serial.Toolbar.DtrTip}"
+                              AutomationProperties.AutomationId="Serial_Dtr"/>
+                <ToggleButton Classes="tool" Content="RTS" IsChecked="{Binding Rts}"
+                              ToolTip.Tip="{loc:Str Serial.Toolbar.RtsTip}"
+                              AutomationProperties.AutomationId="Serial_Rts"/>
+            </WrapPanel>
+        </Border>
+
+        <!-- ══ The transcript ══ Its lines are copied with Ctrl+C or a right-click; it follows what arrives unless scrolled back
+             (the view's). Whether a line shows its text or its hex, and its time, are the list's classes, not each line's. -->
+        <ListBox Grid.Row="1" x:Name="TranscriptList" Classes="transcript"
+                 Classes.hex="{Binding ShowHex}" Classes.times="{Binding ShowTimes}"
+                 ItemsSource="{Binding Transcript}" SelectionMode="Multiple"
+                 beh:ListCopy.Enabled="True"
+                 Background="{DynamicResource SurfaceBrush}" BorderThickness="0" Padding="4"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 AutomationProperties.AutomationId="Serial_Transcript">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="models:SerialLine">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" Classes="time" Text="{Binding Time}"/>
+                        <TextBlock DockPanel.Dock="Left" Classes="arrow" Classes.sent="{Binding IsSent}" Classes.note="{Binding IsNote}"
+                                   Text="{Binding Arrow}"/>
+                        <Panel>
+                            <TextBlock Classes="text" Classes.note="{Binding IsNote}" Text="{Binding Text}"/>
+                            <TextBlock Classes="hex" Classes.note="{Binding IsNote}" Text="{Binding Hex}"/>
+                        </Panel>
+                    </DockPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <!-- An empty transcript says what will fill it. -->
+        <Panel Grid.Row="1" IsVisible="{Binding !Transcript.Count}" IsHitTestVisible="False"
+               HorizontalAlignment="Center" VerticalAlignment="Center">
+            <TextBlock Classes="empty" Text="{loc:Str Serial.Transcript.Idle}" IsVisible="{Binding !IsConnected}"/>
+            <TextBlock Classes="empty" Text="{loc:Str Serial.Transcript.Waiting}" IsVisible="{Binding IsConnected}"/>
+        </Panel>
+
+        <!-- ══ Sending, and how the transcript reads ══ -->
+        <Border Grid.Row="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="6,5">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
+                    <ComboBox Classes="tool" Width="96"
+                              ItemsSource="{Binding LineEndings}" SelectedValue="{Binding LineEnding}"
+                              DisplayMemberBinding="{Binding Label, x:DataType=vm:SerialChoice}"
+                              SelectedValueBinding="{Binding Value, x:DataType=vm:SerialChoice}"
+                              ToolTip.Tip="{loc:Str Serial.Toolbar.LineEndingTip}"
+                              AutomationProperties.AutomationId="Serial_LineEnding"/>
+                    <ToggleButton Classes="tool" Content="{loc:Str Serial.Toolbar.SendHex}" IsChecked="{Binding SendHex}"
+                                  ToolTip.Tip="{loc:Str Serial.Toolbar.SendHexTip}"
+                                  AutomationProperties.AutomationId="Serial_SendHex"/>
+                    <Button Classes="tool primary" Content="{loc:Str Serial.Toolbar.Send}" Command="{Binding SendCommand}"
+                            AutomationProperties.AutomationId="Serial_Send"/>
+
+                    <Border Classes="rule"/>
+
+                    <ToggleButton Classes="tool" Content="{loc:Str Serial.Toolbar.ShowHex}" IsChecked="{Binding ShowHex}"
+                                  AutomationProperties.AutomationId="Serial_ShowHex"/>
+                    <ToggleButton Classes="tool" Content="{loc:Str Serial.Toolbar.Times}" IsChecked="{Binding ShowTimes}"
+                                  AutomationProperties.AutomationId="Serial_Times"/>
+                    <Button Classes="tool" Content="{loc:Str Serial.Toolbar.Clear}" Command="{Binding ClearCommand}"
+                            AutomationProperties.AutomationId="Serial_Clear"/>
+                    <Button Classes="tool" Content="{loc:Str Serial.Toolbar.Save}" Command="{Binding SaveCommand}"
+                            AutomationProperties.AutomationId="Serial_Save"/>
+                </StackPanel>
+
+                <!-- Enter sends; Up and Down step through what was sent before (the view's key handler). -->
+                <TextBox x:Name="SendBox" Classes="tool" FontFamily="Consolas"
+                         Text="{Binding SendText}" IsEnabled="{Binding IsConnected}"
+                         PlaceholderText="{loc:Str Serial.SendText.Placeholder}"
+                         AutomationProperties.AutomationId="Serial_SendText">
+                    <TextBox.KeyBindings>
+                        <KeyBinding Gesture="Enter" Command="{Binding SendCommand}"/>
+                    </TextBox.KeyBindings>
+                </TextBox>
+            </DockPanel>
+        </Border>
+
+        <!-- ══ Status bar ══ -->
+        <Border Grid.Row="3" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+            <DockPanel Margin="10,3">
+                <TextBlock DockPanel.Dock="Right" Classes="status" AutomationProperties.AutomationId="Serial_ByteCounts">
+                    <Run Text="↓"/>
+                    <Run Text="{Binding BytesIn}"/>
+                    <Run Text=" · ↑"/>
+                    <Run Text="{Binding BytesOut}"/>
+                </TextBlock>
+                <Ellipse DockPanel.Dock="Left" Classes="link" Classes.open="{Binding IsConnected}"/>
+                <SelectableTextBlock Classes="status" Text="{Binding Status}" TextTrimming="CharacterEllipsis"
+                                     AutomationProperties.AutomationId="Serial_Status"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

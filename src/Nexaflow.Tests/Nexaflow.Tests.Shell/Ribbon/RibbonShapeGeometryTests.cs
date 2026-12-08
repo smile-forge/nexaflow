@@ -25,9 +25,9 @@ public class RibbonShapeGeometryTests
                     var bounds = RibbonShapeGeometry.Frame(shape, size, compact, stroke).Bounds;
                     var what   = $"{shape} compact={compact} stroke={stroke}: {bounds}";
                     Assert.IsTrue(bounds.Width > 0 && bounds.Height > 0, what);
-                    Assert.IsTrue(bounds.Left >= stroke / 2 - 1e-9 && bounds.Top >= stroke / 2 - 1e-9, what);
-                    Assert.IsTrue(bounds.Right <= size.Width - stroke / 2 + 1e-9, what);
-                    Assert.IsTrue(bounds.Bottom <= size.Height - stroke / 2 + 1e-9, what);
+                    Assert.IsTrue(bounds.Left >= AtLeast(stroke / 2) && bounds.Top >= AtLeast(stroke / 2), what);
+                    Assert.IsTrue(bounds.Right <= AtMost(size.Width - stroke / 2), what);
+                    Assert.IsTrue(bounds.Bottom <= AtMost(size.Height - stroke / 2), what);
                 }
     });
 
@@ -56,8 +56,17 @@ public class RibbonShapeGeometryTests
         foreach (var shape in new[] { RibbonButtonShape.Circle, RibbonButtonShape.Squircle, RibbonButtonShape.Hexagon })
         {
             var badge = RibbonShapeGeometry.Badge(shape, compact: false, RibbonBorderWeight.Thick)!.Bounds;
-            Assert.IsTrue(badge.Left >= 0 && badge.Top >= 0, $"{shape}: {badge}");
-            Assert.IsTrue(badge.Right <= RibbonShapeGeometry.FullBadge + 1e-9 && badge.Bottom <= RibbonShapeGeometry.FullBadge + 1e-9, $"{shape}: {badge}");
+            Assert.IsTrue(badge.Left >= AtLeast(0) && badge.Top >= AtLeast(0), $"{shape}: {badge}");
+            Assert.IsTrue(badge.Right <= AtMost(RibbonShapeGeometry.FullBadge) && badge.Bottom <= AtMost(RibbonShapeGeometry.FullBadge), $"{shape}: {badge}");
         }
     });
+
+    /// <summary>
+    /// An edge as nearly as the geometry can hold it. Avalonia's Skia paths keep their points in single precision, so a rounded
+    /// corner's bounds can land one float step past the exact edge it was built on — that step is the geometry's resolution, not
+    /// an outline drawn outside the button.
+    /// </summary>
+    private static double AtMost(double edge) => MathF.BitIncrement((float)edge);
+
+    private static double AtLeast(double edge) => MathF.BitDecrement((float)edge);
 }
