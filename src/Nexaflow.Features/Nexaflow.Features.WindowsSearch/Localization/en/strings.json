@@ -5,6 +5,7 @@
   "WindowsSearch.Breadcrumb.QueryFormat": "Query : {0}",
 
   "WindowsSearch.Query.ToolTip": "Edit the search and press Enter to run it again",
+  "WindowsSearch.Query.Placeholder": "Search for…",
   "WindowsSearch.Query.InvalidPatternFormat": "Invalid pattern: {0}",
   "WindowsSearch.Query.UnseedableFormat": "/{0}/ has no literal text to search on, so the index can't narrow it. Add some literal characters to the pattern, or search a smaller folder.",
   "WindowsSearch.Query.NoScope": "This search tab has no scope to search.",

@@ -417,35 +417,6 @@ public abstract partial class UiJourneyTestBase : FileSystemUiTestBase
     }
 
     /// <summary>
-    /// Invokes the first open menu item whose label contains <paramref name="label"/>. A ContextMenu built in code
-    /// carries no ids and is its own top-level window, so every window this app owns is searched.
-    /// </summary>
-    protected bool PickMenuItem(string label)
-    {
-        var item = WaitFor(() => Automation.GetDesktop()
-            .FindAllChildren(cf => cf.ByProcessId(App.ProcessId))
-            .SelectMany(w => w.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.MenuItem)))
-            .FirstOrDefault(m => m.Name?.Contains(label, StringComparison.Ordinal) == true), 5);
-        if (item is null) return false;
-        item.AsMenuItem().Invoke();
-        Wait.UntilInputIsProcessed();
-        return true;
-    }
-
-    /// <summary><see cref="PickMenuItem"/> by AutomationId — for a menu item whose label is translated.</summary>
-    protected bool PickMenuItemById(string automationId)
-    {
-        var item = WaitFor(() => Automation.GetDesktop()
-            .FindAllChildren(cf => cf.ByProcessId(App.ProcessId))
-            .SelectMany(w => w.FindAllDescendants(cf => cf.ByAutomationId(automationId)))
-            .FirstOrDefault(), 5);
-        if (item is null) return false;
-        item.AsMenuItem().Invoke();
-        Wait.UntilInputIsProcessed();
-        return true;
-    }
-
-    /// <summary>
     /// Presses a button in one of the app's own dialog windows (the file and folder pickers) and waits for the
     /// window to go. The dialog is modal and top-level, so it is searched for outside the shell window.
     /// </summary>
@@ -476,7 +447,10 @@ public abstract partial class UiJourneyTestBase : FileSystemUiTestBase
         return WaitForFs(() => box.AsTextBox().Text == text, 2);
     }
 
-    // ── Right-click menus ──────────────────────────────────────────────────────────────────────────────────
+    // ── Menus ─────────────────────────────────────────────────────────────────────────────────────────────────
+    // Every menu a journey drives — a context menu, a button's drop-down, a flyout — opens in a popup window of its own (AppPopups),
+    // so its items are looked for there and nowhere else: a whole window's tree is slow to walk, and an item of a closed menu is
+    // not one a person could pick.
 
     /// <summary>The middle of an element, to point at it.</summary>
     protected static System.Drawing.Point CentreOf(AutomationElement element)
@@ -493,20 +467,62 @@ public abstract partial class UiJourneyTestBase : FileSystemUiTestBase
         Wait.UntilInputIsProcessed();
     }
 
-    /// <summary>A menu item by its text in a menu the app has open, waited for up to three seconds. A WPF menu opens in a
-    /// popup that UI Automation lists as a child of the window owning it, so only those popups are searched — never the
-    /// desktop, nor a window's whole page.</summary>
-    protected AutomationElement? MenuItemNamed(string name)
+    /// <summary>A menu item by its text in a menu the app has open, waited for up to <paramref name="seconds"/>.</summary>
+    protected AutomationElement? MenuItemNamed(string name, int seconds = 3) =>
+        OpenMenuItemWhere(item => item.Properties.Name.ValueOrDefault == name, seconds);
+
+    /// <summary>The items of every menu the app has open, in the order UI Automation lists them — none while no menu is open.</summary>
+    protected IReadOnlyList<AutomationElement> OpenMenuItems()
     {
-        for (int i = 0; i < 30; i++)
+        try
         {
-            var hit = OpenPopups()
-                .SelectMany(p => p.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.MenuItem)))
-                .FirstOrDefault(e => e.Name == name);
-            if (hit is not null) return hit;
+            return OpenPopups().SelectMany(popup => popup.FindAllDescendants(cf => cf.ByControlType(ControlType.MenuItem))).ToList();
+        }
+        catch (System.Runtime.InteropServices.COMException) { return []; }
+        catch (FlaUI.Core.Exceptions.ElementNotAvailableException) { return []; }
+    }
+
+    /// <summary>
+    /// Presses the first item of an open menu whose text contains <paramref name="label"/>, waiting up to five seconds for it — for
+    /// a menu built in code, whose items carry no ids. True once it is pressed (<see cref="PressMenuItem"/>).
+    /// </summary>
+    protected bool PickMenuItem(string label) =>
+        PressMenuItem(OpenMenuItemWhere(item => item.Properties.Name.ValueOrDefault?.Contains(label, StringComparison.Ordinal) == true, 5));
+
+    /// <summary><see cref="PickMenuItem"/> by AutomationId — for a menu item whose label is translated.</summary>
+    protected bool PickMenuItemById(string automationId) =>
+        PressMenuItem(OpenMenuItemWhere(item => item.Properties.AutomationId.ValueOrDefault == automationId, 5));
+
+    /// <summary>
+    /// Presses a menu item through UI Automation, needing no pointer, as a screen reader presses one: a command is invoked, a
+    /// submenu's header expanded. Both toolkits' menu items offer it — Avalonia's leaf items Invoke, its headers ExpandCollapse. False
+    /// when there is no item or it offers neither, so a check reports the miss.
+    /// </summary>
+    protected static bool PressMenuItem(AutomationElement? item)
+    {
+        if (item is null) return false;
+        if (item.Patterns.Invoke.PatternOrDefault is { } invoke) invoke.Invoke();
+        else if (item.Patterns.ExpandCollapse.PatternOrDefault is { } submenu) submenu.Expand();
+        else return false;
+        Wait.UntilInputIsProcessed();
+        return true;
+    }
+
+    /// <summary>The first item of an open menu <paramref name="matches"/> accepts, waited for up to <paramref name="seconds"/>.</summary>
+    private AutomationElement? OpenMenuItemWhere(Func<AutomationElement, bool> matches, int seconds)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(seconds);
+        while (true)
+        {
+            try
+            {
+                if (OpenMenuItems().FirstOrDefault(matches) is { } hit) return hit;
+            }
+            catch (System.Runtime.InteropServices.COMException) { }
+            catch (FlaUI.Core.Exceptions.ElementNotAvailableException) { }
+            if (DateTime.UtcNow >= deadline) return null;
             Thread.Sleep(100);
         }
-        return null;
     }
 
     /// <summary>True once no menu or popup of the app's is open, waiting up to <paramref name="seconds"/> for the last to go.</summary>
@@ -521,17 +537,8 @@ public abstract partial class UiJourneyTestBase : FileSystemUiTestBase
         return true;
     }
 
-    /// <summary>The menus and popups the app has open: a WPF popup is a top-level window of class Popup, or one parented
-    /// to the shell window; an Avalonia menu is a Menu among the shell window's children.</summary>
-    private IEnumerable<AutomationElement> OpenPopups()
-    {
-        Window[] windows;
-        try { windows = App.GetAllTopLevelWindows(Automation); }
-        catch (System.Runtime.InteropServices.COMException) { return []; }
-        return windows.SelectMany(w => w.ClassName == "Popup"
-            ? [w]
-            : w.FindAllChildren(cf => cf.ByClassName("Popup").Or(cf.ByControlType(FlaUI.Core.Definitions.ControlType.Menu))));
-    }
+    /// <summary>The menus and popups the app has open, WPF's and Avalonia's alike (<see cref="AppPopups"/>).</summary>
+    private IReadOnlyList<AutomationElement> OpenPopups() => AppPopups.Open(Automation, App.ProcessId);
 
     /// <summary>
     /// The window's part of the screen, saved under the run's own folder (TestTemp), in <paramref name="folder"/> — for what opens over the window, which

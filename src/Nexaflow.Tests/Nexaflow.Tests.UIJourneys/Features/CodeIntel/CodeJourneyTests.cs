@@ -78,10 +78,10 @@ public class CodeJourneyTests : UiJourneyTestBase
         CheckPresent("File size", "Editor_FileSize");
         // The line counter drops the Lines commands: EOL conversion is offered for code, the line reordering is not.
         CheckInvoke("Line operations (drops the Lines menu)", "Editor_LineCommands");
-        Check("Lines menu offers EOL conversion", () => OpenMenuEntry("Convert to LF") is not null);
-        Check("Lines menu hides line sorting for code", () => OpenMenuEntry("Sort lines (A→Z)", seconds: 1) is null);
+        Check("Lines menu offers EOL conversion", () => MenuItemNamed("Convert to LF") is not null);
+        Check("Lines menu hides line sorting for code", () => MenuItemNamed("Sort lines (A→Z)", seconds: 1) is null);
         Keyboard.Type(VirtualKeyShort.ESCAPE);
-        Check("Lines menu closes on Esc", () => WaitForFs(() => OpenMenuEntry("Convert to LF", seconds: 1) is null, 3));
+        Check("Lines menu closes on Esc", () => WaitForFs(() => MenuItemNamed("Convert to LF", seconds: 1) is null, 3));
 
         // Zoom: the label drops its presets. Pick one and require it to land, then put it back for what follows.
         CheckInvoke("Zoom label (opens the preset popup)", "Code_ZoomLabel");
@@ -98,25 +98,15 @@ public class CodeJourneyTests : UiJourneyTestBase
         // ── Floating command panel ────────────────────────────────────────────
         // Encode/Decode are selection-scoped and hidden without a selection; Checksum is always offered, and drops its commands.
         CheckInvoke("Checksum command group (drops its menu)", "Editor_Cmd_Checksum");
-        Check("Checksum menu offers the document's MD5", () => OpenMenuEntry("MD5 of document") is not null);
-        Check("Checksum menu leaves out the selection's without one", () => OpenMenuEntry("MD5 of selection", seconds: 1) is null);
+        Check("Checksum menu offers the document's MD5", () => MenuItemNamed("MD5 of document") is not null);
+        Check("Checksum menu leaves out the selection's without one", () => MenuItemNamed("MD5 of selection", seconds: 1) is null);
         Keyboard.Type(VirtualKeyShort.ESCAPE);
-        Check("Checksum menu closes on Esc", () => WaitForFs(() => OpenMenuEntry("MD5 of document", seconds: 1) is null, 3));
+        Check("Checksum menu closes on Esc", () => WaitForFs(() => MenuItemNamed("MD5 of document", seconds: 1) is null, 3));
 
         // ── Code map ──────────────────────────────────────────────────────────
         CheckDoes("Code map: collapse", "Code_MapToggle", () => WaitForId("Code_MapReopen", 3) is not null);
         CheckDoes("Code map: reopen", "Code_MapReopen", () => WaitForId("Code_MapToggle", 3) is not null);
     }
-
-    /// <summary>
-    /// An entry of a menu the app has open, by what it says — waited for up to <paramref name="seconds"/>. A command menu drops from its
-    /// button in a popup of its own, so every window the app owns is searched, never the desktop.
-    /// </summary>
-    private AutomationElement? OpenMenuEntry(string name, int seconds = 3) => WaitFor(() =>
-        Automation.GetDesktop()
-                  .FindAllChildren(cf => cf.ByProcessId(App.ProcessId))
-                  .SelectMany(w => w.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.MenuItem)))
-                  .FirstOrDefault(m => m.Name == name), seconds);
 
     /// <summary>
     /// Per-language render check for the code map's class diagram: the file browser's default-open route opens a real sample and
