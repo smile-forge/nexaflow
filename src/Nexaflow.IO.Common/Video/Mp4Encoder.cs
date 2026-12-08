@@ -3,11 +3,15 @@ using System.Runtime.Versioning;
 
 namespace Nexaflow.IO.Common.Video;
 
+/// <summary>The sound a clip carries beside its frames: 16-bit PCM of <paramref name="Channels"/> interleaved at <paramref name="SampleRate"/>, written as AAC.</summary>
+public sealed record Mp4Audio(int SampleRate, int Channels);
+
 /// <summary>
 /// Writes 8-bit RGB frames as an H.264 video in an MP4, through the encoder Windows has built in (Media Foundation), on
 /// the GPU's own video encoder where it has one: for code that makes clips but has no media stack, such as the AI host.
 /// Frames are turned into BT.709 limited-range YUV here and the file says so, so every player shows the colours as made.
-/// Frames go in one at a time, so a clip is never held whole; the MP4 is finished by <see cref="Finish"/>.
+/// Where it is asked for sound (<see cref="Mp4Audio"/>), PCM goes in beside the frames and is written as AAC. Frames and sound
+/// go in a piece at a time, so a clip is never held whole; the MP4 is finished by <see cref="Finish"/>.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class Mp4Encoder : IDisposable
@@ -21,13 +25,17 @@ public sealed class Mp4Encoder : IDisposable
     private readonly MediaFoundation.ManagedStream _stream;
     private readonly MediaFoundation.IMFSinkWriter _writer;
     private readonly uint _streamIndex;
+    private readonly Mp4Audio? _audio;
+    private readonly uint _audioIndex;
+    private long _audioSamples;
     private readonly byte[] _yuv;
     private long _frames;
     private bool _finished, _disposed;
 
     /// <param name="destination">Where the MP4 is written: a stream that can seek, since the file's index is written last.</param>
-    /// <exception cref="COMException">Windows has no H.264 encoder — an N edition without its Media Feature Pack.</exception>
-    public Mp4Encoder(Stream destination, int width, int height, int framesPerSecond)
+    /// <param name="audio">The sound the clip carries, where it carries any.</param>
+    /// <exception cref="COMException">Windows has no H.264 or AAC encoder — an N edition without its Media Feature Pack.</exception>
+    public Mp4Encoder(Stream destination, int width, int height, int framesPerSecond, Mp4Audio? audio = null)
     {
         ArgumentNullException.ThrowIfNull(destination);
         if (!destination.CanSeek || !destination.CanWrite) throw new ArgumentException("An MP4 is written to a stream that can seek.", nameof(destination));
@@ -47,6 +55,8 @@ public sealed class Mp4Encoder : IDisposable
         {
             _writer = CreateWriter(_stream);
             _streamIndex = AddVideoStream(_writer, width, height, framesPerSecond);
+            _audio = audio;
+            if (audio is not null) _audioIndex = AddAudioStream(_writer, audio);
             MediaFoundation.Check(_writer.BeginWriting());
         }
         catch
@@ -89,6 +99,41 @@ public sealed class Mp4Encoder : IDisposable
         }
         finally { Marshal.ReleaseComObject(buffer); }
         _frames++;
+    }
+
+    /// <summary>The next of the clip's sound: <paramref name="interleaved"/> holds whole frames of its channels in turn, following on from the last.</summary>
+    public void AddAudio(ReadOnlySpan<short> interleaved)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_finished) throw new InvalidOperationException("The clip is finished.");
+        if (_audio is not { } audio) throw new InvalidOperationException("The clip was made without sound.");
+        if (interleaved.Length == 0) return;
+        if (interleaved.Length % audio.Channels != 0)
+            throw new ArgumentException($"Sound of {audio.Channels} channels goes in whole frames, not {interleaved.Length} values.", nameof(interleaved));
+
+        int bytes = interleaved.Length * sizeof(short);
+        MediaFoundation.Check(MediaFoundation.MFCreateMemoryBuffer((uint)bytes, out var buffer));
+        try
+        {
+            MediaFoundation.Check(buffer.Lock(out IntPtr data, out _, out _));
+            try { Marshal.Copy(interleaved.ToArray(), 0, data, interleaved.Length); }
+            finally { buffer.Unlock(); }
+            MediaFoundation.Check(buffer.SetCurrentLength((uint)bytes));
+
+            MediaFoundation.Check(MediaFoundation.MFCreateSample(out var sample));
+            try
+            {
+                long frames = interleaved.Length / audio.Channels;
+                long start = _audioSamples * TicksPerSecond / audio.SampleRate, end = (_audioSamples + frames) * TicksPerSecond / audio.SampleRate;
+                MediaFoundation.Check(sample.AddBuffer(buffer));
+                MediaFoundation.Check(sample.SetSampleTime(start));
+                MediaFoundation.Check(sample.SetSampleDuration(end - start));
+                MediaFoundation.Check(_writer.WriteSample(_audioIndex, sample));
+                _audioSamples += frames;
+            }
+            finally { Marshal.ReleaseComObject(sample); }
+        }
+        finally { Marshal.ReleaseComObject(buffer); }
     }
 
     /// <summary>Encodes what is still in the encoder and writes the MP4's index; the stream then holds the whole file.</summary>
@@ -150,6 +195,33 @@ public sealed class Mp4Encoder : IDisposable
         {
             Describe(input, MediaFoundation.FormatNv12, width, height, framesPerSecond);
             MediaFoundation.Check(input.SetUINT32(MediaFoundation.DefaultStride, (uint)width));
+            MediaFoundation.Check(writer.SetInputMediaType(index, input, null));
+        }
+        finally { Marshal.ReleaseComObject(input); }
+        return index;
+    }
+
+    /// <summary>An AAC stream at 192 kbit/s, fed 16-bit PCM of the same rate and channels.</summary>
+    private static uint AddAudioStream(MediaFoundation.IMFSinkWriter writer, Mp4Audio audio)
+    {
+        uint index;
+        MediaFoundation.Check(MediaFoundation.MFCreateMediaType(out var output));
+        try
+        {
+            MediaFoundation.Check(output.SetGUID(MediaFoundation.MajorType, MediaFoundation.MediaTypeAudio));
+            MediaFoundation.Check(output.SetGUID(MediaFoundation.Subtype, MediaFoundation.FormatAac));
+            MediaFoundation.Check(output.SetUINT32(MediaFoundation.AudioBitsPerSample, 16));
+            MediaFoundation.Check(output.SetUINT32(MediaFoundation.AudioSamplesPerSecond, (uint)audio.SampleRate));
+            MediaFoundation.Check(output.SetUINT32(MediaFoundation.AudioChannels, (uint)audio.Channels));
+            MediaFoundation.Check(output.SetUINT32(MediaFoundation.AudioAverageBytesPerSecond, 24_000));
+            MediaFoundation.Check(writer.AddStream(output, out index));
+        }
+        finally { Marshal.ReleaseComObject(output); }
+
+        MediaFoundation.Check(MediaFoundation.MFCreateMediaType(out var input));
+        try
+        {
+            MediaFoundation.DescribePcm(input, audio.SampleRate, audio.Channels);
             MediaFoundation.Check(writer.SetInputMediaType(index, input, null));
         }
         finally { Marshal.ReleaseComObject(input); }

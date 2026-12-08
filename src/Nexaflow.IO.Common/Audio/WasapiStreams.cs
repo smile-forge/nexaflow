@@ -48,7 +48,7 @@ internal static class WasapiStreams
     }
 
     /// <summary>An initialised shared-mode client on an endpoint, mono float at <paramref name="rate"/>.</summary>
-    public static IAudioClient2 Open(string endpointId, bool communications, int rate, int bufferMs)
+    public static IAudioClient2 Open(string endpointId, bool communications, int rate, int bufferMs, int channels = 1)
     {
         var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
         IMMDevice? device = null;
@@ -64,7 +64,11 @@ internal static class WasapiStreams
                 Check(client.SetClientProperties(ref properties));
             }
 
-            var format = new WaveFormatEx { FormatTag = 3, Channels = 1, SamplesPerSec = rate, BitsPerSample = 32, BlockAlign = 4, AvgBytesPerSec = rate * 4 };
+            var format = new WaveFormatEx
+            {
+                FormatTag = 3, Channels = (ushort)channels, SamplesPerSec = rate, BitsPerSample = 32,
+                BlockAlign = (ushort)(4 * channels), AvgBytesPerSec = rate * 4 * channels,
+            };
             IntPtr pointer = Marshal.AllocHGlobal(Marshal.SizeOf<WaveFormatEx>());
             try
             {
