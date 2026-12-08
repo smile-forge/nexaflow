@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Nexaflow.Features.Wsl.ViewModels;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Terminal;
+using Nexaflow.Localization;
 using Nexaflow.Visuals.Avalonia.Common.Behaviors;
 using Nexaflow.Visuals.Avalonia.Common.Dropping;
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
@@ -16,7 +17,7 @@ namespace Nexaflow.Features.Wsl.Views;
 /// Draws a <see cref="WslShellViewModel"/>: the WSL shell page. Everything is bound; what is here is what only the controls can say — the
 /// terminal taking the keyboard when the page opens and whenever the variable editor closes, the value box taking it when the editor
 /// opens, Ctrl+wheel zooming wherever the pointer is over the page, a file of the Files panel dragged out as itself, and files dropped on
-/// the terminal typed in as their Linux paths.
+/// the terminal typed in as their Linux paths, or on the Files panel copied into the shell's folder.
 /// <para>
 /// Made once for its page and kept, moved between panes and windows, until the page closes; the view-model, and the shell with it, is let
 /// go of when the shell lets go of this.
@@ -120,18 +121,43 @@ public partial class WslShellView : UserControl, IDropTarget, IDisposable
 
     public IReadOnlyList<string> AcceptedKinds => DroppedKinds;
 
-    /// <summary>The terminal takes files as their Linux paths, typed. The panels beside it do not: the Files panel is where they are dragged
-    /// from.</summary>
+    /// <summary>The terminal takes files as their Linux paths, typed; the Files panel takes them as files, copied into the shell's folder —
+    /// and says so while they are over it.</summary>
     public DropOffer? OfferDrop(DropRequest request)
-        => DropHitTesting.IsInside(this.ElementUnder(request.At), Terminal) ? new DropOffer(DropEffect.Copy) : null;
+    {
+        var under = this.ElementUnder(request.At);
+        if (DropHitTesting.IsInside(under, Terminal))
+        {
+            ShowFilesDropHint(false);
+            return new DropOffer(DropEffect.Copy);
+        }
+        var copies = _model is { } model && DropHitTesting.IsInside(under, FilesPanel) && model.CanCopyIn(request.Payload);
+        ShowFilesDropHint(copies);
+        return copies ? new DropOffer(DropEffect.Copy) : null;
+    }
+
+    public void EndDropHover() => ShowFilesDropHint(false);
+
+    private void ShowFilesDropHint(bool shown)
+    {
+        if (shown && _model is { } model) FilesDropHintText.Text = Str.Format("Wsl.Files.DropHereFormat", model.ShownPath);
+        FilesDropHint.IsVisible = shown;
+    }
 
     public Task AcceptDropAsync(DropRequest request)
     {
-        if (_model is { } model && model.FormatDroppedPaths(request.Payload) is { } text)
+        ShowFilesDropHint(false);
+        if (_model is not { } model) return Task.CompletedTask;
+
+        if (DropHitTesting.IsInside(this.ElementUnder(request.At), Terminal))
         {
-            model.Type(text);
-            Terminal.Focus();
+            if (model.FormatDroppedPaths(request.Payload) is { } text)
+            {
+                model.Type(text);
+                Terminal.Focus();
+            }
         }
+        else model.CopyIn(request.Payload);
         return Task.CompletedTask;
     }
 }

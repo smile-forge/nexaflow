@@ -117,21 +117,64 @@
                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
                 <TabControl x:Name="SidePanel" AutomationProperties.AutomationId="Wsl_SidePanelTabs">
                     <TabItem Header="{loc:Str Wsl.Side.Files}" AutomationProperties.AutomationId="Wsl_FilesTab">
-                        <ListBox x:Name="FilesList" ItemsSource="{Binding Files}" Background="Transparent" BorderThickness="0"
-                                 Padding="6" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                 ItemContainerTheme="{DynamicResource PlainListBoxItem}"
-                                 behaviors:ListActivation.Command="{Binding NavigateIntoCommand}"
-                                 AutomationProperties.AutomationId="Wsl_FilesList">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate x:DataType="io:TerminalFsEntry">
-                                    <StackPanel Orientation="Horizontal" Margin="0,1" Background="Transparent" ToolTip.Tip="{Binding ShownPath}">
-                                        <TextBlock Text="{Binding Icon}" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                        <TextBlock Classes="mono" Text="{Binding Name}" FontSize="12" VerticalAlignment="Center"
-                                                   TextTrimming="CharacterEllipsis"/>
+                        <!-- The shell's folder, and the way files move between it and this PC: picked, pasted or dropped in; copied out. -->
+                        <DockPanel x:Name="FilesPanel">
+                            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,6,6,0" Spacing="4">
+                                <Button Classes="row" Padding="8,4" Command="{Binding CopyFromWindowsCommand}"
+                                        ToolTip.Tip="{loc:Str Wsl.Files.FromWindowsTip}" AutomationProperties.AutomationId="Wsl_CopyFromWindows">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <TextBlock Text="&#x2B07;" FontSize="11" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{loc:Str Wsl.Files.FromWindows}" FontSize="11" VerticalAlignment="Center"/>
                                     </StackPanel>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
+                                </Button>
+                                <Button Classes="row" Padding="8,4" Command="{Binding PasteFilesCommand}" IsEnabled="{Binding ClipboardHasFiles}"
+                                        ToolTip.Tip="{loc:Str Wsl.Files.PasteTip}" AutomationProperties.AutomationId="Wsl_PasteFiles">
+                                    <TextBlock Text="{loc:Str Wsl.Files.Paste}" FontSize="11"/>
+                                </Button>
+                                <Button Classes="row" Padding="8,4" Command="{Binding OpenFolderInBrowserCommand}"
+                                        ToolTip.Tip="{loc:Str Wsl.Files.OpenInBrowserTip}" AutomationProperties.AutomationId="Wsl_OpenInBrowser">
+                                    <TextBlock Text="&#x1F4C2;" FontSize="11"/>
+                                </Button>
+                            </StackPanel>
+                            <TextBlock DockPanel.Dock="Bottom" Classes="muted" Text="{loc:Str Wsl.Files.DropHint}" FontSize="11"
+                                       Margin="10,6" TextWrapping="Wrap"/>
+                            <Grid>
+                                <ListBox x:Name="FilesList" ItemsSource="{Binding Files}" Background="Transparent" BorderThickness="0"
+                                         Padding="6" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         ItemContainerTheme="{DynamicResource PlainListBoxItem}"
+                                         behaviors:ListActivation.Command="{Binding OpenEntryCommand}"
+                                         AutomationProperties.AutomationId="Wsl_FilesList">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="io:TerminalFsEntry">
+                                            <StackPanel Orientation="Horizontal" Margin="0,1" Background="Transparent" ToolTip.Tip="{Binding ShownPath}">
+                                                <StackPanel.ContextMenu>
+                                                    <ContextMenu>
+                                                        <MenuItem Header="{loc:Str Wsl.Files.Open}" CommandParameter="{Binding}"
+                                                                  Command="{Binding $parent[ListBox].((vm:WslShellViewModel)DataContext).OpenEntryCommand}"
+                                                                  AutomationProperties.AutomationId="Wsl_FileOpen"/>
+                                                        <MenuItem Header="{loc:Str Wsl.Files.Copy}" CommandParameter="{Binding}"
+                                                                  Command="{Binding $parent[ListBox].((vm:WslShellViewModel)DataContext).CopyEntryCommand}"
+                                                                  AutomationProperties.AutomationId="Wsl_FileCopy"/>
+                                                        <MenuItem Header="{loc:Str Wsl.Files.CopyToWindows}" CommandParameter="{Binding}"
+                                                                  Command="{Binding $parent[ListBox].((vm:WslShellViewModel)DataContext).CopyToWindowsCommand}"
+                                                                  AutomationProperties.AutomationId="Wsl_FileCopyToWindows"/>
+                                                    </ContextMenu>
+                                                </StackPanel.ContextMenu>
+                                                <TextBlock Text="{Binding Icon}" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                                <TextBlock Classes="mono" Text="{Binding Name}" FontSize="12" VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <!-- Files dragged over the panel: where they will land. -->
+                                <Border x:Name="FilesDropHint" IsVisible="False" IsHitTestVisible="False" Margin="4" CornerRadius="6"
+                                        Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2">
+                                    <TextBlock x:Name="FilesDropHintText" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
+                                               TextAlignment="Center" Margin="12" FontSize="12" Foreground="{DynamicResource TextBrush}"/>
+                                </Border>
+                            </Grid>
+                        </DockPanel>
                     </TabItem>
 
                     <TabItem Header="{loc:Str Wsl.Side.Environment}" AutomationProperties.AutomationId="Wsl_EnvironmentTab">

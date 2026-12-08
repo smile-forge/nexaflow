@@ -60,12 +60,36 @@ public sealed partial class WslShellViewModel : ObservableObject, IPageViewModel
         _runner    = new TerminalCommandRunner(_session, JudgeRunAsync, () => FirstRunCheck, () => LongestRunCheck);
         _variables = new ShellVariables(route);
 
+        _shell.Clipboard.KindsChanged += OnClipboardKindsChanged;
+
         ShellStarted = _session.Start(null);
         RefreshFiles();
     }
 
-    /// <summary>Set by the page registration so the page can keep the folder its tab reopens at.</summary>
-    public Page? Tab { get; set; }
+    /// <summary>Set by the page registration so the page can keep the folder its tab reopens at, and know when it is looked at.</summary>
+    public Page? Tab
+    {
+        get => _tab;
+        set
+        {
+            if (_tab is not null) _tab.PropertyChanged -= OnTabChanged;
+            _tab = value;
+            if (value is null) return;
+            value.PropertyChanged += OnTabChanged;
+            if (value.IsActive) LastShown = DateTime.UtcNow;
+        }
+    }
+
+    private Page? _tab;
+
+    /// <summary>When the page was last brought into view — which shell, of several, a copy from the file browser goes into.</summary>
+    internal DateTime LastShown { get; private set; }
+
+    private void OnTabChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(Page.IsActive) || _tab is not { } tab) return;
+        if (tab.IsActive) LastShown = DateTime.UtcNow;
+    }
 
     /// <summary>The distro the shell runs in, as This PC names it.</summary>
     public string DistroName { get; }
@@ -282,6 +306,8 @@ public sealed partial class WslShellViewModel : ObservableObject, IPageViewModel
         _runner.StopWatch();
         _closing.Cancel();
         _closing.Dispose();
+        _shell.Clipboard.KindsChanged -= OnClipboardKindsChanged;
+        Tab = null;
         _session.PropertyChanged -= OnSessionChanged;
         _session.Dispose();
     }
