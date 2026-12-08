@@ -161,4 +161,103 @@ public class FilePaneListingTests
         Assert.IsTrue(cleared);
         Assert.IsFalse(model.Listing.IsFolderBusy);
     }
+
+    // ── Outline ──────────────────────────────────────────────────────────────────
+
+    /// <summary>The scratch folder as an outline: zeta holds inner (which holds deep.txt) and b.txt.</summary>
+    private async Task<FileSystemModel> OutlineAsync()
+    {
+        Directory.CreateDirectory(Path.Combine(_scratch, "zeta", "inner"));
+        File.WriteAllText(Path.Combine(_scratch, "zeta", "b.txt"), "b");
+        File.WriteAllText(Path.Combine(_scratch, "zeta", "inner", "deep.txt"), "d");
+        var model = await ModelHarness.AtAsync(_scratch);
+        model.Pane.Layout = FilePaneLayout.Outline;
+        return model;
+    }
+
+    private static string[] Shown(FileSystemModel model) =>
+        [.. model.Listing.Entries.Select(e => new string(' ', e.Depth * 2) + e.Name)];
+
+    private static FilePaneItem Row(FileSystemModel model, string name) => model.Listing.Entries.Single(e => e.Name == name);
+
+    [TestMethod]
+    [CoversNode("file-pane-engine")]
+    public async Task AnOutline_OpensAFolderBeneathItself_ALevelDeeper_AndShutsItAgain()
+    {
+        var model = await OutlineAsync();
+
+        await model.Pane.ToggleOutlineCommand.ExecuteAsync(Row(model, "zeta"));
+        CollectionAssert.AreEqual(new[] { "zeta", "  inner", "  b.txt", "alpha.txt", "big.txt" }, Shown(model));
+        Assert.IsTrue(Row(model, "zeta").IsExpanded);
+        Assert.AreEqual(_scratch, model.Pane.CurrentPath, "the outline stays at its root");
+
+        await model.Pane.ToggleOutlineCommand.ExecuteAsync(Row(model, "zeta"));
+        CollectionAssert.AreEqual(new[] { "zeta", "alpha.txt", "big.txt" }, Shown(model));
+    }
+
+    [TestMethod]
+    [CoversNode("file-pane-engine")]
+    public async Task OpeningAFolderOfAnOutline_OpensItInPlace_RatherThanGoingThere()
+    {
+        var model = await OutlineAsync();
+
+        await model.Navigation.OpenAsync(Row(model, "zeta"));
+
+        Assert.AreEqual(_scratch, model.Pane.CurrentPath);
+        CollectionAssert.Contains(Shown(model), "  b.txt");
+    }
+
+    [TestMethod]
+    [CoversNode("file-pane-engine")]
+    public async Task SortingAnOutline_SortsEachFolderAmongItsOwn_KeepingItsRowsBeneathIt()
+    {
+        var model = await OutlineAsync();
+        await model.Pane.ToggleOutlineCommand.ExecuteAsync(Row(model, "zeta"));
+
+        model.Listing.SortBy(FilePaneSortKeys.Name);   // already by name: turned round
+        CollectionAssert.AreEqual(new[] { "zeta", "  inner", "  b.txt", "big.txt", "alpha.txt" }, Shown(model),
+                                  "folders first at every level, each level turned round, each folder's rows still beneath it");
+    }
+
+    [TestMethod]
+    [CoversNode("file-pane-engine")]
+    public async Task ReadingAnOutlineAgain_OpensAgainTheFoldersThatWereOpen()
+    {
+        var model = await OutlineAsync();
+        await model.Pane.ToggleOutlineCommand.ExecuteAsync(Row(model, "zeta"));
+        await model.Pane.ToggleOutlineCommand.ExecuteAsync(Row(model, "inner"));
+        File.WriteAllText(Path.Combine(_scratch, "zeta", "c.txt"), "c");
+
+        model.Navigation.Refresh();
+        await model.Listing.EntriesLoaded;
+
+        CollectionAssert.AreEqual(new[] { "zeta", "  inner", "    deep.txt", "  b.txt", "  c.txt", "alpha.txt", "big.txt" }, Shown(model));
+    }
+
+    [TestMethod]
+    [CoversNode("file-pane-engine")]
+    public async Task RevealingAPath_OpensEveryFolderOnTheWayToIt()
+    {
+        var model = await OutlineAsync();
+
+        var deep = await model.Listing.RevealAsync(Path.Combine(_scratch, "zeta", "inner", "deep.txt"));
+
+        Assert.AreEqual("deep.txt", deep?.Name);
+        Assert.AreEqual(2, deep!.Depth);
+        Assert.IsTrue(Row(model, "zeta").IsExpanded && Row(model, "inner").IsExpanded);
+    }
+
+    [TestMethod]
+    [CoversNode("file-pane-engine")]
+    public void AHostsNarrowing_HidesFoldersAsWellAsFiles()
+    {
+        var pane   = new FilePaneModel(Substitute.For<IFilePaneSource>(), Substitute.For<IFilePaneHost>());
+        var folder = new FilePaneItem { Name = "f", IsFolder = true };
+        var file   = new FilePaneItem { Name = "g" };
+
+        pane.Narrowing = row => row == file;
+
+        Assert.IsTrue(pane.RowFilter!(file));
+        Assert.IsFalse(pane.RowFilter!(folder), "unlike the files a picker offers, a narrowing narrows folders too");
+    }
 }

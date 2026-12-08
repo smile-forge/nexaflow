@@ -49,6 +49,9 @@ public partial class FilePaneView : UserControl
     /// <summary>The owner's columns the place open shows, made for it and led with.</summary>
     private readonly List<NexaGridColumn> _fieldColumns = [];
 
+    /// <summary>How many of <see cref="_fieldColumns"/> lead, before the pane's own columns.</summary>
+    private int _leadingFields;
+
     // ── Gestures in flight ──
     // A press that may become a drag (DragArming, not a bare bool: arming that outlived its own gesture is what let a press the
     // list never saw released start a drag nobody asked for), and one with the right button.
@@ -225,18 +228,18 @@ public partial class FilePaneView : UserControl
     }
 
     /// <summary>
-    /// The columns the place open shows, in their places: its owner's columns lead — where a file stands with its cloud provider —
-    /// then the name and, laid out in Details, its type, size and time, and the POSIX permissions, owner and group where the place
-    /// reports them. A column not shown is out of the list, not hidden: a grid makes a cell for every column it holds, shown or
-    /// not, and the cells are most of what a row costs.
+    /// The columns the place open shows, in their places: its owner's leading columns — where a file stands with its cloud provider —
+    /// then the name and, laid out in Details or as an outline, its type, size and time, the POSIX permissions, owner and group where
+    /// the place reports them, and its owner's trailing columns — an archive entry's packed size. A column not shown is out of the
+    /// list, not hidden: a grid makes a cell for every column it holds, shown or not, and the cells are most of what a row costs.
     /// </summary>
     private void PlaceColumns()
     {
         var folder  = _model?.Location.Folder;
         var details = _model?.Layout != FilePaneLayout.List;
-        PlaceFieldColumns(details ? folder?.Fields ?? [] : []);
         ShowColumns("DetailColumn", details);
         ShowColumns("PosixColumn", details && folder?.ShowsPosix == true);
+        PlaceFieldColumns(details ? folder?.Fields ?? [] : []);
     }
 
     private void ShowColumns(string tag, bool shown)
@@ -248,14 +251,15 @@ public partial class FilePaneView : UserControl
             if (!Equals(column.Tag, tag)) continue;
 
             var held = columns.Contains(column);
-            if (shown && !held) columns.Insert(_fieldColumns.Count + _declaredColumns.Take(i).Count(columns.Contains), column);
+            if (shown && !held) columns.Insert(_leadingFields + _declaredColumns.Take(i).Count(columns.Contains), column);
             else if (!shown && held) columns.Remove(column);
         }
     }
 
     /// <summary>
-    /// The owner's columns the place open shows, made for it and led with. A cell is drawn by the template its owner registered as
-    /// a resource keyed <c>FilePane.Field.{key}</c>; one with none shows the row's facet as text.
+    /// The owner's columns the place open shows, made for it: a leading one before the pane's own, a trailing one after them. A cell
+    /// is drawn by the template its owner registered as a resource keyed <c>FilePane.Field.{key}</c>; one with none shows the row's
+    /// facet as text.
     /// </summary>
     private void PlaceFieldColumns(IReadOnlyList<FilePaneField> fields)
     {
@@ -264,10 +268,10 @@ public partial class FilePaneView : UserControl
 
         foreach (var column in _fieldColumns) columns.Remove(column);
         _fieldColumns.Clear();
+        _leadingFields = 0;
 
-        for (var i = 0; i < fields.Count; i++)
+        foreach (var field in fields)
         {
-            var field  = fields[i];
             var column = new NexaGridTemplateColumn
             {
                 Header       = field.Header,
@@ -278,7 +282,8 @@ public partial class FilePaneView : UserControl
                 Tag          = field.Key,
             };
             _fieldColumns.Add(column);
-            columns.Insert(i, column);
+            if (field.Place == FilePaneFieldPlace.Leading) columns.Insert(_leadingFields++, column);
+            else columns.Add(column);
         }
     }
 

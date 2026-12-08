@@ -52,6 +52,38 @@ public class FilePaneItem : INotifyPropertyChanged, IClipboardText
     /// <summary>Inside an archive or another container: its icon is read from its name alone, nothing being on disk.</summary>
     public bool InContainer { get; init; }
 
+    /// <summary>How far beneath the place listed an outline shows the row: 0 for what the place holds, one more for each folder
+    /// opened in place on the way to it.</summary>
+    public int Depth { get; internal set; }
+
+    /// <summary>True while an outline shows what this folder holds beneath it.</summary>
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        internal set
+        {
+            if (_isExpanded == value) return;
+            _isExpanded = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private bool _isExpanded;
+
+    /// <summary>True while the host points the row out — a search's hit among the folders on the way to it — which a view washes.</summary>
+    public bool IsHighlighted
+    {
+        get => _isHighlighted;
+        set
+        {
+            if (_isHighlighted == value) return;
+            _isHighlighted = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private bool _isHighlighted;
+
     /// <summary>One of the places home lists — a drive, a distro, a phone — with what its owner found out about it; null for a
     /// file or folder.</summary>
     public PlaceFacts? Place

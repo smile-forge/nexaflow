@@ -8,6 +8,7 @@ using Nexaflow.IO.Common.Cloud;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.IO.Common.Shell;
 using Nexaflow.Localization;
+using Nexaflow.Localization.Formatting;
 
 namespace Nexaflow.Features.WindowsFileSystem.FileSystems;
 
@@ -27,6 +28,12 @@ public sealed class WindowsFileSystemProvider(IShellServices shell, IVirtualFile
 {
     /// <summary>The cloud Status column's key: what a file's listing said of its sync state, drawn by the column's template.</summary>
     public const string CloudField = "WindowsFileSystem.Cloud";
+
+    /// <summary>The facet and column of what an entry inside an archive is packed down to.</summary>
+    public const string PackedField = "WindowsFileSystem.Packed";
+
+    /// <summary>The facet and column of the room packing an archive's entry saved.</summary>
+    public const string RatioField = "WindowsFileSystem.Ratio";
 
     public string Id => "windows";
 
@@ -58,9 +65,19 @@ public sealed class WindowsFileSystemProvider(IShellServices shell, IVirtualFile
             CanCreate      = !inContainer,
             NameComparison = vfs.GetNameComparison(path),
             ShowsPosix     = (vfs.GetCapabilities(path) & LocationCapabilities.Permissions) != 0,
-            Fields         = inSyncRoot ? [new FilePaneField(CloudField, Str.Get("WindowsFileSystem.Columns.Status"), 56)] : [],
+            Fields         = inSyncRoot ? [new FilePaneField(CloudField, Str.Get("WindowsFileSystem.Columns.Status"), 56)]
+                           : inContainer ? ArchiveFields
+                           : [],
         };
     }
+
+    /// <summary>What a folder inside an archive adds after the pane's own columns: what each entry is packed down to, and the room
+    /// that saved.</summary>
+    private static IReadOnlyList<FilePaneField> ArchiveFields =>
+    [
+        new(PackedField, Str.Get("WindowsFileSystem.Columns.Packed"), 90, Sortable: true, FilePaneFieldPlace.Trailing),
+        new(RatioField, Str.Get("WindowsFileSystem.Columns.Ratio"), 64, Sortable: true, FilePaneFieldPlace.Trailing),
+    ];
 
     /// <summary>
     /// The folder's rows, read from the file system's one listing. A companion can be read before its file, so each is held back
@@ -114,9 +131,20 @@ public sealed class WindowsFileSystemProvider(IShellServices shell, IVirtualFile
             Owner       = listed.Owner,
             Group       = listed.Group,
             LinkTarget  = listed.SymlinkTarget,
-            Facets      = cloudState ? new Dictionary<string, object?> { [CloudField] = listed.CloudState } : FilePaneItem.NoFacets,
+            Facets      = cloudState ? new Dictionary<string, object?> { [CloudField] = listed.CloudState }
+                        : listed.Archive is { } packed && !isFolder ? ArchiveFacets(listed.Size, packed.CompressedSize)
+                        : FilePaneItem.NoFacets,
         };
     }
+
+    /// <summary>An archive's file: what it is packed down to, and — where it holds anything — the room that saved.</summary>
+    private static Dictionary<string, object?> ArchiveFacets(long size, long packed) => new()
+    {
+        [PackedField] = new FilePaneMeasure(packed, SizeFormatter.FormatBytes(packed)),
+        [RatioField]  = size > 0 && (1 - (double)packed / size) * 100 is var saved
+                            ? new FilePaneMeasure(saved, Str.Format("WindowsFileSystem.Columns.RatioFormat", saved))
+                            : null,
+    };
 
     /// <summary>The folders directly inside <paramref name="path"/>, as the tree shows them: on disk, under a mount or on a
     /// location — never an archive's insides, which browse in the list. Read off the caller's thread, so a listing awaited page

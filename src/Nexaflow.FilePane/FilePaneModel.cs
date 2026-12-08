@@ -13,6 +13,10 @@ public enum FilePaneLayout
 
     /// <summary>Names only, packed into columns.</summary>
     List,
+
+    /// <summary>A row a line, with its columns, each folder opening in place beneath itself as an indented tree: the place the
+    /// pane started at is the outline's root, and the pane stays there.</summary>
+    Outline,
 }
 
 /// <summary>
@@ -55,6 +59,8 @@ public sealed partial class FilePaneModel : ObservableObject
     /// <summary>How the rows are drawn; the person chooses.</summary>
     [ObservableProperty] private FilePaneLayout _layout = FilePaneLayout.Details;
 
+    partial void OnLayoutChanged(FilePaneLayout value) => Listing.IsOutline = value == FilePaneLayout.Outline;
+
     /// <summary>The rows a view last said were selected.</summary>
     [ObservableProperty] private IReadOnlyList<FilePaneItem> _selection = [];
 
@@ -84,17 +90,35 @@ public sealed partial class FilePaneModel : ObservableObject
 
     private Predicate<FilePaneItem>? _itemFilter;
 
-    /// <summary>Which rows the list shows: the footer's filter and the host's files together; null shows them all.</summary>
+    /// <summary>Which rows the list shows: the host's narrowing, the footer's filter and the host's files together; null shows them
+    /// all.</summary>
     public Predicate<FilePaneItem>? RowFilter
     {
         get
         {
-            var footer = FilePaneListing.FilterFor(Listing.ActiveFilter);
-            var host   = _itemFilter;
-            if (host is null) return footer;
-            return item => (footer is null || footer(item)) && (item.IsFolder || item.Place is not null || host(item));
+            var footer    = FilePaneListing.FilterFor(Listing.ActiveFilter);
+            var host      = _itemFilter;
+            var narrowing = _narrowing;
+            var shows     = host is null ? footer
+                          : item => (footer is null || footer(item)) && (item.IsFolder || item.Place is not null || host(item));
+            if (narrowing is null) return shows;
+            return item => narrowing(item) && (shows is null || shows(item));
         }
     }
+
+    /// <summary>The rows the host narrows the list to, folders as well as files — a search's hits and the folders on the way to them;
+    /// null narrows nothing.</summary>
+    public Predicate<FilePaneItem>? Narrowing
+    {
+        get => _narrowing;
+        set
+        {
+            _narrowing = value;
+            OnPropertyChanged(nameof(RowFilter));
+        }
+    }
+
+    private Predicate<FilePaneItem>? _narrowing;
 
     /// <summary>True while the footer's folder count filters the list to folders, which it shows in the accent colour.</summary>
     public bool ShowsFoldersOnly => Listing.ActiveFilter == FilePaneFilter.FoldersOnly;
@@ -114,6 +138,10 @@ public sealed partial class FilePaneModel : ObservableObject
     /// <summary>Reads the place again after its listing failed.</summary>
     [RelayCommand]
     private void RetryListing() => Navigation.Refresh();
+
+    /// <summary>Opens a folder of an outline in place, or shuts it.</summary>
+    [RelayCommand]
+    private Task ToggleOutline(FilePaneItem? folder) => folder is null ? Task.CompletedTask : Listing.ToggleAsync(folder);
 
     private void OnLocationChanged(object? sender, PropertyChangedEventArgs e)
     {

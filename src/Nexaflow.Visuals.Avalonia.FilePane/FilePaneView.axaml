@@ -45,6 +45,32 @@
             <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
         </Style>
 
+        <!-- An outline's folder chevron: pointing right while the folder is shut, down while it is open. -->
+        <Style Selector="Button.outlineChevron">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Width" Value="16"/>
+            <Setter Property="Height" Value="16"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.outlineChevron Path">
+            <Setter Property="Data" Value="M 6 4 L 10 8 L 6 12"/>
+            <Setter Property="Stroke" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="Button.outlineChevron.open Path">
+            <Setter Property="Data" Value="M 4 6 L 8 10 L 12 6"/>
+            <Setter Property="Stroke" Value="{DynamicResource TextBrush}"/>
+        </Style>
+
+        <!-- A row its host points out — a search's hit among the folders on the way to it — washed. -->
+        <Style Selector="Panel.nameCell">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Panel.nameCell.highlighted">
+            <Setter Property="Background" Value="{DynamicResource Search.RowWash}"/>
+        </Style>
+
         <Style Selector="TextBlock.cell">
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -224,7 +250,22 @@
                                              ActiveKey="{Binding Listing.SortColumn}" Ascending="{Binding Listing.SortAscending}"/>
                     </tables:NexaGridTemplateColumn.Header>
                     <DataTemplate x:DataType="fp:FilePaneItem">
+                        <Panel Classes="nameCell" Classes.highlighted="{Binding IsHighlighted}">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0">
+                            <!-- In an outline: indented by the row's depth, a folder with the chevron that opens it in place, and a file
+                                 the chevron's width, so names line up under their folder's. -->
+                            <StackPanel Orientation="Horizontal"
+                                        IsVisible="{Binding $parent[tables:NexaGrid].((fp:FilePaneModel)DataContext).Layout, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static fp:FilePaneLayout.Outline}}"
+                                        Margin="{Binding Depth, Converter={x:Static cv:DepthToMarginConverter.Instance}, ConverterParameter=14}">
+                                <Panel Width="16" Height="16" Margin="0,0,4,0">
+                                    <Button Classes="outlineChevron" Classes.open="{Binding IsExpanded}" Focusable="False" IsVisible="{Binding IsFolder}"
+                                            Command="{Binding $parent[tables:NexaGrid].((fp:FilePaneModel)DataContext).ToggleOutlineCommand}"
+                                            CommandParameter="{Binding}" AutomationProperties.Name="{Binding ShownName}"
+                                            AutomationProperties.AutomationId="FileList_OutlineToggle">
+                                        <Path Width="16" Height="16" StrokeThickness="1.5" StrokeJoin="Round"/>
+                                    </Button>
+                                </Panel>
+                            </StackPanel>
                             <!-- The shell's icon for the row, as Explorer draws it; a link carries an arrow in its corner. -->
                             <Panel Width="20" Height="20" Margin="0,0,6,0" VerticalAlignment="Center">
                                 <icons:FileIcon Path="{Binding Path}" IsFolder="{Binding IsFolder}" NameOnly="{Binding InContainer}"
@@ -247,6 +288,7 @@
                                        FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}"
                                        IsVisible="{Binding Mark, Converter={x:Static ObjectConverters.IsNotNull}}"/>
                         </StackPanel>
+                        </Panel>
                     </DataTemplate>
                 </tables:NexaGridTemplateColumn>
                 <tables:NexaGridTemplateColumn x:DataType="fp:FilePaneItem" Tag="DetailColumn" Width="150" SortKey="Type" Text="{Binding TypeLabel}"

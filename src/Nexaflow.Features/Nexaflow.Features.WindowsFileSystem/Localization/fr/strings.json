@@ -22,6 +22,9 @@
   "WindowsFileSystem.Columns.Permissions": "Autorisations",
   "WindowsFileSystem.Columns.Owner": "Propriétaire",
   "WindowsFileSystem.Columns.Group": "Groupe",
+  "WindowsFileSystem.Columns.Packed": "Compressé",
+  "WindowsFileSystem.Columns.Ratio": "Gain",
+  "WindowsFileSystem.Columns.RatioFormat": "{0:0} %",
 
   "WindowsFileSystem.Locations.Wsl": "Linux (WSL)",
   "WindowsFileSystem.Locations.KindFormat": "Emplacement {0}",

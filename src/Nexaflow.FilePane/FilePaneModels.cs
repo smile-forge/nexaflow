@@ -36,15 +36,29 @@ public sealed record FilePaneFolder
     public IReadOnlyList<FilePaneField> Fields { get; init; } = [];
 }
 
-/// <summary>
-/// A column a place's owner adds to the rows it lists, filled from each row's <see cref="FilePaneItem.Facets"/> under
-/// <see cref="Key"/>. A view draws it with the cell template its owner registered for the key, or as text.
-/// </summary>
-/// <param name="Key">What it is called among the row's facets, and the cell template's key.</param>
-/// <param name="Header">Its header, in the person's language.</param>
-/// <param name="Width">How wide it starts, in device-independent pixels.</param>
-/// <param name="Sortable">Whether its header sorts the rows by it; its facet values compare as <see cref="IComparable"/>.</param>
-public sealed record FilePaneField(string Key, string Header, double Width, bool Sortable = false);
+/// <summary>A column an owner adds to the pane for the places it shows: its key — the facet each row holds for it and the template a
+/// view draws it with — its header, its width, whether it sorts, and where it stands among the pane's own columns.</summary>
+public sealed record FilePaneField(string Key, string Header, double Width, bool Sortable = false,
+                                   FilePaneFieldPlace Place = FilePaneFieldPlace.Leading);
+
+/// <summary>Where an owner's column stands among the pane's own.</summary>
+public enum FilePaneFieldPlace
+{
+    /// <summary>Before the name: a mark about the row — where a cloud file stands.</summary>
+    Leading,
+
+    /// <summary>After the pane's own columns: more about the file — what an archive entry is packed down to.</summary>
+    Trailing,
+}
+
+/// <summary>A facet that is a quantity: sorted by its value and shown as its words — an archive entry's packed size, or the room
+/// packing it saved.</summary>
+public sealed record FilePaneMeasure(double Value, string Text) : IComparable
+{
+    public int CompareTo(object? other) => other is FilePaneMeasure measure ? Value.CompareTo(measure.Value) : 1;
+
+    public override string ToString() => Text;
+}
 
 /// <summary>Why a place is being listed — which lets its owner reuse what it already knows, or ask again.</summary>
 public enum FilePaneRead

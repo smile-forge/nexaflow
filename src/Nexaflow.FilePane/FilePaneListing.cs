@@ -106,9 +106,42 @@ public sealed partial class FilePaneListing : ObservableObject
         ActiveFilter  = FilePaneFilter.None;
     }
 
+    /// <summary>The rows sorted: as one level, or — an outline — each folder's rows among themselves, kept beneath it.</summary>
+    private List<FilePaneItem> Sorted(IEnumerable<FilePaneItem> source, StringComparer names)
+    {
+        var rows = source as IReadOnlyList<FilePaneItem> ?? [.. source];
+        if (!IsOutline || rows.Count == 0) return SortedLevel(rows, names);
+
+        // Each row beneath the nearest row before it that sits a level higher; the rows with none are the root's.
+        var beneath = new Dictionary<FilePaneItem, List<FilePaneItem>>();
+        var top     = new List<FilePaneItem>();
+        var trail   = new Stack<FilePaneItem>();
+        foreach (var row in rows)
+        {
+            while (trail.Count > 0 && trail.Peek().Depth >= row.Depth) trail.Pop();
+            if (trail.Count == 0) top.Add(row);
+            else if (beneath.TryGetValue(trail.Peek(), out var level)) level.Add(row);
+            else beneath[trail.Peek()] = [row];
+            trail.Push(row);
+        }
+
+        var sorted = new List<FilePaneItem>(rows.Count);
+        Emit(top);
+        return sorted;
+
+        void Emit(List<FilePaneItem> level)
+        {
+            foreach (var row in SortedLevel(level, names))
+            {
+                sorted.Add(row);
+                if (beneath.TryGetValue(row, out var below)) Emit(below);
+            }
+        }
+    }
+
     /// <summary>Grouped as <see cref="Grouping"/> says, then by the sort key; values that cannot compare (a column a row has no
     /// facet for) go last.</summary>
-    private List<FilePaneItem> Sorted(IEnumerable<FilePaneItem> source, StringComparer names)
+    private List<FilePaneItem> SortedLevel(IEnumerable<FilePaneItem> source, StringComparer names)
     {
         var key        = SortColumn;
         var ascending  = SortAscending;
@@ -261,6 +294,7 @@ public sealed partial class FilePaneListing : ObservableObject
         if (!inPlace)
         {
             ListingFailure = null;
+            _opened.Clear();
             // The rows shown stand, as the place left behind, until this place's first rows replace them; their grace is
             // counted from the first navigation away, so a run of quick ones does not keep them up. Only a folder's rows
             // stand: home's places are drawn by another list, which must not show a folder's rows, nor the folder's list them.
@@ -334,6 +368,7 @@ public sealed partial class FilePaneListing : ObservableObject
                     Entries.Clear();
                     SetCounts(0, 0);
                 }
+                if (IsOutline && batches > 0) await ReopenAsync();
                 IsLoadingEntries = false;
                 if (_resortPending)
                 {
@@ -524,5 +559,111 @@ public sealed partial class FilePaneListing : ObservableObject
             return;
         }
         ReadFolder(FilePaneRead.Changed);
+    }
+
+    // ── Outline ──────────────────────────────────────────────────────────────────
+
+    /// <summary>True while the rows are an outline: each folder opened shows what it holds beneath it, a level deeper, and the place
+    /// read is the outline's root. Its model sets it from its layout.</summary>
+    public bool IsOutline { get; internal set; }
+
+    // The folders opened in place, by path: kept while the place is read again, so a reload opens them again, and let go of on
+    // leaving it.
+    private readonly HashSet<string> _opened = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Opens <paramref name="folder"/> in place, or shuts it when it is open.</summary>
+    public Task ToggleAsync(FilePaneItem folder)
+    {
+        if (!folder.IsExpanded) return ExpandAsync(folder);
+        Collapse(folder);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Shows what <paramref name="folder"/> holds beneath it, read from the source and sorted as a level; a folder opened
+    /// beneath it before is opened again.</summary>
+    public async Task ExpandAsync(FilePaneItem folder)
+    {
+        if (!IsOutline || !folder.IsFolder || folder.IsExpanded || !Entries.Contains(folder)) return;
+        folder.IsExpanded = true;
+        _opened.Add(folder.Path);
+
+        var root = _location.CurrentPath;
+        var rows = await ReadLevelAsync(folder);
+
+        // Shut again, gone, or the pane gone elsewhere while it was read; or not a place to open after all.
+        var at = Entries.IndexOf(folder);
+        if (!folder.IsExpanded || at < 0 || _location.CurrentPath != root) return;
+        if (rows is null)
+        {
+            folder.IsExpanded = false;
+            _opened.Remove(folder.Path);
+            return;
+        }
+
+        Entries.InsertRange(at + 1, rows);
+        foreach (var row in rows)
+            if (row.IsFolder && _opened.Contains(row.Path)) await ExpandAsync(row);
+    }
+
+    /// <summary>Takes away what <paramref name="folder"/> holds from beneath it. The folders opened inside it stay remembered, so
+    /// opening it again opens them too.</summary>
+    public void Collapse(FilePaneItem folder)
+    {
+        if (!folder.IsExpanded) return;
+        folder.IsExpanded = false;
+        _opened.Remove(folder.Path);
+
+        var at = Entries.IndexOf(folder);
+        if (at < 0) return;
+        var end = at + 1;
+        while (end < Entries.Count && Entries[end].Depth > folder.Depth) end++;
+        Entries.RemoveRange(at + 1, end - at - 1);
+    }
+
+    /// <summary>Opens every folder on the way to <paramref name="path"/> so that its row is shown, and answers that row; null when
+    /// it is not under the place, or a folder on the way could not be opened.</summary>
+    public async Task<FilePaneItem?> RevealAsync(string path)
+    {
+        if (!IsOutline) return null;
+        var names = NamesHere;
+        for (;;)
+        {
+            if (Entries.FirstOrDefault(row => names.Equals(row.Path, path)) is { } shown) return shown;
+            if (Entries.FirstOrDefault(row => row.IsFolder && !row.IsExpanded && _source.IsWithin(path, row.Path)) is not { } step) return null;
+            await ExpandAsync(step);
+            if (!step.IsExpanded) return null;
+        }
+    }
+
+    /// <summary>What <paramref name="folder"/> holds, a level beneath it and sorted; null when it is no place to open.</summary>
+    private async Task<List<FilePaneItem>?> ReadLevelAsync(FilePaneItem folder)
+    {
+        var ct   = _loadCts?.Token ?? CancellationToken.None;
+        var rows = new List<FilePaneItem>();
+        try
+        {
+            if (await _source.OpenFolderAsync(folder.Path, ct) is not { } opened) return null;
+            await foreach (var row in _source.ListAsync(opened, FilePaneRead.Browse, ct))
+            {
+                row.Depth = folder.Depth + 1;
+                rows.Add(row);
+            }
+        }
+        catch (Exception unread) when (unread is IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            // What was read of it stands; a folder that could not be read at all opens empty.
+        }
+        return Sorted(rows, NamesHere);
+    }
+
+    /// <summary>After the place is read again in place, the folders that were open are opened again: the reading kept their rows and
+    /// took away what was beneath them.</summary>
+    private async Task ReopenAsync()
+    {
+        foreach (var row in Entries.Where(row => row.Depth == 0 && row.IsFolder).ToList())
+        {
+            row.IsExpanded = false;
+            if (_opened.Contains(row.Path)) await ExpandAsync(row);
+        }
     }
 }

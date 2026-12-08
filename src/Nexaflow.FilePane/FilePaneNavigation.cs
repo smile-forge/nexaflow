@@ -137,6 +137,8 @@ public sealed class FilePaneNavigation
     /// </summary>
     public async Task OpenAsync(FilePaneItem item)
     {
+        // An outline opens a folder where it stands, and stays at its root.
+        if (_listing.IsOutline && item.IsFolder && item.Place is null) { await _listing.ToggleAsync(item); return; }
         if (item.IsFolder || item.Place is not null) { await BrowseToAsync(item.Path); return; }
 
         FilePaneOpening opening;

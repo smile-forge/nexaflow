@@ -85,4 +85,39 @@ public class RangeObservableCollection<T> : ObservableCollection<T>
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
         OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
     }
+
+    /// <summary>Inserts <paramref name="items"/> at <paramref name="index"/>, in order, raising one Add notification for them all —
+    /// a folder opened in place, its rows arriving together. A WPF items control refuses a notification naming more than one item,
+    /// so this is for the views that take one.</summary>
+    public void InsertRange(int index, IReadOnlyList<T> items)
+    {
+        if (items.Count == 0) return;
+        CheckReentrancy();
+        for (var i = 0; i < items.Count; i++) Items.Insert(index + i, items[i]);
+        RaiseCountChanged();
+        OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, new List<T>(items), index));
+    }
+
+    /// <summary>Removes the <paramref name="count"/> items from <paramref name="index"/> on, raising one Remove notification for them
+    /// all — a folder shut, its rows going together. As <see cref="InsertRange"/>, for the views that take a notification naming more
+    /// than one item.</summary>
+    public void RemoveRange(int index, int count)
+    {
+        if (count == 0) return;
+        CheckReentrancy();
+        var removed = new List<T>(count);
+        for (var i = 0; i < count; i++)
+        {
+            removed.Add(Items[index]);
+            Items.RemoveAt(index);
+        }
+        RaiseCountChanged();
+        OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Remove, removed, index));
+    }
+
+    private void RaiseCountChanged()
+    {
+        OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
+        OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
+    }
 }
