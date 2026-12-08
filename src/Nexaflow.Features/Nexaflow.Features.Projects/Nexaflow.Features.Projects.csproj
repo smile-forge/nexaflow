@@ -1,12 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    Projects: a folder-based project tracker — each bucket's projects (active, shelf, archive) listed with a summary pane, a
+    project's detail tab with its markdown description, completion criteria and backlog, the two folder viewlets, and the
+    settings page. What no view needs is its model (Model/: the .project file and every change to it, a bucket's summaries,
+    what a search narrows to, what the assistant is told, the rules statuses keep); the pages' view-models stand over it,
+    drawn by Avalonia views (Views/, Viewlets/, Controls/ — [ViewFor]) on the Avalonia text surface, so the feature ships
+    with the Avalonia shell, which finds it in its catalog.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>2.0.0.0</AssemblyVersion>
     <FileVersion>2.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
@@ -14,11 +22,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Text\Nexaflow.Visuals.Text.csproj" />
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
     <!-- What this page's text is copied to the clipboard as, and pasted from it as (ContentClipboard). -->
     <ProjectReference Include="..\..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
+    <!-- [ViewFor], {loc:Str}, the search chip, AI gating, row activation and drag reordering, the swatch bank. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <!-- The text surface the summary pane, the description and each item's detail are shown and written in. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Text\Nexaflow.Visuals.Avalonia.Text.csproj" />
   </ItemGroup>
-  
+
 </Project>

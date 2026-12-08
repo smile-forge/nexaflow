@@ -24,7 +24,8 @@ Shows one project's description, completion criteria and backlog, and lets you c
 
 ## The backlog
 - Add an item by typing its title and pressing Enter, or by clicking + Add. [Show me](locate:Projects_Detail_NewTodoTitle,Projects_Detail_AddTodo)
-- Select an item to edit it on the right. Its title and description are saved only when you click Save; its status is saved as soon as you change it. [Show me](locate:Projects_Detail_SaveItem,Projects_Detail_DeleteTodo)
+- Select an item to edit it on the right. Its title and description are saved only when you click Save or press Ctrl+S; until then its row carries a dot, and Save is offered only while there is something to save. Its status is saved as soon as you change it. [Show me](locate:Projects_Detail_SaveItem,Projects_Detail_DeleteTodo)
+- Drag an item up or down the list to change the order the work is taken in. The order is saved with the project. While a `?` search narrows the list, items cannot be dragged.
 - Progress moves the item to the next status in the order set in Options, and is unavailable on the last one. The dropdown sets any status directly, including the cancelled one, which Progress steps past. [Show me](locate:Projects_Detail_StatusCombo,Projects_Detail_Progress)
 - A cancelled item stays in the list, struck through.
 - If a status has been deleted from Options, items on it are marked invalid and keep the old name until you pick a new status. They are never moved for you.

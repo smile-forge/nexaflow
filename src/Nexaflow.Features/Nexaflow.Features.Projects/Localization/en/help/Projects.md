@@ -13,6 +13,7 @@ Lists the project folders you keep, and opens one.
 ## The list
 - A row shows the project's name, the first two lines of its description, and how many backlog items it has. [Show me](locate:Projects_List)
 - Selecting a row shows, on the right, a pie chart of its backlog by status, its description, and when the project was last changed.
+- Double-click a row, or press Enter on it, to open the project.
 - Nothing here watches the disk. Read the folders again with the refresh button. [Show me](locate:Projects_Refresh)
 - There is no button that makes a project. Create the folder yourself, then open it here and fill in the detail.
 

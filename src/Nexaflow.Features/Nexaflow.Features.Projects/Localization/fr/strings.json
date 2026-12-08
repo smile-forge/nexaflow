@@ -74,6 +74,8 @@
   "Projects.Detail.TaskToAi": "Confier à l'IA",
   "Projects.Detail.PlanWithAi": "Planifier avec l'IA",
   "Projects.Detail.Save": "Enregistrer",
+  "Projects.Detail.SaveTip": "Enregistrer le titre et le détail (Ctrl+S)",
+  "Projects.Detail.UnsavedTip": "Modifications pas encore enregistrées",
   "Projects.Detail.Delete": "Supprimer",
   "Projects.Detail.DeleteTitle": "Supprimer l'élément du backlog",
   "Projects.Detail.DeleteMessageFormat": "Supprimer « {0} » ? Cette action est irréversible.",
