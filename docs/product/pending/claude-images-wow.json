@@ -48,11 +48,54 @@
           }
         ]
       }
+    },
+    "images-timeline": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/PictureTimeline.cs",
+          "class": "PictureTimeline"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Model/ShotFacts.cs",
+          "class": "ShotFactsCache"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Editing/Metadata/ExifLocator.cs",
+          "class": "ExifLocator"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Images/PictureTimelineTests.cs",
+            "class": "PictureTimelineTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Images/ImagesViewerJourneyTests.cs",
+            "class": "ImagesViewerJourneyTests",
+            "method": "ImagesViewer_Journey"
+          }
+        ],
+        "theming": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Views/ImageView.axaml",
+            "class": "ImageView",
+            "ast": "N:TimelineSurface"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 3,
+  "changed_sets": 6,
   "touched_nodes": [
-    "images-fixes"
+    "images-fixes",
+    "images-timeline"
   ]
 }

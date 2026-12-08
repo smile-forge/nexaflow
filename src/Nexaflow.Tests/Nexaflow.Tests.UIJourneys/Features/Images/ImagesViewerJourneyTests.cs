@@ -118,6 +118,9 @@ public class ImagesViewerJourneyTests : ImageEditJourneyBase
         Check("Collage view", () => SelectRadio("Image_ViewCollage"));
         Check("The collage is a board to pan and zoom, the featured picture put away",
               () => WaitForFs(() => Exists("Image_Collage") && !Exists("Image_Surface"), 3));
+        Check("Timeline view, a day at a time", () => SelectRadio("Image_ViewTimeline")
+              && WaitForFs(() => Exists("Image_Timeline") && CountOf("Image_TimelineMonth") > 0, 15));
+        Check("A month jumps to its days", () => PressNth("Image_TimelineMonth", 0));
         Check("Carousel view", () => SelectRadio("Image_ViewCarousel") && WaitForFs(() => Exists("Image_Next"), 3));
     }
 

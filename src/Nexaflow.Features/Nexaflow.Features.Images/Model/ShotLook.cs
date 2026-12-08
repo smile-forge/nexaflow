@@ -1,5 +1,5 @@
 using System.Numerics;
-using Nexaflow.Features.Images.Details;
+
 using Nexaflow.Features.Images.Editing;
 using Nexaflow.Features.Images.Editing.Codecs;
 using SkiaSharp;
@@ -22,20 +22,6 @@ public sealed record ShotLook(DateTime Taken, int Width, int Height, ulong Look,
     public const int AlikeBits = 12;
 
     public bool LooksLike(ShotLook other) => BitOperations.PopCount(Look ^ other.Look) <= AlikeBits;
-
-    /// <summary>When <paramref name="path"/> was taken, as its camera wrote it; null where it does not say or cannot be read.</summary>
-    public static async Task<DateTime?> TakenAsync(ImageEditingServices editing, string path, CancellationToken ct)
-    {
-        try
-        {
-            var file = await editing.ReadSourceAsync(path, ct).ConfigureAwait(false);
-            return ExifFacts.Read(editing.Metadata.Read(file, ImageContainers.Sniff(file)).Exif).Taken;
-        }
-        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or NotSupportedException)
-        {
-            return null;
-        }
-    }
 
     /// <summary><paramref name="path"/>'s look, taken at <paramref name="taken"/>, from a decode at <see cref="JudgedEdge"/>; null where it cannot be decoded.</summary>
     public static async Task<ShotLook?> ReadAsync(ImageEditingServices editing, string path, DateTime taken, CancellationToken ct)

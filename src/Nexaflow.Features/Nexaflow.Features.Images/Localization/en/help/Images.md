@@ -23,6 +23,7 @@ When a tab holds more than one image, pick a view from the switch at the top lef
 - Album shows thumbnails with file names. Click one to make it current, double-click to open it in the carousel.
 - Explore shows thumbnails beside the selected picture, with a draggable divider.
 - Collage scatters the whole set on a canvas.
+- Timeline groups the pictures by the day they were taken, the newest day first and each day's pictures in the order they were taken; the months down the side jump to theirs. A picture whose camera wrote no date goes by its file's date. [Show me](locate:Image_ViewTimeline,Image_TimelineMonth)
 
 ## Moving through a set
 

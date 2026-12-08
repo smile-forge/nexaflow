@@ -81,6 +81,9 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     /// <summary>Every picture of the set, rated or not; the cards shown are those the rating filter admits.</summary>
     private readonly List<ImageThumbItem> _all = [];
 
+    /// <summary>When and where each picture was taken, read once and kept: what the timeline, the map and the bursts go by.</summary>
+    private readonly ShotFactsCache _facts;
+
     /// <summary>The ways the set can be narrowed by rating, in the reader's language; the first shows all.</summary>
     public IReadOnlyList<RatingFilter> RatingFilters { get; } = RatingFilter.Choices();
 
@@ -126,6 +129,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     [NotifyPropertyChangedFor(nameof(IsExplore))]
     [NotifyPropertyChangedFor(nameof(IsCollage))]
     [NotifyPropertyChangedFor(nameof(IsCompare))]
+    [NotifyPropertyChangedFor(nameof(IsTimeline))]
     [NotifyPropertyChangedFor(nameof(ShowsCompare))]
     [NotifyPropertyChangedFor(nameof(ShowsEditedMark))]
     private ImageViewMode _viewMode = ImageViewMode.Carousel;
@@ -134,6 +138,8 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     public bool IsAlbum    => ViewMode == ImageViewMode.Album;
     public bool IsExplore  => ViewMode == ImageViewMode.Explore;
     public bool IsCollage  => ViewMode == ImageViewMode.Collage;
+
+    public bool IsTimeline => ViewMode == ImageViewMode.Timeline;
 
     public bool IsCompare  => ViewMode == ImageViewMode.Compare;
 
@@ -227,8 +233,10 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
     partial void OnViewModeChanged(ImageViewMode value)
     {
-        if (value is ImageViewMode.Album or ImageViewMode.Explore or ImageViewMode.Collage)
+        if (value is ImageViewMode.Album or ImageViewMode.Explore or ImageViewMode.Collage or ImageViewMode.Timeline)
             EnsureThumbnailsRequested();
+            if (value == ImageViewMode.Timeline)
+            Timeline.Show(Thumbnails);
         if (value == ImageViewMode.Collage)
             EnsureCollageLayout();
         if (value != ImageViewMode.Compare) ClosePanes();
@@ -463,6 +471,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         _collageComputed = false;   // re-scatter the smaller set when the collage is next shown
         _dotBlock        = -1;      // force the dot window to rebuild
         if (ShowsBursts) FindBursts();   // a burst may have lost a shot, or its sharpest
+        if (IsTimeline) Timeline.Show(Thumbnails);
 
         if (_paths.Count == 0)
         {
@@ -516,6 +525,8 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
                                  pictures, selection, erasing);
         Stage.PropertyChanged += OnStagePropertyChanged;
         Fixes = new PictureFixes(Stage, shell, pictures, selection, _editing.SceneDepth);
+        _facts = new ShotFactsCache(_editing.FileSystem);
+        Timeline = new PictureTimeline(_facts, shell, _cts.Token);
         Stage.SessionShown    += OnSessionShown;
         Stage.FrameShown      += OnFrameShownForPreview;
         Stage.Changed         += OnRecipeChanged;
@@ -582,6 +593,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         OnPropertyChanged(nameof(ShowsRatingFilter));
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(IsFilteredOut));
+        if (IsTimeline) Timeline.Show(Thumbnails);   // the timeline follows the set as it is narrowed or grows
     }
 
     /// <summary>
@@ -829,7 +841,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         var found = _burstsFound = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
         var token = found.Token;
         var items = _all.ToList();
-        var looks = _shotLooks ??= new ShotLooks(_editing);
+        var looks = _shotLooks ??= new ShotLooks(_editing, _facts);
         IsFindingBursts = true;
         BurstsNote = Str.Get("Images.Bursts.Finding");
 
@@ -975,6 +987,9 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
     /// <summary>The photo on show fixed with one key: its tone, its level, its background and its size.</summary>
     public PictureFixes Fixes { get; }
+
+    /// <summary>The set by the day each picture was taken, with its months to jump by.</summary>
+    public PictureTimeline Timeline { get; }
 
     private static readonly HashSet<string> RaisedStageProperties =
     [

@@ -38,7 +38,7 @@ public partial class ImageView : UserControl, IKeyboardHandler, IDisposable
 
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
 
-        foreach (var list in new[] { Album, ExploreStrip, CollageItems })
+        foreach (var list in new[] { Album, ExploreStrip, CollageItems, TimelineDays })
         {
             list.Tapped += (_, e) =>
             {
@@ -64,6 +64,13 @@ public partial class ImageView : UserControl, IKeyboardHandler, IDisposable
         _overview = new CollageOverview(CollageSurface, ViewModel.Thumbnails);
         CollageSurface.Overview = _overview;
         CollageSurface.SizeChanged += (_, _) => CentreCollage();
+    }
+
+    /// <summary>A month on the timeline's rail pressed: the timeline scrolled so its first day heads the view.</summary>
+    private void OnTimelineMonth(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is not TimelineMonth month || TimelineDays.ContainerFromItem(month.First) is not { } day) return;
+        if (day.TranslatePoint(default, TimelineDays) is { } at) TimelineScroller.Offset = TimelineScroller.Offset.WithY(at.Y);
     }
 
     public ImageViewModel ViewModel { get; } = null!;

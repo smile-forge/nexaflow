@@ -145,6 +145,15 @@
                                     <TextBlock Text="{loc:Str Images.Toolbar.Collage}" Margin="6,0,0,0" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
+                            <Border Classes="segDivider"/>
+                            <RadioButton GroupName="ImageSubView" Classes="seg" ToolTip.Tip="{loc:Str Images.Toolbar.TimelineTip}"
+                                         AutomationProperties.AutomationId="Image_ViewTimeline"
+                                         IsChecked="{Binding ViewMode, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Timeline}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="◷" FontSize="13" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{loc:Str Images.Toolbar.Timeline}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </RadioButton>
                         </StackPanel>
                     </Border>
 
@@ -426,6 +435,49 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </viewport:PanZoomSurface>
+
+            <!-- ── Timeline: the set by the day each picture was taken, the newest first, each day in the order its pictures were taken;
+                 the months down the side jump to theirs. ── -->
+            <Grid Name="TimelineSurface" Grid.Column="1" ColumnDefinitions="*,Auto" IsVisible="{Binding IsTimeline}" Background="{DynamicResource BgBrush}">
+                <ScrollViewer Name="TimelineScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              AutomationProperties.AutomationId="Image_Timeline">
+                    <ItemsControl Name="TimelineDays" ItemsSource="{Binding Timeline.Days}" Margin="8">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:TimelineDay">
+                                <StackPanel Margin="0,0,0,14">
+                                    <DockPanel Margin="4,2,8,6">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Classes="muted" FontSize="11" VerticalAlignment="Bottom"/>
+                                        <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold"/>
+                                    </DockPanel>
+                                    <ItemsControl ItemsSource="{Binding Items}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel Orientation="Horizontal"/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <ScrollViewer Grid.Column="1" MinWidth="130" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              Background="{DynamicResource SurfaceBrush}">
+                    <ItemsControl ItemsSource="{Binding Timeline.Months}" Margin="4">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:TimelineMonth">
+                                <Button Classes="tool" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="OnTimelineMonth"
+                                        ToolTip.Tip="{Binding Count}" AutomationProperties.AutomationId="Image_TimelineMonth"
+                                        AutomationProperties.Name="{Binding Title}">
+                                    <TextBlock Text="{Binding Title}"/>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <TextBlock Text="{loc:Str Images.Timeline.Reading}" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           IsVisible="{Binding Timeline.IsReading}"/>
+            </Grid>
         </Grid>
 
         <!-- ── Compare: the pictures picked, side by side; zoom or drag one and the others follow ── -->
