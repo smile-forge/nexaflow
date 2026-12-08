@@ -410,7 +410,7 @@ public class OptionsJourneyTests : OptionsOverlayJourney
             tick.Toggle();
             return WaitForFs(() => tick.ToggleState.Value == ToggleState.Off, 2);
         });
-        Check("✕ removes it", () =>
+        Check("✕ takes the added folder off the list", () =>
             PressNth("OneDriveOpt_RemoveFolder", -1) && WaitForFs(() => CountOf("OneDriveOpt_RemoveFolder") == added, 5));
 
         // The picker reads its way to the folder it opens on before OK is offered.
