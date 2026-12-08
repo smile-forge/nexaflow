@@ -75,6 +75,9 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
         Model.Pane.PropertyChanged     += OnPaneChanged;
         Model.Creation.PropertyChanged += OnCreationChanged;
         Model.Listing.FolderBusyCleared += OnFolderBusyCleared;
+        // Arriving somewhere clears the pane's selection — which, already empty, says nothing — and what the place itself offers
+        // ("New" among it) is owed at once either way.
+        Model.Navigation.Arrived += () => OnSelectionChanged(Model.Pane.Selection);
 
         // Subscribed before the constructor that opens the first folder runs, so the folder a tab opens at shows its viewlets
         // too — that first navigation is announced before any view exists.

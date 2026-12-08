@@ -81,17 +81,18 @@ public class FileSystemViewModelTests
     {
         var vm = ThisPc();
 
-        Assert.AreEqual(1, vm.TreeRoots.Count);
-        Assert.AreEqual(TreeNodeKind.ThisPc, vm.TreeRoots[0].Kind);
+        Assert.AreEqual(1, vm.Model.Navigation.TreeRoots.Count);
+        Assert.AreEqual(FilePaneNodeKind.Home, vm.Model.Navigation.TreeRoots[0].Kind);
     }
 
     [TestMethod]
-    public void CreateThisPc_Entries_ContainsDrives()
+    public async Task CreateThisPc_Entries_ContainsDrives()
     {
         var vm = ThisPc();
+        await vm.EntriesLoaded;
 
-        Assert.IsTrue(vm.Entries.Count > 0, "Expected at least one drive entry");
-        Assert.IsTrue(vm.Entries.All(e => e.IsThisPcItem));
+        Assert.IsTrue(vm.Model.Listing.Entries.Count > 0, "Expected at least one drive entry");
+        Assert.IsTrue(vm.Model.Listing.Entries.All(e => e.Place is not null));
     }
 
     // ── Path constructor ──────────────────────────────────────────────────────
@@ -143,7 +144,7 @@ public class FileSystemViewModelTests
 
         var vm = await AtPathAsync(_scratch);
         await WaitForLoadAsync(vm);
-        vm.OnSelectionChanged([vm.Entries.Single(e => e.Name == "test.zip")]);
+        vm.Model.Pane.Selection = [vm.Model.Listing.Entries.Single(e => e.Name == "test.zip")];
 
         var context = vm.GetContext();
         StringAssert.Contains(context, "Folders (1): old");
@@ -296,7 +297,7 @@ public class FileSystemViewModelTests
     public void OnSelectionChanged_SingleEntry_SetsSelectedEntry()
     {
         var vm    = ThisPc();
-        var entry = new FilePaneItem { Name = "test.txt", FullPath = @"C:\test.txt" };
+        var entry = new FilePaneItem { Name = "test.txt", Path = @"C:\test.txt" };
 
         vm.OnSelectionChanged([entry]);
 
@@ -307,8 +308,8 @@ public class FileSystemViewModelTests
     public void OnSelectionChanged_MultipleEntries_SelectedEntry_IsNull()
     {
         var vm     = ThisPc();
-        var entry1 = new FilePaneItem { Name = "a.txt", FullPath = @"C:\a.txt" };
-        var entry2 = new FilePaneItem { Name = "b.txt", FullPath = @"C:\b.txt" };
+        var entry1 = new FilePaneItem { Name = "a.txt", Path = @"C:\a.txt" };
+        var entry2 = new FilePaneItem { Name = "b.txt", Path = @"C:\b.txt" };
 
         vm.OnSelectionChanged([entry1, entry2]);
 
@@ -675,23 +676,23 @@ public class FileSystemViewModelTests
         var vm = await AtPathAsync(_scratch);
         await WaitForLoadAsync(vm);
 
-        Assert.AreEqual("2 folders", vm.FolderCountText);
-        Assert.AreEqual("3 files",   vm.FileCountText);
+        Assert.AreEqual("2 folders", vm.Model.Pane.FolderCountText);
+        Assert.AreEqual("3 files",   vm.Model.Pane.FileCountText);
 
-        var selected = vm.Entries.First(e => !e.IsDirectory);
-        vm.Entries.Add(new FilePaneItem { Name = "ghost", FullPath = @"X:\ghost", IsDirectory = true });
+        var selected = vm.Model.Listing.Entries.First(e => !e.IsFolder);
+        vm.Model.Listing.Entries.Add(new FilePaneItem { Name = "ghost", Path = @"X:\ghost", IsFolder = true });
 
-        vm.OnSelectionChanged([selected]);
+        vm.Model.Pane.Selection = [selected];
 
-        Assert.AreEqual("2 folders", vm.FolderCountText, "selecting must not re-scan Entries");
-        Assert.AreEqual("3 files",   vm.FileCountText,   "selecting must not re-scan Entries");
-        StringAssert.Contains(vm.SelectionSummary, "1 selected");
+        Assert.AreEqual("2 folders", vm.Model.Pane.FolderCountText, "selecting must not re-scan Entries");
+        Assert.AreEqual("3 files",   vm.Model.Pane.FileCountText,   "selecting must not re-scan Entries");
+        StringAssert.Contains(vm.Model.Pane.SelectionSummary, "1 selected");
     }
 
     /// <summary>The constructor kicks the folder load off fire-and-forget; wait for it to settle.</summary>
     private static async Task WaitForLoadAsync(FileSystemViewModel vm)
     {
-        for (var i = 0; i < 200 && (vm.IsLoadingEntries || vm.Entries.Count == 0); i++)
+        for (var i = 0; i < 200 && (vm.Model.Listing.IsLoadingEntries || vm.Model.Listing.Entries.Count == 0); i++)
             await Task.Delay(25);
     }
 }

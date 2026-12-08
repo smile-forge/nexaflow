@@ -1,0 +1,313 @@
+{
+  "branch": "claude/interesting-gagarin-dd8d01",
+  "nodes": {
+    "winfs-file-icons": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/WindowsFileSystemProviderTests.cs",
+            "class": "WindowsFileSystemProviderTests",
+            "method": "AFolder_IsTypedAsTheShellNamesAFolder"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/WindowsFileSystemProviderTests.cs",
+            "class": "WindowsFileSystemProviderTests",
+            "method": "AFile_IsTypedAsTheShellNamesItsKind_AsExplorerShowsIt"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/WindowsFileSystemProviderTests.cs",
+            "class": "WindowsFileSystemProviderTests",
+            "method": "AFileWithNoExtension_IsTypedAsTheShellNamesAPlainFile"
+          }
+        ]
+      }
+    },
+    "winfs-reload-in-place": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FileListReloadTests.cs",
+            "class": "FileListReloadTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FilePaneItemTests.cs",
+            "class": "FilePaneItemTests",
+            "method": "TakeOn_ANewReadingOfTheSameFile_IsTakenOn_AndEachChangeIsSaid"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/RangeObservableCollectionTests.cs",
+            "class": "RangeObservableCollectionTests",
+            "method": "MatchTo_SaysEachDifference_AndKeepsTheRowsItAlreadyHolds"
+          }
+        ]
+      }
+    },
+    "winfs-cloud-status": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.FilePane/FilePaneView.axaml.cs",
+          "class": "FilePaneView",
+          "method": "PlaceFieldColumns"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Model/FileSystemEntry.cs",
+          "class": "FileSystemEntry",
+          "method": "CloudState"
+        },
+        {
+          "type": "node",
+          "target": "iocommon-directory-listing"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Icons/CloudStatusIcon.cs",
+          "class": "CloudStatusIcon"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Cloud/ShellCloudStatuses.cs",
+          "class": "ShellCloudStatuses"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FilePaneItemTests.cs",
+            "class": "FilePaneItemTests",
+            "method": "TakeOn_AFileNowOnlyOnline_SaysItsNewSyncState"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FilePaneItemTests.cs",
+            "class": "FilePaneItemTests",
+            "method": "RecheckStatus_MovesTheRevisionOn_SoItsProviderIsAskedAgain"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.IO/Shell/ShellCloudStatusesTests.cs",
+            "class": "ShellCloudStatusesTests"
+          }
+        ]
+      }
+    },
+    "winfs-tree": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Model/FileSystemTreeNode.cs",
+          "class": "FileSystemTreeNode"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Model/FolderNavigation.cs",
+          "class": "FolderNavigation",
+          "method": "OnTreeNodeSelected"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Visuals.Avalonia.FilePane/FilePaneView.axaml.cs",
+          "class": "FilePaneView",
+          "method": "OnTreeSelectionChanged"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FilePaneTreeNodeTests.cs",
+            "class": "FilePaneTreeNodeTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/TreeExpandToPathTests.cs",
+            "class": "TreeExpandToPathTests"
+          }
+        ]
+      }
+    },
+    "winfs-place-crumbs": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FileSystemPlaceDisplayTests.cs",
+            "class": "FileSystemPlaceDisplayTests"
+          }
+        ]
+      }
+    },
+    "winfs-context-menu": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Visuals.Avalonia.FilePane/FilePaneView.axaml.cs",
+          "class": "FilePaneView",
+          "method": "OnListReleased"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/ViewModels/FileSystemViewModel.cs",
+          "class": "FileSystemViewModel",
+          "method": "BuildContextActions"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.FilePane/FilePaneView.axaml.cs",
+          "class": "FilePaneView",
+          "method": "OnTreeContextRequested"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Model/SelectionActions.cs",
+          "class": "SelectionActions",
+          "method": "ForMenu"
+        }
+      ]
+    },
+    "winfs-drag-drop": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/FileSystemDropTarget.cs",
+          "class": "FileSystemDropTarget"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Operations/FileOperationDestinations.cs",
+          "class": "FileOperationDestinations"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.FilePane/FilePaneView.axaml.cs",
+          "class": "FilePaneView",
+          "method": "ScheduleTreeReveal"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/DragArming.cs",
+          "class": "DragArming"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Views/FileSystemView.axaml.cs",
+          "class": "FileSystemView",
+          "method": "AcceptDropAsync"
+        }
+      ]
+    },
+    "winfs-footer-filter": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.FilePane/FilePaneModel.cs",
+          "class": "FilePaneModel",
+          "method": "ToggleFolderFilter"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.FilePane/FilePaneModel.cs",
+          "class": "FilePaneModel",
+          "method": "RowFilter"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Model/FolderListing.cs",
+          "class": "FolderListing",
+          "method": "ToggleFilter"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Model/FolderListing.cs",
+          "class": "FolderListing",
+          "method": "FilterFor"
+        }
+      ]
+    },
+    "winfs-reader-place": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.FilePane/FilePaneView.axaml.cs",
+          "class": "FilePaneView",
+          "method": "ShowRows"
+        }
+      ]
+    },
+    "winfs-right-drag-menu": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/FileSystemDropTarget.cs",
+          "class": "FileSystemDropTarget",
+          "method": "Capture"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/ViewModels/DropChoiceViewModel.cs",
+          "class": "DropChoiceViewModel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.FilePane/FilePaneView.axaml.cs",
+          "class": "FilePaneView",
+          "method": "DragOutAsync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Behaviors/DropTargetHighlight.cs",
+          "class": "DropTargetHighlight"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/FileSystemDropTarget.cs",
+          "class": "FileSystemDropTarget",
+          "method": "CanExecute"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Views/FileSystemView.axaml.cs",
+          "class": "FileSystemView",
+          "method": "AskPendingChoice"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/DropPlan.cs",
+          "class": "DropPlan"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 12,
+  "touched_nodes": [
+    "winfs-cloud-status",
+    "winfs-context-menu",
+    "winfs-drag-drop",
+    "winfs-file-icons",
+    "winfs-footer-filter",
+    "winfs-place-crumbs",
+    "winfs-reader-place",
+    "winfs-reload-in-place",
+    "winfs-right-drag-menu",
+    "winfs-tree"
+  ]
+}

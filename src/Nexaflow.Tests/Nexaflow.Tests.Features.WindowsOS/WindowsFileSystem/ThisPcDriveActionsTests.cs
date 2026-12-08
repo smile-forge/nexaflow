@@ -75,7 +75,7 @@ public class ThisPcDriveActionsTests
     }
 
     private static FilePaneItem Drive(string letter) =>
-        new() { Name = $"{letter}:\\", FullPath = $"{letter}:\\", IsDirectory = true, IsThisPcItem = true };
+        new() { Name = $"{letter}:\\", Path = $"{letter}:\\", IsFolder = true, Place = new PlaceFacts() };
 
     [TestMethod]
     public void RightClickingADrive_ProducesTheDriveApplicableActions()
@@ -109,7 +109,7 @@ public class ThisPcDriveActionsTests
         var vm = ThisPc();
 
         var actions = vm.BuildContextActions(
-            [new FilePaneItem { Name = "docs", FullPath = @"C:\docs", IsDirectory = true }]);
+            [new FilePaneItem { Name = "docs", Path = @"C:\docs", IsFolder = true }]);
 
         CollectionAssert.Contains(actions.Select(a => a.DisplayName).ToList(), "Folder Only");
     }

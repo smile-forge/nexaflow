@@ -247,7 +247,7 @@ public class ViewletBackingTests
         var canPerform = actions.SnapshotCanPerform().Folder;
 
         string[] Selected(string path) => actions.FilterFolderActions(
-            [new FilePaneItem { Name = "repo", FullPath = path, IsDirectory = true }], canPerform).Select(a => a.DisplayName).ToArray();
+            [new FilePaneItem { Name = "repo", Path = path, IsFolder = true }], canPerform).Select(a => a.DisplayName).ToArray();
         string[] Open(string path) => actions.FilterFolderActions([], canPerform, path).Select(a => a.DisplayName).ToArray();
 
         CollectionAssert.AreEquivalent(new[] { "Anywhere" }, Selected(@"::action-probe\repo"));

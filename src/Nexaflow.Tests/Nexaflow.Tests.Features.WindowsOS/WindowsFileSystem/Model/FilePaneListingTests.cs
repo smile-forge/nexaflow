@@ -2,9 +2,9 @@ using System.IO;
 using NSubstitute;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.WindowsFileSystem.Model;
+using Nexaflow.FilePane;
 using Nexaflow.IO.Common;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.FilePane;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem.Model;
 
@@ -14,7 +14,7 @@ namespace Nexaflow.Tests.Features.WindowsFileSystem.Model;
 /// </summary>
 [TestClass]
 [CoversNode("winfs-filelist")]
-public class FolderListingTests
+public class FilePaneListingTests
 {
     private string _scratch = string.Empty;
 
@@ -46,10 +46,10 @@ public class FolderListingTests
     {
         var model = await ModelHarness.AtAsync(_scratch);
 
-        model.Listing.SortBy(nameof(FilePaneItem.SizeBytes));
+        model.Listing.SortBy(FilePaneSortKeys.Size);
         CollectionAssert.AreEqual(new[] { "zeta", "alpha.txt", "big.txt" }, model.Listing.Entries.Select(e => e.Name).ToArray());
 
-        model.Listing.SortBy(nameof(FilePaneItem.SizeBytes));
+        model.Listing.SortBy(FilePaneSortKeys.Size);
         Assert.IsFalse(model.Listing.SortAscending);
         CollectionAssert.AreEqual(new[] { "zeta", "big.txt", "alpha.txt" }, model.Listing.Entries.Select(e => e.Name).ToArray());
     }
@@ -57,17 +57,17 @@ public class FolderListingTests
     [TestMethod]
     public void AFilter_LetsThroughOnlyItsKind_AndNoFilterLetsThroughEverything()
     {
-        var folder = new FilePaneItem { Name = "f", IsDirectory = true };
+        var folder = new FilePaneItem { Name = "f", IsFolder = true };
         var file   = new FilePaneItem { Name = "g" };
 
-        var folders = FolderListing.FilterFor(EntryFilter.FoldersOnly)!;
-        var files   = FolderListing.FilterFor(EntryFilter.FilesOnly)!;
+        var folders = FilePaneListing.FilterFor(FilePaneFilter.FoldersOnly)!;
+        var files   = FilePaneListing.FilterFor(FilePaneFilter.FilesOnly)!;
 
         Assert.IsTrue(folders(folder));
         Assert.IsFalse(folders(file));
         Assert.IsTrue(files(file));
         Assert.IsFalse(files(folder));
-        Assert.IsNull(FolderListing.FilterFor(EntryFilter.None));
+        Assert.IsNull(FilePaneListing.FilterFor(FilePaneFilter.None));
     }
 
     [TestMethod]
@@ -75,18 +75,33 @@ public class FolderListingTests
     {
         var model = await ModelHarness.AtAsync(_scratch);
 
-        model.Listing.ToggleFilter(EntryFilter.FilesOnly);
-        Assert.AreEqual(EntryFilter.FilesOnly, model.Listing.ActiveFilter);
-        model.Listing.ToggleFilter(EntryFilter.FilesOnly);
-        Assert.AreEqual(EntryFilter.None, model.Listing.ActiveFilter);
+        model.Listing.ToggleFilter(FilePaneFilter.FilesOnly);
+        Assert.AreEqual(FilePaneFilter.FilesOnly, model.Listing.ActiveFilter);
+        model.Listing.ToggleFilter(FilePaneFilter.FilesOnly);
+        Assert.AreEqual(FilePaneFilter.None, model.Listing.ActiveFilter);
 
-        model.Listing.ToggleFilter(EntryFilter.FoldersOnly);
-        model.Listing.SortBy(nameof(FilePaneItem.Modified));
+        model.Listing.ToggleFilter(FilePaneFilter.FoldersOnly);
+        model.Listing.SortBy(FilePaneSortKeys.Modified);
         await model.Navigation.BrowseToAsync(Path.Combine(_scratch, "zeta"));
 
-        Assert.AreEqual(EntryFilter.None, model.Listing.ActiveFilter);
-        Assert.AreEqual(nameof(FilePaneItem.Name), model.Listing.SortColumn);
+        Assert.AreEqual(FilePaneFilter.None, model.Listing.ActiveFilter);
+        Assert.AreEqual(FilePaneSortKeys.Name, model.Listing.SortColumn);
         Assert.IsTrue(model.Listing.SortAscending);
+    }
+
+    [TestMethod]
+    [CoversNode("winfs-reload-in-place")]
+    public async Task ReadingTheFolderAgain_KeepsTheRowsItShows_AndTakesOnWhatChanged()
+    {
+        var model = await ModelHarness.AtAsync(_scratch);
+        var alpha = model.Listing.Entries.Single(e => e.Name == "alpha.txt");
+
+        File.WriteAllText(Path.Combine(_scratch, "alpha.txt"), "a longer alpha");
+        model.Listing.ReadFolder(FilePaneRead.Refresh);
+        await model.Listing.EntriesLoaded;
+
+        Assert.AreSame(alpha, model.Listing.Entries.Single(e => e.Name == "alpha.txt"), "the row the reader is looking at stays");
+        Assert.AreEqual(14L, alpha.Size, "and says what the new reading says");
     }
 
     [TestMethod]
@@ -119,7 +134,7 @@ public class FolderListingTests
         Assert.IsTrue(model.Listing.IsFolderBusy);
         Assert.AreEqual("Deleting…", model.Listing.FolderBusyMessage);
 
-        model.Listing.ReadFolder(inPlace: true);
+        model.Listing.ReadFolder(FilePaneRead.Refresh);
         await model.Listing.EntriesLoaded;
         Assert.AreEqual(0, model.Listing.Entries.Count, "a folder the shell is changing is not enumerated");
 

@@ -84,11 +84,11 @@ public class CopyPathsTests
             shell, Substitute.For<IAIService>(), new Dictionary<Type, IFeatureConfig>(), VirtualFileSystem.Instance).ThisPcTab();
 
         CollectionAssert.Contains(
-            Offered(vm, new FilePaneItem { Name = "docs", FullPath = @"C:\docs", IsDirectory = true }),
+            Offered(vm, new FilePaneItem { Name = "docs", Path = @"C:\docs", IsFolder = true }),
             Str.Get("WindowsFileSystem.Actions.CopyPath"), "a folder in the tree");
 
         CollectionAssert.Contains(
-            Offered(vm, new FilePaneItem { Name = @"C:\", FullPath = @"C:\", IsDirectory = true, IsThisPcItem = true }),
+            Offered(vm, new FilePaneItem { Name = @"C:\", Path = @"C:\", IsFolder = true, Place = new PlaceFacts() }),
             Str.Get("WindowsFileSystem.Actions.CopyPath"), "a drive");
     }
 

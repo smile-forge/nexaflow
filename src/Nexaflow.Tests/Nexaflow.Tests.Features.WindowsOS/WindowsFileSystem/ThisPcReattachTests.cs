@@ -1,14 +1,14 @@
 using System.Linq;
+using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
 /// <summary>
-/// What happens when a This PC tab is shown again. The view attaches its provider subscriptions on every
-/// load, which is every switch back to the tab, and that attach used to rebuild the row list
-/// unconditionally: the rows were replaced, each one flashed back to Loading, and every drive was
-/// re-probed — readiness, capacity, a device query — for an answer it already had. It now compares the
-/// set of places first, so the rebuild happens when something actually moved and not otherwise.
+/// What happens when a This PC tab is shown again. The view lets go of This PC while it is away, and coming
+/// back catches up on what changed meanwhile by reading it again in place: each place keeps the row it
+/// had — a settled one is not sent back to Reading nor probed again for an answer it already has — and a
+/// place that came or went while the tab was away is listed or dropped.
 /// </summary>
 /// <remarks>
 /// Serialized for the same reason <see cref="ThisPcProvidedRowsTests"/> is: a mount is process-wide, so
@@ -20,55 +20,72 @@ namespace Nexaflow.Tests.Features.WindowsFileSystem;
 public class ThisPcReattachTests
 {
     [TestMethod]
-    public void ReattachingWithNothingChanged_KeepsTheRowsItAlreadyHad()
+    public async Task ReattachingWithNothingChanged_KeepsTheRowsItAlreadyHad()
     {
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPcTab();
-        vm.AttachToShell();
+        var vm = await fx.ThisPcAsync();
+        Show(vm);
 
-        var before = vm.Entries.ToArray();
+        var before = vm.Model.Listing.Entries.ToArray();
 
-        vm.DetachFromShell();
-        vm.AttachToShell();
+        Hide(vm);
+        Show(vm);
+        await vm.EntriesLoaded;
 
         // Reference equality, deliberately: a rebuild produces new entry objects even when it produces
         // the same list, and it is the rebuild — not the contents — this is about.
-        CollectionAssert.AreEqual(before, vm.Entries.ToArray(),
+        CollectionAssert.AreEqual(before, vm.Model.Listing.Entries.ToArray(),
             "the rows were rebuilt for a This PC nothing had changed about");
     }
 
+    /// <summary>The view put on screen: it attaches the tab to the shell and shows the pane, which follows This PC.</summary>
+    private static void Show(FileSystemViewModel vm)
+    {
+        vm.AttachToShell();
+        vm.Model.Pane.Attach();
+    }
+
+    /// <summary>The view put away.</summary>
+    private static void Hide(FileSystemViewModel vm)
+    {
+        vm.DetachFromShell();
+        vm.Model.Pane.Detach();
+    }
+
     [TestMethod]
-    public void ReattachingAfterALocationAppeared_RebuildsTheRows()
+    public async Task ReattachingAfterALocationAppeared_RebuildsTheRows()
     {
         using var fx = new ProvidedRootFixture();
-        var vm = fx.ThisPcTab();
-        vm.AttachToShell();
-        var before = vm.Entries.Count;
+        var vm = await fx.ThisPcAsync();
+        Show(vm);
+        var before = vm.Model.Listing.Entries.Count;
 
-        vm.DetachFromShell();
+        Hide(vm);
         using var arrived = new ProvidedRootFixture();   // contributed while nobody was listening
-        vm.AttachToShell();
+        Show(vm);
+        await vm.EntriesLoaded;
 
-        Assert.AreEqual(before + 1, vm.Entries.Count);
-        Assert.IsTrue(vm.Entries.Any(e => e.ProviderId == arrived.MountId),
+        Assert.AreEqual(before + 1, vm.Model.Listing.Entries.Count);
+        Assert.IsTrue(vm.Model.Listing.Entries.Any(e => e.Path == arrived.VirtualRoot),
             "a location that appeared while the tab was away never showed up");
     }
 
     [TestMethod]
-    public void ReattachingAfterALocationWentAway_RebuildsTheRows()
+    public async Task ReattachingAfterALocationWentAway_RebuildsTheRows()
     {
         using var fx = new ProvidedRootFixture();
         var going = new ProvidedRootFixture();
 
-        var vm = fx.ThisPcTab();
-        vm.AttachToShell();
-        Assert.IsTrue(vm.Entries.Any(e => e.ProviderId == going.MountId), "fixture never listed");
+        var vm = await fx.ThisPcAsync();
+        Show(vm);
+        Assert.IsTrue(vm.Model.Listing.Entries.Any(e => e.Path == going.VirtualRoot), "fixture never listed");
 
-        vm.DetachFromShell();
+        Hide(vm);
         going.Dispose();
-        vm.AttachToShell();
+        Show(vm);
+        await vm.EntriesLoaded;
 
-        Assert.IsFalse(vm.Entries.Any(e => e.ProviderId == going.MountId),
+        Assert.IsFalse(vm.Model.Listing.Entries.Any(e => e.Path == going.VirtualRoot),
             "a location that went while the tab was away is still listed");
     }
 }

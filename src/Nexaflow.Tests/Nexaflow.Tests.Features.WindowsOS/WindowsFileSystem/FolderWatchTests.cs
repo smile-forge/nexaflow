@@ -5,6 +5,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.Viewlets;
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Features.WindowsFileSystem.FileSystems;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -53,10 +54,10 @@ public class FolderWatchTests
         var vm = await OpenAsync();
         Assert.AreEqual(0, _watches.Count, "nothing is watched before the view is on screen");
 
-        vm.AttachToShell();
+        Show(vm);
         Assert.AreEqual(_scratch, _watches.Single().Path);
 
-        vm.DetachFromShell();
+        Hide(vm);
         _watches.Single().Handle.Received(1).Dispose();
     }
 
@@ -64,21 +65,21 @@ public class FolderWatchTests
     public async Task AFileTheShellTellsOf_IsListed_WithoutARefresh()
     {
         var vm = await OpenAsync();
-        vm.AttachToShell();
+        Show(vm);
 
         var made = Path.Combine(_scratch, "made.txt");
         File.WriteAllText(made, "x");
         _watches.Single().OnChanged(new FolderChange(new HashSet<string> { made }, Whole: false));
 
-        await UntilAsync(() => vm.Entries.Any(entry => entry.Name == "made.txt"));
-        Assert.IsTrue(vm.Entries.Any(entry => entry.Name == "first.txt"), "what was there stays");
+        await UntilAsync(() => vm.Model.Listing.Entries.Any(entry => entry.Name == "made.txt"));
+        Assert.IsTrue(vm.Model.Listing.Entries.Any(entry => entry.Name == "first.txt"), "what was there stays");
     }
 
     [TestMethod]
     public async Task MovingToAnotherFolder_WatchesThatOne_AndLetsTheLastGo()
     {
         var vm = await OpenAsync();
-        vm.AttachToShell();
+        Show(vm);
 
         var sub = Path.Combine(_scratch, "sub");
         await vm.BrowseToAsync(sub);
@@ -92,13 +93,13 @@ public class FolderWatchTests
     public async Task ComingBack_CatchesUpOnWhatChangedWhileAway()
     {
         var vm = await OpenAsync();
-        vm.AttachToShell();
-        vm.DetachFromShell();
+        Show(vm);
+        Hide(vm);
 
         File.WriteAllText(Path.Combine(_scratch, "meanwhile.txt"), "x");
-        vm.AttachToShell();
+        Show(vm);
 
-        await UntilAsync(() => vm.Entries.Any(entry => entry.Name == "meanwhile.txt"));
+        await UntilAsync(() => vm.Model.Listing.Entries.Any(entry => entry.Name == "meanwhile.txt"));
     }
 
     [TestMethod]
@@ -106,15 +107,29 @@ public class FolderWatchTests
     {
         var vm = await OpenAsync();
 
-        Assert.IsFalse(vm.ShowsCloudStatus);
-        Assert.IsTrue(vm.Entries.All(entry => entry.CloudState == Nexaflow.IO.Common.Cloud.CloudFileState.None));
+        Assert.AreEqual(0, vm.Model.Location.Folder!.Fields.Count);
+        Assert.IsTrue(vm.Model.Listing.Entries.All(entry => !entry.Facets.ContainsKey(WindowsFileSystemProvider.CloudField)));
     }
 
     private async Task<FileSystemViewModel> OpenAsync()
     {
         var vm = new FileBrowserRuntime(_shell, Substitute.For<IAIService>(), new Dictionary<Type, IFeatureConfig>(), VirtualFileSystem.Instance).Browse(_scratch);
-        await UntilAsync(() => !vm.IsLoadingEntries && vm.Entries.Count > 0);
+        await UntilAsync(() => !vm.Model.Listing.IsLoadingEntries && vm.Model.Listing.Entries.Count > 0);
         return vm;
+    }
+
+    /// <summary>The view put on screen: it attaches the tab to the shell and shows the pane, which watches its place.</summary>
+    private static void Show(FileSystemViewModel vm)
+    {
+        vm.AttachToShell();
+        vm.Model.Pane.Attach();
+    }
+
+    /// <summary>The view put away.</summary>
+    private static void Hide(FileSystemViewModel vm)
+    {
+        vm.DetachFromShell();
+        vm.Model.Pane.Detach();
     }
 
     private static async Task UntilAsync(Func<bool> done)

@@ -9,6 +9,7 @@ using Nexaflow.Features.WindowsFileSystem.FileActions;
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.IO.Common;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.FilePane;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -91,7 +92,7 @@ public class FileBrowserResponsivenessTests
     private static async Task LoadedAsync(FileSystemViewModel vm, string folder)
     {
         await vm.Browsing;
-        await Until(() => !vm.IsLoadingEntries && vm.CurrentPath == folder && vm.Entries.Count > 0, $"{folder} to list");
+        await Until(() => !vm.Model.Listing.IsLoadingEntries && vm.CurrentPath == folder && vm.Model.Listing.Entries.Count > 0, $"{folder} to list");
     }
 
     // ── The folder left behind ────────────────────────────────────────────────
@@ -106,16 +107,16 @@ public class FileBrowserResponsivenessTests
 
         var emptied = false;
         var held    = false;
-        vm.Entries.CollectionChanged += (_, _) => emptied |= vm.Entries.Count == 0;
-        vm.PropertyChanged += (_, e) => held |= e.PropertyName == nameof(FileSystemViewModel.HoldsPreviousFolder) && vm.HoldsPreviousFolder;
+        vm.Model.Listing.Entries.CollectionChanged += (_, _) => emptied |= vm.Model.Listing.Entries.Count == 0;
+        vm.Model.Listing.PropertyChanged += (_, e) => held |= e.PropertyName == nameof(FilePaneListing.HoldsPreviousFolder) && vm.Model.Listing.HoldsPreviousFolder;
 
         await vm.BrowseToAsync(next);
         await LoadedAsync(vm, next);
 
         Assert.IsTrue(held, "the rows of the folder left stood, marked as such, while the next was read");
         Assert.IsFalse(emptied, "the list never went empty between the two folders");
-        Assert.IsFalse(vm.HoldsPreviousFolder, "the next folder's rows replaced them");
-        CollectionAssert.AreEqual(new[] { "c.txt" }, vm.Entries.Select(e => e.Name).ToArray());
+        Assert.IsFalse(vm.Model.Listing.HoldsPreviousFolder, "the next folder's rows replaced them");
+        CollectionAssert.AreEqual(new[] { "c.txt" }, vm.Model.Listing.Entries.Select(e => e.Name).ToArray());
     }
 
     [TestMethod]
@@ -128,19 +129,19 @@ public class FileBrowserResponsivenessTests
 
         // The grace runs out the moment the rows are marked as left behind, before the next folder can answer.
         int? rowsWhenTakenDown = null;
-        vm.PropertyChanged += (_, e) =>
+        vm.Model.Listing.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName != nameof(FileSystemViewModel.HoldsPreviousFolder) || !vm.HoldsPreviousFolder) return;
+            if (e.PropertyName != nameof(FilePaneListing.HoldsPreviousFolder) || !vm.Model.Listing.HoldsPreviousFolder) return;
             Timer(Grace).Elapse();
-            rowsWhenTakenDown = vm.Entries.Count;
+            rowsWhenTakenDown = vm.Model.Listing.Entries.Count;
         };
 
         await vm.BrowseToAsync(next);
         await LoadedAsync(vm, next);
 
         Assert.AreEqual(0, rowsWhenTakenDown, "past its grace the folder left behind comes down, and the list shows it is reading");
-        Assert.IsFalse(vm.HoldsPreviousFolder);
-        CollectionAssert.AreEqual(new[] { "c.txt" }, vm.Entries.Select(e => e.Name).ToArray());
+        Assert.IsFalse(vm.Model.Listing.HoldsPreviousFolder);
+        CollectionAssert.AreEqual(new[] { "c.txt" }, vm.Model.Listing.Entries.Select(e => e.Name).ToArray());
     }
 
     [TestMethod]
@@ -149,15 +150,17 @@ public class FileBrowserResponsivenessTests
         // This PC's places are shown by the drive list; the file list a folder opens into must not show them.
         var left = Path.Combine(_scratch, "left");
         var vm = Runtime().ThisPcTab();
-        Assert.IsTrue(vm.Entries.Count > 0, "This PC lists its places");
+        await vm.Browsing;
+        await vm.EntriesLoaded;
+        Assert.IsTrue(vm.Model.Listing.Entries.Count > 0, "This PC lists its places");
 
         var held = false;
-        vm.PropertyChanged += (_, e) => held |= e.PropertyName == nameof(FileSystemViewModel.HoldsPreviousFolder) && vm.HoldsPreviousFolder;
+        vm.Model.Listing.PropertyChanged += (_, e) => held |= e.PropertyName == nameof(FilePaneListing.HoldsPreviousFolder) && vm.Model.Listing.HoldsPreviousFolder;
         await vm.BrowseToAsync(left);
         await LoadedAsync(vm, left);
 
         Assert.IsFalse(held);
-        Assert.IsFalse(vm.Entries.Any(e => e.IsThisPcItem), "only the folder's rows are listed");
+        Assert.IsFalse(vm.Model.Listing.Entries.Any(e => e.Place is not null), "only the folder's rows are listed");
     }
 
     // ── The action strip ──────────────────────────────────────────────────────
@@ -174,7 +177,7 @@ public class FileBrowserResponsivenessTests
         if (settle.IsRunning) settle.Elapse();   // the arrival's own empty selection
         bool OffersCopyPath() => vm.FileActions.Any(t => t.Action is FolderActionAdapter { Inner: CopyPaths });
 
-        vm.OnSelectionChanged([vm.Entries.First(e => e.Name == "one")]);
+        vm.OnSelectionChanged([vm.Model.Listing.Entries.First(e => e.Name == "one")]);
         await Until(OffersCopyPath, "the folder's actions");
         Assert.IsTrue(settle.IsRunning, "answering opened the settle window");
 
@@ -197,14 +200,14 @@ public class FileBrowserResponsivenessTests
         var settle = Timer(Settle);
         if (settle.IsRunning) settle.Elapse();
 
-        vm.OnSelectionChanged([vm.Entries.First(e => e.Name == "one")]);
+        vm.OnSelectionChanged([vm.Model.Listing.Entries.First(e => e.Name == "one")]);
         await Until(() => vm.FileActions.Any(t => t.Action is FolderActionAdapter { Inner: CopyPaths }), "one's actions");
         var tiles = vm.FileActions.ToList();
         settle.Elapse();
 
         var changes = 0;
         vm.FileActions.CollectionChanged += (_, e) => changes++;
-        vm.OnSelectionChanged([vm.Entries.First(e => e.Name == "two")]);
+        vm.OnSelectionChanged([vm.Model.Listing.Entries.First(e => e.Name == "two")]);
         await Task.Delay(200);
 
         Assert.AreEqual(0, changes, "the strip did not change: the same actions, the same tiles");

@@ -53,14 +53,14 @@ public class FileSystemKeyboardHandlerTests
     {
         var path = Path.Combine(_scratch, name);
         Directory.CreateDirectory(path);
-        return new FilePaneItem { Name = name, FullPath = path, IsDirectory = true };
+        return new FilePaneItem { Name = name, Path = path, IsFolder = true };
     }
 
     [TestMethod]
     public async Task ShiftEnter_isOffered_forASingleSelection()
     {
         var vm = await AtScratchAsync();
-        vm.OnSelectionChanged([Subfolder("one")]);
+        vm.Model.Pane.Selection = [Subfolder("one")];
 
         Assert.IsTrue(new FileSystemKeyboardHandler(vm).CanProcessKey(ConsoleKey.Enter, KeyModifiers.Shift));
     }
@@ -69,7 +69,7 @@ public class FileSystemKeyboardHandlerTests
     public async Task ShiftEnter_isNotOffered_withNoSelection()
     {
         var vm = await AtScratchAsync();
-        vm.OnSelectionChanged([]);
+        vm.Model.Pane.Selection = [];
 
         Assert.IsFalse(new FileSystemKeyboardHandler(vm).CanProcessKey(ConsoleKey.Enter, KeyModifiers.Shift));
     }
@@ -78,7 +78,7 @@ public class FileSystemKeyboardHandlerTests
     public async Task ShiftEnter_isNotOffered_forAMultiSelection()
     {
         var vm = await AtScratchAsync();
-        vm.OnSelectionChanged([Subfolder("one"), Subfolder("two")]);
+        vm.Model.Pane.Selection = [Subfolder("one"), Subfolder("two")];
 
         Assert.IsFalse(new FileSystemKeyboardHandler(vm).CanProcessKey(ConsoleKey.Enter, KeyModifiers.Shift),
             "Open mirrors a double-click, which acts on exactly one row.");
@@ -88,7 +88,7 @@ public class FileSystemKeyboardHandlerTests
     public async Task PlainEnter_isNeverClaimed_soTheAiInputKeepsIt()
     {
         var vm = await AtScratchAsync();
-        vm.OnSelectionChanged([Subfolder("one")]);
+        vm.Model.Pane.Selection = [Subfolder("one")];
 
         Assert.IsFalse(new FileSystemKeyboardHandler(vm).CanProcessKey(ConsoleKey.Enter, KeyModifiers.None));
     }
@@ -98,11 +98,11 @@ public class FileSystemKeyboardHandlerTests
     {
         var vm = await AtScratchAsync();
         var target = Subfolder("target");
-        vm.OnSelectionChanged([target]);
+        vm.Model.Pane.Selection = [target];
 
         Assert.IsTrue(new FileSystemKeyboardHandler(vm).ProcessKey(ConsoleKey.Enter, KeyModifiers.Shift));
         await vm.Browsing;
-        Assert.AreEqual(target.FullPath, vm.CurrentPath,
+        Assert.AreEqual(target.Path, vm.CurrentPath,
             "Shift+Enter must route through OpenEntryCommand, which navigates into a selected folder.");
     }
 }

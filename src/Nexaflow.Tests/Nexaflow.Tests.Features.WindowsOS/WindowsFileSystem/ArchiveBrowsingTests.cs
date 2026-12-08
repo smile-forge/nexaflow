@@ -35,13 +35,13 @@ public class ArchiveBrowsingTests
     {
         using var fix = new Fixture();
         await fix.Vm.BrowseToAsync(fix.ZipPath);
-        await fix.Vm.EntriesLoaded;
+        await fix.Vm.Model.Listing.EntriesLoaded;
 
         Assert.AreEqual(fix.ZipPath, fix.Vm.CurrentPath);
-        var names = fix.Vm.Entries.Select(e => e.Name).ToHashSet();
+        var names = fix.Vm.Model.Listing.Entries.Select(e => e.Name).ToHashSet();
         CollectionAssert.AreEquivalent(new[] { "docs", "readme.txt" }, names.ToList());
-        Assert.IsTrue(fix.Vm.Entries.Single(e => e.Name == "docs").IsDirectory);
-        Assert.IsFalse(fix.Vm.Entries.Single(e => e.Name == "readme.txt").IsDirectory);
+        Assert.IsTrue(fix.Vm.Model.Listing.Entries.Single(e => e.Name == "docs").IsFolder);
+        Assert.IsFalse(fix.Vm.Model.Listing.Entries.Single(e => e.Name == "readme.txt").IsFolder);
     }
 
     [TestMethod]
@@ -49,9 +49,9 @@ public class ArchiveBrowsingTests
     {
         using var fix = new Fixture();
         await fix.Vm.BrowseToAsync(Path.Combine(fix.ZipPath, "docs"));
-        await fix.Vm.EntriesLoaded;
+        await fix.Vm.Model.Listing.EntriesLoaded;
 
-        var names = fix.Vm.Entries.Select(e => e.Name).ToList();
+        var names = fix.Vm.Model.Listing.Entries.Select(e => e.Name).ToList();
         CollectionAssert.AreEqual(new[] { "guide.md" }, names);
     }
 
@@ -60,12 +60,12 @@ public class ArchiveBrowsingTests
     {
         using var fix = new Fixture();
         // Simulate the browser sitting in the real folder, then double-clicking the zip.
-        var zipEntry = new FilePaneItem { Name = "a.zip", FullPath = fix.ZipPath, IsDirectory = false };
+        var zipEntry = new FilePaneItem { Name = "a.zip", Path = fix.ZipPath };
         await fix.Vm.OpenEntryCommand.ExecuteAsync(zipEntry);
-        await fix.Vm.EntriesLoaded;
+        await fix.Vm.Model.Listing.EntriesLoaded;
 
         Assert.AreEqual(fix.ZipPath, fix.Vm.CurrentPath);
-        Assert.IsTrue(fix.Vm.Entries.Any(e => e.Name == "readme.txt"));
+        Assert.IsTrue(fix.Vm.Model.Listing.Entries.Any(e => e.Name == "readme.txt"));
     }
 
     private sealed class Fixture : IDisposable

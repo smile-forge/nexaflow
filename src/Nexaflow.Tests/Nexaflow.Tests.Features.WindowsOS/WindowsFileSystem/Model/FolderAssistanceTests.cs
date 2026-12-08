@@ -52,9 +52,9 @@ public class FolderAssistanceTests
     }
 
     [TestMethod]
-    public void OnThisPc_TheAssistantReachesEveryDrive_AndActingIsHighRisk()
+    public async Task OnThisPc_TheAssistantReachesEveryDrive_AndActingIsHighRisk()
     {
-        var model = ModelHarness.ThisPcTab();
+        var model = await ModelHarness.ThisPcAsync();
 
         Assert.AreEqual("This PC", model.Assistance.GetSecurityContext());
         Assert.AreEqual(ContextSecurityRisk.High, model.Assistance.GetContextSecurityRisk());

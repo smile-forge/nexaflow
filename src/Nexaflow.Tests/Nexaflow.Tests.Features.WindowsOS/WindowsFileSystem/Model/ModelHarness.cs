@@ -35,11 +35,12 @@ internal static class ModelHarness
         return model;
     }
 
-    /// <summary>A model opened on This PC.</summary>
-    public static FileSystemModel ThisPc(IShellServices? shell = null)
+    /// <summary>A model opened on This PC, once it has listed its places.</summary>
+    public static async Task<FileSystemModel> ThisPcAsync(IShellServices? shell = null)
     {
         var model = Runtime(shell).OpenModel();
-        model.Navigation.StartAtThisPc();
+        await model.Navigation.StartAtHome();
+        await model.Listing.EntriesLoaded;
         return model;
     }
 

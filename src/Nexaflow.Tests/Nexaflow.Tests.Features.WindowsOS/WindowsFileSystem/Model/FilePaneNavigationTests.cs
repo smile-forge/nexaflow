@@ -1,5 +1,6 @@
 using System.IO;
 using Nexaflow.Features.WindowsFileSystem.Model;
+using Nexaflow.FilePane;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem.Model;
@@ -10,7 +11,7 @@ namespace Nexaflow.Tests.Features.WindowsFileSystem.Model;
 /// </summary>
 [TestClass]
 [CoversNode("winfs-breadcrumb")]
-public class FolderNavigationTests
+public class FilePaneNavigationTests
 {
     private string _scratch = string.Empty;
     private string _child = string.Empty;
@@ -47,14 +48,14 @@ public class FolderNavigationTests
     public async Task TheTrail_RunsFromTheTreesRoot_ToTheOpenFolder()
     {
         var model = await ModelHarness.AtAsync(_scratch);
-        IReadOnlyList<(string Label, string Path)>? trail = null;
-        model.Navigation.NavigationChanged += segments => trail = segments;
+        IReadOnlyList<FilePaneCrumb>? trail = null;
+        model.Navigation.NavigationChanged += crumbs => trail = crumbs;
 
         await model.Navigation.BrowseToAsync(_child);
 
         Assert.IsNotNull(trail);
-        Assert.AreEqual((Path.GetFileName(_scratch), _scratch), trail[0]);
-        Assert.AreEqual(("child", _child), trail[^1]);
+        Assert.AreEqual(new FilePaneCrumb(Path.GetFileName(_scratch), _scratch), trail[0]);
+        Assert.AreEqual(new FilePaneCrumb("child", _child), trail[^1]);
     }
 
     [TestMethod]
@@ -69,15 +70,15 @@ public class FolderNavigationTests
     }
 
     [TestMethod]
-    public void ThisPc_ListsItsPlaces_UnderOneCrumb_WithThisPcAtTheTreesRoot()
+    public async Task ThisPc_ListsItsPlaces_UnderOneCrumb_WithThisPcAtTheTreesRoot()
     {
-        var model = ModelHarness.ThisPcTab();
+        var model = await ModelHarness.ThisPcAsync();
 
-        Assert.IsTrue(model.Location.IsThisPc);
+        Assert.IsTrue(model.Location.IsHome);
         Assert.AreEqual(string.Empty, model.Location.CurrentPath);
-        Assert.AreEqual(TreeNodeKind.ThisPc, model.Navigation.TreeRoots.Single().Kind);
+        Assert.AreEqual(FilePaneNodeKind.Home, model.Navigation.TreeRoots.Single().Kind);
         Assert.IsTrue(model.Listing.Entries.Count > 0, "this machine has at least one drive");
-        Assert.IsTrue(model.Listing.Entries.All(e => e.IsThisPcItem && e.IsDirectory));
+        Assert.IsTrue(model.Listing.Entries.All(e => e.Place is not null && e.IsFolder));
         Assert.AreEqual(model.Listing.Entries.Count, model.Listing.FolderCount);
     }
 
@@ -87,11 +88,12 @@ public class FolderNavigationTests
         var model = await ModelHarness.AtAsync(_scratch);
         model.Listing.ListingFailure = "stale";
 
-        model.Navigation.GoToThisPc(rebuildTree: true);
+        await model.Navigation.GoHomeAsync();
+        await model.Listing.EntriesLoaded;
 
-        Assert.IsTrue(model.Location.IsThisPc);
+        Assert.IsTrue(model.Location.IsHome);
         Assert.IsFalse(model.Location.InContainer);
         Assert.IsNull(model.Listing.ListingFailure);
-        Assert.IsTrue(model.Listing.Entries.All(e => e.IsThisPcItem));
+        Assert.IsTrue(model.Listing.Entries.All(e => e.Place is not null));
     }
 }

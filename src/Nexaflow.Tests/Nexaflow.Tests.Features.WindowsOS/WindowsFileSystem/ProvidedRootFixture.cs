@@ -53,8 +53,14 @@ internal sealed class ProvidedRootFixture : IDisposable
               .Returns(ci => { ci.Arg<Action>()(); return Task.CompletedTask; });
     }
 
-    public FileSystemViewModel ThisPc()
-        => new FileBrowserRuntime(_shell, Substitute.For<IAIService>(), new Dictionary<Type, IFeatureConfig>(), VirtualFileSystem.Instance).ThisPcTab();
+    /// <summary>A browser opened on This PC, once it has listed its places; each place settles as its probe answers.</summary>
+    public async Task<FileSystemViewModel> ThisPcAsync()
+    {
+        var vm = new FileBrowserRuntime(_shell, Substitute.For<IAIService>(), new Dictionary<Type, IFeatureConfig>(), VirtualFileSystem.Instance).ThisPcTab();
+        await vm.Browsing;
+        await vm.EntriesLoaded;
+        return vm;
+    }
 
     /// <summary>A browser opened directly at a folder (the "rooted" mode), for the real-path journey.</summary>
     public async Task<FileSystemViewModel> AtAsync(string folder)

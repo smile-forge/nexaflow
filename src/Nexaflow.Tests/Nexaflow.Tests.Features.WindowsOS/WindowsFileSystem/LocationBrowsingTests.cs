@@ -107,23 +107,23 @@ public sealed class LocationBrowsingTests
     public async Task AFolderOnALocationThatReportsPermissions_ShowsThem()
     {
         var onLocation = await AtAsync($@"{Root}\docs");
-        Assert.IsTrue(onLocation.ShowsPosixColumns);
+        Assert.IsTrue(onLocation.Model.Location.Folder!.ShowsPosix);
 
         var onDisk = await AtAsync(TestTemp.CreateSubdirectory("nexa-posix-").FullName);
-        Assert.IsFalse(onDisk.ShowsPosixColumns, "a folder on this disk reports no permissions");
+        Assert.IsFalse(onDisk.Model.Location.Folder!.ShowsPosix, "a folder on this disk reports no permissions");
     }
 
     [TestMethod]
     public async Task NamesThatDifferOnlyByCase_AreTwoRows_AndStaySoWhenReadAgain()
     {
         var vm = await AtAsync($@"{Root}\docs");
-        CollectionAssert.AreEquivalent(new[] { "a.txt", "A.txt" }, vm.Entries.Select(e => e.Name).ToArray());
+        CollectionAssert.AreEquivalent(new[] { "a.txt", "A.txt" }, vm.Model.Listing.Entries.Select(e => e.Name).ToArray());
 
         await _vfs.WriteAllTextAsync($@"{Root}\docs\b.txt", "new");
         vm.Refresh();
         await vm.EntriesLoaded;
 
-        CollectionAssert.AreEquivalent(new[] { "a.txt", "A.txt", "b.txt" }, vm.Entries.Select(e => e.Name).ToArray());
+        CollectionAssert.AreEquivalent(new[] { "a.txt", "A.txt", "b.txt" }, vm.Model.Listing.Entries.Select(e => e.Name).ToArray());
     }
 
     [TestMethod]
@@ -131,22 +131,22 @@ public sealed class LocationBrowsingTests
     {
         await _vfs.CreateDirectoryAsync($@"{Root}\later");
         var vm = await AtAsync($@"{Root}\later");
-        Assert.IsFalse(vm.HasListingFailure);
+        Assert.IsFalse(vm.Model.Pane.HasListingFailure);
 
         // Taken away while it is open — the distro shut down, the folder removed from inside Linux — and read again.
         await _vfs.DeleteAsync($@"{Root}\later", recursive: true);
         vm.Refresh();
         await vm.EntriesLoaded;
-        Assert.IsTrue(vm.HasListingFailure, "a folder that cannot be read says so rather than showing an empty list");
-        Assert.IsFalse(string.IsNullOrEmpty(vm.ListingFailureText));
+        Assert.IsTrue(vm.Model.Pane.HasListingFailure, "a folder that cannot be read says so rather than showing an empty list");
+        Assert.IsFalse(string.IsNullOrEmpty(vm.Model.Pane.ListingFailureText));
 
         await _vfs.CreateDirectoryAsync($@"{Root}\later");
         await _vfs.WriteAllTextAsync($@"{Root}\later\here.txt", "here");
-        vm.RetryListingCommand.Execute(null);
+        vm.Model.Pane.RetryListingCommand.Execute(null);
         await vm.EntriesLoaded;
 
-        Assert.IsFalse(vm.HasListingFailure);
-        Assert.AreEqual("here.txt", vm.Entries.Single().Name);
+        Assert.IsFalse(vm.Model.Pane.HasListingFailure);
+        Assert.AreEqual("here.txt", vm.Model.Listing.Entries.Single().Name);
     }
 
     [TestMethod]
@@ -161,9 +161,9 @@ public sealed class LocationBrowsingTests
         var entry = new FilePaneItem
         {
             Name          = "x",
-            IsDirectory   = folder,
-            PosixMode     = (UnixFileMode)mode,
-            SymlinkTarget = link ? "/elsewhere" : null,
+            IsFolder   = folder,
+            PosixMode  = (UnixFileMode)mode,
+            LinkTarget = link ? "/elsewhere" : null,
         };
         Assert.AreEqual(expected, entry.PermissionsLabel);
     }
@@ -179,6 +179,7 @@ public sealed class LocationBrowsingTests
         var vm = await AtAsync($@"{Root}\docs");
 
         vm.AttachToShell();
+        vm.Model.Pane.Attach();
 
         _shell.DidNotReceiveWithAnyArgs().WatchFolder(default!, default!);
     }
@@ -291,19 +292,20 @@ public sealed class LocationBrowsingTests
         await _vfs.CreateDirectoryAsync(_vfs.ChildPath($@"{Root}\docs", "q:3"));
 
         var vm  = await AtAsync($@"{Root}\docs");
-        var row = vm.Entries.Single(e => e.Name == "at 12%3A30.txt");
+        var row = vm.Model.Listing.Entries.Single(e => e.Name == "at 12%3A30.txt");
         Assert.AreEqual("at 12:30.txt", row.ShownName, "the row shows the name, not the segment its path holds");
 
-        var node = new FilePaneTreeNode("docs", $@"{Root}\docs", _vfs);
-        await node.LoadChildrenAsync();
+        var node = new FilePaneTreeNode("docs", $@"{Root}\docs", vm.Model.Pane.Source);
+        node.IsExpanded = true;
+        for (var i = 0; i < 200 && !node.Children.Any(c => c.Name == "q:3"); i++) await Task.Delay(10);
         CollectionAssert.Contains(node.Children.Select(c => c.Name).ToArray(), "q:3");
-        Assert.AreEqual($@"{Root}\docs\q%3A3", node.Children.Single(c => c.Name == "q:3").FullPath);
+        Assert.AreEqual($@"{Root}\docs\q%3A3", node.Children.Single(c => c.Name == "q:3").Path);
     }
 
     [TestMethod]
     public void ALink_ShowsWhereItPoints_AfterItsName()
     {
-        var link = new FilePaneItem { Name = "python3", SymlinkTarget = "/usr/bin/python3.12" };
+        var link = new FilePaneItem { Name = "python3", LinkTarget = "/usr/bin/python3.12" };
         var file = new FilePaneItem { Name = "notes.txt" };
 
         Assert.IsTrue(link.IsLink);

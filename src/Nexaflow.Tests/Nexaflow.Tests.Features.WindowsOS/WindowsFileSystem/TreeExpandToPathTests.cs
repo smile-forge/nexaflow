@@ -48,7 +48,7 @@ public class TreeExpandToPathTests
     }
 
     private static FilePaneTreeNode Node(FileSystemViewModel vm, string name)
-        => vm.TreeRoots[0].Children.Single(c => c.Name == name);
+        => vm.Model.Navigation.TreeRoots[0].Children.Single(c => c.Name == name);
 
     [TestMethod]
     public async Task ExpandTo_Target_IsExpandedAndSelected()

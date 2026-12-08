@@ -51,7 +51,7 @@ public class FolderActionMatchingTests
         var manager = ManagerWithImageActions();
         var selected = new List<FilePaneItem>
         {
-            new() { Name = Path.GetFileName(dir), FullPath = dir, IsDirectory = true },
+            new() { Name = Path.GetFileName(dir), Path = dir, IsFolder = true },
         };
         var canPerform = manager.SnapshotCanPerform().Folder;
         return manager.FilterFolderActions(selected, canPerform)
@@ -170,7 +170,7 @@ public class FolderActionMatchingTests
             var manager = new FileActionManager(new FileBrowserRuntime(shell, ai, new Dictionary<Type, IFeatureConfig>(), VirtualFileSystem.Instance).Registry);
 
             // Selecting the .zip (browsed as a container) — its entries include .dcm files, so "As DICOM" applies.
-            var selected = new List<FilePaneItem> { new() { Name = "study.zip", FullPath = zip, IsDirectory = true } };
+            var selected = new List<FilePaneItem> { new() { Name = "study.zip", Path = zip, IsFolder = true } };
             var names = manager.FilterFolderActions(selected, manager.SnapshotCanPerform().Folder)
                                .Select(a => a.DisplayName).ToList();
 
