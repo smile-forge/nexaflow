@@ -1,4 +1,4 @@
-using Nexaflow.Localization.Formatting;
+
 
 namespace Nexaflow.Features.WindowsApps.Models;
 
@@ -14,7 +14,7 @@ public sealed record AppAddOn(
     string PackageFullName,
     long? SizeBytes)
 {
-    public string SizeText => SizeBytes is { } b && b > 0 ? SizeFormatter.FormatBytes(b) : "—";
+    public string SizeText => InstalledAppText.Size(SizeBytes);
 
     /// <summary>Publisher + version on one muted line under the add-on name; blank when neither is known.</summary>
     public string Subtitle => string.Join(" · ",

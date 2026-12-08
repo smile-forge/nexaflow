@@ -64,6 +64,7 @@
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Conversion\Nexaflow.Features.Conversion.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Office\Nexaflow.Features.Office.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Network\Nexaflow.Features.Network.csproj" />
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.WindowsApps\Nexaflow.Features.WindowsApps.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Web\Nexaflow.Features.Web.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Markdown\Nexaflow.Features.Markdown.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Pdf\Nexaflow.Features.Pdf.csproj" />

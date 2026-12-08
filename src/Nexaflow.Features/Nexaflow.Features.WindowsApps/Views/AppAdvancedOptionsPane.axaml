@@ -1,0 +1,253 @@
+<!--
+    The Store app "Advanced options" pane: who the app is, then a card for each thing Windows lets you do to it — whether it
+    runs in the background, Terminate, Repair, Reset, Move to another drive — and its add-ons. The last operation's outcome
+    shows under the cards, and while one runs a veil over the cards (not the header, so the pane can still be closed) says
+    nothing else may start.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.WindowsApps.ViewModels"
+             xmlns:m="using:Nexaflow.Features.WindowsApps.Models"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.WindowsApps.Views.AppAdvancedOptionsPane"
+             x:DataType="vm:AppAdvancedOptionsViewModel"
+             AutomationProperties.AutomationId="WindowsApps_AdvancedPane">
+
+    <UserControl.Styles>
+        <!-- One card per section; the Move card is called out when "Move…" opened the pane. -->
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="12"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+        </Style>
+        <Style Selector="Border.card.called">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+
+        <Style Selector="TextBlock.title">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+        </Style>
+        <Style Selector="TextBlock.body">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <Style Selector="TextBlock.factLabel">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="0,0,10,2"/>
+        </Style>
+        <Style Selector="TextBlock.factValue">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="0,0,0,2"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+
+        <!-- An action inside a card: a quiet framed button, outlined in the accent under the pointer. -->
+        <Style Selector="Button.card">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="14,5"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.card:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="Button.card:disabled">
+            <Setter Property="Opacity" Value="0.45"/>
+        </Style>
+        <Style Selector="Button.card:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <!-- Reset and removing an add-on destroy something: the same shape, in the danger colour. -->
+        <Style Selector="Button.card.danger">
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+        </Style>
+        <Style Selector="Button.card.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid Background="{DynamicResource BgBrush}" RowDefinitions="Auto,*">
+
+        <!-- ── Pane header ── -->
+        <Grid Grid.Row="0" Margin="12,10,8,8" ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="0">
+                <TextBlock Text="{loc:Str WindowsApps.Advanced.Title}" FontSize="13" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextBrush}"/>
+                <TextBlock Text="{Binding Item.Name}" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource TextMutedBrush}"/>
+            </StackPanel>
+
+            <Button Grid.Column="1" Classes="icon" Content="✕" FontSize="12" VerticalAlignment="Top"
+                    Command="{Binding CloseCommand}" ToolTip.Tip="{loc:Str WindowsApps.Advanced.CloseTip}"
+                    AutomationProperties.AutomationId="WindowsApps_AdvancedClose"/>
+        </Grid>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                      Padding="12,0,12,12">
+            <StackPanel>
+
+                <!-- ── Identity ── -->
+                <Border Classes="card">
+                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto">
+                        <TextBlock Grid.Row="0" Grid.Column="0" Classes="factLabel" Text="{loc:Str WindowsApps.Advanced.Publisher}"/>
+                        <TextBlock Grid.Row="0" Grid.Column="1" Classes="factValue" Text="{Binding Item.Publisher}"/>
+                        <TextBlock Grid.Row="1" Grid.Column="0" Classes="factLabel" Text="{loc:Str WindowsApps.Advanced.Version}"/>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Classes="factValue" Text="{Binding Item.Version}"/>
+                        <TextBlock Grid.Row="2" Grid.Column="0" Classes="factLabel" Text="{loc:Str WindowsApps.Advanced.Installed}"/>
+                        <TextBlock Grid.Row="2" Grid.Column="1" Classes="factValue" Text="{Binding Item.InstallDateText}"/>
+                        <TextBlock Grid.Row="3" Grid.Column="0" Classes="factLabel" Text="{loc:Str WindowsApps.Advanced.Size}"/>
+                        <TextBlock Grid.Row="3" Grid.Column="1" Classes="factValue" Text="{Binding Item.SizeText}"/>
+                    </Grid>
+                </Border>
+
+                <!-- ── Background execution ── -->
+                <Border Classes="card">
+                    <StackPanel>
+                        <TextBlock Classes="title" Text="{loc:Str WindowsApps.Advanced.Background.Title}"/>
+                        <TextBlock Classes="body" Text="{loc:Str WindowsApps.Advanced.Background.Prompt}"/>
+                        <ComboBox ItemsSource="{Binding BackgroundModes}" SelectedItem="{Binding SelectedBackgroundMode}"
+                                  HorizontalAlignment="Stretch"
+                                  AutomationProperties.AutomationId="WindowsApps_BackgroundMode">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:BackgroundModeOption">
+                                    <TextBlock Text="{Binding Label}"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock Classes="body" Margin="0,8,0,0" Text="{Binding SelectedBackgroundMode.Description, FallbackValue={x:Null}}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- ── Terminate ── -->
+                <Border Classes="card">
+                    <StackPanel>
+                        <TextBlock Classes="title" Text="{loc:Str WindowsApps.Advanced.Terminate.Label}"/>
+                        <TextBlock Classes="body" Text="{loc:Str WindowsApps.Advanced.Terminate.Body}"/>
+                        <Button Classes="card" Content="{loc:Str WindowsApps.Advanced.Terminate.Label}"
+                                Command="{Binding TerminateCommand}"
+                                AutomationProperties.AutomationId="WindowsApps_Terminate"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- ── Repair ── -->
+                <Border Classes="card">
+                    <StackPanel>
+                        <TextBlock Classes="title" Text="{loc:Str WindowsApps.Advanced.Repair.Label}"/>
+                        <TextBlock Classes="body" Text="{loc:Str WindowsApps.Advanced.Repair.Body}"/>
+                        <Button Classes="card" Content="{loc:Str WindowsApps.Advanced.Repair.Label}"
+                                Command="{Binding RepairCommand}"
+                                AutomationProperties.AutomationId="WindowsApps_Repair"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- ── Reset ── -->
+                <Border Classes="card">
+                    <StackPanel>
+                        <TextBlock Classes="title" Text="{loc:Str WindowsApps.Advanced.Reset.Label}"/>
+                        <TextBlock Classes="body" Text="{loc:Str WindowsApps.Advanced.Reset.Body}"/>
+                        <Button Classes="card danger" Content="{loc:Str WindowsApps.Advanced.Reset.Label}"
+                                Command="{Binding ResetCommand}"
+                                AutomationProperties.AutomationId="WindowsApps_Reset"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- ── Move ── -->
+                <Border Classes="card" Classes.called="{Binding MoveHighlighted}">
+                    <StackPanel>
+                        <TextBlock Classes="title" Text="{loc:Str WindowsApps.Advanced.Move.Label}"/>
+                        <TextBlock Classes="body" Text="{loc:Str WindowsApps.Advanced.Move.Body}"/>
+
+                        <StackPanel IsVisible="{Binding HasMoveTarget}">
+                            <ComboBox ItemsSource="{Binding Volumes}" SelectedItem="{Binding SelectedVolume}"
+                                      HorizontalAlignment="Stretch" Margin="0,0,0,8"
+                                      AutomationProperties.AutomationId="WindowsApps_MoveVolume">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="m:AppVolume">
+                                        <TextBlock Text="{Binding Display}"/>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <Button Classes="card" Content="{loc:Str WindowsApps.Advanced.Move.Label}"
+                                    Command="{Binding MoveCommand}"
+                                    AutomationProperties.AutomationId="WindowsApps_Move"/>
+                        </StackPanel>
+
+                        <TextBlock Classes="body" Margin="0,2,0,0" IsVisible="{Binding !HasMoveTarget}"
+                                   Text="{loc:Str WindowsApps.Advanced.Move.NoTarget}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- ── Add-ons ── -->
+                <Border Classes="card">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,4" ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="title" Text="{loc:Str WindowsApps.Advanced.AddOns.Title}" VerticalAlignment="Center"/>
+                            <Button Grid.Column="1" Classes="icon" Content="⟳" FontSize="12"
+                                    Command="{Binding RefreshAddOnsCommand}" ToolTip.Tip="{loc:Str WindowsApps.Advanced.AddOns.RescanTip}"
+                                    AutomationProperties.AutomationId="WindowsApps_RefreshAddOns"/>
+                        </Grid>
+
+                        <ItemsControl ItemsSource="{Binding AddOns}" AutomationProperties.AutomationId="WindowsApps_AddOns">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="m:AppAddOn">
+                                    <Border Background="{DynamicResource Surface2Brush}" CornerRadius="4" Padding="8,6" Margin="0,0,0,6">
+                                        <Grid ColumnDefinitions="*,Auto,Auto">
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource TextBrush}"/>
+                                                <TextBlock Text="{Binding Subtitle}" FontSize="10" TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource TextMutedBrush}"
+                                                           IsVisible="{Binding Subtitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1" Text="{Binding SizeText}" FontSize="11" VerticalAlignment="Center"
+                                                       Margin="8,0" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            <Button Grid.Column="2" Classes="card danger" Padding="8,3" FontSize="11"
+                                                    Content="{loc:Str WindowsApps.Advanced.AddOns.Remove}"
+                                                    Command="{Binding $parent[ItemsControl].((vm:AppAdvancedOptionsViewModel)DataContext).RemoveAddOnCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    AutomationProperties.AutomationId="WindowsApps_RemoveAddOn"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- "No add-ons" is only claimed once the scan has actually run. -->
+                        <TextBlock Classes="body" Margin="0,2,0,0" IsVisible="{Binding HasNoAddOns}"
+                                   Text="{loc:Str WindowsApps.Advanced.AddOns.None}"
+                                   AutomationProperties.AutomationId="WindowsApps_NoAddOns"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- ── The last operation's outcome ── -->
+                <TextBlock Classes="body" Text="{Binding Status}" Foreground="{DynamicResource SuccessBrush}"
+                           IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           AutomationProperties.AutomationId="WindowsApps_AdvancedStatus"/>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Busy veil over the cards only, so the pane can still be closed while an operation runs. -->
+        <Border Grid.Row="1" Background="{DynamicResource BgBrush}" Opacity="0.55" IsVisible="{Binding IsBusy}"/>
+    </Grid>
+</UserControl>

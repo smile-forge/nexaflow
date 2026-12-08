@@ -1,6 +1,6 @@
 using Nexaflow.Features.Common;
 using Nexaflow.Features.WindowsApps.Models;
-using Nexaflow.Features.WindowsApps.ViewModels;
+
 using Nexaflow.Localization;
 
 namespace Nexaflow.Features.WindowsApps.Services;
@@ -52,25 +52,25 @@ public sealed class DeleteAppRecordTask(InstalledAppsService service, InstalledA
 }
 
 /// <summary>
-/// Second load pass: measures the on-disk size of apps that didn't report one (the slow part, kept off
-/// the initial discovery). Results land in <see cref="Measured"/> and are applied to the items on the UI
-/// thread in the completion callback.
+/// Second load pass: measures the on-disk size of apps that didn't report one (the slow part, kept off the initial discovery).
+/// What it measured lands in <see cref="Measured"/>, keyed by the very app it was handed, for the page to apply to its rows
+/// on the UI thread in the completion callback.
 /// </summary>
-public sealed class FillAppSizesTask(IReadOnlyList<InstalledAppItem> items) : IBackgroundTask
+public sealed class FillAppSizesTask(IReadOnlyList<InstalledApp> apps) : IBackgroundTask
 {
     public string Description => Str.Get("WindowsApps.Task.MeasureSizes");
 
-    public Dictionary<InstalledAppItem, long> Measured { get; } = [];
+    public Dictionary<InstalledApp, long> Measured { get; } = new(ReferenceEqualityComparer.Instance);
 
     public Task RunAsync(CancellationToken ct) => Task.Run(() =>
     {
-        foreach (var item in items)
+        foreach (var app in apps)
         {
             ct.ThrowIfCancellationRequested();
-            if (item.SizeBytes is not null) continue;
-            var loc = item.App.InstallLocation;
+            if (app.SizeBytes is not null) continue;
+            var loc = app.InstallLocation;
             if (string.IsNullOrWhiteSpace(loc)) continue;
-            if (FolderSize.Measure(loc, ct) is { } size) Measured[item] = size;
+            if (FolderSize.Measure(loc, ct) is { } size) Measured[app] = size;
         }
     }, ct);
 }
