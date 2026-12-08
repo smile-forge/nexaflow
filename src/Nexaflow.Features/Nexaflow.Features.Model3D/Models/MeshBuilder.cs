@@ -32,21 +32,25 @@ public sealed class MeshBuilder
     public SceneMesh Build(SceneColour colour, SceneTexture? texture) => new([.. _vertices], [.. _indices], colour, texture, _bounds);
 
     /// <summary>
-    /// A mesh the file has already indexed (Assimp's), taken as it is, with no vertex looked up twice. A vertex with no normal, or a zero
-    /// one, takes the area-weighted normal of the triangles around it.
+    /// A mesh the file has already indexed (Assimp's), taken as it is, with no vertex looked up twice, when every vertex has a normal.
+    /// When any lacks one, or has a zero one, its triangles are gathered corner by corner instead, so those corners are drawn flat.
     /// </summary>
     public static SceneMesh FromIndexed(IReadOnlyList<Vector3> positions, IReadOnlyList<Vector3>? normals, IReadOnlyList<Vector2>? texCoords,
                                         IReadOnlyList<int> triangles, SceneColour colour, SceneTexture? texture)
     {
         var count = positions.Count;
-        var made = MadeNormals(positions, normals, triangles);
+
+        // A corner the file gave no normal is drawn flat, on its own facet's normal, as MeshBuilder draws any such corner. Smoothing it
+        // across the triangles that share its index would round off every edge of a file that writes its facet normals as zero
+        // (STL often does), whose corners the importer welded because their normals compared equal.
+        if (!AllGiven(normals, count)) return Rebuilt(positions, normals, texCoords, triangles, colour, texture);
 
         var vertices = new float[count * SceneMesh.Stride];
         var bounds = SceneBounds.Empty;
         for (var i = 0; i < count; i++)
         {
             var p = positions[i];
-            var n = made?[i] ?? Vector3.Normalize(normals![i]);
+            var n = Vector3.Normalize(normals![i]);
             var uv = texCoords is not null && i < texCoords.Count ? texCoords[i] : Vector2.Zero;
             var at = i * SceneMesh.Stride;
             vertices[at] = p.X; vertices[at + 1] = p.Y; vertices[at + 2] = p.Z;
@@ -60,28 +64,28 @@ public sealed class MeshBuilder
         return new SceneMesh(vertices, indices, colour, texture, bounds);
     }
 
-    /// <summary>Every vertex's normal when any one of them needs making, else null; one given by the file is kept.</summary>
-    private static Vector3[]? MadeNormals(IReadOnlyList<Vector3> positions, IReadOnlyList<Vector3>? normals, IReadOnlyList<int> triangles)
+    /// <summary>Whether the file gave every one of <paramref name="count"/> vertices a normal of some length.</summary>
+    private static bool AllGiven(IReadOnlyList<Vector3>? normals, int count)
     {
-        bool Given(int i) => normals is not null && i < normals.Count && normals[i].LengthSquared() > 1e-12f;
-
-        var count = positions.Count;
-        var all = true;
-        for (var i = 0; i < count && all; i++) all = Given(i);
-        if (all) return null;
-
-        var made = new Vector3[count];
-        for (var t = 0; t + 2 < triangles.Count; t += 3)
-        {
-            int a = triangles[t], b = triangles[t + 1], c = triangles[t + 2];
-            var weighted = Vector3.Cross(positions[b] - positions[a], positions[c] - positions[a]);  // its length is twice the area
-            made[a] += weighted; made[b] += weighted; made[c] += weighted;
-        }
+        if (normals is null || normals.Count < count) return false;
         for (var i = 0; i < count; i++)
-            made[i] = Given(i) ? Vector3.Normalize(normals![i])
-                    : made[i].LengthSquared() > 0 ? Vector3.Normalize(made[i])
-                    : Vector3.UnitZ;
-        return made;
+            if (normals[i].LengthSquared() <= 1e-12f) return false;
+        return true;
+    }
+
+    /// <summary>The mesh gathered triangle by triangle, each corner keeping the normal the file gave it, or taking its facet's.</summary>
+    private static SceneMesh Rebuilt(IReadOnlyList<Vector3> positions, IReadOnlyList<Vector3>? normals, IReadOnlyList<Vector2>? texCoords,
+                                     IReadOnlyList<int> triangles, SceneColour colour, SceneTexture? texture)
+    {
+        var builder = new MeshBuilder();
+        MeshVertex Corner(int i) => new(
+            positions[i],
+            normals is not null && i < normals.Count ? normals[i] : null,
+            texCoords is not null && i < texCoords.Count ? texCoords[i] : Vector2.Zero);
+
+        for (var t = 0; t + 2 < triangles.Count; t += 3)
+            builder.AddTriangle(Corner(triangles[t]), Corner(triangles[t + 1]), Corner(triangles[t + 2]));
+        return builder.Build(colour, texture);
     }
 
     /// <summary>The unit normal of the triangle's front, counter-clockwise; up the Z axis for a triangle with no area.</summary>

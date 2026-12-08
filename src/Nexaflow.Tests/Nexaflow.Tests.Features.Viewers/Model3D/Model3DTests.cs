@@ -110,6 +110,29 @@ public class Model3DTests
 
     [TestMethod]
     [CoversNode("model3d-loaders")]
+    public void AFileThatWritesNoNormals_IsDrawnFacetByFacet()
+    {
+        // The STL fixture writes every facet normal as 0 0 0, so the importer welds its corners into four; drawn smooth across them, the
+        // tetrahedron would look rounded. Each triangle's three corners must carry that triangle's own normal.
+        var mesh = new AssimpModelLoader().Load(Sample("tetra.stl"), CategoricalPalette.Fallback).Scene.Meshes.Single();
+
+        Vector3 Normal(uint vertex)
+        {
+            var at = (int)vertex * SceneMesh.Stride + SceneMesh.NormalOffset;
+            return new Vector3(mesh.Vertices[at], mesh.Vertices[at + 1], mesh.Vertices[at + 2]);
+        }
+
+        for (var t = 0; t < mesh.Indices.Length; t += 3)
+        {
+            var (a, b, c) = (mesh.Indices[t], mesh.Indices[t + 1], mesh.Indices[t + 2]);
+            Assert.AreEqual(1, Vector3.Dot(Normal(a), Normal(b)), 1e-5, "a facet's corners share its normal");
+            Assert.AreEqual(1, Vector3.Dot(Normal(a), Normal(c)), 1e-5, "a facet's corners share its normal");
+        }
+        Assert.AreEqual(12, mesh.VertexCount, "so no corner is shared between two facets");
+    }
+
+    [TestMethod]
+    [CoversNode("model3d-loaders")]
     public void GltfLoader_ReadsEmbeddedTriangle_AndItsMaterial()
     {
         var loaded = new GltfModelLoader().Load(Sample("triangle.gltf"), CategoricalPalette.Fallback);
