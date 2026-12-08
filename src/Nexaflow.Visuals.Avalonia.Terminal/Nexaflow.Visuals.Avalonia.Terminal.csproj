@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Nexaflow.Visuals.Terminal for Avalonia: the terminal surface. A control that draws a terminal's display (Nexaflow.Terminal) cell by
+    cell — each line shaped once into glyph runs and kept while it is the same line, only the lines in view drawn — with its cursor, its
+    selection, its scrollback and the theme's colours for the sixteen named ones; that turns keys, typed and composed text, pastes and
+    the wheel into what a terminal sends; and that a screen reader and a UI journey read as a document. What runs the shell, and what a
+    page does with its words, is not here: a page hands the surface its display and takes its input (ITerminalInput). Its words are
+    Visuals.Terminal's own table: the two are one area, and every table ships in the one language pack.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <!-- The WPF project this one replaces: the localization guard reads it as this project's twin, which may keep a copy of its words. -->
+    <WpfTwin>Nexaflow.Visuals.Terminal</WpfTwin>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The engine: the display drawn, its lines, pens and colours, and the modes a program sets for its input. -->
+    <ProjectReference Include="..\Nexaflow.Terminal\Nexaflow.Terminal.csproj" />
+    <!-- The clipboard a copy goes to and a paste comes from, {loc:Str}, the zoom the font follows and the motion policy the cursor blinks by. -->
+    <ProjectReference Include="..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <!-- The text pattern a screen reader walks the output by, which Avalonia has none of: the surface's peer gives it through the
+         bridge's contract. -->
+    <ProjectReference Include="..\Nexaflow.Visuals.Avalonia.Automation\Nexaflow.Visuals.Avalonia.Automation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nexaflow.Tests.Visuals.Avalonia" />
+  </ItemGroup>
+
+</Project>

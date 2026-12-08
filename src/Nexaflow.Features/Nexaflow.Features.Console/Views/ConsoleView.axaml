@@ -1,0 +1,289 @@
+<!--
+    The Console page: the folder the shell is in across the top, with its zoom and the Configure link; the shell's files and variables on
+    the left; the terminal itself in the middle, drawn by the shared terminal surface; and the commands run here on the right. The variable
+    editor and the launch picker are cards over the terminal. Everything is bound; what the view does itself is in its code-behind.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Console.ViewModels"
+             xmlns:io="using:Nexaflow.IO.Terminal"
+             xmlns:term="using:Nexaflow.Visuals.Avalonia.Terminal"
+             xmlns:controls="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:behaviors="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Console.Views.ConsoleView"
+             x:DataType="vm:ConsoleViewModel"
+             AutomationProperties.AutomationId="ConsoleView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.panelHeader">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="Border.panelHeader">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="Padding" Value="10,6"/>
+        </Style>
+        <Style Selector="TextBlock.mono">
+            <Setter Property="FontFamily" Value="Consolas, Cascadia Mono, Courier New"/>
+        </Style>
+
+        <!-- The side panel's tabs: the page's section tabs, small, with the accent's underline under the one shown. -->
+        <Style Selector="TabControl#SidePanel">
+            <Setter Property="Padding" Value="0"/>
+        </Style>
+        <Style Selector="TabControl#SidePanel TabItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Style Selector="^:pointerover">
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+            <Style Selector="^:selected">
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+            <Style Selector="^:selected /template/ Border#PART_SelectedPipe">
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+        </Style>
+
+        <!-- A history entry: a quiet card the command runs again from. -->
+        <Style Selector="Button.historyEntry">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="Margin" Value="0,2"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+        </Style>
+
+        <!-- Live / Startup: one of two, as a pair of pills. -->
+        <Style Selector="RadioButton.pill">
+            <Setter Property="Padding" Value="10,3"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="36,*">
+
+        <!-- ── The folder the shell is in ── -->
+        <Border Grid.Row="0" Background="{DynamicResource DeepBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" Margin="14,0,8,0" VerticalAlignment="Center">
+                <TextBlock Grid.Column="0" Text="&#x2B21;" Foreground="{DynamicResource AccentBrush}" FontSize="13" Margin="0,0,8,0"
+                           VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Classes="mono" Text="{Binding ShownPath}" FontSize="13" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ShownPath}"
+                           AutomationProperties.AutomationId="Console_Path"/>
+                <TextBlock Grid.Column="2" Text="{loc:Str Console.PathBar.Running}" Margin="8,0,0,0" FontSize="11"
+                           Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" IsVisible="{Binding IsBusy}"
+                           AutomationProperties.AutomationId="Console_Running"/>
+                <controls:ZoomChip Grid.Column="4" VerticalAlignment="Center" Margin="0,0,8,0" PagePrefix="Console" Zoom="{Binding Zoom}"/>
+                <Button Grid.Column="5" Classes="bare" Padding="6,2" VerticalAlignment="Center"
+                        Command="{Binding ConfigureCommand}" IsVisible="{Binding ShowConfigureButton}"
+                        ToolTip.Tip="{loc:Str Console.PathBar.ConfigureTip}"
+                        AutomationProperties.AutomationId="Console_Configure">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#x2699;" FontSize="13" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{loc:Str Console.PathBar.Configure}" FontSize="11" Margin="6,0,0,0"
+                                   Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- ── Files and variables | the terminal | history ── -->
+        <Grid Grid.Row="1" ColumnDefinitions="240,5,*,170">
+
+            <!-- Left: the shell's files and its variables -->
+            <Border Grid.Column="0" MinWidth="150" Background="{DynamicResource DeepBgBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
+                <TabControl x:Name="SidePanel" AutomationProperties.AutomationId="Console_SidePanelTabs">
+                    <TabItem Header="{loc:Str Console.Side.Files}" AutomationProperties.AutomationId="Console_FilesTab">
+                        <Grid RowDefinitions="*">
+                            <ListBox x:Name="FilesList" ItemsSource="{Binding Files}" Background="Transparent" BorderThickness="0"
+                                     Padding="6" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ItemContainerTheme="{DynamicResource PlainListBoxItem}"
+                                     behaviors:ListActivation.Command="{Binding NavigateIntoCommand}"
+                                     AutomationProperties.AutomationId="Console_FilesList">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="io:TerminalFsEntry">
+                                        <StackPanel Orientation="Horizontal" Margin="0,1" Background="Transparent"
+                                                    ToolTip.Tip="{Binding ShownPath}">
+                                            <TextBlock Text="{Binding Icon}" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                            <TextBlock Classes="mono" Text="{Binding Name}" FontSize="12" VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                    </TabItem>
+
+                    <TabItem Header="{loc:Str Console.Side.Environment}" AutomationProperties.AutomationId="Console_EnvironmentTab">
+                        <DockPanel>
+                            <!-- A shell whose host knows its variables: what it holds now, or what a new one starts with. -->
+                            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,6,6,0" Spacing="4"
+                                        IsVisible="{Binding SwitchesEnvironment}">
+                                <RadioButton Classes="pill" GroupName="ShownEnvironment" Content="{loc:Str Console.Env.Live}"
+                                             ToolTip.Tip="{loc:Str Console.Env.LiveTip}" IsChecked="{Binding ListsLiveEnvironment}"
+                                             AutomationProperties.AutomationId="Console_EnvLive"/>
+                                <RadioButton Classes="pill" GroupName="ShownEnvironment" Content="{loc:Str Console.Env.Startup}"
+                                             ToolTip.Tip="{loc:Str Console.Env.StartupTip}" IsChecked="{Binding ListsStartupEnvironment}"
+                                             AutomationProperties.AutomationId="Console_EnvStartup"/>
+                            </StackPanel>
+                            <Grid DockPanel.Dock="Top" Margin="6,6,6,4" ColumnDefinitions="*,Auto">
+                                <TextBox Grid.Column="0" Text="{Binding EnvFilter}" FontSize="12" Padding="6,4"
+                                         PlaceholderText="{loc:Str Console.Side.FilterTip}" ToolTip.Tip="{loc:Str Console.Side.FilterTip}"
+                                         AutomationProperties.AutomationId="Console_EnvFilter"/>
+                                <Button Grid.Column="1" Classes="row" Content="＋" Margin="4,0,0,0" Padding="8,4"
+                                        Command="{Binding AddEnvVarCommand}" ToolTip.Tip="{loc:Str Console.Side.AddTip}"
+                                        AutomationProperties.AutomationId="Console_AddEnvVar"/>
+                            </Grid>
+                            <ListBox ItemsSource="{Binding VisibleEnvVars}" Background="Transparent" BorderThickness="0" Padding="6,2"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ItemContainerTheme="{DynamicResource PlainListBoxItem}"
+                                     behaviors:ListActivation.Command="{Binding EditEnvVarCommand}"
+                                     AutomationProperties.AutomationId="Console_EnvList">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="io:EnvVar">
+                                        <Grid ColumnDefinitions="Auto,*" Margin="0,1" Background="Transparent">
+                                            <Grid.ContextMenu>
+                                                <ContextMenu>
+                                                    <MenuItem Header="{loc:Str Console.EnvList.Copy}" CommandParameter="{Binding}"
+                                                              Command="{Binding $parent[ListBox].((vm:ConsoleViewModel)DataContext).CopyEnvVarCommand}"
+                                                              AutomationProperties.AutomationId="Console_EnvCopy"/>
+                                                    <MenuItem Header="{loc:Str Console.EnvList.Edit}" CommandParameter="{Binding}"
+                                                              Command="{Binding $parent[ListBox].((vm:ConsoleViewModel)DataContext).EditEnvVarCommand}"
+                                                              AutomationProperties.AutomationId="Console_EnvEdit"/>
+                                                </ContextMenu>
+                                            </Grid.ContextMenu>
+                                            <TextBlock Grid.Column="0" Classes="mono" Text="{Binding Name}" FontSize="11" MaxWidth="120"
+                                                       Foreground="{DynamicResource AccentBrush}" TextTrimming="CharacterEllipsis"
+                                                       ToolTip.Tip="{Binding Name}" Padding="0,0,8,0"/>
+                                            <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Value}" FontSize="11"
+                                                       Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis"
+                                                       ToolTip.Tip="{Binding Value}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </TabItem>
+                </TabControl>
+            </Border>
+
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}"/>
+
+            <!-- Centre: the terminal -->
+            <Grid Grid.Column="2" MinWidth="200">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Classes="panelHeader">
+                        <TextBlock Classes="panelHeader" Text="{loc:Str Console.Terminal.Header}"/>
+                    </Border>
+                    <term:NexaTerminalSurface x:Name="Terminal" Display="{Binding Display}" Input="{Binding}"
+                                              FontSize="{Binding Zoom.FontSize}"
+                                              AutomationProperties.AutomationId="Console_Terminal"
+                                              AutomationProperties.Name="{loc:Str Console.Terminal.Header}"/>
+                </DockPanel>
+
+                <!-- Adding or editing a variable -->
+                <controls:ModalCard Tone="Accent" CardWidth="380" Header="{loc:Str Console.EnvEdit.Header}"
+                                    IsOpen="{Binding EnvEditVisible}" CancelCommand="{Binding CancelEnvEditCommand}">
+                    <StackPanel>
+                        <TextBlock Classes="panelHeader" Text="{loc:Str Console.EnvEdit.Name}" Margin="0,0,0,3"/>
+                        <TextBox Text="{Binding EnvEditName}" IsReadOnly="{Binding EnvEditNameReadOnly}" Margin="0,0,0,10" FontSize="12"
+                                 AutomationProperties.AutomationId="Console_EnvEditName"/>
+                        <TextBlock Classes="panelHeader" Text="{loc:Str Console.EnvEdit.Value}" Margin="0,0,0,3"/>
+                        <TextBox x:Name="EnvEditValueBox" Text="{Binding EnvEditValue}" Margin="0,0,0,10" FontSize="12"
+                                 AutomationProperties.AutomationId="Console_EnvEditValue"/>
+                        <TextBlock Classes="panelHeader" Text="{loc:Str Console.EnvEdit.ApplyTo}" Margin="0,0,0,3"/>
+                        <ComboBox ItemsSource="{Binding EnvScopeChoices}" SelectedItem="{Binding EnvEditScopeChoice}" Margin="0,0,0,16"
+                                  FontSize="12" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="Console_EnvEditScope">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:EnvScopeChoice">
+                                    <TextBlock Text="{Binding Label}"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                            <Button Classes="dialog" Content="{loc:Str Console.EnvEdit.Cancel}" Command="{Binding CancelEnvEditCommand}"
+                                    AutomationProperties.AutomationId="Console_EnvEditCancel"/>
+                            <Button Classes="dialog primary" Content="{loc:Str Console.EnvEdit.Save}" Command="{Binding ConfirmEnvEditCommand}"
+                                    IsDefault="True" AutomationProperties.AutomationId="Console_EnvEditSave"/>
+                        </StackPanel>
+                    </StackPanel>
+                </controls:ModalCard>
+
+                <!-- Which environment, for a folder opened with Cmd Here -->
+                <controls:ModalCard Tone="Accent" CardWidth="420" CardMaxHeight="460" Header="{loc:Str Console.EnvPicker.Header}"
+                                    IsOpen="{Binding EnvPickerVisible}" CancelCommand="{Binding CancelEnvPickerCommand}">
+                    <DockPanel>
+                        <CheckBox DockPanel.Dock="Bottom" Content="{loc:Str Console.EnvPicker.AlwaysUse}" IsChecked="{Binding AlwaysUseHere}"
+                                  FontSize="12" Margin="0,12,0,0" Foreground="{DynamicResource TextMutedBrush}"
+                                  AutomationProperties.AutomationId="Console_EnvPickerAlwaysUse"/>
+                        <Button DockPanel.Dock="Bottom" Classes="dialog" Content="{loc:Str Console.EnvPicker.Cancel}" HorizontalAlignment="Right"
+                                Margin="0,12,0,0" Command="{Binding CancelEnvPickerCommand}"
+                                AutomationProperties.AutomationId="Console_EnvPickerCancel"/>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding EnvPickerOptions}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="io:TerminalEnvironment">
+                                        <Button Classes="row" Margin="0,3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                Command="{Binding $parent[ItemsControl].((vm:ConsoleViewModel)DataContext).PickEnvironmentCommand}"
+                                                CommandParameter="{Binding}" AutomationProperties.AutomationId="Console_EnvPickOption">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13"/>
+                                                <TextBlock Classes="mono" Text="{Binding InitialCommand}" FontSize="11"
+                                                           Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </controls:ModalCard>
+            </Grid>
+
+            <!-- Right: the commands run here -->
+            <Border Grid.Column="3" MinWidth="100" Background="{DynamicResource DeepBgBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Classes="panelHeader">
+                        <TextBlock Classes="panelHeader" Text="{loc:Str Console.History.Header}"/>
+                    </Border>
+                    <TextBlock DockPanel.Dock="Top" Classes="muted" Text="{loc:Str Console.History.Empty}" FontSize="11" Margin="10,8"
+                               TextWrapping="Wrap" IsVisible="{Binding HasNoHistory}"/>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="8,6">
+                        <ItemsControl ItemsSource="{Binding CommandHistory}" AutomationProperties.AutomationId="Console_History">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <Button Classes="historyEntry" CommandParameter="{Binding}" ToolTip.Tip="{Binding}"
+                                            Command="{Binding $parent[ItemsControl].((vm:ConsoleViewModel)DataContext).RerunCommand}"
+                                            AutomationProperties.Name="{Binding}" AutomationProperties.AutomationId="Console_HistoryEntry">
+                                        <TextBlock Classes="mono" Text="{Binding}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

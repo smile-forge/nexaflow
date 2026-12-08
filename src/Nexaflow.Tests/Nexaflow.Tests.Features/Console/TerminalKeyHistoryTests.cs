@@ -1,34 +1,17 @@
-using System.Collections.Generic;
-using System.Windows.Input;
-using Nexaflow.Features.Common;
-using Nexaflow.IO.Terminal;
-using Nexaflow.Visuals.Terminal.ViewModels;
-using NSubstitute;
-using Nexaflow.Tests.Fixtures;
 using Nexaflow.Interaction;
+using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Features.Console;
 
-/// <summary>
-/// Up/Down command-history recall in the AI bar while a '>'-prefixed command targets a terminal. Uses a
-/// no-op PTY so no real shell is spawned (constructing a terminal VM otherwise launches cmd.exe).
-/// </summary>
+/// <summary>Up/Down command-history recall in the AI bar while a '>'-prefixed command targets the Console, over a shell that is not there.</summary>
 [TestClass]
 [CoversNode("console-bar-history-keys")]
 public class TerminalKeyHistoryTests
 {
-    private sealed class TestTerminal : TerminalViewModel
-    {
-        public TestTerminal() : base(new FakeTerminal().AsCmd(), Substitute.For<IShellServices>(), Substitute.For<IAIService>()) { }
-        protected override IReadOnlyList<TerminalEnvironment> Environments => [];
-        protected override string? FindBoundEnvName(string folderPath) => null;
-        protected override void PersistFolderBinding(string folderPath, string envName) { }
-    }
-
     [TestMethod]
     public void HandleChatKey_NonConsoleText_NotHandled()
     {
-        var vm = new TestTerminal();
+        var vm = Consoles.Cmd();
         vm.SendCommand("dir");
 
         var r = vm.HandleChatKey(ConsoleKey.UpArrow, KeyModifiers.None, "hello", 5);
@@ -39,7 +22,7 @@ public class TerminalKeyHistoryTests
     [TestMethod]
     public void HandleChatKey_Up_RecallsMostRecentCommand()
     {
-        var vm = new TestTerminal();
+        var vm = Consoles.Cmd();
         vm.SendCommand("first");
         vm.SendCommand("second");   // most recent
 
@@ -52,7 +35,7 @@ public class TerminalKeyHistoryTests
     [TestMethod]
     public void HandleChatKey_UpTwice_WalksToOlder()
     {
-        var vm = new TestTerminal();
+        var vm = Consoles.Cmd();
         vm.SendCommand("first");
         vm.SendCommand("second");
 
@@ -65,7 +48,7 @@ public class TerminalKeyHistoryTests
     [TestMethod]
     public void HandleChatKey_Down_ReturnsToEmptyPrompt()
     {
-        var vm = new TestTerminal();
+        var vm = Consoles.Cmd();
         vm.SendCommand("only");
 
         vm.HandleChatKey(ConsoleKey.UpArrow, KeyModifiers.None, ">", 1);            // ">only"
@@ -78,11 +61,11 @@ public class TerminalKeyHistoryTests
     [TestMethod]
     public void HandleChatKey_NewCommand_ResetsHistoryCursor()
     {
-        var vm = new TestTerminal();
+        var vm = Consoles.Cmd();
         vm.SendCommand("a");
         vm.SendCommand("b");
         vm.HandleChatKey(ConsoleKey.UpArrow, KeyModifiers.None, ">", 1);            // cursor at "b"
-        vm.SendCommand("c");                                            // resets; "c" most recent
+        vm.SendCommand("c");                                                         // resets; "c" most recent
 
         var r = vm.HandleChatKey(ConsoleKey.UpArrow, KeyModifiers.None, ">", 1);
 

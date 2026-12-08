@@ -61,7 +61,7 @@ public sealed class ConsoleTabRegistration : IPageRegistration
 
         var route = TerminalShellRoute.ForThisComputer(_files, initialPath, new PseudoConsoleLauncher(), new CmdShellDialect(_files));
         var title = env?.TabTitle is { Length: > 0 } t ? t : Str.Get("Console.Page.Title");
-        var vm    = new CmdTerminalViewModel(_config, route, _files, _shellServices, _aiService, env, pickerPending);
+        var vm    = new ConsoleViewModel(_config, route, _files, _shellServices, _aiService, env, pickerPending);
 
         var tab = new Page
         {

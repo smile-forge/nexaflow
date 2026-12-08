@@ -39,10 +39,7 @@ ConfigEditor_BrowseFile
 # configured with a real key — which a journey's throwaway config does not have.
 AiGrid_RemoveColumn
 
-# src/Nexaflow.Features/Nexaflow.Features.Console/Controls/ConsoleEnvironmentsEditorControl.xaml
-# A saved-location row exists only once the console's launch picker has remembered an environment for a folder,
-# which is a console journey's doing, not the configure panel's.
-ConsoleEnv_RemoveBinding
+
 
 # src/Nexaflow.Features/Nexaflow.Features.OneDrive/Controls/OneDriveOptionsControl.xaml
 # The ✕ is shown only on a folder the user added, and adding one goes through the system folder dialog.
@@ -142,12 +139,7 @@ WindowsApps_NoAddOns
 WindowsApps_RefreshAddOns
 
 
-# src/Nexaflow.Visuals.Terminal/Views/TerminalView.xaml
-Console_AddEnvVar
-Console_EnvEditCancel
-Console_EnvEditSave
-Console_EnvFilter
-Console_SidePanelTabs
+
 
 # src/Nexaflow.Features/Nexaflow.Features.Code/Views/CodeView.axaml
 Editor_ChangeBanner

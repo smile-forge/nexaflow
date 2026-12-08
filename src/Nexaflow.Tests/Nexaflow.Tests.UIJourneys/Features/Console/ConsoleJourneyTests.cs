@@ -2,26 +2,27 @@ using System;
 using System.IO;
 using System.Linq;
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Definitions;
+using FlaUI.Core.Input;
 using FlaUI.Core.Tools;
+using FlaUI.Core.WindowsAPI;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Features.Console.UI;
 
 /// <summary>
-/// The Console (PTY terminal) journey. The Console opens for a <i>location</i> — it has no default ribbon
-/// button, so the journey opens it deterministically via the file browser's <b>"Cmd Here"</b> folder action
-/// on a temp folder. Its first steps are the launch-time environment picker, which appears for a location with
-/// no remembered environment <i>and</i> more than one environment configured, so the journey seeds two; the
-/// step that follows dismisses the picker each time it opens a console. It then exercises the always-present panel /
-/// toolbar chrome — the Files/Environment side-panel sub-tabs, the env-var filter box + add button, and the
-/// Configure deep-link — soft-asserting each so a single gap doesn't hide the rest.
+/// The Console (PTY terminal) journey. The Console opens for a <i>location</i> — it has no default ribbon button, so the journey opens it
+/// deterministically via the file browser's <b>"Cmd Here"</b> folder action on a temp folder. Its first steps are the launch-time
+/// environment picker, which appears for a location with no remembered environment <i>and</i> more than one environment configured, so
+/// the journey seeds two; the steps that follow dismiss the picker each time they open a console.
 /// <para>
-/// The centre pane is a live cmd.exe surface; the journey NEVER sends keystrokes to it. The side-panel
-/// sub-tabs are safe to invoke (pure panel switches). The "＋ Add variable" button opens a modal env-edit
-/// overlay, so the journey opens it and immediately dismisses it via the overlay's Cancel button so the
-/// rest of the pass isn't blocked. The Configure button deep-links into the workspace Configure overlay, so
-/// it is checked for presence only — invoking it would leave that overlay open.
+/// Then the console itself: its panels and the Configure link; a command typed into the live cmd.exe — echoed back, kept in History and
+/// run again from there — read back through the terminal's own text as UI Automation reads it; the terminal's menu; the Environment
+/// panel listing this computer's variables, filtering them, opening a variable to edit and setting a new one in the shell; and the
+/// Configure link opening the console's environments, where the location the picker remembered is listed. Every command typed only
+/// prints or sets a variable in this shell; nothing is written outside the journey's temp folders. Soft-asserted, so one gap does not
+/// hide the rest.
 /// </para>
 /// Interactive desktop only — run with --filter "TestCategory=UI".
 /// </summary>
@@ -29,6 +30,12 @@ namespace Nexaflow.Tests.Features.Console.UI;
 [CoversNode("console")]
 public class ConsoleJourneyTests : UiJourneyTestBase
 {
+    /// <summary>What the journey has the shell echo, to find in what the terminal shows.</summary>
+    private const string Marker = "nexaflow-journey";
+
+    /// <summary>The folder a pick was remembered for, so Configure can be seen to list it.</summary>
+    private string? _remembered;
+
     /// <summary>
     /// Two environments under the default workspace. Written as an older version than any the app ships, so
     /// the config manager migrates it forward on load rather than this test having to know the build's version.
@@ -47,21 +54,25 @@ public class ConsoleJourneyTests : UiJourneyTestBase
             """);
     }
 
-    /// <summary>The launch-time environment picker, cancelled and then answered, then the console's own chrome.</summary>
+    /// <summary>The launch-time environment picker, cancelled and then answered, then the console's own chrome and shell.</summary>
     [TestMethod]
     [CoversNode("console-ui")]
     [CoversNode("console-configure-button")]
+    [CoversNode("pty-terminal")]
     public void Console_Journey()
     {
         RunStep("the environment picker: Cancel falls back to the first environment", PickerCancels);
         RunStep("the environment picker: a pick is remembered for its location", PickerRemembers);
         RunStep("the console's side panel and Configure button", ConsoleControls);
+        RunStep("the shell runs what is typed, and History runs it again", TypedAndRunAgain);
+        RunStep("the terminal's menu picks out, copies and clears", TerminalMenu);
+        RunStep("the Environment panel lists, filters, opens and sets variables", EnvironmentPanel);
+        RunStep("Configure opens the console's environments, with the remembered location", ConfigureEnvironments);
         AssertJourney();
     }
 
     /// <summary>
-    /// Cancel is pressed on one new location; the console falls back to the first environment. The centre pane is a live
-    /// cmd.exe surface and is never typed into.
+    /// Cancel is pressed on one new location; the console falls back to the first environment. The centre pane is a live cmd.exe surface.
     /// </summary>
     private void PickerCancels()
     {
@@ -83,6 +94,7 @@ public class ConsoleJourneyTests : UiJourneyTestBase
             PressNth("Console_EnvPickOption", 1) && WaitForGone("Console_EnvPickerCancel"));
         Check("The choice is remembered for that location", () =>
             WaitForFs(() => ConsoleConfigText().Contains(Path.GetFileName(remembered)), 5));
+        _remembered = remembered;
     }
 
     private static string NewFolder() =>
@@ -116,19 +128,108 @@ public class ConsoleJourneyTests : UiJourneyTestBase
     private void ConsoleControls()
     {
         var view = OpenConsole();
-        Assert.IsNotNull(view,
-            "ConsoleView did not open (the file browser's 'Cmd Here' folder action).");
+        Assert.IsNotNull(view, "ConsoleView did not open (the file browser's 'Cmd Here' folder action).");
 
         // Side-panel sub-tabs — pure panel switches, safe to invoke and reliably present.
+        CheckPresent("Side panel tabs", "Console_SidePanelTabs");
         CheckInvoke("Environment sub-tab", "Console_EnvironmentTab");
         CheckInvoke("Files sub-tab", "Console_FilesTab");
+        CheckPresent("The Files list", "Console_FilesList");
 
-        // Configure deep-link — present only (invoking opens the workspace Configure overlay).
+        // The folder the shell is in, across the top.
+        Check("The path bar names the console's folder", () =>
+            WaitForFs(() => WaitForId("Console_Path", 1)?.Name.Contains("nexaflow-consolejourney-", StringComparison.Ordinal) == true, 5));
+
+        // Configure deep-link — present here; ConfigureEnvironments presses it.
         CheckPresent("Configure button", "Console_Configure");
+    }
 
-        // The Environment panel's filter/add/edit controls only render once the env-var list has populated,
-        // which is async and unreliable in a one-pass journey — their state logic is covered headlessly by
-        // ConsoleViewModelCommandTests instead, so they're deliberately not asserted here.
+    /// <summary>
+    /// A command typed into the terminal, as a person types it: the shell echoes it and prints its output, both read back through the
+    /// terminal's own text; the running mark goes once the prompt is back; History keeps the command, and pressing it runs it again.
+    /// </summary>
+    private void TypedAndRunAgain()
+    {
+        Assert.IsNotNull(OpenConsole(), "ConsoleView did not open.");
+        var terminal = WaitForId("Console_Terminal", 10);
+        Assert.IsNotNull(terminal, "The terminal surface is not there.");
+
+        Check("The shell's prompt is drawn", () => WaitForFs(() => TerminalText().Contains('>'), 20));
+        Check("The terminal takes what is typed", () => TypeInTerminal(terminal, $"echo {Marker}"));
+        Check("The shell echoed the command and printed its output", () =>
+            WaitForFs(() => Occurrences(TerminalText(), Marker) >= 2, 15));
+        Check("The running mark goes once the prompt is back", () => WaitForGone("Console_Running", 10));
+
+        CheckPresent("History", "Console_History");
+        Check("History keeps the command", () => WaitForFs(() => CountOf("Console_HistoryEntry") >= 1, 5));
+        CheckDoes("Pressing it runs it again", "Console_HistoryEntry", () =>
+            WaitForFs(() => Occurrences(TerminalText(), Marker) >= 4, 15));
+    }
+
+    /// <summary>The terminal's menu: Select all and Copy, Paste offered, Clear scrollback — each closing the menu.</summary>
+    private void TerminalMenu()
+    {
+        var terminal = WaitForId("Console_Terminal", 5);
+        Assert.IsNotNull(terminal, "The terminal surface is not there.");
+
+        RightClickAt(CentreOf(terminal));
+        Check("The menu offers Paste", () => WaitForFs(() => OpenMenuItems().Any(i => i.Properties.AutomationId.ValueOrDefault == "Terminal_Paste"), 3));
+        Check("Select all picks everything out", () => PickMenuItemById("Terminal_SelectAll") && NoMenuOpen());
+
+        RightClickAt(CentreOf(terminal));
+        Check("Copy copies it", () => PickMenuItemById("Terminal_Copy") && NoMenuOpen());
+
+        RightClickAt(CentreOf(terminal));
+        Check("Clear scrollback keeps the screen", () =>
+            PickMenuItemById("Terminal_ClearScrollback") && NoMenuOpen() && TerminalText().Contains('>'));
+    }
+
+    /// <summary>
+    /// The Environment panel: this computer's variables listed and filtered; one opened from its menu for editing and cancelled; its
+    /// Copy; and a new one added and set in the running shell, the set command landing in History.
+    /// </summary>
+    private void EnvironmentPanel()
+    {
+        CheckInvoke("Environment sub-tab", "Console_EnvironmentTab");
+        Check("This computer's variables are listed", () => WaitForFs(() => ListCount("Console_EnvList") > 3, 10));
+        var all = ListCount("Console_EnvList");
+        Check("The filter narrows them", () =>
+            TypeInto("Console_EnvFilter", "PATH") && WaitForFs(() => ListCount("Console_EnvList") is > 0 and var shown && shown < all, 5));
+
+        Check("A variable's menu opens it for editing", () => VariableMenu("Console_EnvEdit") && WaitForFs(() => Exists("Console_EnvEditValue"), 3));
+        CheckPresent("Its name", "Console_EnvEditName");
+        CheckPresent("Where it is written", "Console_EnvEditScope");
+        CheckDoes("Cancel closes the editor", "Console_EnvEditCancel", () => WaitForGone("Console_EnvEditSave"));
+        Check("A variable's menu copies it", () => VariableMenu("Console_EnvCopy") && NoMenuOpen());
+
+        CheckDoes("＋ opens the editor for a new variable", "Console_AddEnvVar", () => WaitForFs(() => Exists("Console_EnvEditSave"), 3));
+        Check("It takes a name", () => TypeInto("Console_EnvEditName", "NEXA_JOURNEY"));
+        Check("… and a value", () => TypeInto("Console_EnvEditValue", "on"));
+        CheckDoes("Save sets it in the running shell", "Console_EnvEditSave", () =>
+            WaitForGone("Console_EnvEditSave") && WaitForName("set \"NEXA_JOURNEY=on\"", 10) is not null);
+        Check("The filter clears", () => TypeInto("Console_EnvFilter", ""));
+    }
+
+    /// <summary>Right-clicks the first listed variable and presses <paramref name="itemId"/> in its menu.</summary>
+    private bool VariableMenu(string itemId)
+    {
+        var row = WaitForId("Console_EnvList", 3)?.FindFirstChild(cf => cf.ByControlType(ControlType.ListItem));
+        if (row is null) return false;
+        RightClickAt(CentreOf(row));
+        return PickMenuItemById(itemId);
+    }
+
+    /// <summary>The Configure link opens the console's environments in the workspace panel, the remembered location listed under them.</summary>
+    private void ConfigureEnvironments()
+    {
+        CheckDoes("Configure opens the console's environments", "Console_Configure", () => WaitForFs(() => Exists("ConsoleEnv_Name"), 10));
+        CheckExists("The environment's tab title", "ConsoleEnv_TabTitle");
+        CheckExists("Its start-up command", "ConsoleEnv_InitialCommand");
+        CheckExists("Its variables", "ConsoleEnv_Variables");
+        Check("The remembered locations open", () => SetToggle("ConsoleEnv_LocationsToggle", true));
+        Check("The location the picker remembered is listed with its environment", () =>
+            _remembered is null || WaitForFs(() => Exists("ConsoleEnv_BindingEnv") && Exists("ConsoleEnv_RemoveBinding"), 5));
+        CheckDoes("Close closes the panel", "WorkspacePanel_Close", () => WaitForGone("WorkspacePanel_CloseX"));
     }
 
     /// <summary>
@@ -142,5 +243,29 @@ public class ConsoleJourneyTests : UiJourneyTestBase
         if (!CmdHere(NewFolder())) return null;
         if (WaitForId("Console_EnvPickerCancel", 3) is { } cancel) cancel.AsButton().Invoke();
         return WaitForId("ConsoleView", 15);
+    }
+
+    /// <summary>What the terminal shows, as UI Automation reads it — the surface's text.</summary>
+    private string TerminalText()
+        => WaitForId("Console_Terminal", 1)?.Patterns.Value.PatternOrDefault?.Value.ValueOrDefault ?? string.Empty;
+
+    /// <summary>Gives the terminal the keyboard and types <paramref name="line"/> into it, then Enter, as a person does.</summary>
+    private bool TypeInTerminal(AutomationElement terminal, string line)
+    {
+        terminal.Click();
+        Wait.UntilInputIsProcessed();
+        if (!InFront()) return false;
+        Keyboard.Type(line);
+        Keyboard.Type(VirtualKeyShort.RETURN);
+        Wait.UntilInputIsProcessed();
+        return true;
+    }
+
+    private static int Occurrences(string text, string word)
+    {
+        int count = 0;
+        for (int at = text.IndexOf(word, StringComparison.Ordinal); at >= 0; at = text.IndexOf(word, at + word.Length, StringComparison.Ordinal))
+            count++;
+        return count;
     }
 }

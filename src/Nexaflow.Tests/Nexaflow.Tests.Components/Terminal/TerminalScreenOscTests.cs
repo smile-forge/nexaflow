@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
-using Nexaflow.IO.Terminal;
+using Nexaflow.Terminal;
 using Nexaflow.Tests.Fixtures;
 
-namespace Nexaflow.Tests.IO.Terminal;
+namespace Nexaflow.Tests.Components.Terminal;
 
 /// <summary>
 /// What a shell reports rather than draws: the folder it works in (OSC 7) and the marks of its prompt cycle (OSC 133) reach
