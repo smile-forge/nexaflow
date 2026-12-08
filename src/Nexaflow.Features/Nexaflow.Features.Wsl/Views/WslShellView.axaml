@@ -302,6 +302,40 @@
                                               AutomationProperties.Name="{Binding DistroName}"/>
                 </DockPanel>
 
+                <!-- What could come next, under the cursor while typing pauses. It never takes the keyboard: the terminal keeps it, and
+                     hands the keys that choose among the suggestions to the page. -->
+                <Popup x:Name="CompletionPopup" IsOpen="{Binding CompletionVisible}" PlacementTarget="{Binding #Terminal}"
+                       Placement="AnchorAndGravity" PlacementAnchor="BottomLeft" PlacementGravity="BottomRight"
+                       IsLightDismissEnabled="False">
+                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                            CornerRadius="6" Padding="4" MinWidth="240" MaxWidth="560">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Bottom" Classes="muted" Text="{loc:Str Wsl.Completion.Hint}" FontSize="10" Margin="6,4,6,2"/>
+                            <ListBox x:Name="CompletionList" ItemsSource="{Binding Completions}" SelectedItem="{Binding SelectedCompletion}"
+                                     Focusable="False" MaxHeight="240" Background="Transparent" BorderThickness="0"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     AutomationProperties.AutomationId="Wsl_Completions">
+                                <ListBox.Styles>
+                                    <Style Selector="ListBoxItem">
+                                        <Setter Property="Focusable" Value="False"/>
+                                        <Setter Property="Padding" Value="6,2"/>
+                                        <Setter Property="MinHeight" Value="0"/>
+                                    </Style>
+                                </ListBox.Styles>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:ShellCompletion">
+                                        <StackPanel Orientation="Horizontal" Spacing="6" Background="Transparent">
+                                            <TextBlock Text="{Binding Glyph}" FontSize="11" Width="16" VerticalAlignment="Center"/>
+                                            <TextBlock Classes="mono" Text="{Binding Text}" FontSize="12" VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </Border>
+                </Popup>
+
                 <!-- Adding or editing a variable -->
                 <controls:ModalCard Tone="Accent" CardWidth="380" Header="{loc:Str Wsl.EnvEdit.Header}"
                                     IsOpen="{Binding EnvEditVisible}" CancelCommand="{Binding CancelEnvEditCommand}">

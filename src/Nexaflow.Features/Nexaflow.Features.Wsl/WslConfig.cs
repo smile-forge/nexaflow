@@ -15,6 +15,9 @@ public sealed class WslConfig : IFeatureConfig
     /// <summary>How long, in seconds, a command must have run before its end is told when its shell is out of sight.</summary>
     public int NotifyAfterSeconds { get; set; } = 10;
 
+    /// <summary>Whether what could come next is suggested under the cursor as the person types at the prompt.</summary>
+    public bool SuggestAsYouType { get; set; } = true;
+
     /// <summary>The folders kept in sync with a distro, each run while a shell of its distro is open.</summary>
     public List<Models.FolderSyncRule> SyncRules { get; set; } = [];
 }

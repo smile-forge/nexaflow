@@ -41,6 +41,7 @@ public sealed partial class WslShellViewModel
 
     private void OnCommandBegan(string command)
     {
+        HideCompletions();
         _timing.Began(command);
         OnRunningChanged();
     }

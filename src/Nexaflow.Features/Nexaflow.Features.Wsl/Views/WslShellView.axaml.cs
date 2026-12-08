@@ -48,6 +48,9 @@ public partial class WslShellView : UserControl, IDropTarget, IDisposable
         FilesList.AddHandler(PointerPressedEvent, OnFilePressed, RoutingStrategies.Tunnel);
         FilesList.AddHandler(PointerMovedEvent, OnFileMoved, RoutingStrategies.Tunnel);
         FilesList.AddHandler(PointerReleasedEvent, (_, _) => _fileDrag.Disarm(), RoutingStrategies.Tunnel);
+
+        // A suggestion clicked is taken, and the terminal keeps the keyboard.
+        CompletionList.AddHandler(PointerReleasedEvent, OnCompletionClicked, RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
     /// <summary>The page closed: the page lets go of the distro's shell.</summary>
@@ -74,18 +77,34 @@ public partial class WslShellView : UserControl, IDropTarget, IDisposable
     }
 
     /// <summary>A card over the terminal takes the keyboard into its first box as it opens — the variable's value, the sync's folder — and
-    /// the terminal takes it back once no card is up.</summary>
+    /// the terminal takes it back once no card is up. Suggestions open under the cursor, and the one chosen is kept in view.</summary>
     private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (_model is not { } model
-            || e.PropertyName is not (nameof(WslShellViewModel.EnvEditVisible) or nameof(WslShellViewModel.SyncEditVisible)
-                                      or nameof(WslShellViewModel.RunOutputVisible))) return;
-        Dispatcher.UIThread.Post(() =>
+        if (_model is not { } model) return;
+        switch (e.PropertyName)
         {
-            if (model.EnvEditVisible) EnvEditValueBox.Focus();
-            else if (model.SyncEditVisible) SyncWindowsFolderBox.Focus();
-            else if (!model.RunOutputVisible) Terminal.Focus();
-        }, DispatcherPriority.Input);
+            case nameof(WslShellViewModel.CompletionVisible) when model.CompletionVisible:
+                if (Terminal.CursorBounds is { } cursor) CompletionPopup.PlacementRect = cursor;
+                return;
+            case nameof(WslShellViewModel.SelectedCompletion) when model.SelectedCompletion is { } chosen:
+                CompletionList.ScrollIntoView(chosen);
+                return;
+            case nameof(WslShellViewModel.EnvEditVisible) or nameof(WslShellViewModel.SyncEditVisible) or nameof(WslShellViewModel.RunOutputVisible):
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (model.EnvEditVisible) EnvEditValueBox.Focus();
+                    else if (model.SyncEditVisible) SyncWindowsFolderBox.Focus();
+                    else if (!model.RunOutputVisible) Terminal.Focus();
+                }, DispatcherPriority.Input);
+                return;
+        }
+    }
+
+    private void OnCompletionClicked(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_model is not { } model || (e.Source as Control)?.DataContext is not Nexaflow.Features.Wsl.Models.ShellCompletion chosen) return;
+        model.AcceptCompletionCommand.Execute(chosen);
+        Terminal.Focus();
     }
 
     // ── A file dragged out of the Files panel ─────────────────────────────

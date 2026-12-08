@@ -3,6 +3,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Wsl.Models;
 using Nexaflow.Features.Wsl.Services;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Terminal;
@@ -63,6 +64,8 @@ public sealed partial class WslShellViewModel : ObservableObject, IPageViewModel
         _session.CommandRan      += RecordHistory;
         _session.CommandRan      += OnCommandBegan;
         _session.Ready           += AdoptShellEnvironment;
+        _session.OutputArrived   += OnOutputArrived;
+        _completions = new ShellCompletions();
 
         _runner    = new TerminalCommandRunner(_session, JudgeRunAsync, () => FirstRunCheck, () => LongestRunCheck);
         _variables = new ShellVariables(route);
@@ -157,16 +160,21 @@ public sealed partial class WslShellViewModel : ObservableObject, IPageViewModel
         _session.Send(text);
     }
 
-    /// <summary>A special key, as a terminal sends it — real interaction, so it takes over from a watched command.</summary>
+    /// <summary>A special key, as a terminal sends it — real interaction, so it takes over from a watched command. While suggestions are
+    /// up, the keys that choose among them are theirs.</summary>
     public void Press(string sequence)
     {
-        if (string.IsNullOrEmpty(sequence)) return;
+        if (string.IsNullOrEmpty(sequence) || HandleCompletionKey(sequence)) return;
         _runner.StopWatch();
         _session.Send(sequence);
     }
 
-    /// <summary>Enter: at a prompt the line runs and history keeps it; while a program runs it is forwarded, kept nowhere.</summary>
-    public void Enter() => _session.Enter();
+    /// <summary>Enter: at a prompt the line runs, as typed, and history keeps it; while a program runs it is forwarded, kept nowhere.</summary>
+    public void Enter()
+    {
+        HideCompletions();
+        _session.Enter();
+    }
 
     /// <summary>Ctrl+Break: ends the foreground command's process tree, keeping the shell.</summary>
     public void TerminateForeground()
@@ -317,6 +325,9 @@ public sealed partial class WslShellViewModel : ObservableObject, IPageViewModel
         if (_disposed) return;
         _disposed = true;
         _runner.StopWatch();
+        HideCompletions();
+        _completionDelay?.Dispose();
+        _session.OutputArrived -= OnOutputArrived;
         _closing.Cancel();
         _closing.Dispose();
         _shell.Clipboard.KindsChanged -= OnClipboardKindsChanged;

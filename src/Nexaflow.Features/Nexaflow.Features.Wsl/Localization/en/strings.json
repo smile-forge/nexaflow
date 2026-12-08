@@ -62,6 +62,7 @@
   "Wsl.History.RunInBackground": "Run in the background",
 
   "Wsl.Config.Title": "WSL",
+  "Wsl.Completion.Hint": "↑↓ choose · Tab take · Esc close",
 
   "Wsl.Sync.Add": "Sync a folder…",
   "Wsl.Sync.AddTip": "Keep a folder of this PC and a folder of this distro the same",
