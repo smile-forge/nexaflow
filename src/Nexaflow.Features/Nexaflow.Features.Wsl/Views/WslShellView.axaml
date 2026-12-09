@@ -1,0 +1,504 @@
+<!--
+    The WSL shell page: the distro and the folder the shell is in across the top, with its zoom; the folder's files and the distro's
+    variables on the left; the terminal itself in the middle, drawn by the shared terminal surface; and the commands run here on the right.
+    The variable editor is a card over the terminal. Everything is bound; what the view does itself is in its code-behind.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.Wsl.ViewModels"
+             xmlns:models="using:Nexaflow.Features.Wsl.Models"
+             xmlns:io="using:Nexaflow.IO.Terminal"
+             xmlns:term="using:Nexaflow.Visuals.Avalonia.Terminal"
+             xmlns:controls="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:behaviors="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.Wsl.Views.WslShellView"
+             x:DataType="vm:WslShellViewModel"
+             AutomationProperties.AutomationId="WslShellView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.panelHeader">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="Border.panelHeader">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="Padding" Value="10,6"/>
+        </Style>
+        <Style Selector="TextBlock.mono">
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Courier New"/>
+        </Style>
+
+        <!-- The distro the shell runs in: a quiet pill ahead of the folder. -->
+        <Style Selector="Border.distro">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="8,2"/>
+            <Setter Property="Margin" Value="0,0,10,0"/>
+        </Style>
+
+        <!-- The side panel's tabs: the page's section tabs, small, with the accent's underline under the one shown. -->
+        <Style Selector="TabControl#SidePanel">
+            <Setter Property="Padding" Value="0"/>
+        </Style>
+        <Style Selector="TabControl#SidePanel TabItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Style Selector="^:pointerover">
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+            <Style Selector="^:selected">
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+            <Style Selector="^:selected /template/ Border#PART_SelectedPipe">
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            </Style>
+        </Style>
+
+        <!-- A history entry: a quiet card the command runs again from. -->
+        <Style Selector="Button.historyEntry">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="Margin" Value="0,2"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            </Style>
+        </Style>
+
+        <!-- Live / Startup: one of two, as a pair of pills. -->
+        <Style Selector="RadioButton.pill">
+            <Setter Property="Padding" Value="10,3"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.Resources>
+        <!-- Each list's row menu, opened on its row by the code-behind (PointerMenus): it keeps the view's data context, so its items
+             reach the view model's commands, and carries the row as its Tag. A menu declared inside a row's template is a popup of its
+             own, from which nothing above the row is found. -->
+        <ContextMenu x:Key="FileMenu" x:DataType="vm:WslShellViewModel">
+            <MenuItem Header="{loc:Str Wsl.Files.Open}" Command="{Binding OpenEntryCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"
+                      AutomationProperties.AutomationId="Wsl_FileOpen"/>
+            <MenuItem Header="{loc:Str Wsl.Files.Copy}" Command="{Binding CopyEntryCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"
+                      AutomationProperties.AutomationId="Wsl_FileCopy"/>
+            <MenuItem Header="{loc:Str Wsl.Files.CopyToWindows}" Command="{Binding CopyToWindowsCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"
+                      AutomationProperties.AutomationId="Wsl_FileCopyToWindows"/>
+        </ContextMenu>
+        <ContextMenu x:Key="EnvVarMenu" x:DataType="vm:WslShellViewModel">
+            <MenuItem Header="{loc:Str Wsl.EnvList.Copy}" Command="{Binding CopyEnvVarCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"
+                      AutomationProperties.AutomationId="Wsl_EnvCopy"/>
+            <MenuItem Header="{loc:Str Wsl.EnvList.Edit}" Command="{Binding EditEnvVarCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"
+                      AutomationProperties.AutomationId="Wsl_EnvEdit"/>
+        </ContextMenu>
+        <ContextMenu x:Key="HistoryMenu" x:DataType="vm:WslShellViewModel">
+            <MenuItem Header="{loc:Str Wsl.History.RunAgain}" Command="{Binding RerunCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"
+                      AutomationProperties.AutomationId="Wsl_HistoryRunAgain"/>
+            <MenuItem Header="{loc:Str Wsl.History.RunInBackground}" Command="{Binding RerunInBackgroundCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"
+                      AutomationProperties.AutomationId="Wsl_HistoryRunInBackground"/>
+        </ContextMenu>
+    </UserControl.Resources>
+
+    <Grid RowDefinitions="36,*">
+
+        <!-- ── The distro, and the folder the shell is in ── -->
+        <Border Grid.Row="0" Background="{DynamicResource DeepBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" Margin="10,0,8,0" VerticalAlignment="Center">
+                <Border Grid.Column="0" Classes="distro" VerticalAlignment="Center" ToolTip.Tip="{loc:Str Wsl.PathBar.DistroTip}">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <TextBlock Text="&#x1F427;" FontSize="12" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding DistroName}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   AutomationProperties.AutomationId="Wsl_Distro"/>
+                    </StackPanel>
+                </Border>
+                <TextBlock Grid.Column="1" Classes="mono" Text="{Binding ShownPath}" FontSize="13" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ShownPath}"
+                           AutomationProperties.AutomationId="Wsl_Path"/>
+                <TextBlock Grid.Column="2" Text="{loc:Str Wsl.PathBar.Running}" Margin="8,0,0,0" FontSize="11"
+                           Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" IsVisible="{Binding IsBusy}"
+                           AutomationProperties.AutomationId="Wsl_Running"/>
+                <Button Grid.Column="4" Classes="bare" Padding="6,2" Margin="0,0,8,0" VerticalAlignment="Center"
+                        Command="{Binding OpenFolderInBrowserCommand}" ToolTip.Tip="{loc:Str Wsl.Files.OpenInBrowserTip}"
+                        AutomationProperties.AutomationId="Wsl_OpenInBrowser">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="&#x1F4C2;" FontSize="12" VerticalAlignment="Center"/>
+                        <TextBlock Text="{loc:Str Wsl.PathBar.Browse}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <controls:ZoomChip Grid.Column="5" VerticalAlignment="Center" PagePrefix="Wsl" Zoom="{Binding Zoom}"/>
+            </Grid>
+        </Border>
+
+        <!-- ── Files and variables | the terminal | history ── -->
+        <Grid Grid.Row="1" ColumnDefinitions="240,5,*,170">
+
+            <!-- Left: the folder's files and the distro's variables -->
+            <Border Grid.Column="0" MinWidth="150" Background="{DynamicResource DeepBgBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
+                <TabControl x:Name="SidePanel" AutomationProperties.AutomationId="Wsl_SidePanelTabs">
+                    <TabItem Header="{loc:Str Wsl.Side.Files}" AutomationProperties.AutomationId="Wsl_FilesTab">
+                        <!-- The shell's folder, and the way files move between it and this PC: picked, pasted or dropped in; copied out. -->
+                        <DockPanel x:Name="FilesPanel">
+                            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,6,6,0" Spacing="4">
+                                <Button Classes="row" Padding="8,4" Command="{Binding CopyFromWindowsCommand}"
+                                        ToolTip.Tip="{loc:Str Wsl.Files.FromWindowsTip}" AutomationProperties.AutomationId="Wsl_CopyFromWindows">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <TextBlock Text="&#x2B07;" FontSize="11" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{loc:Str Wsl.Files.FromWindows}" FontSize="11" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="row" Padding="8,4" Command="{Binding PasteFilesCommand}" IsEnabled="{Binding ClipboardHasFiles}"
+                                        ToolTip.Tip="{loc:Str Wsl.Files.PasteTip}" AutomationProperties.AutomationId="Wsl_PasteFiles">
+                                    <TextBlock Text="{loc:Str Wsl.Files.Paste}" FontSize="11"/>
+                                </Button>
+
+                            </StackPanel>
+                            <TextBlock DockPanel.Dock="Bottom" Classes="muted" Text="{loc:Str Wsl.Files.DropHint}" FontSize="11"
+                                       Margin="10,6" TextWrapping="Wrap"/>
+                            <Grid>
+                                <ListBox x:Name="FilesList" ItemsSource="{Binding Files}" Background="Transparent" BorderThickness="0"
+                                         Padding="6" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         ItemContainerTheme="{DynamicResource PlainListBoxItem}"
+                                         behaviors:ListActivation.Command="{Binding OpenEntryCommand}"
+                                         AutomationProperties.AutomationId="Wsl_FilesList">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="io:TerminalFsEntry">
+                                            <StackPanel Orientation="Horizontal" Margin="0,1" Background="Transparent" ToolTip.Tip="{Binding ShownPath}">
+
+                                                <TextBlock Text="{Binding Icon}" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                                <TextBlock Classes="mono" Text="{Binding Name}" FontSize="12" VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <!-- Files dragged over the panel: where they will land. -->
+                                <Border x:Name="FilesDropHint" IsVisible="False" IsHitTestVisible="False" Margin="4" CornerRadius="6"
+                                        Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2">
+                                    <TextBlock x:Name="FilesDropHintText" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
+                                               TextAlignment="Center" Margin="12" FontSize="12" Foreground="{DynamicResource TextBrush}"/>
+                                </Border>
+                            </Grid>
+                        </DockPanel>
+                    </TabItem>
+
+                    <TabItem Header="{loc:Str Wsl.Side.Sync}" AutomationProperties.AutomationId="Wsl_SyncTab">
+                        <!-- Folders of this PC kept the same as the distro's, one way, while a shell of the distro is open. -->
+                        <DockPanel>
+                            <Button DockPanel.Dock="Top" Classes="row" Padding="8,4" Margin="6,6,6,4" HorizontalAlignment="Left"
+                                    Command="{Binding AddSyncCommand}" ToolTip.Tip="{loc:Str Wsl.Sync.AddTip}"
+                                    AutomationProperties.AutomationId="Wsl_AddSync">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <TextBlock Text="&#x21C4;" FontSize="11" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{loc:Str Wsl.Sync.Add}" FontSize="11" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <TextBlock DockPanel.Dock="Bottom" Classes="muted" Text="{loc:Str Wsl.Sync.WhileOpen}" FontSize="11"
+                                       Margin="10,6" TextWrapping="Wrap"/>
+                            <TextBlock DockPanel.Dock="Top" Classes="muted" Text="{loc:Str Wsl.Sync.Empty}" FontSize="11" Margin="10,6"
+                                       TextWrapping="Wrap" IsVisible="{Binding !HasSyncs}"/>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding Syncs}" Margin="6,0" AutomationProperties.AutomationId="Wsl_SyncList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="models:FolderSync">
+                                            <Border Background="{DynamicResource Surface2Brush}" CornerRadius="4" Padding="8,6" Margin="0,2">
+                                                <StackPanel Spacing="2">
+                                                    <TextBlock Classes="mono" Text="{Binding Rule.WindowsFolder}" FontSize="11"
+                                                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Rule.WindowsFolder}"/>
+                                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                                        <TextBlock Text="{Binding Arrow}" FontSize="11" Foreground="{DynamicResource AccentBrush}"/>
+                                                        <TextBlock Classes="mono" Text="{Binding ShownDistroFolder}" FontSize="11"
+                                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ShownDistroFolder}"/>
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding Summary}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
+                                                               TextWrapping="Wrap" AutomationProperties.AutomationId="Wsl_SyncSummary"/>
+                                                    <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,2,0,0">
+                                                        <Button Classes="row" Padding="6,2" FontSize="10" Content="{loc:Str Wsl.Sync.Pause}"
+                                                                IsVisible="{Binding !IsPaused}" CommandParameter="{Binding}"
+                                                                Command="{Binding $parent[ItemsControl].((vm:WslShellViewModel)DataContext).PauseSyncCommand}"
+                                                                AutomationProperties.AutomationId="Wsl_SyncPause"/>
+                                                        <Button Classes="row" Padding="6,2" FontSize="10" Content="{loc:Str Wsl.Sync.Resume}"
+                                                                IsVisible="{Binding IsPaused}" CommandParameter="{Binding}"
+                                                                Command="{Binding $parent[ItemsControl].((vm:WslShellViewModel)DataContext).ResumeSyncCommand}"
+                                                                AutomationProperties.AutomationId="Wsl_SyncResume"/>
+                                                        <Button Classes="row" Padding="6,2" FontSize="10" Content="{loc:Str Wsl.Sync.Edit}"
+                                                                CommandParameter="{Binding}"
+                                                                Command="{Binding $parent[ItemsControl].((vm:WslShellViewModel)DataContext).EditSyncCommand}"
+                                                                AutomationProperties.AutomationId="Wsl_SyncEdit"/>
+                                                        <Button Classes="row" Padding="6,2" FontSize="10" Content="{loc:Str Wsl.Sync.Remove}"
+                                                                CommandParameter="{Binding}"
+                                                                Command="{Binding $parent[ItemsControl].((vm:WslShellViewModel)DataContext).RemoveSyncCommand}"
+                                                                AutomationProperties.AutomationId="Wsl_SyncRemove"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </TabItem>
+
+                    <TabItem Header="{loc:Str Wsl.Side.Environment}" AutomationProperties.AutomationId="Wsl_EnvironmentTab">
+                        <DockPanel>
+                            <!-- What the shell holds now, or what a new one starts with. -->
+                            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,6,6,0" Spacing="4"
+                                        IsVisible="{Binding SwitchesEnvironment}">
+                                <RadioButton Classes="pill" GroupName="WslShownEnvironment" Content="{loc:Str Wsl.Env.Live}"
+                                             ToolTip.Tip="{loc:Str Wsl.Env.LiveTip}" IsChecked="{Binding ListsLiveEnvironment}"
+                                             AutomationProperties.AutomationId="Wsl_EnvLive"/>
+                                <RadioButton Classes="pill" GroupName="WslShownEnvironment" Content="{loc:Str Wsl.Env.Startup}"
+                                             ToolTip.Tip="{loc:Str Wsl.Env.StartupTip}" IsChecked="{Binding ListsStartupEnvironment}"
+                                             AutomationProperties.AutomationId="Wsl_EnvStartup"/>
+                            </StackPanel>
+                            <Grid DockPanel.Dock="Top" Margin="6,6,6,4" ColumnDefinitions="*,Auto">
+                                <TextBox Grid.Column="0" Text="{Binding EnvFilter}" FontSize="12" Padding="6,4"
+                                         PlaceholderText="{loc:Str Wsl.Side.FilterTip}" ToolTip.Tip="{loc:Str Wsl.Side.FilterTip}"
+                                         AutomationProperties.AutomationId="Wsl_EnvFilter"/>
+                                <Button Grid.Column="1" Classes="row" Content="＋" Margin="4,0,0,0" Padding="8,4"
+                                        Command="{Binding AddEnvVarCommand}" ToolTip.Tip="{loc:Str Wsl.Side.AddTip}"
+                                        AutomationProperties.AutomationId="Wsl_AddEnvVar"/>
+                            </Grid>
+                            <ListBox x:Name="EnvList" ItemsSource="{Binding VisibleEnvVars}" Background="Transparent" BorderThickness="0" Padding="6,2"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ItemContainerTheme="{DynamicResource PlainListBoxItem}"
+                                     behaviors:ListActivation.Command="{Binding EditEnvVarCommand}"
+                                     AutomationProperties.AutomationId="Wsl_EnvList">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="io:EnvVar">
+                                        <Grid ColumnDefinitions="Auto,*" Margin="0,1" Background="Transparent">
+
+                                            <TextBlock Grid.Column="0" Classes="mono" Text="{Binding Name}" FontSize="11" MaxWidth="120"
+                                                       Foreground="{DynamicResource AccentBrush}" TextTrimming="CharacterEllipsis"
+                                                       ToolTip.Tip="{Binding Name}" Padding="0,0,8,0"/>
+                                            <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Value}" FontSize="11"
+                                                       Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis"
+                                                       ToolTip.Tip="{Binding Value}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </TabItem>
+                </TabControl>
+            </Border>
+
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}"/>
+
+            <!-- Centre: the terminal -->
+            <Grid Grid.Column="2" MinWidth="200">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Classes="panelHeader">
+                        <TextBlock Classes="panelHeader" Text="{Binding DistroName}"/>
+                    </Border>
+                    <term:NexaTerminalSurface x:Name="Terminal" Display="{Binding Display}" Input="{Binding}"
+                                              FontSize="{Binding Zoom.FontSize}"
+                                              AutomationProperties.AutomationId="Wsl_Terminal"
+                                              AutomationProperties.Name="{Binding DistroName}"/>
+                </DockPanel>
+
+                <!-- What could come next, under the cursor while typing pauses. It never takes the keyboard: the terminal keeps it, and
+                     hands the keys that choose among the suggestions to the page. -->
+                <Popup x:Name="CompletionPopup" IsOpen="{Binding CompletionVisible}" PlacementTarget="{Binding #Terminal}"
+                       Placement="AnchorAndGravity" PlacementAnchor="BottomLeft" PlacementGravity="BottomRight"
+                       IsLightDismissEnabled="False">
+                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                            CornerRadius="6" Padding="4" MinWidth="240" MaxWidth="560">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Bottom" Classes="muted" Text="{loc:Str Wsl.Completion.Hint}" FontSize="10" Margin="6,4,6,2"/>
+                            <ListBox x:Name="CompletionList" ItemsSource="{Binding Completions}" SelectedItem="{Binding SelectedCompletion}"
+                                     Focusable="False" MaxHeight="240" Background="Transparent" BorderThickness="0"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     AutomationProperties.AutomationId="Wsl_Completions">
+                                <ListBox.Styles>
+                                    <Style Selector="ListBoxItem">
+                                        <Setter Property="Focusable" Value="False"/>
+                                        <Setter Property="Padding" Value="6,2"/>
+                                        <Setter Property="MinHeight" Value="0"/>
+                                    </Style>
+                                </ListBox.Styles>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:ShellCompletion">
+                                        <StackPanel Orientation="Horizontal" Spacing="6" Background="Transparent">
+                                            <TextBlock Text="{Binding Glyph}" FontSize="11" Width="16" VerticalAlignment="Center"/>
+                                            <TextBlock Classes="mono" Text="{Binding Text}" FontSize="12" VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </Border>
+                </Popup>
+
+                <!-- Adding or editing a variable -->
+                <controls:ModalCard Tone="Accent" CardWidth="380" Header="{loc:Str Wsl.EnvEdit.Header}"
+                                    IsOpen="{Binding EnvEditVisible}" CancelCommand="{Binding CancelEnvEditCommand}">
+                    <StackPanel>
+                        <TextBlock Classes="panelHeader" Text="{loc:Str Wsl.EnvEdit.Name}" Margin="0,0,0,3"/>
+                        <TextBox Text="{Binding EnvEditName}" IsReadOnly="{Binding EnvEditNameReadOnly}" Margin="0,0,0,10" FontSize="12"
+                                 AutomationProperties.AutomationId="Wsl_EnvEditName"/>
+                        <TextBlock Classes="panelHeader" Text="{loc:Str Wsl.EnvEdit.Value}" Margin="0,0,0,3"/>
+                        <TextBox x:Name="EnvEditValueBox" Text="{Binding EnvEditValue}" Margin="0,0,0,10" FontSize="12"
+                                 AutomationProperties.AutomationId="Wsl_EnvEditValue"/>
+                        <TextBlock Classes="panelHeader" Text="{loc:Str Wsl.EnvEdit.ApplyTo}" Margin="0,0,0,3"/>
+                        <ComboBox ItemsSource="{Binding EnvScopeChoices}" SelectedItem="{Binding EnvEditScopeChoice}" Margin="0,0,0,16"
+                                  FontSize="12" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="Wsl_EnvEditScope">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:WslVariableScope">
+                                    <TextBlock Text="{Binding Label}"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                            <Button Classes="dialog" Content="{loc:Str Wsl.EnvEdit.Cancel}" Command="{Binding CancelEnvEditCommand}"
+                                    AutomationProperties.AutomationId="Wsl_EnvEditCancel"/>
+                            <Button Classes="dialog primary" Content="{loc:Str Wsl.EnvEdit.Save}" Command="{Binding ConfirmEnvEditCommand}"
+                                    IsDefault="True" AutomationProperties.AutomationId="Wsl_EnvEditSave"/>
+                        </StackPanel>
+                    </StackPanel>
+                </controls:ModalCard>
+
+                <!-- Keeping a folder in sync -->
+                <controls:ModalCard Tone="Accent" CardWidth="460" Header="{loc:Str Wsl.Sync.Header}"
+                                    IsOpen="{Binding SyncEditVisible}" CancelCommand="{Binding CancelSyncCommand}">
+                    <StackPanel>
+                        <TextBlock Classes="panelHeader" Text="{loc:Str Wsl.Sync.WindowsFolder}" Margin="0,0,0,3"/>
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                            <TextBox x:Name="SyncWindowsFolderBox" Text="{Binding SyncWindowsFolder}" FontSize="12" PlaceholderText="C:\Users\…"
+                                     AutomationProperties.AutomationId="Wsl_SyncWindowsFolder"/>
+                            <Button Grid.Column="1" Classes="row" Content="{loc:Str Wsl.Sync.Browse}" Margin="6,0,0,0" Padding="8,4"
+                                    Command="{Binding PickSyncWindowsFolderCommand}" AutomationProperties.AutomationId="Wsl_SyncBrowse"/>
+                        </Grid>
+                        <TextBlock Classes="panelHeader" Text="{loc:Str Wsl.Sync.LinuxFolder}" Margin="0,0,0,3"/>
+                        <TextBox Classes="mono" Text="{Binding SyncLinuxFolder}" FontSize="12" Margin="0,0,0,10" PlaceholderText="/home/…"
+                                 AutomationProperties.AutomationId="Wsl_SyncLinuxFolder"/>
+                        <TextBlock Classes="panelHeader" Text="{loc:Str Wsl.Sync.Direction}" Margin="0,0,0,3"/>
+                        <ComboBox ItemsSource="{Binding SyncDirectionChoices}" SelectedItem="{Binding SyncDirectionChoice}" Margin="0,0,0,10"
+                                  FontSize="12" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="Wsl_SyncDirection">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:WslSyncDirection">
+                                    <TextBlock Text="{Binding Label}"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock Classes="panelHeader" Text="{loc:Str Wsl.Sync.Include}" Margin="0,0,0,3"/>
+                        <TextBox Classes="mono" Text="{Binding SyncInclude}" FontSize="12" Margin="0,0,0,10"
+                                 PlaceholderText="{loc:Str Wsl.Sync.IncludeHint}" AutomationProperties.AutomationId="Wsl_SyncInclude"/>
+                        <TextBlock Classes="panelHeader" Text="{loc:Str Wsl.Sync.Exclude}" Margin="0,0,0,3"/>
+                        <TextBox Classes="mono" Text="{Binding SyncExclude}" FontSize="12" Margin="0,0,0,10"
+                                 AutomationProperties.AutomationId="Wsl_SyncExclude"/>
+                        <CheckBox Content="{loc:Str Wsl.Sync.MirrorDeletes}" IsChecked="{Binding SyncMirrorDeletes}" FontSize="12" Margin="0,0,0,16"
+                                  AutomationProperties.AutomationId="Wsl_SyncMirrorDeletes"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                            <Button Classes="dialog" Content="{loc:Str Wsl.Sync.Cancel}" Command="{Binding CancelSyncCommand}"
+                                    AutomationProperties.AutomationId="Wsl_SyncCancel"/>
+                            <Button Classes="dialog primary" Content="{loc:Str Wsl.Sync.Save}" Command="{Binding ConfirmSyncCommand}"
+                                    IsDefault="True" AutomationProperties.AutomationId="Wsl_SyncSave"/>
+                        </StackPanel>
+                    </StackPanel>
+                </controls:ModalCard>
+
+                <!-- What a command run in the background printed -->
+                <controls:ModalCard Tone="Accent" CardWidth="640" CardMaxHeight="520" Header="{Binding ShownRunTitle}"
+                                    IsOpen="{Binding RunOutputVisible}" CancelCommand="{Binding CloseRunCommand}">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0">
+                            <!-- Stop, while the run shown is running: templated on the run, so nothing binds through a card with none. -->
+                            <ContentControl Content="{Binding ShownRun}">
+                                <ContentControl.ContentTemplate>
+                                    <DataTemplate x:DataType="models:BackgroundRun">
+                                        <Button Classes="dialog" Content="{loc:Str Wsl.Runs.Stop}" IsVisible="{Binding IsRunning}"
+                                                Command="{Binding $parent[UserControl].((vm:WslShellViewModel)DataContext).StopRunCommand}"
+                                                CommandParameter="{Binding}" AutomationProperties.AutomationId="Wsl_RunStop"/>
+                                    </DataTemplate>
+                                </ContentControl.ContentTemplate>
+                            </ContentControl>
+                            <Button Classes="dialog" Content="{loc:Str Wsl.Runs.Copy}" Command="{Binding CopyRunOutputCommand}"
+                                    AutomationProperties.AutomationId="Wsl_RunCopy"/>
+                            <Button Classes="dialog primary" Content="{loc:Str Wsl.Runs.Close}" Command="{Binding CloseRunCommand}"
+                                    IsDefault="True" AutomationProperties.AutomationId="Wsl_RunClose"/>
+                        </StackPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                            <SelectableTextBlock Classes="mono" Text="{Binding ShownRunOutput}" FontSize="11" FontFamily="Cascadia Mono, Consolas"
+                                                 AutomationProperties.AutomationId="Wsl_RunOutput"/>
+                        </ScrollViewer>
+                    </DockPanel>
+                </controls:ModalCard>
+            </Grid>
+
+            <!-- Right: the commands run in the background, and the commands run here -->
+            <Border Grid.Column="3" MinWidth="100" Background="{DynamicResource DeepBgBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" IsVisible="{Binding HasBackgroundRuns}">
+                        <Border DockPanel.Dock="Top" Classes="panelHeader">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Classes="panelHeader" Text="{loc:Str Wsl.Runs.Header}" VerticalAlignment="Center"/>
+                                <Button Grid.Column="1" Classes="bare" Padding="4,0" Command="{Binding ClearFinishedRunsCommand}"
+                                        ToolTip.Tip="{loc:Str Wsl.Runs.ClearTip}" AutomationProperties.AutomationId="Wsl_ClearRuns">
+                                    <TextBlock Text="&#x2715;" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+                                </Button>
+                            </Grid>
+                        </Border>
+                        <ItemsControl ItemsSource="{Binding BackgroundRuns}" Margin="8,6" AutomationProperties.AutomationId="Wsl_Runs">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="models:BackgroundRun">
+                                    <Button Classes="historyEntry" CommandParameter="{Binding}" ToolTip.Tip="{Binding LastLine}"
+                                            Command="{Binding $parent[ItemsControl].((vm:WslShellViewModel)DataContext).ShowRunCommand}"
+                                            AutomationProperties.Name="{Binding Command}" AutomationProperties.AutomationId="Wsl_Run">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                <TextBlock Text="{Binding Glyph}" FontSize="11"/>
+                                                <TextBlock Classes="mono" Text="{Binding Command}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                            <TextBlock Classes="mono" Text="{Binding LastLine}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
+                                                       TextTrimming="CharacterEllipsis" IsVisible="{Binding IsRunning}"/>
+                                            <TextBlock Text="{Binding Took}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"
+                                                       IsVisible="{Binding !IsRunning}"/>
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </DockPanel>
+                    <Border DockPanel.Dock="Top" Classes="panelHeader">
+                        <TextBlock Classes="panelHeader" Text="{loc:Str Wsl.History.Header}"/>
+                    </Border>
+                    <TextBlock DockPanel.Dock="Top" Classes="muted" Text="{loc:Str Wsl.History.Empty}" FontSize="11" Margin="10,8"
+                               TextWrapping="Wrap" IsVisible="{Binding HasNoHistory}"/>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="8,6">
+                        <ItemsControl x:Name="HistoryList" ItemsSource="{Binding CommandHistory}" AutomationProperties.AutomationId="Wsl_History">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <Button Classes="historyEntry" CommandParameter="{Binding}" ToolTip.Tip="{Binding}"
+                                            Command="{Binding $parent[ItemsControl].((vm:WslShellViewModel)DataContext).RerunCommand}"
+                                            AutomationProperties.Name="{Binding}" AutomationProperties.AutomationId="Wsl_HistoryEntry">
+
+                                        <TextBlock Classes="mono" Text="{Binding}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

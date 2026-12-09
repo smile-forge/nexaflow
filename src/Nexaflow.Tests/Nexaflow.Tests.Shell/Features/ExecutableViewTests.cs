@@ -23,6 +23,7 @@ using Nexaflow.Session;
 using Nexaflow.Shell.Themes;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Avalonia.Common.Tables;
+using Nexaflow.Visuals.Avalonia.Common.Trees;
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
 
 using NSubstitute;
@@ -145,8 +146,8 @@ public class ExecutableViewTests
         Assert.IsInstanceOfType<Bitmap>(icon.Source, "the binary's own icon is decoded for the banner");
         Assert.IsTrue(((Bitmap)icon.Source!).PixelSize.Width >= 32, "from the largest size it carries, not its smallest");
 
-        var sections = Named<TreeView>(view, "Executable_SectionTree");
-        var first = sections.GetVisualDescendants().OfType<TreeViewItem>().First();
+        var sections = Named<NexaTree>(view, "Executable_SectionTree");
+        var first = sections.GetVisualDescendants().OfType<NexaTreeItem>().First();
         Assert.AreEqual(page.SectionNodes[0].Label, AutomationProperties.GetName(first), "a tree row is named by its node for UI Automation");
         window.Close();
     });
@@ -237,9 +238,9 @@ public class ExecutableViewTests
         var (page, view, window, _) = await OpenAsync(PeFixtures.Notepad);
         await ShowSection(window, page, "ImportsExports");
 
-        var tree = Named<TreeView>(view, "Executable_ImportTree");
-        var item = tree.GetVisualDescendants().OfType<TreeViewItem>().First();
-        var node = (InspectorNode)item.DataContext!;
+        var tree = Named<NexaTree>(view, "Executable_ImportTree");
+        var item = tree.GetVisualDescendants().OfType<NexaTreeItem>().First();
+        var node = (InspectorNode)item.Node!;
 
         item.RaiseEvent(new ContextRequestedEventArgs());
         Settle(window);
@@ -247,7 +248,7 @@ public class ExecutableViewTests
         var menu = (ContextMenu)view.Resources["ImportMenu"]!;
         Assert.IsTrue(menu.IsOpen, "the import tree's own menu opens");
         Assert.AreSame(node, menu.Tag, "about the node right-clicked");
-        Assert.IsTrue(node.IsSelected, "which is picked out, so what the menu acts on is what is marked");
+        Assert.AreSame(node, tree.SelectedNode, "which is picked out, so what the menu acts on is what is marked");
         menu.Close();
         window.Close();
     });

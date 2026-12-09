@@ -3,7 +3,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
-using Nexaflow.Features.Console.Models;
+
 using Nexaflow.FilePane;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
@@ -239,7 +239,7 @@ public sealed partial class ConsoleViewModel : ObservableObject, IPageViewModel,
     private void OnPromptReturned(bool shellsOwn)
     {
         if (!shellsOwn) return;
-        RefreshEnvVars(atPrompt: true);
+        RefreshEnvVars();
         if (_initPhase != 2)
         {
             _initPhase = 2;

@@ -113,6 +113,35 @@ public sealed partial class TerminalSession : ObservableObject, IDisposable
     /// <summary>Whether the cursor stands at the shell's prompt, nothing running.</summary>
     public bool AtPrompt => _atPrompt;
 
+    /// <summary>The exit code the shell gave for the command that last ended (OSC 133 <c>D</c>); null while one runs, when none has
+    /// ended, or when the shell gives none — cmd marks no prompts.</summary>
+    public int? LastExitCode { get; private set; }
+
+    /// <summary>
+    /// What is typed at the shell's prompt now, and where the cursor stands in it — read from where the shell marked typing to start (OSC 133
+    /// <c>B</c>) to the cursor, across the rows it wraps over. Null while no prompt waits, a full-screen program has the screen, or the shell
+    /// marks no prompts to read it from. What a page that suggests as the person types reads.
+    /// </summary>
+    public TerminalTypedLine? TypedLine
+    {
+        get
+        {
+            lock (_screenGate)
+            {
+                if (!_atPrompt || !_marksPrompts || _inputStart is not { } start || _screen.IsAltScreen) return null;
+                long row = start.Line - _screen.TopLine;
+                if (row < 0 || row > _screen.CursorRow) return null;
+
+                var text  = _screen.LineFrom((int)row, out _);
+                var typed = start.Column < text.Length ? text[start.Column..] : string.Empty;
+                int caret = (int)(_screen.CursorRow - row) * _screen.Columns + _screen.CursorCol - start.Column;
+                if (caret < 0) return null;
+                // The screen keeps no trailing blanks, but a space typed before the cursor is part of what was typed.
+                return new TerminalTypedLine(caret > typed.Length ? typed.PadRight(caret) : typed, caret);
+            }
+        }
+    }
+
     /// <summary>The shell has started and its host has said what its environment is (null for this computer's own shell).</summary>
     public event Action<IShellEnvironment?>? Ready;
 
@@ -206,6 +235,7 @@ public sealed partial class TerminalSession : ObservableObject, IDisposable
         var trimmed = command.Trim();
         if (trimmed.Length == 0) return;
 
+        LastExitCode = null;
         CommandRan?.Invoke(trimmed);
         if (_atPrompt) Send(Dialect.ClearInputLine);
         IsBusy    = true;
@@ -390,8 +420,8 @@ public sealed partial class TerminalSession : ObservableObject, IDisposable
             OnPromptReturned(shellsOwn: prompt.ShowsFolder);
     }
 
-    /// <summary>Follows a shell that marks its prompt cycle (OSC 133): a prompt has returned once typing starts after it (B), and a
-    /// command runs once its output starts (C).</summary>
+    /// <summary>Follows a shell that marks its prompt cycle (OSC 133): a prompt has returned once typing starts after it (B), a
+    /// command runs once its output starts (C), and one that ended said how (D).</summary>
     private void OnShellMarked(ShellMark mark)
     {
         _marksPrompts = true;
@@ -405,8 +435,12 @@ public sealed partial class TerminalSession : ObservableObject, IDisposable
                 if (!_atPrompt) OnPromptReturned(shellsOwn: true);
                 break;
             case ShellMarkKind.OutputStart:
-                _atPrompt = false;
-                IsBusy    = true;
+                _atPrompt    = false;
+                IsBusy       = true;
+                LastExitCode = null;
+                break;
+            case ShellMarkKind.CommandEnd:
+                LastExitCode = mark.ExitCode;
                 break;
         }
     }

@@ -1,0 +1,290 @@
+{
+  "branch": "claude/ecstatic-perlman-1e4f0d",
+  "nodes": {
+    "wslshell-bar-routing": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ChatHandlers/WslShellQueryHandler.cs",
+          "class": "WslShellQueryHandler"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ChatHandlers/WslShellKeyHandler.cs",
+          "class": "WslShellKeyHandler"
+        }
+      ]
+    },
+    "wslshell-ui": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/Views/WslShellView.axaml.cs",
+          "class": "WslShellView"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ViewModels/WslShellViewModel.cs",
+          "class": "WslShellViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Wsl/WslShellJourneyTests.cs",
+            "class": "WslShellJourneyTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/WslShellViewTests.cs",
+            "class": "WslShellViewTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Features/Wsl/WslShellJourneyTests.cs",
+            "class": "WslShellJourneyTests"
+          }
+        ]
+      }
+    },
+    "wslshell-transfer": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/Models/DistroCopy.cs",
+          "class": "DistroCopy"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ViewModels/WslShellViewModel.Transfer.cs",
+          "class": "WslShellViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Wsl/DistroTransferTests.cs",
+            "class": "DistroTransferTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Wsl/DistroTransferTests.cs",
+            "class": "LiveDistroCopyTests"
+          }
+        ]
+      }
+    },
+    "wslshell-send-to": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/FileActions/SendToShellAction.cs",
+          "class": "SendToShellAction"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Wsl/DistroTransferTests.cs",
+            "class": "DistroTransferTests",
+            "method": "CopyToTheDistro_IsOfferedWhileAShellIsOpen_AndCopiesIntoTheOneLastLookedAt"
+          }
+        ]
+      }
+    },
+    "wslshell-sync": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/Models/FolderSync.cs",
+          "class": "FolderSync"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/Services/FolderSyncs.cs",
+          "class": "FolderSyncs"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/Models/SyncFilter.cs",
+          "class": "SyncFilter"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Wsl/FolderSyncTests.cs",
+            "class": "FolderSyncTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Wsl/FolderSyncTests.cs",
+            "class": "FolderSyncsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Wsl/FolderSyncTests.cs",
+            "class": "LiveFolderSyncTests"
+          }
+        ]
+      }
+    },
+    "wslshell-long-commands": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/Models/ShellCommandTiming.cs",
+          "class": "ShellCommandTiming"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Terminal/TerminalSession.cs",
+          "class": "TerminalSession",
+          "method": "LastExitCode"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Wsl/LongCommandTests.cs",
+            "class": "LongCommandTests"
+          }
+        ]
+      }
+    },
+    "wslshell-remote": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/Controls/WslShellRemoteControl.axaml.cs",
+          "class": "WslShellRemoteControl"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ViewModels/WslShellViewModel.Runs.cs",
+          "class": "WslShellViewModel",
+          "method": "ReconcileRemote"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Wsl/LongCommandTests.cs",
+            "class": "LongCommandTests",
+            "method": "WhileACommandRunsOutOfSight_TheChromeHoldsItsRemote_UntilTheShellIsBackInView"
+          }
+        ]
+      }
+    },
+    "wslshell-background-runs": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/Models/BackgroundRun.cs",
+          "class": "BackgroundRun"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Wsl/LongCommandTests.cs",
+            "class": "LiveBackgroundRunTests"
+          }
+        ]
+      }
+    },
+    "wslshell-completion": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/Models/ShellCompletions.cs",
+          "class": "ShellCompletions"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ViewModels/WslShellViewModel.Completion.cs",
+          "class": "WslShellViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Wsl/CompletionTests.cs",
+            "class": "CompletionTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Wsl/CompletionTests.cs",
+            "class": "LiveCompletionTests"
+          }
+        ]
+      }
+    },
+    "wslshell-paste-paths": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/Models/WindowsDrives.cs",
+          "class": "WindowsDrives"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Wsl/PastedPathTests.cs",
+            "class": "PastedPathTests"
+          }
+        ]
+      }
+    },
+    "chrome-tab-activate": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/Controls/TabStrip.axaml.cs",
+          "class": "TabStrip",
+          "ast": "T:TabStrip/M:BuildTab"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/Controls/ShellTabItem.cs",
+          "class": "ShellTabItem"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Controls/ShellTabItemTests.cs",
+            "class": "ShellTabItemTests"
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 21,
+  "touched_nodes": [
+    "chrome-tab-activate",
+    "wslshell-background-runs",
+    "wslshell-bar-routing",
+    "wslshell-completion",
+    "wslshell-long-commands",
+    "wslshell-paste-paths",
+    "wslshell-remote",
+    "wslshell-send-to",
+    "wslshell-sync",
+    "wslshell-transfer",
+    "wslshell-ui"
+  ]
+}

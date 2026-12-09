@@ -10,7 +10,7 @@ using Nexaflow.FilePane;
 using Nexaflow.Interaction;
 using Nexaflow.Visuals.Avalonia.Common.Behaviors;
 using Nexaflow.Visuals.Avalonia.Common.Dropping;
-using Nexaflow.Visuals.Avalonia.Common.Layout;
+using Nexaflow.Visuals.Avalonia.Common.Trees;
 using Nexaflow.Visuals.Avalonia.Common.Tables;
 using Nexaflow.Visuals.Avalonia.FilePane.Controls;
 using HeldKeys = Avalonia.Input.KeyModifiers;
@@ -563,48 +563,25 @@ public partial class FilePaneView : UserControl
 
     // ── The folder tree ───────────────────────────────────────────────────
 
-    /// <summary>A folder selected in the tree is browsed to, and kept in view however deep it is.</summary>
-    private void OnTreeSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    /// <summary>A folder the person picked in the tree is where the pane goes.</summary>
+    private void OnTreeNodeChosen(object? sender, NodeChosenEventArgs e)
     {
-        if (_model is null || DirectoryTree.SelectedItem is not FilePaneTreeNode node) return;
-        _model.Navigation.OnTreeNodeSelected(node);
-        Deferred.AfterLayout(DirectoryTree, () => VirtualTreeScroll.BringIntoView(DirectoryTree, TrailTo(node)));
+        if (_model is not null && e.Node is FilePaneTreeNode node) _model.Navigation.OnTreeNodeSelected(node);
     }
 
-    /// <summary>The nodes from a root down to <paramref name="node"/> through expanded folders, for bringing a node the tree has
-    /// not made a row for yet into view; empty when the node is not in the tree.</summary>
-    private IReadOnlyList<object> TrailTo(FilePaneTreeNode node)
-    {
-        var trail = new List<object>();
-        return _model is not null && Find(_model.Navigation.TreeRoots) ? trail : [];
-
-        bool Find(IEnumerable<FilePaneTreeNode> level)
-        {
-            foreach (var candidate in level)
-            {
-                trail.Add(candidate);
-                if (ReferenceEquals(candidate, node)) return true;
-                if (candidate.IsExpanded && Find(candidate.Children)) return true;
-                trail.RemoveAt(trail.Count - 1);
-            }
-            return false;
-        }
-    }
-
-    /// <summary>A right-press selects the folder under it, whose menu opens on release.</summary>
+    /// <summary>A right-press picks the folder under it, whose menu opens on release.</summary>
     private void OnTreePressed(object? sender, PointerPressedEventArgs e)
     {
         if (!e.GetCurrentPoint(this).Properties.IsRightButtonPressed) return;
-        if (Under<TreeViewItem>(e.Source, DirectoryTree) is { DataContext: FilePaneTreeNode } item)
-            item.IsSelected = true;
+        if (Under<NexaTreeItem>(e.Source, DirectoryTree) is { Row: { } row }) DirectoryTree.SelectedItem = row;
     }
 
     private void OnTreeContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         if (_model?.Commands is not { } commands) return;
-        var node = Under<TreeViewItem>(e.Source, DirectoryTree) is { DataContext: FilePaneTreeNode under }
+        var node = Under<NexaTreeItem>(e.Source, DirectoryTree) is { Node: FilePaneTreeNode under }
             ? under
-            : DirectoryTree.SelectedItem as FilePaneTreeNode;
+            : DirectoryTree.SelectedNode as FilePaneTreeNode;
         if (node is null) return;
 
         e.Handled = true;
@@ -637,7 +614,7 @@ public partial class FilePaneView : UserControl
     // ── Where a drop lands, for a host that takes drops ───────────────────
 
     /// <summary>Where in the pane a drop at a point lands: the folder, the row washed to show it, and the tree's node.</summary>
-    public readonly record struct DropSpot(string Destination, string? Name, Control? Row, TreeViewItem? Node);
+    public readonly record struct DropSpot(string Destination, string? Name, Control? Row, NexaTreeItem? Node);
 
     /// <summary>The folder under <paramref name="at"/> — a folder's row, a tree node, or the place open over a list's background —
     /// or null where the point is on neither list nor tree.</summary>
@@ -648,9 +625,9 @@ public partial class FilePaneView : UserControl
 
         if (Inside(hit, DirectoryTree))
         {
-            var item = Under<TreeViewItem>(hit, DirectoryTree);
-            var node = item?.DataContext as FilePaneTreeNode;
-            return new DropSpot(node?.Path ?? _model.CurrentPath, node?.Name, item is null ? null : TreeIconInView.HeaderOf(item) ?? item, item);
+            var item = Under<NexaTreeItem>(hit, DirectoryTree);
+            var node = item?.Node as FilePaneTreeNode;
+            return new DropSpot(node?.Path ?? _model.CurrentPath, node?.Name, item is null ? null : item.Header ?? item, item);
         }
 
         if ((Inside(hit, FileListView) ? FileListView : Inside(hit, DriveListView) ? DriveListView : null) is { } list)
@@ -684,7 +661,7 @@ public partial class FilePaneView : UserControl
 
     // ── The tree, under a drag: a node whose name is scrolled out of sight to the left ──
 
-    private TreeViewItem? _revealCandidate;
+    private NexaTreeItem? _revealCandidate;
     private DispatcherTimer? _revealTimer;
     private const double RevealMargin = 8;
 
@@ -693,7 +670,7 @@ public partial class FilePaneView : UserControl
     /// folder it is. After a pause — long enough that crossing rows on the way elsewhere does not move the view — it is scrolled
     /// back into sight: horizontally only, and only when its left edge is off.
     /// </summary>
-    private void ScheduleTreeReveal(TreeViewItem? node)
+    private void ScheduleTreeReveal(NexaTreeItem? node)
     {
         if (ReferenceEquals(node, _revealCandidate)) return;   // still the same row — let it run on
 
@@ -711,7 +688,7 @@ public partial class FilePaneView : UserControl
         if (_revealCandidate is not { } node) return;
 
         var scroll = DirectoryTree.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
-        if (scroll is null || scroll.Offset.X <= 0 || TreeIconInView.HeaderOf(node) is not { Bounds.Height: > 0 } row) return;
+        if (scroll is null || scroll.Offset.X <= 0 || node.Header is not { Bounds.Height: > 0 } row) return;
 
         double left = row.TranslatePoint(default, scroll)?.X ?? 0;
         if (left >= 0) return;   // already readable

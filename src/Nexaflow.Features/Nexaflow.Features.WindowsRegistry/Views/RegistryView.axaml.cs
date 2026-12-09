@@ -3,14 +3,14 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Nexaflow.Features.WindowsRegistry.ViewModels;
 using Nexaflow.Visuals.Avalonia.Common.Behaviors;
-using Nexaflow.Visuals.Avalonia.Common.Layout;
+
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
 
 namespace Nexaflow.Features.WindowsRegistry.Views;
 
 /// <summary>
-/// Draws a <see cref="RegistryViewModel"/>: the registry browser. What it holds here is only what the grid and the tree
-/// can't bind — which row a right-click is over, and keeping a key or value the page went to on screen. A value is modified by
+/// Draws a <see cref="RegistryViewModel"/>: the registry browser. What it holds here is only what the grid can't bind — which row
+/// a right-click is over, and keeping a value the page went to on screen; the tree keeps the key it is on in view itself. A value is modified by
 /// opening its row — a double-click or Enter — which the grid hands to the page's command.
 /// </summary>
 [ViewFor(typeof(RegistryViewModel))]
@@ -21,13 +21,6 @@ public partial class RegistryView : UserControl
     public RegistryView(RegistryViewModel model) : this() => DataContext = model;
 
     private RegistryViewModel? Model => DataContext as RegistryViewModel;
-
-    /// <summary>A key the page went to — a crumb, a search hit, a tool — is brought into view, however deep it is.</summary>
-    private void OnKeySelected(object? sender, SelectionChangedEventArgs e)
-    {
-        if (Model is { SelectedNode: { } node } model)
-            VirtualTreeScroll.BringIntoView(KeyTree, model.TrailTo(node));
-    }
 
     /// <summary>A value the page selected — the one a search matched — is scrolled to.</summary>
     private void OnValueSelected(object? sender, SelectionChangedEventArgs e)

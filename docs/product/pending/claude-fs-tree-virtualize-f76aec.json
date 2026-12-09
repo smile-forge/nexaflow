@@ -1,0 +1,209 @@
+{
+  "branch": "claude/fs-tree-virtualize-f76aec",
+  "nodes": {
+    "nexa-tree": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Trees/NexaTree.cs",
+          "class": "NexaTree"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Trees/NexaTreeItem.cs",
+          "class": "NexaTreeItem"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Interaction/Tree/TreeRows.cs",
+          "class": "TreeRows"
+        }
+      ],
+      "concerns": {
+        "theming": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Visuals.Avalonia.Common/Themes/NexaTree.axaml"
+          }
+        ],
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Components/Interaction/TreeRowsTests.cs",
+            "class": "TreeRowsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Common/Trees/NexaTreeTests.cs",
+            "class": "NexaTreeTests"
+          }
+        ]
+      }
+    },
+    "winfs-tree": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Model/FileSystemTreeNode.cs",
+          "class": "FileSystemTreeNode"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Model/FolderNavigation.cs",
+          "class": "FolderNavigation",
+          "method": "OnTreeNodeSelected"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Views/FileSystemView.axaml.cs",
+          "class": "FileSystemView",
+          "method": "OnTreeNodeChosen"
+        },
+        {
+          "type": "node",
+          "target": "nexa-tree"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/FileSystemTreeNodeTests.cs",
+            "class": "FileSystemTreeNodeTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsFileSystem/TreeExpandToPathTests.cs",
+            "class": "TreeExpandToPathTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/FileSystemViewTests.cs",
+            "class": "FileSystemViewTests",
+            "method": "AFolderOfThousandsOfFolders_CostsTheTreeAScreenfulOfRows_WithTheFolderGoneToOnScreen"
+          }
+        ]
+      }
+    },
+    "registry-key-tree": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsRegistry/ViewModels/RegistryTreeNode.cs",
+          "class": "RegistryTreeNode"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsRegistry/ViewModels/RegistryViewModel.cs",
+          "class": "RegistryViewModel",
+          "method": "OnTreeNodeSelected"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsRegistry/Model/RegistryKeyPath.cs",
+          "class": "RegistryKeyPath"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsRegistry/Services/RegistryKeyReader.cs",
+          "class": "RegistryKeyReader"
+        },
+        {
+          "type": "node",
+          "target": "nexa-tree"
+        }
+      ]
+    },
+    "hdf5-object-tree": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Hdf5/ViewModels/Hdf5NodeViewModel.cs",
+          "class": "Hdf5NodeViewModel"
+        },
+        {
+          "type": "node",
+          "target": "nexa-tree"
+        }
+      ]
+    },
+    "dicom-content-tree": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Dicom/Views/DicomView.xaml"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Dicom/ViewModels/DicomViewModel.cs",
+          "class": "DicomViewModel",
+          "method": "OnSelectedNodeChanged"
+        },
+        {
+          "type": "node",
+          "target": "nexa-tree"
+        }
+      ]
+    },
+    "ui-2": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Executable/ViewModels/ExecutableViewModel.cs",
+          "class": "ExecutableViewModel"
+        },
+        {
+          "type": "node",
+          "target": "nexa-tree"
+        }
+      ]
+    },
+    "win-cux-folder-picker": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/Windows/FolderBrowserWindow.axaml.cs",
+          "class": "FolderBrowserWindow",
+          "method": "PickAsync"
+        },
+        {
+          "type": "node",
+          "target": "nexa-tree"
+        }
+      ]
+    },
+    "win-cux-file-picker": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/Windows/FileBrowserWindow.axaml.cs",
+          "class": "FileBrowserWindow",
+          "method": "PickAsync"
+        },
+        {
+          "type": "node",
+          "target": "nexa-tree"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 11,
+  "touched_nodes": [
+    "dicom-content-tree",
+    "hdf5-object-tree",
+    "nexa-tree",
+    "registry-key-tree",
+    "ui-2",
+    "win-cux-file-picker",
+    "win-cux-folder-picker",
+    "winfs-tree"
+  ]
+}

@@ -8,7 +8,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Dicom.Models;
 using Nexaflow.Features.Dicom.ViewModels;
 using Nexaflow.Interaction.Viewport;
-using Nexaflow.Visuals.Avalonia.Common.Layout;
+
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
 
 using KeyModifiers = Nexaflow.Interaction.KeyModifiers;
@@ -263,29 +263,7 @@ public partial class DicomView : UserControl, IKeyboardHandler, IDisposable
         return true;
     }
 
-    // ── The tree ──────────────────────────────────────────────────────────
 
-    /// <summary>The image the page went to — the wheel's next slice, the assistant's choice — is brought into view in the tree.</summary>
-    private void OnTreeSelectionChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        if (_page is { SelectedNode: { } node } page && TrailTo(page.Patients, node) is { } trail)
-            VirtualTreeScroll.BringIntoView(Tree, trail);
-    }
-
-    /// <summary>The nodes from a root down to <paramref name="node"/>, as the tree's rows nest; null when it is not in the tree.</summary>
-    private static List<object>? TrailTo(IEnumerable<DicomNode> level, DicomNode node)
-    {
-        foreach (var candidate in level)
-        {
-            if (ReferenceEquals(candidate, node)) return [candidate];
-            if (TrailTo(candidate.Children, node) is { } below)
-            {
-                below.Insert(0, candidate);
-                return below;
-            }
-        }
-        return null;
-    }
 
     // ── The drawer ────────────────────────────────────────────────────────
 

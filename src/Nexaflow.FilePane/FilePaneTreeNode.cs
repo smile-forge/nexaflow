@@ -1,6 +1,8 @@
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Nexaflow.Interaction;
+using Nexaflow.Interaction.Tree;
 
 namespace Nexaflow.FilePane;
 
@@ -11,10 +13,9 @@ public enum FilePaneNodeKind { Folder, Place, Home }
 /// A node of a pane's folder tree: home, one of the places it lists, or a folder. Its subfolders are read the first time it
 /// is opened, through the pane's source; until then an expander shows only once the source has said it holds folders.
 /// </summary>
-public sealed class FilePaneTreeNode : INotifyPropertyChanged, IClipboardText
+public sealed class FilePaneTreeNode : ITreeNode, IClipboardText
 {
     private bool _isExpanded;
-    private bool _isSelected;
     private string _name;
 
     /// <summary>The source the node reads its children through; null only for <see cref="Dummy"/>, which reads nothing.</summary>
@@ -36,6 +37,7 @@ public sealed class FilePaneTreeNode : INotifyPropertyChanged, IClipboardText
         Path    = path;
         Kind    = kind;
         _source = source;
+        Children.CollectionChanged += OnChildrenChanged;
         if (place is not null) Rebind(place);
 
         // Deliberately no reading here. Whether a node gets an expander costs a read of the folder, and a parent builds one
@@ -103,6 +105,24 @@ public sealed class FilePaneTreeNode : INotifyPropertyChanged, IClipboardText
 
     public RangeObservableCollection<FilePaneTreeNode> Children { get; } = [];
 
+    IReadOnlyList<ITreeNode> ITreeNode.Children => Children;
+
+    /// <summary>The placeholder is no folder of its own: it stands in for a node's folders until they are read.</summary>
+    bool ITreeNode.IsPlaceholder => ReferenceEquals(this, Dummy);
+
+    /// <summary>Whether the node has folders under it — or, not yet read, is known to: what its expander is drawn for.</summary>
+    public bool HasChildren => Children.Count > 0;
+
+    /// <summary>What <see cref="HasChildren"/> was last told as, so it is told only when it turns.</summary>
+    private bool _toldHasChildren;
+
+    private void OnChildrenChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (HasChildren == _toldHasChildren) return;
+        _toldHasChildren = HasChildren;
+        OnPropertyChanged(nameof(HasChildren));
+    }
+
     /// <summary>A place is opened only once it is there: a drive still answering, or gone, does not expand.</summary>
     public bool IsExpanded
     {
@@ -115,12 +135,6 @@ public sealed class FilePaneTreeNode : INotifyPropertyChanged, IClipboardText
             OnPropertyChanged();
             if (value) _ = LoadChildrenAsync();
         }
-    }
-
-    public bool IsSelected
-    {
-        get => _isSelected;
-        set { _isSelected = value; OnPropertyChanged(); }
     }
 
     public string ClipboardText => Path;

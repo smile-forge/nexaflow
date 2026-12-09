@@ -29,17 +29,4 @@ public class RegistryTreeNodeTests
         Assert.AreEqual(@"HKCU\" + MissingSub, node.FullPath);
         Assert.AreEqual("__NexaflowNoSuchKey__", node.Name);
     }
-
-    [TestMethod]
-    public void IsSelected_RaisesPropertyChanged()
-    {
-        var node = new RegistryTreeNode(RegistryRoot.CurrentUser, MissingSub, "x");
-        var raised = new List<string?>();
-        node.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
-
-        node.IsSelected = true;
-
-        Assert.IsTrue(node.IsSelected);
-        CollectionAssert.Contains(raised, nameof(RegistryTreeNode.IsSelected));
-    }
 }

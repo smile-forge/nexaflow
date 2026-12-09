@@ -224,7 +224,6 @@ public sealed partial class ExecutableViewModel : ISearchable
         _currentHit = ((_currentHit + delta) % _searchHits.Count + _searchHits.Count) % _searchHits.Count;
 
         var hit = _searchHits[_currentHit];
-        if (hit is InspectorNode node) node.IsSelected = true;
         ScrollToHitRequested?.Invoke(hit);
     }
 

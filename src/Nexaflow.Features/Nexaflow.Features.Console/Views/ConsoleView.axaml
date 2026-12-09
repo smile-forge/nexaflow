@@ -71,13 +71,6 @@
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             </Style>
         </Style>
-
-        <!-- Live / Startup: one of two, as a pair of pills. -->
-        <Style Selector="RadioButton.pill">
-            <Setter Property="Padding" Value="10,3"/>
-            <Setter Property="FontSize" Value="11"/>
-            <Setter Property="Cursor" Value="Hand"/>
-        </Style>
     </UserControl.Styles>
 
     <Grid RowDefinitions="36,*">
@@ -121,16 +114,6 @@
 
                     <TabItem Header="{loc:Str Console.Side.Environment}" AutomationProperties.AutomationId="Console_EnvironmentTab">
                         <DockPanel>
-                            <!-- A shell whose host knows its variables: what it holds now, or what a new one starts with. -->
-                            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,6,6,0" Spacing="4"
-                                        IsVisible="{Binding SwitchesEnvironment}">
-                                <RadioButton Classes="pill" GroupName="ShownEnvironment" Content="{loc:Str Console.Env.Live}"
-                                             ToolTip.Tip="{loc:Str Console.Env.LiveTip}" IsChecked="{Binding ListsLiveEnvironment}"
-                                             AutomationProperties.AutomationId="Console_EnvLive"/>
-                                <RadioButton Classes="pill" GroupName="ShownEnvironment" Content="{loc:Str Console.Env.Startup}"
-                                             ToolTip.Tip="{loc:Str Console.Env.StartupTip}" IsChecked="{Binding ListsStartupEnvironment}"
-                                             AutomationProperties.AutomationId="Console_EnvStartup"/>
-                            </StackPanel>
                             <Grid DockPanel.Dock="Top" Margin="6,6,6,4" ColumnDefinitions="*,Auto">
                                 <TextBox Grid.Column="0" Text="{Binding EnvFilter}" FontSize="12" Padding="6,4"
                                          PlaceholderText="{loc:Str Console.Side.FilterTip}" ToolTip.Tip="{loc:Str Console.Side.FilterTip}"

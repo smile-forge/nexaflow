@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.ComponentModel;
 using Nexaflow.Localization;
 
 namespace Nexaflow.FilePane;
@@ -8,7 +9,7 @@ namespace Nexaflow.FilePane;
 /// Moving a pane about: browsing to a place — a folder, an archive or a place inside one, home — up and back; the trail the
 /// breadcrumb shows, and the folder tree that follows each move, with home's places settled as their owners hear back.
 /// </summary>
-public sealed class FilePaneNavigation
+public sealed class FilePaneNavigation : INotifyPropertyChanged
 {
     private readonly FilePaneLocation _location;
     private readonly FilePaneListing _listing;
@@ -28,6 +29,26 @@ public sealed class FilePaneNavigation
 
     /// <summary>The folder tree: a rooted pane's root folder, or home with its places.</summary>
     public ObservableCollection<FilePaneTreeNode> TreeRoots { get; } = [];
+
+    private FilePaneTreeNode? _selectedTreeNode;
+
+    /// <summary>
+    /// The tree's selected node: the place open, or the one picked in the tree on the way to opening it. One for the whole tree
+    /// rather than a flag on each node, because the tree draws rows only for what is on screen — a folder deep in a big one has no
+    /// row to carry a flag, and is selected all the same.
+    /// </summary>
+    public FilePaneTreeNode? SelectedTreeNode
+    {
+        get => _selectedTreeNode;
+        set
+        {
+            if (ReferenceEquals(_selectedTreeNode, value)) return;
+            _selectedTreeNode = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedTreeNode)));
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>Raised whenever the place open changes, with the trail down to it — each crumb the path a click browses to.</summary>
     public event Action<IReadOnlyList<FilePaneCrumb>>? NavigationChanged;
@@ -64,12 +85,14 @@ public sealed class FilePaneNavigation
     /// home. The source is asked first — a round trip on a remote place — so a browse that a newer one overtakes while it waits
     /// is dropped, and a path that is no place to open leaves the pane where it was.
     /// </summary>
-    public Task BrowseToAsync(string path) => Browsing = BrowseAsync(path);
+    public Task BrowseToAsync(string path) => Browsing = BrowseAsync(path, revealInTree: true);
 
     /// <summary>Goes home, with home at the root of the tree; stays put where the source offers no home.</summary>
     public Task GoHomeAsync() => _source.Home is { } home ? BrowseToAsync(home.Path) : Task.CompletedTask;
 
-    private async Task BrowseAsync(string path)
+    /// <param name="revealInTree">Whether the tree is walked down to the place, opening each level to it — not for a place picked in the
+    /// tree, which is in view already and opened or shut as the person left it.</param>
+    private async Task BrowseAsync(string path, bool revealInTree)
     {
         if (_navigating) return;
         var ticket = ++_browseTicket;
@@ -93,7 +116,7 @@ public sealed class FilePaneNavigation
             _listing.ResetSortAndFilter();
             _listing.ReadFolder(FilePaneRead.Browse);
             if (folder.IsHome) SelectHomeNode();
-            else _ = ExpandToPathAsync(folder.Path);   // the tree follows as each level's folders are read
+            else if (revealInTree) _ = ExpandToPathAsync(folder.Path);   // the tree follows as each level's folders are read
             FireNavigationChanged(folder);
         }
         finally
@@ -257,12 +280,7 @@ public sealed class FilePaneNavigation
         TreeRoots.Add(node);
     }
 
-    private void SelectHomeNode()
-    {
-        if (HomeNode is not { } home) return;
-        ClearSelection(TreeRoots);
-        home.IsSelected = true;
-    }
+    private void SelectHomeNode() => SelectedTreeNode = HomeNode;
 
     /// <summary>Home's places changed — its listing read, a place come or gone: its node's children follow, each kept where it
     /// stood so what was opened under it stays open.</summary>
@@ -297,38 +315,31 @@ public sealed class FilePaneNavigation
         if (_location.IsHome || string.IsNullOrEmpty(_location.CurrentPath)) return;
         _location.RootPath = _location.CurrentPath;
         BuildDirectoryTree(_location.CurrentPath);
-        if (TreeRoots.FirstOrDefault() is { } root) root.IsSelected = true;
+        SelectedTreeNode = TreeRoots.FirstOrDefault();
     }
 
+    /// <summary>
+    /// The person picked <paramref name="node"/> in the tree: it is the tree's selection, and the pane goes there — or, picked while
+    /// it is the place open already, reads it again. The tree tells only the person's picks, never the selection the pane itself
+    /// makes, so nothing here has to tell an echo from a pick.
+    /// </summary>
     public void OnTreeNodeSelected(FilePaneTreeNode node)
     {
-        // Already inside a browse or a refresh, which selects the open place's node: nothing new is asked.
+        // Not while a browse or a refresh is under way: the selection is theirs to settle.
         if (_navigating || _refreshing) return;
+        SelectedTreeNode = node;
 
-        // Opening a place re-selects its tree node, and that selection arrives back here after _navigating has cleared — an
-        // echo of the browse just done, not a new one. ExpandToPathAsync names the selection it is about to make, so exactly
-        // that one is swallowed.
-        if (_expectedTreeEcho is { } echo && string.Equals(echo, node.Path, NameComparison))
-        {
-            _expectedTreeEcho = null;
-            return;
-        }
-
-        // A real click on the place already open means "read this again" — the cheap path.
+        // A pick of the place already open means "read this again" — the cheap path.
         if (string.Equals(_location.CurrentPath, node.Path, NameComparison) && _location.Folder is not null)
         {
             Refresh();
             return;
         }
 
-        _ = BrowseToAsync(node.Path);
+        Browsing = BrowseAsync(node.Path, revealInTree: false);
     }
 
     private StringComparison NameComparison => _location.Folder?.NameComparison ?? StringComparison.OrdinalIgnoreCase;
-
-    /// <summary>The one tree selection this pane is itself about to cause, so <see cref="OnTreeNodeSelected"/> can tell its own
-    /// echo from a click by the person.</summary>
-    private string? _expectedTreeEcho;
 
     /// <summary>The newest walk to a path in the tree; an older one still reading its way down gives up.</summary>
     private int _expandTicket;
@@ -340,10 +351,11 @@ public sealed class FilePaneNavigation
     public async Task ExpandToPathAsync(string path)
     {
         var ticket = ++_expandTicket;
-        _expectedTreeEcho = path;
-        ClearSelection(TreeRoots);
+        // Walk the roots, opening each level on the way to path; the place is selected once the walk reaches it.
         foreach (var root in TreeRoots.ToList())
-            if (await TryExpandToAsync(root, path, ticket)) break;
+            if (await TryExpandToAsync(root, path, ticket)) return;
+        // A path the tree cannot reach leaves nothing selected.
+        if (ticket == _expandTicket) SelectedTreeNode = null;
     }
 
     /// <summary>Every expanded node read again, then the place open selected — what a refresh does to the tree.</summary>
@@ -353,15 +365,6 @@ public sealed class FilePaneNavigation
             await RefreshExpandedNodeAsync(root);
         if (string.Equals(_location.CurrentPath, path, NameComparison))
             await ExpandToPathAsync(path);
-    }
-
-    private static void ClearSelection(IEnumerable<FilePaneTreeNode> nodes)
-    {
-        foreach (var node in nodes)
-        {
-            if (node.IsSelected) node.IsSelected = false;
-            if (node.Children.Count > 0) ClearSelection(node.Children);
-        }
     }
 
     /// <summary>
@@ -416,7 +419,7 @@ public sealed class FilePaneNavigation
 
         if (node.Kind != FilePaneNodeKind.Home && string.Equals(node.Path, target, NameComparison))
         {
-            node.IsSelected = true;
+            SelectedTreeNode = node;
             node.IsExpanded = true;
             return true;
         }

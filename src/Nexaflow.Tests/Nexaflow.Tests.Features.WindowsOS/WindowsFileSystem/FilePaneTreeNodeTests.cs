@@ -183,16 +183,4 @@ public class FilePaneTreeNodeTests
 
         Assert.AreEqual("Windows (C:)", node.Name);
     }
-
-    [TestMethod]
-    public void IsSelected_Set_FiresPropertyChanged()
-    {
-        var node  = new FilePaneTreeNode("docs", FakePath, Source());
-        var fired = new List<string?>();
-        ((INotifyPropertyChanged)node).PropertyChanged += (_, e) => fired.Add(e.PropertyName);
-
-        node.IsSelected = true;
-
-        CollectionAssert.Contains(fired, nameof(FilePaneTreeNode.IsSelected));
-    }
 }

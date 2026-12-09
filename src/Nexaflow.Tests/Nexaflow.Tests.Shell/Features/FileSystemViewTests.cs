@@ -11,6 +11,7 @@ using Avalonia.VisualTree;
 
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.Viewlets;
+using Nexaflow.Visuals.Avalonia.Common.Trees;
 using Nexaflow.Features.WindowsFileSystem.Controls;
 using Nexaflow.Features.WindowsFileSystem.FileActions;
 using Nexaflow.Features.WindowsFileSystem.FileSystems;
@@ -342,10 +343,10 @@ public class FileSystemViewTests
         var vm = Browse(_scratch);
         var view = new FileSystemView(vm);
         var window = Show(view);
-        var tree = Named<TreeView>(view, "DirectoryTree");
-        Until(window, () => tree.GetVisualDescendants().OfType<TreeViewItem>().Any(), "the tree to fill");
+        var tree = Named<NexaTree>(view, "DirectoryTree");
+        Until(window, () => RowsMade(tree).Any(), "the tree to fill");
 
-        var item = tree.GetVisualDescendants().OfType<TreeViewItem>().First();
+        var item = RowsMade(tree).First();
         var at = item.TranslatePoint(new Point(40, 10), window)!.Value;
         window.MouseMove(at);
         window.MouseDown(at, MouseButton.Right);
@@ -365,6 +366,117 @@ public class FileSystemViewTests
         view.OpenMenu.Close();
         window.Close();
     });
+
+    // ── The folder tree ───────────────────────────────────────────────────────
+
+    /// <summary>A folder of <paramref name="count"/> folders in the scratch folder.</summary>
+    private string MakeFolders(int count)
+    {
+        var big = Path.Combine(_scratch, "big");
+        for (var i = 0; i < count; i++) Directory.CreateDirectory(Path.Combine(big, $"f{i:D4}"));
+        return big;
+    }
+
+    /// <summary>The rows the tree has made, on screen or held for reuse.</summary>
+    private static List<NexaTreeItem> RowsMade(NexaTree tree) => [.. tree.GetVisualDescendants().OfType<NexaTreeItem>()];
+
+    private static NexaTreeItem? RowOf(NexaTree tree, FilePaneTreeNode node)
+        => RowsMade(tree).FirstOrDefault(r => r.IsEffectivelyVisible && ReferenceEquals(r.Node, node));
+
+    /// <summary>Where the node's row is, down from the top of the tree's viewport; null while it has none.</summary>
+    private static double? TopOf(NexaTree tree, FilePaneTreeNode node)
+    {
+        var view = tree.GetVisualDescendants().OfType<ScrollViewer>().First();
+        return RowOf(tree, node) is { Header: { Bounds.Height: > 0 } row } ? row.TranslatePoint(default, view)?.Y : null;
+    }
+
+    /// <summary>Whether the node's row is wholly inside the tree's viewport.</summary>
+    private static bool OnScreen(NexaTree tree, FilePaneTreeNode node)
+    {
+        var view = tree.GetVisualDescendants().OfType<ScrollViewer>().First();
+        return TopOf(tree, node) is { } top && RowOf(tree, node)!.Header is { } row
+            && top >= -0.5 && top + row.Bounds.Height <= view.Viewport.Height + 0.5;
+    }
+
+    private static bool IsSelectedFolder(NexaTree tree, string path)
+        => tree.SelectedNode is FilePaneTreeNode node && string.Equals(node.Path, path, StringComparison.OrdinalIgnoreCase);
+
+    private static FilePaneTreeNode Selected(NexaTree tree) => (FilePaneTreeNode)tree.SelectedNode!;
+
+    private static void Press(Window window, Key key, PhysicalKey physical, int times = 1)
+    {
+        for (var i = 0; i < times; i++)
+        {
+            window.KeyPress(key, RawInputModifiers.None, physical, null);
+            Settle(window);
+        }
+    }
+
+    [TestMethod]
+    [CoversNode("winfs-tree")]
+    public void AFolderOfThousandsOfFolders_CostsTheTreeAScreenfulOfRows_WithTheFolderGoneToOnScreen() => HeadlessShell.Run(() =>
+    {
+        var big = MakeFolders(3000);
+        var target = Path.Combine(big, "f2950");
+        Directory.CreateDirectory(Path.Combine(target, "inner"));
+        var vm = Browse(_scratch);
+        var view = new FileSystemView(vm);
+        var window = Show(view);
+        var tree = Named<NexaTree>(view, "DirectoryTree");
+
+        _ = vm.BrowseToAsync(target);
+        Until(window, () => IsSelectedFolder(tree, target) && OnScreen(tree, Selected(tree)), "the folder gone to, selected and on screen");
+
+        var rows = RowsMade(tree).Count;
+        Assert.IsTrue(rows < 60, $"the tree made {rows} rows for a folder of 3,000 folders");
+
+        // An open folder's rows are rows like any other, so shutting and opening one moves nothing on screen.
+        var at = TopOf(tree, Selected(tree));
+        Selected(tree).IsExpanded = false;
+        Settle(window);
+        Assert.AreEqual(at, TopOf(tree, Selected(tree)), "shut, the folder stays where it is");
+        Selected(tree).IsExpanded = true;
+        Until(window, () => RowsMade(tree).Any(r => r.IsEffectivelyVisible && r.Node is FilePaneTreeNode { Name: "inner" }), "its folder back");
+        Assert.AreEqual(at, TopOf(tree, Selected(tree)), "opened again, it stays where it is");
+        window.Close();
+    });
+
+    [TestMethod]
+    [CoversNode("winfs-tree")]
+    public void TheArrowKeys_WalkTheTree_PastTheRowsOnScreen_AndLeftAndRight_StepOutAndIn() => HeadlessShell.Run(() =>
+    {
+        var big = MakeFolders(3000);
+        var start = Path.Combine(big, "f0100");
+        var vm = Browse(_scratch);
+        var view = new FileSystemView(vm);
+        var window = Show(view);
+        var tree = Named<NexaTree>(view, "DirectoryTree");
+
+        _ = vm.BrowseToAsync(start);
+        Until(window, () => IsSelectedFolder(tree, start) && OnScreen(tree, Selected(tree)), "the first folder selected");
+        RowOf(tree, Selected(tree))!.Focus();
+        Settle(window);
+
+        Press(window, Key.Down, PhysicalKey.ArrowDown, 80);
+        var walked = Path.Combine(big, "f0180");
+        Until(window, () => IsSelectedFolder(tree, walked) && OnScreen(tree, Selected(tree)), "eighty presses of Down to reach the eightieth folder on");
+        Until(window, () => string.Equals(vm.CurrentPath, walked, StringComparison.OrdinalIgnoreCase), "the tab to go where the keys went");
+
+        Press(window, Key.Up, PhysicalKey.ArrowUp, 80);
+        Until(window, () => IsSelectedFolder(tree, start) && OnScreen(tree, Selected(tree)), "eighty presses of Up to come back");
+
+        Press(window, Key.Left, PhysicalKey.ArrowLeft);
+        Until(window, () => IsSelectedFolder(tree, big), "Left to step out to the folder it is in");
+        Press(window, Key.Left, PhysicalKey.ArrowLeft);
+        Until(window, () => !Selected(tree).IsExpanded && RowsMade(tree).Count(r => r.IsEffectivelyVisible) < 5, "Left again to shut it");
+        Press(window, Key.Right, PhysicalKey.ArrowRight);
+        Until(window, () => Selected(tree).IsExpanded, "Right to open it");
+        Press(window, Key.Right, PhysicalKey.ArrowRight);
+        Until(window, () => IsSelectedFolder(tree, Path.Combine(big, "f0000")), "Right again to step into its first folder");
+        window.Close();
+    });
+
+    // ── The folder tree ───────────────────────────────────────────────────────
 
     [TestMethod]
     [CoversNode("winfs-action-strip")]

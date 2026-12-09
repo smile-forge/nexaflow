@@ -1,7 +1,10 @@
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nexaflow.Features.WindowsRegistry.Model;
 using Nexaflow.Features.WindowsRegistry.Services;
+using Nexaflow.Interaction;
+using Nexaflow.Interaction.Tree;
 
 namespace Nexaflow.Features.WindowsRegistry.ViewModels;
 
@@ -10,7 +13,7 @@ namespace Nexaflow.Features.WindowsRegistry.ViewModels;
 /// using the same dummy-child trick as the file-system tree so the expand arrow shows before load. What a
 /// key holds is read through <see cref="RegistryKeyReader"/>; the node keeps only what the tree shows.
 /// </summary>
-public sealed partial class RegistryTreeNode : ObservableObject
+public sealed partial class RegistryTreeNode : ObservableObject, ITreeNode
 {
     public RegistryKeyPath Key  { get; }
     public string          Name { get; }
@@ -21,7 +24,17 @@ public sealed partial class RegistryTreeNode : ObservableObject
     /// <summary>Full path including the hive token, e.g. <c>HKCU\Software\Foo</c> (or just <c>HKCU</c>).</summary>
     public string       FullPath => Key.FullPath;
 
-    public ObservableCollection<RegistryTreeNode> Children { get; } = [];
+    /// <summary>The subkeys, read the first time the key is opened; until then the placeholder, when it has any. Filled in one
+    /// change: a hive holds thousands of keys.</summary>
+    public RangeObservableCollection<RegistryTreeNode> Children { get; } = [];
+
+    IReadOnlyList<ITreeNode> ITreeNode.Children => Children;
+
+    /// <summary>The placeholder is no key of its own: it stands in for a key's subkeys until they are read.</summary>
+    bool ITreeNode.IsPlaceholder => ReferenceEquals(this, Dummy);
+
+    /// <summary>Whether the key has subkeys — or, not yet read, is known to: what its expander is drawn for.</summary>
+    public bool HasChildren => Children.Count > 0;
 
     // Dummy child keeps the expand arrow visible before the real load.
     internal static readonly RegistryTreeNode Dummy = new();
@@ -39,14 +52,13 @@ public sealed partial class RegistryTreeNode : ObservableObject
     {
         Key  = key;
         Name = name;
+        Children.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasChildren));
         // Only show an expand arrow when the key actually has subkeys (cheap SubKeyCount probe).
         if (RegistryKeyReader.HasSubKeys(key))
             Children.Add(Dummy);
     }
 
     [ObservableProperty] private bool _isExpanded;
-    [ObservableProperty] private bool _isSelected;
-
     partial void OnIsExpandedChanged(bool value)
     {
         if (value) LoadChildren();
@@ -59,20 +71,16 @@ public sealed partial class RegistryTreeNode : ObservableObject
     /// <summary>Discards loaded children back to the unexpanded (dummy) state so a re-expand re-reads.</summary>
     public void ResetChildren()
     {
-        Children.Clear();
-        if (RegistryKeyReader.HasSubKeys(Key))
-            Children.Add(Dummy);
-#pragma warning disable MVVMTK0034   // collapsed without loading: the next expand is what reads
+        Children.ReplaceAll(RegistryKeyReader.HasSubKeys(Key) ? [Dummy] : []);
+    #pragma warning disable MVVMTK0034   // collapsed without loading: the next expand is what reads
         _isExpanded = false;
-#pragma warning restore MVVMTK0034
+    #pragma warning restore MVVMTK0034
         OnPropertyChanged(nameof(IsExpanded));
     }
 
     private void LoadChildren()
     {
         if (!(Children.Count == 1 && ReferenceEquals(Children[0], Dummy))) return;
-        Children.Clear();
-        foreach (var name in RegistryKeyReader.SubKeyNames(Key))
-            Children.Add(new RegistryTreeNode(Key.Child(name), name));
+        Children.ReplaceAll([.. RegistryKeyReader.SubKeyNames(Key).Select(name => new RegistryTreeNode(Key.Child(name), name))]);
     }
 }

@@ -1,6 +1,5 @@
 using Nexaflow.IO.Terminal;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Terminal;
 
 namespace Nexaflow.Tests.Features.Console;
 

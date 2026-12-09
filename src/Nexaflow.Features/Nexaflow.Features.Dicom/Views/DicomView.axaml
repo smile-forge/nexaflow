@@ -12,6 +12,7 @@
              xmlns:views="using:Nexaflow.Features.Dicom.Views"
              xmlns:viewport="using:Nexaflow.Visuals.Avalonia.Common.Viewport"
              xmlns:conv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
+             xmlns:trees="using:Nexaflow.Visuals.Avalonia.Common.Trees"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
              x:Class="Nexaflow.Features.Dicom.Views.DicomView"
              x:DataType="vm:DicomViewModel"
@@ -83,24 +84,6 @@
                 <Setter Property="Opacity" Value="0.35"/>
             </Style>
         </ControlTheme>
-
-        <!-- The tree's chevron: a 16 px arrow that turns down while its row is open. -->
-        <ControlTheme x:Key="DicomChevron" TargetType="ToggleButton">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Border Background="{TemplateBinding Background}" Width="16" Height="16">
-                        <Path Name="Arrow" Data="M 6 4 L 10 8 L 6 12" Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.5"
-                              StrokeJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-            <Style Selector="^:checked /template/ Path#Arrow">
-                <Setter Property="Data" Value="M 4 6 L 8 10 L 12 6"/>
-                <Setter Property="Stroke" Value="{DynamicResource TextBrush}"/>
-            </Style>
-        </ControlTheme>
     </UserControl.Resources>
 
     <UserControl.Styles>
@@ -131,9 +114,8 @@
             <Setter Property="Cursor" Value="Cross"/>
         </Style>
 
-        <!-- An item of the tree: its expand state is the node's; named by what it shows for UI Automation. -->
-        <Style Selector="TreeView#Tree TreeViewItem" x:DataType="models:DicomNode">
-            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+        <!-- An item's row, named by what it shows for UI Automation. -->
+        <Style Selector="trees|NexaTree#Tree trees|NexaTreeItem" x:DataType="models:DicomNode">
             <Setter Property="AutomationProperties.Name" Value="{Binding Display}"/>
         </Style>
     </UserControl.Styles>
@@ -159,52 +141,13 @@
                               IsChecked="{Binding HidePatientInfo, Mode=TwoWay}"/>
             </Grid>
 
-            <TreeView Grid.Row="1" x:Name="Tree" AutomationProperties.AutomationId="Dicom_ContentTree"
-                      ItemsSource="{Binding Patients}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
-                      SelectionChanged="OnTreeSelectionChanged"
-                      Background="Transparent" BorderThickness="0" Padding="4,0,4,4"
-                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                <TreeView.Resources>
-                    <ControlTheme x:Key="{x:Type TreeViewItem}" TargetType="TreeViewItem">
-                        <Setter Property="Background" Value="Transparent"/>
-                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-                        <Setter Property="Padding" Value="4,0"/>
-                        <Setter Property="Template">
-                            <ControlTemplate>
-                                <StackPanel>
-                                    <Border Name="PART_LayoutRoot" Focusable="True" Background="{TemplateBinding Background}"
-                                            BorderBrush="Transparent" BorderThickness="1" CornerRadius="3">
-                                        <Grid Name="PART_Header" ColumnDefinitions="16,*">
-                                            <ToggleButton Name="PART_ExpandCollapseChevron" Theme="{StaticResource DicomChevron}"
-                                                          Focusable="False" VerticalAlignment="Top" Margin="0,5,0,0"
-                                                          IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"/>
-                                            <ContentPresenter Name="PART_HeaderPresenter" Grid.Column="1" Focusable="False"
-                                                              Padding="{TemplateBinding Padding}" VerticalAlignment="Center"
-                                                              Content="{TemplateBinding Header}"
-                                                              ContentTemplate="{TemplateBinding HeaderTemplate}"/>
-                                        </Grid>
-                                    </Border>
-                                    <ItemsPresenter Name="PART_ItemsPresenter" Margin="16,0,0,0"
-                                                    IsVisible="{TemplateBinding IsExpanded}"
-                                                    ItemsPanel="{TemplateBinding ItemsPanel}"/>
-                                </StackPanel>
-                            </ControlTemplate>
-                        </Setter>
-                        <Style Selector="^:empty /template/ ToggleButton#PART_ExpandCollapseChevron">
-                            <Setter Property="IsVisible" Value="False"/>
-                        </Style>
-                        <Style Selector="^ /template/ Border#PART_LayoutRoot:pointerover">
-                            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
-                        </Style>
-                        <!-- The selection is marked whether or not the tree has the keyboard: it is the image on screen. -->
-                        <Style Selector="^:selected /template/ Border#PART_LayoutRoot">
-                            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
-                            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                        </Style>
-                    </ControlTheme>
-                </TreeView.Resources>
-                <TreeView.ItemTemplate>
-                    <TreeDataTemplate x:DataType="models:DicomNode" ItemsSource="{Binding Children}">
+            <!-- Only the rows on screen are made; the image the page went to — the wheel's next slice, the assistant's choice — is shown
+                 and scrolled to, and an item picked here is the one the page shows. -->
+            <trees:NexaTree Grid.Row="1" x:Name="Tree" AutomationProperties.AutomationId="Dicom_ContentTree"
+                            Roots="{Binding Patients}" SelectedNode="{Binding SelectedNode}"
+                            Padding="4,0,4,4" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <trees:NexaTree.ItemTemplate>
+                    <DataTemplate x:DataType="models:DicomNode">
                         <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2">
                             <TextBlock Text="{Binding Glyph}" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Top"/>
                             <StackPanel>
@@ -213,9 +156,9 @@
                                            IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                             </StackPanel>
                         </StackPanel>
-                    </TreeDataTemplate>
-                </TreeView.ItemTemplate>
-            </TreeView>
+                    </DataTemplate>
+                </trees:NexaTree.ItemTemplate>
+            </trees:NexaTree>
         </Grid>
 
         <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}"/>
