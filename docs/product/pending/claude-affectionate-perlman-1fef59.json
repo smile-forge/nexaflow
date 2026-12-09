@@ -1,0 +1,220 @@
+{
+  "branch": "claude/affectionate-perlman-1fef59",
+  "nodes": {
+    "graph-communities": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/Graph/Model/GraphPalette.cs",
+          "class": "GraphPalette",
+          "method": "CommunityKey"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/Views/Paint.cs",
+          "class": "Paint"
+        }
+      ]
+    },
+    "graph-canvas": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/Graph/Views/GraphView.xaml.cs",
+          "class": "GraphView"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/Graph/Views/GraphCanvas.cs",
+          "class": "GraphCanvas"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/Graph/Views/GraphOverview.cs",
+          "class": "GraphOverview"
+        }
+      ]
+    },
+    "product-search-passes": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/Services/GraphTextSearch.cs",
+          "class": "GraphTextSearch"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/Model/GraphSearchRun.cs",
+          "class": "GraphSearchRun",
+          "method": "Run"
+        }
+      ]
+    },
+    "product-version-bar": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/ViewModels/ProductViewModel.cs",
+          "class": "ProductViewModel",
+          "method": "ConfirmTakeSnapshot"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Services.Initiatives/Product/Services/ProductGit.cs",
+          "class": "ProductGit",
+          "method": "CommitAndTag"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/Model/ProductEditing.cs",
+          "class": "ProductEditing",
+          "method": "TakeSnapshot"
+        }
+      ]
+    },
+    "product-restructure": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Services.Initiatives/Product/Services/ProductTreeOps.cs",
+          "class": "ProductTreeOps",
+          "method": "Reparent"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/ViewModels/ProductDetailRows.cs",
+          "class": "RestructureNode"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/Views/ProductView.axaml.cs",
+          "class": "ProductView",
+          "method": "RestructureDrop"
+        }
+      ]
+    },
+    "product-detail-pane": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/ViewModels/ProductDetailRows.cs"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/Views/ProductView.xaml",
+          "class": "ProductView"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/Model/ProductScope.cs",
+          "class": "ProductScope"
+        }
+      ]
+    },
+    "sunburst-view": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/ViewModels/ProductViewModel.cs",
+          "class": "ProductViewModel",
+          "method": "OnArcClicked"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/Views/ProductView.xaml.cs",
+          "class": "ProductView",
+          "method": "ShowNodeMenu"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/Model/ProductSunburst.cs",
+          "class": "ProductSunburst"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/Views/SunburstPalette.cs",
+          "class": "SunburstPalette"
+        }
+      ]
+    },
+    "product-node-menu": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/Views/ProductView.xaml.cs",
+          "class": "ProductView",
+          "method": "ShowNodeMenu"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Services.Initiatives/Product/Services/ProductTreeOps.cs",
+          "class": "ProductTreeOps",
+          "method": "Promote"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/Model/ProductEditing.cs",
+          "class": "ProductEditing"
+        }
+      ]
+    },
+    "integrity-relink": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/ViewModels/ProductIntegrityViewModel.cs",
+          "class": "ProductIntegrityViewModel",
+          "method": "Apply"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/Model/IntegrityLedger.cs",
+          "class": "IntegrityLedger"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/Model/SnaplinkTargetCatalog.cs",
+          "class": "SnaplinkTargetCatalog"
+        }
+      ]
+    },
+    "graph-realise": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/Graph/ViewModels/GraphViewModel.cs",
+          "class": "GraphViewModel",
+          "method": "RealizeNeighbourhood"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.ProductManager/Graph/Model/GraphIndex.cs",
+          "class": "GraphIndex"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 10,
+  "touched_nodes": [
+    "graph-canvas",
+    "graph-communities",
+    "graph-realise",
+    "integrity-relink",
+    "product-detail-pane",
+    "product-node-menu",
+    "product-restructure",
+    "product-search-passes",
+    "product-version-bar",
+    "sunburst-view"
+  ]
+}

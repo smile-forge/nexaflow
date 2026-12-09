@@ -1,31 +1,42 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    Product Manager: a product's tree of components (.product/), drawn as a sunburst with the part in focus beside it, its
+    snaplinks validated and repaired on the Integrity page, and the knowledge graph the tree is crossed with the code into —
+    searched on its results page and explored in the Graph viewer. What no view needs is its model (Model/: the product as
+    the page edits it, what the focus covers, the sunburst's arcs, the integrity repairs, what a document offers a link;
+    Graph/Model/: the graph indexed for walking it). The pages' view-models stand over it, drawn by Avalonia views (Views/,
+    Graph/Views/ — [ViewFor]), so the feature ships with the Avalonia shell, which finds it in its catalog.
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>2.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Graph layout internals (FocusLayout/HybridLayout/Quadtree/ThemeBrush) are exercised by tests. -->
+    <!-- The graph layout's internals (FocusLayout, HybridLayout, Quadtree) are exercised by tests. -->
     <InternalsVisibleTo Include="Nexaflow.Tests.Features" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Text\Nexaflow.Visuals.Text.csproj" />
+    <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
+    <!-- [ViewFor], {loc:Str}, the sunburst, the modal card, the drop surface, the search chip, the virtualized tree, the
+         pan-and-zoom surface and its overview. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <!-- Which files a snaplink can name, and their outlines. -->
     <ProjectReference Include="..\..\Nexaflow.Syntax\Nexaflow.Syntax.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
-    <!-- Product model + store/aggregator/validator + graph model/loader (WPF-free; shared with the Initiatives CLI). -->
+    <!-- Product model + store/aggregator/validator + graph model/loader (shared with nfi). -->
     <ProjectReference Include="..\..\Nexaflow.Services.Initiatives\Nexaflow.Services.Initiatives.csproj" />
-    <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
   </ItemGroup>
 
 </Project>

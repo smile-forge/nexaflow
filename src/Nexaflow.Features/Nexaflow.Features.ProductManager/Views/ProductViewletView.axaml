@@ -1,0 +1,30 @@
+<!--
+    The product viewlet over a folder that holds a product: the feature's mark, the product's name and how far along it is,
+    and Open. DataContext = a ProductViewletViewModel.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.ProductManager.ViewModels"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.ProductManager.Views.ProductViewletView"
+             x:DataType="vm:ProductViewletViewModel"
+             Background="Transparent">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.ProductManager/Views/ProductStyles.axaml"/>
+    </UserControl.Styles>
+
+    <Grid Margin="12,0" ColumnDefinitions="Auto,*,Auto">
+        <TextBlock Text="🧭" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0"/>
+
+        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+            <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Text="{Binding Summary}" FontSize="11" Classes="muted" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+
+        <Button Grid.Column="2" Classes="ghost" VerticalAlignment="Center" Command="{Binding OpenCommand}"
+                AutomationProperties.AutomationId="Product_ViewletOpen">
+            <TextBlock Text="{loc:Str ProductManager.Viewlet.Open}" Foreground="{DynamicResource AccentBrush}"/>
+        </Button>
+    </Grid>
+</UserControl>

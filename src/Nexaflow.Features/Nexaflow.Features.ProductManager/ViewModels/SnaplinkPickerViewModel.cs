@@ -1,147 +1,111 @@
 using System.Collections.ObjectModel;
-using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Nexaflow.IO.Common;
-using Nexaflow.Services.Initiatives.Product.Model;
-using Nexaflow.Services.Initiatives.Product.Services;
-using Nexaflow.Syntax;
+using Nexaflow.Features.ProductManager.Model;
+using Nexaflow.Interaction.Tree;
 using Nexaflow.Localization;
-
+using Nexaflow.Services.Initiatives.Product.Model;
 
 namespace Nexaflow.Features.ProductManager.ViewModels;
 
-/// <summary>A lazily-expanded node in the snaplink file picker (folders + markdown/code files only).</summary>
-public sealed partial class FileNode : ObservableObject
+/// <summary>
+/// A folder or a file in the snaplink picker's tree (only those a snaplink can name). A folder lists what is in it the first
+/// time it is opened, until then standing on a placeholder that shows its expander.
+/// </summary>
+public sealed partial class FileNode : ObservableObject, ITreeNode
 {
-    private static readonly FileNode Placeholder = new("…", "", true, _ => []);
-    private readonly Func<string, IReadOnlyList<FileNode>> _load;
+    private readonly Func<string, IReadOnlyList<FileNode>>? _load;
     private bool _loaded;
+
+    private FileNode(string name, string fullPath, bool isFolder, Func<string, IReadOnlyList<FileNode>>? load, bool isPlaceholder)
+    {
+        Name          = name;
+        FullPath      = fullPath;
+        IsFolder      = isFolder;
+        IsPlaceholder = isPlaceholder;
+        _load         = load;
+        if (isFolder) Children.Add(new FileNode("…", string.Empty, false, null, isPlaceholder: true));
+    }
+
+    public static FileNode Folder(string name, string fullPath, Func<string, IReadOnlyList<FileNode>> load) => new(name, fullPath, true, load, false);
+
+    public static FileNode File(string name, string fullPath) => new(name, fullPath, false, null, false);
 
     public string Name { get; }
     public string FullPath { get; }
-    public bool IsDir { get; }
+    public bool IsFolder { get; }
+
+    /// <summary>The stand-in under a folder not yet opened; it is given no row.</summary>
+    public bool IsPlaceholder { get; }
+
     public ObservableCollection<FileNode> Children { get; } = [];
+
+    IReadOnlyList<ITreeNode> ITreeNode.Children => Children;
+
+    public bool HasChildren => Children.Count > 0;
 
     [ObservableProperty] private bool _isExpanded;
 
-    public FileNode(string name, string fullPath, bool isDir, Func<string, IReadOnlyList<FileNode>> load)
-    {
-        Name = name; FullPath = fullPath; IsDir = isDir; _load = load;
-        if (isDir) Children.Add(Placeholder);   // makes the expander appear; real children load on first expand
-    }
-
     partial void OnIsExpandedChanged(bool value)
     {
-        if (!value || _loaded) return;
+        if (!value || _loaded || _load is null) return;
         _loaded = true;
         Children.Clear();
         foreach (var c in _load(FullPath)) Children.Add(c);
+        OnPropertyChanged(nameof(HasChildren));
     }
 }
 
-/// <summary>A candidate snaplink target in the picker (a heading, a class, a method, or the whole file).</summary>
-public sealed record SnaplinkTarget(string Label, double Indent, Snaplink Link);
+/// <summary>A link the picker offers for the file chosen in it, listed at its depth in the file's outline.</summary>
+public sealed record SnaplinkTarget(string Label, int Depth, Snaplink Link);
 
 /// <summary>
-/// Drives the inline snaplink picker: a file tree rooted at the product root (markdown + code files), and —
-/// once a file is selected — its choosable targets (markdown headings, or classes→methods via
-/// <see cref="CodeStructureExtractor"/>), plus a whole-file option. Produces a <see cref="Snaplink"/>.
+/// The snaplink picker beside the snaplinks card: a tree of the product's markdown and code files, and — once a file is
+/// chosen — what in it a link can point at (the whole file, its headings, or its types and their members). Produces the
+/// <see cref="Snaplink"/> the card adds.
 /// </summary>
 public sealed partial class SnaplinkPickerViewModel : ObservableObject
 {
-    private static readonly CodeStructureExtractor Extractor = new();
-    private readonly string _root;
+    private readonly SnaplinkTargetCatalog _catalog;
 
     public ObservableCollection<FileNode> Roots { get; } = [];
     public ObservableCollection<SnaplinkTarget> Targets { get; } = [];
 
-    [ObservableProperty] private SnaplinkTarget? _selectedTarget;
+    /// <summary>The file chosen in the tree; choosing one lists what in it can be linked.</summary>
+    [ObservableProperty] private FileNode? _selectedFile;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedTarget))]
+    private SnaplinkTarget? _selectedTarget;
+
     [ObservableProperty] private string _selectedFileLabel = Str.Get("ProductManager.Picker.PickFile");
+
+    public bool HasSelectedTarget => SelectedTarget is not null;
 
     public SnaplinkPickerViewModel(string root)
     {
-        _root = root;
+        _catalog = new SnaplinkTargetCatalog(root);
         foreach (var n in Load(root)) Roots.Add(n);
     }
 
-    [LocalDiskOnly("the product's repository, a checkout on this disk, whose files a snaplink names")]
-    private IReadOnlyList<FileNode> Load(string dir)
-    {
-        var result = new List<FileNode>();
-        try
-        {
-            foreach (var d in Directory.GetDirectories(dir).OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase))
-            {
-                var name = Path.GetFileName(d);
-                if (Skip(name)) continue;
-                result.Add(new FileNode(name, d, true, Load));
-            }
-            foreach (var f in Directory.GetFiles(dir).OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase))
-            {
-                var name = Path.GetFileName(f);
-                if (IsRelevant(name)) result.Add(new FileNode(name, f, false, Load));
-            }
-        }
-        catch { /* unreadable dir → nothing */ }
-        return result;
-    }
+    private IReadOnlyList<FileNode> Load(string dir) =>
+        [.. _catalog.Entries(dir).Select(e => e.IsFolder ? FileNode.Folder(e.Name, e.FullPath, Load) : FileNode.File(e.Name, e.FullPath))];
 
-    private static bool Skip(string name) =>
-        name.StartsWith('.') || name is "bin" or "obj" or "node_modules" or "packages";
-
-    private static bool IsRelevant(string name) =>
-        name.EndsWith(".md", StringComparison.OrdinalIgnoreCase)
-        || name.EndsWith(".markdown", StringComparison.OrdinalIgnoreCase)
-        || TreeSitterLanguages.ForEdit(name) is not null;
-
-    /// <summary>Called (from the view) when the tree selection changes — rebuilds the target list.</summary>
-    public void SelectFile(FileNode? node)
+    partial void OnSelectedFileChanged(FileNode? value)
     {
         Targets.Clear();
         SelectedTarget = null;
-        if (node is null || node.IsDir) { SelectedFileLabel = Str.Get("ProductManager.Picker.PickFile"); return; }
+        if (value is null || value.IsFolder || value.IsPlaceholder)
+        {
+            SelectedFileLabel = Str.Get("ProductManager.Picker.PickFile");
+            return;
+        }
 
-        var rel = Path.GetRelativePath(_root, node.FullPath).Replace('\\', '/');
-        SelectedFileLabel = rel;
-
-        var text = ReadText(node.FullPath);
-        var isMarkdown = node.Name.EndsWith(".md", StringComparison.OrdinalIgnoreCase)
-                         || node.Name.EndsWith(".markdown", StringComparison.OrdinalIgnoreCase);
-
-        if (isMarkdown && text is not null) BuildMarkdown(rel, text);
-        else if (TreeSitterLanguages.ForEdit(node.Name) is { } grammar && text is not null)
-            BuildCode(rel, grammar, text, Path.GetDirectoryName(node.FullPath));
-        else
-            Targets.Add(new SnaplinkTarget(Str.Get("ProductManager.Picker.WholeFile"), 0, new Snaplink { Type = isMarkdown ? "markdown" : "code", Doc = rel }));
-
+        SelectedFileLabel = _catalog.Relative(value.FullPath);
+        foreach (var link in _catalog.LinksIn(value.FullPath)) Targets.Add(new SnaplinkTarget(link.Label, link.Depth, link.Link));
         SelectedTarget = Targets.FirstOrDefault();
     }
 
-    private void BuildMarkdown(string rel, string text)
-    {
-        Targets.Add(new SnaplinkTarget(Str.Get("ProductManager.Picker.WholeFile"), 0, new Snaplink { Type = "markdown", Doc = rel }));
-        // SnaplinkTargets owns heading parsing, so the picker and the validator agree on what a title_path is.
-        foreach (var path in SnaplinkTargets.HeadingPaths(text))
-            Targets.Add(new SnaplinkTarget(path[^1], (path.Count - 1) * 14,
-                new Snaplink { Type = "markdown", Doc = rel, TitlePath = [.. path] }));
-    }
-
-    private void BuildCode(string rel, string grammar, string text, string? dir)
-    {
-        Targets.Add(new SnaplinkTarget(Str.Get("ProductManager.Picker.WholeFile"), 0, new Snaplink { Type = "code", Doc = rel }));
-        var outline = Extractor.Extract(grammar, text, dir);
-        foreach (var t in outline.Types)
-        {
-            Targets.Add(new SnaplinkTarget(t.Name, 0, new Snaplink { Type = "code", Doc = rel, Class = t.Name, Ast = t.AstPath }));
-            foreach (var m in t.Members)
-                Targets.Add(new SnaplinkTarget(m.Signature, 16,
-                    new Snaplink { Type = "code", Doc = rel, Class = t.Name, Method = m.Name, Ast = m.AstPath }));
-        }
-        foreach (var m in outline.TopLevel)
-            Targets.Add(new SnaplinkTarget(m.Signature, 0, new Snaplink { Type = "code", Doc = rel, Method = m.Name, Ast = m.AstPath }));
-    }
-
-    /// <summary>A fresh snaplink for the current selection (so it isn't shared with the picker's template).</summary>
+    /// <summary>A fresh snaplink for what is chosen, so the one added is not shared with the picker's list.</summary>
     public Snaplink? BuildSelectedLink()
     {
         if (SelectedTarget is not { Link: { } t }) return null;
@@ -151,6 +115,4 @@ public sealed partial class SnaplinkPickerViewModel : ObservableObject
             Class = t.Class, Method = t.Method, Ast = t.Ast, Status = Status.Should
         };
     }
-
-    private static string? ReadText(string path) => SnaplinkTargets.ReadText(path);
 }
