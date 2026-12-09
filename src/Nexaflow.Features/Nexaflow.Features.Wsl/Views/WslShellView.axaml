@@ -88,6 +88,32 @@
         </Style>
     </UserControl.Styles>
 
+    <UserControl.Resources>
+        <!-- Each list's row menu, opened on its row by the code-behind (PointerMenus): it keeps the view's data context, so its items
+             reach the view model's commands, and carries the row as its Tag. A menu declared inside a row's template is a popup of its
+             own, from which nothing above the row is found. -->
+        <ContextMenu x:Key="FileMenu" x:DataType="vm:WslShellViewModel">
+            <MenuItem Header="{loc:Str Wsl.Files.Open}" Command="{Binding OpenEntryCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"
+                      AutomationProperties.AutomationId="Wsl_FileOpen"/>
+            <MenuItem Header="{loc:Str Wsl.Files.Copy}" Command="{Binding CopyEntryCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"
+                      AutomationProperties.AutomationId="Wsl_FileCopy"/>
+            <MenuItem Header="{loc:Str Wsl.Files.CopyToWindows}" Command="{Binding CopyToWindowsCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"
+                      AutomationProperties.AutomationId="Wsl_FileCopyToWindows"/>
+        </ContextMenu>
+        <ContextMenu x:Key="EnvVarMenu" x:DataType="vm:WslShellViewModel">
+            <MenuItem Header="{loc:Str Wsl.EnvList.Copy}" Command="{Binding CopyEnvVarCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"
+                      AutomationProperties.AutomationId="Wsl_EnvCopy"/>
+            <MenuItem Header="{loc:Str Wsl.EnvList.Edit}" Command="{Binding EditEnvVarCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"
+                      AutomationProperties.AutomationId="Wsl_EnvEdit"/>
+        </ContextMenu>
+        <ContextMenu x:Key="HistoryMenu" x:DataType="vm:WslShellViewModel">
+            <MenuItem Header="{loc:Str Wsl.History.RunAgain}" Command="{Binding RerunCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"
+                      AutomationProperties.AutomationId="Wsl_HistoryRunAgain"/>
+            <MenuItem Header="{loc:Str Wsl.History.RunInBackground}" Command="{Binding RerunInBackgroundCommand}" CommandParameter="{Binding $parent[ContextMenu].Tag}"
+                      AutomationProperties.AutomationId="Wsl_HistoryRunInBackground"/>
+        </ContextMenu>
+    </UserControl.Resources>
+
     <Grid RowDefinitions="36,*">
 
         <!-- ── The distro, and the folder the shell is in ── -->
@@ -154,19 +180,7 @@
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="io:TerminalFsEntry">
                                             <StackPanel Orientation="Horizontal" Margin="0,1" Background="Transparent" ToolTip.Tip="{Binding ShownPath}">
-                                                <StackPanel.ContextMenu>
-                                                    <ContextMenu>
-                                                        <MenuItem Header="{loc:Str Wsl.Files.Open}" CommandParameter="{Binding}"
-                                                                  Command="{Binding $parent[ListBox].((vm:WslShellViewModel)DataContext).OpenEntryCommand}"
-                                                                  AutomationProperties.AutomationId="Wsl_FileOpen"/>
-                                                        <MenuItem Header="{loc:Str Wsl.Files.Copy}" CommandParameter="{Binding}"
-                                                                  Command="{Binding $parent[ListBox].((vm:WslShellViewModel)DataContext).CopyEntryCommand}"
-                                                                  AutomationProperties.AutomationId="Wsl_FileCopy"/>
-                                                        <MenuItem Header="{loc:Str Wsl.Files.CopyToWindows}" CommandParameter="{Binding}"
-                                                                  Command="{Binding $parent[ListBox].((vm:WslShellViewModel)DataContext).CopyToWindowsCommand}"
-                                                                  AutomationProperties.AutomationId="Wsl_FileCopyToWindows"/>
-                                                    </ContextMenu>
-                                                </StackPanel.ContextMenu>
+
                                                 <TextBlock Text="{Binding Icon}" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                                 <TextBlock Classes="mono" Text="{Binding Name}" FontSize="12" VerticalAlignment="Center"
                                                            TextTrimming="CharacterEllipsis"/>
@@ -261,7 +275,7 @@
                                         Command="{Binding AddEnvVarCommand}" ToolTip.Tip="{loc:Str Wsl.Side.AddTip}"
                                         AutomationProperties.AutomationId="Wsl_AddEnvVar"/>
                             </Grid>
-                            <ListBox ItemsSource="{Binding VisibleEnvVars}" Background="Transparent" BorderThickness="0" Padding="6,2"
+                            <ListBox x:Name="EnvList" ItemsSource="{Binding VisibleEnvVars}" Background="Transparent" BorderThickness="0" Padding="6,2"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                      ItemContainerTheme="{DynamicResource PlainListBoxItem}"
                                      behaviors:ListActivation.Command="{Binding EditEnvVarCommand}"
@@ -269,16 +283,7 @@
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="io:EnvVar">
                                         <Grid ColumnDefinitions="Auto,*" Margin="0,1" Background="Transparent">
-                                            <Grid.ContextMenu>
-                                                <ContextMenu>
-                                                    <MenuItem Header="{loc:Str Wsl.EnvList.Copy}" CommandParameter="{Binding}"
-                                                              Command="{Binding $parent[ListBox].((vm:WslShellViewModel)DataContext).CopyEnvVarCommand}"
-                                                              AutomationProperties.AutomationId="Wsl_EnvCopy"/>
-                                                    <MenuItem Header="{loc:Str Wsl.EnvList.Edit}" CommandParameter="{Binding}"
-                                                              Command="{Binding $parent[ListBox].((vm:WslShellViewModel)DataContext).EditEnvVarCommand}"
-                                                              AutomationProperties.AutomationId="Wsl_EnvEdit"/>
-                                                </ContextMenu>
-                                            </Grid.ContextMenu>
+
                                             <TextBlock Grid.Column="0" Classes="mono" Text="{Binding Name}" FontSize="11" MaxWidth="120"
                                                        Foreground="{DynamicResource AccentBrush}" TextTrimming="CharacterEllipsis"
                                                        ToolTip.Tip="{Binding Name}" Padding="0,0,8,0"/>
@@ -479,22 +484,13 @@
                     <TextBlock DockPanel.Dock="Top" Classes="muted" Text="{loc:Str Wsl.History.Empty}" FontSize="11" Margin="10,8"
                                TextWrapping="Wrap" IsVisible="{Binding HasNoHistory}"/>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="8,6">
-                        <ItemsControl ItemsSource="{Binding CommandHistory}" AutomationProperties.AutomationId="Wsl_History">
+                        <ItemsControl x:Name="HistoryList" ItemsSource="{Binding CommandHistory}" AutomationProperties.AutomationId="Wsl_History">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="x:String">
                                     <Button Classes="historyEntry" CommandParameter="{Binding}" ToolTip.Tip="{Binding}"
                                             Command="{Binding $parent[ItemsControl].((vm:WslShellViewModel)DataContext).RerunCommand}"
                                             AutomationProperties.Name="{Binding}" AutomationProperties.AutomationId="Wsl_HistoryEntry">
-                                        <Button.ContextMenu>
-                                            <ContextMenu>
-                                                <MenuItem Header="{loc:Str Wsl.History.RunAgain}" CommandParameter="{Binding}"
-                                                          Command="{Binding $parent[ItemsControl].((vm:WslShellViewModel)DataContext).RerunCommand}"
-                                                          AutomationProperties.AutomationId="Wsl_HistoryRunAgain"/>
-                                                <MenuItem Header="{loc:Str Wsl.History.RunInBackground}" CommandParameter="{Binding}"
-                                                          Command="{Binding $parent[ItemsControl].((vm:WslShellViewModel)DataContext).RerunInBackgroundCommand}"
-                                                          AutomationProperties.AutomationId="Wsl_HistoryRunInBackground"/>
-                                            </ContextMenu>
-                                        </Button.ContextMenu>
+
                                         <TextBlock Classes="mono" Text="{Binding}" FontSize="11" TextTrimming="CharacterEllipsis"/>
                                     </Button>
                                 </DataTemplate>

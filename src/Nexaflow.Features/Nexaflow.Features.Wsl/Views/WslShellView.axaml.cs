@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -49,8 +50,30 @@ public partial class WslShellView : UserControl, IDropTarget, IDisposable
         FilesList.AddHandler(PointerMovedEvent, OnFileMoved, RoutingStrategies.Tunnel);
         FilesList.AddHandler(PointerReleasedEvent, (_, _) => _fileDrag.Disarm(), RoutingStrategies.Tunnel);
 
+        FilesList.ContextRequested   += (_, e) => OpenRowMenu<TerminalFsEntry>(e, FilesList, "FileMenu");
+        EnvList.ContextRequested     += (_, e) => OpenRowMenu<EnvVar>(e, EnvList, "EnvVarMenu");
+        HistoryList.ContextRequested += (_, e) => OpenRowMenu<string>(e, HistoryList, "HistoryMenu");
+
         // A suggestion clicked is taken, and the terminal keeps the keyboard.
         CompletionList.AddHandler(PointerReleasedEvent, OnCompletionClicked, RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    /// <summary>Opens <paramref name="list"/>'s row menu, the resource <paramref name="menuKey"/>, on the <typeparamref name="TRow"/> under
+    /// the pointer — or under the keyboard's focus, for the menu key — so the menu's items act on that row. Not on the list's blank space.</summary>
+    private void OpenRowMenu<TRow>(ContextRequestedEventArgs e, Control list, string menuKey) where TRow : class
+    {
+        if (e.Source is not StyledElement hit || Resources[menuKey] is not ContextMenu menu) return;
+        if (RowUnder<TRow>(hit, list) is not { } row) return;
+        e.Handled = true;
+        PointerMenus.OpenAt(menu, list, row);
+    }
+
+    /// <summary>The <typeparamref name="TRow"/> a row of <paramref name="list"/> shows, found from <paramref name="hit"/> up to the list.</summary>
+    private static TRow? RowUnder<TRow>(StyledElement hit, StyledElement list) where TRow : class
+    {
+        for (StyledElement? at = hit; at is not null && !ReferenceEquals(at, list); at = at.Parent)
+            if (at.DataContext is TRow row && !ReferenceEquals(at.DataContext, list.DataContext)) return row;
+        return null;
     }
 
     /// <summary>The page closed: the page lets go of the distro's shell.</summary>
