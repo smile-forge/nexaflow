@@ -3,7 +3,7 @@ using Avalonia.Interactivity;
 
 using Nexaflow.Shell.Controls;
 using Nexaflow.Shell.Themes;
-using Nexaflow.Visuals.Avalonia.Common.Layout;
+
 
 namespace Nexaflow.Shell.Windows;
 
@@ -53,7 +53,6 @@ public partial class FolderBrowserWindow : Window
 
         await node.LoadAsync();
         node.IsExpanded = true;
-        var trail = new List<object> { node };
 
         var relative = Path.GetRelativePath(node.FullPath, initialPath);
         if (relative is not "." and not "")
@@ -65,20 +64,18 @@ public partial class FolderBrowserWindow : Window
                 await child.LoadAsync();
                 child.IsExpanded = true;
                 node = child;
-                trail.Add(child);
             }
         }
 
         // The reader may have closed the dialog while the way was being read.
         if (!IsVisible) return;
 
-        node.IsSelected = true;
-        VirtualTreeScroll.BringIntoView(FolderTree, trail);
+        FolderTree.SelectedNode = node;   // which the tree scrolls to
     }
 
-    private void OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private void OnSelectionChanged(object? sender, RoutedEventArgs e)
     {
-        SelectedPath          = FolderTree.SelectedItem is FolderNodeViewModel { FullPath.Length: > 0 } node ? node.FullPath : null;
+        SelectedPath          = FolderTree.SelectedNode is FolderNodeViewModel { FullPath.Length: > 0 } node ? node.FullPath : null;
         SelectedPathText.Text = SelectedPath ?? string.Empty;
         OkButton.IsEnabled    = SelectedPath is not null;
     }

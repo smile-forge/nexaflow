@@ -3,14 +3,14 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 
 using Nexaflow.Features.Hdf5.ViewModels;
-using Nexaflow.Visuals.Avalonia.Common.Layout;
+
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
 
 namespace Nexaflow.Features.Hdf5.Views;
 
 /// <summary>
-/// Draws a <see cref="Hdf5ViewModel"/>: the HDF5 viewer. What it holds here is only what the controls alone can say — bringing an
-/// object the page went to into sight in the tree, and a row the page went to in the table; how wide the drawer was dragged, so
+/// Draws a <see cref="Hdf5ViewModel"/>: the HDF5 viewer. What it holds here is only what the controls alone can say — bringing a row
+/// the page went to in the table into sight (the tree keeps its own selection in view); how wide the drawer was dragged, so
 /// closing and opening it keeps that; and which attribute a right-click was over. The table's rows read themselves as the grid asks
 /// for them (<see cref="Hdf5TableRows"/>).
 /// <para>
@@ -60,13 +60,7 @@ public partial class Hdf5View : UserControl, IDisposable
         }
     }
 
-    // ── The tree ──────────────────────────────────────────────────────────
 
-    /// <summary>An object the page went to — a path it opened at, the assistant's choice — is brought into view, however deep it is.</summary>
-    private void OnTreeSelectionChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        if (_model?.SelectedNode is { } node) VirtualTreeScroll.BringIntoView(Tree, node.Trail());
-    }
 
     // ── The table ─────────────────────────────────────────────────────────
 

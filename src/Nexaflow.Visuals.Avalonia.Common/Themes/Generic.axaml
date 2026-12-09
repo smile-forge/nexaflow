@@ -12,9 +12,11 @@
                                         xmlns:v="using:Nexaflow.Visuals.Avalonia.Common.Viewport"
                                         xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization">
 
-    <!-- NexaGrid's parts, in the shell's tokens: merged here so an app that merges this draws every grid alike. -->
+    <!-- NexaGrid's and NexaTree's parts, in the shell's tokens: merged here so an app that merges this draws every grid and
+         every tree alike. -->
     <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="avares://Nexaflow.Visuals.Avalonia.Common/Themes/NexaGrid.axaml"/>
+        <ResourceInclude Source="avares://Nexaflow.Visuals.Avalonia.Common/Themes/NexaTree.axaml"/>
     </ResourceDictionary.MergedDictionaries>
 
     <!-- ThemedRegion: scene (bottom) → backdrop veil (middle) → content (top).

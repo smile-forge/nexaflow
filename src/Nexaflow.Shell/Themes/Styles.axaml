@@ -2,7 +2,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ctrl="using:Nexaflow.Shell.Controls"
         xmlns:ribbon="using:Nexaflow.Shell.Controls.Ribbon"
-        xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons">
+        xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+        xmlns:trees="using:Nexaflow.Visuals.Avalonia.Common.Trees">
     <!--
         The shell's own looks, over Fluent (which draws the base controls in the active theme's palette — ThemeManager hands it
         that). Every colour is a theme key reached dynamically, so a theme switch restyles open windows at once. A look shared by
@@ -697,7 +698,7 @@
         <Setter Property="BorderThickness" Value="0,1,0,0"/>
         <Setter Property="Padding" Value="22,15"/>
     </Style>
-    <Style Selector="TreeView.picker">
+    <Style Selector="trees|NexaTree.picker">
         <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Margin" Value="12"/>

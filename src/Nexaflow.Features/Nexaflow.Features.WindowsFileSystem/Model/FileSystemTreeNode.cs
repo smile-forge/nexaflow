@@ -3,6 +3,8 @@ using System.ComponentModel;
 using System.IO;
 using System.Runtime.CompilerServices;
 using Nexaflow.Interaction;
+using System.Collections.Specialized;
+using Nexaflow.Interaction.Tree;
 
 namespace Nexaflow.Features.WindowsFileSystem.Model;
 
@@ -15,10 +17,9 @@ public enum DriveIconType { HDD, SSD, Network, Removable, CDDVD, Cloud, Linux }
 // ── Tree node ─────────────────────────────────────────────────────────────────
 public enum TreeNodeKind { Folder, Drive, ThisPc }
 
-public class FileSystemTreeNode : INotifyPropertyChanged
+public class FileSystemTreeNode : ITreeNode
 {
     private bool          _isExpanded;
-    private bool          _isSelected;
     private string        _name;
     private DriveStatus   _driveStatus;
     private DriveIconType _driveIconType = DriveIconType.HDD;
@@ -48,6 +49,24 @@ public class FileSystemTreeNode : INotifyPropertyChanged
 
     public RangeObservableCollection<FileSystemTreeNode> Children { get; } = [];
 
+    IReadOnlyList<ITreeNode> ITreeNode.Children => Children;
+
+    /// <summary>The placeholder is no folder of its own: it stands in for a parent's folders until they are read.</summary>
+    bool ITreeNode.IsPlaceholder => ReferenceEquals(this, Dummy);
+
+    /// <summary>Whether the node has folders under it — or, not yet read, is known to: what its expander is drawn for.</summary>
+    public bool HasChildren => Children.Count > 0;
+
+    /// <summary>What <see cref="HasChildren"/> was last told as, so it is told only when it turns.</summary>
+    private bool _toldHasChildren;
+
+    private void OnChildrenChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (HasChildren == _toldHasChildren) return;
+        _toldHasChildren = HasChildren;
+        OnPropertyChanged(nameof(HasChildren));
+    }
+
     // Dummy child keeps the expand arrow visible before real load
     internal static readonly FileSystemTreeNode Dummy = new("…");
 
@@ -74,12 +93,6 @@ public class FileSystemTreeNode : INotifyPropertyChanged
         }
     }
 
-    public bool IsSelected
-    {
-        get => _isSelected;
-        set { _isSelected = value; OnPropertyChanged(); }
-    }
-
     /// <summary>Regular folder node, reading its children through <paramref name="vfs"/>.</summary>
     public FileSystemTreeNode(string name, string fullPath, IVirtualFileSystem vfs)
     {
@@ -87,6 +100,7 @@ public class FileSystemTreeNode : INotifyPropertyChanged
         FullPath = fullPath;
         Kind     = TreeNodeKind.Folder;
         _vfs     = vfs;
+        Children.CollectionChanged += OnChildrenChanged;
 
         // Deliberately no I/O here. Deciding whether this node gets an expander costs a directory read, and a
         // parent builds one child per subfolder — so probing in the constructor put N blocking reads on the
@@ -109,6 +123,7 @@ public class FileSystemTreeNode : INotifyPropertyChanged
         FullPath = fullPath;
         Kind     = kind;
         _vfs     = vfs;
+        Children.CollectionChanged += OnChildrenChanged;
 
         if (kind == TreeNodeKind.Drive)
             DriveStatus = DriveStatus.Loading;

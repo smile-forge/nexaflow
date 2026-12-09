@@ -13,13 +13,14 @@ using Nexaflow.Features.WindowsFileSystem.Model;
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.Interaction;
 using Nexaflow.Visuals.Avalonia.Common.Dropping;
-using Nexaflow.Visuals.Avalonia.Common.Layout;
+
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
 using HeldKeys = Avalonia.Input.KeyModifiers;
 using KeyModifiers = Nexaflow.Interaction.KeyModifiers;
 using Nexaflow.Features.Common;
 using Nexaflow.Visuals.Avalonia.Common.Tables;
 using Nexaflow.Visuals.Avalonia.Common.Behaviors;
+using Nexaflow.Visuals.Avalonia.Common.Trees;
 
 namespace Nexaflow.Features.WindowsFileSystem.Views;
 
@@ -422,28 +423,25 @@ public partial class FileSystemView : UserControl, IDropTarget, IKeyboardHandler
 
     // ── The folder tree ───────────────────────────────────────────────────
 
-    /// <summary>A folder selected in the tree is browsed to, and kept in view however deep it is.</summary>
-    private void OnTreeSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    /// <summary>A folder the reader picked in the tree is where the tab goes.</summary>
+    private void OnTreeNodeChosen(object? sender, NodeChosenEventArgs e)
     {
-        if (_model is null || DirectoryTree.SelectedItem is not FileSystemTreeNode node) return;
-        _model.OnTreeNodeSelected(node);
-        Deferred.AfterLayout(DirectoryTree, () => VirtualTreeScroll.BringIntoView(DirectoryTree, _model.TrailTo(node)));
+        if (_model is not null && e.Node is FileSystemTreeNode node) _model.OnTreeNodeSelected(node);
     }
 
-    /// <summary>A right-press selects the folder under it, whose menu opens on release.</summary>
+    /// <summary>A right-press picks the folder under it, whose menu opens on release.</summary>
     private void OnTreePressed(object? sender, PointerPressedEventArgs e)
     {
         if (!e.GetCurrentPoint(this).Properties.IsRightButtonPressed) return;
-        if (Under<TreeViewItem>(e.Source, DirectoryTree) is { DataContext: FileSystemTreeNode } item)
-            item.IsSelected = true;
+        if (Under<NexaTreeItem>(e.Source, DirectoryTree) is { Row: { } row }) DirectoryTree.SelectedItem = row;
     }
 
     private void OnTreeContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         if (_model is null) return;
-        var node = Under<TreeViewItem>(e.Source, DirectoryTree) is { DataContext: FileSystemTreeNode under }
+        var node = Under<NexaTreeItem>(e.Source, DirectoryTree) is { Node: FileSystemTreeNode under }
             ? under
-            : DirectoryTree.SelectedItem as FileSystemTreeNode;
+            : DirectoryTree.SelectedNode as FileSystemTreeNode;
         if (node is null) return;
 
         e.Handled = true;
@@ -583,7 +581,7 @@ public partial class FileSystemView : UserControl, IDropTarget, IKeyboardHandler
     public IReadOnlyList<string> AcceptedKinds => DroppableKinds;
 
     /// <summary>Where in the browser a drop would land: the folder, the row washed to show it, and the tree's node.</summary>
-    private readonly record struct DropPlace(string Destination, string? Name, Control? Row, TreeViewItem? Node);
+    private readonly record struct DropPlace(string Destination, string? Name, Control? Row, NexaTreeItem? Node);
 
     /// <summary>The folder under <paramref name="at"/> — a folder's row, a tree node, or the open folder over a list's
     /// background — or null where the point is on neither list nor tree.</summary>
@@ -594,9 +592,9 @@ public partial class FileSystemView : UserControl, IDropTarget, IKeyboardHandler
 
         if (Inside(hit, DirectoryTree))
         {
-            var item = Under<TreeViewItem>(hit, DirectoryTree);
-            var node = item?.DataContext as FileSystemTreeNode;
-            return new DropPlace(node?.FullPath ?? _model.CurrentPath, node?.Name, item is null ? null : TreeIconInView.HeaderOf(item) ?? item, item);
+            var item = Under<NexaTreeItem>(hit, DirectoryTree);
+            var node = item?.Node as FileSystemTreeNode;
+            return new DropPlace(node?.FullPath ?? _model.CurrentPath, node?.Name, item is null ? null : item.Header ?? item, item);
         }
 
         if ((Inside(hit, FileListView) ? FileListView : Inside(hit, DriveListView) ? DriveListView : null) is { } list)
@@ -692,7 +690,7 @@ public partial class FileSystemView : UserControl, IDropTarget, IKeyboardHandler
 
     // ── The tree, under a drag: a node whose name is scrolled out of sight to the left ──
 
-    private TreeViewItem? _revealCandidate;
+    private NexaTreeItem? _revealCandidate;
     private DispatcherTimer? _revealTimer;
     private const double RevealMargin = 8;
 
@@ -701,7 +699,7 @@ public partial class FileSystemView : UserControl, IDropTarget, IKeyboardHandler
     /// which folder it is. After a pause — long enough that crossing rows on the way elsewhere does not move the view —
     /// scroll it back into sight: horizontally only, and only when its left edge is off.
     /// </summary>
-    private void ScheduleTreeReveal(TreeViewItem? node)
+    private void ScheduleTreeReveal(NexaTreeItem? node)
     {
         if (ReferenceEquals(node, _revealCandidate)) return;   // still the same row — let it run on
 
@@ -719,7 +717,7 @@ public partial class FileSystemView : UserControl, IDropTarget, IKeyboardHandler
         if (_revealCandidate is not { } node) return;
 
         var scroll = DirectoryTree.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
-        if (scroll is null || scroll.Offset.X <= 0 || TreeIconInView.HeaderOf(node) is not { Bounds.Height: > 0 } row) return;
+        if (scroll is null || scroll.Offset.X <= 0 || node.Header is not { Bounds.Height: > 0 } row) return;
 
         double left = row.TranslatePoint(default, scroll)?.X ?? 0;
         if (left >= 0) return;   // already readable

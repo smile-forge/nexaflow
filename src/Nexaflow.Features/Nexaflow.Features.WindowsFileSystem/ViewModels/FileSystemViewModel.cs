@@ -71,6 +71,7 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
         Model.Location.PropertyChanged += OnLocationChanged;
         Model.Listing.PropertyChanged  += OnListingChanged;
         Model.Creation.PropertyChanged += OnCreationChanged;
+        Model.Navigation.TreeSelectionChanged += () => OnPropertyChanged(nameof(SelectedTreeNode));
         Model.Listing.Counted          += () => UpdateEntryCountLabel(Model.Listing.FolderCount, Model.Listing.FileCount, 0);
         Model.Listing.FolderBusyCleared += OnFolderBusyCleared;
         Model.Navigation.Arrived       += () => OnSelectionChanged([]);
@@ -138,6 +139,13 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
     public string RootPath     => Model.Location.RootPath;
 
     public ObservableCollection<FileSystemTreeNode>   TreeRoots => Model.Navigation.TreeRoots;
+
+    /// <summary>The folder tree's selection — the folder open, or the one picked in the tree — which the tree shows.</summary>
+    public FileSystemTreeNode? SelectedTreeNode
+    {
+        get => Model.Navigation.SelectedTreeNode;
+        set => Model.Navigation.SelectedTreeNode = value;
+    }
     public RangeObservableCollection<FileSystemEntry> Entries   => Model.Listing.Entries;
 
     /// <summary>
@@ -202,26 +210,6 @@ public partial class FileSystemViewModel : ObservableObject, IPageViewModel, ISe
     {
         if (await Model.Navigation.ReEvaluateAfterMutationAsync())
             Viewlets.ShowFor(CurrentPath, IsThisPcMode);
-    }
-
-    /// <summary>The trail of tree nodes from a root down to <paramref name="node"/> through expanded folders, for the
-    /// view to bring a node it has not made a row for yet into view; empty when the node is not in the tree.</summary>
-    public IReadOnlyList<object> TrailTo(FileSystemTreeNode node)
-    {
-        var trail = new List<object>();
-        return Find(TreeRoots) ? trail : [];
-
-        bool Find(IEnumerable<FileSystemTreeNode> level)
-        {
-            foreach (var candidate in level)
-            {
-                trail.Add(candidate);
-                if (ReferenceEquals(candidate, node)) return true;
-                if (candidate.IsExpanded && Find(candidate.Children)) return true;
-                trail.RemoveAt(trail.Count - 1);
-            }
-            return false;
-        }
     }
 
     [RelayCommand]

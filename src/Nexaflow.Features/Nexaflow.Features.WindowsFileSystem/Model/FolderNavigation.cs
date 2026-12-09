@@ -41,6 +41,27 @@ public sealed class FolderNavigation
     /// <summary>The folder tree: a folder tab's root folder, or This PC with its places.</summary>
     public ObservableCollection<FileSystemTreeNode> TreeRoots { get; } = [];
 
+    private FileSystemTreeNode? _selectedTreeNode;
+
+    /// <summary>
+    /// The tree's selected folder: the one open, or the one picked in the tree on the way to opening it. One for the whole
+    /// tree rather than a flag on each node, because the tree draws rows only for what is on screen — a folder deep in a big
+    /// one has no row to carry a flag, and is selected all the same.
+    /// </summary>
+    public FileSystemTreeNode? SelectedTreeNode
+    {
+        get => _selectedTreeNode;
+        set
+        {
+            if (ReferenceEquals(_selectedTreeNode, value)) return;
+            _selectedTreeNode = value;
+            TreeSelectionChanged?.Invoke();
+        }
+    }
+
+    /// <summary>Raised when <see cref="SelectedTreeNode"/> changes.</summary>
+    public event Action? TreeSelectionChanged;
+
     /// <summary>
     /// Raised whenever the open folder changes, with the ordered trail from the root label to it — each segment the path a
     /// breadcrumb click browses to.
@@ -366,35 +387,26 @@ public sealed class FolderNavigation
         _location.RootPath = _location.CurrentPath;
         BuildDirectoryTree(_location.CurrentPath);
         // Select the new root node
-        var root = TreeRoots.FirstOrDefault();
-        if (root is not null) root.IsSelected = true;
+        SelectedTreeNode = TreeRoots.FirstOrDefault();
     }
 
+    /// <summary>
+    /// The reader picked <paramref name="node"/> in the tree: it is the tree's selection, and the tab goes there — or, picked
+    /// while it is the folder already open, reads it again. The tree tells only the reader's picks, never the selection the tab
+    /// itself makes, so nothing here has to tell an echo from a pick.
+    /// </summary>
     public void OnTreeNodeSelected(FileSystemTreeNode node)
     {
-        // Guard: if we're already inside a browse or a refresh (which selects the open folder's node, so the selection
-        // changes), skip to avoid re-entry.
+        // Not while a browse or a refresh is under way: the selection is theirs to settle.
         if (_navigating || _refreshing) return;
+        SelectedTreeNode = node;
 
         if (node.Kind == TreeNodeKind.ThisPc)
             GoToThisPc(rebuildTree: false);  // tree already has this node — don't rebuild
         else if (!string.IsNullOrEmpty(node.FullPath))
         {
-            // Opening a folder re-selects its tree node, and that selection arrives back here after
-            // _navigating has cleared — an echo of the navigation just done, not a new one. Left alone
-            // it would enumerate the folder a second time and throw the first result away mid-stream, which is
-            // visible whenever the cases differ (typing "D:\downloads" lands on the "D:\Downloads" node).
-            // ExpandToPathAsync announces the selection it is about to make so exactly that one is
-            // swallowed, and only that one.
-            if (_expectedTreeEcho is { } echo
-                && string.Equals(echo, node.FullPath, StringComparison.OrdinalIgnoreCase))
-            {
-                _expectedTreeEcho = null;
-                return;
-            }
-
-            // A real click on the folder already open means "reload this" — the cheap path that re-reads
-            // the entries and diffs the tree, rather than a full navigation to where we already are.
+            // A pick of the folder already open means "reload this" — the cheap path that re-reads the entries and diffs the
+            // tree, rather than a full navigation to where we already are.
             if (string.Equals(_location.CurrentPath, node.FullPath, StringComparison.OrdinalIgnoreCase))
             {
                 Refresh();
@@ -404,10 +416,6 @@ public sealed class FolderNavigation
             _ = BrowseToAsync(node.FullPath);
         }
     }
-
-    /// <summary>The one tree selection this tab is itself about to cause, so <see cref="OnTreeNodeSelected"/> can tell its
-    /// own echo from a click by the user.</summary>
-    private string? _expectedTreeEcho;
 
     /// <summary>The newest walk to a path in the tree; an older one still reading its way down gives up.</summary>
     private int _expandTicket;
@@ -419,12 +427,11 @@ public sealed class FolderNavigation
     public async Task ExpandToPathAsync(string path)
     {
         var ticket = ++_expandTicket;
-        _expectedTreeEcho = path;
-        // Clear any existing selection first
-        ClearSelection(TreeRoots);
-        // Walk the tree roots and expand each level to reach `path`
+        // Walk the tree roots and expand each level to reach path; the folder is selected once the walk reaches it
         foreach (var root in TreeRoots.ToList())
-            if (await TryExpandToAsync(root, path, ticket)) break;
+            if (await TryExpandToAsync(root, path, ticket)) return;
+        // A path the tree cannot reach leaves no folder selected
+        if (ticket == _expandTicket) SelectedTreeNode = null;
     }
 
     /// <summary>Every expanded node read again, then the open folder selected — what a refresh does to the tree.</summary>
@@ -434,15 +441,6 @@ public sealed class FolderNavigation
             await RefreshExpandedNodeAsync(root);
         if (string.Equals(_location.CurrentPath, path, StringComparison.OrdinalIgnoreCase))
             await ExpandToPathAsync(path);
-    }
-
-    private static void ClearSelection(IEnumerable<FileSystemTreeNode> nodes)
-    {
-        foreach (var node in nodes)
-        {
-            if (node.IsSelected) node.IsSelected = false;
-            if (node.Children.Count > 0) ClearSelection(node.Children);
-        }
     }
 
     /// <summary>
@@ -505,7 +503,7 @@ public sealed class FolderNavigation
 
         if (string.Equals(node.FullPath, target, StringComparison.OrdinalIgnoreCase))
         {
-            node.IsSelected = true;
+            SelectedTreeNode = node;
             node.IsExpanded = true;
             return true;
         }
@@ -573,11 +571,7 @@ public sealed class FolderNavigation
             _listing.Recount();
             NavigationChanged?.Invoke([(Str.Get("WindowsFileSystem.ThisPc.Title"), string.Empty)]);
 
-            if (thisPcNode is not null)
-            {
-                ClearSelection(TreeRoots);
-                thisPcNode.IsSelected = true;
-            }
+            if (thisPcNode is not null) SelectedTreeNode = thisPcNode;
             return true;
         }
         finally

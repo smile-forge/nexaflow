@@ -12,6 +12,7 @@
              xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
              xmlns:interaction="using:Nexaflow.Interaction"
              xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
+             xmlns:trees="using:Nexaflow.Visuals.Avalonia.Common.Trees"
              x:Class="Nexaflow.Features.WindowsRegistry.Views.RegistryView"
              x:DataType="vm:RegistryViewModel"
              AutomationProperties.AutomationId="RegistryView"
@@ -24,29 +25,11 @@
     </UserControl.KeyBindings>
 
     <UserControl.Resources>
-        <!-- A key's expander: a thin chevron, muted while shut, in the text colour and turned down while open. -->
-        <ControlTheme x:Key="KeyChevron" TargetType="ToggleButton">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Border Background="{TemplateBinding Background}" Width="16" Height="16">
-                        <Path Name="Arrow" Data="M 6 4 L 10 8 L 6 12" Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.5"
-                              StrokeJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-            <Style Selector="^:checked /template/ Path#Arrow">
-                <Setter Property="Data" Value="M 4 6 L 8 10 L 12 6"/>
-                <Setter Property="Stroke" Value="{DynamicResource TextBrush}"/>
-            </Style>
-        </ControlTheme>
     </UserControl.Resources>
 
     <UserControl.Styles>
-        <!-- A key: its expand state is the node's, so a key opened by navigation shows open; named by its name for UI Automation. -->
-        <Style Selector="TreeView#KeyTree TreeViewItem" x:DataType="vm:RegistryTreeNode">
-            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+        <!-- A key's row, named by its name for UI Automation. -->
+        <Style Selector="trees|NexaTree#KeyTree trees|NexaTreeItem" x:DataType="vm:RegistryTreeNode">
             <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
         </Style>
 
@@ -115,61 +98,20 @@
 
             <Border Grid.Column="0" MinWidth="180" Background="{DynamicResource SurfaceBrush}"
                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
-                <TreeView x:Name="KeyTree" ItemsSource="{Binding TreeRoots}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
-                          Background="Transparent" BorderThickness="0" Padding="4"
-                          SelectionChanged="OnKeySelected"
-                          AutomationProperties.AutomationId="Registry_KeyTree">
-                    <TreeView.Resources>
-                        <!-- A key's row, compact as a file tree's: a 16 px chevron column, children indented by as much, and the
-                             key the values are of marked whether or not the tree has focus. -->
-                        <ControlTheme x:Key="{x:Type TreeViewItem}" TargetType="TreeViewItem">
-                            <Setter Property="Background" Value="Transparent"/>
-                            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-                            <Setter Property="FontSize" Value="13"/>
-                            <Setter Property="Padding" Value="4,0"/>
-                            <Setter Property="Template">
-                                <ControlTemplate>
-                                    <StackPanel>
-                                        <Border Name="PART_LayoutRoot" Focusable="True" Background="{TemplateBinding Background}"
-                                                BorderBrush="Transparent" BorderThickness="1" CornerRadius="3">
-                                            <Grid Name="PART_Header" ColumnDefinitions="16,*">
-                                                <ToggleButton Name="PART_ExpandCollapseChevron" Theme="{StaticResource KeyChevron}"
-                                                              Focusable="False" VerticalAlignment="Center"
-                                                              IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"/>
-                                                <ContentPresenter Name="PART_HeaderPresenter" Grid.Column="1" Focusable="False"
-                                                                  Padding="{TemplateBinding Padding}" VerticalAlignment="Center"
-                                                                  Content="{TemplateBinding Header}"
-                                                                  ContentTemplate="{TemplateBinding HeaderTemplate}"/>
-                                            </Grid>
-                                        </Border>
-                                        <ItemsPresenter Name="PART_ItemsPresenter" Margin="16,0,0,0"
-                                                        IsVisible="{TemplateBinding IsExpanded}"
-                                                        ItemsPanel="{TemplateBinding ItemsPanel}"/>
-                                    </StackPanel>
-                                </ControlTemplate>
-                            </Setter>
-                            <Style Selector="^:empty /template/ ToggleButton#PART_ExpandCollapseChevron">
-                                <Setter Property="IsVisible" Value="False"/>
-                            </Style>
-                            <Style Selector="^ /template/ Border#PART_LayoutRoot:pointerover">
-                                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
-                            </Style>
-                            <Style Selector="^:selected /template/ Border#PART_LayoutRoot">
-                                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
-                                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                            </Style>
-                        </ControlTheme>
-                    </TreeView.Resources>
-                    <TreeView.ItemTemplate>
-                        <TreeDataTemplate x:DataType="vm:RegistryTreeNode" ItemsSource="{Binding Children}">
+                <!-- Only the rows on screen are made, so a hive of thousands of keys costs a screenful; the key the page is on is shown
+                     and scrolled to, and a key picked here is where the page goes. -->
+                <trees:NexaTree x:Name="KeyTree" Roots="{Binding TreeRoots}" SelectedNode="{Binding SelectedNode}" Padding="4"
+                                AutomationProperties.AutomationId="Registry_KeyTree">
+                    <trees:NexaTree.ItemTemplate>
+                        <DataTemplate x:DataType="vm:RegistryTreeNode">
                             <StackPanel Orientation="Horizontal" Spacing="5">
                                 <icons:IconGlyph Icon="📁" VerticalAlignment="Center"/>
                                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
                             </StackPanel>
-                        </TreeDataTemplate>
-                    </TreeView.ItemTemplate>
+                        </DataTemplate>
+                    </trees:NexaTree.ItemTemplate>
                     <!-- A right-click selects the key under it, so what the menu does is done to that key. -->
-                    <TreeView.ContextMenu>
+                    <trees:NexaTree.ContextMenu>
                         <ContextMenu>
                             <MenuItem Header="{loc:Str WindowsRegistry.KeyMenu.NewKey}" Command="{Binding NewKeyCommand}"
                                       AutomationProperties.AutomationId="Registry_NewKey"/>
@@ -181,8 +123,8 @@
                             <MenuItem Header="{loc:Str WindowsRegistry.KeyMenu.Export}" Command="{Binding ExportCommand}"
                                       AutomationProperties.AutomationId="Registry_ExportKey"/>
                         </ContextMenu>
-                    </TreeView.ContextMenu>
-                </TreeView>
+                    </trees:NexaTree.ContextMenu>
+                </trees:NexaTree>
             </Border>
 
             <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}"/>

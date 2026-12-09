@@ -17,6 +17,7 @@
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
              xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
              xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
+             xmlns:trees="using:Nexaflow.Visuals.Avalonia.Common.Trees"
                           xmlns:common="using:Nexaflow.Features.Common"
              x:Class="Nexaflow.Features.WindowsFileSystem.Views.FileSystemView"
              x:DataType="vm:FileSystemViewModel"
@@ -28,21 +29,7 @@
             <TextBlock Text="{Binding Label}"/>
         </DataTemplate>
 
-        <!-- A folder's expander: a thin chevron, muted while shut and turned down while open. -->
-        <ControlTheme x:Key="FolderChevron" TargetType="ToggleButton">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Border Background="{TemplateBinding Background}" Width="16" Height="16">
-                        <Path Name="Arrow" Data="M 6 4 L 10 8 L 6 12" Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.5"
-                              StrokeJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-            <Style Selector="^:checked /template/ Path#Arrow">
-                <Setter Property="Data" Value="M 4 6 L 8 10 L 12 6"/>
-            </Style>
-        </ControlTheme>
+
 
         <!-- An action in the strip: a tile of the action's icon over its name. The registry's verbs wear a border of their own;
              a destructive action a danger border, washed red while Shift forces it. -->
@@ -111,11 +98,8 @@
     </UserControl.Resources>
 
     <UserControl.Styles>
-        <!-- A folder: its open state and its selection are the node's, so a folder the browser went to shows open and
-             chosen; named by its name for UI Automation. -->
-        <Style Selector="TreeView#DirectoryTree TreeViewItem" x:DataType="model:FileSystemTreeNode">
-            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
-            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
+        <!-- A folder's row, named by the folder's name for UI Automation. -->
+        <Style Selector="trees|NexaTree#DirectoryTree trees|NexaTreeItem" x:DataType="model:FileSystemTreeNode">
             <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
         </Style>
 
@@ -170,51 +154,13 @@
                                        AutomationProperties.AutomationId="FileOps_Panel"/>
 
             <Border Background="{DynamicResource FileList.PanelBg}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
-                <TreeView x:Name="DirectoryTree" ItemsSource="{Binding TreeRoots}" Background="Transparent" BorderThickness="0" Padding="8"
-                          ScrollViewer.HorizontalScrollBarVisibility="Auto" beh:TreeIconInView.IsEnabled="True"
-                          SelectionChanged="OnTreeSelectionChanged"
-                          AutomationProperties.AutomationId="DirectoryTree">
-                    <TreeView.Resources>
-                        <!-- A folder's row, compact: a 16 px chevron column, children indented by as much, the hovered row
-                             washed and the open folder's marked whether or not the tree has focus. -->
-                        <ControlTheme x:Key="{x:Type TreeViewItem}" TargetType="TreeViewItem">
-                            <Setter Property="Background" Value="Transparent"/>
-                            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-                            <Setter Property="FontSize" Value="13"/>
-                            <Setter Property="Padding" Value="4,3"/>
-                            <Setter Property="Template">
-                                <ControlTemplate>
-                                    <StackPanel>
-                                        <Border Name="PART_LayoutRoot" Focusable="True" Background="{TemplateBinding Background}" Margin="0,1"
-                                                BorderBrush="Transparent" BorderThickness="1" CornerRadius="4">
-                                            <Grid Name="PART_Header" ColumnDefinitions="16,*">
-                                                <ToggleButton Name="PART_ExpandCollapseChevron" Theme="{StaticResource FolderChevron}"
-                                                              Focusable="False" VerticalAlignment="Center"
-                                                              IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"/>
-                                                <ContentPresenter Name="PART_HeaderPresenter" Grid.Column="1" Focusable="False"
-                                                                  Padding="{TemplateBinding Padding}" VerticalAlignment="Center"
-                                                                  Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}"/>
-                                            </Grid>
-                                        </Border>
-                                        <ItemsPresenter Name="PART_ItemsPresenter" Margin="16,0,0,0" IsVisible="{TemplateBinding IsExpanded}"
-                                                        ItemsPanel="{TemplateBinding ItemsPanel}"/>
-                                    </StackPanel>
-                                </ControlTemplate>
-                            </Setter>
-                            <Style Selector="^:empty /template/ ToggleButton#PART_ExpandCollapseChevron">
-                                <Setter Property="IsVisible" Value="False"/>
-                            </Style>
-                            <Style Selector="^ /template/ Border#PART_LayoutRoot:pointerover">
-                                <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
-                            </Style>
-                            <Style Selector="^:selected /template/ Border#PART_LayoutRoot">
-                                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
-                                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                            </Style>
-                        </ControlTheme>
-                    </TreeView.Resources>
-                    <TreeView.ItemTemplate>
-                        <TreeDataTemplate x:DataType="model:FileSystemTreeNode" ItemsSource="{Binding Children}">
+                <!-- The folder tree: rows only for what is on screen, so a folder of thousands of folders costs a screenful of rows, and the
+                     folder gone to is scrolled to exactly. It shows the tab's selection; a folder picked in it is where the tab goes. -->
+                <trees:NexaTree x:Name="DirectoryTree" Roots="{Binding TreeRoots}" SelectedNode="{Binding SelectedTreeNode}" Padding="8"
+                                NodeChosen="OnTreeNodeChosen"
+                                AutomationProperties.AutomationId="DirectoryTree">
+                    <trees:NexaTree.ItemTemplate>
+                        <DataTemplate x:DataType="model:FileSystemTreeNode">
                             <StackPanel Orientation="Horizontal">
                                 <Panel Width="18" Height="18" Margin="0,0,5,0" VerticalAlignment="Center">
                                     <TextBlock Text="💻" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -228,9 +174,9 @@
                                 </Panel>
                                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
                             </StackPanel>
-                        </TreeDataTemplate>
-                    </TreeView.ItemTemplate>
-                </TreeView>
+                        </DataTemplate>
+                    </trees:NexaTree.ItemTemplate>
+                </trees:NexaTree>
             </Border>
         </DockPanel>
 

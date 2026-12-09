@@ -14,7 +14,7 @@ using Nexaflow.Localization.Formatting;
 using Nexaflow.Shell.Controls;
 using Nexaflow.Shell.Services;
 using Nexaflow.Shell.Themes;
-using Nexaflow.Visuals.Avalonia.Common.Layout;
+using Nexaflow.Visuals.Avalonia.Common.Trees;
 
 namespace Nexaflow.Shell.Windows;
 
@@ -132,7 +132,7 @@ public partial class FileBrowserWindow : Window
     /// <summary>Space ticks the file selected, when choosing several.</summary>
     private void OnTreeKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Space || FileTree.SelectedItem is not FileNodeViewModel { CanTick: true } node) return;
+        if (e.Key != Key.Space || FileTree.SelectedNode is not FileNodeViewModel { CanTick: true } node) return;
         node.IsTicked = !node.IsTicked;
         e.Handled     = true;
     }
@@ -293,7 +293,6 @@ public partial class FileBrowserWindow : Window
 
         await node.LoadAsync();
         node.IsExpanded = true;
-        var trail = new List<object> { node };
 
         var relative = Path.GetRelativePath(node.FullPath, folder);
         if (relative is not "." and not "")
@@ -305,7 +304,6 @@ public partial class FileBrowserWindow : Window
                 await child.LoadAsync();
                 child.IsExpanded = true;
                 node = child;
-                trail.Add(child);
             }
         }
 
@@ -315,18 +313,16 @@ public partial class FileBrowserWindow : Window
         if (targetIsFile
             && node.Children.FirstOrDefault(c => !c.IsDirectory && string.Equals(c.FullPath, initialPath, StringComparison.OrdinalIgnoreCase)) is { } file)
         {
-            file.IsSelected = true;
-            VirtualTreeScroll.BringIntoView(FileTree, [.. trail, file]);
+            FileTree.SelectedNode = file;   // which the tree scrolls to
             return;
         }
 
-        node.IsSelected = true;   // the folder highlighted; OK waits for a file
-        VirtualTreeScroll.BringIntoView(FileTree, trail);
+        FileTree.SelectedNode = node;   // the folder highlighted; OK waits for a file
     }
 
-    private void OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private void OnSelectionChanged(object? sender, RoutedEventArgs e)
     {
-        if (FileTree.SelectedItem is not FileNodeViewModel { FullPath.Length: > 0 } node)
+        if (FileTree.SelectedNode is not FileNodeViewModel { FullPath.Length: > 0 } node)
         {
             if (!_saving)
             {
@@ -353,7 +349,7 @@ public partial class FileBrowserWindow : Window
 
     private void OnTreeDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if ((e.Source as Visual)?.FindAncestorOfType<TreeViewItem>(includeSelf: true) is not { DataContext: FileNodeViewModel { IsDirectory: false } node })
+        if ((e.Source as Visual)?.FindAncestorOfType<NexaTreeItem>(includeSelf: true) is not { Node: FileNodeViewModel { IsDirectory: false } node })
             return;
 
         // Saving: a double-click takes the file's name, and stops there. Confirming on the same gesture would overwrite it before the

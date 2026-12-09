@@ -16,8 +16,9 @@ using Nexaflow.Markdown.Binding;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Visuals.Avalonia.Common.Behaviors;
 using Nexaflow.Visuals.Avalonia.Common.Dropping;
-using Nexaflow.Visuals.Avalonia.Common.Layout;
+
 using Nexaflow.Visuals.Avalonia.Common.Tables;
+using Nexaflow.Visuals.Avalonia.Common.Trees;
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
 using Nexaflow.Visuals.Avalonia.Text.Surface;
 
@@ -113,7 +114,7 @@ public partial class ExecutableView : UserControl, IDisposable
     {
         if (e.Handled || e.Source is not Visual hit || MenuAt(hit) is not ({ } menu, { } about)) return;
 
-        if (about is InspectorNode node) node.IsSelected = true;
+        if (about is InspectorNode node && hit.FindAncestorOfType<NexaTree>() is { } tree) tree.SelectedNode = node;
         PointerMenus.OpenAt(menu, this, about);
         e.Handled = true;
     }
@@ -124,8 +125,8 @@ public partial class ExecutableView : UserControl, IDisposable
         {
             switch (at)
             {
-                case TreeViewItem { DataContext: InspectorNode node } item:
-                    return (Menu(item.FindAncestorOfType<TreeView>() switch
+                case NexaTreeItem { Node: InspectorNode node } item:
+                    return (Menu(item.FindAncestorOfType<NexaTree>() switch
                     {
                         { Name: nameof(ImportTree) }     => "ImportMenu",
                         { Name: nameof(DependencyTree) } => "DependencyMenu",
@@ -176,17 +177,18 @@ public partial class ExecutableView : UserControl, IDisposable
                 break;
 
             case InspectorNode node:
+                // Selected in the tree that holds it, which scrolls to it.
                 foreach (var (tree, roots) in Trees(model))
-                    if (node.TrailFrom(roots) is { } trail)
+                    if (node.TrailFrom(roots) is not null)
                     {
-                        VirtualTreeScroll.BringIntoView(tree, trail.Cast<object>().ToList());
+                        tree.SelectedNode = node;
                         break;
                     }
                 break;
         }
     }
 
-    private IEnumerable<(TreeView Tree, IEnumerable<InspectorNode> Roots)> Trees(ExecutableViewModel model) =>
+    private IEnumerable<(NexaTree Tree, IEnumerable<InspectorNode> Roots)> Trees(ExecutableViewModel model) =>
     [
         (SectionTree, model.SectionNodes),
         (ImportTree, model.ImportNodes),
@@ -274,12 +276,12 @@ public partial class ExecutableView : UserControl, IDisposable
     /// The tree and the diagram are two views of one thing, so picking a row means the same as picking a node: both feed the detail
     /// pane rather than each answering "what is this" its own way.
     /// </summary>
-    private void OnDependencyTreeSelectionChanged(object? sender, SelectionChangedEventArgs e) =>
-        _model?.SelectDependency((DependencyTree.SelectedItem as InspectorNode)?.Payload is Services.DependencyNode d ? d.Name : null);
+    private void OnDependencyTreeSelectionChanged(object? sender, RoutedEventArgs e) =>
+        _model?.SelectDependency((DependencyTree.SelectedNode as InspectorNode)?.Payload is Services.DependencyNode d ? d.Name : null);
 
     private void OnDependencyTreeDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (e.Source is not Visual hit || hit.FindAncestorOfType<TreeViewItem>(includeSelf: true) is not { DataContext: InspectorNode node })
+        if (e.Source is not Visual hit || hit.FindAncestorOfType<NexaTreeItem>(includeSelf: true) is not { Node: InspectorNode node })
             return;
 
         _model?.ActivateDependencyNode(node);

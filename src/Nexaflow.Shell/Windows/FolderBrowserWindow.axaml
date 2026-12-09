@@ -3,6 +3,7 @@
         xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
         xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
         xmlns:ctrl="using:Nexaflow.Shell.Controls"
+        xmlns:trees="using:Nexaflow.Visuals.Avalonia.Common.Trees"
         x:Class="Nexaflow.Shell.Windows.FolderBrowserWindow"
         x:DataType="ctrl:FolderBrowserViewModel"
         Title="{loc:Str Shell.Picker.SelectFolder}"
@@ -20,22 +21,17 @@
             </StackPanel>
         </Border>
 
-        <TreeView x:Name="FolderTree" Grid.Row="1" Classes="picker" ItemsSource="{Binding Roots}" SelectionChanged="OnSelectionChanged">
-            <TreeView.Styles>
-                <Style Selector="TreeViewItem" x:DataType="ctrl:FolderNodeViewModel">
-                    <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
-                    <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
-                </Style>
-            </TreeView.Styles>
-            <TreeView.ItemTemplate>
-                <TreeDataTemplate x:DataType="ctrl:FolderNodeViewModel" ItemsSource="{Binding Children}">
+        <!-- Only the rows on screen are made, so a folder of thousands of folders opens at once. -->
+        <trees:NexaTree x:Name="FolderTree" Grid.Row="1" Classes="picker" Roots="{Binding Roots}" SelectedNodeChanged="OnSelectionChanged">
+            <trees:NexaTree.ItemTemplate>
+                <DataTemplate x:DataType="ctrl:FolderNodeViewModel">
                     <StackPanel Orientation="Horizontal">
                         <icons:FileIcon Path="{Binding IconPath}" IsFolder="True" Fallback="{Binding Glyph}" Margin="0,0,4,0" VerticalAlignment="Center"/>
                         <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
                     </StackPanel>
-                </TreeDataTemplate>
-            </TreeView.ItemTemplate>
-        </TreeView>
+                </DataTemplate>
+            </trees:NexaTree.ItemTemplate>
+        </trees:NexaTree>
 
         <Border Grid.Row="2" Classes="pickerFoot">
             <StackPanel Orientation="Horizontal">

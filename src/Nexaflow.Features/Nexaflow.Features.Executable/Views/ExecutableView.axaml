@@ -14,6 +14,7 @@
              xmlns:controls="using:Nexaflow.Visuals.Avalonia.Common.Controls"
              xmlns:conv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
              xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
+             xmlns:trees="using:Nexaflow.Visuals.Avalonia.Common.Trees"
              xmlns:viewport="using:Nexaflow.Visuals.Avalonia.Common.Viewport"
              xmlns:surface="using:Nexaflow.Visuals.Avalonia.Text.Surface"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
@@ -24,63 +25,6 @@
 
     <UserControl.Resources>
         <FontFamily x:Key="ExecutableMono">Cascadia Mono, Consolas, Courier New</FontFamily>
-
-        <!-- A tree row's chevron: a 16 px arrow, turned down while the row is open. -->
-        <ControlTheme x:Key="ExecutableChevron" TargetType="ToggleButton">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Border Background="{TemplateBinding Background}" Width="16" Height="16">
-                        <Path Name="Arrow" Data="M 6 4 L 10 8 L 6 12" Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.5"
-                              StrokeJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-            <Style Selector="^:checked /template/ Path#Arrow">
-                <Setter Property="Data" Value="M 4 6 L 8 10 L 12 6"/>
-                <Setter Property="Stroke" Value="{DynamicResource TextBrush}"/>
-            </Style>
-        </ControlTheme>
-
-        <!-- A tree row, compact as the shell's other trees: the chevron, children indented by as much, the selected node marked
-             whether or not the tree has the keyboard. -->
-        <ControlTheme x:Key="InspectorTreeItem" TargetType="TreeViewItem">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-            <Setter Property="Padding" Value="2,0"/>
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <StackPanel>
-                        <Border Name="PART_LayoutRoot" Focusable="True" Background="{TemplateBinding Background}"
-                                BorderBrush="Transparent" BorderThickness="1" CornerRadius="3">
-                            <Grid Name="PART_Header" ColumnDefinitions="16,*">
-                                <ToggleButton Name="PART_ExpandCollapseChevron" Theme="{StaticResource ExecutableChevron}"
-                                              Focusable="False" VerticalAlignment="Center"
-                                              IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"/>
-                                <ContentPresenter Name="PART_HeaderPresenter" Grid.Column="1" Focusable="False"
-                                                  Padding="{TemplateBinding Padding}" VerticalAlignment="Center"
-                                                  Content="{TemplateBinding Header}"
-                                                  ContentTemplate="{TemplateBinding HeaderTemplate}"/>
-                            </Grid>
-                        </Border>
-                        <ItemsPresenter Name="PART_ItemsPresenter" Margin="16,0,0,0"
-                                        IsVisible="{TemplateBinding IsExpanded}"
-                                        ItemsPanel="{TemplateBinding ItemsPanel}"/>
-                    </StackPanel>
-                </ControlTemplate>
-            </Setter>
-            <Style Selector="^:empty /template/ ToggleButton#PART_ExpandCollapseChevron">
-                <Setter Property="IsVisible" Value="False"/>
-            </Style>
-            <Style Selector="^ /template/ Border#PART_LayoutRoot:pointerover">
-                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
-            </Style>
-            <Style Selector="^:selected /template/ Border#PART_LayoutRoot">
-                <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
-                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-            </Style>
-        </ControlTheme>
 
         <!-- A label/value line. The value and its detail select and copy — a thumbprint, a hash or a PDB path is shown to be taken
              away. Labels line up within a card by a shared size group, so neither a fixed width truncates them nor strands the
@@ -117,14 +61,14 @@
             </Border>
         </DataTemplate>
 
-        <TreeDataTemplate x:Key="NodeTemplate" x:DataType="model:InspectorNode" ItemsSource="{Binding Children}">
+        <DataTemplate x:Key="NodeTemplate" x:DataType="model:InspectorNode">
             <Border Classes="node" Classes.hit="{Binding IsSearchHit}">
                 <StackPanel Orientation="Horizontal" Spacing="10">
                     <TextBlock Classes="nodeLabel" Text="{Binding Label}"/>
                     <TextBlock Classes="hint" Text="{Binding Detail}" TextWrapping="NoWrap" VerticalAlignment="Center"/>
                 </StackPanel>
             </Border>
-        </TreeDataTemplate>
+        </DataTemplate>
 
         <!-- The menus: each opened by the view on what was right-clicked, which it hands over as the menu's Tag. -->
         <ContextMenu x:Key="RowMenu" x:DataType="vm:ExecutableViewModel">
@@ -272,14 +216,9 @@
             <Setter Property="MinHeight" Value="0"/>
         </Style>
 
-        <Style Selector="TreeView.inspector">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-        </Style>
-        <Style Selector="TreeView.inspector TreeViewItem" x:DataType="model:InspectorNode">
-            <Setter Property="Theme" Value="{StaticResource InspectorTreeItem}"/>
-            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
-            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
+        <!-- A tree's row, named by its node for UI Automation. -->
+        <Style Selector="trees|NexaTree.inspector trees|NexaTreeItem" x:DataType="model:InspectorNode">
+            <Setter Property="Padding" Value="2,0"/>
             <Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
         </Style>
 
@@ -375,7 +314,7 @@
                             <!-- The tree's own scrolling is off: a nested scrollable control swallows the wheel as soon as the pointer
                                  is over it, so the page would stop scrolling part-way down. With none, the tree grows to its full
                                  height and the page scrolls as one. -->
-                            <TreeView x:Name="SectionTree" Classes="inspector" ItemsSource="{Binding SectionNodes}"
+                            <trees:NexaTree x:Name="SectionTree" Classes="inspector" Roots="{Binding SectionNodes}"
                                       ItemTemplate="{StaticResource NodeTemplate}"
                                       AutomationProperties.AutomationId="Executable_SectionTree"
                                       ScrollViewer.VerticalScrollBarVisibility="Disabled"
@@ -408,7 +347,7 @@
                                        Foreground="{DynamicResource WarningBrush}"
                                        IsVisible="{Binding ComSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                             <TextBlock DockPanel.Dock="Top" Classes="hint" Text="{loc:Str Executable.View.ImportsHint}" Margin="0,0,0,6"/>
-                            <TreeView x:Name="ImportTree" Classes="inspector" ItemsSource="{Binding ImportNodes}"
+                            <trees:NexaTree x:Name="ImportTree" Classes="inspector" Roots="{Binding ImportNodes}"
                                       ItemTemplate="{StaticResource NodeTemplate}"
                                       AutomationProperties.AutomationId="Executable_ImportTree"
                                       ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
@@ -497,11 +436,11 @@
                         </Border>
 
                         <Border Grid.Column="0" Classes="pane" IsVisible="{Binding ShowDependencyTree}">
-                            <TreeView x:Name="DependencyTree" Classes="inspector" ItemsSource="{Binding DependencyNodes}"
+                            <trees:NexaTree x:Name="DependencyTree" Classes="inspector" Roots="{Binding DependencyNodes}"
                                       ItemTemplate="{StaticResource NodeTemplate}"
                                       AutomationProperties.AutomationId="Executable_DependencyTree"
                                       ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                                      SelectionChanged="OnDependencyTreeSelectionChanged"
+                                      SelectedNodeChanged="OnDependencyTreeSelectionChanged"
                                       DoubleTapped="OnDependencyTreeDoubleTapped"/>
                         </Border>
 
@@ -571,7 +510,7 @@
                                 Command="{Binding ExtractAllResourcesCommand}"/>
                     </StackPanel>
                     <TextBlock DockPanel.Dock="Top" Classes="hint" Text="{loc:Str Executable.View.ResourcesHint}" Margin="0,0,0,8"/>
-                    <TreeView x:Name="ResourceTree" Classes="inspector" ItemsSource="{Binding ResourceNodes}"
+                    <trees:NexaTree x:Name="ResourceTree" Classes="inspector" Roots="{Binding ResourceNodes}"
                               ItemTemplate="{StaticResource NodeTemplate}"
                               AutomationProperties.AutomationId="Executable_ResourceTree"
                               ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
