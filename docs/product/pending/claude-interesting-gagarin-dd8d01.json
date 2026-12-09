@@ -120,7 +120,7 @@
           "status": "done",
           "doc": "src/Nexaflow.Visuals.Avalonia.FilePane/FilePaneView.axaml.cs",
           "class": "FilePaneView",
-          "method": "OnTreeSelectionChanged"
+          "method": "OnTreeNodeChosen"
         }
       ],
       "concerns": {
@@ -886,10 +886,26 @@
           "class": "MappedFileOpener"
         }
       ]
+    },
+    "locations-browse": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.FilePane/FilePaneItem.cs",
+          "class": "FilePaneItem",
+          "method": "FormatPermissions"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.FilePane/FilePaneView.axaml.cs",
+          "class": "FilePaneView",
+          "method": "PlaceColumns"
+        }
+      ]
     }
   },
   "is_empty": false,
-  "changed_sets": 49,
+  "changed_sets": 50,
   "touched_nodes": [
     "compressed-entry-tree",
     "console-files-panel",
@@ -899,6 +915,7 @@
     "file-pane-reach",
     "file-pane-view",
     "io-locations-wpd",
+    "locations-browse",
     "locations-this-pc",
     "portable-devices",
     "search-column-sort",
