@@ -66,7 +66,7 @@ public abstract class FileSystemUiTestBase : UITestBase
     /// its controls in the automation tree, off screen — and may be found first, so the first match is taken only when it
     /// is on screen, and the rest are looked through when it is not.
     /// </summary>
-    protected AutomationElement? WaitForId(string automationId, int seconds = 6)
+    protected AutomationElement? WaitForId(string automationId, int seconds = 5)
         => WaitFor(() =>
         {
             var first = MainWindow.FindFirstDescendant(cf => cf.ByAutomationId(automationId));
@@ -74,7 +74,7 @@ public abstract class FileSystemUiTestBase : UITestBase
             return MainWindow.FindAllDescendants(cf => cf.ByAutomationId(automationId)).FirstOrDefault(element => !element.IsOffscreen) ?? first;
         }, seconds);
 
-    protected AutomationElement? WaitForName(string name, int seconds = 6)
+    protected AutomationElement? WaitForName(string name, int seconds = 5)
         => WaitFor(() => MainWindow.FindFirstDescendant(cf => cf.ByName(name)), seconds);
 
     protected static AutomationElement? WaitFor(Func<AutomationElement?> find, int seconds)

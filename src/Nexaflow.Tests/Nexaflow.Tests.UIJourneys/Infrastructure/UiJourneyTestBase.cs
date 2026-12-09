@@ -587,18 +587,9 @@ public abstract partial class UiJourneyTestBase : FileSystemUiTestBase
             return;
         }
 
-        // Fall back to the keyboard. "About" is sorted to the very bottom of the list, and End is how a
-        // person gets to the bottom of a ListBox — it moves selection to the last item and realises it,
-        // without depending on how the row reports itself to automation.
-        list.Focus();
-        Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.END);
-        Wait.UntilInputIsProcessed();
-        System.Threading.Thread.Sleep(300);
-
         var seen = string.Join(" | ", list.FindAllChildren().Select(Label));
         Check($"'{label}' section reachable (rows seen: {seen})",
-              () => FindSection(list, label) is not null
-                 || (contentId is not null && WaitForId(contentId, 3) is not null));
+              () => contentId is not null && WaitForId(contentId, 3) is not null);
     }
 
     private static AutomationElement? FindSection(AutomationElement list, string label)
@@ -609,21 +600,43 @@ public abstract partial class UiJourneyTestBase : FileSystemUiTestBase
         var found = list.FindAllChildren().FirstOrDefault(Matches);
         if (found is not null) return found;
 
+        // A list whose scroll pattern works (WPF's) is paged through it. Avalonia's list reports none it can act on, so it is walked
+        // as a keyboard user walks it: the focus on a row, then Page Down, each press moving the focus a page on and the list
+        // scrolling the row it lands on into view.
         var scroll = list.Patterns.Scroll.PatternOrDefault;
-        if (scroll is null || !scroll.VerticallyScrollable.Value) return null;
+        if (scroll is not null && scroll.VerticallyScrollable.Value)
+        {
+            for (var i = 0; i < 12; i++)
+            {
+                scroll.Scroll(FlaUI.Core.Definitions.ScrollAmount.NoAmount,
+                              FlaUI.Core.Definitions.ScrollAmount.LargeIncrement);
+                Wait.UntilInputIsProcessed();
+                System.Threading.Thread.Sleep(120);
 
-        // Walk to the bottom a page at a time, re-querying as new rows realise.
+                found = list.FindAllChildren().FirstOrDefault(Matches);
+                if (found is not null) return found;
+
+                if (scroll.VerticalScrollPercent.Value >= 99.0) break;
+            }
+            return null;
+        }
+
+        if (list.FindAllChildren().FirstOrDefault(r => r.ControlType == ControlType.ListItem) is not { } row) return null;
+        row.Focus();
+        var rows = string.Join("|", list.FindAllChildren().Select(Label));
         for (var i = 0; i < 12; i++)
         {
-            scroll.Scroll(FlaUI.Core.Definitions.ScrollAmount.NoAmount,
-                          FlaUI.Core.Definitions.ScrollAmount.LargeIncrement);
+            Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.NEXT);
             Wait.UntilInputIsProcessed();
             System.Threading.Thread.Sleep(120);
 
             found = list.FindAllChildren().FirstOrDefault(Matches);
             if (found is not null) return found;
 
-            if (scroll.VerticalScrollPercent.Value >= 99.0) break;
+            // At the bottom a press changes nothing.
+            var now = string.Join("|", list.FindAllChildren().Select(Label));
+            if (now == rows) break;
+            rows = now;
         }
         return null;
     }

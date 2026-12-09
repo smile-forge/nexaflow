@@ -388,7 +388,7 @@ on the host:
 - **`NN-<check>.txt`** — the failure, what had focus and which window was in front, and the window's whole UI Automation
   tree in the *raw* view: collapsed and off-screen parts too (marked `offscreen`), since a search walks past them.
 - **For a control that was not found**, the failure itself says what happened next: `appeared 1.4 s after the check
-  gave up` — the journey waited on the wrong thing or too little — or `still absent 10 s after` — the app never
+  gave up` — the journey waited on the wrong thing or too little — or `still absent 5 s after` — the app never
   exposed it. The tree is taken before that look, so it is the tree the failed search saw.
 
 The first five failures of a test are captured; later ones are mostly consequences of the first. The capture's time is

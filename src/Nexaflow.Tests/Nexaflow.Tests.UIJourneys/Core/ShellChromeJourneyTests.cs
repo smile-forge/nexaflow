@@ -330,9 +330,15 @@ public class ShellChromeJourneyTests : UiJourneyTestBase
     // ── Tabs ──────────────────────────────────────────────────────────────────
 
     /// <summary>The first ribbon button, which opens a page — null when the ribbon is empty in this build.</summary>
-    private AutomationElement? FirstRibbonButton() =>
+    private AutomationElement? FirstRibbonButton() => RibbonPageButtons().FirstOrDefault();
+
+    /// <summary>The ribbon's page buttons, known by their <c>Ribbon_</c> ids — not every button on the ribbon: the workspace selector
+    /// sits there too, and pressing it opens the workspace picker rather than a page.</summary>
+    private IEnumerable<AutomationElement> RibbonPageButtons() =>
         MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("RibbonControl"))
-                  ?.FindFirstDescendant(cf => cf.ByControlType(ControlType.Button));
+                  ?.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
+                  .Where(b => b.Properties.AutomationId.ValueOrDefault?.StartsWith("Ribbon_", StringComparison.Ordinal) == true)
+        ?? [];
 
     /// <summary>Opens the page the first ribbon button opens, so a pane holds realised page content.</summary>
     private bool OpenAPageFromTheRibbon()
@@ -539,11 +545,7 @@ public class ShellChromeJourneyTests : UiJourneyTestBase
     /// <summary>Presses the ribbon's page buttons in turn until the strip has more tabs than it can show.</summary>
     private bool OpenTabsUntilTheStripSpills()
     {
-        var ribbon = MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("RibbonControl"));
-        if (ribbon is null) return false;
-        var pages = ribbon.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Button))
-                          .Where(b => b.Properties.AutomationId.ValueOrDefault?.StartsWith("Ribbon_", StringComparison.Ordinal) == true);
-        foreach (var page in pages)
+        foreach (var page in RibbonPageButtons())
         {
             if (Exists("Chrome_TabOverflow")) return true;
             try { page.AsButton().Invoke(); } catch { continue; }

@@ -343,7 +343,10 @@ public sealed partial class RibbonEditorViewModel : ObservableObject
         if (Selected is not { } card) return;
         var from = Cards.IndexOf(card);
         var to   = Math.Clamp(from + delta, 0, Cards.Count - 1);
-        if (to != from) Cards.Move(from, to);
+        if (to == from) return;
+        Cards.Move(from, to);
+        // The strip sees a move as the card removed and added back, which drops it from the list's selection; it stays the selected one.
+        Selected = card;
     }
 
     /// <summary>A drag on the strip: <see cref="ReorderRequest.ToIndex"/> counts the list before the move.</summary>
