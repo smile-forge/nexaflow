@@ -103,13 +103,19 @@
                          bh:DragReorder.Command="{Binding ReorderCommand}"
                          Background="Transparent" BorderThickness="0" Margin="4,0"
                          ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                    <ListBox.Styles>
+                        <!-- The id is the item's, which UI Automation selects; the card drawn inside it is not selectable. -->
+                        <Style Selector="ListBoxItem" x:DataType="vm:RibbonEditorCard">
+                            <Setter Property="AutomationProperties.AutomationId" Value="{Binding AutomationId}"/>
+                        </Style>
+                    </ListBox.Styles>
                     <ListBox.ItemsPanel>
                         <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
                     </ListBox.ItemsPanel>
                     <ListBox.ItemTemplate>
                         <!-- A card: the ribbon's own button, drawn as the ribbon draws it, or a divider. -->
                         <DataTemplate x:DataType="vm:RibbonEditorCard">
-                            <Panel AutomationProperties.AutomationId="{Binding AutomationId}">
+                            <Panel>
                                 <ribbon:RibbonItemButton AutomationProperties.AutomationId="RibbonEditor_CardPreview"
                                                          Item="{Binding Item}" IsCompact="{Binding Item.IsHalf}"
                                                          IsHitTestVisible="False" Focusable="False" VerticalAlignment="Center"
@@ -248,9 +254,15 @@
                             <!-- Shape: the selected button drawn in every shape. -->
                             <ListBox Grid.Row="1" Classes="wrap cards" AutomationProperties.AutomationId="RibbonEditor_Shapes"
                                      ItemsSource="{Binding ShapeOptions}" SelectedItem="{Binding SelectedShape}" IsVisible="{Binding IsShapeSection}">
+                                <ListBox.Styles>
+                                    <Style Selector="ListBoxItem" x:DataType="vm:RibbonShapeOption">
+                                        <Setter Property="AutomationProperties.AutomationId" Value="{Binding AutomationId}"/>
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+                                    </Style>
+                                </ListBox.Styles>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="vm:RibbonShapeOption">
-                                        <StackPanel Width="96" Margin="4" AutomationProperties.AutomationId="{Binding AutomationId}">
+                                        <StackPanel Width="96" Margin="4">
                                             <Border Background="{DynamicResource Chrome.Bg}" CornerRadius="6" Height="72">
                                                 <ribbon:RibbonItemButton AutomationProperties.AutomationId="RibbonEditor_ShapePreview"
                                                                          Item="{Binding Preview}" IsHitTestVisible="False" Focusable="False"

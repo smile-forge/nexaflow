@@ -27,7 +27,7 @@ internal sealed class JourneyEvidence(AutomationBase automation, Func<Window> wi
     public const int Captures = 5;
 
     /// <summary>How long a control that was not found is still looked for after its check gave up.</summary>
-    public static readonly TimeSpan LateLook = TimeSpan.FromSeconds(10);
+    public static readonly TimeSpan LateLook = TimeSpan.FromSeconds(5);
 
     /// <summary>Past this many elements the tree is cut, so a window listing a huge folder still writes a readable file.</summary>
     private const int MaxElements = 20_000;
