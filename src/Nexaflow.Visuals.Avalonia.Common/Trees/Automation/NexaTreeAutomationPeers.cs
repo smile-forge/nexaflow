@@ -7,18 +7,19 @@ using Avalonia.VisualTree;
 namespace Nexaflow.Visuals.Avalonia.Common.Trees.Automation;
 
 /// <summary>
-/// The tree as UI Automation reads it: a tree whose selection is its list's. Its children are the rows it has made, top first,
-/// each a direct child, as a list's items are — so a row not on screen is not in the automation tree until scrolling makes it,
-/// as in any virtualizing list, and a tree of thousands of nodes is a screenful of automation nodes.
+/// The tree as UI Automation reads it: a tree whose selection is its list's, its items nested as its nodes are — the tree holds
+/// the top rows, and each row its own content and then the rows under it, top first. Only the rows the list has made are
+/// there, so a row not on screen is not in the automation tree until scrolling makes it, as in any virtualizing list, and a
+/// tree of thousands of nodes is a screenful of automation nodes; a made row whose parent's row is not made sits under the
+/// tree itself.
 /// </summary>
 public sealed class NexaTreeAutomationPeer : ListBoxAutomationPeer
 {
     public NexaTreeAutomationPeer(NexaTree owner) : base(owner)
     {
-        // A row made, handed back or moved changes what the tree holds, and in what order.
-        owner.ContainerPrepared      += (_, _) => InvalidateChildren();
-        owner.ContainerClearing      += (_, _) => InvalidateChildren();
-        owner.ContainerIndexChanged  += (_, _) => InvalidateChildren();
+        owner.ContainerPrepared      += (_, _) => RowsChanged();
+        owner.ContainerClearing      += (_, _) => RowsChanged();
+        owner.ContainerIndexChanged  += (_, _) => RowsChanged();
     }
 
     private new NexaTree Owner => (NexaTree)base.Owner;
@@ -27,12 +28,21 @@ public sealed class NexaTreeAutomationPeer : ListBoxAutomationPeer
 
     protected override string GetClassNameCore() => nameof(NexaTree);
 
-    /// <summary>The rows it has made, top first — the order a reader moves through them, not the order the list made them in.</summary>
+    /// <summary>The rows made whose parent's row is not: the roots on screen, and any row whose parent is scrolled away.</summary>
     protected override IReadOnlyList<AutomationPeer>? GetChildrenCore()
-        => [.. Owner.GetRealizedContainers()
-                    .Where(made => made.IsVisible)
-                    .OrderBy(Owner.IndexFromContainer)
-                    .Select(GetOrCreate)];
+    {
+        var made = Owner.RowsMade();
+        var rows = made.Select(item => item.Row).ToHashSet();
+        return [.. made.Where(item => item.Row!.Parent is not { } parent || !rows.Contains(parent)).Select(GetOrCreate)];
+    }
+
+    /// <summary>A row made, handed back or moved changes which rows hold which — the tree's own, and every made row's.</summary>
+    private void RowsChanged()
+    {
+        InvalidateChildren();
+        foreach (var item in Owner.RowsMade())
+            if (FromElement(item) is NexaTreeItemAutomationPeer peer) peer.OnRowsChanged();
+    }
 }
 
 /// <summary>A row as UI Automation reads it: a tree item, selected as a list's item is, that expands and collapses.</summary>
@@ -80,7 +90,25 @@ public sealed class NexaTreeItemAutomationPeer : ListItemAutomationPeer, IExpand
         if (was != _told) RaisePropertyChangedEvent(ExpandCollapsePatternIdentifiers.ExpandCollapseStateProperty, was, _told);
     }
 
-    /// <summary>The tree it is a row of — the children it is one of — rather than the panel that holds it.</summary>
+    /// <summary>The row of the node above — while it is made — or else the tree; never the panel that holds the row.</summary>
     protected override AutomationPeer? GetParentCore()
-        => Row.FindAncestorOfType<NexaTree>() is { } tree ? GetOrCreate(tree) : base.GetParentCore();
+    {
+        if (Tree is not { } tree) return base.GetParentCore();
+        return Row.Row?.Parent is { } parent && tree.RowsMade().FirstOrDefault(item => ReferenceEquals(item.Row, parent)) is { } above
+            ? GetOrCreate(above)
+            : GetOrCreate(tree);
+    }
+
+    /// <summary>Its own content, then the rows made of the nodes under it, top first.</summary>
+    protected override IReadOnlyList<AutomationPeer>? GetChildrenCore()
+    {
+        var own = base.GetChildrenCore() ?? [];
+        if (Tree is not { } tree || Row.Row is not { } row) return own;
+        return [.. own, .. tree.RowsMade().Where(item => ReferenceEquals(item.Row!.Parent, row)).Select(GetOrCreate)];
+    }
+
+    /// <summary>The rows under it may have come or gone.</summary>
+    internal void OnRowsChanged() => InvalidateChildren();
+
+    private NexaTree? Tree => Row.FindAncestorOfType<NexaTree>();
 }
