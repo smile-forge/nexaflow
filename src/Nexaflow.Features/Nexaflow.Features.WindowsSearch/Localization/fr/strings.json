@@ -51,10 +51,7 @@
   "WindowsSearch.Banner.ScanFoundManyFormat": "L'analyse des dossiers a trouvé {0} correspondances.",
   "WindowsSearch.Banner.ScanFailedFormat": "L'analyse a échoué : {0}",
 
-  "WindowsSearch.Column.Name": "Nom",
   "WindowsSearch.Column.Location": "Emplacement",
-  "WindowsSearch.Column.Size": "Taille",
-  "WindowsSearch.Column.Modified": "Modifié le",
 
   "WindowsSearch.Badge.Queued": "En attente — pas encore vérifié",
   "WindowsSearch.Badge.Uncertain": "Correspond probablement — trouvé dans un type de fichier que nous ne pouvons pas lire correctement ; il peut s'agir d'un hasard",
