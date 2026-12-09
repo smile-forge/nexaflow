@@ -6,13 +6,15 @@ using Nexaflow.Features.Common.Viewlets;
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Features.WindowsFileSystem.FileSystems;
+using Nexaflow.Tests.Features.Infrastructure;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
 /// <summary>
 /// The open folder kept up to date while its view is on screen: watched through the shell, listed again in place when the
 /// shell says it changed, re-aimed when the reader moves to another folder, let go when the view goes, and caught up on
-/// what changed meanwhile when it comes back.
+/// what changed meanwhile when it comes back. Each runs on one thread, as the page does on its UI thread: the pane applies what the
+/// shell tells it from there, never beside a reader of its rows.
 /// </summary>
 [TestClass]
 [CoversNode("winfs-folder-watch")]
@@ -49,7 +51,7 @@ public class FolderWatchTests
     }
 
     [TestMethod]
-    public async Task TheOpenFolderIsWatched_OnlyWhileItsViewIsLoaded()
+    public void TheOpenFolderIsWatched_OnlyWhileItsViewIsLoaded() => AsyncPump.Run(async () =>
     {
         var vm = await OpenAsync();
         Assert.AreEqual(0, _watches.Count, "nothing is watched before the view is on screen");
@@ -59,10 +61,10 @@ public class FolderWatchTests
 
         Hide(vm);
         _watches.Single().Handle.Received(1).Dispose();
-    }
+    });
 
     [TestMethod]
-    public async Task AFileTheShellTellsOf_IsListed_WithoutARefresh()
+    public void AFileTheShellTellsOf_IsListed_WithoutARefresh() => AsyncPump.Run(async () =>
     {
         var vm = await OpenAsync();
         Show(vm);
@@ -73,10 +75,10 @@ public class FolderWatchTests
 
         await UntilAsync(() => vm.Model.Listing.Entries.Any(entry => entry.Name == "made.txt"));
         Assert.IsTrue(vm.Model.Listing.Entries.Any(entry => entry.Name == "first.txt"), "what was there stays");
-    }
+    });
 
     [TestMethod]
-    public async Task MovingToAnotherFolder_WatchesThatOne_AndLetsTheLastGo()
+    public void MovingToAnotherFolder_WatchesThatOne_AndLetsTheLastGo() => AsyncPump.Run(async () =>
     {
         var vm = await OpenAsync();
         Show(vm);
@@ -87,10 +89,10 @@ public class FolderWatchTests
         Assert.AreEqual(2, _watches.Count);
         _watches[0].Handle.Received(1).Dispose();
         Assert.AreEqual(sub, _watches[1].Path);
-    }
+    });
 
     [TestMethod]
-    public async Task ComingBack_CatchesUpOnWhatChangedWhileAway()
+    public void ComingBack_CatchesUpOnWhatChangedWhileAway() => AsyncPump.Run(async () =>
     {
         var vm = await OpenAsync();
         Show(vm);
@@ -100,16 +102,16 @@ public class FolderWatchTests
         Show(vm);
 
         await UntilAsync(() => vm.Model.Listing.Entries.Any(entry => entry.Name == "meanwhile.txt"));
-    }
+    });
 
     [TestMethod]
-    public async Task OutsideASyncedFolder_ThereIsNoStatusColumn()
+    public void OutsideASyncedFolder_ThereIsNoStatusColumn() => AsyncPump.Run(async () =>
     {
         var vm = await OpenAsync();
 
         Assert.AreEqual(0, vm.Model.Location.Folder!.Fields.Count);
         Assert.IsTrue(vm.Model.Listing.Entries.All(entry => !entry.Facets.ContainsKey(WindowsFileSystemProvider.CloudField)));
-    }
+    });
 
     private async Task<FileSystemViewModel> OpenAsync()
     {

@@ -101,10 +101,11 @@ public sealed partial class FilePaneListing : ObservableObject
         ResortEntries();
     }
 
-    /// <summary>Sorts as each place starts — <see cref="DefaultSort"/>, ascending — and shows every row.</summary>
+    /// <summary>Sorts as each place starts, ascending, and shows every row: home in the order its places are listed — the drives, then each
+    /// provider's rows, which a name would scramble — and anywhere else by <see cref="DefaultSort"/>.</summary>
     public void ResetSortAndFilter()
     {
-        SortColumn    = DefaultSort;
+        SortColumn    = _location.Folder?.IsHome == true ? FilePaneSortKeys.AsListed : DefaultSort;
         SortAscending = true;
         ActiveFilter  = FilePaneFilter.None;
     }
