@@ -106,19 +106,37 @@ public class ProductUiFixtureTests
         {
             Nodes =
             [
-                new GraphNode { Id = "product:alpha", Type = NodeType.Product, Label = "Alpha" },
+                new GraphNode { Id = "product:alpha", Type = NodeType.Product, Label = "Alpha", Community = 0 },
                 new GraphNode
                 {
-                    Id = "code:src/Widget.cs#T:Widget", Type = NodeType.Type, Label = "Widget", FilePath = "src/Widget.cs",
+                    Id = "code:src/Widget.cs#T:Widget", Type = NodeType.Type, Label = "Widget", FilePath = "src/Widget.cs", Community = 0,
                     Metadata = new Dictionary<string, string> { ["line"] = "3" },
                 },
                 new GraphNode
                 {
-                    Id = "code:src/Gadget.cs#T:Gadget", Type = NodeType.Type, Label = "Gadget", FilePath = "src/Gadget.cs",
+                    Id = "code:src/Gadget.cs#T:Gadget", Type = NodeType.Type, Label = "Gadget", FilePath = "src/Gadget.cs", Community = 1,
                     Metadata = new Dictionary<string, string> { ["line"] = "3" },
                 },
             ],
-            Edges = [new GraphEdge { Source = "product:alpha", Target = "code:src/Widget.cs#T:Widget", Relationship = "implemented_by" }],
+            // Two communities and a hyperedge, so the graph viewer's Segments rail has rows and its hyperedge toggle shows; Gadget
+            // is reached from the product root, so Root and Back have somewhere to go from it.
+            Edges =
+            [
+                new GraphEdge { Source = "product:alpha", Target = "code:src/Widget.cs#T:Widget", Relationship = "implemented_by" },
+                new GraphEdge { Source = "product:alpha", Target = "code:src/Gadget.cs#T:Gadget", Relationship = "implemented_by" },
+            ],
+            HyperEdges =
+            [
+                new GraphHyperEdge
+                {
+                    Relationship = HyperRelationship.Signature,
+                    Endpoints =
+                    [
+                        new HyperEndpoint { Node = "code:src/Widget.cs#T:Widget", Role = EndpointRole.Member },
+                        new HyperEndpoint { Node = "code:src/Gadget.cs#T:Gadget", Role = EndpointRole.Return },
+                    ],
+                },
+            ],
         }, new GraphCache());
     }
 

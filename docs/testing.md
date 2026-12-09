@@ -257,8 +257,8 @@ would drag the whole feature graph into a project whose value is that it has non
 
 **The same rule places `Tests.Initiatives`.** Its subject is a WPF-free backend library, like `Tests.IO`'s, so the
 suite is plain `net10.0` — no shell, no desktop — which also keeps the `initiatives`
-[mutation target](#mutation-testing-strykernet) cheap and safe to run. The ProductManager *feature* — the
-view-models, the AI client tools, the graph viewer — genuinely needs WPF and is tested in `Tests.Features`. A test
+[mutation target](#mutation-testing-strykernet) cheap and safe to run. The ProductManager *feature* — its model, the
+view-models and the AI client tools — is tested in `Tests.Features`, and its Avalonia views in `Tests.Shell`. A test
 belongs in `Tests.Initiatives` when its subject is `Nexaflow.Services.Initiatives(.Cli)`; one that reaches it through
 the feature stays with the feature.
 

@@ -1,54 +1,51 @@
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.IO;
-using System.Linq;
 using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.ProductManager.ClientTools;
-using Nexaflow.Features.ProductManager.Graph.Converters;
 using Nexaflow.Features.ProductManager.Graph.Layout;
 using Nexaflow.Features.ProductManager.Graph.Loaders;
-using Nexaflow.Services.Initiatives.Graph.Model;
+using Nexaflow.Features.ProductManager.Graph.Model;
 using Nexaflow.Localization;
+using Nexaflow.Services.Initiatives.Graph.Model;
 
 namespace Nexaflow.Features.ProductManager.Graph.ViewModels;
 
 /// <summary>
-/// The Graph viewer page. Loads a <c>graph.json</c> off the UI thread, then shows a <b>focused neighbourhood</b>:
-/// only the nodes within <see cref="HopRadius"/> edges of <see cref="FocusNodeId"/> (a whole-repo graph is far
-/// too large to show at once). It starts focused on the product root; selecting a node re-centres on it. Layout
-/// is radial by hop distance and recomputed each focus change — a pure view concern (positions are never stored).
+/// The Graph viewer page. Loads a graph archive off the UI thread into a <see cref="GraphIndex"/>, then shows a <b>focused
+/// neighbourhood</b>: the nodes within <see cref="HopRadius"/> hops of <see cref="FocusNodeId"/> (a whole-repo graph is far too
+/// big to show at once). It opens on the product root; selecting a node re-centres on it. Positions are a view concern,
+/// laid out again on each focus change and never stored.
 /// </summary>
 public sealed partial class GraphViewModel : ObservableObject, IPageViewModel
 {
+    /// <summary>Hard ceiling on drawn nodes — a deep neighbourhood keeps the nearest (by hop, then kind) and reports the rest
+    /// in <see cref="CapNote"/> rather than drawing thousands.</summary>
+    private const int MaxRealized = 700;
+
     private readonly GraphLoader _loader;
     private readonly IShellServices? _shell;
 
+    private GraphIndex? _index;
     private readonly Dictionary<string, GraphNodeViewModel> _byId = new(StringComparer.Ordinal);
-    private readonly List<GraphNodeViewModel> _allNodes = [];
-    private readonly List<GraphEdge> _allEdges = [];
-    private readonly List<GraphHyperEdge> _allHyperEdges = [];
-    private readonly Dictionary<string, List<string>> _adjacency = new(StringComparer.Ordinal);
     private GraphNodeViewModel? _rootNode;
     private CancellationTokenSource? _layoutCts;
 
-    private readonly HashSet<int> _hiddenCommunities = [];   // communities the user toggled off (survives re-focus)
-    private Dictionary<string, int> _dist = new(StringComparer.Ordinal);   // last BFS neighbourhood (focus → hop distance)
-    private bool _suppressToggle;   // guards the rail-row callback while we set IsVisible programmatically
+    private readonly HashSet<int> _hiddenCommunities = [];   // what the reader toggled off; survives a re-focus
+    private Dictionary<string, int> _dist = new(StringComparer.Ordinal);   // the last neighbourhood: id → hops from the focus
+    private bool _suppressToggle;                            // holds the rail's callback while rows are set from here
+    private double _viewScale = 1.0;                         // the zoom the view last reported, for the LOD pass
 
-    /// <summary>Hard ceiling on realized nodes — a very deep neighbourhood keeps the closest ones (by hop, then
-    /// kind) and reports the rest via <see cref="CapNote"/> rather than choking the canvas with thousands.</summary>
-    private const int MaxRealized = 700;
-    private double _viewScale = 1.0;   // last zoom the view reported, for the LOD pass
+    private readonly Stack<string> _history = new();
+    private bool _navigatingBack;
+    private bool _resetView;   // Root and Back lay out afresh and re-centre, even when the target is already showing
 
-    public GraphViewModel(string filePath, GraphLoader? loader = null, IShellServices? shell = null,
-                          string? focusNodeId = null)
+    /// <summary>Node to land on instead of the root — a deep link from the graph search results.</summary>
+    private readonly string? _initialFocusId;
+
+    public GraphViewModel(string filePath, GraphLoader? loader = null, IShellServices? shell = null, string? focusNodeId = null)
     {
         FilePath = filePath;
         _loader = loader ?? new GraphLoader();
@@ -56,32 +53,17 @@ public sealed partial class GraphViewModel : ObservableObject, IPageViewModel
         _initialFocusId = focusNodeId;
     }
 
-    /// <summary>Node to land on instead of the root — a deep link from the graph search results.</summary>
-    private readonly string? _initialFocusId;
-
-    /// <summary>
-    /// Selects <paramref name="id"/> if the graph holds it, focusing its neighbourhood. False when it does
-    /// not — the caller can then say so rather than leaving the viewer sitting on an unrelated node.
-    /// </summary>
-    public bool SelectById(string? id)
-    {
-        if (id is not { Length: > 0 } || !_byId.TryGetValue(id, out var vm)) return false;
-        SelectedNode = vm;
-        return true;
-    }
-
     public string FilePath { get; }
     public string FileName => Path.GetFileName(FilePath);
 
-    /// <summary>The currently-visible neighbourhood (the bound collections — never the full graph).</summary>
+    /// <summary>The neighbourhood drawn — never the whole graph.</summary>
     public ObservableCollection<GraphNodeViewModel> Nodes { get; } = [];
     public ObservableCollection<GraphEdgeViewModel> Edges { get; } = [];
 
-    /// <summary>The n-ary hyperedges (signature / annotated / calls) whose endpoints are all currently visible.</summary>
+    /// <summary>The n-ary hyperedges (signature / annotated / calls) whose endpoints are all drawn.</summary>
     public ObservableCollection<GraphHyperEdgeViewModel> HyperEdges { get; } = [];
 
-    /// <summary>The Segments rail: one row per community present in the current neighbourhood. Toggling a row
-    /// hides/shows that community's nodes without disturbing the rest.</summary>
+    /// <summary>The Segments rail: a row per community in the neighbourhood, each toggling its nodes on and off.</summary>
     public ObservableCollection<CommunitySegmentViewModel> Communities { get; } = [];
 
     [ObservableProperty]
@@ -93,34 +75,38 @@ public sealed partial class GraphViewModel : ObservableObject, IPageViewModel
     public bool HasSelection => SelectedNode is not null;
     public bool ShowNodePlaceholder => SelectedNode is null;
 
-    /// <summary>The node the neighbourhood is centred on. Driven by selection.</summary>
+    /// <summary>The node the neighbourhood is centred on, driven by selection.</summary>
     [ObservableProperty] private string? _focusNodeId;
 
-    /// <summary>How many edges out from the focus node to show (1–10). A shallow default keeps the start view
-    /// (and each drill-in) readable; slide it up to explore deeper.</summary>
+    /// <summary>How many edges out from the focus to show (1–10). A shallow default keeps each view readable.</summary>
     [ObservableProperty] private int _hopRadius = 2;
 
-    [ObservableProperty] private string _focusLabel = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FocusCaption))]
+    private string _focusLabel = string.Empty;
 
-    /// <summary>Hide edges below this confidence (0 = show all; raise it to drop weak inferred links).</summary>
+    /// <summary>"· focus: …", for the toolbar.</summary>
+    public string FocusCaption => FocusLabel.Length == 0 ? string.Empty : Str.Format("ProductManager.Graph.Toolbar.FocusFormat", FocusLabel);
+
+    /// <summary>Hides edges below this confidence (0 = all; raise it to drop weak inferred links).</summary>
     [ObservableProperty] private double _minConfidence;
 
-    /// <summary>True when the neighbourhood has any coloured communities.</summary>
     [ObservableProperty] private bool _hasCommunities;
 
     /// <summary>True when the graph has any hyperedges at all (the Hyperedges toggle is shown).</summary>
     [ObservableProperty] private bool _hasHyperEdges;
 
-    /// <summary>Whether n-ary hyperedges (signature / annotated / calls) are drawn.</summary>
     [ObservableProperty] private bool _showHyperEdges = true;
 
-    /// <summary>True when the left rail has anything to show (communities and/or a hyperedge toggle).</summary>
+    /// <summary>True when the rail has anything to show (communities, or the hyperedge toggle).</summary>
     [ObservableProperty] private bool _showSegmentsRail;
 
-    /// <summary>Whether the Segments rail is expanded (the list of communities) or collapsed to its header.</summary>
     [ObservableProperty] private bool _isSegmentsRailExpanded = true;
 
-    /// <summary>How many in-range nodes were dropped by the realized-node cap (0 when everything fits).</summary>
+    /// <summary>"Segments (n)".</summary>
+    public string SegmentsHeader => Str.Format("ProductManager.Graph.Segments.HeaderFormat", Communities.Count);
+
+    /// <summary>How many in-range nodes the cap left out (0 when everything fits).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CapNote))]
     private int _hiddenByCap;
@@ -135,56 +121,43 @@ public sealed partial class GraphViewModel : ObservableObject, IPageViewModel
     [ObservableProperty] private string _errorMessage = string.Empty;
     [ObservableProperty] private string _summary = string.Empty;
 
-    /// <summary>Raised after a neighbourhood rebuild. The bool is <c>true</c> for a fresh view (the viewer fits to
-    /// it) and <c>false</c> for an incremental expand (keep the transform; only the new nodes glide in).</summary>
+    /// <summary>
+    /// Raised once the layout has placed the neighbourhood. True for a fresh view (the view frames it); false for an
+    /// incremental expand (the view keeps its framing; only the new nodes grow out into place).
+    /// </summary>
     public event Action<bool>? LayoutChanged;
 
-    private readonly Stack<string> _history = new();
-    private bool _navigatingBack;
-    private bool _resetView;   // Root/Back force a fresh, re-centred layout even if the target is already visible
+    /// <summary>Raised when what is drawn changed without a layout — a node shown or hidden by the zoom, the rail or the
+    /// hyperedge toggle — so the view paints again.</summary>
+    public event Action? SceneChanged;
 
-    /// <summary>Reads the graph off the UI thread, indexes it, and focuses the product root.</summary>
+    /// <summary>Selects <paramref name="id"/> when the graph holds it, focusing its neighbourhood; false when it does not.</summary>
+    public bool SelectById(string? id)
+    {
+        if (id is not { Length: > 0 } || !_byId.TryGetValue(id, out var vm)) return false;
+        SelectedNode = vm;
+        return true;
+    }
+
+    /// <summary>Reads the graph off the UI thread, indexes it, and focuses the product root (or the node deep-linked to).</summary>
     public async Task LoadAsync()
     {
         if (IsLoaded) return;
         try
         {
-            var graph = await Task.Run(() => _loader.Load(FilePath)).ConfigureAwait(true);
+            var index = await Task.Run(() => GraphIndex.Of(_loader.Load(FilePath))).ConfigureAwait(true);
+            _index = index;
+            foreach (var n in index.Nodes) _byId[n.Id] = new GraphNodeViewModel(n);
+            HasHyperEdges = index.HyperEdges.Count > 0;
+            Summary = index.Summary;
 
-            foreach (var n in graph.Nodes.OrderBy(n => n.Id, StringComparer.Ordinal))
-            {
-                var vm = new GraphNodeViewModel(n);
-                if (_byId.TryAdd(n.Id, vm)) _allNodes.Add(vm);
-            }
-            foreach (var e in graph.Edges)
-                if (_byId.ContainsKey(e.Source) && _byId.ContainsKey(e.Target))
-                {
-                    _allEdges.Add(e);
-                    Connect(e.Source, e.Target);
-                }
-            foreach (var h in graph.HyperEdges)              // hyperedges contribute to reachability + are drawn
-            {
-                if (h.Endpoints.All(e => _byId.ContainsKey(e.Node))) _allHyperEdges.Add(h);
-                for (var i = 0; i < h.Endpoints.Count; i++)
-                    for (var j = i + 1; j < h.Endpoints.Count; j++)
-                        Connect(h.Endpoints[i].Node, h.Endpoints[j].Node);
-            }
-            HasHyperEdges = _allHyperEdges.Count > 0;
-
-            Summary = $"{graph.Nodes.Count:N0} nodes · {graph.Edges.Count:N0} edges · {graph.HyperEdges.Count:N0} hyperedges";
-
-            _rootNode = PickRoot();
+            _rootNode = index.PickRoot() is { } root ? _byId[root.Id] : null;
             if (_rootNode is null)
             {
                 HasError = true;
                 ErrorMessage = Str.Get("ProductManager.Graph.Error.Empty");
             }
-            else
-            {
-                // A deep link lands on the node that was asked for; everything else starts at the root.
-                // Selecting drives the focus + neighbourhood (see OnSelectedNodeChanged).
-                if (!SelectById(_initialFocusId)) SelectedNode = _rootNode;
-            }
+            else if (!SelectById(_initialFocusId)) SelectedNode = _rootNode;
         }
         catch (Exception ex)
         {
@@ -195,48 +168,6 @@ public sealed partial class GraphViewModel : ObservableObject, IPageViewModel
         {
             IsLoaded = true;
         }
-    }
-
-    private void Connect(string a, string b)
-    {
-        if (!_adjacency.TryGetValue(a, out var la)) _adjacency[a] = la = [];
-        la.Add(b);
-        if (!_adjacency.TryGetValue(b, out var lb)) _adjacency[b] = lb = [];
-        lb.Add(a);
-    }
-
-    /// <summary>The product-tree root to open on: a product node no other product node contains, preferring the
-    /// one with the most descendants (so a forest of top-level groups opens on its biggest tree / the super-root).</summary>
-    private GraphNodeViewModel? PickRoot()
-    {
-        var childrenOf = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        var contained = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var e in _allEdges)
-            if (e.Relationship == EdgeRelationship.Contains)
-            {
-                if (!childrenOf.TryGetValue(e.Source, out var list)) childrenOf[e.Source] = list = [];
-                list.Add(e.Target);
-                contained.Add(e.Target);
-            }
-
-        var roots = _allNodes.Where(n => n.Kind == NodeType.Product && !contained.Contains(n.Id)).ToList();
-        if (roots.Count == 0) return _allNodes.FirstOrDefault(n => n.Kind == NodeType.Product) ?? _allNodes.FirstOrDefault();
-        if (roots.Count == 1) return roots[0];
-        return roots.OrderByDescending(r => Reach(r.Id, childrenOf)).ThenBy(r => r.Id, StringComparer.Ordinal).First();
-    }
-
-    private static int Reach(string start, IReadOnlyDictionary<string, List<string>> childrenOf)
-    {
-        var seen = new HashSet<string>(StringComparer.Ordinal) { start };
-        var queue = new Queue<string>();
-        queue.Enqueue(start);
-        while (queue.Count > 0)
-        {
-            var u = queue.Dequeue();
-            if (!childrenOf.TryGetValue(u, out var children)) continue;
-            foreach (var c in children) if (seen.Add(c)) queue.Enqueue(c);
-        }
-        return seen.Count;
     }
 
     partial void OnSelectedNodeChanged(GraphNodeViewModel? value)
@@ -253,57 +184,43 @@ public sealed partial class GraphViewModel : ObservableObject, IPageViewModel
     partial void OnFocusNodeIdChanged(string? value) => RebuildVisible();
     partial void OnHopRadiusChanged(int value) => RebuildVisible();
     partial void OnMinConfidenceChanged(double value) => RebuildVisible();
+    partial void OnShowHyperEdgesChanged(bool value) => RealizeNeighbourhood();
 
-    /// <summary>Recomputes the visible neighbourhood: BFS from the focus out to <see cref="HopRadius"/>, refreshes
-    /// the Segments rail, then realises it. A <b>fresh</b> view (the focus wasn't showing) is laid out from the centre
-    /// and fit; an <b>incremental</b> expand keeps every already-visible node pinned and grows the new ones out of the focus.</summary>
+    /// <summary>Recomputes the neighbourhood around the focus, refreshes the Segments rail, then realises it.</summary>
     private void RebuildVisible()
     {
-        if (FocusNodeId is null || !_byId.ContainsKey(FocusNodeId))
+        if (_index is null || FocusNodeId is null || _index.Node(FocusNodeId) is null)
         {
             _layoutCts?.Cancel();
-            Nodes.Clear(); Edges.Clear(); Communities.Clear(); HasCommunities = false;
+            Nodes.Clear(); Edges.Clear(); HyperEdges.Clear(); Communities.Clear(); HasCommunities = false;
+            OnPropertyChanged(nameof(SegmentsHeader));
+            SceneChanged?.Invoke();
             return;
         }
 
-        _dist = Bfs(FocusNodeId, HopRadius);
-        SyncCommunityRail(_dist);
+        _dist = _index.Within(FocusNodeId, HopRadius);
+        SyncCommunityRail();
         RealizeNeighbourhood();
     }
 
-    /// <summary>Realises <see cref="_dist"/> into the bound collections, gated by the Segments rail: a node in a
-    /// hidden community drops out (the focus is always kept). Fresh → laid out from the centre and fit; otherwise
-    /// survivors stay pinned and only the delta (revealed / re-shown nodes) glides in.</summary>
+    /// <summary>
+    /// Realises the neighbourhood into the drawn collections, less what the rail hides and the cap leaves out. A fresh view —
+    /// the focus was not showing — is laid out from the centre and framed; otherwise what is showing stays put and only what
+    /// was revealed grows out of the focus.
+    /// </summary>
     private void RealizeNeighbourhood()
     {
         _layoutCts?.Cancel();
-        if (FocusNodeId is null || !_byId.ContainsKey(FocusNodeId)) { Nodes.Clear(); Edges.Clear(); return; }
-
-        var visible = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var id in _dist.Keys)
+        if (_index is null || FocusNodeId is null || !_byId.TryGetValue(FocusNodeId, out var focusVm))
         {
-            if (id != FocusNodeId && _byId.TryGetValue(id, out var vc) && vc.Community is int c && _hiddenCommunities.Contains(c))
-                continue;   // community toggled off (but never hide the focus itself)
-            visible.Add(id);
+            Nodes.Clear(); Edges.Clear(); HyperEdges.Clear();
+            SceneChanged?.Invoke();
+            return;
         }
 
-        // Cap: a very deep neighbourhood keeps the closest MaxRealized (by hop, then kind importance) so the canvas
-        // never realizes thousands of containers. The rest are reported via CapNote — never silently dropped.
-        HiddenByCap = 0;
-        if (visible.Count > MaxRealized)
-        {
-            var kept = visible
-                .OrderBy(id => _dist.TryGetValue(id, out var d) ? d : int.MaxValue)
-                .ThenBy(id => _byId.TryGetValue(id, out var vm) ? KindRank(vm.Kind) : 9)
-                .ThenBy(id => id, StringComparer.Ordinal)
-                .Take(MaxRealized)
-                .ToHashSet(StringComparer.Ordinal);
-            kept.Add(FocusNodeId);   // the focus is never capped out
-            HiddenByCap = visible.Count - kept.Count;
-            visible = kept;
-        }
+        var visible = _index.Shown(_dist, FocusNodeId, _hiddenCommunities, MaxRealized, out var overflow);
+        HiddenByCap = overflow;
 
-        var focusVm = _byId[FocusNodeId];
         var fresh = _resetView || Nodes.All(v => v.Id != FocusNodeId);
         _resetView = false;
         double fpx = fresh ? 0 : focusVm.X, fpy = fresh ? 0 : focusVm.Y;
@@ -311,102 +228,88 @@ public sealed partial class GraphViewModel : ObservableObject, IPageViewModel
         if (fresh) Nodes.Clear();
         else for (var i = Nodes.Count - 1; i >= 0; i--) if (!visible.Contains(Nodes[i].Id)) Nodes.RemoveAt(i);
 
-        foreach (var v in Nodes) v.IsNew = false;   // survivors are not new
+        foreach (var v in Nodes) v.IsNew = false;
         var present = new HashSet<string>(Nodes.Select(v => v.Id), StringComparer.Ordinal);
         foreach (var id in visible.OrderBy(x => x, StringComparer.Ordinal))
             if (!present.Contains(id) && _byId.TryGetValue(id, out var vm))
             {
                 vm.IsNew = true;
-                vm.SnapTo(fpx, fpy);   // new nodes start at the focus, then grow out to their target
+                vm.SnapTo(fpx, fpy);   // a new node starts at the focus, then grows out to where the layout puts it
                 Nodes.Add(vm);
             }
 
         Edges.Clear();
-        foreach (var e in _allEdges)
-            if (e.Confidence >= MinConfidence
-                && visible.Contains(e.Source) && visible.Contains(e.Target)
-                && _byId.TryGetValue(e.Source, out var a) && _byId.TryGetValue(e.Target, out var b))
-                Edges.Add(new GraphEdgeViewModel(e, a, b));
+        foreach (var e in _index.Edges)
+            if (e.Confidence >= MinConfidence && visible.Contains(e.Source) && visible.Contains(e.Target))
+                Edges.Add(new GraphEdgeViewModel(e, _byId[e.Source], _byId[e.Target]));
 
         HyperEdges.Clear();
         if (ShowHyperEdges)
-            foreach (var h in _allHyperEdges)
+            foreach (var h in _index.HyperEdges)
                 if (h.Confidence >= MinConfidence && h.Endpoints.All(ep => visible.Contains(ep.Node)))
-                    HyperEdges.Add(new GraphHyperEdgeViewModel(h,
-                        h.Endpoints.Select(ep => new HyperSpokeViewModel(_byId[ep.Node], ep.Role)).ToList()));
+                    HyperEdges.Add(new GraphHyperEdgeViewModel(h, [.. h.Endpoints.Select(ep => new HyperSpokeViewModel(_byId[ep.Node], ep.Role))]));
 
-        RefreshLod();   // apply the current zoom's LOD to the freshly-realized set
-
+        RefreshLod();
         FocusLabel = focusVm.Label;
+
         if (fresh)
         {
-            FocusLayout.Apply(Nodes, _dist);   // immediate radial spread so the fit frames the destination
+            FocusLayout.Apply(Nodes, _dist);   // an immediate radial spread, so the framing has the destination to frame
             LayoutChanged?.Invoke(true);
         }
+        else SceneChanged?.Invoke();
+
         _ = RunLayoutAsync(_dist, fresh);
     }
 
-    /// <summary>The view reports its zoom here (throttled to actual changes); the 3-tier LOD hides node kinds below
-    /// their <see cref="GraphNodeViewModel.MinScale"/> and any edge/hyperedge that would dangle from a hidden node.</summary>
+    /// <summary>The view reports its zoom; the level-of-detail pass hides node kinds below their
+    /// <see cref="GraphNodeViewModel.MinScale"/>, and any edge or hyperedge that would dangle from a hidden node.</summary>
     public void ApplyLod(double scale)
     {
         _viewScale = scale;
-        RefreshLod();
+        if (RefreshLod()) SceneChanged?.Invoke();
     }
 
-    private void RefreshLod()
+    /// <summary>True when anything drawn changed.</summary>
+    private bool RefreshLod()
     {
-        foreach (var n in Nodes) n.LodVisible = _viewScale >= n.MinScale;
-        foreach (var e in Edges) e.LodVisible = e.From.LodVisible && e.To.LodVisible;
-        foreach (var h in HyperEdges) h.LodVisible = h.Spokes.All(s => s.Node.LodVisible);
-    }
+        var changed = false;
+        foreach (var n in Nodes) changed |= Set(n.LodVisible, _viewScale >= n.MinScale, v => n.LodVisible = v);
+        foreach (var e in Edges) changed |= Set(e.LodVisible, e.From.LodVisible && e.To.LodVisible, v => e.LodVisible = v);
+        foreach (var h in HyperEdges) changed |= Set(h.LodVisible, h.Spokes.All(s => s.Node.LodVisible), v => h.LodVisible = v);
+        return changed;
 
-    /// <summary>Rebuilds the Segments rail from the neighbourhood: one row per community present, labelled by its most
-    /// representative node (nearest the focus; product &gt; file &gt; type &gt; member on ties), counted, and coloured to
-    /// match the node fill. Hidden-state lives in <see cref="_hiddenCommunities"/> (the source of truth) so a rebuild
-    /// never fires a toggle — a community the user hid stays hidden as they explore.</summary>
-    private void SyncCommunityRail(IReadOnlyDictionary<string, int> dist)
-    {
-        var groups = new Dictionary<int, (int Count, string Label, int Rank, int Dist)>();
-        foreach (var (id, d) in dist)
+        static bool Set(bool was, bool now, Action<bool> write)
         {
-            if (!_byId.TryGetValue(id, out var vm) || vm.Community is not int c) continue;
-            var rank = KindRank(vm.Kind);
-            if (!groups.TryGetValue(c, out var g)) { groups[c] = (1, vm.Label, rank, d); continue; }
-            var better = d < g.Dist || (d == g.Dist && rank < g.Rank);
-            groups[c] = (g.Count + 1, better ? vm.Label : g.Label, better ? rank : g.Rank, better ? d : g.Dist);
+            if (was == now) return false;
+            write(now);
+            return true;
         }
+    }
 
+    /// <summary>Rebuilds the Segments rail from the neighbourhood. Which communities are hidden lives in
+    /// <see cref="_hiddenCommunities"/>, so a rebuild never fires a toggle and a community the reader hid stays hidden.</summary>
+    private void SyncCommunityRail()
+    {
         Communities.Clear();
-        foreach (var kv in groups.OrderByDescending(g => g.Value.Count).ThenBy(g => g.Key))
-            Communities.Add(new CommunitySegmentViewModel(
-                kv.Key, kv.Value.Label, kv.Value.Count, CommunityBrushConverter.ForCommunity(kv.Key),
-                isVisible: !_hiddenCommunities.Contains(kv.Key), onToggle: OnCommunityToggled));
+        foreach (var group in _index!.Communities(_dist))
+            Communities.Add(new CommunitySegmentViewModel(group.Id, group.Label, group.Count,
+                isVisible: !_hiddenCommunities.Contains(group.Id), onToggle: OnCommunityToggled));
 
         HasCommunities = Communities.Count > 0;
         ShowSegmentsRail = HasCommunities || HasHyperEdges;
+        OnPropertyChanged(nameof(SegmentsHeader));
     }
 
-    partial void OnShowHyperEdgesChanged(bool value) => RealizeNeighbourhood();
-
-    private static int KindRank(string kind) => kind switch
-    {
-        NodeType.Product => 0,
-        NodeType.File => 1,
-        NodeType.Type => 2,
-        _ => 3,
-    };
-
-    /// <summary>A rail row was toggled → update the hidden set and re-realise incrementally (survivors stay put; the
-    /// community's nodes fade out / grow back). The rail is not rebuilt, so the clicked row survives.</summary>
-    private void OnCommunityToggled(CommunitySegmentViewModel seg)
+    /// <summary>A rail row was toggled: the hidden set follows, and the neighbourhood is realised again — what stays, stays put.</summary>
+    private void OnCommunityToggled(CommunitySegmentViewModel segment)
     {
         if (_suppressToggle) return;
-        if (seg.IsVisible) _hiddenCommunities.Remove(seg.Id); else _hiddenCommunities.Add(seg.Id);
+        if (segment.IsVisible) _hiddenCommunities.Remove(segment.Id); else _hiddenCommunities.Add(segment.Id);
         RealizeNeighbourhood();
     }
 
-    /// <summary>Show every community again (clears all hides).</summary>
+    /// <summary>Shows every community again.</summary>
     [RelayCommand]
     private void ShowAllCommunities()
     {
@@ -418,24 +321,8 @@ public sealed partial class GraphViewModel : ObservableObject, IPageViewModel
         RealizeNeighbourhood();
     }
 
-    private Dictionary<string, int> Bfs(string start, int radius)
-    {
-        var dist = new Dictionary<string, int>(StringComparer.Ordinal) { [start] = 0 };
-        var queue = new Queue<string>();
-        queue.Enqueue(start);
-        while (queue.Count > 0)
-        {
-            var u = queue.Dequeue();
-            if (dist[u] >= radius) continue;
-            if (!_adjacency.TryGetValue(u, out var neighbours)) continue;
-            foreach (var v in neighbours)
-                if (!dist.ContainsKey(v)) { dist[v] = dist[u] + 1; queue.Enqueue(v); }
-        }
-        return dist;
-    }
-
-    /// <summary>Runs the hybrid force layout off the UI thread (fresh → only the focus is pinned; incremental →
-    /// every already-visible node is pinned in place), then publishes the target positions for the view to ease into.</summary>
+    /// <summary>Runs the force layout off the UI thread (fresh: only the focus pinned; incremental: everything already showing
+    /// pinned), then publishes where each node should go for the view to ease it there.</summary>
     private async Task RunLayoutAsync(Dictionary<string, int> dist, bool fresh)
     {
         var cts = new CancellationTokenSource();
@@ -447,17 +334,14 @@ public sealed partial class GraphViewModel : ObservableObject, IPageViewModel
         foreach (var v in Nodes)
         {
             var product = v.Kind == NodeType.Product;
-            if (fresh)
-                layoutNodes.Add(v.Id == focus ? new LayoutNode(v.Id, product, v.X, v.Y) : new LayoutNode(v.Id, product));
-            else
-                layoutNodes.Add(v.IsNew ? new LayoutNode(v.Id, product) : new LayoutNode(v.Id, product, v.X, v.Y));
+            var pinned = fresh ? v.Id == focus : !v.IsNew;
+            layoutNodes.Add(pinned ? new LayoutNode(v.Id, product, v.X, v.Y) : new LayoutNode(v.Id, product));
         }
         var layoutEdges = Edges.Select(e => (e.From.Id, e.To.Id)).ToList();
 
         try
         {
-            var positions = await Task.Run(
-                () => HybridLayout.Compute(layoutNodes, layoutEdges, dist, cts.Token), cts.Token).ConfigureAwait(true);
+            var positions = await Task.Run(() => HybridLayout.Compute(layoutNodes, layoutEdges, dist, cts.Token), cts.Token).ConfigureAwait(true);
             if (cts.IsCancellationRequested) return;
 
             foreach (var v in Nodes)
@@ -467,24 +351,24 @@ public sealed partial class GraphViewModel : ObservableObject, IPageViewModel
         catch (OperationCanceledException) { /* superseded by a newer focus */ }
     }
 
-    /// <summary>Re-centre on the product-tree root (a fresh, centred layout).</summary>
+    /// <summary>Re-centres on the product root, laid out afresh.</summary>
     [RelayCommand]
     private void ResetFocus()
     {
         if (_rootNode is null) return;
         _resetView = true;
-        if (SelectedNode?.Id == _rootNode.Id) RebuildVisible();   // already selected → re-centre directly
+        if (SelectedNode?.Id == _rootNode.Id) RebuildVisible();
         else SelectedNode = _rootNode;
     }
 
-    /// <summary>Navigate back to the previously-focused node.</summary>
+    /// <summary>Back to the node focused before.</summary>
     [RelayCommand(CanExecute = nameof(CanGoBack))]
     private void Back()
     {
         if (_history.Count == 0) return;
         var prev = _history.Pop();
         _navigatingBack = true;
-        _resetView = true;   // re-centre on the node we're returning to
+        _resetView = true;
         if (_byId.TryGetValue(prev, out var vm)) SelectedNode = vm;
         else FocusNodeId = prev;
         _navigatingBack = false;
@@ -493,32 +377,22 @@ public sealed partial class GraphViewModel : ObservableObject, IPageViewModel
 
     private bool CanGoBack => _history.Count > 0;
 
-    /// <summary>Opens the selected node's backing source in the Code (or Markdown) viewer, deep-linking to its
-    /// AST path when known — reusing the shell's existing code-navigation route.</summary>
+    /// <summary>Opens the selected node's source in the Code (or Markdown) viewer, at its AST path when it has one.</summary>
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void OpenInCode()
     {
-        if (_shell is null || SelectedNode is not { HasFile: true } node) return;
-        var root = RepoRoot();
-        if (root is null) return;
+        if (_shell is null || SelectedNode is not { HasFile: true } node || ProductRoot.Length == 0) return;
 
-        var abs = Path.Combine(root, node.FilePath!.Replace('/', Path.DirectorySeparatorChar));
-        var isMarkdown = abs.EndsWith(".md", StringComparison.OrdinalIgnoreCase)
-                         || abs.EndsWith(".markdown", StringComparison.OrdinalIgnoreCase);
+        var abs = Path.Combine(ProductRoot, node.FilePath!.Replace('/', Path.DirectorySeparatorChar));
+        var isMarkdown = abs.EndsWith(".md", StringComparison.OrdinalIgnoreCase) || abs.EndsWith(".markdown", StringComparison.OrdinalIgnoreCase);
 
         var p = new Dictionary<string, string> { ["path"] = abs };
         if (!isMarkdown && node.Ast is { Length: > 0 } ast) p["ast"] = ast;
         _shell.OpenTab(isMarkdown ? "Markdown" : "Code", p);
     }
 
-    /// <summary>The product root — <c>graph.json</c> lives at <c>&lt;root&gt;/.product/graph.json</c>.</summary>
-    private string? RepoRoot()
-    {
-        var dotProduct = Path.GetDirectoryName(FilePath);   // <root>/.product
-        return dotProduct is null ? null : Path.GetDirectoryName(dotProduct);
-    }
+    // ── IPageViewModel ───────────────────────────────────────────────────────
 
-    // ── IPageViewModel ───────────────────────────────────────────────────────────────────────────
     public bool IsContextReady => IsLoaded;
 
     public string GetContext()
@@ -530,10 +404,8 @@ public sealed partial class GraphViewModel : ObservableObject, IPageViewModel
     }
 
     /// <summary>
-    /// The product folder this graph was built from — <c>&lt;root&gt;/.product/graph.json</c>, so two levels
-    /// up. Deliberately *not* the graph.json path: the sunburst, the integrity page and this canvas are three
-    /// views of one tree, and scoping them together is what lets a conversation pin two of them without the
-    /// shared tools collapsing first-wins across what would look like different datasets.
+    /// The product folder this graph was built from — <c>&lt;root&gt;/.product/graph.json</c>, two levels up. Not the graph's
+    /// own path: the sunburst, the integrity page and this canvas are three views of one tree, scoped together.
     /// </summary>
     public string ProductRoot =>
         Path.GetDirectoryName(Path.GetDirectoryName(FilePath)) ?? Path.GetDirectoryName(FilePath) ?? string.Empty;
@@ -544,22 +416,11 @@ public sealed partial class GraphViewModel : ObservableObject, IPageViewModel
     public ContextGrant GetContextGrant() => string.IsNullOrEmpty(ProductRoot) ? ContextGrant.OfFile(FilePath) : ContextGrant.OfFolder(ProductRoot);
 
     /// <summary>
-    /// The whole product surface, plus the two tools that are about *this view* rather than the model.
-    /// <para>
-    /// The split is the useful one: <see cref="ProductTools.ForRoot"/> acts on the tree on disk and is
-    /// identical on every Product view, because all three are views of the same data. <c>read_graph</c> and
-    /// <c>focus_node</c> act on what is rendered here — which node is centred and what is visible — which is
-    /// the part that genuinely differs per view.
-    /// </para>
-    /// <para>
-    /// Both view tools are <see cref="ToolSafety.SafeOperation"/>: <c>read_graph</c> is a pure observer of the
-    /// in-memory neighbourhood, and <c>focus_node</c> only re-centres the view (a camera/selection move,
-    /// nothing committed to disk). Focusing mutates the UI-bound node/edge collections, so it is marshalled to
-    /// the UI thread via <see cref="IShellServices.RunOnUiAsync(Action)"/> — a feature never touches the dispatcher.
-    /// </para>
+    /// The whole product surface, plus the two tools about <em>this view</em>: <c>read_graph</c> reads what is drawn, and
+    /// <c>focus_node</c> re-centres it — a camera move, nothing written. Focusing changes the drawn collections, so it is
+    /// marshalled to the UI thread through <see cref="IShellServices.RunOnUiAsync(Action)"/>.
     /// </summary>
-    public IReadOnlyList<IClientTool> GetClientTools() =>
-        [.. ProductTools.ForRoot(ProductRoot), .. ViewTools()];
+    public IReadOnlyList<IClientTool> GetClientTools() => [.. ProductTools.ForRoot(ProductRoot), .. ViewTools()];
 
     private IReadOnlyList<IClientTool> ViewTools() =>
     [
@@ -569,44 +430,7 @@ public sealed partial class GraphViewModel : ObservableObject, IPageViewModel
           + "visible neighbour nodes with their kind and relationship to the focus. Pure read of what is on screen.",
             [],
             ToolSafety.SafeOperation,
-            (_, _) =>
-            {
-                if (!IsLoaded) return Task.FromResult(ToolResult.Error("The graph is still loading."));
-                if (HasError) return Task.FromResult(ToolResult.Error($"The graph failed to load: {ErrorMessage}"));
-                if (FocusNodeId is null || !_byId.TryGetValue(FocusNodeId, out var focus))
-                    return Task.FromResult(ToolResult.Ok(
-                        "no focus", $"Knowledge graph '{FileName}': {Summary}. No node is focused."));
-
-                var sb = new StringBuilder();
-                sb.Append($"Knowledge graph '{FileName}' — {Summary}.\n");
-                sb.Append($"Focused on [{focus.Kind}] \"{focus.Label}\" ({focus.Id}), showing the {HopRadius}-hop neighbourhood.\n");
-                sb.Append($"{Nodes.Count} node(s) and {Edges.Count} edge(s) visible");
-                if (ShowHyperEdges && HyperEdges.Count > 0) sb.Append($", {HyperEdges.Count} hyperedge(s)");
-                sb.Append('.');
-                if (HiddenByCap > 0) sb.Append($" ({HiddenByCap:N0} more beyond the display cap.)");
-
-                var neighbours = Nodes
-                    .Where(n => n.Id != FocusNodeId)
-                    .OrderBy(n => _dist.TryGetValue(n.Id, out var d) ? d : int.MaxValue)
-                    .ThenBy(n => n.Label, StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-
-                if (neighbours.Count == 0)
-                {
-                    sb.Append("\nNo neighbour nodes are visible.");
-                    return Task.FromResult(ToolResult.Ok($"focused on {focus.Label}, no neighbours", sb.ToString()));
-                }
-
-                sb.Append($"\nNeighbours ({neighbours.Count}):");
-                foreach (var n in neighbours)
-                {
-                    var hop = _dist.TryGetValue(n.Id, out var d) ? d : -1;
-                    sb.Append($"\n  [{n.Kind}] {n.Label} ({n.Id}) — {DescribeRelationToFocus(FocusNodeId, n.Id, hop)}");
-                }
-
-                return Task.FromResult(ToolResult.Ok(
-                    $"{neighbours.Count} neighbour(s) of {focus.Label}", sb.ToString()));
-            },
+            (_, _) => Task.FromResult(ReadGraph()),
             parallelizable: true),
 
         new DelegateClientTool(
@@ -617,38 +441,70 @@ public sealed partial class GraphViewModel : ObservableObject, IPageViewModel
                 new ClientToolParameter("node", "Node id (e.g. 'product:root', 'code:src/A.cs#Foo') or a label substring."),
             ],
             ToolSafety.SafeOperation,
-            async (arguments, ct) =>
-            {
-                if (!IsLoaded) return ToolResult.Error("The graph is still loading.");
-                if (HasError) return ToolResult.Error($"The graph failed to load: {ErrorMessage}");
-
-                var query = ToolArgs.Str(arguments, "node");
-                if (string.IsNullOrWhiteSpace(query))
-                    return ToolResult.Error("Provide a 'node' — a node id or a label substring to focus on.");
-
-                var match = _byId.TryGetValue(query, out var byId) ? byId : null;
-                match ??= _allNodes.FirstOrDefault(n => n.Label.Contains(query, StringComparison.OrdinalIgnoreCase));
-                match ??= _allNodes.FirstOrDefault(n => n.Id.Contains(query, StringComparison.OrdinalIgnoreCase));
-                if (match is null)
-                    return ToolResult.Error($"No node matches \"{query}\".");
-
-                if (FocusNodeId == match.Id)
-                    return ToolResult.Ok(
-                        $"already focused on {match.Label}",
-                        $"The graph is already focused on [{match.Kind}] \"{match.Label}\" ({match.Id}).");
-
-                if (_shell is not null) await _shell.RunOnUiAsync(() => SelectedNode = match);
-                else SelectedNode = match;
-
-                return ToolResult.Ok(
-                    $"focused on {FocusLabel}",
-                    $"Re-centred on [{match.Kind}] \"{match.Label}\" ({match.Id}). "
-                  + $"Showing its {HopRadius}-hop neighbourhood ({Nodes.Count} node(s)).");
-            }),
+            async (arguments, ct) => await FocusNodeAsync(ToolArgs.Str(arguments, "node"))),
     ];
 
-    /// <summary>Describes a neighbour's relation to the focus for <c>read_graph</c>: names the direct binary edge
-    /// (with direction) when one is visible, otherwise falls back to its BFS hop distance.</summary>
+    private ToolResult ReadGraph()
+    {
+        if (!IsLoaded) return ToolResult.Error("The graph is still loading.");
+        if (HasError) return ToolResult.Error($"The graph failed to load: {ErrorMessage}");
+        if (FocusNodeId is null || !_byId.TryGetValue(FocusNodeId, out var focus))
+            return ToolResult.Ok("no focus", $"Knowledge graph '{FileName}': {Summary}. No node is focused.");
+
+        var sb = new StringBuilder();
+        sb.Append($"Knowledge graph '{FileName}' — {Summary}.\n");
+        sb.Append($"Focused on [{focus.Kind}] \"{focus.Label}\" ({focus.Id}), showing the {HopRadius}-hop neighbourhood.\n");
+        sb.Append($"{Nodes.Count} node(s) and {Edges.Count} edge(s) visible");
+        if (ShowHyperEdges && HyperEdges.Count > 0) sb.Append($", {HyperEdges.Count} hyperedge(s)");
+        sb.Append('.');
+        if (HiddenByCap > 0) sb.Append($" ({HiddenByCap:N0} more beyond the display cap.)");
+
+        var neighbours = Nodes
+            .Where(n => n.Id != FocusNodeId)
+            .OrderBy(n => _dist.TryGetValue(n.Id, out var d) ? d : int.MaxValue)
+            .ThenBy(n => n.Label, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (neighbours.Count == 0)
+        {
+            sb.Append("\nNo neighbour nodes are visible.");
+            return ToolResult.Ok($"focused on {focus.Label}, no neighbours", sb.ToString());
+        }
+
+        sb.Append($"\nNeighbours ({neighbours.Count}):");
+        foreach (var n in neighbours)
+        {
+            var hop = _dist.TryGetValue(n.Id, out var d) ? d : -1;
+            sb.Append($"\n  [{n.Kind}] {n.Label} ({n.Id}) — {DescribeRelationToFocus(FocusNodeId, n.Id, hop)}");
+        }
+        return ToolResult.Ok($"{neighbours.Count} neighbour(s) of {focus.Label}", sb.ToString());
+    }
+
+    private async Task<ToolResult> FocusNodeAsync(string? query)
+    {
+        if (!IsLoaded) return ToolResult.Error("The graph is still loading.");
+        if (HasError) return ToolResult.Error($"The graph failed to load: {ErrorMessage}");
+        if (string.IsNullOrWhiteSpace(query)) return ToolResult.Error("Provide a 'node' — a node id or a label substring to focus on.");
+
+        var all = _index?.Nodes.Select(n => _byId[n.Id]).ToList() ?? [];
+        var match = _byId.TryGetValue(query, out var byId) ? byId : null;
+        match ??= all.FirstOrDefault(n => n.Label.Contains(query, StringComparison.OrdinalIgnoreCase));
+        match ??= all.FirstOrDefault(n => n.Id.Contains(query, StringComparison.OrdinalIgnoreCase));
+        if (match is null) return ToolResult.Error($"No node matches \"{query}\".");
+
+        if (FocusNodeId == match.Id)
+            return ToolResult.Ok($"already focused on {match.Label}",
+                $"The graph is already focused on [{match.Kind}] \"{match.Label}\" ({match.Id}).");
+
+        if (_shell is not null) await _shell.RunOnUiAsync(() => SelectedNode = match);
+        else SelectedNode = match;
+
+        return ToolResult.Ok($"focused on {FocusLabel}",
+            $"Re-centred on [{match.Kind}] \"{match.Label}\" ({match.Id}). Showing its {HopRadius}-hop neighbourhood ({Nodes.Count} node(s)).");
+    }
+
+    /// <summary>A neighbour's relation to the focus for <c>read_graph</c>: the direct edge between them when one is drawn,
+    /// else its distance in hops.</summary>
     private string DescribeRelationToFocus(string focusId, string neighbourId, int hop)
     {
         foreach (var e in Edges)

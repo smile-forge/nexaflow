@@ -1,0 +1,199 @@
+<!--
+    The Graph viewer: a toolbar (reset the view, back, re-centre on the root, how deep to show, the lowest confidence drawn,
+    what is in focus, how much the cap left out); the neighbourhood drawn on a pan-and-zoom canvas with its overview, and the
+    Segments rail floating over it (a community each, toggled on and off, and the hyperedge toggle); and beside it the
+    property drawer for the selected node. DataContext = a GraphViewModel.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.ProductManager.Graph.ViewModels"
+             xmlns:gv="using:Nexaflow.Features.ProductManager.Graph.Views"
+             xmlns:pv="using:Nexaflow.Features.ProductManager.Views"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:vp="using:Nexaflow.Visuals.Avalonia.Common.Viewport"
+             x:Class="Nexaflow.Features.ProductManager.Graph.Views.GraphView"
+             x:DataType="vm:GraphViewModel"
+             AutomationProperties.AutomationId="GraphView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.ProductManager/Views/ProductStyles.axaml"/>
+
+        <Style Selector="Border.toolbar Button.ghost">
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Padding" Value="9,4"/>
+        </Style>
+        <Style Selector="Border.toolbar TextBlock.label">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <!-- The rail's collapse chevron: ▾ open, ▸ folded. -->
+        <Style Selector="ToggleButton.chevron">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="2,0"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Content" Value="▸"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Style Selector="^:checked">
+                <Setter Property="Content" Value="▾"/>
+            </Style>
+            <Style Selector="^:checked /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="Transparent"/>
+            </Style>
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="Transparent"/>
+            </Style>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- ══ Toolbar ══ -->
+        <Border Grid.Row="0" Classes="toolbar" Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="8,6">
+            <StackPanel Orientation="Horizontal">
+                <Button Classes="ghost" Content="{loc:Str ProductManager.Graph.Toolbar.ResetView}" Click="ResetView_Click"
+                        ToolTip.Tip="{loc:Str ProductManager.Graph.Toolbar.ResetViewTip}"
+                        AutomationProperties.AutomationId="Graph_ResetView"/>
+                <Button Classes="ghost" Content="{loc:Str ProductManager.Graph.Toolbar.Back}" Command="{Binding BackCommand}"
+                        ToolTip.Tip="{loc:Str ProductManager.Graph.Toolbar.BackTip}"
+                        AutomationProperties.AutomationId="Graph_Back"/>
+                <Button Classes="ghost" Content="{loc:Str ProductManager.Graph.Toolbar.Root}" Command="{Binding ResetFocusCommand}"
+                        ToolTip.Tip="{loc:Str ProductManager.Graph.Toolbar.RootTip}"
+                        AutomationProperties.AutomationId="Graph_ResetFocus"/>
+
+                <TextBlock Classes="label" Text="{loc:Str ProductManager.Graph.Toolbar.Depth}" Margin="12,0,4,0"/>
+                <Slider Minimum="1" Maximum="10" Value="{Binding HopRadius}" Width="90" VerticalAlignment="Center"
+                        IsSnapToTickEnabled="True" TickFrequency="1"
+                        ToolTip.Tip="{loc:Str ProductManager.Graph.Toolbar.DepthTip}"
+                        AutomationProperties.AutomationId="Graph_Depth"/>
+                <TextBlock Text="{Binding HopRadius}" FontSize="11" VerticalAlignment="Center" Margin="4,0,0,0"/>
+
+                <TextBlock Classes="label" Text="{loc:Str ProductManager.Graph.Toolbar.MinConfidence}" Margin="14,0,4,0"/>
+                <Slider Minimum="0" Maximum="1" Value="{Binding MinConfidence}" Width="80" VerticalAlignment="Center"
+                        ToolTip.Tip="{loc:Str ProductManager.Graph.Toolbar.MinConfidenceTip}"
+                        AutomationProperties.AutomationId="Graph_MinConfidence"/>
+
+                <TextBlock Classes="label" Text="{Binding FocusCaption}" Margin="12,0,0,0" MaxWidth="240" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="{Binding CapNote}" FontSize="11" VerticalAlignment="Center" Margin="10,0,0,0"
+                           Foreground="{DynamicResource WarningBrush}"
+                           AutomationProperties.AutomationId="Graph_CapNote"/>
+            </StackPanel>
+        </Border>
+
+        <!-- ══ The canvas, beside the property drawer ══ -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="5"/>
+                <ColumnDefinition Width="300" MinWidth="220"/>
+            </Grid.ColumnDefinitions>
+
+            <Panel Grid.Column="0" Background="{DynamicResource SurfaceBrush}" ClipToBounds="True">
+                <vp:PanZoomSurface x:Name="Surface" ZoomOnPlainWheel="True" MinScale="0.05" MaxScale="8" FitUpTo="8"
+                                   GlideDuration="0:0:0.18">
+                    <gv:GraphCanvas x:Name="Canvas" Scene="{Binding}"/>
+                </vp:PanZoomSurface>
+
+                <!-- Why there is nothing to show. -->
+                <Border Background="{DynamicResource Surface2Brush}" CornerRadius="6" Padding="16,12"
+                        HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasError}">
+                    <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" MaxWidth="360"/>
+                </Border>
+
+                <!-- The Segments rail, over the top-left of the canvas: a community each, toggled on and off. -->
+                <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" MinWidth="180" MaxWidth="248"
+                        Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="8" Opacity="0.96"
+                        IsVisible="{Binding ShowSegmentsRail}"
+                        AutomationProperties.AutomationId="Graph_SegmentsRail">
+                    <StackPanel>
+                        <Grid Margin="8,6,6,6" ColumnDefinitions="Auto,*,Auto">
+                            <ToggleButton Classes="chevron" IsChecked="{Binding IsSegmentsRailExpanded}" VerticalAlignment="Center"
+                                          ToolTip.Tip="{loc:Str ProductManager.Graph.Segments.ToggleTip}"
+                                          AutomationProperties.AutomationId="Graph_SegmentsToggle"/>
+                            <TextBlock Grid.Column="1" Text="{Binding SegmentsHeader}" VerticalAlignment="Center" Margin="4,0,0,0"
+                                       FontSize="11" FontWeight="SemiBold"/>
+                            <Button Grid.Column="2" Classes="ghost" Padding="8,2" Content="{loc:Str ProductManager.Graph.Segments.ShowAll}"
+                                    Command="{Binding ShowAllCommunitiesCommand}"
+                                    ToolTip.Tip="{loc:Str ProductManager.Graph.Segments.ShowAllTip}"
+                                    AutomationProperties.AutomationId="Graph_ShowAllSegments"/>
+                        </Grid>
+
+                        <CheckBox Margin="10,0,8,6" IsChecked="{Binding ShowHyperEdges}" IsVisible="{Binding HasHyperEdges}"
+                                  ToolTip.Tip="{loc:Str ProductManager.Graph.Segments.HyperEdgesTip}"
+                                  AutomationProperties.AutomationId="Graph_ToggleHyperEdges">
+                            <TextBlock Text="{loc:Str ProductManager.Graph.Segments.HyperEdges}" FontSize="11"/>
+                        </CheckBox>
+
+                        <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto" IsVisible="{Binding IsSegmentsRailExpanded}">
+                            <ItemsControl ItemsSource="{Binding Communities}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:CommunitySegmentViewModel">
+                                        <Border Padding="8,3" Background="Transparent" ToolTip.Tip="{Binding Label}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <CheckBox IsChecked="{Binding IsVisible}" VerticalAlignment="Center" MinWidth="0"
+                                                          AutomationProperties.Name="{Binding Label}"/>
+                                                <Border Width="11" Height="11" CornerRadius="3" Margin="4,0,6,0" VerticalAlignment="Center"
+                                                        pv:Paint.BackgroundKey="{Binding SwatchKey}"/>
+                                                <TextBlock Text="{Binding Label}" VerticalAlignment="Center" FontSize="11" MaxWidth="128"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding Count}" VerticalAlignment="Center" FontSize="10" Margin="6,0,0,0" Classes="muted"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+            </Panel>
+
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}"/>
+
+            <!-- ══ The property drawer ══ -->
+            <Border Grid.Column="2" Background="{DynamicResource SurfaceBrush}">
+                <Panel>
+                    <TextBlock Text="{loc:Str ProductManager.Graph.Drawer.Placeholder}" Margin="16" TextWrapping="Wrap" Classes="muted"
+                               IsVisible="{Binding ShowNodePlaceholder}"/>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" IsVisible="{Binding HasSelection}">
+                        <ContentControl Content="{Binding SelectedNode}" Margin="14">
+                            <ContentControl.ContentTemplate>
+                                <DataTemplate x:DataType="vm:GraphNodeViewModel">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding Kind}" FontSize="11" Margin="0,2,0,10" Classes="muted"/>
+                                        <SelectableTextBlock Text="{Binding Id}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"
+                                                             Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <TextBlock Text="{Binding FileLine}" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding HasFile}"/>
+                                        <TextBlock Text="{Binding LanguageLine}" FontSize="11"/>
+                                        <TextBlock Text="{Binding ConfidenceLine}" FontSize="11"/>
+                                        <ItemsControl ItemsSource="{Binding MetadataLines}" Margin="0,6,0,0">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:MetadataLine">
+                                                    <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
+                                                        <TextBlock FontSize="11" Classes="muted" Text="{Binding Key}"/>
+                                                        <TextBlock FontSize="11" TextWrapping="Wrap" Text="{Binding Value}"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <Button Classes="ghost" Margin="0,12,0,0" HorizontalAlignment="Left"
+                                                Content="{loc:Str ProductManager.Graph.Drawer.OpenInCode}" IsVisible="{Binding HasFile}"
+                                                Command="{Binding $parent[UserControl].((vm:GraphViewModel)DataContext).OpenInCodeCommand}"
+                                                AutomationProperties.AutomationId="Graph_OpenInCode"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ContentControl.ContentTemplate>
+                        </ContentControl>
+                    </ScrollViewer>
+                </Panel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

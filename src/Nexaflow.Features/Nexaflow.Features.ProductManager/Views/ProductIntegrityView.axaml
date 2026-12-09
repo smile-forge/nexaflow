@@ -1,0 +1,259 @@
+<!--
+    The Integrity page: what the last scan found and a re-validate; a filter; then the rows — broken snaplinks, coverage
+    suggestions, stale ast targets — beside the selected one, which is repaired in place: its target's fields with lists of
+    what the named document offers (or where a missing file went), and the actions that save, open or remove it.
+    DataContext = a ProductIntegrityViewModel.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.ProductManager.ViewModels"
+             xmlns:model="using:Nexaflow.Features.ProductManager.Model"
+             xmlns:pv="using:Nexaflow.Features.ProductManager.Views"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.ProductManager.Views.ProductIntegrityView"
+             x:DataType="vm:ProductIntegrityViewModel"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Resources>
+        <!-- The lists the pickers open. Kept here rather than in the row's template, so each is one list over the page's model
+             (the view hands it its data context): what a document offers, and where a missing file went. -->
+        <Flyout x:Key="TargetPicker" Placement="BottomEdgeAlignedRight">
+            <ListBox x:DataType="vm:ProductIntegrityViewModel" Classes="rows pick" MinWidth="260" MaxWidth="460" MaxHeight="320"
+                     ItemsSource="{Binding AvailableTargets}" SelectedItem="{Binding SelectedTarget}"
+                     SelectionChanged="Picked">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="model:TargetChoice">
+                        <TextBlock Text="{Binding Label}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                   Margin="{Binding Depth, Converter={x:Static pv:ProductConverters.Indent}}"/>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Flyout>
+        <Flyout x:Key="MovedFilePicker" Placement="BottomEdgeAlignedRight">
+            <ListBox x:DataType="vm:ProductIntegrityViewModel" Classes="rows pick" MinWidth="260" MaxWidth="440" MaxHeight="300"
+                     ItemsSource="{Binding FileSuggestions}" SelectionChanged="MovedFile_Picked">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{Binding}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Flyout>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.ProductManager/Views/ProductStyles.axaml"/>
+
+        <!-- Each row answers to its node, so a screen reader and a journey find it by what it is about. -->
+        <Style Selector="ListBox#IssueList ListBoxItem" x:DataType="vm:IIntegrityRow">
+            <Setter Property="AutomationProperties.Name" Value="{Binding NodeTitle}"/>
+        </Style>
+        <Style Selector="ListBox.pick ListBoxItem">
+            <Setter Property="Padding" Value="6,3"/>
+        </Style>
+        <Style Selector="Button.drop">
+            <Setter Property="VerticalAlignment" Value="Bottom"/>
+            <Setter Property="Margin" Value="6,0,0,0"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid Margin="16" RowDefinitions="Auto,Auto,*">
+
+        <!-- ══ What the scan found, and a re-validate ══ -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <StackPanel>
+                <TextBlock Text="{Binding SummaryLine}" FontSize="14" FontWeight="SemiBold"/>
+                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                    <TextBlock Text="{Binding HeaderLine}" FontSize="11" Classes="muted"/>
+                    <TextBlock Text="{loc:Str ProductManager.Integrity.Header.Scanning}" FontSize="11"
+                               Foreground="{DynamicResource AccentBrush}" IsVisible="{Binding IsScanning}"/>
+                </StackPanel>
+            </StackPanel>
+            <Button Grid.Column="1" Classes="ghost" Content="{loc:Str ProductManager.Integrity.Header.Revalidate}"
+                    Command="{Binding RescanCommand}" VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="Integrity_Revalidate"/>
+        </Grid>
+
+        <!-- ══ Filter ══ -->
+        <TextBox Grid.Row="1" Text="{Binding Filter}" Margin="0,12,0,0"
+                 PlaceholderText="{loc:Str ProductManager.Integrity.FilterTip}"
+                 ToolTip.Tip="{loc:Str ProductManager.Integrity.FilterTip}"
+                 AutomationProperties.AutomationId="Integrity_Filter"/>
+
+        <!-- ══ Nothing to show ══ -->
+        <TextBlock Grid.Row="2" Text="{loc:Str ProductManager.Integrity.Empty}" FontSize="13" Classes="muted"
+                   TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   IsVisible="{Binding !HasIssues}"/>
+
+        <!-- ══ The rows, beside the selected one ══ -->
+        <Grid Grid.Row="2" Margin="0,12,0,0" IsVisible="{Binding HasIssues}">
+            <Grid.ColumnDefinitions>
+                <!-- Proportional, so the detail pane never sticks out past a narrow tab. -->
+                <ColumnDefinition Width="1.5*" MinWidth="240"/>
+                <ColumnDefinition Width="6"/>
+                <ColumnDefinition Width="*" MinWidth="280"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Classes="card">
+                <ListBox x:Name="IssueList" Classes="rows" ItemsSource="{Binding ShownIssues}" SelectedItem="{Binding SelectedIssue}"
+                         AutomationProperties.AutomationId="Integrity_IssueList">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:IIntegrityRow">
+                            <StackPanel Margin="2,2">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding NodeTitle}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                    <Border Background="{DynamicResource BgBrush}" CornerRadius="3" Padding="5,1" Margin="6,0,0,0">
+                                        <TextBlock Text="{Binding Scope}" FontSize="10" Classes="muted"/>
+                                    </Border>
+                                    <Border CornerRadius="3" Padding="5,1" Margin="6,0,0,0"
+                                            pv:Paint.BackgroundKey="{Binding Tone, Converter={x:Static pv:ProductConverters.ToneKey}}">
+                                        <TextBlock Text="{Binding Kind}" FontSize="10" Foreground="{DynamicResource OnAccentBrush}"/>
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock Text="{Binding Detail}" FontSize="11" TextWrapping="Wrap" Margin="0,3,0,0" Classes="muted"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="Transparent"/>
+
+            <!-- The selected row: what it offers depends on what it is. -->
+            <Border Grid.Column="2" Classes="card" Padding="14">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ContentControl Content="{Binding SelectedIssue}">
+                        <ContentControl.DataTemplates>
+
+                            <!-- A broken snaplink: re-point its target in place, or remove it. -->
+                            <DataTemplate DataType="vm:IntegrityIssueItem" x:DataType="vm:IntegrityIssueItem">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding NodeTitle}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Detail}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" Classes="muted"/>
+                                    <TextBlock Text="{loc:Str ProductManager.Integrity.Detail.OlderScan}" FontSize="11" TextWrapping="Wrap"
+                                               Margin="0,8,0,0" Foreground="{DynamicResource WarningBrush}" IsVisible="{Binding !CanEdit}"/>
+
+                                    <StackPanel IsEnabled="{Binding CanEdit}">
+                                        <!-- The document, and where it went when it is gone -->
+                                        <StackPanel IsVisible="{Binding !IsUrl}">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="{loc:Str ProductManager.Integrity.Detail.DocPath}" Classes="field"/>
+                                                <Button Grid.Column="1" Classes="ghost drop" Content="{loc:Str ProductManager.Integrity.Detail.Moved}"
+                                                        IsEnabled="{Binding $parent[UserControl].((vm:ProductIntegrityViewModel)DataContext).HasFileSuggestions}"
+                                                        AutomationProperties.AutomationId="Integrity_FileDrop"
+                                                        Flyout="{StaticResource MovedFilePicker}"/>
+                                            </Grid>
+                                            <TextBox Text="{Binding Doc}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+
+                                        <!-- Class and method (code), with what the file declares -->
+                                        <StackPanel IsVisible="{Binding IsCode}">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="{loc:Str ProductManager.Integrity.Detail.ClassMethod}" Classes="field"/>
+                                                <Button Grid.Column="1" Classes="ghost drop" Content="{loc:Str ProductManager.Integrity.Detail.Pick}"
+                                                        IsEnabled="{Binding $parent[UserControl].((vm:ProductIntegrityViewModel)DataContext).HasTargets}"
+                                                        AutomationProperties.AutomationId="Integrity_CodeDrop"
+                                                        Flyout="{StaticResource TargetPicker}"/>
+                                            </Grid>
+                                            <TextBox Text="{Binding Class}"/>
+                                            <TextBox Text="{Binding Method}" Margin="0,4,0,0"/>
+                                        </StackPanel>
+
+                                        <!-- Heading path (markdown), with the file's headings -->
+                                        <StackPanel IsVisible="{Binding IsMarkdown}">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="{loc:Str ProductManager.Integrity.Detail.HeadingPath}" Classes="field"/>
+                                                <Button Grid.Column="1" Classes="ghost drop" Content="{loc:Str ProductManager.Integrity.Detail.Pick}"
+                                                        IsEnabled="{Binding $parent[UserControl].((vm:ProductIntegrityViewModel)DataContext).HasTargets}"
+                                                        AutomationProperties.AutomationId="Integrity_MdDrop"
+                                                        Flyout="{StaticResource TargetPicker}"/>
+                                            </Grid>
+                                            <TextBox Text="{Binding TitlePath}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+
+                                        <StackPanel IsVisible="{Binding IsUrl}">
+                                            <TextBlock Text="URL" Classes="field"/>
+                                            <TextBox Text="{Binding Target}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+
+                                        <TextBlock Text="{Binding $parent[UserControl].((vm:ProductIntegrityViewModel)DataContext).TargetsHeader}"
+                                                   Classes="field" TextWrapping="Wrap"/>
+                                    </StackPanel>
+
+                                    <!-- The actions are the page's, on the selected row. -->
+                                    <StackPanel Margin="0,14,0,0" Spacing="6">
+                                        <Button Classes="ghost" HorizontalAlignment="Stretch" Content="{loc:Str ProductManager.Integrity.Detail.ApplyFix}"
+                                                Command="{Binding $parent[UserControl].((vm:ProductIntegrityViewModel)DataContext).ApplyCommand}"
+                                                AutomationProperties.AutomationId="Integrity_ApplyFix"/>
+                                        <Button Classes="ghost" HorizontalAlignment="Stretch" Content="{loc:Str ProductManager.Integrity.Detail.OpenTarget}"
+                                                Command="{Binding $parent[UserControl].((vm:ProductIntegrityViewModel)DataContext).OpenTargetCommand}"
+                                                AutomationProperties.AutomationId="Integrity_OpenTarget"/>
+                                        <Button Classes="ghost" HorizontalAlignment="Stretch" Content="{loc:Str ProductManager.Integrity.Detail.OpenNode}"
+                                                Command="{Binding $parent[UserControl].((vm:ProductIntegrityViewModel)DataContext).OpenNodeCommand}"
+                                                AutomationProperties.AutomationId="Integrity_OpenNode"/>
+                                        <Button Classes="ghost" HorizontalAlignment="Stretch" Content="{loc:Str ProductManager.Integrity.Detail.RemoveLink}"
+                                                Command="{Binding $parent[UserControl].((vm:ProductIntegrityViewModel)DataContext).RemoveLinkCommand}"
+                                                AutomationProperties.AutomationId="Integrity_RemoveLink"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </DataTemplate>
+
+                            <!-- A coverage suggestion: add the link the test declared. -->
+                            <DataTemplate DataType="vm:CoverageAdvisoryItem" x:DataType="vm:CoverageAdvisoryItem">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding NodeTitle}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{loc:Str ProductManager.Integrity.Detail.DeclaredBy}" Classes="field"/>
+                                    <TextBlock Text="{Binding TestDisplay}" FontSize="12" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding File}" FontSize="11" Margin="0,2,0,0" Classes="muted" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{loc:Str ProductManager.Integrity.Detail.StaleNodeId}" FontSize="11" TextWrapping="Wrap"
+                                               Margin="0,10,0,0" Foreground="{DynamicResource WarningBrush}" IsVisible="{Binding IsUnknownNode}"/>
+                                    <TextBlock Text="{loc:Str ProductManager.Integrity.Detail.AddsTest}" FontSize="11" TextWrapping="Wrap"
+                                               Margin="0,10,0,0" Classes="muted" IsVisible="{Binding CanAdd}"/>
+                                    <StackPanel Margin="0,14,0,0" Spacing="6">
+                                        <Button Classes="ghost" HorizontalAlignment="Stretch" Content="{loc:Str ProductManager.Integrity.Detail.AddLink}"
+                                                Command="{Binding $parent[UserControl].((vm:ProductIntegrityViewModel)DataContext).AddDeclaredLinkCommand}"
+                                                CommandParameter="{Binding}" IsEnabled="{Binding CanAdd}"
+                                                AutomationProperties.AutomationId="Integrity_AddDeclaredLink"/>
+                                        <Button Classes="ghost" HorizontalAlignment="Stretch" Content="{loc:Str ProductManager.Integrity.Detail.OpenNode}"
+                                                Command="{Binding $parent[UserControl].((vm:ProductIntegrityViewModel)DataContext).OpenNodeCommand}"
+                                                IsVisible="{Binding !IsUnknownNode}"
+                                                AutomationProperties.AutomationId="Integrity_AdvisoryOpenNode"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </DataTemplate>
+
+                            <!-- A stale ast: re-point it to what the scan found, or clear a value that resolves to nothing. -->
+                            <DataTemplate DataType="vm:SnaplinkAdvisoryItem" x:DataType="vm:SnaplinkAdvisoryItem">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding NodeTitle}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Advisory.Doc}" FontSize="11" Margin="0,2,0,10" Classes="muted" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{loc:Str ProductManager.Integrity.Detail.Currently}" Classes="field"/>
+                                    <TextBlock Text="{Binding Advisory.Current}" FontSize="12" TextWrapping="Wrap"/>
+                                    <StackPanel Margin="0,10,0,0" IsVisible="{Binding HasSuggestion}">
+                                        <TextBlock Text="{loc:Str ProductManager.Integrity.Detail.ResolvesTo}" Classes="field"/>
+                                        <TextBlock Text="{Binding Advisory.Suggestion}" FontSize="12" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <TextBlock Text="{loc:Str ProductManager.Integrity.Detail.NoMatch}" FontSize="11" TextWrapping="Wrap"
+                                               Margin="0,10,0,0" Classes="muted" IsVisible="{Binding !HasSuggestion}"/>
+                                    <StackPanel Margin="0,14,0,0" Spacing="6">
+                                        <Button Classes="ghost" HorizontalAlignment="Stretch" Content="{loc:Str ProductManager.Integrity.Detail.RepointAst}"
+                                                IsVisible="{Binding HasSuggestion}" CommandParameter="{Binding}"
+                                                Command="{Binding $parent[UserControl].((vm:ProductIntegrityViewModel)DataContext).FixAstCommand}"
+                                                AutomationProperties.AutomationId="Integrity_RepointAst"/>
+                                        <Button Classes="ghost" HorizontalAlignment="Stretch" Content="{loc:Str ProductManager.Integrity.Detail.ClearAst}"
+                                                IsVisible="{Binding !HasSuggestion}" CommandParameter="{Binding}"
+                                                Command="{Binding $parent[UserControl].((vm:ProductIntegrityViewModel)DataContext).FixAstCommand}"
+                                                AutomationProperties.AutomationId="Integrity_ClearAst"/>
+                                        <Button Classes="ghost" HorizontalAlignment="Stretch" Content="{loc:Str ProductManager.Integrity.Detail.OpenNode}"
+                                                Command="{Binding $parent[UserControl].((vm:ProductIntegrityViewModel)DataContext).OpenNodeCommand}"
+                                                AutomationProperties.AutomationId="Integrity_AstOpenNode"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ContentControl.DataTemplates>
+                    </ContentControl>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

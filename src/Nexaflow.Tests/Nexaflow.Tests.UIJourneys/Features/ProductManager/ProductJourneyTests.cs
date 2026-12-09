@@ -63,6 +63,7 @@ public class ProductJourneyTests : UiJourneyTestBase
         NavigateFileBrowserTo(product);
         CheckDoes("The viewlet opens the product", "Product_ViewletOpen",
                   () => WaitForId("Product_VersionMenu", 15) is not null);
+        CheckPresent("The sunburst", "Product_Sunburst");
 
         // ── The version menu's three cards ────────────────────────────────────────────
         Check("Take snapshot opens its card", () =>
@@ -101,6 +102,14 @@ public class ProductJourneyTests : UiJourneyTestBase
                   () => WaitForId("Integrity_Revalidate", 10) is not null);
         CheckDoes("Re-validate scans the product", "Integrity_Revalidate",
                   () => WaitForId("Integrity_RemoveLink", 30) is not null);
+        Check("The filter narrows the list to one node's rows, and clearing it brings them back", () =>
+        {
+            var all = IssueRows().Length;
+            return TypeInto("Integrity_Filter", "Beta")
+                && WaitForFs(() => IssueRows().Length is > 0 and var shown && shown < all, 3)
+                && TypeInto("Integrity_Filter", "")
+                && WaitForFs(() => IssueRows().Length == all, 3);
+        });
 
         Check("A broken code link offers its class picker", () => SelectIssueShowing("Integrity_CodeDrop"));
         CheckPresent("'Moved?' file picker", "Integrity_FileDrop");
@@ -175,9 +184,30 @@ public class ProductJourneyTests : UiJourneyTestBase
         // one the graph viewer can open in Code.
         Check("A '?' search opens the results page", () =>
             Ask("?Gadget") && WaitForId("ProductSearch_ShowInGraph", 20) is not null);
+        CheckPresent("The results page", "ProductSearchView");
+        CheckPresent("What the search found", "ProductSearch_Status");
+        CheckPresent("The results", "ProductSearch_Results");
         CheckPresent("Open result", "ProductSearch_OpenRow");
+        Check("A query can be typed on the page", () => TypeInto("ProductSearch_Query", "Gadget"));
+        CheckDoes("Search runs it again", "ProductSearch_Run", () => WaitForId("ProductSearch_ShowInGraph", 10) is not null);
         CheckDoes("In graph opens the viewer on that node", "ProductSearch_ShowInGraph",
                   () => WaitForId("Graph_OpenInCode", 15) is not null);
+
+        // ── The graph viewer around it ────────────────────────────────────────────────
+        CheckPresent("The graph viewer", "GraphView");
+        CheckPresent("How deep it shows", "Graph_Depth");
+        CheckPresent("The lowest confidence it draws", "Graph_MinConfidence");
+        CheckDoes("Root re-centres on the product root", "Graph_ResetFocus",
+                  () => WaitForFs(() => WaitForId("Graph_Back", 1)?.IsEnabled == true, 3));
+        CheckDoes("Back returns to the node searched for", "Graph_Back",
+                  () => WaitForFs(() => WaitForId("Graph_Back", 1)?.IsEnabled == false, 3)
+                        && WaitForId("Graph_OpenInCode", 3) is not null);
+        CheckInvoke("Reset view frames the neighbourhood", "Graph_ResetView");
+        Check("The segment list folds and opens", () =>
+            SetToggle("Graph_SegmentsToggle", false) && SetToggle("Graph_SegmentsToggle", true));
+        Check("Hyperedges can be hidden and drawn again", () =>
+            SetToggle("Graph_ToggleHyperEdges", false) && SetToggle("Graph_ToggleHyperEdges", true));
+        CheckInvoke("All shows every segment", "Graph_ShowAllSegments");
         CheckInvoke("Open in Code", "Graph_OpenInCode");
         Check("The app survives opening the node's file", () => !App.HasExited);
 

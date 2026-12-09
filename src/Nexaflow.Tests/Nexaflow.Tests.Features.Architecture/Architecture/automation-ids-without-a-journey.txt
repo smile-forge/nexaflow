@@ -79,28 +79,14 @@ Net_PanelTabs
 
 
 
-# src/Nexaflow.Features/Nexaflow.Features.ProductManager/Graph/Views/GraphView.xaml
-Graph_Back
+# src/Nexaflow.Features/Nexaflow.Features.ProductManager/Graph/Views/GraphView.axaml
+# The cap note says something only past 700 nodes, and the rail is a Border, which UI Automation does not resolve by id.
 Graph_CapNote
-Graph_Depth
-Graph_MinConfidence
-Graph_ResetFocus
-Graph_ResetView
 Graph_SegmentsRail
-Graph_SegmentsToggle
-Graph_ShowAllSegments
-Graph_ToggleHyperEdges
-GraphView
 
-# src/Nexaflow.Features/Nexaflow.Features.ProductManager/Views/ProductIntegrityView.xaml
+# src/Nexaflow.Features/Nexaflow.Features.ProductManager/Views/ProductIntegrityView.axaml
+# Offered only for a stale ast the scan found a replacement for; the journey's fixture has none to offer (it clears one).
 Integrity_RepointAst
-
-# src/Nexaflow.Features/Nexaflow.Features.ProductManager/Views/ProductSearchView.xaml
-ProductSearch_Query
-ProductSearch_Results
-ProductSearch_Run
-ProductSearch_Status
-ProductSearchView
 
 # src/Nexaflow.Features/Nexaflow.Features.Projects/Views/ProjectDetailView.axaml
 Projects_Detail_AddCriterion

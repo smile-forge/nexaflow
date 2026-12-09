@@ -1,32 +1,27 @@
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common.Search;
 using Nexaflow.Features.ProductManager.Services;
-using Nexaflow.Search;
 using Nexaflow.Localization;
+using Nexaflow.Search;
 
 namespace Nexaflow.Features.ProductManager.ViewModels;
 
 /// <summary>
 /// The results page answering <c>?</c> itself — a second search runs here rather than opening a third tab.
 /// <para>
-/// Both halves of the page honour the whole query: a pattern is compiled once and used for the node names
-/// and the source lines alike, and a case-sensitive request re-filters the graph's always-insensitive grep
-/// rather than quietly ignoring the flag (see <see cref="GraphTextSearch"/>).
+/// Both halves of the page honour the whole query: a pattern is compiled once and used for the node names and the source
+/// lines alike, and a case-sensitive request re-filters the graph's always-insensitive grep rather than quietly ignoring the
+/// flag (see <see cref="GraphTextSearch"/>).
 /// </para>
 /// </summary>
 public sealed partial class ProductSearchViewModel : ISearchable
 {
     public string SearchTargetDescription =>
-        $"the knowledge graph of '{System.IO.Path.GetFileName(_productRoot.TrimEnd('\\', '/'))}' — "
+        $"the knowledge graph of '{Path.GetFileName(ProductRoot.TrimEnd('\\', '/'))}' — "
       + "node names (features, types, members, files) and the source behind them";
 
-    /// <summary>Whether the chip should offer previous/next. Always false: the page IS the result list, so
-    /// every row is a match and there is nowhere to step to.</summary>
+    /// <summary>Whether the chip offers previous/next. Never: the page IS the result list, so there is nowhere to step to.</summary>
     public bool HasSearchMatches => false;
 
     [ObservableProperty] private bool _isSearchActive;
@@ -44,35 +39,33 @@ public sealed partial class ProductSearchViewModel : ISearchable
         if (GraphTextSearch.TryCompile(request) is null)
             return SearchOutcome.Unsupported(Str.Format("ProductManager.Search.Outcome.InvalidRegexFormat", request.Text));
 
-        var root = _productRoot;
-
         if (display)
         {
             Query = request.Text.Trim();
             var shown = await RunAndShowAsync(request, ct);
             CurrentSearchTerm = SearchSyntax.Format(request);
             SearchMatchCount  = Results.Count;
-            IsSearchActive    = true;      // a zero-match search is still a result the user should see
-            return Rows(shown);
+            IsSearchActive    = true;      // a zero-match search is still a result the reader should see
+            return Outcome(shown);
         }
 
-        // Not displaying: run the same passes without touching the page the user is looking at.
-        var found = await Task.Run(() => Run(root, request, ct), ct).ConfigureAwait(false);
-        return Rows(found.Rows);
+        // Not displaying: the same passes, without touching the page the reader is looking at.
+        var found = await Task.Run(() => _search.Run(request, ct), ct).ConfigureAwait(false);
+        return Outcome(Rows(found));
     }
 
-    private static SearchOutcome Rows(IReadOnlyCollection<ProductSearchRow> rows) =>
+    private static SearchOutcome Outcome(IReadOnlyCollection<ProductSearchRow> rows) =>
         rows.Count == 0
             ? SearchOutcome.None()
-            : SearchOutcome.Found(rows.Select(r => new SearchHit(
+            : SearchOutcome.Found([.. rows.Select(r => new SearchHit(
                   r.NodeId,                                     // the id every graph tool takes
                   $"[{r.Kind}] {r.Label}",
-                  r.IsSourceHit ? $"{r.Detail} — {r.Text}" : r.Detail)).ToList());
+                  r.IsSourceHit ? $"{r.Detail} — {r.Text}" : r.Detail))]);
 
     /// <summary>Narrows the page to the rows the agent kept, by node id.</summary>
     public Task<bool> ShowResultsAsync(IReadOnlyList<SearchHit> hits, CancellationToken ct)
     {
-        var ids = hits.Select(h => h.Id).ToHashSet(System.StringComparer.Ordinal);
+        var ids = hits.Select(h => h.Id).ToHashSet(StringComparer.Ordinal);
         if (ids.Count == 0) return Task.FromResult(false);
 
         var kept = Results.Where(r => ids.Contains(r.NodeId)).ToList();
@@ -88,8 +81,8 @@ public sealed partial class ProductSearchViewModel : ISearchable
         return Task.FromResult(true);
     }
 
-    /// <summary>Dismisses the chip and puts the full result set back by re-running the query — the rows the
-    /// agent dropped are gone from the list, so there is nothing to un-hide.</summary>
+    /// <summary>Dismisses the chip and puts the full result set back by running the query again — the rows the agent dropped
+    /// are gone from the list, so there is nothing to un-hide.</summary>
     [RelayCommand]
     private async Task ClearSearch()
     {
@@ -99,8 +92,7 @@ public sealed partial class ProductSearchViewModel : ISearchable
         await SearchAsync();
     }
 
-    /// <summary>Declared rather than omitted so the chip's bindings resolve instead of failing silently.
-    /// The page is the result list — see <see cref="HasSearchMatches"/>.</summary>
+    /// <summary>Declared so the chip's bindings resolve; the page is the result list — see <see cref="HasSearchMatches"/>.</summary>
     [RelayCommand] private void FindNextMatch() { }
 
     [RelayCommand] private void FindPreviousMatch() { }

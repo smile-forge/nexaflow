@@ -4,9 +4,9 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Common.Viewlets;
 using Nexaflow.Features.ProductManager.ClientTools;
-using Nexaflow.Services.Initiatives.Product.Model;
-using Nexaflow.Services.Initiatives.Product.Services;
+using Nexaflow.Features.ProductManager.Model;
 using Nexaflow.Localization;
+using Nexaflow.Services.Initiatives.Product.Services;
 
 namespace Nexaflow.Features.ProductManager.ViewModels;
 
@@ -28,12 +28,10 @@ public sealed partial class ProductViewletViewModel(IShellServices shell, string
             Title = string.IsNullOrWhiteSpace(state.Product.Product)
                 ? Str.Get("ProductManager.Viewlet.Name") : Str.Format("ProductManager.Viewlet.TitleFormat", state.Product.Product);
 
-            var leaves  = state.Nodes.Values.Where(n => n.Children.All(c => !state.Nodes.ContainsKey(c))).ToList();
-            var done    = leaves.Count(n => n.Status == Status.Done);
-            var faulted = state.Nodes.Values.Count(n => n.Status == Status.Faulted);
-            Summary = faulted > 0
-                ? Str.Format("ProductManager.Viewlet.SummaryFaultedFormat", state.Nodes.Count, done, leaves.Count, faulted)
-                : Str.Format("ProductManager.Viewlet.SummaryFormat", state.Nodes.Count, done, leaves.Count);
+            var p = ProductScope.Progress(state);
+            Summary = p.Faulted > 0
+                ? Str.Format("ProductManager.Viewlet.SummaryFaultedFormat", p.Nodes, p.DoneLeaves, p.Leaves, p.Faulted)
+                : Str.Format("ProductManager.Viewlet.SummaryFormat", p.Nodes, p.DoneLeaves, p.Leaves);
         }
         catch
         {
@@ -42,7 +40,7 @@ public sealed partial class ProductViewletViewModel(IShellServices shell, string
     }
 
     [RelayCommand]
-    private void Open() => shell.OpenTab("ProductManager", new() { ["path"] = folderPath });
+    private void Open() => shell.OpenTab(ProductManagerTabRegistration.StaticPageKind, new() { ["path"] = folderPath });
 
     public string? GetContext()
     {

@@ -34,14 +34,7 @@
 
 
 
-src/Nexaflow.Features/Nexaflow.Features.ProductManager/Graph/ViewModels/CommunitySegmentViewModel.cs
-src/Nexaflow.Features/Nexaflow.Features.ProductManager/Graph/ViewModels/GraphEdgeViewModel.cs
-src/Nexaflow.Features/Nexaflow.Features.ProductManager/Graph/ViewModels/GraphHyperEdgeViewModel.cs
-src/Nexaflow.Features/Nexaflow.Features.ProductManager/ViewModels/IntegrityRows.cs
-src/Nexaflow.Features/Nexaflow.Features.ProductManager/ViewModels/ProductDetailRows.cs
-src/Nexaflow.Features/Nexaflow.Features.ProductManager/ViewModels/ProductIntegrityViewModel.cs
-src/Nexaflow.Features/Nexaflow.Features.ProductManager/ViewModels/ProductViewModel.cs
-src/Nexaflow.Features/Nexaflow.Features.ProductManager/ViewModels/RestructureNode.cs
+
 
 
 

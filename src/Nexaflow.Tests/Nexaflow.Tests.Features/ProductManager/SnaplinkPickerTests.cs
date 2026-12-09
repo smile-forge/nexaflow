@@ -35,8 +35,8 @@ public class SnaplinkPickerTests
 
         var picker = new SnaplinkPickerViewModel(_root);
 
-        Assert.IsTrue(picker.Roots.Any(n => n is { Name: "a.md", IsDir: false }));
-        Assert.IsTrue(picker.Roots.Any(n => n is { Name: "sub", IsDir: true }));
+        Assert.IsTrue(picker.Roots.Any(n => n is { Name: "a.md", IsFolder: false }));
+        Assert.IsTrue(picker.Roots.Any(n => n is { Name: "sub", IsFolder: true }));
         Assert.IsFalse(picker.Roots.Any(n => n.Name == ".git"));
     }
 
@@ -46,7 +46,7 @@ public class SnaplinkPickerTests
         File.WriteAllText(Path.Combine(_root, "spec.md"), "# Top\n\n## Sub A\n\nbody\n\n## Sub B\n");
         var picker = new SnaplinkPickerViewModel(_root);
 
-        picker.SelectFile(picker.Roots.Single(n => n.Name == "spec.md"));
+        picker.SelectedFile = picker.Roots.Single(n => n.Name == "spec.md");
 
         Assert.AreEqual("(whole file)", picker.Targets[0].Label);
         var subA = picker.Targets.Single(t => t.Label == "Sub A");

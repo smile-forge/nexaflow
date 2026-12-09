@@ -1,0 +1,477 @@
+<!--
+    The Product page: the version picker and its ⋮ menu over the sunburst on the left; on the right the part of the tree in
+    focus — its status split, its concerns, what needs attention, and either the root's count tiles or the node's properties.
+    Over it all, the four cards the ⋮ menu and the 🔗 buttons open: take snapshot, settings, snaplinks, restructure. The tab's
+    own breadcrumb bar is the navigation path. DataContext = a ProductViewModel.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.ProductManager.ViewModels"
+             xmlns:pv="using:Nexaflow.Features.ProductManager.Views"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:drop="using:Nexaflow.Visuals.Avalonia.Common.Dropping"
+             xmlns:trees="using:Nexaflow.Visuals.Avalonia.Common.Trees"
+             x:Class="Nexaflow.Features.ProductManager.Views.ProductView"
+             x:DataType="vm:ProductViewModel"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.ProductManager/Views/ProductStyles.axaml"/>
+
+        <!-- A restructure row answers to its title, so a screen reader and a journey find it by what it says. -->
+        <Style Selector="trees|NexaTree#RestructureTree trees|NexaTreeItem" x:DataType="vm:RestructureNode">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+        </Style>
+        <Style Selector="trees|NexaTree#RestructureTree trees|NexaTreeItem.dropTarget">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+        </Style>
+        <Style Selector="trees|NexaTree#PickerTree trees|NexaTreeItem" x:DataType="vm:FileNode">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+        </Style>
+        <Style Selector="TabControl.linkTabs TabItem">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="MinHeight" Value="0"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- Says so while the knowledge graph is missing or behind and something is being done about it; gone the rest of
+             the time, because a banner on every page open stops being read. -->
+        <Border Grid.Row="0" Background="{DynamicResource AccentBrush}" Padding="10,5"
+                IsVisible="{Binding GraphBanner, Converter={x:Static pv:ProductConverters.HasText}}">
+            <TextBlock Text="{Binding GraphBanner}" Foreground="{DynamicResource OnAccentBrush}" TextTrimming="CharacterEllipsis"/>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="280"/>
+                <ColumnDefinition Width="5"/>
+                <ColumnDefinition Width="1.15*" MinWidth="340"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- ══ Left: the version bar over the sunburst ══ -->
+            <Grid Grid.Column="0" Margin="8" RowDefinitions="Auto,*">
+                <Grid Grid.Row="0" Margin="0,0,0,4" ColumnDefinitions="*,Auto">
+                    <ComboBox Grid.Column="0" Width="170" HorizontalAlignment="Left"
+                              ItemsSource="{Binding Versions}" SelectedItem="{Binding SelectedVersion}"
+                              ToolTip.Tip="{loc:Str ProductManager.Toolbar.VersionTip}"/>
+                    <Button Grid.Column="1" x:Name="VersionMenuButton" Classes="icon" Click="VersionMenu_Click"
+                            ToolTip.Tip="{loc:Str ProductManager.Toolbar.VersionMenuTip}"
+                            AutomationProperties.AutomationId="Product_VersionMenu">
+                        <TextBlock Text="⋮" FontSize="16"/>
+                    </Button>
+                </Grid>
+
+                <Panel Grid.Row="1">
+                    <vcc:SunburstControl x:Name="Sunburst" IsVisible="{Binding HasNodes}"
+                                         StrokeBrush="{DynamicResource BgBrush}"
+                                         AutomationProperties.AutomationId="Product_Sunburst"
+                                         AutomationProperties.AccessibilityView="Content"
+                                         AutomationProperties.Name="{Binding ProductName}"/>
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasNodes}">
+                        <TextBlock Text="🧭" FontSize="40" HorizontalAlignment="Center" Opacity="0.4"/>
+                        <TextBlock Text="{loc:Str ProductManager.Empty.NoComponents}" Classes="muted"
+                                   FontSize="13" Margin="0,8,0,12" HorizontalAlignment="Center"/>
+                        <Button Classes="ghost" HorizontalAlignment="Center" Command="{Binding AddChildCommand}"
+                                AutomationProperties.AutomationId="Product_AddRoot">
+                            <TextBlock Text="{loc:Str ProductManager.Empty.AddRootNode}"/>
+                        </Button>
+                    </StackPanel>
+                </Panel>
+            </Grid>
+
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}"/>
+
+            <!-- ══ Right: the part of the tree in focus ══ -->
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="22,18,22,22">
+
+                    <TextBlock Text="{Binding HeaderTitle}" FontSize="18" FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
+
+                    <!-- The scope's status split, then in words. -->
+                    <pv:StatusStrip Height="8" Margin="0,14,0,4" Count="{Binding ScopeCount}"/>
+                    <TextBlock Text="{Binding Caption}" FontSize="12" Classes="muted" Margin="0,0,0,16"/>
+
+                    <!-- Cross-cutting concern boxes; "+ concern" shows while the pointer is over them. -->
+                    <StackPanel Classes="hoverHost" IsVisible="{Binding IsNodeSelected}">
+                        <ItemsControl ItemsSource="{Binding ConcernBoxes}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ConcernBox">
+                                    <Border Classes="hoverHost" Background="{DynamicResource SurfaceBrush}" CornerRadius="8"
+                                            Padding="12,8" Margin="0,0,10,10" MinWidth="118">
+                                        <StackPanel>
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="{Binding Tag}" FontSize="12" Classes="muted" VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                                <Button Grid.Column="1" Classes="icon small reveal" Command="{Binding RemoveCommand}"
+                                                        IsEnabled="{Binding IsEditable}"
+                                                        ToolTip.Tip="{loc:Str ProductManager.Detail.Concern.RemoveTip}"
+                                                        AutomationProperties.AutomationId="Product_ConcernRemove">
+                                                    <TextBlock Text="✕" FontSize="8"/>
+                                                </Button>
+                                            </Grid>
+                                            <Grid Margin="0,6,0,0" ColumnDefinitions="*,Auto">
+                                                <Button Classes="pill" HorizontalAlignment="Left" Command="{Binding CycleCommand}"
+                                                        IsEnabled="{Binding IsEditable}"
+                                                        pv:Paint.BackgroundKey="{Binding Status, Converter={x:Static pv:ProductConverters.StatusKey}}"
+                                                        ToolTip.Tip="{loc:Str ProductManager.Detail.CycleStatusTip}"
+                                                        AutomationProperties.AutomationId="Product_ConcernCycle">
+                                                    <TextBlock Text="{Binding Status, Converter={x:Static pv:ProductConverters.StatusText}}"/>
+                                                </Button>
+                                                <Button Grid.Column="1" Classes="icon small reveal invite" Classes.linked="{Binding HasSnaplinks}"
+                                                        Margin="6,0,0,0" Click="ConcernAttach_Click"
+                                                        ToolTip.Tip="{loc:Str ProductManager.Detail.Concern.SnaplinksTip}"
+                                                        AutomationProperties.AutomationId="Product_ConcernAttach">
+                                                    <TextBlock Text="🔗" FontSize="9"/>
+                                                </Button>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Classes="ghost reveal" HorizontalAlignment="Left" Margin="0,0,0,4" Click="AddConcern_Click"
+                                IsEnabled="{Binding IsEditable}"
+                                IsVisible="{Binding HasAddableConcerns}"
+                                AutomationProperties.AutomationId="Product_AddConcern">
+                            <TextBlock Text="{loc:Str ProductManager.Detail.Concern.Add}"/>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- What needs attention — gone entirely while nothing is faulted. -->
+                    <StackPanel IsVisible="{Binding HasNeedsAttention}">
+                        <TextBlock Text="{loc:Str ProductManager.Detail.NeedsAttention}" Classes="section"
+                                   Foreground="{DynamicResource DangerBrush}"/>
+                        <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="2">
+                            <ItemsControl ItemsSource="{Binding NeedsAttention}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:AttentionRow">
+                                        <Button Classes="row" CommandParameter="{Binding Id}"
+                                                Command="{Binding $parent[UserControl].((vm:ProductViewModel)DataContext).NavigateToNodeCommand}"
+                                                ToolTip.Tip="{loc:Str ProductManager.Detail.NeedsAttentionGoTip}"
+                                                AutomationProperties.AutomationId="Product_AttentionRow">
+                                            <Grid ColumnDefinitions="Auto,*">
+                                                <Border Classes="badge" VerticalAlignment="Top" Margin="0,0,10,0"
+                                                        pv:Paint.BackgroundKey="{Binding Status, Converter={x:Static pv:ProductConverters.StatusKey}}">
+                                                    <TextBlock Text="{Binding Status, Converter={x:Static pv:ProductConverters.StatusText}}"/>
+                                                </Border>
+                                                <StackPanel Grid.Column="1">
+                                                    <TextBlock Text="{Binding Title}" FontSize="13" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding Note}" FontSize="12" Classes="muted" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Which snapshot this is (only on one). -->
+                    <TextBlock Text="{Binding VersionInfoLine}" FontSize="12" Classes="muted" Margin="0,16,0,0"
+                               IsVisible="{Binding ShowVersionInfo}"/>
+
+                    <!-- ══ The product root: count tiles, in the slot a node shows its properties ══ -->
+                    <StackPanel IsVisible="{Binding IsRootSelected}">
+                        <TextBlock Text="{loc:Str ProductManager.Detail.Checks}" Classes="section"/>
+                        <ItemsControl ItemsSource="{Binding RootWidgets}" Margin="0,2,0,0">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:CountWidget">
+                                    <Button Classes="tile" Command="{Binding OpenCommand}" Margin="0,0,8,8"
+                                            AutomationProperties.AutomationId="Product_RootWidget">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Icon}" FontSize="13" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding Count}" FontSize="20" FontWeight="SemiBold"
+                                                           pv:Paint.ForegroundKey="{Binding IsAlarming, Converter={x:Static pv:ProductConverters.AlarmKey}}"/>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Label}" FontSize="11" Margin="0,2,0,0" Classes="muted"/>
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding IntegrityCheckedLine}" FontSize="11" Classes="muted" Margin="0,2,0,0"/>
+                    </StackPanel>
+
+                    <!-- ══ A node: its properties ══ -->
+                    <StackPanel IsVisible="{Binding IsNodeSelected}" IsEnabled="{Binding IsEditable}">
+                        <TextBlock Text="{loc:Str ProductManager.Detail.Properties}" Classes="section"/>
+                        <Border Classes="hoverHost" Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,2,0,0">
+                            <StackPanel>
+                                <!-- Title, and the status pill beside it -->
+                                <Grid Margin="0,0,0,8" ColumnDefinitions="*,Auto">
+                                    <StackPanel>
+                                        <TextBlock Text="{loc:Str ProductManager.Detail.Title}" FontSize="11" Classes="muted"/>
+                                        <TextBox Text="{Binding DetailTitle, UpdateSourceTrigger=LostFocus}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Margin="8,0,0,0">
+                                        <Button Classes="pill" Padding="10,5" HorizontalAlignment="Right"
+                                                Command="{Binding CycleDetailStatusCommand}" IsEnabled="{Binding CanCycleStatus}"
+                                                pv:Paint.BackgroundKey="{Binding DetailStatus, Converter={x:Static pv:ProductConverters.StatusKey}}"
+                                                ToolTip.Tip="{loc:Str ProductManager.Detail.CycleStatusTip}"
+                                                AutomationProperties.AutomationId="Product_StatusCycle">
+                                            <TextBlock Text="{Binding DetailStatus, Converter={x:Static pv:ProductConverters.StatusText}}"/>
+                                        </Button>
+                                        <!-- a parent's status is rolled up from its children — read-only -->
+                                        <TextBlock Text="{loc:Str ProductManager.Detail.Derived}" FontSize="9" Classes="muted"
+                                                   HorizontalAlignment="Right" Margin="0,2,2,0" IsVisible="{Binding IsStatusDerived}"/>
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Text="{loc:Str ProductManager.Detail.Description}" FontSize="11" Classes="muted"/>
+                                <TextBox Text="{Binding DetailDescription, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True"
+                                         TextWrapping="Wrap" MinLines="2" Margin="0,2,0,8"/>
+                                <TextBlock Text="{loc:Str ProductManager.Detail.Note}" FontSize="11" Classes="muted"/>
+                                <TextBox Text="{Binding DetailNote, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True"
+                                         TextWrapping="Wrap" MinLines="2" Margin="0,2,0,0"/>
+
+                                <!-- The node's own snaplinks: their count and 🔗, shown when there are some, else on hover -->
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                                    <TextBlock Text="{Binding NodeSnaplinkCount}" FontSize="11" Classes="muted" VerticalAlignment="Center"
+                                               Margin="0,0,4,0" IsVisible="{Binding HasNodeSnaplinks}"/>
+                                    <Button Classes="icon small reveal invite" Classes.linked="{Binding HasNodeSnaplinks}" Click="NodeAttach_Click"
+                                            Width="22" Height="22"
+                                            ToolTip.Tip="{loc:Str ProductManager.Detail.AttachmentsTip}"
+                                            AutomationProperties.AutomationId="Product_NodeAttach">
+                                        <TextBlock Text="🔗" FontSize="12"/>
+                                    </Button>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- ══ Take snapshot ══ -->
+        <vcc:ModalCard Grid.RowSpan="2" ZIndex="21" Header="{loc:Str ProductManager.Snapshot.Take}" CardWidth="360"
+                       IsOpen="{Binding TakeSnapshotVisible}" CancelCommand="{Binding CancelTakeSnapshotCommand}">
+            <StackPanel>
+                <TextBlock Text="{loc:Str ProductManager.Snapshot.Explain}" FontSize="11" Classes="muted" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                <TextBlock Text="{loc:Str ProductManager.Snapshot.VersionLabel}" FontSize="11" Classes="muted"/>
+                <TextBox Text="{Binding NewSnapshotVersion}" Margin="0,2,0,16">
+                    <TextBox.KeyBindings>
+                        <KeyBinding Gesture="Enter" Command="{Binding ConfirmTakeSnapshotCommand}"/>
+                    </TextBox.KeyBindings>
+                </TextBox>
+                <Button Classes="ghost" HorizontalAlignment="Stretch" Content="{loc:Str ProductManager.Snapshot.Take}"
+                        Command="{Binding ConfirmTakeSnapshotCommand}" Margin="0,0,0,6"
+                        AutomationProperties.AutomationId="Product_SnapshotTake"/>
+                <Button Classes="ghost" HorizontalAlignment="Stretch" Content="{loc:Str ProductManager.Dialog.Cancel}"
+                        Command="{Binding CancelTakeSnapshotCommand}"
+                        AutomationProperties.AutomationId="Product_SnapshotCancel"/>
+            </StackPanel>
+        </vcc:ModalCard>
+
+        <!-- ══ Settings ══ -->
+        <vcc:ModalCard Grid.RowSpan="2" ZIndex="21" Header="{loc:Str ProductManager.Settings.Header}" CardWidth="360"
+                       IsOpen="{Binding SettingsVisible}" CancelCommand="{Binding CancelSettingsCommand}">
+            <StackPanel>
+                <TextBlock Text="{loc:Str ProductManager.Settings.ExportFolder}" FontSize="11" Classes="muted"/>
+                <TextBox Text="{Binding SettingsExportDir}" Margin="0,2,0,16">
+                    <TextBox.KeyBindings>
+                        <KeyBinding Gesture="Enter" Command="{Binding ConfirmSettingsCommand}"/>
+                    </TextBox.KeyBindings>
+                </TextBox>
+                <TextBlock Text="{loc:Str ProductManager.Settings.Concerns}" FontSize="11" Classes="muted" Margin="0,0,0,4"/>
+                <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding SettingsConcerns}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ConcernDefRow">
+                                <Grid Margin="0,0,0,4" ColumnDefinitions="Auto,*,Auto,Auto">
+                                    <CheckBox IsChecked="{Binding IsDefault}" VerticalAlignment="Center"
+                                              ToolTip.Tip="{loc:Str ProductManager.Settings.DefaultTip}"
+                                              AutomationProperties.Name="{Binding Name}"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                    <CheckBox Grid.Column="2" Content="🔗" IsChecked="{Binding RequiresSnaplink}" VerticalAlignment="Center" Margin="8,0,0,0"
+                                              ToolTip.Tip="{loc:Str ProductManager.Settings.RequiresSnaplinkTip}"/>
+                                    <Button Grid.Column="3" Classes="icon small remove" Command="{Binding RemoveCommand}" Margin="8,0,0,0"
+                                            ToolTip.Tip="{loc:Str ProductManager.Detail.Concern.RemoveTip}"
+                                            AutomationProperties.AutomationId="Product_SettingsConcernRemove">
+                                        <TextBlock Text="✕" FontSize="9"/>
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <Grid Margin="0,4,0,16" ColumnDefinitions="*,Auto">
+                    <TextBox Text="{Binding NewSettingsConcern}" Margin="0,0,8,0"
+                             PlaceholderText="{loc:Str ProductManager.Settings.Concerns}"
+                             AutomationProperties.AutomationId="Product_SettingsNewConcern">
+                        <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding AddSettingsConcernCommand}"/>
+                        </TextBox.KeyBindings>
+                    </TextBox>
+                    <Button Grid.Column="1" Classes="ghost" Command="{Binding AddSettingsConcernCommand}"
+                            AutomationProperties.AutomationId="Product_SettingsConcernAdd">
+                        <TextBlock Text="{loc:Str ProductManager.Settings.AddConcern}"/>
+                    </Button>
+                </Grid>
+                <Button Classes="ghost" HorizontalAlignment="Stretch" Content="{loc:Str ProductManager.Settings.Save}"
+                        Command="{Binding ConfirmSettingsCommand}" Margin="0,0,0,6"
+                        AutomationProperties.AutomationId="Product_SettingsSave"/>
+                <Button Classes="ghost" HorizontalAlignment="Stretch" Content="{loc:Str ProductManager.Dialog.Cancel}"
+                        Command="{Binding CancelSettingsCommand}"
+                        AutomationProperties.AutomationId="Product_SettingsCancel"/>
+            </StackPanel>
+        </vcc:ModalCard>
+
+        <!-- ══ Snaplinks: a concern's or the node's — those it has, then a file or a URL to add ══ -->
+        <vcc:ModalCard Grid.RowSpan="2" ZIndex="22" CardWidth="600"
+                       IsOpen="{Binding ConcernSnaplinksVisible}" CancelCommand="{Binding CloseConcernSnaplinksCommand}">
+            <StackPanel>
+                <Grid Margin="0,0,0,10" ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding ConcernSnaplinksTitle}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Button Grid.Column="1" Classes="icon small" Command="{Binding CloseConcernSnaplinksCommand}"
+                            ToolTip.Tip="{loc:Str ProductManager.Dialog.Close}"
+                            AutomationProperties.AutomationId="Product_SnaplinksCloseX">
+                        <TextBlock Text="✕" FontSize="12"/>
+                    </Button>
+                </Grid>
+
+                <!-- The links it has: open ↗ or remove ✕ -->
+                <ScrollViewer MaxHeight="120" Margin="0,0,0,12" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding ConcernSnaplinkRows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SnaplinkRow">
+                                <Border Background="{DynamicResource Surface2Brush}" CornerRadius="6" Padding="8,5" Margin="0,0,0,4">
+                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                                        <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="3" Padding="5,1" Margin="0,0,8,0">
+                                            <TextBlock Text="{Binding Type}" FontSize="10" Classes="muted"/>
+                                        </Border>
+                                        <TextBlock Grid.Column="1" Text="{Binding Display}" FontSize="12" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Display}"/>
+                                        <Button Grid.Column="2" Classes="icon small" Command="{Binding OpenCommand}"
+                                                ToolTip.Tip="{loc:Str ProductManager.Snaplinks.OpenTip}"
+                                                AutomationProperties.AutomationId="Product_SnaplinkOpen">
+                                            <TextBlock Text="↗" FontSize="11"/>
+                                        </Button>
+                                        <Button Grid.Column="3" Classes="icon small remove" Command="{Binding RemoveCommand}" Margin="2,0,0,0"
+                                                ToolTip.Tip="{loc:Str ProductManager.Snaplinks.RemoveTip}"
+                                                AutomationProperties.AutomationId="Product_SnaplinkRemove">
+                                            <TextBlock Text="✕" FontSize="9"/>
+                                        </Button>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <!-- Two ways to add one: a file (a heading, a type, a member) or a URL -->
+                <TabControl Classes="linkTabs" Margin="0,0,0,12">
+                    <TabItem Header="{loc:Str ProductManager.Snaplinks.LinkFile}" AutomationProperties.Name="{loc:Str ProductManager.Snaplinks.LinkFile}">
+                    <!-- Drawn over the picker the card opened with: there is none until a card is open. -->
+                    <ContentControl Content="{Binding Picker}" Margin="0,10,0,0">
+                    <ContentControl.ContentTemplate>
+                    <DataTemplate x:DataType="vm:SnaplinkPickerViewModel">
+                    <StackPanel>
+                            <TextBlock Text="{loc:Str ProductManager.Snaplinks.PickHint}" FontSize="11" Classes="muted" Margin="0,0,0,4"/>
+                            <Grid Height="230" ColumnDefinitions="*,8,*">
+                                <Border Classes="well">
+                                <trees:NexaTree x:Name="PickerTree" Roots="{Binding Roots}" SelectedNode="{Binding SelectedFile, Mode=TwoWay}">
+                                        <trees:NexaTree.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:FileNode">
+                                                <TextBlock Text="{Binding Name}" FontSize="12"/>
+                                            </DataTemplate>
+                                        </trees:NexaTree.ItemTemplate>
+                                    </trees:NexaTree>
+                                </Border>
+                                <Border Grid.Column="2" Classes="well">
+                                <ListBox Classes="rows" ItemsSource="{Binding Targets}" SelectedItem="{Binding SelectedTarget, Mode=TwoWay}">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:SnaplinkTarget">
+                                                <TextBlock Text="{Binding Label}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                           Margin="{Binding Depth, Converter={x:Static pv:ProductConverters.Indent}}"/>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Border>
+                            </Grid>
+                            <TextBlock Text="{Binding SelectedFileLabel}" FontSize="11" Classes="muted"
+                                       TextTrimming="CharacterEllipsis" Margin="0,6,0,8"/>
+                                       <Button Classes="ghost" HorizontalAlignment="Left" IsEnabled="{Binding HasSelectedTarget}"
+                                       Command="{Binding $parent[UserControl].((vm:ProductViewModel)DataContext).AddPickedSnaplinkCommand}"
+                                    AutomationProperties.AutomationId="Product_SnaplinkAddPicked">
+                                <TextBlock Text="{loc:Str ProductManager.Snaplinks.AddSelected}"/>
+                            </Button>
+                        </StackPanel>
+                        </DataTemplate>
+                        </ContentControl.ContentTemplate>
+                        </ContentControl>
+                    </TabItem>
+
+                    <TabItem Header="{loc:Str ProductManager.Snaplinks.LinkUrl}" AutomationProperties.Name="{loc:Str ProductManager.Snaplinks.LinkUrl}">
+                        <StackPanel Margin="0,10,0,0">
+                            <TextBox Text="{Binding NewSnaplinkUrl}" Margin="0,0,0,8" PlaceholderText="https://"
+                                     AutomationProperties.AutomationId="Product_SnaplinkUrl">
+                                <TextBox.KeyBindings>
+                                    <KeyBinding Gesture="Enter" Command="{Binding AddConcernUrlCommand}"/>
+                                </TextBox.KeyBindings>
+                            </TextBox>
+                            <Border drop:DropSurface.Target="{Binding UrlDrops}" Height="150" CornerRadius="6"
+                                    Background="{DynamicResource BgBrush}" BorderBrush="{DynamicResource BorderLightBrush}"
+                                    BorderThickness="1" Margin="0,0,0,8">
+                                <TextBlock Text="{loc:Str ProductManager.Snaplinks.DropUrl}" Classes="muted" FontSize="12"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                            </Border>
+                            <Button Classes="ghost" HorizontalAlignment="Left" Command="{Binding AddConcernUrlCommand}"
+                                    IsEnabled="{Binding HasNewSnaplinkUrl}"
+                                    AutomationProperties.AutomationId="Product_SnaplinkAddUrl">
+                                <TextBlock Text="{loc:Str ProductManager.Snaplinks.AddUrl}"/>
+                            </Button>
+                        </StackPanel>
+                    </TabItem>
+                </TabControl>
+
+                <Button Classes="ghost" HorizontalAlignment="Stretch" Content="{loc:Str ProductManager.Dialog.Close}"
+                        Command="{Binding CloseConcernSnaplinksCommand}"
+                        AutomationProperties.AutomationId="Product_SnaplinksClose"/>
+            </StackPanel>
+        </vcc:ModalCard>
+
+        <!-- ══ Restructure: the whole tree, a node dragged onto another to move under it ══ -->
+        <vcc:ModalCard Grid.RowSpan="2" ZIndex="23" CardWidth="460" CardMaxHeight="640"
+                       IsOpen="{Binding RestructureVisible}" CancelCommand="{Binding CloseRestructureCommand}">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,8" ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{loc:Str ProductManager.Restructure.Header}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Button Grid.Column="1" Classes="icon small" Command="{Binding CloseRestructureCommand}"
+                            ToolTip.Tip="{loc:Str ProductManager.Dialog.Close}"
+                            AutomationProperties.AutomationId="Product_RestructureCloseX">
+                        <TextBlock Text="✕" FontSize="12"/>
+                    </Button>
+                </Grid>
+                <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" FontSize="11" Classes="muted" Margin="0,0,0,8"
+                           Text="{loc:Str ProductManager.Restructure.Explain}"/>
+                <Button DockPanel.Dock="Bottom" Classes="ghost" HorizontalAlignment="Stretch" Margin="0,10,0,0"
+                        Content="{loc:Str ProductManager.Restructure.Done}" Command="{Binding CloseRestructureCommand}"
+                        AutomationProperties.AutomationId="Product_RestructureDone"/>
+                <Border Classes="well">
+                    <trees:NexaTree x:Name="RestructureTree" Roots="{Binding RestructureRoots}" MinHeight="280">
+                        <trees:NexaTree.ItemTemplate>
+                            <DataTemplate x:DataType="vm:RestructureNode">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Border Width="7" Height="7" CornerRadius="3.5" VerticalAlignment="Center" IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                             pv:Paint.BackgroundKey="{Binding Status, Converter={x:Static pv:ProductConverters.StatusKey}}"/>
+                                    <TextBlock Text="{Binding Title}" FontSize="12" Padding="2,1"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </trees:NexaTree.ItemTemplate>
+                    </trees:NexaTree>
+                </Border>
+            </DockPanel>
+        </vcc:ModalCard>
+    </Grid>
+</UserControl>
