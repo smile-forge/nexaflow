@@ -174,7 +174,7 @@ public sealed partial class WslShellViewModel : ObservableObject, IPageViewModel
         if (path.Length < 3 || path.AsSpan().ContainsAny('\r', '\n') || !Path.IsPathFullyQualified(path)) return null;
 
         var linux = _session.Route.Files.TryToVirtual(path) is { } inDistro && inDistro.StartsWith(_distroRoot, StringComparison.OrdinalIgnoreCase)
-            ? _session.Dialect.FormatPathWord(inDistro)
+            ? _session.Dialect.FormatPathWord(path)   // the dialect names a Windows path as its shell does; never a path already turned
             : _drives.ToLinux(path) is { } mounted ? PosixShellDialect.ExactWord(mounted) : null;
         return linux is null ? null : bracketed ? Open + linux + Close : linux;
     }
