@@ -226,7 +226,7 @@ public class UsbJourneyTests : UsbJourneyBase
                     foreach (var id in always) CheckExists($"{tool}: {id}", id);
         }
 
-        if (Exists("Store_Refresh")) CheckInvoke("storage: read the volumes again", "Store_Refresh");
+        if (Exists("UsbStorage_Refresh")) CheckInvoke("storage: read the volumes again", "UsbStorage_Refresh");
 
         Check("Interfaces", () => Select("UsbDevice_Tab_Interfaces"));
         CheckPresent("the device's structure", "UsbDevice_Structure");
@@ -270,78 +270,19 @@ public class UsbJourneyTests : UsbJourneyBase
 
     // ── A USB disk ─────────────────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>A disk's volumes in the store browser, used as the file browser is: the folder tree and the list,
-    /// each right-click menu, a click on blank space, a folder opened and left with Backspace, and the picker Add
-    /// files opens — cancelled.</summary>
+    /// <summary>A disk's volumes, each with its file system and room, and one opened in a file browser tab — where its files are
+    /// browsed, copied and changed as any disk's are.</summary>
     void DiskPage(UsbDeviceNode disk)
     {
         if (!Opened("the disk's page opens", disk)) return;
-        Check("its volume is the folder tree's root", () => WaitForId("Store_Tree", 15)?.AsTree().Items.Length > 0);
-        Check("the volume's root is listed", () => WaitForFs(() => WaitForId("Store_Entries", 1)?.AsListBox().Items.Length > 0, 15));
+        Check("its volumes are listed, each to be opened", () => WaitForFs(() => CountOf("UsbStorage_OpenVolume") > 0, 15));
         foreach (var id in StorageControls) CheckExists(id, id);
-        Check("nothing above the volume's root", () => WaitForId("Store_Up", 5) is { IsEnabled: false });
         Shoot("20-storage");
 
-        if (WaitForId("Store_Entries", 5)?.AsListBox() is not { Items.Length: > 0 } list) return;
-        var first = list.Items[0];
-
-        // The menus a right-click opens, each drawn in the app's theme — photographed off the window, where they open.
-        Check("right-click on a row offers Copy path", () => RightClick(CentreOf(first)) && MenuItemNamed("Copy path") is not null);
-        ShootWindowArea(ShotFolder, "21-row-menu");
-        Keyboard.Type(VirtualKeyShort.ESCAPE);
-        Check("the right-clicked row is the one selected", () => first.AsListBoxItem().IsSelected);
-
-        var area = list.BoundingRectangle;
-        var blank = new System.Drawing.Point(area.X + area.Width / 2, area.Bottom - 12);
-        Check("a click on blank space clears the selection", () =>
-        {
-            Mouse.Click(blank);
-            return WaitForFs(() => !first.AsListBoxItem().IsSelected, 2);
-        });
-        Check("right-click on blank space offers New folder", () => RightClick(blank) && MenuItemNamed("New folder…") is not null);
-        ShootWindowArea(ShotFolder, "22-blank-menu");
-        Keyboard.Type(VirtualKeyShort.ESCAPE);
-
-        Check("right-click on the path bar offers Copy path", () =>
-            RightClick(CentreOf(WaitForId("Store_Path", 5)!)) && MenuItemNamed("Copy path") is not null);
-        ShootWindowArea(ShotFolder, "23-path-menu");
-        Keyboard.Type(VirtualKeyShort.ESCAPE);
-
-        Check("right-click on selectable text offers Select all", () =>
-            RightClick(CentreOf(WaitForId("Store_Root", 5)!)) && MenuItemNamed("Select all") is not null);
-        ShootWindowArea(ShotFolder, "24-text-menu");
-        Keyboard.Type(VirtualKeyShort.ESCAPE);
-
-        // A folder opens on a double-click and the path bar walks into it; Backspace comes back out.
-        Check("a row is named for what it holds", () => list.Items.All(i => !string.IsNullOrEmpty(i.Properties.Name.ValueOrDefault)));
-        if (list.Items.FirstOrDefault(IsFolderRow) is { } folder)
-        {
-            int steps = CountOf("Store_Crumb");
-            Check("double-clicking a folder opens it", () =>
-            {
-                folder.DoubleClick();
-                return WaitForFs(() => CountOf("Store_Crumb") == steps + 1, 3);
-            });
-            Shoot("25-storage-folder");
-            Check("Backspace goes back up", () =>
-            {
-                Keyboard.Type(VirtualKeyShort.BACK);
-                return WaitForFs(() => CountOf("Store_Crumb") == steps, 3);
-            });
-        }
-
-        // Add files opens the app's picker choosing several — a tick beside each file. Clicked, not invoked: the picker is
-        // modal, and an Invoke would wait on it.
-        Mouse.Click(CentreOf(WaitForId("Store_AddFiles", 5)!));
-        Check("Add files opens the picker", () => WaitFor(() => FindInAppWindows("FileBrowser_Ok"), 10) is not null);
-        if (TickAFileInThePicker() is { } tick)
-            Check("ticking a file lets OK answer", () =>
-            {
-                tick.AsCheckBox().IsChecked = true;
-                return WaitForFs(() => FindInAppWindows("FileBrowser_Ok")?.IsEnabled == true, 2);
-            });
-        ShootWindowArea(ShotFolder, "26-picker");
-        Check("cancelling the picker copies nothing", () => PressInDialog("FileBrowser_Cancel"));
+        // Clicked, not invoked: the tab opens on the window's own thread, and an Invoke would wait on it.
+        Mouse.Click(CentreOf(WaitForId("UsbStorage_OpenVolume", 5)!));
+        Check("Open opens the volume in a file browser tab", () => WaitFor(() => FindInAppWindows("FileListView"), 15) is not null);
+        Shoot("21-storage-volume");
     }
 
     /// <summary>Opens the picker's places one by one until a file shows its tick; that tick, or null when none does.</summary>
@@ -358,24 +299,21 @@ public class UsbJourneyTests : UsbJourneyBase
         return null;
     }
 
-    /// <summary>A storage row that is a folder: its Size column is blank, where a file's says how big it is.</summary>
-    static bool IsFolderRow(AutomationElement row) =>
-        !row.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Text))
-            .Any(t => System.Text.RegularExpressions.Regex.IsMatch(t.Name ?? "", @"^\d+(\.\d+)? (B|KB|MB|GB|TB)$"));
-
     // ── A phone ────────────────────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>A phone or camera over MTP: its storage browsed, or — locked, or charging only — the tile saying how
-    /// to share it.</summary>
+    /// <summary>A phone or camera over MTP: where its files are, opened in a file browser tab; or — Windows having made no portable
+    /// device of it — the tile saying how to share it.</summary>
     void PhonePage(UsbDeviceNode phone)
     {
         if (!Opened("the phone's page opens", phone)) return;
-        Check("its storage is browsed, or it says how to share it", () =>
-            WaitFor(() => FindInAppWindows("Store_Tree") ?? FindInAppWindows("UsbPortable_Note"), 15) is not null);
-        if (WaitForId("Store_Tree", 2)?.AsTree().Items.Length > 0)
-            Check("what it shares is listed", () => WaitForFs(() => WaitForId("Store_Entries", 1)?.AsListBox().Items.Length > 0, 10));
-        else
-            Check("it says how to share its files", () => Exists("Store_Note") || Exists("UsbPortable_Note"));
+        Check("where its files are, or how to share them", () =>
+            WaitFor(() => FindInAppWindows("UsbPortable_OpenFiles") ?? FindInAppWindows("UsbPortable_Note"), 15) is not null);
+        if (Exists("UsbPortable_OpenFiles"))
+        {
+            CheckExists("UsbPortable_Location", "UsbPortable_Location");
+            Mouse.Click(CentreOf(WaitForId("UsbPortable_OpenFiles", 5)!));
+            Check("Open its files opens them in a file browser tab", () => WaitFor(() => FindInAppWindows("FileListView"), 15) is not null);
+        }
         Shoot("30-phone");
     }
 

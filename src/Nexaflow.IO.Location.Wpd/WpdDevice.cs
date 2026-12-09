@@ -1,27 +1,31 @@
 using System.Runtime.InteropServices;
-using Nexaflow.IO.Common.Hardware;
-using Nexaflow.IO.Common.Stores;
-using ComStream = System.Runtime.InteropServices.ComTypes.IStream;
 using System.Runtime.Versioning;
 
-namespace Nexaflow.IO.Common.Portable;
+using ComStream = System.Runtime.InteropServices.ComTypes.IStream;
+
+namespace Nexaflow.IO.Location.Wpd;
+
+/// <summary>A storage a portable device shares — internal storage, an SD card — the top folders of its location.</summary>
+internal sealed record WpdStorage(string Id, string Name, string? FileSystem, long? Capacity, long? Free, bool IsReadOnly);
+
+/// <summary>An object on a portable device: a folder, or a file with its size and the time it was last changed.</summary>
+internal sealed record WpdObject(string Id, string Name, bool IsFolder, long Size, DateTime? Modified);
 
 /// <summary>
-/// A phone's or camera's files over MTP, through Windows Portable Devices: its roots are the storages it shares
-/// (internal storage, an SD card), and an id is a WPD object id.
+/// A phone's or camera's objects over MTP, through Windows Portable Devices, each named by its WPD object id: the storages it shares,
+/// what each folder holds, a file's bytes, and new files, folders, renames and deletes.
 /// </summary>
 /// <remarks>
-/// A phone shares nothing while it is locked or set to charge only; its storages appear when it is unlocked and allows
-/// file transfer, which the device announces as an event — raised here as <see cref="Changed"/>, so whatever shows the
-/// store reads its roots again. The device is opened through the free-threaded <c>PortableDeviceFTM</c>, so calls
-/// may come from any thread.
+/// A phone shares nothing while it is locked or set to charge only; its storages appear when it is unlocked and allows file
+/// transfer, which the device announces as an event — raised here as <see cref="Changed"/>. The device is opened through the
+/// free-threaded <c>PortableDeviceFTM</c>, so calls may come from any thread.
 /// </remarks>
 [SupportedOSPlatform("windows")]
-public sealed class WpdStore : IFileStore
+internal sealed class WpdDevice : IDisposable
 {
     const uint GenericRead = 0x80000000, GenericWrite = 0x40000000;
     const uint SecurityImpersonation = 0x20000;
-    const uint DeleteWithRecursion = 1;
+    const uint DeleteWithRecursion = 1, DeleteNoRecursion = 0;
     const int AccessDenied = unchecked((int)0x80070005);
     const int EnumerateBatch = 64;
     const int BufferSize = 256 * 1024;
@@ -35,7 +39,7 @@ public sealed class WpdStore : IFileStore
     readonly string? _cookie;
     bool _disposed;
 
-    WpdStore(IPortableDevice device, bool readOnly)
+    WpdDevice(IPortableDevice device, bool readOnly)
     {
         _device = device;
         IsReadOnly = readOnly;
@@ -51,27 +55,19 @@ public sealed class WpdStore : IFileStore
         catch (COMException) { _cookie = null; }
     }
 
-    /// <summary>Every portable device Windows has: phones and cameras over USB, and the WPD views it makes of other things.</summary>
-    public static IReadOnlyList<string> DevicePaths() => DeviceInterfaces.Of(WpdGuids.DeviceInterface);
-
-    /// <summary>The Windows Portable Devices paths of a devnode — an MTP function — usually one.</summary>
-    public static IReadOnlyList<string> DevicePathsOf(string instanceId) =>
-        [.. DeviceInterfaces.Of(WpdGuids.DeviceInterface)
-            .Where(path => string.Equals(DeviceInterfaces.InstanceIdOf(path), instanceId, StringComparison.OrdinalIgnoreCase))];
-
     /// <summary>Opens the device for reading and writing, or for reading only where it allows no more.</summary>
-    public static WpdStore Open(string devicePath)
+    public static WpdDevice Open(string devicePath)
     {
         var device = WpdGuids.Create<IPortableDevice>(WpdGuids.PortableDeviceFtm);
         try
         {
             device.Open(devicePath, ClientInfo(GenericRead | GenericWrite));
-            return new WpdStore(device, readOnly: false);
+            return new WpdDevice(device, readOnly: false);
         }
         catch (COMException e) when (e.HResult == AccessDenied)
         {
             device.Open(devicePath, ClientInfo(GenericRead));
-            return new WpdStore(device, readOnly: true);
+            return new WpdDevice(device, readOnly: true);
         }
     }
 
@@ -80,51 +76,58 @@ public sealed class WpdStore : IFileStore
     /// <summary>Opened for reading only: the device would not let it write.</summary>
     public bool IsReadOnly { get; }
 
+    /// <summary>The device object's own account of itself: manufacturer, model, firmware, the MTP version it speaks, its type.</summary>
     public IReadOnlyDictionary<string, string> Facts { get; }
 
-    public event EventHandler? Changed;
+    /// <summary>Raised when anything on the device is added, removed or changed — a storage shared on unlocking among them. May
+    /// fire on any thread.</summary>
+    public event Action? Changed;
 
-    public Task<IReadOnlyList<StoreRoot>> RootsAsync(CancellationToken ct) => Task.Run<IReadOnlyList<StoreRoot>>(() =>
+    public IReadOnlyList<WpdStorage> Storages()
     {
         var keys = Keys(WpdKeys.ObjectName, WpdKeys.ObjectContentType, WpdKeys.FunctionalObjectCategory, WpdKeys.StorageDescription,
             WpdKeys.StorageFileSystemType, WpdKeys.StorageCapacity, WpdKeys.StorageFreeSpace, WpdKeys.StorageAccessCapability);
-        var roots = new List<StoreRoot>();
-        foreach (var id in Children(WpdGuids.DeviceObjectId, ct))
+        var storages = new List<WpdStorage>();
+        foreach (var id in Children(WpdGuids.DeviceObjectId, CancellationToken.None))
         {
             _properties.GetValues(id, keys, out var values);
             if (GuidOf(values, WpdKeys.ObjectContentType) != WpdGuids.ContentFunctionalObject
                 || GuidOf(values, WpdKeys.FunctionalObjectCategory) != WpdGuids.CategoryStorage)
                 continue;
-            roots.Add(new StoreRoot(id,
+            storages.Add(new WpdStorage(id,
                 TextOf(values, WpdKeys.StorageDescription) ?? TextOf(values, WpdKeys.ObjectName) ?? id,
                 TextOf(values, WpdKeys.StorageFileSystemType),
                 LongOf(values, WpdKeys.StorageCapacity), LongOf(values, WpdKeys.StorageFreeSpace),
                 IsReadOnly || UIntOf(values, WpdKeys.StorageAccessCapability) is > 0));
         }
-        return roots;
-    }, ct);
+        return storages;
+    }
 
-    public Task<IReadOnlyList<StoreEntry>> ListAsync(string folderId, CancellationToken ct) => Task.Run<IReadOnlyList<StoreEntry>>(() =>
+    /// <summary>What a folder or storage holds, the device's own hidden system objects left out.</summary>
+    public IReadOnlyList<WpdObject> List(string folderId, CancellationToken ct)
     {
-        var entries = new List<StoreEntry>();
+        var objects = new List<WpdObject>();
         foreach (var id in Children(folderId, ct))
         {
             _properties.GetValues(id, _listKeys, out var values);
             if (BoolOf(values, WpdKeys.ObjectIsHidden) && BoolOf(values, WpdKeys.ObjectIsSystem)) continue;
-            entries.Add(EntryOf(id, values));
+            objects.Add(ObjectOf(id, values));
         }
-        return entries;
-    }, ct);
+        return objects;
+    }
 
-    public Task<Stream> OpenReadAsync(string fileId, CancellationToken ct) => Task.Run<Stream>(() =>
+    /// <summary>A file's bytes, front to back.</summary>
+    public Stream OpenRead(string fileId)
     {
         uint optimal = BufferSize;
         var key = WpdKeys.ResourceDefault;
         _resources.GetStream(fileId, ref key, 0 /* STGM_READ */, ref optimal, out var stream);
         return new ComReadStream(stream);
-    }, ct);
+    }
 
-    public Task<StoreEntry> WriteAsync(string folderId, string name, long length, DateTime? modified, Stream content, CancellationToken ct) => Task.Run(async () =>
+    /// <summary>Makes a file of <paramref name="length"/> bytes read from <paramref name="content"/> in a folder: a device is told
+    /// the size of a file before its bytes.</summary>
+    public async Task<WpdObject> WriteAsync(string folderId, string name, long length, DateTime? modified, Stream content, CancellationToken ct)
     {
         var values = NewObject(folderId, name, WpdGuids.ContentGenericFile, WpdGuids.FormatUnspecified);
         var size = WpdKeys.ObjectSize;
@@ -147,7 +150,7 @@ public sealed class WpdStore : IFileStore
             while ((read = await content.ReadAsync(buffer, ct)) > 0) data.Write(buffer, read, IntPtr.Zero);
             data.Commit(0);
             ((IPortableDeviceDataStream)data).GetObjectID(out var id);
-            return new StoreEntry(id, name, IsFolder: false, length, modified);
+            return new WpdObject(id, name, IsFolder: false, length, modified);
         }
         catch
         {
@@ -158,40 +161,38 @@ public sealed class WpdStore : IFileStore
         {
             Marshal.ReleaseComObject(data);
         }
-    }, ct);
+    }
 
-    public Task<StoreEntry> CreateFolderAsync(string folderId, string name, CancellationToken ct) => Task.Run(() =>
+    public WpdObject CreateFolder(string folderId, string name)
     {
         var values = NewObject(folderId, name, WpdGuids.ContentFolder, WpdGuids.FormatPropertiesOnly);
         IntPtr made = IntPtr.Zero;
         _content.CreateObjectWithPropertiesOnly(values, ref made);
-        try { return new StoreEntry(Marshal.PtrToStringUni(made)!, name, IsFolder: true, 0, DateTime.Now); }
+        try { return new WpdObject(Marshal.PtrToStringUni(made)!, name, IsFolder: true, 0, DateTime.Now); }
         finally { Marshal.FreeCoTaskMem(made); }
-    }, ct);
+    }
 
-    public Task<StoreEntry> RenameAsync(StoreEntry entry, string name, CancellationToken ct) => Task.Run(() =>
+    /// <summary>Gives an object a new name in its folder. The file name is what a phone shows and keeps.</summary>
+    public void Rename(string id, string name)
     {
-        // The file name is what a phone shows and keeps; the object name follows it where the device lets it.
         var values = WpdGuids.Create<IPortableDeviceValues>(WpdGuids.PortableDeviceValues);
         var original = WpdKeys.ObjectOriginalFileName;
         values.SetStringValue(ref original, name);
-        _properties.SetValues(entry.Id, values, out var results);
+        _properties.SetValues(id, values, out var results);
         var error = WpdKeys.ObjectOriginalFileName;
         try { results.GetErrorValue(ref error, out var hr); Marshal.ThrowExceptionForHR(hr); }
         catch (COMException e) when (e.HResult == unchecked((int)0x80070490)) { } // ERROR_NOT_FOUND: no error recorded for the key
-        return entry with { Name = name };
-    }, ct);
+    }
 
-    public Task DeleteAsync(StoreEntry entry, CancellationToken ct) => Task.Run(() =>
+    /// <summary>Deletes an object — a folder only with what it holds when <paramref name="recursive"/>.</summary>
+    public void Delete(string id, bool recursive)
     {
         var ids = WpdGuids.Create<IPortableDevicePropVariantCollection>(WpdGuids.PortableDevicePropVariantCollection);
-        var id = PropVariant.Text(entry.Id);
-        try { ids.Add(ref id); }
-        finally { PropVariant.PropVariantClear(ref id); }
-        _content.Delete(DeleteWithRecursion, ids, IntPtr.Zero);
-    }, ct);
-
-    public string? LocalPathOf(string id) => null;
+        var value = PropVariant.Text(id);
+        try { ids.Add(ref value); }
+        finally { PropVariant.PropVariantClear(ref value); }
+        _content.Delete(recursive ? DeleteWithRecursion : DeleteNoRecursion, ids, IntPtr.Zero);
+    }
 
     public void Dispose()
     {
@@ -237,8 +238,8 @@ public sealed class WpdStore : IFileStore
         catch (COMException) { return "Portable device"; }
     }
 
-    /// <summary>The device object's own account of itself, each property it answers: "protocol" is the MTP version it
-    /// speaks ("MTP: 1.10"), "type" the WPD_DEVICE_TYPES value (0 generic, 1 camera, 2 media player, 3 phone …).</summary>
+    /// <summary>The device object's own account of itself, each property it answers: "protocol" is the MTP version it speaks
+    /// ("MTP: 1.10"), "type" the WPD_DEVICE_TYPES value (0 generic, 1 camera, 2 media player, 3 phone …).</summary>
     Dictionary<string, string> DeviceFacts()
     {
         var facts = new Dictionary<string, string>();
@@ -256,11 +257,11 @@ public sealed class WpdStore : IFileStore
         return facts;
     }
 
-    static StoreEntry EntryOf(string id, IPortableDeviceValues values)
+    static WpdObject ObjectOf(string id, IPortableDeviceValues values)
     {
         var type = GuidOf(values, WpdKeys.ObjectContentType);
         bool folder = type == WpdGuids.ContentFolder || type == WpdGuids.ContentFunctionalObject;
-        return new StoreEntry(id,
+        return new WpdObject(id,
             TextOf(values, WpdKeys.ObjectOriginalFileName) ?? TextOf(values, WpdKeys.ObjectName) ?? id,
             folder, folder ? 0 : LongOf(values, WpdKeys.ObjectSize) ?? 0, DateOf(values, WpdKeys.ObjectDateModified));
     }
@@ -284,7 +285,7 @@ public sealed class WpdStore : IFileStore
     static IPortableDeviceValues ClientInfo(uint access)
     {
         var info = WpdGuids.Create<IPortableDeviceValues>(WpdGuids.PortableDeviceValues);
-        var version = typeof(WpdStore).Assembly.GetName().Version ?? new Version(1, 0, 0);
+        var version = typeof(WpdDevice).Assembly.GetName().Version ?? new Version(1, 0, 0);
         var name = WpdKeys.ClientName;
         var major = WpdKeys.ClientMajorVersion;
         var minor = WpdKeys.ClientMinorVersion;
@@ -350,14 +351,13 @@ public sealed class WpdStore : IFileStore
         catch (COMException) { return null; }
     }
 
-    /// <summary>The device's events: anything added, removed or changed on it — a storage shared on unlocking among
-    /// them — is the store changing.</summary>
+    /// <summary>The device's events: anything added, removed or changed on it is the device changing.</summary>
     [ComVisible(true)]
-    sealed class Events(WpdStore store) : IPortableDeviceEventCallback
+    sealed class Events(WpdDevice device) : IPortableDeviceEventCallback
     {
         public void OnEvent(IPortableDeviceValues eventParameters)
         {
-            if (!store._disposed) store.Changed?.Invoke(store, EventArgs.Empty);
+            if (!device._disposed) device.Changed?.Invoke();
         }
     }
 

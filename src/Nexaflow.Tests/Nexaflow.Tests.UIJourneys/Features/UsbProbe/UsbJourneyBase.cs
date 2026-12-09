@@ -31,8 +31,7 @@ public abstract class UsbJourneyBase : OptionsOverlayJourney
     protected override string? LaunchTabKind => "UsbProbe";
 
     protected static readonly string[] StorageControls =
-        ["Store_Browser", "Store_Tree", "Store_Entries", "Store_Path", "Store_Up", "Store_Refresh",
-         "Store_CopyToComputer", "Store_AddFiles", "Store_AddFolder", "Store_NewFolder", "Store_Root"];
+        ["UsbStorage_Refresh", "UsbStorage_Volumes", "UsbStorage_OpenVolume"];
     protected static readonly string[] AudioOutControls =
         ["UsbAudio_Signal", "UsbAudio_Frequency", "UsbAudio_Level", "UsbAudio_Channel", "UsbAudio_Play", "UsbAudio_Stop", "UsbAudio_Identify"];
     protected static readonly string[] AudioInControls = ["UsbAudio_Meters", "UsbAudio_Duration", "UsbAudio_Record"];
@@ -46,7 +45,7 @@ public abstract class UsbJourneyBase : OptionsOverlayJourney
     /// where the function has such an endpoint — are listed for what they are and not expected.</summary>
     protected static readonly (string Tool, string[] Always, string[] Sometimes)[] ToolControls =
     [
-        ("storage", StorageControls, ["Store_Crumb", "Store_Cancel", "Store_LastResult"]),
+        ("storage", StorageControls, ["UsbStorage_Note"]),
         ("audio out", AudioOutControls, ["UsbAudio_PickFile"]),
         ("audio in", AudioInControls, ["UsbAudio_StopRecording"]),
         ("hid", ["UsbHid_Collection", "UsbHid_Layout"],

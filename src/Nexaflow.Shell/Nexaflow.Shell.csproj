@@ -133,6 +133,7 @@
     <ProjectReference Include="..\Nexaflow.Media\Nexaflow.Media.csproj" />
     <!-- Location backends: found by the catalog's sweep of Nexaflow.IO.Location.*.dll beside the app, so referenced only to land
          there. The WSL one brings its in-distro helpers with it, under wsl-helper\. -->
+    <ProjectReference Include="..\Nexaflow.IO.Location.Wpd\Nexaflow.IO.Location.Wpd.csproj" />
     <ProjectReference Include="..\Nexaflow.IO.Location.Wsl\Nexaflow.IO.Location.Wsl.csproj" />
     <!-- Subfeature metadata the catalog scan reads. -->
     <ProjectReference Include="..\Nexaflow.Plugins.Contracts\Nexaflow.Plugins.Contracts.csproj" />

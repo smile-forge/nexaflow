@@ -399,6 +399,9 @@
   <Project Path="src/Nexaflow.FilePane/Nexaflow.FilePane.csproj">
     <Platform Project="x64" />
   </Project>
+  <Project Path="src/Nexaflow.IO.Location.Wpd/Nexaflow.IO.Location.Wpd.csproj">
+    <Platform Project="x64" />
+  </Project>
   <Project Path="src/Nexaflow.IO.Location.Wsl/Nexaflow.IO.Location.Wsl.csproj">
     <Platform Project="x64" />
   </Project>
@@ -470,9 +473,7 @@
   <Project Path="src/Nexaflow.Visuals.Avalonia.Terminal/Nexaflow.Visuals.Avalonia.Terminal.csproj">
     <Platform Project="x64" />
   </Project>
-  <Project Path="src/Nexaflow.Visuals.Stores/Nexaflow.Visuals.Stores.csproj">
-    <Platform Project="x64" />
-  </Project>
+
   <Project Path="src/Nexaflow.Visuals.Tables/Nexaflow.Visuals.Tables.csproj">
     <Platform Project="x64" />
   </Project>

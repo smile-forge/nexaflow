@@ -5,8 +5,8 @@
     attribute, so the device page references none of it. The tool is a headless view-model; WPF is on only for the
     DataTemplate that draws it, which the page merges from this assembly.
 
-    Volumes come from Nexaflow.IO.Usb's storage locator; copies go through Nexaflow.IO.Common's FileTransferEngine with
-    read-back verification. It references no feature.
+    Volumes come from Nexaflow.IO.Usb's storage locator, and each opens in a file browser tab through the device page. It
+    references no feature.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -18,12 +18,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Usb\Nexaflow.IO.Usb.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Plugins.Contracts\Nexaflow.Plugins.Contracts.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Visuals.Icons\Nexaflow.Visuals.Icons.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Stores\Nexaflow.Visuals.Stores.csproj" />
   </ItemGroup>
 
   <ItemGroup>

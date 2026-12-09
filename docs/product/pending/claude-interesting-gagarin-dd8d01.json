@@ -745,10 +745,48 @@
           }
         ]
       }
+    },
+    "io-locations-wpd": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Location.Wpd/WpdLocationProvider.cs",
+          "class": "WpdLocationProvider"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Location.Wpd/WpdSession.cs",
+          "class": "WpdSession"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Location.Wpd/WpdDevice.cs",
+          "class": "WpdDevice"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Hardware/PortableDevices.cs",
+          "class": "PortableDevices"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Common/Hardware/DeviceInterfaceWatch.cs",
+          "class": "DeviceInterfaceWatch"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.IO/Location/WpdLocationTests.cs",
+            "class": "WpdLocationTests"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 40,
+  "changed_sets": 42,
   "touched_nodes": [
     "compressed-entry-tree",
     "console-files-panel",
@@ -756,6 +794,7 @@
     "file-pane-providers",
     "file-pane-reach",
     "file-pane-view",
+    "io-locations-wpd",
     "search-column-sort",
     "search-result-row",
     "search-results-list",

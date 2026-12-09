@@ -1,7 +1,11 @@
 {
   "StorageTools.Title": "Stockage de masse",
-  "StorageTools.Description": "Les volumes de l'appareil dans un explorateur de fichiers, et des copies vers et depuis ceux-ci — chaque copie relue depuis le support et vérifiée par SHA-256.",
+  "StorageTools.Description": "Les volumes de l'appareil, chacun avec son système de fichiers et sa place, chacun ouvert dans un onglet d'explorateur de fichiers — une copie vers lui relue depuis le support et vérifiée.",
   "StorageTools.Status.NotRead": "Ouvrir pour lire ses volumes",
+  "StorageTools.Open": "Ouvrir",
+  "StorageTools.Refresh": "Relire",
+  "StorageTools.Volume.Space": "{0} libres sur {1}",
+  "StorageTools.Volume.ReadOnly": "lecture seule",
   "StorageTools.Note.NoDisk": "Windows n'a pas encore créé de disque pour cette fonction.",
   "StorageTools.Note.NoVolume": "Le disque n'a aucun volume que Windows puisse monter — pas de support, ou un système de fichiers que Windows ne lit pas."
 }

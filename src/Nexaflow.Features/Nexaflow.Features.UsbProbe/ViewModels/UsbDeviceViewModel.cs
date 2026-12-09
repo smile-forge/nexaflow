@@ -4,7 +4,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Icons;
-using Nexaflow.IO.Common.Stores;
 using Nexaflow.IO.Usb.Binding;
 using Nexaflow.IO.Usb.Browsing;
 using Nexaflow.IO.Usb.Descriptors;
@@ -13,7 +12,6 @@ using Nexaflow.IO.Usb.Naming;
 using Nexaflow.IO.Usb.Tools;
 using Nexaflow.Plugins;
 using Nexaflow.Localization;
-using Nexaflow.Interaction;
 using Nexaflow.Features.Common.FileSystems;
 
 namespace Nexaflow.Features.UsbProbe.ViewModels;
@@ -513,27 +511,12 @@ public sealed partial class UsbDeviceViewModel : ObservableObject, IPageViewMode
 
         public Task RunOnUiAsync(Action action) => page._shell.RunOnUiAsync(action);
 
-        public Task<bool> CopyTextAsync(string text) => page._shell.Clipboard.WriteAsync(ComposedPayload.OfText(text));
-
         public Task<bool> ConfirmAsync(string title, string message, CancellationToken ct, string? confirmLabel = null) =>
             page._shell.ConfirmAsync(title, message, confirmLabel, null, ct);
 
-        public Task<string?> PromptAsync(string title, string label, string initialValue)
-        {
-            var answer = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
-            page._shell.ShowPrompt(title, label, initialValue, text => answer.TrySetResult(text), () => answer.TrySetResult(null));
-            return answer.Task;
-        }
-
-        public bool OpenFile(string path) => page._shell.HandleObject(path);
-
-        public string FetchedFilesFolder => IStoreBrowserHost.DefaultFetchedFilesFolder;
+        public bool OpenPath(string path) => page._shell.HandleObject(path);
 
         public Task<string?> PickOpenFileAsync(IReadOnlyList<string>? extensions) => page._shell.PickOpenFileAsync(extensions, reach: FileReach.ThisComputer);
-
-        public Task<IReadOnlyList<string>> PickOpenFilesAsync(IReadOnlyList<string>? extensions) => page._shell.PickOpenFilesAsync(extensions, reach: FileReach.ThisComputer);
-
-        public Task<string?> PickFolderAsync() => page._shell.PickFolderAsync(reach: FileReach.ThisComputer);
 
         public Task<string?> PickSaveFileAsync(string defaultFileName, IReadOnlyList<string>? extensions) =>
             page._shell.PickSaveFileAsync(defaultFileName, extensions, reach: FileReach.ThisComputer);

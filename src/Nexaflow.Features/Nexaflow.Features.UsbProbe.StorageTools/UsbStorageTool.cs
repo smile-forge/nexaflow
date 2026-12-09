@@ -1,42 +1,41 @@
-using System.ComponentModel;
-using System.Text.Json;
+using System.Collections.ObjectModel;
 using System.Text.Json.Nodes;
-using Nexaflow.IO.Usb.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Icons;
-using Nexaflow.IO.Common.Stores;
+using Nexaflow.IO.Usb.Diagnostics;
 using Nexaflow.IO.Usb.Inventory;
 using Nexaflow.IO.Usb.Storage;
 using Nexaflow.IO.Usb.Tools;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Stores;
+using Nexaflow.Localization.Formatting;
 
 namespace Nexaflow.Features.UsbProbe.StorageTools;
 
+/// <summary>A volume the storage stack mounted for the device: the folder it is browsed at, and what it says of itself.</summary>
+/// <param name="Root">Its first mount point — <c>E:\</c> — or the volume name where it has none.</param>
+/// <param name="Name">"E: Backups" — the drive and the label, as a person names a volume.</param>
+/// <param name="Facts">Its file system, room and whether it is read-only, as one line.</param>
+public sealed record UsbStorageVolume(string Root, string Name, string Facts);
+
 /// <summary>
-/// H1, mass storage: the device's mounted volumes in the shared file browser (<see cref="StoreBrowser"/> over a
-/// <see cref="DiskStore"/>), with copies both ways — each read back past the cache and checked by SHA-256 — new
-/// folders, renames and deletes, every change asked for first.
+/// H1, mass storage: the device's mounted volumes, each with its file system and room, each opened in a file browser tab — where
+/// its files are browsed, copied, renamed and deleted as any disk's are, a copy onto it read back and checked because it is
+/// removable.
 /// </summary>
 public sealed partial class UsbStorageTool : ObservableObject, IUsbTool, IUsbToolDebugDetails, IUsbToolShownFolders
 {
-    const int ListedEntries = 200;
-
     readonly UsbFunctionNode _function;
     readonly IUsbStorageLocator _locator;
-
-    readonly DiskStore _store;
+    readonly IUsbToolHost _host;
     bool _read;
 
     public UsbStorageTool(UsbFunctionNode function, IUsbStorageLocator locator, IUsbToolHost host)
     {
         _function = function;
         _locator = locator;
+        _host = host;
         _status = Str.Get("StorageTools.Status.NotRead");
-        _store = new DiskStore(Str.Get("StorageTools.Title"), ReadVolumesAsync);
-        Browser = new StoreBrowser(_store, new UsbToolStoreHost(this, host), IconRef.Fluent("usb_stick"));
-        Browser.RootsRead += OnRootsRead;
-        Browser.PropertyChanged += OnBrowserChanged;
     }
 
     public string ToolId => "usb.storage";
@@ -46,71 +45,74 @@ public sealed partial class UsbStorageTool : ObservableObject, IUsbTool, IUsbToo
     public string Description => Str.Get("StorageTools.Description");
     public string? FunctionInstanceId => _function.InstanceId;
     public UsbToolSize Size => UsbToolSize.Wide;
-    public bool IsBusy => Browser.IsCopying;
+    public bool IsBusy => false;
 
-    /// <summary>The device's volumes, browsed and changed.</summary>
-    public StoreBrowser Browser { get; }
+    /// <summary>The device's volumes, as last read.</summary>
+    public ObservableCollection<UsbStorageVolume> Volumes { get; } = [];
 
-    /// <summary>The volumes the browser shows, each a folder on this PC shown whole.</summary>
-    public IReadOnlyList<string> ShownFolders => [.. Browser.RootInfo.Select(root => _store.LocalPathOf(root.Id)).OfType<string>()];
+    /// <summary>Why there is no volume: no disk yet, a disk with nothing Windows mounts, or what failed.</summary>
+    [ObservableProperty] private string? _note;
 
     [ObservableProperty] private string _status;
 
+    /// <summary>The volumes listed, each a folder on this PC shown whole.</summary>
+    public IReadOnlyList<string> ShownFolders => [.. Volumes.Select(v => v.Root)];
+
     public async Task ActivateAsync(CancellationToken ct)
     {
-        if (_read) return;
         _read = true;
-        await Browser.RefreshAsync();
+        await ReadVolumesAsync(ct);
     }
 
-    /// <summary>Nothing here is live: a copy in progress carries on with the tile shut.</summary>
+    /// <summary>Nothing here is live.</summary>
     public void Deactivate() { }
 
-    /// <summary>The volumes the storage stack has mounted for this function, read afresh each time the browser asks.</summary>
-    async Task<IReadOnlyList<StoreRoot>> ReadVolumesAsync(CancellationToken ct)
+    /// <summary>The volumes the storage stack has mounted for this function, read afresh.</summary>
+    [RelayCommand]
+    async Task ReadVolumesAsync(CancellationToken ct)
     {
         var disks = await Task.Run(() => _locator.DisksOf(_function), ct);
         var volumes = disks.SelectMany(d => d.Volumes).ToList();
         var errors = disks.Where(d => d.Error is not null).Select(d => d.Error!).ToList();
-        Browser.EmptyNote = volumes.Count > 0 ? null
+        string? note = volumes.Count > 0 ? null
             : errors.Count > 0 ? string.Join(" ", errors)
             : disks.Count > 0 ? Str.Get("StorageTools.Note.NoVolume") : Str.Get("StorageTools.Note.NoDisk");
-        return [.. volumes.Select(v => new StoreRoot(v.Root, v.DisplayName, v.FileSystem, v.Capacity, v.Free, v.IsReadOnly))];
+
+        await _host.RunOnUiAsync(() =>
+        {
+            Volumes.Clear();
+            foreach (var volume in volumes) Volumes.Add(new UsbStorageVolume(volume.Root, volume.DisplayName, FactsOf(volume)));
+            Note = note;
+            Status = Volumes.FirstOrDefault() is { } first ? $"{first.Name} · {first.Facts}" : note ?? "";
+        });
     }
 
-    void OnRootsRead() =>
-        Status = Browser.RootInfo.FirstOrDefault() is { } first ? StoreBrowser.DescribeRoot(first) : Browser.EmptyNote ?? "";
-
-    void OnBrowserChanged(object? sender, PropertyChangedEventArgs e)
+    static string FactsOf(UsbVolume volume)
     {
-        if (e.PropertyName == nameof(StoreBrowser.IsCopying)) OnPropertyChanged(nameof(IsBusy));
+        var parts = new List<string>();
+        if (!string.IsNullOrEmpty(volume.FileSystem)) parts.Add(volume.FileSystem);
+        if (volume.Capacity is { } total && volume.Free is { } free)
+            parts.Add(Str.Format("StorageTools.Volume.Space", SizeFormatter.FormatBytes(free), SizeFormatter.FormatBytes(total)));
+        if (volume.IsReadOnly) parts.Add(Str.Get("StorageTools.Volume.ReadOnly"));
+        return string.Join(" · ", parts);
     }
+
+    /// <summary>Opens a volume in a file browser tab.</summary>
+    [RelayCommand]
+    void OpenVolume(UsbStorageVolume volume) => _host.OpenPath(volume.Root);
 
     // ── The agent ──────────────────────────────────────────────────────────────────────────────────────────
 
-    public string Describe() => _read ? Browser.Describe() : "Not read yet: open the tile or run list_volumes.";
+    public string Describe() => !_read ? "Not read yet: open the tile or run list_volumes."
+        : Volumes.Count == 0 ? Note ?? ""
+        : "The device's volumes, which every file tool reads, copies and changes at the paths given:\n"
+          + string.Join("\n", Volumes.Select(v => $"{v.Root} — {v.Name} · {v.Facts}"));
 
     public IReadOnlyList<UsbToolOperation> Operations =>
     [
         new("list_volumes", "Reads the device's volumes again: drive letters, labels, file systems, free space.", false, [],
-            async (_, _) => { _read = true; await Browser.RefreshAsync(); return Describe(); }),
-        new("list_folder", "Lists a folder on the device: name, size and date of each entry, folders first.", false,
-            [new UsbToolArgument("path", "A folder on one of the device's volumes, e.g. 'E:\\Photos'. Defaults to the folder being browsed.", Required: false)],
-            (args, ct) => Browser.ListTextAsync(args.GetValueOrDefault("path"), ListedEntries, ct)),
-        new("copy_from_device", "Copies files or folders from the device to a folder on this computer, each read back and checked by SHA-256.", true,
-            [new UsbToolArgument("paths", "What to copy: a JSON array of paths on the device, or paths separated by ';'."),
-             new UsbToolArgument("destination", "A folder on this computer.")],
-            (args, ct) => Browser.CopyOutAsync(Paths(args["paths"]), args["destination"], ct)),
-        new("copy_to_device", "Copies files or folders from this computer onto the device, each read back from the device and checked by SHA-256.", true,
-            [new UsbToolArgument("paths", "What to copy: a JSON array of paths on this computer, or paths separated by ';'."),
-             new UsbToolArgument("folder", "The folder on the device to copy into, e.g. 'E:\\Backups'.")],
-            (args, ct) => Browser.CopyInAsync(Paths(args["paths"]), args["folder"], ct)),
+            async (_, ct) => { await ActivateAsync(ct); return Describe(); }),
     ];
-
-    static IReadOnlyList<string> Paths(string value) =>
-        value.TrimStart().StartsWith('[')
-            ? JsonSerializer.Deserialize<List<string>>(value) ?? []
-            : value.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     /// <summary>The disks the storage stack made of the function and what was mounted on them — labels hashed, and of
     /// folder mount points only how many, since their paths are the user's.</summary>
@@ -141,10 +143,5 @@ public sealed partial class UsbStorageTool : ObservableObject, IUsbTool, IUsbToo
         };
     }
 
-    public void Dispose()
-    {
-        Browser.RootsRead -= OnRootsRead;
-        Browser.PropertyChanged -= OnBrowserChanged;
-        Browser.Dispose();
-    }
+    public void Dispose() { }
 }

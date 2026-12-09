@@ -4,7 +4,6 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.UsbProbe.ViewModels;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
-using Nexaflow.IO.Common.Stores;
 using Nexaflow.IO.Usb.Binding;
 using Nexaflow.IO.Usb.Diagnostics;
 using Nexaflow.IO.Usb.Inventory;
@@ -112,16 +111,9 @@ sealed class UsbDebugCollector(IReadOnlyList<ISubfeatureHandle<IUsbToolProvider>
         public UsbIdsDatabase? Names => names.Current;
         public IUsbDeviceBroker DriverBroker { get; } = ReadOnlyUsbDeviceBroker.ForMachine();
         public Task RunOnUiAsync(Action action) => shell.RunOnUiAsync(action);
-
-        public Task<bool> CopyTextAsync(string text) => shell.Clipboard.WriteAsync(ComposedPayload.OfText(text));
         public Task<bool> ConfirmAsync(string title, string message, CancellationToken ct, string? confirmLabel = null) => Task.FromResult(false);
-        public Task<string?> PromptAsync(string title, string label, string initialValue) => Task.FromResult<string?>(null);
-        public bool OpenFile(string path) => false;
-
-        public string FetchedFilesFolder => IStoreBrowserHost.DefaultFetchedFilesFolder;
+        public bool OpenPath(string path) => false;
         public Task<string?> PickOpenFileAsync(IReadOnlyList<string>? extensions) => Task.FromResult<string?>(null);
-        public Task<IReadOnlyList<string>> PickOpenFilesAsync(IReadOnlyList<string>? extensions) => Task.FromResult<IReadOnlyList<string>>([]);
-        public Task<string?> PickFolderAsync() => Task.FromResult<string?>(null);
         public Task<string?> PickSaveFileAsync(string defaultFileName, IReadOnlyList<string>? extensions) => Task.FromResult<string?>(null);
         public void OpenPage(string pageKind, IReadOnlyDictionary<string, string> parameters) { }
 

@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using ComStream = System.Runtime.InteropServices.ComTypes.IStream;
 using System.Runtime.Versioning;
 
-namespace Nexaflow.IO.Common.Portable;
+namespace Nexaflow.IO.Location.Wpd;
 
 // Windows Portable Devices (PortableDeviceApi.dll), called directly. Every interface lists its methods in the order
 // PortableDeviceApi.idl / portabledevicetypes.idl (Windows SDK 10.0.26100) declares them, since that order is the
@@ -79,7 +79,6 @@ internal static class WpdKeys
 [SupportedOSPlatform("windows")]
 internal static class WpdGuids
 {
-    public static readonly Guid DeviceInterface = new("6AC27878-A6FA-4155-BA85-F98F491D4F33");
     public static readonly Guid ContentFunctionalObject = new("99ED0160-17FF-4C44-9D98-1D7A6F941921");
     public static readonly Guid ContentFolder = new("27E2E392-A111-48E0-AB0C-E17705A05F85");
     public static readonly Guid ContentGenericFile = new("0085E0A6-8D34-45D7-BC5C-447E59C73D48");

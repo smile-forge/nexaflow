@@ -98,26 +98,13 @@ public interface IUsbToolHost
     /// <paramref name="confirmLabel"/> names the button that goes ahead — "Delete" — where the default would not say it.</summary>
     Task<bool> ConfirmAsync(string title, string message, CancellationToken ct, string? confirmLabel = null);
 
-    /// <summary>Asks for a line of text — a name for a new folder, say — starting from <paramref name="initialValue"/>;
-    /// null when the user cancels.</summary>
-    Task<string?> PromptAsync(string title, string label, string initialValue);
+    /// <summary>Opens a path the way the app's file browser opens one: a folder — a volume, a phone's location — in a file
+    /// browser tab, a file in the viewer for its type. False when nothing in the app opens it.</summary>
+    bool OpenPath(string path);
 
-    /// <summary>Opens a file the way the app opens one from its file browser: in the viewer for its type. False when
-    /// nothing in the app opens it.</summary>
-    bool OpenFile(string path);
 
-    /// <summary>Puts <paramref name="text"/> on the clipboard; false when another application held it open.</summary>
-    Task<bool> CopyTextAsync(string text);
-
-    /// <summary>Where a file with no path on this PC is fetched to be opened (<see cref="Nexaflow.IO.Common.Stores.IStoreBrowserHost.FetchedFilesFolder"/>).</summary>
-    string FetchedFilesFolder { get; }
 
     Task<string?> PickOpenFileAsync(IReadOnlyList<string>? extensions);
-
-    /// <summary>One or several files, ticked in the app's picker; empty when the user cancels.</summary>
-    Task<IReadOnlyList<string>> PickOpenFilesAsync(IReadOnlyList<string>? extensions);
-
-    Task<string?> PickFolderAsync();
 
     Task<string?> PickSaveFileAsync(string defaultFileName, IReadOnlyList<string>? extensions);
 
