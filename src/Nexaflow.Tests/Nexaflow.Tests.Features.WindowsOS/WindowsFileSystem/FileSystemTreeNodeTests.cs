@@ -147,16 +147,4 @@ public class FileSystemTreeNodeTests
 
         CollectionAssert.Contains(fired, nameof(FileSystemTreeNode.DriveStatus));
     }
-
-    [TestMethod]
-    public void IsSelected_Set_FiresPropertyChanged()
-    {
-        var node  = new FileSystemTreeNode("docs", FakePath, VirtualFileSystem.Instance);
-        var fired = new List<string?>();
-        ((INotifyPropertyChanged)node).PropertyChanged += (_, e) => fired.Add(e.PropertyName);
-
-        node.IsSelected = true;
-
-        CollectionAssert.Contains(fired, nameof(FileSystemTreeNode.IsSelected));
-    }
 }

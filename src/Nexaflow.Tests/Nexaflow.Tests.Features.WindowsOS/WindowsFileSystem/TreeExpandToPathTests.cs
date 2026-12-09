@@ -57,7 +57,7 @@ public class TreeExpandToPathTests
         await vm.ExpandToPathAsync(Path.Combine(_root, "Datasets"));
 
         var target = Node(vm, "Datasets");
-        Assert.IsTrue(target.IsSelected, "the target node should be selected");
+        Assert.AreSame(target, vm.SelectedTreeNode, "the target node should be selected");
         Assert.IsTrue(target.IsExpanded, "the target node should be expanded");
     }
 
@@ -81,7 +81,7 @@ public class TreeExpandToPathTests
 
         await vm.ExpandToPathAsync(Path.Combine(_root, "Datasets"));
 
-        Assert.IsFalse(Node(vm, "Data").IsSelected);
+        Assert.AreNotSame(Node(vm, "Data"), vm.SelectedTreeNode);
     }
 
     [TestMethod]

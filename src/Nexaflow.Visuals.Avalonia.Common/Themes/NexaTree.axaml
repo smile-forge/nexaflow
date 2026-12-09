@@ -1,0 +1,88 @@
+<!--
+    NexaTree and its rows in the shell's tokens: compact rows indented by their depth, a thin chevron that is muted while shut
+    and turns down while open, the row under the pointer washed and the selected one marked in the accent whether or not the
+    tree has the focus. The list makes rows only for what is on screen.
+
+    Merged by Generic.axaml, so an app that merges that draws every page's tree alike. A page sets only what is its own — the
+    content a node shows, through ItemTemplate.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:t="using:Nexaflow.Visuals.Avalonia.Common.Trees">
+
+    <!-- A row's expander: a thin chevron, muted while shut and turned down while open. -->
+    <ControlTheme x:Key="NexaTree.Chevron" TargetType="ToggleButton">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" Width="16" Height="16">
+                    <Path Name="Arrow" Data="M 6 4 L 10 8 L 6 12" Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.5"
+                          StrokeJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:checked /template/ Path#Arrow">
+            <Setter Property="Data" Value="M 4 6 L 8 10 L 12 6"/>
+        </Style>
+    </ControlTheme>
+
+    <!-- ══ The tree ══ A scrolling list of rows, scrolled sideways too when a deep or long name is wider than the pane. -->
+    <ControlTheme x:Key="{x:Type t:NexaTree}" TargetType="t:NexaTree">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto"/>
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate>
+                <VirtualizingStackPanel/>
+            </ItemsPanelTemplate>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}">
+                    <ScrollViewer Name="PART_ScrollViewer"
+                                  HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                                  VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}">
+                        <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}"
+                                        Margin="{TemplateBinding Padding}"/>
+                    </ScrollViewer>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- ══ A row ══ Its indented part holds a 16 px expander column and the node's content; the wash and the accent mark sit on
+         that part, so they begin where the row's level does. -->
+    <ControlTheme x:Key="{x:Type t:NexaTreeItem}" TargetType="t:NexaTreeItem">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Padding" Value="4,3"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel Margin="0,1">
+                    <Border Name="PART_Header" Background="{TemplateBinding Background}" Margin="{TemplateBinding Indentation}"
+                            BorderBrush="Transparent" BorderThickness="1" CornerRadius="4">
+                        <Grid ColumnDefinitions="16,*">
+                            <ToggleButton Name="PART_ExpandCollapseChevron" Theme="{StaticResource NexaTree.Chevron}"
+                                          Focusable="False" VerticalAlignment="Center"
+                                          IsVisible="{TemplateBinding HasChildren}"
+                                          IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"/>
+                            <ContentPresenter Name="PART_ContentPresenter" Grid.Column="1" Focusable="False"
+                                              Padding="{TemplateBinding Padding}" VerticalAlignment="Center"
+                                              Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"/>
+                        </Grid>
+                    </Border>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^ /template/ Border#PART_Header:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+        </Style>
+        <Style Selector="^:selected /template/ Border#PART_Header">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>
