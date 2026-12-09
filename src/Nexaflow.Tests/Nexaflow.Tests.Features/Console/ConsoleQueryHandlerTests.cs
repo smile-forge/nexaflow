@@ -86,8 +86,8 @@ public class ConsoleQueryHandlerTests
     {
         var distro = new FakeTerminal();
         var files  = TerminalFiles.With(distro);
-        var other  = new Nexaflow.Features.Wsl.ViewModels.WslShellViewModel(
-            TerminalShellRoute.ForLocationShell(files, $@"{TerminalFiles.Distro}\home"), Substitute.For<IShellServices>(), Substitute.For<IAIService>());
+        var other  = Nexaflow.Tests.Features.Wsl.DistroShells.Open(
+            TerminalShellRoute.ForLocationShell(files, $@"{TerminalFiles.Distro}\home"), Substitute.For<IShellServices>(), Substitute.For<IAIService>(), new Nexaflow.Features.Wsl.WslConfig());
 
         Assert.AreEqual(0f, new ConsoleQueryHandler().CanProcess("ls", true, other), "a WSL shell's line is its own feature's");
         Assert.IsFalse(new ConsoleKeyHandler().CanHandle(other));

@@ -12,7 +12,3 @@ Nexaflow.Visuals.Icons -> Nexaflow.IO.Common
 # A device store browsed, and its files opened, by the view that lists it.
 Nexaflow.Visuals.Stores -> Nexaflow.IO.Common
 
-# The terminal page's view-model: the PTY, its environment, the AI tools and elevation.
-Nexaflow.Visuals.Terminal -> Nexaflow.Features.Common
-Nexaflow.Visuals.Terminal -> Nexaflow.IO.Common
-Nexaflow.Visuals.Terminal -> Nexaflow.IO.Terminal

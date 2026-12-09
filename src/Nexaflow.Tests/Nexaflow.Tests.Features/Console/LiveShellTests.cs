@@ -1,25 +1,30 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Threading;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Console;
+using Nexaflow.Features.Console.ViewModels;
+using Nexaflow.Features.Wsl.ViewModels;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.IO.Location.Wsl;
 using Nexaflow.IO.Terminal;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Terminal;
 using Nexaflow.IO.Terminal.Shells;
-using Nexaflow.Visuals.Terminal.ViewModels;
+using Nexaflow.Terminal;
 using NSubstitute;
+using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.Interaction;
 
 namespace Nexaflow.Tests.Features.Console;
 
 /// <summary>
-/// The console over real shells, where a fake cannot answer: what a person types is the shell's; a command from the AI bar
+/// The terminal pages over real shells, where a fake cannot answer: what a person types is the shell's; a command from the AI bar
 /// or the assistant runs as written, whatever was half-typed at the prompt; and the assistant gets the command's output.
 /// Commands only print or change folder. Each shell keeps its history to itself, so nothing lands in the person's own.
 /// </summary>
@@ -28,7 +33,7 @@ public abstract class LiveShellTests
     protected static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
     private Dispatcher _ui = null!;
-    private LiveTerminal _terminal = null!;
+    private ILiveTerminal _terminal = null!;
     private IShellServices _shell = null!;
 
     /// <summary>A shell with a UI thread of its own, which is all the terminal asks of one here.</summary>
@@ -38,6 +43,9 @@ public abstract class LiveShellTests
 
         public List<string> Asked { get; } = [];
 
+        /// <summary>A clipboard that holds nothing, as every shell has one.</summary>
+        private IShellClipboard Clipboard { get; } = Substitute.For<IShellClipboard>();
+
         protected override object? Invoke(MethodInfo? method, object?[]? args)
         {
             switch (method!.Name)
@@ -46,6 +54,8 @@ public abstract class LiveShellTests
                     if (args![0] is Action action) return Ui.InvokeAsync(action).Task;
                     var asked = (Delegate)args[0]!;
                     return Ui.CheckAccess() ? asked.DynamicInvoke() : Ui.Invoke(() => asked.DynamicInvoke());
+                case "get_" + nameof(IShellServices.Clipboard):
+                    return Clipboard;
                 case nameof(IShellServices.SubmitAiQuery):
                     Asked.Add((string)args![0]!);
                     return null;
@@ -57,22 +67,64 @@ public abstract class LiveShellTests
         }
     }
 
-    private sealed class LiveTerminal(TerminalShellRoute route, IShellServices shell)
-        : TerminalViewModel(route, shell, Substitute.For<IAIService>())
+    /// <summary>A terminal page, as these tests drive and read it, whichever feature's it is.</summary>
+    protected interface ILiveTerminal : IDisposable, INotifyPropertyChanged
     {
-        protected override IReadOnlyList<TerminalEnvironment> Environments => [];
-        protected override string? FindBoundEnvName(string folderPath) => null;
-        protected override void PersistFolderBinding(string folderPath, string envName) { }
-
-        public Task StartAsync(TerminalEnvironment environment)
-        {
-            SetupInitialState(environment);
-            return ShellStarted;
-        }
+        TerminalDisplay Display { get; }
+        bool IsBusy { get; }
+        string CurrentPath { get; }
+        Task ShellStarted { get; }
+        Task ShellCommandsListed { get; }
+        void Type(string text);
+        void Enter();
+        void SendCommand(string command);
+        Task<ToolResult> RunCommandCaptureAsync(string command, CancellationToken ct);
+        ContextGrant GetContextGrant();
     }
 
-    /// <summary>The shell under test, and the variables that keep it from writing to the person's history.</summary>
-    protected abstract Task<(TerminalShellRoute Route, Dictionary<string, string> Variables)> RouteAsync();
+    /// <summary>The Console, as a live terminal.</summary>
+    protected sealed class LiveConsole(ConsoleViewModel page) : ILiveTerminal
+    {
+        public TerminalDisplay Display => page.Display;
+        public bool IsBusy => page.IsBusy;
+        public string CurrentPath => page.CurrentPath;
+        public Task ShellStarted => page.ShellStarted;
+        public Task ShellCommandsListed => page.ShellCommandsListed;
+        public void Type(string text) => page.Type(text);
+        public void Enter() => page.Enter();
+        public void SendCommand(string command) => page.SendCommand(command);
+        public Task<ToolResult> RunCommandCaptureAsync(string command, CancellationToken ct) => page.RunCommandCaptureAsync(command, ct);
+        public ContextGrant GetContextGrant() => page.GetContextGrant();
+        public event PropertyChangedEventHandler? PropertyChanged { add => page.PropertyChanged += value; remove => page.PropertyChanged -= value; }
+        public void Dispose() => page.Dispose();
+    }
+
+    /// <summary>The WSL shell, as a live terminal — and as itself, for what only a distro's shell shows.</summary>
+    protected sealed class LiveDistroShell(WslShellViewModel page) : ILiveTerminal
+    {
+        public WslShellViewModel Page => page;
+        public TerminalDisplay Display => page.Display;
+        public bool IsBusy => page.IsBusy;
+        public string CurrentPath => page.CurrentPath;
+        public Task ShellStarted => page.ShellStarted;
+        public Task ShellCommandsListed => page.ShellCommandsListed;
+        public void Type(string text) => page.Type(text);
+        public void Enter() => page.Enter();
+        public void SendCommand(string command) => page.SendCommand(command);
+        public Task<ToolResult> RunCommandCaptureAsync(string command, CancellationToken ct) => page.RunCommandCaptureAsync(command, ct);
+        public ContextGrant GetContextGrant() => page.GetContextGrant();
+        public event PropertyChangedEventHandler? PropertyChanged { add => page.PropertyChanged += value; remove => page.PropertyChanged -= value; }
+        public void Dispose() => page.Dispose();
+    }
+
+    /// <summary>The route to the shell under test.</summary>
+    protected abstract Task<TerminalShellRoute> RouteAsync();
+
+    /// <summary>The page over <paramref name="route"/>, made on the UI thread.</summary>
+    protected abstract ILiveTerminal Open(TerminalShellRoute route, IShellServices shell);
+
+    /// <summary>What is sent first, so the shell keeps its history to itself; null when nothing need be.</summary>
+    protected abstract string? KeepsHistoryToItself { get; }
 
     /// <summary>The keys that move the cursor three places left in a half-typed line.</summary>
     private const string ThreeLeft = "\u001b[D\u001b[D\u001b[D";
@@ -93,7 +145,7 @@ public abstract class LiveShellTests
     [TestInitialize]
     public async Task StartShell()
     {
-        var (route, variables) = await RouteAsync();
+        var route = await RouteAsync();
         _shell = DispatchProxy.Create<IShellServices, OneAtATimeShell>();
         var running = new TaskCompletionSource<Dispatcher>();
         var thread  = new Thread(() =>
@@ -109,10 +161,15 @@ public abstract class LiveShellTests
         ((OneAtATimeShell)(object)_shell).Ui = _ui;
         await await _ui.InvokeAsync(() =>
         {
-            _terminal = new LiveTerminal(route, _shell);
-            return _terminal.StartAsync(new TerminalEnvironment { Name = "Live test", EnvOverrides = variables });
+            _terminal = Open(route, _shell);
+            return _terminal.ShellStarted;
         });
-        await UntilAsync(() => !_terminal.IsBusy && _terminal.ScreenText.Trim().Length > 0, "the first prompt");
+        await UntilAsync(() => !_terminal.IsBusy && _terminal.Display.ScreenText().Trim().Length > 0, "the first prompt");
+        if (KeepsHistoryToItself is { } quiet)
+        {
+            OnUi(() => _terminal.SendCommand(quiet));
+            await UntilAsync(() => !_terminal.IsBusy, "the prompt after the history is kept to the shell");
+        }
         await Task.Delay(1000);
     }
 
@@ -129,15 +186,15 @@ public abstract class LiveShellTests
     protected T OnUi<T>(Func<T> read) => _ui.Invoke(read);
 
     /// <summary>The terminal under test, to be read and driven on its UI thread (<see cref="OnUi(Action)"/>).</summary>
-    protected TerminalViewModel Terminal => _terminal;
+    protected ILiveTerminal Terminal => _terminal;
 
-    protected async Task<TerminalViewModel> TerminalOnceItsProgramsAreListedAsync()
+    protected async Task<ILiveTerminal> TerminalOnceItsProgramsAreListedAsync()
     {
         await _terminal.ShellCommandsListed.WaitAsync(Patience);
         return _terminal;
     }
 
-    private string Everything() => _ui.Invoke(() => string.Join("\n", _terminal.Scrollback.Append(_terminal.ScreenText)));
+    private string Everything() => _ui.Invoke(() => _terminal.Display.Text());
 
     protected async Task UntilAsync(Func<bool> met, string what)
     {
@@ -153,25 +210,25 @@ public abstract class LiveShellTests
     private bool HasLine(string line) => Everything().Split('\n').Any(shown => shown.TrimEnd() == line);
 
     [TestMethod]
-    public async Task WhatIsTypedInTheConsole_IsTheShells_HoweverMuchItReadsLikeAQuestion()
+    public async Task WhatIsTypedInTheTerminal_IsTheShells_HoweverMuchItReadsLikeAQuestion()
     {
-        OnUi(() => _terminal.SendText("nfprobe what is in this folder"));
+        OnUi(() => _terminal.Type("nfprobe what is in this folder"));
         await Task.Delay(700);
-        OnUi(_terminal.HandleEnter);
+        OnUi(_terminal.Enter);
 
         await UntilAsync(() => Everything() is var shown
                                && (shown.Contains("not found", StringComparison.OrdinalIgnoreCase)
                                    || shown.Contains("not recognized", StringComparison.OrdinalIgnoreCase)),
                          "the shell's own answer to the line");
-        Assert.AreEqual(0, ((OneAtATimeShell)(object)_shell).Asked.Count, "nothing typed in the console reaches the assistant");
+        Assert.AreEqual(0, ((OneAtATimeShell)(object)_shell).Asked.Count, "nothing typed in the terminal reaches the assistant");
     }
 
     [TestMethod]
     public async Task ACommandSentToAPromptWithHalfALineOnIt_RunsAsWritten()
     {
-        OnUi(() => _terminal.SendText("echo half-typed"));
+        OnUi(() => _terminal.Type("echo half-typed"));
         await Task.Delay(700);
-        OnUi(() => _terminal.SendText(ThreeLeft));
+        OnUi(() => _terminal.Type(ThreeLeft));
         await Task.Delay(700);
 
         OnUi(() => _terminal.SendCommand("echo as-written"));
@@ -217,7 +274,7 @@ public abstract class LiveShellTests
         var moves   = new List<string>();
         OnUi(() => _terminal.PropertyChanged += (_, changed) =>
         {
-            if (changed.PropertyName == nameof(TerminalViewModel.CurrentPath)) moves.Add(_terminal.CurrentPath);
+            if (changed.PropertyName == nameof(ILiveTerminal.CurrentPath)) moves.Add(_terminal.CurrentPath);
         });
 
         OnUi(() => _terminal.SendCommand(ClaimsASystemFolder));
@@ -265,14 +322,19 @@ public sealed class LiveCmdShellTests : LiveShellTests
 
     private static string Windows => Environment.GetFolderPath(Environment.SpecialFolder.Windows);
 
-    protected override Task<(TerminalShellRoute Route, Dictionary<string, string> Variables)> RouteAsync()
+    protected override Task<TerminalShellRoute> RouteAsync()
     {
         _folder = TestTemp.CreateSubdirectory("nexa-live-cmd-").FullName;
         System.IO.File.WriteAllText(System.IO.Path.Combine(_folder, "claim.txt"),
             $"\x1b]7;file://localhost/{Windows.Replace('\\', '/')}\x1b\\{Windows}>");
-        return Task.FromResult((new TerminalShellRoute(new PseudoConsoleLauncher(), new CmdShellDialect(), _folder, VirtualFileSystem.Instance),
-                                new Dictionary<string, string>()));
+        return Task.FromResult(new TerminalShellRoute(new PseudoConsoleLauncher(), new CmdShellDialect(), _folder, VirtualFileSystem.Instance));
     }
+
+    protected override ILiveTerminal Open(TerminalShellRoute route, IShellServices shell)
+        => new LiveConsole(new ConsoleViewModel(new ConsoleConfig(), route, VirtualFileSystem.Instance, shell, Substitute.For<IAIService>(), null));
+
+    /// <summary>cmd keeps its history in the console it runs in, which goes with it.</summary>
+    protected override string? KeepsHistoryToItself => null;
 
     protected override string PrintsAHundredLines => "for /L %i in (1,1,100) do @echo %i";
 
@@ -311,6 +373,8 @@ public sealed class LiveWslShellTests : LiveShellTests
     private LocationSet? _set;
     private LocationFileSystem? _files;
 
+    private WslShellViewModel Shell => ((LiveDistroShell)Terminal).Page;
+
     [TestMethod]
     [CoversNode("wslshell-env-panel")]
     public async Task InADistro_TheShellShowsItsFolder_ItsFiles_AndItsOwnVariables()
@@ -321,23 +385,23 @@ public sealed class LiveWslShellTests : LiveShellTests
         await _files.WriteAllTextAsync(_files.ChildPath(folder, "at 12:30.txt"), "half past");
         try
         {
-            OnUi(() => Terminal.SendCommand($"cd '/tmp/{name}' && export NEXAFLOW_PROBE='from the distro'"));
+            OnUi(() => Shell.SendCommand($"cd '/tmp/{name}' && export NEXAFLOW_PROBE='from the distro'"));
 
-            await UntilAsync(() => Terminal.ShownPath == $"/tmp/{name}", "the folder, as Linux names it");
-            await UntilAsync(() => Terminal.Files.Any(f => f.Name == "at 12:30.txt"), "its file, as Linux names it");
-            await UntilAsync(() => Terminal.EnvVars.Any(v => v.Name == "NEXAFLOW_PROBE" && v.Value == "from the distro"),
+            await UntilAsync(() => Shell.ShownPath == $"/tmp/{name}", "the folder, as Linux names it");
+            await UntilAsync(() => Shell.Files.Any(f => f.Name == "at 12:30.txt"), "its file, as Linux names it");
+            await UntilAsync(() => Shell.EnvVars.Any(v => v.Name == "NEXAFLOW_PROBE" && v.Value == "from the distro"),
                              "the shell's own export, live");
-            Assert.IsFalse(OnUi(() => Terminal.EnvVars.Any(v => v.Name.Equals("SystemRoot", StringComparison.OrdinalIgnoreCase))),
+            Assert.IsFalse(OnUi(() => Shell.EnvVars.Any(v => v.Name.Equals("SystemRoot", StringComparison.OrdinalIgnoreCase))),
                            "none of this computer's");
-            Assert.IsTrue(OnUi(() => Terminal.EnvScopes.Contains(EnvScope.Startup)), "variables can be kept for new shells");
+            Assert.IsTrue(OnUi(() => Shell.EnvScopes.Contains(EnvScope.Startup)), "variables can be kept for new shells");
 
-            OnUi(() => Terminal.ListsStartupEnvironment = true);
-            await UntilAsync(() => Terminal.EnvVars.Any(v => v.Name == "HOME") && Terminal.EnvVars.All(v => v.Name != "NEXAFLOW_PROBE"),
+            OnUi(() => Shell.ListsStartupEnvironment = true);
+            await UntilAsync(() => Shell.EnvVars.Any(v => v.Name == "HOME") && Shell.EnvVars.All(v => v.Name != "NEXAFLOW_PROBE"),
                              "a new shell's variables, without this one's export");
         }
         finally
         {
-            OnUi(() => Terminal.SendCommand("cd /tmp"));
+            OnUi(() => Shell.SendCommand("cd /tmp"));
             await _files.DeleteAsync(folder, recursive: true);
         }
     }
@@ -349,7 +413,7 @@ public sealed class LiveWslShellTests : LiveShellTests
         public bool Delete(string target) => false;
     }
 
-    protected override async Task<(TerminalShellRoute Route, Dictionary<string, string> Variables)> RouteAsync()
+    protected override async Task<TerminalShellRoute> RouteAsync()
     {
         var provider = new WslLocationProvider();
         var distros  = await provider.DiscoverAsync(CancellationToken.None);
@@ -363,9 +427,14 @@ public sealed class LiveWslShellTests : LiveShellTests
         files.RegisterLocation(_set.Mounts[0]);
         _files = files;
 
-        return (TerminalShellRoute.ForLocationShell(files, $@"{_set.Mounts[0].Root}\tmp"),
-                new Dictionary<string, string> { ["HISTFILE"] = "/dev/null" });
+        return TerminalShellRoute.ForLocationShell(files, $@"{_set.Mounts[0].Root}\tmp");
     }
+
+    protected override ILiveTerminal Open(TerminalShellRoute route, IShellServices shell)
+        => new LiveDistroShell(Nexaflow.Tests.Features.Wsl.DistroShells.Open(route, shell, Substitute.For<IAIService>(), new Nexaflow.Features.Wsl.WslConfig()));
+
+    /// <summary>bash writes its history to HISTFILE as it exits: nowhere, for this one.</summary>
+    protected override string? KeepsHistoryToItself => "export HISTFILE=/dev/null";
 
     [TestCleanup]
     public async Task ReleaseDistro()
@@ -405,10 +474,10 @@ public sealed class LiveWslShellTests : LiveShellTests
     [TestMethod]
     public async Task TheBarKnowsTheDistrosOwnPrograms_ThoughWindowsHasNone()
     {
-        var terminal = await TerminalOnceItsProgramsAreListedAsync();
+        await TerminalOnceItsProgramsAreListedAsync();
 
-        Assert.AreEqual(ConsoleLineVerdict.Command, terminal.JudgeConsoleLine("dpkg"), "a program of the distro's, with no flag to give it away");
-        Assert.AreEqual(ConsoleLineVerdict.Command, terminal.JudgeConsoleLine("apt update"));
-        Assert.AreEqual(ConsoleLineVerdict.Unclear, terminal.JudgeConsoleLine("nexaflow-no-such-program"));
+        Assert.AreEqual(ConsoleLineVerdict.Command, Shell.JudgeLine("dpkg"), "a program of the distro's, with no flag to give it away");
+        Assert.AreEqual(ConsoleLineVerdict.Command, Shell.JudgeLine("apt update"));
+        Assert.AreEqual(ConsoleLineVerdict.Unclear, Shell.JudgeLine("nexaflow-no-such-program"));
     }
 }

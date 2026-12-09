@@ -152,6 +152,13 @@ public sealed partial class NexaTerminalSurface : Control
     /// <summary>The index of the line at the top of the view.</summary>
     public int FirstShownLine => _shown is { } display ? TopIndex(display) : 0;
 
+    /// <summary>Where the cursor is drawn, in the surface's own coordinates; null while it is scrolled out of view or nothing is shown — what a
+    /// page anchors something it shows at the cursor to, such as suggestions for what is being typed.</summary>
+    public Rect? CursorBounds
+        => _shown is { } display && Shaper is { } shaper && display.CursorLine - TopIndex(display) is var row && row >= 0 && row < _rows
+            ? CellBox(row, display.CursorColumn, shaper)
+            : null;
+
     /// <summary>Lines shaped and kept for drawing, for a test to see unchanged lines reused rather than shaped again.</summary>
     internal int ShapedLines => _shaped.Count;
 

@@ -154,6 +154,19 @@ public sealed class TerminalSessionTests
     }
 
     [TestMethod]
+    [CoversNode("ioterm-transport")]
+    public async Task AFolderTheHostNamesThatIsNoDrivePath_IsNotFollowed()
+    {
+        using var session = Cmd(@"C:\work");
+        await session.Start(null);
+        _shell.WorkingDirectory = "/home/adam";
+
+        Says("x");
+
+        Assert.AreEqual(@"C:\work", session.CurrentFolder, "cmd stands only in this computer's folders");
+    }
+
+    [TestMethod]
     public async Task ABarePromptBack_EndsTheCommand_AndTellsWhoListens()
     {
         using var session = Cmd(@"C:\work");

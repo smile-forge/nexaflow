@@ -1,12 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    The WSL shell: a WSL distro's own shell — bash, zsh or its user's login shell — as a page, started in a folder of the distro by Shell
+    Here (FileActions/), and distro places named as Linux has them (DistroPlaceDisplay). The shell itself is IO.Terminal's TerminalSession
+    over the distro's route, drawn by the shared terminal surface (Visuals.Avalonia.Terminal); the page's view-model stands over it with the
+    panels beside it — the folder's files, the distro's variables, the history — the variable editor and the assistant's run_command. Drawn
+    by Avalonia views (Views/, [ViewFor]), so the feature ships with the Avalonia shell, which finds it in its catalog. The AI bar reaches
+    the shell through its handlers (ChatHandlers/).
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
@@ -14,13 +22,19 @@
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="Nexaflow.Tests.Features" />
+    <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
+    <!-- The shell: the distro's shell over its route, its session (TerminalSession), the assistant's runs in it, its variables, and what is
+         typed and dropped into it. -->
+    <ProjectReference Include="..\..\Nexaflow.IO.Terminal\Nexaflow.IO.Terminal.csproj" />
+    <!-- [ViewFor], {loc:Str}, the modal cards, the zoom and its chip, list activation and dragging a file out. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <!-- The terminal surface the shell is drawn on and typed into. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Terminal\Nexaflow.Visuals.Avalonia.Terminal.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Terminal\Nexaflow.Visuals.Terminal.csproj" />
-    <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Features" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
 
 </Project>

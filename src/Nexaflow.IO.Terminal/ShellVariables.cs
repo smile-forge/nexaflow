@@ -2,13 +2,12 @@ using System.IO;
 using System.Text;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.IO.Common.Terminal;
-using Nexaflow.IO.Terminal;
 using Nexaflow.IO.Terminal.Shells;
 
-namespace Nexaflow.Features.Console.Models;
+namespace Nexaflow.IO.Terminal;
 
 /// <summary>What became of keeping a variable for new shells.</summary>
-internal enum StartupKeeping
+public enum StartupKeeping
 {
     Kept,
 
@@ -27,7 +26,7 @@ internal enum StartupKeeping
 /// file through the file system so the file keeps its permissions — or this computer's for this computer's own shell. Which it is is known
 /// once the shell is there (<see cref="Adopt"/>); before that nothing is listed.
 /// </summary>
-internal sealed class ShellVariables(TerminalShellRoute route)
+public sealed class ShellVariables(TerminalShellRoute route)
 {
     /// <summary>The shell's environment as its host knows it; null for this computer's own shell.</summary>
     public IShellEnvironment? Host { get; private set; }
