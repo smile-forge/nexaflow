@@ -159,7 +159,7 @@ public partial class TabStrip : UserControl, IDropTarget
         AutomationProperties.SetAutomationId(close, $"CloseTab_{tab.PageKind}");
         close.Click += (_, e) => { e.Handled = true; Shell?.CloseTabCommand.Execute(tab); };
 
-        var item = new TabStripItem
+        var item = new ShellTabItem(() => Shell?.ActivateTabCommand.Execute(tab))
         {
             Classes     = { "nexaTab" },
             DataContext = tab,

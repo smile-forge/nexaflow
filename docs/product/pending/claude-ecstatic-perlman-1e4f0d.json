@@ -245,11 +245,37 @@
           }
         ]
       }
+    },
+    "chrome-tab-activate": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/Controls/TabStrip.axaml.cs",
+          "class": "TabStrip",
+          "ast": "T:TabStrip/M:BuildTab"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/Controls/ShellTabItem.cs",
+          "class": "ShellTabItem"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Controls/ShellTabItemTests.cs",
+            "class": "ShellTabItemTests"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 19,
+  "changed_sets": 21,
   "touched_nodes": [
+    "chrome-tab-activate",
     "wslshell-background-runs",
     "wslshell-bar-routing",
     "wslshell-completion",
