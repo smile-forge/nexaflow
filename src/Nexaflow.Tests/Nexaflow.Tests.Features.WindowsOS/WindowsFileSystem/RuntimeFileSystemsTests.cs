@@ -46,7 +46,7 @@ public sealed class RuntimeFileSystemsTests
     }
 
     private static RuntimeFileSystems Router(params IFileSystemProvider[] providers)
-        => new(() => providers, Substitute.For<IFilePaneHost>());
+        => new(() => providers, Substitute.For<IFilePaneHost>(), Substitute.For<IFilePlaces>());
 
     private static async Task<List<string>> NamesListed(IFilePaneSource source, string folder)
     {

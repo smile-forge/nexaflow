@@ -14,6 +14,10 @@ public interface IFileSystems
     /// <summary>The provider that owns <paramref name="path"/>.</summary>
     IFileSystemProvider ProviderFor(string path);
 
+    /// <summary>The runtime's file system read as places — what a provider whose places it reaches lists with, adding only what is its
+    /// own.</summary>
+    IFilePlaces Places { get; }
+
     /// <summary>What every pane reads through: each request handed to the provider owning its path.</summary>
     IFilePaneSource Source { get; }
 

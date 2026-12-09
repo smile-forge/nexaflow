@@ -102,7 +102,7 @@ public class FileSystemViewTests
         var registry   = new FileSystemFeatureRegistry(shell, ai, configs, vfs, operations, companions);
         var thisPc     = new ThisPcFileSystemProvider(shell, vfs, registry);
         var disks      = new WindowsFileSystemProvider(shell, vfs, registry, companions);
-        shell.FileSystems.Returns(new RuntimeFileSystems(() => [thisPc, disks], new ShellFilePaneHost(shell)));
+        shell.FileSystems.Returns(new RuntimeFileSystems(() => [thisPc, disks], new ShellFilePaneHost(shell), new VfsPlaces(vfs, shell)));
         shell.RunOnUiAsync(Arg.Any<Func<Task<IReadOnlyList<FilePaneItem>>>>())
              .Returns(call => Dispatcher.UIThread.InvokeAsync(call.Arg<Func<Task<IReadOnlyList<FilePaneItem>>>>()));
         return folder is null

@@ -162,7 +162,15 @@ public class FilePaneItem : INotifyPropertyChanged, IClipboardText
     }
 
     /// <summary>What its owner's columns (<see cref="FilePaneFolder.Fields"/>) show for it, by each column's key.</summary>
-    public IReadOnlyDictionary<string, object?> Facets { get => _facets; init => _facets = value; }
+    public IReadOnlyDictionary<string, object?> Facets
+    {
+        get => _facets;
+        set
+        {
+            _facets = value;
+            OnPropertyChanged();
+        }
+    }
 
     /// <summary>The row is a symbolic link; its icon carries a link arrow.</summary>
     public bool IsLink => LinkTarget is not null;

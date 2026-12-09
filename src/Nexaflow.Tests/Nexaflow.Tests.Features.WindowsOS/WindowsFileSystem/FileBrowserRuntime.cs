@@ -40,7 +40,7 @@ internal sealed class FileBrowserRuntime
         Registry   = new FileSystemFeatureRegistry(shell, ai, configs, vfs, Operations, Companions);
         ThisPc     = new ThisPcFileSystemProvider(shell, vfs, Registry);
         Disks      = new WindowsFileSystemProvider(shell, vfs, Registry, Companions);
-        FileSystems = new RuntimeFileSystems(() => [ThisPc, Disks], new ShellFilePaneHost(shell));
+        FileSystems = new RuntimeFileSystems(() => [ThisPc, Disks], new ShellFilePaneHost(shell), new VfsPlaces(vfs, shell));
 
         shell.FileSystems.Returns(FileSystems);
         // This PC lists its places on the shell's thread; a test has none of its own, so the work runs where it is asked.

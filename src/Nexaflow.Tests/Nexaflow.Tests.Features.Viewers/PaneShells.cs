@@ -38,7 +38,7 @@ internal static class PaneShells
         var registry   = new FileSystemFeatureRegistry(shell, ai, configs, vfs, operations, companions);
         var thisPc     = new ThisPcFileSystemProvider(shell, vfs, registry);
         var disks      = new WindowsFileSystemProvider(shell, vfs, registry, companions);
-        var routed     = new RuntimeFileSystems(() => [thisPc, disks], new ShellFilePaneHost(shell));
+        var routed     = new RuntimeFileSystems(() => [thisPc, disks], new ShellFilePaneHost(shell), new VfsPlaces(vfs, shell));
         shell.FileSystems.Returns(routed);
         return shell;
     }

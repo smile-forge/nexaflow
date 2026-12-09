@@ -22,7 +22,7 @@ public sealed class FileSystemPlaceDisplayTests
     {
         var shell   = ModelHarness.Shell();
         var runtime = new FileBrowserRuntime(shell, Substitute.For<IAIService>(), new Dictionary<Type, IFeatureConfig>(), files);
-        return new RuntimeFileSystems(() => [runtime.ThisPc, runtime.Disks, .. others], new ShellFilePaneHost(shell));
+        return new RuntimeFileSystems(() => [runtime.ThisPc, runtime.Disks, .. others], new ShellFilePaneHost(shell), new VfsPlaces(files, shell));
     }
 
     private static BreadcrumbDisplay Shown(IFileSystems fileSystems, string path, PlaceNaming naming)

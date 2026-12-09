@@ -641,7 +641,8 @@ public sealed class ShellServices : IShellServices, IDisposable
 
             /// <summary>The runtime's file-system providers, found the first time a path is asked about.</summary>
             public IFileSystems FileSystems
-                => _fileSystems ??= new RuntimeFileSystems(() => _features.GetFileSystemProviders(_workspace), new ShellFilePaneHost(this));
+                => _fileSystems ??= new RuntimeFileSystems(() => _features.GetFileSystemProviders(_workspace), new ShellFilePaneHost(this),
+                                                           new VfsPlaces(_workspace.Vfs, this));
 
             private IFileSystems? _fileSystems;
 

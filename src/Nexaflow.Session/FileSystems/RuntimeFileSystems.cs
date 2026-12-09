@@ -16,11 +16,15 @@ public sealed class RuntimeFileSystems : IFileSystems, IFilePaneSource
 
     /// <param name="discover">The runtime's providers, as the features publish them; asked once, when first needed.</param>
     /// <param name="host">What every pane made here asks of the shell.</param>
-    public RuntimeFileSystems(Func<IReadOnlyList<IFileSystemProvider>> discover, IFilePaneHost host)
+    /// <param name="places">The runtime's file system read as places, for the providers whose places it reaches.</param>
+    public RuntimeFileSystems(Func<IReadOnlyList<IFileSystemProvider>> discover, IFilePaneHost host, IFilePlaces places)
     {
         _discover = discover;
         _host     = host;
+        Places    = places;
     }
+
+    public IFilePlaces Places { get; }
 
     public IReadOnlyList<IFileSystemProvider> Providers => _providers ??= [.. _discover().OrderByDescending(p => p.Order)];
 
