@@ -17,6 +17,7 @@ using Nexaflow.Icons;
 using Nexaflow.Features.WindowsFileSystem.Model;
 using Nexaflow.FilePane;
 
+
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
 /// <summary>
@@ -50,7 +51,7 @@ public class FileCompanionTests
 
     private static IShellServices Shell()
     {
-        var shell = Substitute.For<IShellServices>().Runs();
+        var shell = Substitute.For<IShellServices>().Runs().CopiesPlainly();
         shell.DiscoverImplementations<IFileAction>().Returns(Array.Empty<Type>());
         shell.DiscoverImplementations<IFolderAction>().Returns(Array.Empty<Type>());
         shell.DiscoverImplementations<IFileCreateAction>().Returns(Array.Empty<Type>());

@@ -156,7 +156,18 @@ public sealed class WindowsFileSystemProvider(IShellServices shell, IVirtualFile
 
     public async ValueTask<string?> HandOverAsync(string path, CancellationToken ct) => await new ShellPath(vfs).RealizeAsync(path, ct);
 
-    public FileTransferTerms TransferTerms(string path, FileTransferEnd end, IFileSystemProvider other) => FileTransferTerms.Plain;
+    /// <summary>A removable drive — a stick, a card — is copied to and from with every file read back from the media and checked: it
+    /// can accept bytes and keep different ones. Anything else is an ordinary copy.</summary>
+    public FileTransferTerms TransferTerms(string path, FileTransferEnd end, IFileSystemProvider other)
+        => IsRemovable(path) ? new FileTransferTerms(Verify: true) : FileTransferTerms.Plain;
+
+    /// <summary>Whether <paramref name="path"/> is on a removable drive of this computer.</summary>
+    private bool IsRemovable(string path)
+    {
+        if (vfs.TryResolveReal(path) is not { } real || Path.GetPathRoot(real) is not { Length: > 0 } root) return false;
+        try { return new DriveInfo(root).DriveType == DriveType.Removable; }
+        catch (ArgumentException) { return false; }   // a share has no drive to ask
+    }
 
     /// <summary>Only what is fully on this disk goes to the Recycle Bin; a location's files are deleted for good, through it.</summary>
     public bool CanRecycle(string path) => vfs.GetBacking(path).IsFullyOnDisk() && !vfs.IsOnLocation(path);

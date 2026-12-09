@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using Nexaflow.Features.Common;
+
 using Nexaflow.Features.Common.Viewlets;
 using Nexaflow.Features.WindowsFileSystem.Operations;
 using Nexaflow.Features.WindowsFileSystem.Services;
@@ -66,7 +67,7 @@ public sealed class LocationPasteTests
 
     private static IShellServices Shell()
     {
-        var shell = Substitute.For<IShellServices>().Runs();
+        var shell = Substitute.For<IShellServices>().Runs().CopiesPlainly();
         shell.DiscoverImplementations<IFileAction>().Returns(Array.Empty<Type>());
         shell.DiscoverImplementations<IFolderAction>().Returns(Array.Empty<Type>());
         shell.DiscoverImplementations<IFileCreateAction>().Returns(Array.Empty<Type>());

@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.FileSystems;
 using NSubstitute;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
@@ -53,6 +55,14 @@ internal static class RunningShell
             lock (gate) return pump = pump.ContinueWith(_ => action(), TaskScheduler.Default);
         });
 
+        return shell;
+    }
+
+    /// <summary>Teaches <paramref name="shell"/>'s file systems that the places a test copies between — ordinary folders on this
+    /// disk — ask nothing more of a transfer than an ordinary copy. Returns the same instance.</summary>
+    public static IShellServices CopiesPlainly(this IShellServices shell)
+    {
+        shell.FileSystems.TransferTerms(Arg.Any<IReadOnlyList<string>>(), Arg.Any<string>()).Returns(FileTransferTerms.Plain);
         return shell;
     }
 }

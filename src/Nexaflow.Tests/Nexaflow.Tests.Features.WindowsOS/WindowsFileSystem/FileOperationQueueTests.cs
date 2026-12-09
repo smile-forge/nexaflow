@@ -15,6 +15,7 @@ using NSubstitute;
 using Nexaflow.IO.Common;
 using Nexaflow.Localization;
 using Nexaflow.Features.WindowsFileSystem.Services;
+using Nexaflow.Features.Common.FileSystems;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -45,7 +46,7 @@ public class FileOperationQueueTests
 
     private static IShellServices Shell()
     {
-        var shell = Substitute.For<IShellServices>().Runs();
+        var shell = Substitute.For<IShellServices>().Runs().CopiesPlainly();
         shell.DiscoverImplementations<IFileAction>().Returns(Array.Empty<Type>());
         shell.DiscoverImplementations<IFolderAction>().Returns(Array.Empty<Type>());
         shell.DiscoverImplementations<IFileCreateAction>().Returns(Array.Empty<Type>());
@@ -144,6 +145,23 @@ public class FileOperationQueueTests
         Assert.IsNull(op, "nothing is queued when there is nothing legal to do");
         shell.Received().ShowError(Arg.Is<string>(s => s.Contains("into itself")));
         await Task.CompletedTask;
+    }
+
+    [TestMethod]
+    [CoversNode("file-pane-providers")]
+    public void APlaceThatRefusesTheTransfer_SaysWhy_AndNothingIsQueued()
+    {
+        var src  = Folder("src", "a.txt");
+        var dest = Folder("dest");
+        var shell = Shell();
+        shell.FileSystems.TransferTerms(Arg.Any<IReadOnlyList<string>>(), Arg.Any<string>())
+             .Returns(new FileTransferTerms(Refusal: "This PC holds places, not files."));
+
+        var op = Queue(shell).EnqueueDrop([src], dest, move: false);
+
+        Assert.IsNull(op, "a transfer one of its places refuses is never started");
+        shell.Received().ShowError("This PC holds places, not files.");
+        Assert.IsFalse(Directory.Exists(Path.Combine(dest, "src")));
     }
 
     [TestMethod]

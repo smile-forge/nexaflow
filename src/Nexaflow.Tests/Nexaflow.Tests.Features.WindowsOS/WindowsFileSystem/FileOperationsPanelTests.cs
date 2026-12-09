@@ -54,7 +54,7 @@ public class FileOperationsPanelTests
 
     private static (FileOperationQueue Queue, FileOperationsPanelViewModel Panel) Panel()
     {
-        var shell = Substitute.For<IShellServices>().Runs();
+        var shell = Substitute.For<IShellServices>().Runs().CopiesPlainly();
         var queue = new FileOperationQueue(shell, VirtualFileSystem.Instance, new FileCompanions(shell));
         return (queue, new FileOperationsPanelViewModel(queue, shell));
     }
@@ -201,7 +201,7 @@ public class FileOperationsPanelTests
         var dest = Folder("dest");
         FileTransferEngine.FreeSpaceProbe = _ => 0;   // parks it so both panels have time to notice
 
-        var shell = Substitute.For<IShellServices>().Runs();
+        var shell = Substitute.For<IShellServices>().Runs().CopiesPlainly();
         var queue = new FileOperationQueue(shell, VirtualFileSystem.Instance, new FileCompanions(shell));
 
         var started = new FileOperationsPanelViewModel(queue, shell);
@@ -306,7 +306,7 @@ public class FileOperationsPanelTests
         var dest = Folder("dest");
         FileTransferEngine.FreeSpaceProbe = _ => 0;   // parks it so it is still running
 
-        var shell = Substitute.For<IShellServices>().Runs();
+        var shell = Substitute.For<IShellServices>().Runs().CopiesPlainly();
         var queue = new FileOperationQueue(shell, VirtualFileSystem.Instance, new FileCompanions(shell));
 
         var op = queue.EnqueueDrop([src], dest, move: false);
