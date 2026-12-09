@@ -13,6 +13,7 @@ using Nexaflow.Features.WindowsSearch;
 using Nexaflow.Features.WindowsSearch.Services;
 using Nexaflow.Features.WindowsSearch.ViewModels;
 using Nexaflow.Features.WindowsSearch.Views;
+using Nexaflow.FilePane;
 using Nexaflow.Localization;
 using Nexaflow.Search;
 using Nexaflow.Session;
@@ -43,8 +44,29 @@ public class SearchViewTests
     private static readonly string[] BannerButtons =
         ["VerifyRemaining", "SkipVerification", "ScanFolder", "DeclineScan", "StopScan", "RescanFolder", "RunAsNewSearch", "DeclineNewSearch"];
 
-    private static SearchViewModel Model(string root = @"C:\work", IReadOnlyList<string>? drives = null, IShellServices? shell = null) =>
-        new(string.Empty, root, drives ?? [], shell ?? Substitute.For<IShellServices>());
+    private static SearchViewModel Model(string root = @"C:\work", IReadOnlyList<string>? drives = null, IShellServices? shell = null)
+    {
+        shell ??= Substitute.For<IShellServices>();
+        // The results are a file pane over the runtime's file systems.
+        TestFileSystems.Wire(shell);
+        return new(string.Empty, root, drives ?? [], shell);
+    }
+
+    /// <summary>Turns the UI thread until the results pane lists <paramref name="count"/> rows: the pane reads the results again in
+    /// place whenever they change, off the UI thread.</summary>
+    private static void Listed(Window window, SearchViewModel model, int count)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (model.ResultsPane.Listing.Entries.Count != count || model.ResultsPane.Listing.IsLoadingEntries)
+        {
+            Assert.IsTrue(DateTime.UtcNow < deadline, $"timed out waiting for {count} result rows");
+            Settle(window);
+            Thread.Sleep(5);
+        }
+        Settle(window);
+    }
+
+    private static FilePaneItem PaneRow(SearchViewModel model, string name) => model.ResultsPane.Listing.Entries.Single(r => r.Name == name);
 
     private static (SearchView View, Window Window) Show(SearchViewModel model)
     {
@@ -95,10 +117,11 @@ public class SearchViewTests
             : throw new AssertFailedException($"the theme holds no brush '{key}'");
 
     private static TextBlock NameOf(Control view, string name) =>
-        view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("name") && t.Text == name);
+        view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("rowName") && t.Text == name && t.IsEffectivelyVisible);
 
-    private static Border BadgeOf(TextBlock name) =>
-        ((Panel)((StackPanel)name.Parent!).Children[0]).Children.OfType<Border>().Single();
+    /// <summary>The mark the pane draws beside a row's name.</summary>
+    private static TextBlock BadgeOf(TextBlock name) =>
+        ((StackPanel)name.Parent!).Children.OfType<TextBlock>().Single(t => t.Classes.Contains("rowMark"));
 
     [TestMethod]
     public void TheView_DrawsTheSearchPage() =>
@@ -182,7 +205,7 @@ public class SearchViewTests
         var queued = Row("queued.txt", SearchHitState.Candidate, 2);
         List(model, Row("proven.txt"), queued, Row("probable.pdf", SearchHitState.Uncertain, 3),
              Row("unreadable.bin", SearchHitState.Unreadable, 4), Row("rejected.txt", SearchHitState.Rejected, 5));
-        Settle(window);
+        Listed(window, model, 5);
 
         Assert.IsFalse(BadgeOf(NameOf(view, "proven.txt")).IsVisible, "a proven row carries no badge");
         foreach (var (name, brush, mark) in new[]
@@ -193,14 +216,15 @@ public class SearchViewTests
         {
             var badge = BadgeOf(NameOf(view, name));
             Assert.IsTrue(badge.IsVisible, $"{name} carries a badge");
-            Assert.AreSame(Token(view, brush), badge.Background, $"{name}'s badge is {brush}");
-            Assert.AreEqual(mark, ((TextBlock)badge.Child!).Text);
+            Assert.AreSame(Token(view, brush), badge.Foreground, $"{name}'s badge is {brush}");
+            Assert.AreEqual(mark, badge.Text);
             Assert.IsNotNull(ToolTip.GetTip(badge), $"{name}'s badge says what it means");
         }
 
         Assert.IsTrue(NameOf(view, "rejected.txt").TextDecorations?.Any(d => d.Location == TextDecorationLocation.Strikethrough) == true,
             "a rejected row is struck through");
         Assert.IsNull(NameOf(view, "proven.txt").TextDecorations);
+        Assert.IsTrue(NameOf(view, "queued.txt").Opacity < 1, "a row not yet looked at is faded");
 
         queued.State = SearchHitState.Verified;
         Settle(window);
@@ -210,28 +234,29 @@ public class SearchViewTests
 
     [TestMethod]
     [CoversNode("search-column-sort")]
-    public void EveryColumn_SortsByAPropertyOfTheRow_AndAHeaderTurnsTheRows() => HeadlessShell.Run(() =>
+    public void EveryColumn_Sorts_AndAHeaderTurnsTheRows() => HeadlessShell.Run(() =>
     {
         var model = Model();
         var (view, window) = Show(model);
         List(model, Row("b.txt", size: 20), Row("c.txt", size: 3), Row("a.txt", size: 100));
-        Settle(window);
+        Listed(window, model, 3);
 
-        var grid = Named<NexaGrid>(view, "ResultList");
+        var grid = Named<NexaGrid>(view, "FileListView");
+        CollectionAssert.AreEqual(new[] { "b.txt", "c.txt", "a.txt" }, grid.Rows.Cast<FilePaneItem>().Select(r => r.Name).ToArray(),
+            "the order the search keeps them in, until a header is clicked");
         foreach (var column in grid.Columns)
-        {
             Assert.IsNotNull(column.SortKey, $"{column.Header} sorts");
-            Assert.IsNotNull(typeof(SearchResultEntry).GetProperty(column.SortKey!), $"{column.Header} sorts by '{column.SortKey}', a property of the row");
-        }
+        Assert.IsNotNull(grid.Columns.SingleOrDefault(c => AutomationProperties.GetAutomationId(c) == "FileList_Column_" + SearchResultRows.LocationField),
+                         "where each result is stands beside its name");
 
-        var size = grid.Columns.Single(c => AutomationProperties.GetAutomationId(c) == "Search_Column_Size");
+        var size = grid.Columns.Single(c => AutomationProperties.GetAutomationId(c) == "FileList_Column_Size");
         grid.Sort(size);
         Settle(window);
-        CollectionAssert.AreEqual(new[] { "c.txt", "b.txt", "a.txt" }, grid.Rows.Cast<SearchResultEntry>().Select(r => r.FileName).ToArray(),
+        CollectionAssert.AreEqual(new[] { "c.txt", "b.txt", "a.txt" }, grid.Rows.Cast<FilePaneItem>().Select(r => r.Name).ToArray(),
             "by size, smallest first — the bytes, not the text they are shown as");
         grid.Sort(size);
         Settle(window);
-        CollectionAssert.AreEqual(new[] { "a.txt", "b.txt", "c.txt" }, grid.Rows.Cast<SearchResultEntry>().Select(r => r.FileName).ToArray(),
+        CollectionAssert.AreEqual(new[] { "a.txt", "b.txt", "c.txt" }, grid.Rows.Cast<FilePaneItem>().Select(r => r.Name).ToArray(),
             "clicked again, the other way");
         window.Close();
     });
@@ -254,7 +279,7 @@ public class SearchViewTests
 
         model.IsSearching = false;
         List(model, Row("found.txt"));
-        Settle(window);
+        Listed(window, model, 1);
         Assert.IsFalse(Empty().IsEffectivelyVisible, "rows are listed");
         Assert.IsFalse(Ids(view).Contains("SearchProgress"));
         window.Close();
@@ -263,27 +288,31 @@ public class SearchViewTests
     [TestMethod]
     [CoversNode("search-open-file")]
     [CoversNode("search-open-location")]
-    public void TheActionStrip_FollowsTheGridsSelection_AndAnOpenedRowIsOpenedAsTheModelOpensAResult() => HeadlessShell.Run(() =>
+    public void TheActionStrip_FollowsTheListsSelection_AndAnOpenedRowIsOpenedAsTheModelOpensAResult() => HeadlessShell.Run(() =>
     {
-        var model = Model();
+        var shell = Substitute.For<IShellServices>();
+        var model = Model(shell: shell);
         var (view, window) = Show(model);
         var row = Row("notes.txt");
-        List(model, row);
-        Settle(window);
+        var folder = Row("docs", kind: "File folder");
+        List(model, row, folder);
+        Listed(window, model, 2);
 
         var open = Named<Button>(view, "OpenResult");
         var location = Named<Button>(view, "OpenResultLocation");
         Assert.IsFalse(open.IsEffectivelyEnabled, "nothing is selected to open");
         Assert.IsFalse(location.IsEffectivelyEnabled);
 
-        var grid = Named<NexaGrid>(view, "ResultList");
-        grid.SelectedItem = row;
+        var grid = Named<NexaGrid>(view, "FileListView");
+        grid.SelectedItem = PaneRow(model, "notes.txt");
         Settle(window);
-        Assert.AreSame(row, model.SelectedEntry, "the grid's selection is the model's");
+        Assert.AreSame(row, model.SelectedEntry, "the list's selection is the model's");
         Assert.IsTrue(open.IsEffectivelyEnabled);
         Assert.IsTrue(location.IsEffectivelyEnabled);
 
-        Assert.AreSame(model.OpenResultCommand, grid.RowActivatedCommand, "a row double-clicked or entered is opened as a result");
+        // A folder row opened is opened as the model opens a result: in a Files tab of its own.
+        grid.ActivateRow(model.ResultsPane.Listing.Entries.IndexOf(PaneRow(model, "docs")), NexaGridActivation.Keyboard);
+        shell.Received(1).OpenTab("FileSystem", Arg.Is<Dictionary<string, string>>(p => p["path"] == folder.FilePath));
         window.Close();
     });
 

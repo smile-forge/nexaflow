@@ -171,7 +171,7 @@ public class SearchJourneyTests : UiJourneyTestBase
 
     /// <summary>The rows the results grid shows — its data items, not its headers.</summary>
     private int CountResults() =>
-        MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("ResultList"))
+        MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("ResultList"))?.FindFirstDescendant(cf => cf.ByAutomationId("FileListView"))
                   ?.FindAllChildren(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.DataItem)).Length ?? 0;
 
     // ── The journey ───────────────────────────────────────────────────────────
@@ -195,10 +195,10 @@ public class SearchJourneyTests : UiJourneyTestBase
         CheckPresent("Status line", "SearchStatus");
 
         // Every column sorts, and a header clicked twice turns the rows the other way.
-        CheckSortsBy("The Name header orders the results", "ResultList", "Search_Column_Name", reorders: true);
-        CheckSortsBy("The Location header sorts", "ResultList", "Search_Column_Location");
-        CheckSortsBy("The Size header sorts", "ResultList", "Search_Column_Size");
-        CheckSortsBy("The Modified header sorts", "ResultList", "Search_Column_Modified");
+        CheckSortsBy("The Name header orders the results", "FileListView", "FileList_Column_Name", reorders: true);
+        CheckSortsBy("The Location header sorts", "FileListView", "FileList_Column_WindowsSearch.Location");
+        CheckSortsBy("The Size header sorts", "FileListView", "FileList_Column_Size");
+        CheckSortsBy("The Modified header sorts", "FileListView", "FileList_Column_Modified");
 
         // The action strip. Present, never pressed: Open hands the file to its default application, which
         // takes focus away from the journey, and Location opens a Files tab in front of the results page.

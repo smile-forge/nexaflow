@@ -10,7 +10,7 @@
              xmlns:vm="using:Nexaflow.Features.WindowsSearch.ViewModels"
              xmlns:ws="using:Nexaflow.Features.WindowsSearch"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
-             xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
+             xmlns:fpv="using:Nexaflow.Visuals.Avalonia.FilePane"
              xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
              x:Class="Nexaflow.Features.WindowsSearch.Views.SearchView"
              x:DataType="vm:SearchViewModel"
@@ -84,49 +84,6 @@
             <Setter Property="Margin" Value="8,0"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
-        </Style>
-
-        <!-- A row's name: struck through on its way out once checked and rejected, a little faded while not yet looked at. -->
-        <Style Selector="TextBlock.name.unverified">
-            <Setter Property="Opacity" Value="0.75"/>
-        </Style>
-        <Style Selector="TextBlock.name.rejected">
-            <Setter Property="TextDecorations" Value="Strikethrough"/>
-            <Setter Property="Opacity" Value="0.5"/>
-        </Style>
-
-        <!-- The verification badge sitting ON the row's icon — an opaque disc, not a mark floating beside it, which reads as
-             separate content rather than status. Queued and unreadable are muted, so a list mid-sweep doesn't shout; a hit in
-             a file type that can't be read properly is the warning colour, a real hit worth a look; rejected is the danger
-             colour, and crossed. -->
-        <Style Selector="Border.badge">
-            <Setter Property="IsVisible" Value="False"/>
-        </Style>
-        <Style Selector="Border.badge TextBlock">
-            <Setter Property="Text" Value="?"/>
-        </Style>
-        <Style Selector="Border.badge.queued">
-            <Setter Property="IsVisible" Value="True"/>
-            <Setter Property="Background" Value="{DynamicResource TextMutedBrush}"/>
-            <Setter Property="ToolTip.Tip" Value="{loc:Str WindowsSearch.Badge.Queued}"/>
-        </Style>
-        <Style Selector="Border.badge.uncertain">
-            <Setter Property="IsVisible" Value="True"/>
-            <Setter Property="Background" Value="{DynamicResource WarningBrush}"/>
-            <Setter Property="ToolTip.Tip" Value="{loc:Str WindowsSearch.Badge.Uncertain}"/>
-        </Style>
-        <Style Selector="Border.badge.unreadable">
-            <Setter Property="IsVisible" Value="True"/>
-            <Setter Property="Background" Value="{DynamicResource TextMutedBrush}"/>
-            <Setter Property="ToolTip.Tip" Value="{loc:Str WindowsSearch.Badge.Unreadable}"/>
-        </Style>
-        <Style Selector="Border.badge.rejected">
-            <Setter Property="IsVisible" Value="True"/>
-            <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
-            <Setter Property="ToolTip.Tip" Value="{loc:Str WindowsSearch.Badge.Rejected}"/>
-        </Style>
-        <Style Selector="Border.badge.rejected TextBlock">
-            <Setter Property="Text" Value="✕"/>
         </Style>
     </UserControl.Styles>
 
@@ -222,64 +179,9 @@
                     </DockPanel>
                 </Border>
 
-                <!-- The results. A header click sorts by its column, again the other way; a row opens on double-click or
-                     Enter — a folder in a Files tab, a file in its program; Ctrl+C copies the rows. -->
-                <tables:NexaGrid Grid.Row="1" ItemsSource="{Binding Results}" SelectedItem="{Binding SelectedEntry, Mode=TwoWay}"
-                                 RowActivatedCommand="{Binding OpenResultCommand}" RowHeight="28" FontSize="13"
-                                 ShowsRowLines="False" CanCopyRows="True" Padding="4"
-                                 Background="{DynamicResource BgBrush}" BorderThickness="0"
-                                 AutomationProperties.AutomationId="ResultList">
-                    <tables:NexaGridTemplateColumn x:DataType="ws:SearchResultEntry" Header="{loc:Str WindowsSearch.Column.Name}"
-                                                   Width="340" SortKey="FileName" Text="{Binding FileName}" NamesRow="True"
-                                                   AutomationProperties.AutomationId="Search_Column_Name">
-                        <DataTemplate x:DataType="ws:SearchResultEntry">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0">
-                                <Panel Width="22" Height="18" Margin="0,0,6,0" VerticalAlignment="Center">
-                                    <icons:FileIcon Path="{Binding FilePath}" IsFolder="{Binding IsFolder}"
-                                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    <Border Classes="badge" Classes.queued="{Binding IsUnverified}"
-                                            Classes.uncertain="{Binding IsUncertain}" Classes.unreadable="{Binding IsUnreadable}"
-                                            Classes.rejected="{Binding IsRejected}"
-                                            Width="12" Height="12" CornerRadius="6" BorderThickness="1"
-                                            BorderBrush="{DynamicResource BgBrush}"
-                                            HorizontalAlignment="Right" VerticalAlignment="Bottom">
-                                        <TextBlock FontSize="9" FontWeight="Bold" Foreground="{DynamicResource OnAccentBrush}"
-                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Border>
-                                </Panel>
-                                <TextBlock Classes="name" Classes.unverified="{Binding IsUnverified}"
-                                           Classes.rejected="{Binding IsRejected}" Text="{Binding FileName}" FontSize="13"
-                                           Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis"/>
-                            </StackPanel>
-                        </DataTemplate>
-                    </tables:NexaGridTemplateColumn>
-
-                    <!-- Where it is, relative to the root searched. -->
-                    <tables:NexaGridTemplateColumn x:DataType="ws:SearchResultEntry" Header="{loc:Str WindowsSearch.Column.Location}"
-                                                   Width="240" SortKey="Directory" Text="{Binding Directory}"
-                                                   AutomationProperties.AutomationId="Search_Column_Location">
-                        <DataTemplate x:DataType="ws:SearchResultEntry">
-                            <TextBlock Classes="cell" Text="{Binding Directory}" ToolTip.Tip="{Binding Directory}"/>
-                        </DataTemplate>
-                    </tables:NexaGridTemplateColumn>
-
-                    <tables:NexaGridTemplateColumn x:DataType="ws:SearchResultEntry" Header="{loc:Str WindowsSearch.Column.Size}"
-                                                   Width="80" SortKey="SizeBytes" Text="{Binding SizeDisplay}"
-                                                   AutomationProperties.AutomationId="Search_Column_Size">
-                        <DataTemplate x:DataType="ws:SearchResultEntry">
-                            <TextBlock Classes="cell" Text="{Binding SizeDisplay}" HorizontalAlignment="Right"/>
-                        </DataTemplate>
-                    </tables:NexaGridTemplateColumn>
-
-                    <tables:NexaGridTemplateColumn x:DataType="ws:SearchResultEntry" Header="{loc:Str WindowsSearch.Column.Modified}"
-                                                   Width="140" SortKey="Modified" Text="{Binding ModifiedDisplay}"
-                                                   AutomationProperties.AutomationId="Search_Column_Modified">
-                        <DataTemplate x:DataType="ws:SearchResultEntry">
-                            <TextBlock Classes="cell" Text="{Binding ModifiedDisplay}"/>
-                        </DataTemplate>
-                    </tables:NexaGridTemplateColumn>
-                </tables:NexaGrid>
+                <!-- The results: the shared file pane over them, in the order the search keeps them until a header sorts them; a row opens on
+                     double-click or Enter — a folder in a Files tab, a file in its program — and how sure the search is of it is on the row. -->
+                <fpv:FilePaneView Grid.Row="1" DataContext="{Binding ResultsPane}" ShowsTree="False" AutomationProperties.AutomationId="ResultList"/>
 
                 <!-- The empty state, over the LIST: that is the area that is empty, not the banner above it. -->
                 <TextBlock Grid.Row="1" Text="{loc:Str WindowsSearch.Results.Empty}" IsVisible="{Binding ShowsNoResults}"

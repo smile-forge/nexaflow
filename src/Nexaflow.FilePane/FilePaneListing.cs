@@ -65,6 +65,9 @@ public sealed partial class FilePaneListing : ObservableObject
     [ObservableProperty] private string _sortColumn = FilePaneSortKeys.Name;
     [ObservableProperty] private bool   _sortAscending = true;
 
+    /// <summary>What each place is sorted by until the person asks otherwise: by name, or — a row set — as the place lists its rows.</summary>
+    public string DefaultSort { get; set; } = FilePaneSortKeys.Name;
+
     /// <summary>Which rows the person asked to see; a view shows those <see cref="FilterFor"/> passes.</summary>
     [ObservableProperty] private FilePaneFilter _activeFilter = FilePaneFilter.None;
 
@@ -98,10 +101,10 @@ public sealed partial class FilePaneListing : ObservableObject
         ResortEntries();
     }
 
-    /// <summary>Sorts by name, ascending, and shows every row — where each place starts.</summary>
+    /// <summary>Sorts as each place starts — <see cref="DefaultSort"/>, ascending — and shows every row.</summary>
     public void ResetSortAndFilter()
     {
-        SortColumn    = FilePaneSortKeys.Name;
+        SortColumn    = DefaultSort;
         SortAscending = true;
         ActiveFilter  = FilePaneFilter.None;
     }
@@ -155,9 +158,13 @@ public sealed partial class FilePaneListing : ObservableObject
             _                          => 0,
         });
 
+        // Ordered stably, so rows the key cannot tell apart — every row, sorted as the place lists them — keep the place's order.
         var filesFirst = Grouping == FilePaneGrouping.FilesFirst;
-        var grouped    = source.OrderBy(e => filesFirst ? e.IsFolder : !e.IsFolder);
-        var ordered    = ascending
+        var grouped    = Grouping == FilePaneGrouping.AsListed
+            ? source.OrderBy(_ => 0)
+            : source.OrderBy(e => filesFirst ? e.IsFolder : !e.IsFolder);
+        if (key.Length == 0) return grouped.ToList();
+        var ordered = ascending
             ? grouped.ThenBy(e => e.SortValueOf(key), comparison)
             : grouped.ThenByDescending(e => e.SortValueOf(key), comparison);
         return ordered.ToList();

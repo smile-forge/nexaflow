@@ -113,4 +113,33 @@ public sealed class RuntimeFileSystemsTests
         Assert.IsNull(await pane.Source.OpenFolderAsync(Phone + "/DCIM", CancellationToken.None));
         Assert.IsNotNull(await pane.Source.OpenFolderAsync(@"C:\work", CancellationToken.None));
     }
+
+    [TestMethod]
+    public async Task ARowSet_ListsItsHostsRowsInTheHostsOrder_AndKeepsUpAsTheyChange()
+    {
+        var router = Router(Provider("disks", 0, _ => true, onThisComputer: true));
+        var rows   = router.CreateRowSet("found", []);
+        var b      = new FilePaneItem { Name = "b.txt", Path = @"C:\work\b.txt" };
+        var folder = new FilePaneItem { Name = "z", Path = @"C:\work\z", IsFolder = true };
+        var a      = new FilePaneItem { Name = "a.txt", Path = @"C:\elsewhere\a.txt" };
+        rows.Replace([b, folder, a]);
+
+        var pane = router.CreatePane(rows);
+        pane.Attach();
+        await pane.Navigation.StartAt(rows.Root.Path);
+        await pane.Listing.EntriesLoaded;
+
+        CollectionAssert.AreEqual(new[] { "b.txt", "z", "a.txt" }, pane.Listing.Entries.Select(r => r.Name).ToArray(),
+                                  "the host's order — the most likely hit first — folders among the files");
+        Assert.IsNull(pane.Source.ParentOf(rows.Root.Path), "the set has nothing above it");
+
+        rows.Remove([folder]);
+        await pane.Listing.EntriesLoaded;
+
+        CollectionAssert.AreEqual(new[] { "b.txt", "a.txt" }, pane.Listing.Entries.Select(r => r.Name).ToArray());
+        Assert.AreSame(b, pane.Listing.Entries[0], "read again in place: the rows on screen stand");
+
+        pane.Listing.SortBy(FilePaneSortKeys.Name);
+        CollectionAssert.AreEqual(new[] { "a.txt", "b.txt" }, pane.Listing.Entries.Select(r => r.Name).ToArray(), "a header still sorts it");
+    }
 }

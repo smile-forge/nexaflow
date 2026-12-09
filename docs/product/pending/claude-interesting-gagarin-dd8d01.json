@@ -629,10 +629,126 @@
           "target": "file-pane-engine"
         }
       ]
+    },
+    "search-results-list": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/SearchResultEntry.cs",
+          "class": "SearchResultEntry"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/Views/SearchView.xaml",
+          "class": "SearchView"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/ViewModels/SearchResultRows.cs",
+          "class": "SearchResultRows"
+        },
+        {
+          "type": "node",
+          "target": "file-pane"
+        }
+      ]
+    },
+    "search-result-row": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/SearchResultEntry.cs",
+          "class": "SearchResultEntry"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/ViewModels/SearchResultRows.cs",
+          "class": "SearchResultRows",
+          "method": "ShowStanding"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchResultEntryTests.cs",
+            "class": "SearchResultEntryTests",
+            "method": "SizeDisplay_Null_Empty"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchResultEntryTests.cs",
+            "class": "SearchResultEntryTests",
+            "method": "IsFolder_KindContainsFolder_True"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchSurfaceTests.cs",
+            "class": "SearchSurfaceTests",
+            "method": "AnEmptyListReadsDifferently_DependingOnWhetherASearchWasEvenAsked"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/SearchViewTests.cs",
+            "class": "SearchViewTests",
+            "method": "ARow_WearsTheBadgeItsStateNames_AndARejectedOneIsStruckThrough"
+          }
+        ]
+      }
+    },
+    "search-column-sort": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/Views/SearchView.xaml.cs",
+          "class": "SearchView",
+          "method": "OnColumnHeaderClick"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsSearch/Services/SearchResultSort.cs",
+          "class": "SearchResultSort"
+        },
+        {
+          "type": "node",
+          "target": "file-pane-engine"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchSurfaceTests.cs",
+            "class": "SearchSurfaceTests",
+            "method": "EveryColumnHeaderMapsToTheFieldItClaimsToSortBy"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchSurfaceTests.cs",
+            "class": "SearchSurfaceTests",
+            "method": "AHeaderStillResolvesOnceItIsWearingItsSortArrow"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsSearch/SearchSurfaceTests.cs",
+            "class": "SearchSurfaceTests",
+            "method": "ClickingANewColumnStartsAscending_AndClickingItAgainFlips"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Features/SearchViewTests.cs",
+            "class": "SearchViewTests",
+            "method": "EveryColumn_Sorts_AndAHeaderTurnsTheRows"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 35,
+  "changed_sets": 40,
   "touched_nodes": [
     "compressed-entry-tree",
     "console-files-panel",
@@ -640,6 +756,9 @@
     "file-pane-providers",
     "file-pane-reach",
     "file-pane-view",
+    "search-column-sort",
+    "search-result-row",
+    "search-results-list",
     "vdisk-contents-order",
     "vdisk-contents-tree",
     "vdisk-tree-keys",

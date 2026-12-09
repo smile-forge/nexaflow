@@ -82,6 +82,27 @@ public class FilePaneItem : INotifyPropertyChanged, IClipboardText
         }
     }
 
+    /// <summary>How surely the row stands in its place — set by its host — which a view shows by fading the row, or striking it
+    /// through.</summary>
+    public FilePaneStanding Standing
+    {
+        get => _standing;
+        set
+        {
+            if (_standing == value) return;
+            _standing = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsTentative));
+            OnPropertyChanged(nameof(IsWithdrawn));
+        }
+    }
+
+    private FilePaneStanding _standing;
+
+    public bool IsTentative => _standing == FilePaneStanding.Tentative;
+
+    public bool IsWithdrawn => _standing == FilePaneStanding.Withdrawn;
+
     private bool _isHighlighted;
 
     /// <summary>One of the places home lists — a drive, a distro, a phone — with what its owner found out about it; null for a
@@ -295,7 +316,47 @@ public static class FilePaneSortKeys
     public const string Modified = "Modified";
     public const string Size     = "Size";
     public const string Type     = "Type";
+
+    /// <summary>The place's own order, as it lists its rows — a row set in its host's order.</summary>
+    public const string AsListed = "";
 }
 
-/// <summary>A mark beside a row's name: a short glyph and what it means.</summary>
-public sealed record FilePaneMark(string Glyph, string? Tip);
+/// <summary>A mark its owner puts beside a row's name — a companion's badge, a search's verdict on a hit — with what it says when
+/// pointed at, and how loudly it is drawn.</summary>
+public sealed record FilePaneMark(string Glyph, string? Tip, FilePaneTone Tone = FilePaneTone.Accent)
+{
+    public bool IsMuted => Tone == FilePaneTone.Muted;
+
+    public bool IsWarning => Tone == FilePaneTone.Warning;
+
+    public bool IsDanger => Tone == FilePaneTone.Danger;
+}
+
+/// <summary>How loudly a mark is drawn.</summary>
+public enum FilePaneTone
+{
+    /// <summary>In the accent colour: something the owner points out.</summary>
+    Accent,
+
+    /// <summary>Quietly: a state still to settle, which should not shout from a list mid-way.</summary>
+    Muted,
+
+    /// <summary>In the warning colour: worth a look.</summary>
+    Warning,
+
+    /// <summary>In the danger colour: what failed, or is on its way out.</summary>
+    Danger,
+}
+
+/// <summary>How surely a row stands in its place.</summary>
+public enum FilePaneStanding
+{
+    /// <summary>The row is what it says.</summary>
+    Settled,
+
+    /// <summary>Not yet looked at — a search's hit not yet checked — and drawn a little faded.</summary>
+    Tentative,
+
+    /// <summary>Found not to belong — checked, and no match — and struck through on its way out.</summary>
+    Withdrawn,
+}

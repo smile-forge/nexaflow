@@ -14,6 +14,7 @@ using Nexaflow.Visuals.Avalonia.Common.Layout;
 using Nexaflow.Visuals.Avalonia.Common.Tables;
 using Nexaflow.Visuals.Avalonia.FilePane.Controls;
 using HeldKeys = Avalonia.Input.KeyModifiers;
+using Avalonia.Automation;
 
 namespace Nexaflow.Visuals.Avalonia.FilePane;
 
@@ -51,6 +52,9 @@ public partial class FilePaneView : UserControl
 
     /// <summary>How many of <see cref="_fieldColumns"/> lead, before the pane's own columns.</summary>
     private int _leadingFields;
+
+    /// <summary>How many of <see cref="_fieldColumns"/> stand straight after the name.</summary>
+    private int _afterNameFields;
 
     // ── Gestures in flight ──
     // A press that may become a drag (DragArming, not a bare bool: arming that outlived its own gesture is what let a press the
@@ -253,7 +257,8 @@ public partial class FilePaneView : UserControl
             if (!Equals(column.Tag, tag)) continue;
 
             var held = columns.Contains(column);
-            if (shown && !held) columns.Insert(_leadingFields + _declaredColumns.Take(i).Count(columns.Contains), column);
+            // The name is the first declared column; owner's columns that follow it come before every other.
+            if (shown && !held) columns.Insert(_leadingFields + _declaredColumns.Take(i).Count(columns.Contains) + (i > 0 ? _afterNameFields : 0), column);
             else if (!shown && held) columns.Remove(column);
         }
     }
@@ -270,7 +275,8 @@ public partial class FilePaneView : UserControl
 
         foreach (var column in _fieldColumns) columns.Remove(column);
         _fieldColumns.Clear();
-        _leadingFields = 0;
+        _leadingFields  = 0;
+        _afterNameFields = 0;
 
         foreach (var field in fields)
         {
@@ -283,9 +289,15 @@ public partial class FilePaneView : UserControl
                 CellTemplate = CellTemplateFor(field),
                 Tag          = field.Key,
             };
+        // Named as the pane's own columns are, so a journey can sort by it.
+            AutomationProperties.SetAutomationId(column, $"FileList_Column_{field.Key}");
             _fieldColumns.Add(column);
-            if (field.Place == FilePaneFieldPlace.Leading) columns.Insert(_leadingFields++, column);
-            else columns.Add(column);
+            switch (field.Place)
+            {
+                case FilePaneFieldPlace.Leading:   columns.Insert(_leadingFields++, column); break;
+                case FilePaneFieldPlace.AfterName: columns.Insert(_leadingFields + 1 + _afterNameFields++, column); break;
+                default:                           columns.Add(column); break;
+            }
         }
     }
 

@@ -47,6 +47,9 @@ public enum FilePaneFieldPlace
     /// <summary>Before the name: a mark about the row — where a cloud file stands.</summary>
     Leading,
 
+    /// <summary>Straight after the name: where the row is, for rows gathered from many folders — a search's hits.</summary>
+    AfterName,
+
     /// <summary>After the pane's own columns: more about the file — what an archive entry is packed down to.</summary>
     Trailing,
 }
@@ -111,4 +114,7 @@ public enum FilePaneGrouping
 
     /// <summary>Files, then folders — for a panel whose files are what is wanted from it, dragged out onto something else.</summary>
     FilesFirst,
+
+    /// <summary>As the place lists them, folders among files — a row set in its host's order.</summary>
+    AsListed,
 }

@@ -71,6 +71,30 @@
             <Setter Property="Background" Value="{DynamicResource Search.RowWash}"/>
         </Style>
 
+        <!-- A row's name: a little faded while it is not yet looked at, struck through on its way out once found not to belong. -->
+        <Style Selector="TextBlock.rowName.tentative">
+            <Setter Property="Opacity" Value="0.75"/>
+        </Style>
+        <Style Selector="TextBlock.rowName.withdrawn">
+            <Setter Property="TextDecorations" Value="Strikethrough"/>
+            <Setter Property="Opacity" Value="0.5"/>
+        </Style>
+
+        <!-- A row's mark, in the accent colour unless its owner says otherwise. -->
+        <Style Selector="TextBlock.rowMark">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="TextBlock.rowMark.muted">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.rowMark.warning">
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.rowMark.danger">
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+        </Style>
+
         <Style Selector="TextBlock.cell">
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -277,15 +301,19 @@
                                           HorizontalAlignment="Center" VerticalAlignment="Center" Data="M0,5 L5,0 M1.8,0 L5,0 L5,3.2"/>
                                 </Border>
                             </Panel>
-                            <TextBlock Text="{Binding ShownName}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                            <TextBlock Classes="rowName" Classes.tentative="{Binding IsTentative}" Classes.withdrawn="{Binding IsWithdrawn}"
+                                       Text="{Binding ShownName}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                        Foreground="{DynamicResource TextBrush}"/>
                             <!-- A link's target, after its name as ls -l shows it. -->
                             <TextBlock Text="{Binding LinkTargetLabel}" ToolTip.Tip="{Binding LinkTarget}" FontSize="12" Margin="6,0,0,0"
                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextMutedBrush}"
                                        IsVisible="{Binding IsLink}"/>
-                            <!-- A mark its owner puts beside the name: a companion's badge (an edited photo's recipe). -->
-                            <TextBlock Text="{Binding Mark.Glyph, FallbackValue=''}" ToolTip.Tip="{Binding Mark.Tip, FallbackValue=''}"
-                                       FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}"
+                            <!-- A mark its owner puts beside the name — a companion's badge (an edited photo's recipe), a search's verdict on a hit —
+                                 as loud as its owner says. -->
+                            <TextBlock Classes="rowMark" Classes.muted="{Binding Mark.IsMuted, FallbackValue=False}"
+                                       Classes.warning="{Binding Mark.IsWarning, FallbackValue=False}" Classes.danger="{Binding Mark.IsDanger, FallbackValue=False}"
+                                       Text="{Binding Mark.Glyph, FallbackValue=''}" ToolTip.Tip="{Binding Mark.Tip, FallbackValue=''}"
+                                       FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center"
                                        IsVisible="{Binding Mark, Converter={x:Static ObjectConverters.IsNotNull}}"/>
                         </StackPanel>
                         </Panel>

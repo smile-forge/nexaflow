@@ -36,6 +36,17 @@ public sealed class RuntimeFileSystems : IFileSystems, IFilePaneSource
     public FilePaneModel CreatePane(FileReach reach = FileReach.Anywhere)
         => new(reach == FileReach.ThisComputer ? new ThisComputerSource(this) : this, _host);
 
+    public FilePaneRowSet CreateRowSet(string label, IReadOnlyList<FilePaneField> fields) => new(this, label, fields);
+
+    public FilePaneModel CreatePane(FilePaneRowSet rows)
+    {
+        var pane = new FilePaneModel(rows, _host);
+        pane.Listing.Grouping    = FilePaneGrouping.AsListed;
+        pane.Listing.DefaultSort = FilePaneSortKeys.AsListed;
+        pane.Listing.SortColumn  = FilePaneSortKeys.AsListed;
+        return pane;
+    }
+
     public string AddressOf(string path, FileAddress use) => ProviderFor(path).AddressOf(path, use);
 
     public ValueTask<string?> HandOverAsync(string path, CancellationToken ct = default) => ProviderFor(path).HandOverAsync(path, ct);

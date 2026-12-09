@@ -21,6 +21,14 @@ public interface IFileSystems
     /// shell's thread; where it goes first is its host's to say.</summary>
     FilePaneModel CreatePane(FileReach reach = FileReach.Anywhere);
 
+    /// <summary>A place made of rows its host gathers — a search's hits — under <paramref name="label"/>, with the host's columns on
+    /// its rows; a row opens as the place it is in opens it.</summary>
+    FilePaneRowSet CreateRowSet(string label, IReadOnlyList<FilePaneField> fields);
+
+    /// <summary>A pane over <paramref name="rows"/>, listing them in their host's order until the person sorts them; started at the
+    /// set's root.</summary>
+    FilePaneModel CreatePane(FilePaneRowSet rows);
+
     /// <inheritdoc cref="IFileSystemProvider.AddressOf"/>
     string AddressOf(string path, FileAddress use);
 
