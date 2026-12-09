@@ -23,6 +23,7 @@ using Nexaflow.Visuals.Avalonia.Common.Viewing;
 
 using NSubstitute;
 using Nexaflow.Visuals.Avalonia.Common.Tables;
+using Nexaflow.Visuals.Avalonia.Common.Trees;
 
 namespace Nexaflow.Tests.Shell.Features;
 
@@ -117,16 +118,16 @@ public class RegistryViewTests
         var vm = AtTheKey();
         var window = Show(new RegistryView(vm));
         var view = (Control)window.Content!;
-        var tree = Named<TreeView>(view, "Registry_KeyTree");
+        var tree = Named<NexaTree>(view, "Registry_KeyTree");
 
         Assert.IsNotNull(vm.SelectedNode);
         Assert.AreEqual(KeyPath, vm.SelectedNode!.FullPath);
-        Assert.AreSame(vm.SelectedNode, tree.SelectedItem, "the tree marks the key the page is on");
+        Assert.AreSame(vm.SelectedNode, tree.SelectedNode, "the tree marks the key the page is on");
         CollectionAssert.IsSubsetOf(new[] { "Alpha", "Beta", "Lines" }, vm.Values.Select(v => v.RawName).ToArray());
 
         // Picking another key in the tree goes there.
         var child = vm.SelectedNode.Children.Single(c => c.Name == "Child");
-        tree.SelectedItem = child;
+        tree.SelectedItem = tree.Rows!.RowOf(child);   // as a click on its row picks it
         Settle(window);
         Assert.AreEqual($@"{KeyPath}\Child", vm.CurrentKeyPath);
         window.Close();
@@ -141,10 +142,9 @@ public class RegistryViewTests
         {
             var vm = AtTheKey();
             var window = Show(new RegistryView(vm), theme);
-            var tree = Named<TreeView>((Control)window.Content!, "Registry_KeyTree");
+            var tree = Named<NexaTree>((Control)window.Content!, "Registry_KeyTree");
 
-            var row = tree.GetVisualDescendants().OfType<TreeViewItem>().Single(i => ReferenceEquals(i.DataContext, vm.SelectedNode));
-            var frame = row.GetVisualDescendants().OfType<Border>().First(b => b.Name == "PART_LayoutRoot");
+            var frame = (Border)tree.ItemOf(vm.SelectedNode)!.Header!;
 
             Assert.AreEqual(Token(window, "Surface2Brush"), ((ISolidColorBrush)frame.Background!).Color, theme.ToString());
             Assert.AreEqual(Token(window, "AccentBrush"), ((ISolidColorBrush)frame.BorderBrush!).Color, theme.ToString());

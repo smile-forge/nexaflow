@@ -13,7 +13,7 @@ using Nexaflow.Features.WindowsFileSystem.Model;
 using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.Interaction;
 using Nexaflow.Visuals.Avalonia.Common.Dropping;
-using Nexaflow.Visuals.Avalonia.Common.Layout;
+
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
 using HeldKeys = Avalonia.Input.KeyModifiers;
 using KeyModifiers = Nexaflow.Interaction.KeyModifiers;

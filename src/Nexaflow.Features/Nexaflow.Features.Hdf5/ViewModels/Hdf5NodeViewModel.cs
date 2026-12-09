@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Nexaflow.Interaction.Tree;
 using Nexaflow.IO.Hdf5;
 using Nexaflow.Localization;
 
@@ -21,7 +22,7 @@ public enum Hdf5NodeRole
 /// One row of the object tree. A group lists its members when first expanded, a page at a time, so a file of any
 /// size opens at once and a group of a million members costs only what is looked at.
 /// </summary>
-public sealed partial class Hdf5NodeViewModel : ObservableObject
+public sealed partial class Hdf5NodeViewModel : ObservableObject, ITreeNode
 {
     private readonly Func<Hdf5NodeViewModel, Task>? _expand;
     private bool _expansionStarted;
@@ -35,6 +36,7 @@ public sealed partial class Hdf5NodeViewModel : ObservableObject
         Display = display;
         Detail  = detail;
         _expand = expand;
+        Children.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasChildren));
         if (obj is { Kind: Hdf5ObjectKind.Group }) Children.Add(Placeholder(this));
     }
 
@@ -57,6 +59,16 @@ public sealed partial class Hdf5NodeViewModel : ObservableObject
     public string Detail { get; }
     public ObservableCollection<Hdf5NodeViewModel> Children { get; } = [];
 
+    IReadOnlyList<ITreeNode> ITreeNode.Children => Children;
+
+    /// <summary>Whether the row has rows under it to open onto — a group's placeholder counts: what its expander is drawn for.</summary>
+    public bool HasChildren => Children.Count > 0;
+
+    /// <summary>Whether the filter shows the row: <see cref="IsVisible"/>, as the tree reads it.</summary>
+    bool ITreeNode.IsShown => IsVisible;
+
+    partial void OnIsVisibleChanged(bool value) => OnPropertyChanged(nameof(ITreeNode.IsShown));
+
     /// <summary>For a <see cref="Hdf5NodeRole.More"/> row, where the next page starts.</summary>
     internal int NextSkip { get; private init; }
 
@@ -66,15 +78,6 @@ public sealed partial class Hdf5NodeViewModel : ObservableObject
     [ObservableProperty] private string _display = string.Empty;
     [ObservableProperty] private bool _isExpanded;
     [ObservableProperty] private bool _isVisible = true;
-
-    /// <summary>The rows from the root down to this one, each as the tree holds it — the way to bring this row into view.</summary>
-    public IReadOnlyList<object> Trail()
-    {
-        var trail = new List<object>();
-        for (var n = this; n is not null; n = n.Parent) trail.Add(n);
-        trail.Reverse();
-        return trail;
-    }
 
     public string Glyph => Role switch
     {

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nexaflow.Features.Common;
+using Nexaflow.Interaction.Tree;
 
 namespace Nexaflow.Features.Executable.Models;
 
@@ -78,13 +79,14 @@ public sealed class InspectorCard(string title, IEnumerable<InspectorRow> rows)
 /// A node in one of the inspector's trees (sections, resources, dependencies). Kept generic so the
 /// same template and the same right-click plumbing serve every tree in the page.
 /// </summary>
-public sealed partial class InspectorNode : ObservableObject
+public sealed partial class InspectorNode : ObservableObject, ITreeNode
 {
     public InspectorNode(string label, string? detail = null, FileByteRange? target = null)
     {
         Label  = label;
         Detail = detail;
         Target = target;
+        Children.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasChildren));
     }
 
     public string  Label  { get; }
@@ -98,11 +100,15 @@ public sealed partial class InspectorNode : ObservableObject
 
     public ObservableCollection<InspectorNode> Children { get; } = [];
 
+    IReadOnlyList<ITreeNode> ITreeNode.Children => Children;
+
+    /// <summary>Whether the node has nodes under it — what its expander is drawn for.</summary>
+    public bool HasChildren => Children.Count > 0;
+
     public bool CanJump    => Target is not null;
     public bool CanExtract { get; init; }
 
     [ObservableProperty] private bool _isExpanded = true;
-    [ObservableProperty] private bool _isSelected;
     [ObservableProperty] private bool _isSearchHit;
 
     public string SearchText => Detail is { Length: > 0 } ? $"{Label} {Detail}" : Label;

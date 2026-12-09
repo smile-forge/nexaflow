@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Nexaflow.Interaction.Tree;
 
 namespace Nexaflow.Features.Dicom.Models;
 
@@ -21,7 +22,7 @@ public enum DicomNodeKind
 /// nodes may carry identifying (PHI) labels; <see cref="ApplyPhiMask"/> flips every node's live display
 /// between its real label and a de-identified one when the user toggles <c>Hide patient info</c>.
 /// </summary>
-public sealed partial class DicomNode : ObservableObject
+public sealed partial class DicomNode : ObservableObject, ITreeNode
 {
     public DicomNodeKind Kind { get; init; }
 
@@ -54,6 +55,11 @@ public sealed partial class DicomNode : ObservableObject
 
     public ObservableCollection<DicomNode> Children { get; } = [];
 
+    IReadOnlyList<ITreeNode> ITreeNode.Children => Children;
+
+    /// <summary>Whether the node groups others under it — what its expander is drawn for.</summary>
+    public bool HasChildren => Children.Count > 0;
+
     /// <summary>For <see cref="DicomNodeKind.Image"/>/<see cref="DicomNodeKind.Report"/> leaves: the
     /// on-disk instance file this node opens. Null for grouping nodes.</summary>
     public string? FilePath { get; init; }
@@ -65,7 +71,11 @@ public sealed partial class DicomNode : ObservableObject
     /// series), so the scroll wheel can step through the stack. Null for grouping/report nodes.</summary>
     public IReadOnlyList<DicomNode>? SeriesImages { get; set; }
 
-    public DicomNode() => Display = Label;
+    public DicomNode()
+    {
+        Display = Label;
+        Children.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasChildren));
+    }
 
     /// <summary>Switches this node and its subtree between real and de-identified labels.</summary>
     public void ApplyPhiMask(bool hide)

@@ -45,6 +45,10 @@ public class NexaTree : ListBox
     public static readonly RoutedEvent<NodeChosenEventArgs> NodeChosenEvent =
         RoutedEvent.Register<NexaTree, NodeChosenEventArgs>(nameof(NodeChosen), RoutingStrategies.Bubble);
 
+    /// <summary>Raised when <see cref="SelectedNode"/> changes — set from outside, or by the reader's pick.</summary>
+    public static readonly RoutedEvent<RoutedEventArgs> SelectedNodeChangedEvent =
+        RoutedEvent.Register<NexaTree, RoutedEventArgs>(nameof(SelectedNodeChanged), RoutingStrategies.Bubble);
+
     private TreeRows? _rows;
 
     /// <summary>Set while the list's selection is being made the tree's, so that change is not taken for a pick.</summary>
@@ -78,6 +82,13 @@ public class NexaTree : ListBox
     {
         add    => AddHandler(NodeChosenEvent, value);
         remove => RemoveHandler(NodeChosenEvent, value);
+    }
+
+    /// <inheritdoc cref="SelectedNodeChangedEvent"/>
+    public event EventHandler<RoutedEventArgs>? SelectedNodeChanged
+    {
+        add    => AddHandler(SelectedNodeChangedEvent, value);
+        remove => RemoveHandler(SelectedNodeChangedEvent, value);
     }
 
     /// <summary>The rows the tree shows, top to bottom.</summary>
@@ -130,6 +141,7 @@ public class NexaTree : ListBox
         {
             ShowSelection();
             if (!_picking) Reveal(SelectedNode);
+            RaiseEvent(new RoutedEventArgs(SelectedNodeChangedEvent));
         }
     }
 

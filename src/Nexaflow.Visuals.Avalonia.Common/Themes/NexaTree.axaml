@@ -10,9 +10,10 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:t="using:Nexaflow.Visuals.Avalonia.Common.Trees">
 
-    <!-- A row's expander: a thin chevron, muted while shut and turned down while open. -->
+    <!-- A row's expander: a thin chevron, muted while shut, turned down and in the text colour while open. -->
     <ControlTheme x:Key="NexaTree.Chevron" TargetType="ToggleButton">
         <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Template">
             <ControlTemplate>
                 <Border Background="{TemplateBinding Background}" Width="16" Height="16">
@@ -23,6 +24,7 @@
         </Setter>
         <Style Selector="^:checked /template/ Path#Arrow">
             <Setter Property="Data" Value="M 4 6 L 8 10 L 12 6"/>
+            <Setter Property="Stroke" Value="{DynamicResource TextBrush}"/>
         </Style>
     </ControlTheme>
 

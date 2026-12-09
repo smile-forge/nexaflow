@@ -20,6 +20,7 @@ using Nexaflow.Session;
 using Nexaflow.Shell.Themes;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Avalonia.Common.Tables;
+using Nexaflow.Visuals.Avalonia.Common.Trees;
 using Nexaflow.Visuals.Avalonia.Common.Viewing;
 
 using NSubstitute;
@@ -111,11 +112,11 @@ public class Hdf5ViewTests
             Assert.IsTrue(ids.Contains(id), $"{id} is drawn");
         Assert.IsFalse(ids.Contains("Hdf5_Table"), "a group shows its members, not a table");
 
-        var tree = Named<TreeView>(view, "Hdf5_Tree");
-        var root = tree.GetVisualDescendants().OfType<TreeViewItem>().First();
+        var tree = Named<NexaTree>(view, "Hdf5_Tree");
+        var root = tree.GetVisualDescendants().OfType<NexaTreeItem>().First();
         Assert.AreEqual("experiment.h5", AutomationProperties.GetName(root), "a tree row is named by its object for UI Automation");
         Assert.IsTrue(root.IsExpanded, "the root opens with the file");
-        Assert.AreSame(page.Roots[0], tree.SelectedItem, "the root is selected");
+        Assert.AreSame(page.Roots[0], tree.SelectedNode, "the root is selected");
         window.Close();
     });
 

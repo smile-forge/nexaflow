@@ -9,6 +9,7 @@
              xmlns:vm="using:Nexaflow.Features.Hdf5.ViewModels"
              xmlns:views="using:Nexaflow.Features.Hdf5.Views"
              xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
+             xmlns:trees="using:Nexaflow.Visuals.Avalonia.Common.Trees"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
              x:Class="Nexaflow.Features.Hdf5.Views.Hdf5View"
              x:DataType="vm:Hdf5ViewModel"
@@ -17,25 +18,6 @@
 
     <UserControl.Resources>
         <FontFamily x:Key="Hdf5Mono">Cascadia Code, Consolas, Courier New</FontFamily>
-
-        <!-- A tree row, compact as the shell's other trees: a 16 px chevron, children indented by as much, the selected object marked
-             whether or not the tree has the keyboard. -->
-        <ControlTheme x:Key="Hdf5Chevron" TargetType="ToggleButton">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Border Background="{TemplateBinding Background}" Width="16" Height="16">
-                        <Path Name="Arrow" Data="M 6 4 L 10 8 L 6 12" Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.5"
-                              StrokeJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-            <Style Selector="^:checked /template/ Path#Arrow">
-                <Setter Property="Data" Value="M 4 6 L 8 10 L 12 6"/>
-                <Setter Property="Stroke" Value="{DynamicResource TextBrush}"/>
-            </Style>
-        </ControlTheme>
     </UserControl.Resources>
 
     <UserControl.Styles>
@@ -88,11 +70,8 @@
             <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
         </Style>
 
-        <!-- An object of the tree: its expand state and whether the filter shows it are the node's; named by its name for UI
-             Automation. -->
-        <Style Selector="TreeView#Tree TreeViewItem" x:DataType="vm:Hdf5NodeViewModel">
-            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
-            <Setter Property="IsVisible" Value="{Binding IsVisible}"/>
+        <!-- An object's row, named by its name for UI Automation. -->
+        <Style Selector="trees|NexaTree#Tree trees|NexaTreeItem" x:DataType="vm:Hdf5NodeViewModel">
             <Setter Property="AutomationProperties.Name" Value="{Binding Display}"/>
         </Style>
     </UserControl.Styles>
@@ -123,52 +102,13 @@
                      ToolTip.Tip="{loc:Str Hdf5.Structure.FilterTooltip}"
                      Text="{Binding TreeFilter}"/>
 
-            <TreeView Grid.Row="2" x:Name="Tree" AutomationProperties.AutomationId="Hdf5_Tree"
-                      ItemsSource="{Binding Roots}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
-                      SelectionChanged="OnTreeSelectionChanged"
-                      Background="Transparent" BorderThickness="0" Padding="4,0,4,4"
-                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                <TreeView.Resources>
-                    <ControlTheme x:Key="{x:Type TreeViewItem}" TargetType="TreeViewItem">
-                        <Setter Property="Background" Value="Transparent"/>
-                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-                        <Setter Property="FontSize" Value="13"/>
-                        <Setter Property="Padding" Value="4,0"/>
-                        <Setter Property="Template">
-                            <ControlTemplate>
-                                <StackPanel>
-                                    <Border Name="PART_LayoutRoot" Focusable="True" Background="{TemplateBinding Background}"
-                                            BorderBrush="Transparent" BorderThickness="1" CornerRadius="3">
-                                        <Grid Name="PART_Header" ColumnDefinitions="16,*">
-                                            <ToggleButton Name="PART_ExpandCollapseChevron" Theme="{StaticResource Hdf5Chevron}"
-                                                          Focusable="False" VerticalAlignment="Top" Margin="0,3,0,0"
-                                                          IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"/>
-                                            <ContentPresenter Name="PART_HeaderPresenter" Grid.Column="1" Focusable="False"
-                                                              Padding="{TemplateBinding Padding}" VerticalAlignment="Center"
-                                                              Content="{TemplateBinding Header}"
-                                                              ContentTemplate="{TemplateBinding HeaderTemplate}"/>
-                                        </Grid>
-                                    </Border>
-                                    <ItemsPresenter Name="PART_ItemsPresenter" Margin="16,0,0,0"
-                                                    IsVisible="{TemplateBinding IsExpanded}"
-                                                    ItemsPanel="{TemplateBinding ItemsPanel}"/>
-                                </StackPanel>
-                            </ControlTemplate>
-                        </Setter>
-                        <Style Selector="^:empty /template/ ToggleButton#PART_ExpandCollapseChevron">
-                            <Setter Property="IsVisible" Value="False"/>
-                        </Style>
-                        <Style Selector="^ /template/ Border#PART_LayoutRoot:pointerover">
-                            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
-                        </Style>
-                        <Style Selector="^:selected /template/ Border#PART_LayoutRoot">
-                            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
-                            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                        </Style>
-                    </ControlTheme>
-                </TreeView.Resources>
-                <TreeView.ItemTemplate>
-                    <TreeDataTemplate x:DataType="vm:Hdf5NodeViewModel" ItemsSource="{Binding Children}">
+            <!-- Only the rows on screen are made, so a group of a million members costs a screenful; the object the page went to is
+                 shown and scrolled to, a row the filter leaves out is not drawn, and an object picked here is the one the page shows. -->
+            <trees:NexaTree Grid.Row="2" x:Name="Tree" AutomationProperties.AutomationId="Hdf5_Tree"
+                            Roots="{Binding Roots}" SelectedNode="{Binding SelectedNode}"
+                            Padding="4,0,4,4" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <trees:NexaTree.ItemTemplate>
+                    <DataTemplate x:DataType="vm:Hdf5NodeViewModel">
                         <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2">
                             <TextBlock Text="{Binding Glyph}" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Top"/>
                             <StackPanel>
@@ -178,9 +118,9 @@
                                            IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                             </StackPanel>
                         </StackPanel>
-                    </TreeDataTemplate>
-                </TreeView.ItemTemplate>
-            </TreeView>
+                    </DataTemplate>
+                </trees:NexaTree.ItemTemplate>
+            </trees:NexaTree>
         </Grid>
 
         <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}"/>

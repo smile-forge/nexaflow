@@ -98,10 +98,7 @@ public sealed partial class RegistryViewModel : ObservableObject, IPageViewModel
 
     partial void OnSelectedNodeChanged(RegistryTreeNode? oldValue, RegistryTreeNode? newValue)
     {
-        oldValue?.IsSelected = false;
-        if (newValue is null) return;
-        newValue.IsSelected = true;
-        OnTreeNodeSelected(newValue);
+        if (newValue is not null) OnTreeNodeSelected(newValue);
     }
 
     partial void OnSelectedHiveChanged(RegistryRoot value)
@@ -377,20 +374,6 @@ public sealed partial class RegistryViewModel : ObservableObject, IPageViewModel
         }
         node.ResetChildren();
         node.IsExpanded = true;
-    }
-
-    /// <summary>The nodes from the tree's top down to <paramref name="node"/> — the rows the tree opens through to show it;
-    /// none when the node is not in the tree.</summary>
-    public IReadOnlyList<RegistryTreeNode> TrailTo(RegistryTreeNode node)
-    {
-        if (TreeRoots.FirstOrDefault() is not { } at) return [];
-        var trail = new List<RegistryTreeNode> { at };
-        foreach (var name in node.Key.NamesBelow(_base))
-        {
-            if (at.ChildNamed(name) is not { } child) return [];
-            trail.Add(at = child);
-        }
-        return trail;
     }
 
     // ── Down-only path resolution for the AI tools ───────────────────────────────

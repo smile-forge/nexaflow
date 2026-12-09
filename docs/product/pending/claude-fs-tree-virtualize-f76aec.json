@@ -87,12 +87,123 @@
           }
         ]
       }
+    },
+    "registry-key-tree": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsRegistry/ViewModels/RegistryTreeNode.cs",
+          "class": "RegistryTreeNode"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsRegistry/ViewModels/RegistryViewModel.cs",
+          "class": "RegistryViewModel",
+          "method": "OnTreeNodeSelected"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsRegistry/Model/RegistryKeyPath.cs",
+          "class": "RegistryKeyPath"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsRegistry/Services/RegistryKeyReader.cs",
+          "class": "RegistryKeyReader"
+        },
+        {
+          "type": "node",
+          "target": "nexa-tree"
+        }
+      ]
+    },
+    "hdf5-object-tree": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Hdf5/ViewModels/Hdf5NodeViewModel.cs",
+          "class": "Hdf5NodeViewModel"
+        },
+        {
+          "type": "node",
+          "target": "nexa-tree"
+        }
+      ]
+    },
+    "dicom-content-tree": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Dicom/Views/DicomView.xaml"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Dicom/ViewModels/DicomViewModel.cs",
+          "class": "DicomViewModel",
+          "method": "OnSelectedNodeChanged"
+        },
+        {
+          "type": "node",
+          "target": "nexa-tree"
+        }
+      ]
+    },
+    "ui-2": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Executable/ViewModels/ExecutableViewModel.cs",
+          "class": "ExecutableViewModel"
+        },
+        {
+          "type": "node",
+          "target": "nexa-tree"
+        }
+      ]
+    },
+    "win-cux-folder-picker": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/Windows/FolderBrowserWindow.axaml.cs",
+          "class": "FolderBrowserWindow",
+          "method": "PickAsync"
+        },
+        {
+          "type": "node",
+          "target": "nexa-tree"
+        }
+      ]
+    },
+    "win-cux-file-picker": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/Windows/FileBrowserWindow.axaml.cs",
+          "class": "FileBrowserWindow",
+          "method": "PickAsync"
+        },
+        {
+          "type": "node",
+          "target": "nexa-tree"
+        }
+      ]
     }
   },
   "is_empty": false,
-  "changed_sets": 5,
+  "changed_sets": 11,
   "touched_nodes": [
+    "dicom-content-tree",
+    "hdf5-object-tree",
     "nexa-tree",
+    "registry-key-tree",
+    "ui-2",
+    "win-cux-file-picker",
+    "win-cux-folder-picker",
     "winfs-tree"
   ]
 }

@@ -28,4 +28,10 @@ public interface ITreeNode : INotifyPropertyChanged
     /// given no row.
     /// </summary>
     bool IsPlaceholder => false;
+
+    /// <summary>
+    /// Whether the node is shown. One a filter leaves out has no row, nor has anything under it; raise
+    /// <see cref="INotifyPropertyChanged.PropertyChanged"/> for it as it changes, and the node goes back in at its place.
+    /// </summary>
+    bool IsShown => true;
 }

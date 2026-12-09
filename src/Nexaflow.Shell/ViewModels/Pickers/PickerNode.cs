@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nexaflow.Interaction;
+using Nexaflow.Interaction.Tree;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
@@ -14,7 +15,7 @@ namespace Nexaflow.Shell.Controls;
 /// for seconds before it drew anything. Opening a folder twice reads it once.
 /// </para>
 /// </summary>
-internal abstract partial class PickerNode<TNode> : ObservableObject where TNode : PickerNode<TNode>
+internal abstract partial class PickerNode<TNode> : ObservableObject, ITreeNode where TNode : PickerNode<TNode>
 {
     public string FullPath    { get; }
     /// <summary>The row's text; a root takes its fuller label once its provider has described it.</summary>
@@ -23,16 +24,29 @@ internal abstract partial class PickerNode<TNode> : ObservableObject where TNode
     /// <summary>Holds a placeholder until the node is opened, which is what gives an unread folder its expander.</summary>
     public RangeObservableCollection<TNode> Children { get; } = [];
 
-    [ObservableProperty] private bool _isExpanded;
-    [ObservableProperty] private bool _isSelected;
+    IReadOnlyList<ITreeNode> ITreeNode.Children => Children;
 
+    /// <summary>Whether the node has rows under it to open onto — an unread folder's placeholder counts: what its expander is
+    /// drawn for.</summary>
+    public bool HasChildren => Children.Count > 0;
+
+    /// <summary>Whether this node only stands in for an unread folder's contents, and so is no row of its own.</summary>
+    private bool _isPlaceholder;
+
+    bool ITreeNode.IsPlaceholder => _isPlaceholder;
+
+    [ObservableProperty] private bool _isExpanded;
     private Task? _reading;
 
     protected PickerNode(string fullPath, string displayName, TNode? placeholder)
     {
         FullPath    = fullPath;
         _displayName = displayName;
-        if (placeholder is not null) Children.Add(placeholder);
+        Children.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasChildren));
+        if (placeholder is null) return;
+
+        ((PickerNode<TNode>)placeholder)._isPlaceholder = true;
+        Children.Add(placeholder);
     }
 
     /// <summary>

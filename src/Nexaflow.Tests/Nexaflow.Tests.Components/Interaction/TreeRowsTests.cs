@@ -23,6 +23,20 @@ public class TreeRowsTests
 
         public string Name { get; } = name;
         public bool Placeholder { get; init; }
+        private bool _shown = true;
+
+        /// <summary>Whether a filter lets it in.</summary>
+        public bool Shown
+        {
+            get => _shown;
+            set
+            {
+                _shown = value;
+                Changed(nameof(ITreeNode.IsShown));
+            }
+        }
+
+        bool ITreeNode.IsShown => _shown;
         public ObservableCollection<Node> Kids { get; } = new(children);
 
         IReadOnlyList<ITreeNode> ITreeNode.Children => Kids;
@@ -166,5 +180,39 @@ public class TreeRowsTests
         Assert.IsNull(rows.CollapseOrAscend(bRow), "an open node shuts rather than moving");
         Assert.IsFalse(b.IsExpanded);
         Assert.IsNull(rows.ExpandOrDescend(rows.RowOf(a)!), "a node with no children goes nowhere");
+    }
+
+    [TestMethod]
+    public void ANodeAFilterLeavesOut_HasNoRow_NorAnythingUnderIt_AndComesBackAtItsPlace()
+    {
+        var (roots, b, _) = Sample();
+        var rows  = new TreeRows(roots);
+        var heard = Heard(rows);
+
+        b.Shown = false;
+        CollectionAssert.AreEqual(new[] { "root", " a", " c" }, Drawn(rows));
+        Assert.IsNull(rows.RowOf(b));
+
+        b.Shown = true;
+        CollectionAssert.AreEqual(new[] { "root", " a", " b", "  b1", "  b2", "   deep", " c" }, Drawn(rows), "with its open subtree");
+        Assert.AreEqual(2, heard.Count, "one change each way");
+    }
+
+    [TestMethod]
+    public void AChildLeftOutBeforeItsParentOpened_IsLetBackInAtItsPlace_AndARootToo()
+    {
+        var b1   = new Node("b1") { Shown = false };
+        var b    = new Node("b", b1, new Node("b2"));
+        var late = new Node("late") { Shown = false };
+        var rows = new TreeRows(new ObservableCollection<Node> { late, Open(new Node("root", b)) });
+
+        b.IsExpanded = true;
+        CollectionAssert.AreEqual(new[] { "root", " b", "  b2" }, Drawn(rows));
+
+        b1.Shown = true;
+        CollectionAssert.AreEqual(new[] { "root", " b", "  b1", "  b2" }, Drawn(rows), "before the sibling it comes before");
+
+        late.Shown = true;
+        CollectionAssert.AreEqual(new[] { "late", "root", " b", "  b1", "  b2" }, Drawn(rows), "a root, before the root after it");
     }
 }

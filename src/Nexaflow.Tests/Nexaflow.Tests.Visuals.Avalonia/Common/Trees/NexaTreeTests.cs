@@ -8,6 +8,8 @@ using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 
 using Nexaflow.Interaction.Tree;
@@ -172,6 +174,28 @@ public class NexaTreeTests
 
             var leaf = ControlAutomationPeer.CreatePeerForElement(tree.ItemOf(root.Kids[1])!);
             Assert.AreEqual(ExpandCollapseState.LeafNode, leaf.GetProvider<IExpandCollapseProvider>()!.ExpandCollapseState);
+        });
+    });
+
+    [TestMethod]
+    public void ARightPress_PicksTheRowUnderIt_SoAMenuOpenedThereActsOnIt() => AvaloniaSession.Run(() =>
+    {
+        var root = Wide(10);
+        var tree = Tree(root);
+        var chosen = new List<ITreeNode>();
+        tree.NodeChosen += (_, e) => chosen.Add(e.Node);
+
+        Themed.Showing(tree, window =>
+        {
+            var row = tree.ItemOf(root.Kids[4])!;
+            var at  = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
+
+            window.MouseDown(at, MouseButton.Right);
+            window.MouseUp(at, MouseButton.Right);
+            Themed.Settle(window);
+
+            Assert.AreSame(root.Kids[4], tree.SelectedNode);
+            CollectionAssert.AreEqual(new[] { root.Kids[4] }, chosen);
         });
     });
 }
