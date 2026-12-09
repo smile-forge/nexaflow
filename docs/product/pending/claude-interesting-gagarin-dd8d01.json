@@ -783,10 +783,46 @@
           }
         ]
       }
+    },
+    "portable-devices": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.PortableDevices/PortableDeviceFileSystemProvider.cs",
+          "class": "PortableDeviceFileSystemProvider"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.PortableDevices/PortableDeviceThisPcProvider.cs",
+          "class": "PortableDeviceThisPcProvider"
+        },
+        {
+          "type": "node",
+          "target": "io-locations-wpd"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.PortableDevices/Nexaflow.Features.PortableDevices.csproj"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/PortableDevices/PortableDeviceFileSystemProviderTests.cs",
+            "class": "PortableDeviceFileSystemProviderTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/PortableDevices/PortableDeviceThisPcProviderTests.cs",
+            "class": "PortableDeviceThisPcProviderTests"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 42,
+  "changed_sets": 44,
   "touched_nodes": [
     "compressed-entry-tree",
     "console-files-panel",
@@ -795,6 +831,7 @@
     "file-pane-reach",
     "file-pane-view",
     "io-locations-wpd",
+    "portable-devices",
     "search-column-sort",
     "search-result-row",
     "search-results-list",

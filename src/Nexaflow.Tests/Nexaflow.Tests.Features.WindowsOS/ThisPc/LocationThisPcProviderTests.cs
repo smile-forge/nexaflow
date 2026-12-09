@@ -49,6 +49,16 @@ public sealed class LocationThisPcProviderTests
     }
 
     [TestMethod]
+    public void APortableDevice_IsLeftToItsOwnRows()
+    {
+        var phone = new MountedLocation("wpd-usb-x", "Pixel 8", "wpd", "::wpd-usb-x", LocationCapabilities.Watch, "wpd://Pixel 8/");
+        var gone  = new UnreachableLocation(new ConnectionProfile("wpd-usb-y", "wpd", "Camera", "Camera"), "Its id is already taken.");
+        var provider = new LocationThisPcProvider(new Locations { Mounted = [Distro("Ubuntu"), phone], Unreachable = [gone] });
+
+        Assert.AreEqual("Ubuntu", provider.GetItems().Single().Label, "the portable devices feature lists phones and cameras");
+    }
+
+    [TestMethod]
     public async Task AMountedLocationIsThere_WithoutBeingTouched()
     {
         var provider = new LocationThisPcProvider(new Locations { Mounted = [Distro("Ubuntu")] });

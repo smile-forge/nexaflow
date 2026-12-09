@@ -1,5 +1,6 @@
 using Nexaflow.Features.Common.ThisPc;
 using Nexaflow.IO.Common;
+using Nexaflow.IO.Common.Hardware;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.Localization;
 
@@ -31,13 +32,16 @@ public sealed class LocationThisPcProvider : IThisPcItemProvider
 
     public event Action? Changed;
 
+    /// <summary>A phone's or a camera's location, which the portable devices feature lists as a device of its own.</summary>
+    private static bool IsDevice(string kind) => string.Equals(kind, PortableDevices.LocationKind, StringComparison.Ordinal);
+
     public IReadOnlyList<ThisPcItem> GetItems()
     {
         var items = new List<ThisPcItem>();
         // Grouped by kind, each kind's rows in the order the runtime mounted them — a default distro first.
-        foreach (var location in _locations.Mounted.OrderBy(l => l.Kind, StringComparer.Ordinal))
+        foreach (var location in _locations.Mounted.Where(l => !IsDevice(l.Kind)).OrderBy(l => l.Kind, StringComparer.Ordinal))
             items.Add(Row(location.Id, location.Label, location.Root, location.Kind, location.Capabilities, items.Count));
-        foreach (var unreachable in _locations.Unreachable)
+        foreach (var unreachable in _locations.Unreachable.Where(u => !IsDevice(u.Connection.Kind)))
         {
             var connection = unreachable.Connection;
             items.Add(Row(connection.Id, connection.Label, VirtualMount.RootFor(connection.Id), connection.Kind,

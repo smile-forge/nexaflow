@@ -26,13 +26,14 @@ public class WpdLocationTests
     {
         var provider = new WpdLocationProvider();
         var phones = (await provider.DiscoverAsync(CancellationToken.None))
-            .Where(c => c.Host.StartsWith(@"\\?\usb#", StringComparison.OrdinalIgnoreCase)).ToList();
+            .Where(c => c.Options[WpdLocationProvider.InterfaceOption].StartsWith(@"\\?\usb#", StringComparison.OrdinalIgnoreCase)).ToList();
         if (phones.Count == 0) Assert.Inconclusive("no phone or camera is plugged in over USB");
 
         var phone = phones[0];
         StringAssert.StartsWith(phone.Id, "wpd-");
         Assert.AreEqual(PortableDevices.LocationKind, phone.Kind);
         Assert.IsFalse(string.IsNullOrEmpty(phone.Label));
+        Assert.AreEqual(phone.Label, phone.Host, "shown by its name, not its interface path");
 
         await using var session = await provider.ConnectAsync(phone, null!, CancellationToken.None);
         await foreach (var storage in session.EnumerateAsync("/", CancellationToken.None))

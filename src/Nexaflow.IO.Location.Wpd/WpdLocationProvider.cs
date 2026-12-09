@@ -13,6 +13,9 @@ namespace Nexaflow.IO.Location.Wpd;
 [SupportedOSPlatform("windows")]
 public sealed class WpdLocationProvider : ILocationProvider, ILocationDiscovery
 {
+    /// <summary>The option a device's connection holds its interface path in — the path Windows opens it by, which no person reads.</summary>
+    public const string InterfaceOption = "interface";
+
     private readonly Lock _gate = new();
     private IDisposable? _watch;
     private Action? _changed;
@@ -24,7 +27,9 @@ public sealed class WpdLocationProvider : ILocationProvider, ILocationDiscovery
 
     /// <summary>Opens the device: nothing to sign in to — a phone asks its owner itself, on its own screen.</summary>
     public async ValueTask<ILocationSession> ConnectAsync(ConnectionProfile profile, ICredentialSource credentials, CancellationToken ct)
-        => await WpdSession.OpenAsync(profile.Host, ct).ConfigureAwait(false);
+        => profile.Options.TryGetValue(InterfaceOption, out var interfacePath)
+            ? await WpdSession.OpenAsync(interfacePath, ct).ConfigureAwait(false)
+            : throw new LocationException(LocationError.NotFound, null, $"{profile.Label} names no portable device.");
 
     public ValueTask<IReadOnlyList<ConnectionProfile>> DiscoverAsync(CancellationToken ct)
         => new(Task.Run<IReadOnlyList<ConnectionProfile>>(() => [.. PortableDevices.Interfaces().Select(ConnectionFor)], ct));
@@ -46,9 +51,14 @@ public sealed class WpdLocationProvider : ILocationProvider, ILocationDiscovery
         }
     }
 
-    /// <summary>The connection a device is: the location its devnode's id names, labelled with the name Windows gives it and
-    /// reached by its interface path.</summary>
+    /// <summary>The connection a device is: the location its devnode's id names, labelled — and shown, <c>wpd://Pixel 8/DCIM</c> — by
+    /// the name Windows gives it, and reached by its interface path (<see cref="InterfaceOption"/>).</summary>
     internal static ConnectionProfile ConnectionFor(string interfacePath)
-        => new(PortableDevices.LocationIdOf(PortableDevices.InstanceIdOf(interfacePath) ?? interfacePath), PortableDevices.LocationKind,
-               PortableDevices.NameOf(interfacePath) ?? "Portable device", interfacePath);
+    {
+        var name = PortableDevices.NameOf(interfacePath) ?? "Portable device";
+        return new(PortableDevices.LocationIdOf(PortableDevices.InstanceIdOf(interfacePath) ?? interfacePath), PortableDevices.LocationKind, name, name)
+        {
+            Options = new Dictionary<string, string> { [InterfaceOption] = interfacePath },
+        };
+    }
 }
