@@ -98,6 +98,10 @@ public class NexaTree : ListBox
     public NexaTreeItem? ItemOf(object? node)
         => _rows?.RowOf(node as ITreeNode) is { } row ? ContainerFromItem(row) as NexaTreeItem : null;
 
+    /// <summary>The rows it has made and shows, top first — what UI Automation reads.</summary>
+    internal IReadOnlyList<NexaTreeItem> RowsMade()
+        => [.. GetRealizedContainers().OfType<NexaTreeItem>().Where(item => item.IsVisible && item.Row is not null).OrderBy(IndexFromContainer)];
+
     /// <summary>Scrolls <paramref name="node"/>'s row into view, once laid out; nothing while it is under a shut node.</summary>
     public void Reveal(object? node)
     {

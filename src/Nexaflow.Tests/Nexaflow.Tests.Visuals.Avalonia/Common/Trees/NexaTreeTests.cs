@@ -155,15 +155,17 @@ public class NexaTreeTests
         {
             var treePeer = ControlAutomationPeer.CreatePeerForElement(tree);
             Assert.AreEqual(AutomationControlType.Tree, treePeer.GetAutomationControlType());
-            ITreeNode[] topFirst = [root, .. root.Kids];
-            CollectionAssert.AreEqual(topFirst,
-                                      treePeer.GetChildren().Select(c => ((NexaTreeItem)((ControlAutomationPeer)c).Owner).Node).ToArray(),
-                                      "the rows top first, as a reader moves through them");
+            static ITreeNode?[] Rows(AutomationPeer peer)
+                => [.. peer.GetChildren().OfType<ControlAutomationPeer>().Select(c => c.Owner).OfType<NexaTreeItem>().Select(i => i.Node)];
+
+            CollectionAssert.AreEqual(new ITreeNode[] { root }, Rows(treePeer), "the tree holds its root");
+            var rootPeer = ControlAutomationPeer.CreatePeerForElement(tree.ItemOf(root)!);
+            CollectionAssert.AreEqual(root.Kids.ToArray(), Rows(rootPeer), "and the root its children, top first, nested as the nodes are");
 
             var row  = tree.ItemOf(root.Kids[0])!;
             var peer = ControlAutomationPeer.CreatePeerForElement(row);
             Assert.AreEqual(AutomationControlType.TreeItem, peer.GetAutomationControlType());
-            Assert.AreSame(treePeer, peer.GetParent(), "a row is the tree's child, as the tree says, not its panel's");
+            Assert.AreSame(rootPeer, peer.GetParent(), "a row is its parent row's child, not its panel's");
 
             var expander = peer.GetProvider<IExpandCollapseProvider>()!;
             Assert.AreEqual(ExpandCollapseState.Collapsed, expander.ExpandCollapseState);
@@ -171,6 +173,7 @@ public class NexaTreeTests
             Themed.Settle(window);
             Assert.IsTrue(root.Kids[0].IsExpanded, "expanding the item opens the node");
             Assert.IsNotNull(tree.ItemOf(root.Kids[0].Kids[0]), "and its child has a row");
+            CollectionAssert.AreEqual(new ITreeNode[] { root.Kids[0].Kids[0] }, Rows(peer), "under it, as UI Automation reads it");
 
             var leaf = ControlAutomationPeer.CreatePeerForElement(tree.ItemOf(root.Kids[1])!);
             Assert.AreEqual(ExpandCollapseState.LeafNode, leaf.GetProvider<IExpandCollapseProvider>()!.ExpandCollapseState);
