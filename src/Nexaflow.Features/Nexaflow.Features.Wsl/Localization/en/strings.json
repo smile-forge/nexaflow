@@ -63,6 +63,8 @@
   "Wsl.History.RunInBackground": "Run in the background",
 
   "Wsl.Config.Title": "WSL",
+  "Wsl.Config.NotifyAfterSeconds": "Tell me when a command that ran this many seconds ends out of sight",
+  "Wsl.Config.SuggestAsYouType": "Suggest what comes next as I type at the prompt",
   "Wsl.Completion.Hint": "↑↓ choose · Tab take · Esc close",
 
   "Wsl.Sync.Add": "Sync a folder…",
