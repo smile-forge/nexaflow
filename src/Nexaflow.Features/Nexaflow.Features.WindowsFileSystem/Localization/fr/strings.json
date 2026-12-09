@@ -18,7 +18,6 @@
   "WindowsFileSystem.Columns.Ratio": "Gain",
   "WindowsFileSystem.Columns.RatioFormat": "{0:0} %",
 
-  "WindowsFileSystem.Locations.Wsl": "Linux (WSL)",
   "WindowsFileSystem.Locations.KindFormat": "Emplacement {0}",
   "WindowsFileSystem.Locations.UnreachableFormat": "{0} — indisponible : {1}",
 

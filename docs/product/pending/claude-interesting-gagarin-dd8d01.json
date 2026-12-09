@@ -498,15 +498,18 @@
       "links": [
         {
           "type": "code",
-          "doc": "src/Nexaflow.IO.Terminal/TerminalFileList.cs",
-          "class": "TerminalFileList",
-          "method": "ListAsync"
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ViewModels/WslFilesPanel.cs",
+          "class": "WslFilesPanel"
         },
         {
           "type": "code",
-          "doc": "src/Nexaflow.Visuals.Terminal/ViewModels/TerminalViewModel.cs",
-          "class": "TerminalViewModel",
-          "method": "RefreshFiles"
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/ViewModels/WslShellViewModel.cs",
+          "class": "WslShellViewModel",
+          "method": "FilesPane"
+        },
+        {
+          "type": "node",
+          "target": "file-pane"
         }
       ],
       "concerns": {
@@ -515,19 +518,13 @@
             "type": "code",
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Wsl/WslShellTerminalTests.cs",
             "class": "WslShellTerminalTests",
-            "method": "TheFilesPanel_ListsTheDistrosFolderThroughTheDistro_NamedAsLinuxNamesThem"
+            "method": "TheFilesPanel_IsTheSharedPane_OnTheShellsFolder_FilesFirst"
           },
           {
             "type": "code",
-            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleSurfaceTests.cs",
-            "class": "ConsoleSurfaceTests",
-            "method": "TheFilesPanelListsFilesFirst_ThenFolders"
-          },
-          {
-            "type": "code",
-            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Console/ConsoleSurfaceTests.cs",
-            "class": "ConsoleSurfaceTests",
-            "method": "AFolderTheShellCannotReachListsEmpty_RatherThanThrowing"
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Wsl/DistroTransferTests.cs",
+            "class": "DistroTransferTests",
+            "method": "ARowsMenu_OpensIt_CopiesIt_AndCopiesItToWindows_EachNamedForAJourney"
           }
         ]
       }
@@ -819,18 +816,90 @@
           }
         ]
       }
+    },
+    "wslshell-place-crumbs": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/DistroPlaces.cs",
+          "class": "DistroPlaces"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/FileSystems/WslFileSystemProvider.cs",
+          "class": "WslFileSystemProvider"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Wsl/WslFileSystemProviderTests.cs",
+            "class": "WslFileSystemProviderTests"
+          }
+        ]
+      }
+    },
+    "locations-this-pc": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/Services/LocationThisPcProvider.cs",
+          "class": "LocationThisPcProvider"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Wsl/WslThisPcProvider.cs",
+          "class": "WslThisPcProvider"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.PortableDevices/PortableDeviceThisPcProvider.cs",
+          "class": "PortableDeviceThisPcProvider"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/ThisPc/LocationThisPcProviderTests.cs",
+            "class": "LocationThisPcProviderTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Wsl/WslThisPcProviderTests.cs",
+            "class": "WslThisPcProviderTests"
+          }
+        ]
+      }
+    },
+    "file-pane": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Common/FileSystems/IFileOpener.cs",
+          "class": "IFileOpener"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsFileSystem/FileSystems/MappedFileOpener.cs",
+          "class": "MappedFileOpener"
+        }
+      ]
     }
   },
   "is_empty": false,
-  "changed_sets": 44,
+  "changed_sets": 49,
   "touched_nodes": [
     "compressed-entry-tree",
     "console-files-panel",
+    "file-pane",
     "file-pane-engine",
     "file-pane-providers",
     "file-pane-reach",
     "file-pane-view",
     "io-locations-wpd",
+    "locations-this-pc",
     "portable-devices",
     "search-column-sort",
     "search-result-row",
@@ -850,6 +919,7 @@
     "winfs-reload-in-place",
     "winfs-right-drag-menu",
     "winfs-tree",
-    "wslshell-files-panel"
+    "wslshell-files-panel",
+    "wslshell-place-crumbs"
   ]
 }

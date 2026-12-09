@@ -92,13 +92,15 @@ public sealed class PortableDeviceFileSystemProviderTests
     [TestMethod]
     public async Task AFile_OpensAsTheAppOpensAny_OrSaysNothingOpensIt()
     {
-        var photo = new FilePaneItem { Path = Dcim + @"\a.jpg", Name = "a.jpg" };
-        _shell.HandleObject(photo.Path).Returns(true);
-        Assert.IsInstanceOfType<FilePaneOpening.Opened>(await _provider.OpenAsync(photo, CancellationToken.None));
+        var photo  = new FilePaneItem { Path = Dcim + @"\a.jpg", Name = "a.jpg" };
+        var opener = Substitute.For<IFileOpener>();
+        opener.OpenAsync(photo.Path, Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult<FilePaneOpening>(new FilePaneOpening.Opened(false)));
 
-        _shell.HandleObject(photo.Path).Returns(false);
+        var opening = new PortableDeviceFileSystemProvider(_shell, _vfs, opener);
+        Assert.IsInstanceOfType<FilePaneOpening.Opened>(await opening.OpenAsync(photo, CancellationToken.None));
+
         var failed = await _provider.OpenAsync(photo, CancellationToken.None) as FilePaneOpening.Failed;
-        StringAssert.Contains(failed?.Message, "a.jpg");
+        StringAssert.Contains(failed?.Message, "a.jpg", "with nothing to open files, it says so");
     }
 
     [TestMethod]

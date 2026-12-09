@@ -18,7 +18,7 @@
   "WindowsFileSystem.Columns.Ratio": "Saved",
   "WindowsFileSystem.Columns.RatioFormat": "{0:0}%",
 
-  "WindowsFileSystem.Locations.Wsl": "Linux (WSL)",
+
   "WindowsFileSystem.Locations.KindFormat": "{0} location",
   "WindowsFileSystem.Locations.UnreachableFormat": "{0} — unavailable: {1}",
 

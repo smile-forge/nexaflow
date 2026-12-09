@@ -176,7 +176,7 @@ public class WslShellJourneyTests : UiJourneyTestBase
 
         Check("Back in the shell", () => SelectShellTab());
         Check("The Files tab", () => SelectTabById("Wsl_FilesTab"));
-        Check("The copied folder is listed", () => WaitForFs(() => ListCount("Wsl_FilesList") >= 1, 10));
+        Check("The copied folder is listed", () => WaitForFs(() => FileRowCount() >= 1, 10));
         Check("A row's menu opens it in Nexaflow", () => FilesMenuHas("Wsl_FileOpen"));
         Check("… copies it out to Windows", () => FilesMenuHas("Wsl_FileCopyToWindows"));
         Check("… and copies it, for Explorer to paste", () => FilesMenu("Wsl_FileCopy") && NoMenuOpen());
@@ -350,17 +350,25 @@ public class WslShellJourneyTests : UiJourneyTestBase
         return row is not null && OpenMenuOf(row) && ClickMenuItem(itemId);
     }
 
+    /// <summary>The Files panel's first row: the shared file pane's, a data item of its list.</summary>
+    private AutomationElement? FirstFileRow()
+        => WaitForId("Wsl_FilesList", 3)?.FindFirstDescendant(cf => cf.ByControlType(ControlType.DataItem));
+
+    /// <summary>How many rows the Files panel lists.</summary>
+    private int FileRowCount()
+        => WaitForId("Wsl_FilesList", 1)?.FindAllDescendants(cf => cf.ByControlType(ControlType.DataItem)).Length ?? 0;
+
     /// <summary>Opens the menu of the first row of the Files panel and presses <paramref name="itemId"/>.</summary>
     private bool FilesMenu(string itemId)
     {
-        var row = WaitForId("Wsl_FilesList", 3)?.FindFirstChild(cf => cf.ByControlType(ControlType.ListItem));
+        var row = FirstFileRow();
         return row is not null && OpenMenuOf(row) && ClickMenuItem(itemId);
     }
 
     /// <summary>Whether the Files panel's row menu offers <paramref name="itemId"/>; the menu is put away again.</summary>
     private bool FilesMenuHas(string itemId)
     {
-        var row = WaitForId("Wsl_FilesList", 3)?.FindFirstChild(cf => cf.ByControlType(ControlType.ListItem));
+        var row = FirstFileRow();
         if (row is null || !OpenMenuOf(row)) return false;
         var offered = WaitForFs(() => OpenMenuItems().Any(i => i.Properties.AutomationId.ValueOrDefault == itemId), 3);
         return ToApp(() => Keyboard.Type(VirtualKeyShort.ESCAPE)) && offered && NoMenuOpen();

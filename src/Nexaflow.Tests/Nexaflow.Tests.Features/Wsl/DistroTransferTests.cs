@@ -5,11 +5,13 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.FileSystems;
 using Nexaflow.Features.Common.Jobs;
 using Nexaflow.Features.Wsl;
 using Nexaflow.Features.Wsl.FileActions;
 using Nexaflow.Features.Wsl.Models;
 using Nexaflow.Features.Wsl.ViewModels;
+using Nexaflow.FilePane;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
@@ -55,6 +57,20 @@ public sealed class DistroTransferTests
     private DistroCopy StartedJob()
         => (DistroCopy)_shell.ReceivedCalls().Single(call => call.GetMethodInfo().Name == nameof(IShellServices.StartWorkspaceJob)).GetArguments()[0]!;
 
+    /// <summary>The runtime's file systems, as far as the Files panel asks them: a pane over an empty folder, and each path handed over as
+    /// <paramref name="handOver"/>, or as itself.</summary>
+    private static IFileSystems FileSystems(string? handOver = null)
+    {
+        var source = Substitute.For<IFilePaneSource>();
+        source.OpenFolderAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+              .Returns(call => ValueTask.FromResult<FilePaneFolder?>(new FilePaneFolder { Path = call.Arg<string>() }));
+        var fileSystems = Substitute.For<IFileSystems>();
+        fileSystems.CreatePane(Arg.Any<FileReach>()).Returns(_ => new FilePaneModel(source, Substitute.For<IFilePaneHost>()));
+        fileSystems.HandOverAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+                   .Returns(call => ValueTask.FromResult<string?>(handOver ?? call.Arg<string>()));
+        return fileSystems;
+    }
+
     [TestMethod]
     public async Task FilesDroppedOnTheFilesPanel_AreCopiedIntoTheShellsFolder_EachUnderItsOwnName()
     {
@@ -86,9 +102,10 @@ public sealed class DistroTransferTests
     public async Task AFileOfTheFilesPanel_OpensInNexaflow_AndAFolderIsChangedInto()
     {
         using var page = await StartedOn(Home);
+        var panel = (IFilePaneCommands)new WslFilesPanel(FileSystems(), page);
 
-        page.OpenEntryCommand.Execute(new TerminalFsEntry($@"{Home}\notes.txt", "notes.txt", "/home/adam/notes.txt", isDirectory: false));
-        page.OpenEntryCommand.Execute(new TerminalFsEntry($@"{Home}\src", "src", "/home/adam/src", isDirectory: true));
+        Assert.IsTrue(panel.Open(new FilePaneItem { Name = "notes.txt", Path = $@"{Home}\notes.txt" }));
+        Assert.IsTrue(panel.Open(new FilePaneItem { Name = "src", Path = $@"{Home}\src", IsFolder = true }));
 
         _shell.Received().HandleObject(new FileViewRequest($@"{Home}\notes.txt"));
         StringAssert.Contains(_distro.Written, "cd -- '/home/adam/src'");
@@ -97,10 +114,10 @@ public sealed class DistroTransferTests
     [TestMethod]
     public async Task AFileCopied_GoesOnTheClipboardAsTheFileWindowsOpens()
     {
-        _files.TryResolveReal($@"{Home}\notes.txt").Returns(@"\\wsl.localhost\Probe\home\adam\notes.txt");
         using var page = await StartedOn(Home);
+        var panel = new WslFilesPanel(FileSystems(handOver: @"\\wsl.localhost\Probe\home\adam\notes.txt"), page);
 
-        await page.CopyEntryCommand.ExecuteAsync(new TerminalFsEntry($@"{Home}\notes.txt", "notes.txt", "/home/adam/notes.txt", isDirectory: false));
+        await panel.CopyEntryCommand.ExecuteAsync(new FilePaneItem { Name = "notes.txt", Path = $@"{Home}\notes.txt" });
 
         await _shell.Clipboard.Received().WriteAsync(
             Arg.Is<IDragPayload>(p => p.FilesOnDisk().SequenceEqual(new[] { @"\\wsl.localhost\Probe\home\adam\notes.txt" })),
@@ -112,10 +129,23 @@ public sealed class DistroTransferTests
     {
         _shell.PickFolderAsync(Arg.Any<string?>()).Returns(Task.FromResult<string?>(@"C:\Users\adam\Downloads"));
         using var page = await StartedOn(Home);
+        var panel = new WslFilesPanel(FileSystems(), page);
 
-        await page.CopyToWindowsCommand.ExecuteAsync(new TerminalFsEntry($@"{Home}\notes.txt", "notes.txt", "/home/adam/notes.txt", isDirectory: false));
+        await panel.CopyToWindowsCommand.ExecuteAsync(new FilePaneItem { Name = "notes.txt", Path = $@"{Home}\notes.txt" });
 
         Assert.AreEqual(@"C:\Users\adam\Downloads\notes.txt", StartedJob().Items.Single().Destination);
+    }
+
+    [TestMethod]
+    public async Task ARowsMenu_OpensIt_CopiesIt_AndCopiesItToWindows_EachNamedForAJourney()
+    {
+        using var page = await StartedOn(Home);
+        var panel = (IFilePaneCommands)new WslFilesPanel(FileSystems(), page);
+
+        var menu = panel.MenuFor([new FilePaneItem { Name = "notes.txt", Path = $@"{Home}\notes.txt" }]);
+
+        CollectionAssert.AreEqual(new[] { "Wsl_FileOpen", "Wsl_FileCopy", "Wsl_FileCopyToWindows" }, menu.Select(m => m.AutomationId).ToArray());
+        Assert.AreEqual(0, panel.MenuFor([]).Count, "nothing on blank space");
     }
 
     [TestMethod]

@@ -43,7 +43,7 @@ public interface IFilePaneCommands
 /// <param name="CommandParameter">What the command is given.</param>
 /// <param name="IsDestructive">True for what cannot be taken back, which the menu shows in the danger colour.</param>
 public sealed record FilePaneMenuEntry(IconRef Icon, ShellIconRef? IconResource, string Header, IRelayCommand? Command,
-                                       object? CommandParameter = null, bool IsDestructive = false)
+                                       object? CommandParameter = null, bool IsDestructive = false, string? AutomationId = null)
 {
     /// <summary>A rule between two groups.</summary>
     public static FilePaneMenuEntry Separator { get; } = new(default, null, "-", null);

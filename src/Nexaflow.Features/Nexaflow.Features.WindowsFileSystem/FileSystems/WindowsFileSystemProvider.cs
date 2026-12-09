@@ -35,7 +35,10 @@ public sealed class WindowsFileSystemProvider(IShellServices shell, IVirtualFile
     /// <summary>The facet and column of the room packing an archive's entry saved.</summary>
     public const string RatioField = "WindowsFileSystem.Ratio";
 
-    public string Id => "windows";
+    /// <summary>This computer's provider's id: what owns a place no feature brings a provider for.</summary>
+    public const string WindowsId = "windows";
+
+    public string Id => WindowsId;
 
     /// <summary>The lowest: this computer answers for whatever no other provider owns.</summary>
     public int Order => 0;
@@ -136,17 +139,11 @@ public sealed class WindowsFileSystemProvider(IShellServices shell, IVirtualFile
     /// </summary>
     public IDisposable? Watch(FilePaneFolder folder, Action<FilePaneChange> changed) => Places.Watch(folder, changed);
 
-    /// <summary>A real archive expands in place — it is browsed into; anything else, a document that merely happens to be a
-    /// container (.docx, .eml) among it, opens with its default action, the /archive mapping deciding.</summary>
-    public async ValueTask<FilePaneOpening> OpenAsync(FilePaneItem item, CancellationToken ct)
-    {
-        var path = item.Path;
-        var expandable = await vfs.IsContainerAsync(path, ct) || (vfs.IsContainerName(Path.GetFileName(path)) && await vfs.ExistsAsync(path, ct));
-        if (expandable && DefaultFileOpener.ExpandsInPlace(path)) return new FilePaneOpening.Browse(path);
-        return new FilePaneOpening.Opened(ChangedPlace: await Opener.OpenAsync(path));
-    }
+    /// <summary>As the file map says (<see cref="MappedFileOpener"/>): a real archive expands in place — it is browsed into; anything else,
+    /// a document that merely happens to be a container (.docx, .eml) among it, opens with its default action.</summary>
+    public ValueTask<FilePaneOpening> OpenAsync(FilePaneItem item, CancellationToken ct) => Opening.OpenAsync(item.Path, ct);
 
-    private DefaultFileOpener Opener => field ??= new DefaultFileOpener(registry);
+    private MappedFileOpener Opening => field ??= new MappedFileOpener(vfs, registry);
 
     public string AddressOf(string path, FileAddress use) => use switch
     {

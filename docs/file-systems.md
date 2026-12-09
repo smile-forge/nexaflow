@@ -10,6 +10,7 @@ from it are there — is its provider's; what a page *does* with what it lists i
    (IFilePaneCommands)     (Nexaflow.FilePane)                       │  ProviderFor(path), highest Order first
                                                                      ├── this-pc   ThisPcFileSystemProvider      (WindowsFileSystem)
                                                                      ├── phone     PortableDeviceFileSystemProvider (PortableDevices)
+                                                                     ├── wsl       WslFileSystemProvider          (Wsl)
                                                                      └── windows   WindowsFileSystemProvider      (WindowsFileSystem, owns the rest)
                                                                               each reads through IFilePlaces (VfsPlaces, Session)
 ```
@@ -54,11 +55,15 @@ A provider lives in the feature its places belong to, and owns them by their pat
 |---|---|---|---|
 | `this-pc` | WindowsFileSystem | This PC itself | The places every `IThisPcItemProvider` lists; the pane's home. |
 | `phone` | PortableDevices | `::wpd-…` | Not on this computer; named as the device names it (`Galaxy S21\Internal storage\DCIM`); handed over as a copy; every copy checked; deleted for good. |
+| `wsl` | Wsl | a mounted distro's places | On this computer, handed to Windows by the distro's `\\wsl.localhost` share; named as Linux names them (`wsl://Ubuntu/home/adam`), a shell given the Linux path (`/home/adam`); deleted for good. |
 | `windows` | WindowsFileSystem | everything else | Drives, shares, archives and images browsed as folders, mounts, and any location no feature answers for; a removable drive's copies checked; the Recycle Bin where the disk has one. |
 
 A provider reads through `IFilePlaces` (`shell.FileSystems.Places`, Session's `VfsPlaces`): the runtime's file system read
 as places — a folder opened, its rows listed with what the listing knew (cloud state, an archive entry's packed size), the
-child folders, parent, crumbs and watch — and adds only what is its own: a column, a mark, a meaning. A provider for a new
+child folders, parent, crumbs and watch — and adds only what is its own: a column, a mark, a meaning. A file opens one way wherever it
+is: a provider hands its opens to `IFileOpener`, which WindowsFileSystem serves (`MappedFileOpener`) — an archive browsed in place, anything
+else as the file map says. A feature with a provider of its own also lists its places in This PC (`IThisPcItemProvider`: a distro's
+Linux row, a phone's); This PC's generic location rows are only for the places the `windows` provider answers for. A provider for a new
 kind of place — a Linux file system on a Linux build, another device — is a class implementing `IFileSystemProvider` in its
 feature, owning its paths, with an `Order` above `windows`; nothing else changes.
 

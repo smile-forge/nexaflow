@@ -1,6 +1,5 @@
 {
   "PortableDevices.TypeLabel": "Phone or camera",
-  "PortableDevices.UnreachableFormat": "{0} — unavailable: {1}",
   "PortableDevices.Open.NothingOpensFormat": "Nothing in the app opens {0}.",
   "PortableDevices.Rename.CannotNameFormat": "\"{0}\" cannot be a file or folder name on this device."
 }

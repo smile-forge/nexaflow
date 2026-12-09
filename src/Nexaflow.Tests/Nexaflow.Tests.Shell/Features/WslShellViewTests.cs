@@ -131,6 +131,8 @@ public class WslShellViewTests
         var shell = new FakeDistro();
         var route = new TerminalShellRoute(shell, new PosixShellDialect(Distro, "Probe", StringComparison.Ordinal), $@"{Distro}\home\adam", DistroFiles());
         var services = Services();
+        // The Files panel is the shared file pane, read through the runtime's file systems over the distro's files.
+        TestFileSystems.Wire(services, route.Files);
         var config   = new Nexaflow.Features.Wsl.WslConfig();
         var page     = new WslShellViewModel(route, services, Substitute.For<IAIService>(), config,
                                              new Nexaflow.Features.Wsl.Services.FolderSyncs(config, services, route.Files));

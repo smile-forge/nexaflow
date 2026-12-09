@@ -1,13 +1,18 @@
+using Nexaflow.Features.Common;
+using Nexaflow.Features.Common.FileSystems;
 using Nexaflow.Features.Common.ThisPc;
+using Nexaflow.Features.WindowsFileSystem.FileSystems;
 using Nexaflow.Features.WindowsFileSystem.Services;
 using Nexaflow.IO.Common.Locations;
 using Nexaflow.Tests.Fixtures;
+using NSubstitute;
 
 namespace Nexaflow.Tests.Features.ThisPc;
 
 /// <summary>
-/// The runtime's locations in This PC: a row per mounted location opening at its own root, one per connection that could
-/// not be mounted saying why, and nothing that would touch a location to draw them.
+/// The runtime's locations in This PC that no feature lists as its own: a row per location this computer's provider answers for,
+/// opening at its own root; one per connection that could not be mounted, saying why; none for a location with a provider of its own —
+/// a distro, a phone — whose feature lists it; and nothing that would touch a location to draw them.
 /// </summary>
 [TestClass]
 [CoversNode("locations-this-pc")]
@@ -24,44 +29,60 @@ public sealed class LocationThisPcProviderTests
         public void Change() => Changed?.Invoke();
     }
 
-    private static MountedLocation Distro(string name)
-        => new($"wsl-{name.ToLowerInvariant()}", name, "wsl", $"::wsl-{name.ToLowerInvariant()}",
-               LocationCapabilities.Shell | LocationCapabilities.SameMachine, $"wsl://{name}/");
+    /// <summary>A shell whose file systems give a path to the provider whose id is first named for a prefix of it, else to this
+    /// computer's.</summary>
+    private static IShellServices Owning(params (string Prefix, string Id)[] owners)
+    {
+        var providers = new Dictionary<string, IFileSystemProvider>();
+        foreach (var id in owners.Select(o => o.Id).Append(WindowsFileSystemProvider.WindowsId).Distinct())
+        {
+            var provider = Substitute.For<IFileSystemProvider>();
+            provider.Id.Returns(id);
+            providers[id] = provider;
+        }
+        var fileSystems = Substitute.For<IFileSystems>();
+        fileSystems.ProviderFor(Arg.Any<string>()).Returns(call =>
+            providers[owners.FirstOrDefault(o => call.Arg<string>().StartsWith(o.Prefix, StringComparison.OrdinalIgnoreCase)).Id
+                      ?? WindowsFileSystemProvider.WindowsId]);
+        var shell = Substitute.For<IShellServices>();
+        shell.FileSystems.Returns(fileSystems);
+        return shell;
+    }
+
+    private static readonly MountedLocation Nas = new("sftp-nas", "NAS", "sftp", "::sftp-nas", LocationCapabilities.Shell, "sftp://nas/");
 
     [TestMethod]
-    public void AMountedLocationIsARow_OpeningAtItsRoot()
+    public void AServerIsANetworkRow_OpeningAtItsRoot()
     {
-        var provider = new LocationThisPcProvider(new Locations { Mounted = [Distro("Ubuntu")] });
+        var row = new LocationThisPcProvider(new Locations { Mounted = [Nas] }, Owning()).GetItems().Single();
 
-        var row = provider.GetItems().Single();
-
-        Assert.AreEqual("::wsl-ubuntu", row.TargetPath);
-        Assert.AreEqual("Ubuntu", row.Label);
+        Assert.AreEqual("::sftp-nas", row.TargetPath);
+        Assert.AreEqual("NAS", row.Label);
         Assert.AreEqual(ThisPcItemBacking.Virtual, row.Backing, "a location is served by the file system, not mounted from a folder");
-        Assert.AreEqual(ThisPcItemIcon.Linux, row.Icon, "a distro is a Linux on this PC, not a disk");
+        Assert.AreEqual(ThisPcItemIcon.Network, row.Icon);
     }
 
     [TestMethod]
-    public void AServerElsewhereIsANetworkRow()
+    public void ALocationOnThisComputer_IsADiskRow()
     {
-        var nas = new MountedLocation("sftp-nas", "NAS", "sftp", "::sftp-nas", LocationCapabilities.Shell, "sftp://nas/");
-        Assert.AreEqual(ThisPcItemIcon.Network, new LocationThisPcProvider(new Locations { Mounted = [nas] }).GetItems().Single().Icon);
+        var here = new MountedLocation("mem-here", "Here", "mem", "::mem-here", LocationCapabilities.SameMachine, "mem://here/");
+        Assert.AreEqual(ThisPcItemIcon.Disk, new LocationThisPcProvider(new Locations { Mounted = [here] }, Owning()).GetItems().Single().Icon);
     }
 
     [TestMethod]
-    public void APortableDevice_IsLeftToItsOwnRows()
+    public void ALocationWithAProviderOfItsOwn_IsLeftToItsFeature()
     {
-        var phone = new MountedLocation("wpd-usb-x", "Pixel 8", "wpd", "::wpd-usb-x", LocationCapabilities.Watch, "wpd://Pixel 8/");
-        var gone  = new UnreachableLocation(new ConnectionProfile("wpd-usb-y", "wpd", "Camera", "Camera"), "Its id is already taken.");
-        var provider = new LocationThisPcProvider(new Locations { Mounted = [Distro("Ubuntu"), phone], Unreachable = [gone] });
+        var distro = new MountedLocation("wsl-ubuntu", "Ubuntu", "wsl", "::wsl-ubuntu", LocationCapabilities.SameMachine, "wsl://Ubuntu/");
+        var phone  = new MountedLocation("wpd-usb-x", "Pixel 8", "wpd", "::wpd-usb-x", LocationCapabilities.Watch, "wpd://Pixel 8/");
+        var provider = new LocationThisPcProvider(new Locations { Mounted = [distro, Nas, phone] }, Owning(("::wsl-", "wsl"), ("::wpd-", "phone")));
 
-        Assert.AreEqual("Ubuntu", provider.GetItems().Single().Label, "the portable devices feature lists phones and cameras");
+        Assert.AreEqual("NAS", provider.GetItems().Single().Label, "the distro and the phone are their features' rows");
     }
 
     [TestMethod]
     public async Task AMountedLocationIsThere_WithoutBeingTouched()
     {
-        var provider = new LocationThisPcProvider(new Locations { Mounted = [Distro("Ubuntu")] });
+        var provider = new LocationThisPcProvider(new Locations { Mounted = [Nas] }, Owning());
 
         var detail = await provider.GetDetailAsync(provider.GetItems().Single());
 
@@ -73,7 +94,8 @@ public sealed class LocationThisPcProviderTests
     public async Task AConnectionThatCouldNotBeMounted_IsListedUnavailable_SayingWhy()
     {
         var gone = new ConnectionProfile("ftp-old", "ftp", "Old FTP", "old");
-        var provider = new LocationThisPcProvider(new Locations { Unreachable = [new UnreachableLocation(gone, "No backend reaches 'ftp' locations.")] });
+        var provider = new LocationThisPcProvider(new Locations { Unreachable = [new UnreachableLocation(gone, "No backend reaches 'ftp' locations.")] },
+                                                  Owning());
 
         var row    = provider.GetItems().Single();
         var detail = await provider.GetDetailAsync(row);
@@ -87,14 +109,14 @@ public sealed class LocationThisPcProviderTests
     public void TheRowsFollowTheRuntime()
     {
         var directory = new Locations();
-        var provider  = new LocationThisPcProvider(directory);
+        var provider  = new LocationThisPcProvider(directory, Owning());
         bool told = false;
         provider.Changed += () => told = true;
 
-        directory.Mounted = [Distro("Debian")];
+        directory.Mounted = [Nas];
         directory.Change();
 
         Assert.IsTrue(told);
-        Assert.AreEqual("Debian", provider.GetItems().Single().Label);
+        Assert.AreEqual("NAS", provider.GetItems().Single().Label);
     }
 }

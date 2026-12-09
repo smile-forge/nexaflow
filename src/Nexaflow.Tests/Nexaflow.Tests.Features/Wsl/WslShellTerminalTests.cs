@@ -16,6 +16,8 @@ using Nexaflow.Tests.Fixtures;
 using Nexaflow.IO.Terminal;
 using Nexaflow.IO.Terminal.Shells;
 using NSubstitute;
+using Nexaflow.FilePane;
+using Nexaflow.Features.Common.FileSystems;
 
 namespace Nexaflow.Tests.Features.Wsl;
 
@@ -104,16 +106,35 @@ public sealed class WslShellTerminalTests
 
     [TestMethod]
     [CoversNode("wslshell-files-panel")]
-    public async Task TheFilesPanel_ListsTheDistrosFolderThroughTheDistro_NamedAsLinuxNamesThem()
+    public async Task TheFilesPanel_IsTheSharedPane_OnTheShellsFolder_FilesFirst()
     {
-        _files.EnumerateAsync(Home, Arg.Any<CancellationToken>())
-              .Returns(Listed(new LocationEntry("src", true, 0, DateTime.Now), new LocationEntry("at 12%3A30.txt", false, 4, DateTime.Now)));
+        var source = Substitute.For<IFilePaneSource>();
+        source.OpenFolderAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+              .Returns(call => ValueTask.FromResult<FilePaneFolder?>(new FilePaneFolder { Path = call.Arg<string>() }));
+        source.ListAsync(Arg.Any<FilePaneFolder>(), Arg.Any<FilePaneRead>(), Arg.Any<CancellationToken>())
+              .Returns(_ => Rows(new FilePaneItem { Name = "src", Path = $@"{Home}\src", IsFolder = true },
+                                 new FilePaneItem { Name = "at 12:30.txt", Path = $@"{Home}\at 12%3A30.txt" }));
+        var fileSystems = Substitute.For<IFileSystems>();
+        fileSystems.CreatePane(Arg.Any<FileReach>()).Returns(_ => new FilePaneModel(source, Substitute.For<IFilePaneHost>()));
+        _shell.FileSystems.Returns(fileSystems);
 
         var terminal = await StartedOn(Home);
+        var pane = terminal.FilesPane;
+        await pane.Navigation.Browsing;
+        await pane.Listing.EntriesLoaded;
 
-        CollectionAssert.AreEqual(new[] { "at 12:30.txt", "src" }, terminal.Files.Select(f => f.Name).ToArray(), "files first, then folders");
-        Assert.AreEqual("/home/adam/at 12:30.txt", terminal.Files[0].ShownPath);
-        Assert.AreEqual($@"{Home}\at 12%3A30.txt", terminal.Files[0].FullPath, "the file system's own path, for what opens it");
+        Assert.AreEqual(Home, pane.CurrentPath, "the folder the shell is in");
+        Assert.AreEqual(FilePaneLayout.List, pane.Layout);
+        CollectionAssert.AreEqual(new[] { "at 12:30.txt", "src" }, pane.Listing.Entries.Select(e => e.Name).ToArray(), "files first, then folders");
+
+        static async IAsyncEnumerable<FilePaneItem> Rows(params FilePaneItem[] rows)
+        {
+            foreach (var row in rows)
+            {
+                await Task.Yield();
+                yield return row;
+            }
+        }
     }
 
     [TestMethod]

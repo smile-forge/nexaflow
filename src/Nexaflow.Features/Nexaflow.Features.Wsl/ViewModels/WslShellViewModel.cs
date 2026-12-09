@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Wsl.Models;
 using Nexaflow.Features.Wsl.Services;
+using Nexaflow.FilePane;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Terminal;
 using Nexaflow.IO.Terminal.Shells;
@@ -59,7 +60,7 @@ public sealed partial class WslShellViewModel : ObservableObject, IPageViewModel
 
         _session = new TerminalSession(route, action => shell.RunOnUiAsync(action));
         _session.PropertyChanged += OnSessionChanged;
-        _session.FolderMoved     += _ => { RefreshFiles(); SyncTabMeta(); };
+        _session.FolderMoved     += moved => { _ = _filesPanel?.FollowAsync(CurrentPath); SyncTabMeta(); };
         _session.PromptReturned  += OnPromptReturned;
         _session.CommandRan      += RecordHistory;
         _session.CommandRan      += OnCommandBegan;
@@ -77,7 +78,6 @@ public sealed partial class WslShellViewModel : ObservableObject, IPageViewModel
         HoldSyncs();
 
         ShellStarted = _session.Start(null);
-        RefreshFiles();
     }
 
     /// <summary>Set by the page registration so the page can keep the folder its tab reopens at, and know when it is looked at.</summary>
@@ -304,38 +304,37 @@ public sealed partial class WslShellViewModel : ObservableObject, IPageViewModel
 
     // ── Files panel ───────────────────────────────────────────────────────
 
-    /// <summary>The shell's folder for the Files panel, listed through the distro: files first — they are what is dragged onto the shell or
-    /// the bar — then folders, each named as Linux names it.</summary>
-    public ObservableCollection<TerminalFsEntry> Files { get; } = [];
+    /// <summary>The shell's folder for the Files panel, on the shared file pane: files first, then folders, named as Linux names them.</summary>
+    private WslFilesPanel? _filesPanel;
 
-    // Each listing of the folder, so one overtaken by a later move is not shown.
-    private int _filesListing;
-
-    private void RefreshFiles() => _ = ListFilesAsync(CurrentPath, ++_filesListing);
-
-    private async Task ListFilesAsync(string folder, int listing)
+    /// <summary>The shell's folder on the shared file pane — made when the panel is first drawn, and following the shell from then on.</summary>
+    public FilePaneModel FilesPane
     {
-        IReadOnlyList<TerminalFsEntry> listed;
-        try { listed = await TerminalFileList.ListAsync(_session.Route.Files, folder, _session.Dialect.ShowPath, _closing.Token); }
-        catch (OperationCanceledException) { return; }
-
-        await _shell.RunOnUiAsync(() =>
+        get
         {
-            if (listing != _filesListing || _disposed) return;
-            Files.Clear();
-            foreach (var entry in listed) Files.Add(entry);
-        });
+            if (_filesPanel is null)
+            {
+                _filesPanel = new WslFilesPanel(_shell.FileSystems, this);
+                _ = _filesPanel.FollowAsync(CurrentPath);
+            }
+            return _filesPanel.Pane;
+        }
     }
 
-    /// <summary>A folder of the Files panel, opened: the shell changes to it. A file is there to be dragged, not run.</summary>
-    [RelayCommand]
-    public void NavigateInto(TerminalFsEntry? entry)
+    /// <summary>The Files panel read again — files copied in have landed.</summary>
+    private void RefreshFilesPane()
     {
-        if (entry is { IsDirectory: true } && _session.Dialect.FormatCdCommand(entry.FullPath) is { } cd) SendCommand(cd);
+        if (!_disposed) _filesPanel?.Pane.Navigation.Refresh();
     }
 
-    /// <summary>A file of the Files panel as another program opens it — its <c>\\wsl.localhost</c> path — dragged out of the panel.</summary>
-    public string WindowsPathOf(TerminalFsEntry entry) => _session.Route.Files.TryResolveReal(entry.FullPath) ?? entry.FullPath;
+    /// <summary>A folder of the Files panel, opened: the shell changes to it.</summary>
+    internal void ChangeInto(string folder)
+    {
+        if (_session.Dialect.FormatCdCommand(folder) is { } cd) SendCommand(cd);
+    }
+
+    /// <summary>A file of the Files panel, opened in Nexaflow's viewer for it. A file is there to be read and dragged, not run.</summary>
+    internal void OpenFile(string path) => _shell.HandleObject(new FileViewRequest(path));
 
     /// <summary>Files dropped on the shell or its AI bar, as the Linux paths that name them, single-quoted; null when none can be.</summary>
     public string? FormatDroppedPaths(IDragPayload payload) => TerminalDropLogic.BuildInsertText(payload, _session.Dialect.FormatPathWord);

@@ -47,20 +47,6 @@ public sealed class PortableDeviceThisPcProviderTests
     }
 
     [TestMethod]
-    public async Task APhoneThatCouldNotBeMounted_IsListedUnavailable_SayingWhy()
-    {
-        var phone = new ConnectionProfile("wpd-usb-x", "wpd", "Pixel 8", "Pixel 8");
-        var provider = new PortableDeviceThisPcProvider(new Locations { Unreachable = [new UnreachableLocation(phone, "Its id is already taken.")] });
-
-        var row = provider.GetItems().Single();
-        var detail = await provider.GetDetailAsync(row);
-
-        Assert.AreEqual("::wpd-usb-x", row.TargetPath);
-        Assert.IsFalse(detail.Available);
-        StringAssert.Contains(detail.Label, "already taken");
-    }
-
-    [TestMethod]
     public void TheRowsFollowDevicesComingAndGoing()
     {
         var directory = new Locations();

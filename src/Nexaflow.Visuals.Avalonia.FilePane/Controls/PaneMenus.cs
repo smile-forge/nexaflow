@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Nexaflow.FilePane;
 using Nexaflow.Visuals.Avalonia.Common.Behaviors;
@@ -35,6 +36,7 @@ public static class PaneMenus
             Icon             = entry.Icon.IsEmpty && entry.IconResource is null ? null : new ResourceIcon { Icon = entry.Icon, Resource = entry.IconResource, FontSize = 14 },
         };
         if (entry.IsDestructive) item.Classes.Add("danger");
+        if (entry.AutomationId is { } id) AutomationProperties.SetAutomationId(item, id);
         return item;
     }
 }

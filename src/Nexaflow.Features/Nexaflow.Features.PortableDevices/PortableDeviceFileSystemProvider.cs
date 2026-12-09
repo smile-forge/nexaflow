@@ -20,7 +20,7 @@ namespace Nexaflow.Features.PortableDevices;
 /// <item>a delete is for good, since a device keeps no Recycle Bin.</item>
 /// </list>
 /// </summary>
-public sealed class PortableDeviceFileSystemProvider(IShellServices shell, IVirtualFileSystem vfs) : IFileSystemProvider
+public sealed class PortableDeviceFileSystemProvider(IShellServices shell, IVirtualFileSystem vfs, IFileOpener? opener = null) : IFileSystemProvider
 {
     /// <summary>What every path on a portable device's location starts with.</summary>
     private static readonly string OwnedPrefix = VirtualMount.Prefix + Devices.LocationKind + "-";
@@ -57,11 +57,11 @@ public sealed class PortableDeviceFileSystemProvider(IShellServices shell, IVirt
     /// <summary>The device says when anything on it changes, which its location passes on.</summary>
     public IDisposable? Watch(FilePaneFolder folder, Action<FilePaneChange> changed) => Places.Watch(folder, changed);
 
-    /// <summary>A file opens as the app opens any file — in its viewer, or by its default action on a copy fetched to this computer.</summary>
+    /// <summary>A file opens as the app opens any file (<see cref="IFileOpener"/>) — an archive browsed into, anything else in its viewer
+    /// or by its default action on a copy fetched to this computer.</summary>
     public ValueTask<FilePaneOpening> OpenAsync(FilePaneItem item, CancellationToken ct)
-        => ValueTask.FromResult<FilePaneOpening>(shell.HandleObject(item.Path)
-            ? new FilePaneOpening.Opened(ChangedPlace: false)
-            : new FilePaneOpening.Failed(Str.Format("PortableDevices.Open.NothingOpensFormat", item.Name)));
+        => opener?.OpenAsync(item.Path, ct)
+           ?? ValueTask.FromResult<FilePaneOpening>(new FilePaneOpening.Failed(Str.Format("PortableDevices.Open.NothingOpensFormat", item.Name)));
 
     /// <summary>As the device names the place, for every use: the device, its storage, then each folder, joined by <c>\</c>. A device
     /// has no shell to hand a path to.</summary>

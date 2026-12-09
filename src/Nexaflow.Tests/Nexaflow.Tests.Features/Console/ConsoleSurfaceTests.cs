@@ -74,37 +74,6 @@ public class ConsoleSurfaceTests
     // ── Files panel ───────────────────────────────────────────────────────────
 
     [TestMethod]
-    [CoversNode("wslshell-files-panel")]
-    public async Task TheFilesPanelListsFilesFirst_ThenFolders()
-    {
-        // Explorer puts folders first. This panel does the opposite on purpose: it exists mainly to drag
-        // a path onto the console or the AI bar, and that is nearly always a file.
-        Directory.CreateDirectory(Path.Combine(_tmp, "zeta-folder"));
-        Directory.CreateDirectory(Path.Combine(_tmp, "alpha-folder"));
-        File.WriteAllText(Path.Combine(_tmp, "b.txt"), "");
-        File.WriteAllText(Path.Combine(_tmp, "a.txt"), "");
-
-        var listed = await TerminalFileList.ListAsync(VirtualFileSystem.Instance, _tmp, path => path, CancellationToken.None);
-
-        CollectionAssert.AreEqual(new[] { "a.txt", "b.txt", "alpha-folder", "zeta-folder" },
-                                  listed.Select(e => Path.GetFileName(e.FullPath)).ToArray());
-        Assert.IsFalse(listed[0].IsDirectory);
-        Assert.IsTrue(listed[3].IsDirectory);
-    }
-
-    [TestMethod]
-    [CoversNode("wslshell-files-panel")]
-    public async Task AFolderTheShellCannotReachListsEmpty_RatherThanThrowing()
-    {
-        // The panel follows a live shell, which can be sitting anywhere — including a path that has just
-        // been removed under it, or one it has no rights to.
-        var files = VirtualFileSystem.Instance;
-        Assert.AreEqual(0, (await TerminalFileList.ListAsync(files, Path.Combine(_tmp, "gone"), p => p, CancellationToken.None)).Count);
-        Assert.AreEqual(0, (await TerminalFileList.ListAsync(files, null, p => p, CancellationToken.None)).Count);
-        Assert.AreEqual(0, (await TerminalFileList.ListAsync(files, "", p => p, CancellationToken.None)).Count);
-    }
-
-    [TestMethod]
     [CoversNode("console-files-panel")]
     public async Task TheFilesPanel_ListsTheShellsFolder_FilesFirst_ThenFolders()
     {

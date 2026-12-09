@@ -2,7 +2,7 @@
 
   <!--
     The WSL shell: a WSL distro's own shell — bash, zsh or its user's login shell — as a page, started in a folder of the distro by Shell
-    Here (FileActions/), and distro places named as Linux has them (DistroPlaceDisplay). The shell itself is IO.Terminal's TerminalSession
+    Here (FileActions/), and what a distro's places mean to the app (FileSystems/WslFileSystemProvider) and its rows in This PC. The shell itself is IO.Terminal's TerminalSession
     over the distro's route, drawn by the shared terminal surface (Visuals.Avalonia.Terminal); the page's view-model stands over it with the
     panels beside it — the folder's files, the distro's variables, the history — the variable editor and the assistant's run_command. Drawn
     by Avalonia views (Views/, [ViewFor]), so the feature ships with the Avalonia shell, which finds it in its catalog. The AI bar reaches
@@ -30,6 +30,8 @@
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
     <!-- The terminal surface the shell is drawn on and typed into. -->
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Terminal\Nexaflow.Visuals.Avalonia.Terminal.csproj" />
+    <!-- The Files panel: the shell's folder on the shared file pane. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.FilePane\Nexaflow.Visuals.Avalonia.FilePane.csproj" />
   </ItemGroup>
 
   <ItemGroup>
