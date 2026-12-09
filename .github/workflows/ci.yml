@@ -1,11 +1,10 @@
-# Continuous integration: build, unit-test, and verify the installer payload on every push/PR to main.
+# Continuous integration: build and unit-test on every push/PR to main.
 #
-# This is a pass/fail GATE, not an artifact factory. It proves the tree builds, the unit tests pass, and the
-# installer payload is complete (the check that would have caught 1.2's missing video engine before release).
-# It deliberately does NOT build the release bundle or publish anything: the bundle pulls in the ~60 MB .NET
-# runtime payload (no sense on every push), and releasing stays a manual gate you own — build the bundle,
-# rename it for the Updatum in-app updater, do a clean-install check, then upload. The MSI built here is just
-# a byproduct of running the guards and is thrown away.
+# This is a pass/fail GATE, not an artifact factory. It proves the tree builds and the unit tests pass.
+# It deliberately does NOT build the app's installer or release bundle: a commit is not a release. The
+# installer's payload-completeness guards (every provider, feature and language pack DLL, libVLC, Skia's
+# natives) run when the installer is built for a release, and releasing stays a manual gate you own — build
+# the bundle, rename it for the Updatum in-app updater, do a clean-install check, then upload.
 name: CI
 
 on:
@@ -115,13 +114,6 @@ jobs:
         with:
           path: ~/.nuget/packages
           key: ${{ steps.nuget-key.outputs.key }}
-
-      # The point of this step is the payload-completeness GUARDS, not the MSI. Building the installer builds
-      # Core -> every feature/provider/shared project, then asserts every provider DLL, every feature DLL and
-      # the libVLC native runtime made it into the payload. A DLL or native that fails to propagate fails here,
-      # loudly — instead of silently shipping (the bug that broke video in 1.2). The MSI itself is discarded.
-      - name: Verify installer payload is complete (Release, x64)
-        run: dotnet build nexaflowSetup/nexaflowSetup.wixproj -c Release -p:Platform=x64 --no-restore
 
       # The AI host service's MSI: its payload guard holds the runtimes the service loads, and WiX validates the service it installs.
       - name: Verify the AI host service's installer (Release, x64)
