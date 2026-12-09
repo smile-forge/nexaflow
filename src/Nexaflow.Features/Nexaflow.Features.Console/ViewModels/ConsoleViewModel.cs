@@ -238,7 +238,7 @@ public sealed partial class ConsoleViewModel : ObservableObject, IPageViewModel,
     private void OnPromptReturned(bool shellsOwn)
     {
         if (!shellsOwn) return;
-        RefreshEnvVars(atPrompt: true);
+        RefreshEnvVars();
         if (_initPhase != 2)
         {
             _initPhase = 2;

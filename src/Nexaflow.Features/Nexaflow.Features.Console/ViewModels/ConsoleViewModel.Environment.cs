@@ -45,69 +45,20 @@ public sealed partial class ConsoleViewModel
            || variable.Name.Contains(EnvFilter, StringComparison.OrdinalIgnoreCase)
            || variable.Value.Contains(EnvFilter, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Whether the panel switches between the shell's live variables and a new shell's — a host that knows both.</summary>
-    [ObservableProperty] private bool _switchesEnvironment;
-
-    /// <summary>Which of the shell's environments the panel lists.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ListsLiveEnvironment), nameof(ListsStartupEnvironment))]
-    private ShellEnvironmentView _shownEnvironment = ShellEnvironmentView.Live;
-
-    partial void OnShownEnvironmentChanged(ShellEnvironmentView value) => RefreshEnvVars(atPrompt: false);
-
-    /// <summary>The panel lists the variables the shell holds now; set to show them.</summary>
-    public bool ListsLiveEnvironment
-    {
-        get => ShownEnvironment == ShellEnvironmentView.Live;
-        set { if (value) ShownEnvironment = ShellEnvironmentView.Live; }
-    }
-
-    /// <summary>The panel lists the variables a new shell starts with; set to show them.</summary>
-    public bool ListsStartupEnvironment
-    {
-        get => ShownEnvironment == ShellEnvironmentView.Startup;
-        set { if (value) ShownEnvironment = ShellEnvironmentView.Startup; }
-    }
-
-    /// <summary>
-    /// The shell is there and its host has said whose variables it has: a shell whose host knows its environment lists it — live, or as
-    /// a new shell starts where it reads a startup file — and edits go to that shell; this computer's own shell lists this computer's.
-    /// </summary>
+    /// <summary>The shell is there and has said whose variables it has — this computer's, for the command prompt — so they are listed.</summary>
     private void AdoptShellEnvironment(IShellEnvironment? environment)
     {
         if (_disposed) return;
         _variables.Adopt(environment);
-        if (environment is { Views: [var first, ..] views })
-        {
-            SwitchesEnvironment = views.Count > 1;
-            EnvScopes           = [EnvScope.Live];
-            _ = OfferStartupScopeAsync();
-            if (ShownEnvironment != first)
-            {
-                ShownEnvironment = first;   // lists it
-                return;
-            }
-        }
-        RefreshEnvVars(atPrompt: false);
+        RefreshEnvVars();
     }
 
-    private async Task OfferStartupScopeAsync()
-    {
-        if (await _variables.OffersStartupAsync(_closing.Token))
-            await _shell.RunOnUiAsync(() => EnvScopes = [EnvScope.Live, EnvScope.Startup]);
-    }
+    /// <summary>Lists the shell's variables again — when the shell is there, and at each prompt, where a <c>set</c> may have changed them.</summary>
+    private void RefreshEnvVars() => _ = ListEnvVarsAsync(++_envListing);
 
-    /// <summary>Lists the shell's variables again. At a prompt only the live ones are read — a new shell's are read when shown, and after
-    /// one is kept for them.</summary>
-    private void RefreshEnvVars(bool atPrompt)
+    private async Task ListEnvVarsAsync(int listing)
     {
-        if (atPrompt && _variables.Host is not null && ShownEnvironment != ShellEnvironmentView.Live) return;
-        _ = ListEnvVarsAsync(ShownEnvironment, ++_envListing);
-    }
-
-    private async Task ListEnvVarsAsync(ShellEnvironmentView view, int listing)
-    {
-        if (await _variables.ListAsync(view, _closing.Token) is not { } variables) return;   // not known: what is listed stands
+        if (await _variables.ListAsync(ShellEnvironmentView.Live, _closing.Token) is not { } variables) return;   // not known: what is listed stands
         await _shell.RunOnUiAsync(() =>
         {
             if (listing != _envListing || _disposed) return;
@@ -144,11 +95,8 @@ public sealed partial class ConsoleViewModel
     [NotifyPropertyChangedFor(nameof(EnvEditScopeChoice))]
     private EnvScope _envEditScope = EnvScope.Session;
 
-    /// <summary>Scopes the editor offers: this computer's for its own shell, and for a shell whose host knows its environment the shell's
-    /// own — live, and for new shells where it keeps a startup file.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(EnvScopeChoices), nameof(EnvEditScopeChoice))]
-    private IReadOnlyList<EnvScope> _envScopes = [EnvScope.Session, EnvScope.User, EnvScope.Machine];
+    /// <summary>Scopes the editor offers: the running shell, the Windows user's own environment, and the machine's.</summary>
+    public IReadOnlyList<EnvScope> EnvScopes { get; } = [EnvScope.Session, EnvScope.User, EnvScope.Machine];
 
     /// <summary>The scopes, each with its words.</summary>
     public IReadOnlyList<EnvScopeChoice> EnvScopeChoices => [.. EnvScopes.Select(scope => new EnvScopeChoice(scope, ScopeLabel(scope)))];
@@ -165,19 +113,11 @@ public sealed partial class ConsoleViewModel
         EnvScope.Session => Str.Get("Console.EnvEdit.Scope.Session"),
         EnvScope.User    => Str.Get("Console.EnvEdit.Scope.User"),
         EnvScope.Machine => Str.Get("Console.EnvEdit.Scope.Machine"),
-        EnvScope.Live    => Str.Get("Console.EnvEdit.Scope.Live"),
-        EnvScope.Startup => Str.Get("Console.EnvEdit.Scope.Startup"),
         _                => scope.ToString(),
     };
 
     /// <summary>The name is fixed when editing an existing variable; only a new one names itself.</summary>
     public bool EnvEditNameReadOnly => !EnvEditIsNew;
-
-    /// <summary>The scope an edit starts at: the one matching what the panel lists.</summary>
-    private EnvScope DefaultEnvScope
-        => _variables.Host is null                                                                  ? EnvScope.Session
-         : ShownEnvironment == ShellEnvironmentView.Startup && EnvScopes.Contains(EnvScope.Startup) ? EnvScope.Startup
-         : EnvScope.Live;
 
     [RelayCommand]
     private void EditEnvVar(EnvVar? variable)
@@ -186,7 +126,7 @@ public sealed partial class ConsoleViewModel
         EnvEditIsNew   = false;
         EnvEditName    = variable.Name;
         EnvEditValue   = variable.Value;
-        EnvEditScope   = DefaultEnvScope;
+        EnvEditScope   = EnvScope.Session;
         EnvEditVisible = true;
     }
 
@@ -196,7 +136,7 @@ public sealed partial class ConsoleViewModel
         EnvEditIsNew   = true;
         EnvEditName    = string.Empty;
         EnvEditValue   = string.Empty;
-        EnvEditScope   = DefaultEnvScope;
+        EnvEditScope   = EnvScope.Session;
         EnvEditVisible = true;
     }
 
@@ -206,9 +146,6 @@ public sealed partial class ConsoleViewModel
         EnvEditVisible = false;
         var name = EnvEditName.Trim();
         if (name.Length == 0 || !await WriteEnvVarAsync(EnvEditScope, name, EnvEditValue)) return;
-
-        // The shell's own list follows the shell: a live change at the prompt after its export, a kept one as it is read again.
-        if (_variables.Host is not null) return;
 
         // This computer's: a Session write shows at the next prompt's listing, a User or Machine one at once — shown now either way.
         var existing = EnvVars.FirstOrDefault(v => string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase));
@@ -224,9 +161,8 @@ public sealed partial class ConsoleViewModel
     private void CancelEnvEdit() => EnvEditVisible = false;
 
     /// <summary>
-    /// Writes a variable at <paramref name="scope"/>: the running shell for <see cref="EnvScope.Session"/> and <see cref="EnvScope.Live"/>
-    /// (a <c>set</c> it runs, so it takes effect there); the Windows user's own environment; the machine's, through the elevated bridge;
-    /// or a shell host's startup file, so new shells start with it. Whether it was written.
+    /// Writes a variable at <paramref name="scope"/>: the running shell for <see cref="EnvScope.Session"/> (a <c>set</c> it runs, so it
+    /// takes effect there); the Windows user's own environment; or the machine's, through the elevated bridge. Whether it was written.
     /// </summary>
     public async Task<bool> WriteEnvVarAsync(EnvScope scope, string name, string value)
     {
@@ -239,21 +175,8 @@ public sealed partial class ConsoleViewModel
 
         switch (scope)
         {
-            case EnvScope.Session or EnvScope.Live:
+            case EnvScope.Session:
                 SendCommand(_session.Dialect.FormatSetCommand(name, value));
-                return true;
-
-            case EnvScope.Startup:
-                var (kept, message) = await _variables.KeepForNewShellsAsync(name, value, _closing.Token);
-                switch (kept)
-                {
-                    case StartupKeeping.NoStartupFile: _shell.ShowError(Str.Get("Console.EnvEdit.NoStartupFile")); return false;
-                    case StartupKeeping.CannotKeep:    _shell.ShowError(Str.Format("Console.EnvEdit.CannotKeepFormat", name)); return false;
-                    case StartupKeeping.Failed:
-                        if (message is not null) _shell.ShowError(Str.Format("Console.EnvEdit.StartupFailedFormat", name, message));
-                        return false;
-                }
-                if (ShownEnvironment == ShellEnvironmentView.Startup) RefreshEnvVars(atPrompt: false);
                 return true;
 
             case EnvScope.User:
