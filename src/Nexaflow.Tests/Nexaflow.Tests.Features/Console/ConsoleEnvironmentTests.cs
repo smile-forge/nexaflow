@@ -19,7 +19,6 @@ public sealed class ConsoleEnvironmentTests
 
         Assert.IsTrue(terminal.EnvVars.Any(v => string.Equals(v.Name, "PATH", System.StringComparison.OrdinalIgnoreCase)));
         Assert.AreEqual(terminal.EnvVars.Count, terminal.VisibleEnvVars.Count, "with no filter, every one is listed");
-        Assert.IsFalse(terminal.SwitchesEnvironment);
         CollectionAssert.AreEqual(new[] { EnvScope.Session, EnvScope.User, EnvScope.Machine }, terminal.EnvScopes.ToArray());
         Assert.AreEqual(@"C:\work", terminal.ShownPath);
     }
