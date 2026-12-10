@@ -1,12 +1,13 @@
 using System.IO;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
+using Avalonia.Media.Immutable;
 
 namespace Nexaflow.Tests.Visuals.Editing;
 
@@ -50,14 +51,15 @@ public class LayoutPaintTests
         var kept = new LayoutKept();
         var bar = Bar(new LayoutPaint(Kept: kept, Clip: Clip(new Rect(0, 0, 30, 20))));
 
-        // Kept while something draws it — however much is collected meanwhile.
+        // Kept while what painted it holds it — however much is collected meanwhile.
+        var held = new PaintedPictures();
         var drawn = new DrawingGroup();
-        using (var dc = drawn.Open()) WpfPainter.Paint(dc, bar.Root, Brushes.White);
+        using (var dc = drawn.Open()) AvaloniaPainter.Paint(dc, bar.Root, Brushes.White, holding: held);
 
         GC.Collect();
         GC.WaitForPendingFinalizers();
         Assert.IsTrue(kept.Holds, "the picture was let go while something still drew it");
-        GC.KeepAlive(drawn);
+        GC.KeepAlive(held);
 
         var first = Read(Painted(bar, Brushes.White));
         var again = Read(Painted(bar, Brushes.White));
@@ -88,8 +90,8 @@ public class LayoutPaintTests
         // so the mask's edge is at 60.
         var mask = new LinearGradientBrush
         {
-            StartPoint = new Point(0, 0.5),
-            EndPoint = new Point(1, 0.5),
+            StartPoint = new RelativePoint(0, 0.5, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(1, 0.5, RelativeUnit.Relative),
             GradientStops =
             {
                 new GradientStop(Colors.Black, 0),
@@ -99,7 +101,7 @@ public class LayoutPaintTests
             },
         };
 
-        var picture = Read(Painted(Bar(new LayoutPaint(Mask: Medium.Ink(Frozen(mask)))), ground: null));
+        var picture = Read(Painted(Bar(new LayoutPaint(Mask: Medium.Ink(mask))), ground: null));
 
         Assert.AreEqual(255, picture.At(40, 20).A, "where the mask is opaque");
         Assert.AreEqual(0, picture.At(85, 20).A, "and nothing where it is clear");
@@ -113,7 +115,7 @@ public class LayoutPaintTests
         var near = new LayoutKept();
         var far = new LayoutKept();
 
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("page");
         build.Open("cut", at: new LayoutPoint(0, 1000), paints: new LayoutPaint(Clip: Clip(new Rect(0, 0, 100, 6000))));
 
@@ -128,53 +130,50 @@ public class LayoutPaintTests
         build.Close();
         var root = build.Seal().Root;
 
-        var visual = new DrawingVisual();
-        using (var dc = visual.RenderOpen()) WpfPainter.Paint(dc, root, Brushes.Black, new Rect(0, 1000, 200, 100));
+        var held = new PaintedPictures();
+        var drawing = new DrawingGroup();
+        using (var dc = drawing.Open()) AvaloniaPainter.Paint(dc, root, Brushes.Black, new LayoutRect(0, 1000, 200, 100), holding: held);
 
         Assert.IsTrue(near.Holds, "the block on screen is painted and kept");
         Assert.IsFalse(far.Holds, "the one four thousand below it is not");
+        GC.KeepAlive(held);
     });
 
     [TestMethod]
     public void AnOutlineIsDrawnWithThePenItAsksFor_BuiltOnce() => UiThread.Run(() =>
     {
-        var stroke = (WpfStroke)Medium.Stroke(Medium.Ink(Brushes.Red), 2, [3, 1],
+        var stroke = (AvaloniaStroke)Medium.Stroke(Medium.Ink(Brushes.Red), 2, [3, 1],
                                               new StrokeEnds(StrokeCap.Round, StrokeCap.Round, StrokeCap.Round, StrokeJoin.Bevel, 4, 1.5));
 
         var pen = stroke.PenFor(Brushes.Black);
 
         Assert.AreSame(Brushes.Red, pen.Brush);
         Assert.AreEqual(2, pen.Thickness);
-        Assert.AreEqual(PenLineCap.Round, pen.StartLineCap);
-        Assert.AreEqual(PenLineCap.Round, pen.EndLineCap);
-        Assert.AreEqual(PenLineCap.Round, pen.DashCap);
+        Assert.AreEqual(PenLineCap.Round, pen.LineCap);
         Assert.AreEqual(PenLineJoin.Bevel, pen.LineJoin);
         Assert.AreEqual(4, pen.MiterLimit);
-        Assert.AreEqual(1.5, pen.DashStyle.Offset);
-        CollectionAssert.AreEqual(new[] { 3d, 1d }, pen.DashStyle.Dashes.ToArray());
-        Assert.IsTrue(pen.IsFrozen);
+        Assert.AreEqual(1.5, pen.DashStyle!.Offset);
+        CollectionAssert.AreEqual(new[] { 3d, 1d }, pen.DashStyle.Dashes!.ToArray());
+        Assert.IsInstanceOfType<ImmutablePen>(pen, "nothing can change it once built");
 
         Assert.AreSame(pen, stroke.PenFor(Brushes.Black), "built once and handed over from then on");
     });
 
     [TestMethod]
-    public void AnOutlineWithNoPenOfItsOwnIsDrawnAsAPenDrawsIt() => UiThread.Run(() =>
+    public void AnOutlineWithNoEndsOfItsOwnIsDrawnAsTheRecordSaysOne() => UiThread.Run(() =>
     {
-        var pen = ((WpfStroke)Medium.Stroke(Medium.Ink(Brushes.Red), 1, [2, 2])).PenFor(Brushes.Black);
-        var plain = new Pen();
-
-        Assert.AreEqual(plain.StartLineCap, pen.StartLineCap);
-        Assert.AreEqual(plain.EndLineCap, pen.EndLineCap);
-        Assert.AreEqual(plain.DashCap, pen.DashCap);
-        Assert.AreEqual(plain.LineJoin, pen.LineJoin);
-        Assert.AreEqual(plain.MiterLimit, pen.MiterLimit);
-        Assert.AreEqual(0, pen.DashStyle.Offset);
-
+        // The record's defaults are a pen's as SVG and the page's own drawing have them — flat ends, a mitred join, a limit of ten — whatever
+        // the toolkit's own pen defaults to.
+        var pen = ((AvaloniaStroke)Medium.Stroke(Medium.Ink(Brushes.Red), 1, [2, 2])).PenFor(Brushes.Black);
         var defaults = new StrokeEnds();
-        Assert.AreEqual(plain.StartLineCap, (PenLineCap)defaults.StartCap, "and a pen's defaults are the record's");
-        Assert.AreEqual(plain.DashCap, (PenLineCap)defaults.DashCap);
-        Assert.AreEqual(plain.LineJoin, (PenLineJoin)defaults.Join);
-        Assert.AreEqual(plain.MiterLimit, defaults.MiterLimit);
+
+        Assert.AreEqual(defaults.StartCap.ToString(), pen.LineCap.ToString());
+        Assert.AreEqual(defaults.Join.ToString(), pen.LineJoin.ToString());
+        Assert.AreEqual(defaults.MiterLimit, pen.MiterLimit);
+        // Square dashes with flat ends are Avalonia's flat pen with each dash a thickness longer, each gap a thickness shorter, begun half a
+        // thickness early — which inks what square dash caps ink.
+        CollectionAssert.AreEqual(new double[] { 3, 1 }, pen.DashStyle!.Dashes!.ToArray());
+        Assert.AreEqual(0.5, pen.DashStyle.Offset);
     });
 
     [TestMethod]
@@ -184,12 +183,12 @@ public class LayoutPaintTests
         var bevelled = Medium.Stroke(null, 1, ends: new StrokeEnds(Join: StrokeJoin.Bevel));
         var mark = new GeometryMark(shape, null, bevelled);
 
-        Assert.AreSame(Brushes.Black, ((WpfStroke)mark.Stroke!).PenFor(Brushes.Black).Brush);
-        Assert.AreSame(Brushes.White, ((WpfStroke)mark.Stroke!).PenFor(Brushes.White).Brush, "a theme changing is a pen of the new colour");
+        Assert.AreSame(Brushes.Black, ((AvaloniaStroke)mark.Stroke!).PenFor(Brushes.Black).Brush);
+        Assert.AreSame(Brushes.White, ((AvaloniaStroke)mark.Stroke!).PenFor(Brushes.White).Brush, "a theme changing is a pen of the new colour");
 
         var rounded = mark with { Stroke = Medium.Stroke(null, 1, ends: new StrokeEnds(Join: StrokeJoin.Round)) };
-        Assert.AreEqual(PenLineJoin.Round, ((WpfStroke)rounded.Stroke!).PenFor(Brushes.White).LineJoin, "a copy is drawn with its own pen");
-        Assert.AreEqual(PenLineJoin.Bevel, ((WpfStroke)mark.Stroke!).PenFor(Brushes.White).LineJoin, "and the original keeps its");
+        Assert.AreEqual(PenLineJoin.Round, ((AvaloniaStroke)rounded.Stroke!).PenFor(Brushes.White).LineJoin, "a copy is drawn with its own pen");
+        Assert.AreEqual(PenLineJoin.Bevel, ((AvaloniaStroke)mark.Stroke!).PenFor(Brushes.White).LineJoin, "and the original keeps its");
 
         Assert.AreEqual(new GeometryMark(shape, null, bevelled), mark, "a mark painted is still equal to the same mark never painted");
     });
@@ -220,9 +219,9 @@ public class LayoutPaintTests
         for (var y = 0; y < Side; y++)
             for (var x = 0; x < Side; x++)
                 squares[(y * Side) + x] = (byte)((x + y) % 2 == 0 ? 0 : 255);
-        var board = Frozen(BitmapSource.Create(Side, Side, 96, 96, PixelFormats.Gray8, null, squares, Side));
+        var board = new LayoutPixels(squares, Side, Side, LayoutPixelFormat.Gray8);
 
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("page");
         build.Draw(new PictureMark(Medium.Picture(board), new LayoutRect(10, 5, 25, 25)));
         build.Close();
@@ -321,7 +320,7 @@ public class LayoutPaintTests
             var picture = Read(Painted(Filled(tiles), Brushes.White));
 
             foreach (var x in new[] { 2, 22, 82 })
-                Assert.AreEqual(expected, picture.At(x, 15) with { A = 255 }, $"filled at {x}");
+                Assert.AreEqual(expected, Opaque(picture.At(x, 15)), $"filled at {x}");
 
             foreach (var x in new[] { 7, 27, 87 })
                 Assert.IsTrue(IsWhite(picture.At(x, 15)), $"and not at {x}");
@@ -420,7 +419,7 @@ public class LayoutPaintTests
     /// </summary>
     private static LayoutTree Pressed()
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("page");
 
         build.Open("cut", at: new LayoutPoint(10, 0), paints: new LayoutPaint(Clip: Clip(new Rect(0, 0, 40, 20))));
@@ -445,7 +444,7 @@ public class LayoutPaintTests
     /// <summary>A page holding one red bar 80 by 20, standing at (20, 10) and painted as <paramref name="paints"/> says.</summary>
     private static LayoutTree Bar(LayoutPaint paints)
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("page");
         build.Open("bar", at: new LayoutPoint(20, 10), paints: paints);
         build.Draw(new RuleMark(new LayoutRect(0, 0, 80, 20), Medium.Ink(Brushes.Red)));
@@ -455,38 +454,25 @@ public class LayoutPaintTests
     }
 
     /// <summary>The page of <paramref name="tree"/> painted into a picture, on <paramref name="ground"/> or on nothing.</summary>
-    private static BitmapSource Painted(LayoutTree tree, Brush? ground) =>
-        WpfPainter.Painted(tree.Root, Page, 1, Brushes.Black, ground)!;
+    private static Bitmap Painted(LayoutTree tree, IBrush? ground) =>
+        AvaloniaPainter.Painted(tree.Root, Page.ToLayout(), 1, Brushes.Black, ground)!;
 
     /// <summary>What the pieces here are laid out in.</summary>
-    private static WpfMedium Medium => WpfMedium.OnThisThread;
+    private static AvaloniaMedium Medium => AvaloniaMedium.OnThisThread;
 
     /// <summary>A clip of <paramref name="box"/>, in the piece's own frame.</summary>
     private static LayoutShape Clip(Rect box) => Medium.Rectangle(box.ToLayout());
 
     /// <summary>A picture as the PNG it is saved as, read back.</summary>
-    private static Pixels Read(BitmapSource picture)
+    private static Pixels Read(Bitmap picture)
     {
-        var decoded = new PngBitmapDecoder(new MemoryStream(WpfPainter.Png(picture)), BitmapCreateOptions.PreservePixelFormat,
-                                           BitmapCacheOption.OnLoad).Frames[0];
-        var straight = new FormatConvertedBitmap(decoded, PixelFormats.Bgra32, null, 0);
-
-        var stride = straight.PixelWidth * 4;
-        var bytes = new byte[stride * straight.PixelHeight];
-        straight.CopyPixels(bytes, stride, 0);
-
-        return new Pixels(bytes, stride);
+        using var decoded = new Bitmap(new MemoryStream(AvaloniaPainter.Png(picture)));
+        return new Pixels(decoded.Bgra(premultiplied: false), decoded.PixelSize.Width * 4);
     }
 
     private static bool IsRed(Color pixel) => pixel is { A: 255, R: > 240, G: < 15, B: < 15 };
 
     private static bool IsWhite(Color pixel) => pixel is { A: 255, R: > 240, G: > 240, B: > 240 };
-
-    private static T Frozen<T>(T freezable) where T : Freezable
-    {
-        freezable.Freeze();
-        return freezable;
-    }
 
     /// <summary>A picture's pixels, blue, green, red and alpha, alpha not multiplied in.</summary>
     private sealed record Pixels(byte[] Bytes, int Stride)
@@ -497,4 +483,7 @@ public class LayoutPaintTests
             return Color.FromArgb(Bytes[at + 3], Bytes[at + 2], Bytes[at + 1], Bytes[at]);
         }
     }
+
+    /// <summary><paramref name="pixel"/>'s colour with nothing of it see-through.</summary>
+    private static Color Opaque(Color pixel) => Color.FromArgb(255, pixel.R, pixel.G, pixel.B);
 }

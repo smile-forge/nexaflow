@@ -1,20 +1,22 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- net10.0-windows, matching the Visuals.* libraries themselves. Not Core's Win10 SDK moniker:
-         nothing here reaches WinRT, because nothing here references Core. -->
+    <!-- net10.0-windows, matching the Visuals.* libraries themselves. Not the shell's Win10 SDK moniker:
+         nothing here reaches WinRT, because nothing here references the app. -->
     <TargetFramework>net10.0-windows</TargetFramework>
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <EnableMSTestRunner>true</EnableMSTestRunner>
     <OutputType>Exe</OutputType>
-    <UseWPF>true</UseWPF>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="MSTest" Version="4.5.1" />
     <PackageReference Include="NSubstitute" Version="6.2.0" />
+    <!-- Avalonia, started once for the process on its headless platform, drawing with Skia (VisualsSession). -->
+    <PackageReference Include="Avalonia.Headless" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
 
   </ItemGroup>
 
@@ -29,14 +31,15 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The subjects. No Core — that is the whole point: these tests render WPF off an STA thread and
-         have never needed a shell, so they should not pay for one. Visuals.Text drags in
+    <!-- The subjects. No app — these tests lay content out and drive a text surface headless, and have
+         never needed a shell, so they should not pay for one. Visuals.Avalonia.Text drags in
          Features.Common / IO.Common / Syntax transitively; they are named here because tests compile
          against them directly. -->
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Viewport\Nexaflow.Visuals.Viewport.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Icons\Nexaflow.Visuals.Icons.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Text\Nexaflow.Visuals.Text.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Text\Nexaflow.Visuals.Avalonia.Text.csproj" />
+    <!-- The text pattern a screen reader reads a surface through. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Automation\Nexaflow.Visuals.Avalonia.Automation.csproj" />
 
     <ProjectReference Include="..\..\Nexaflow.Syntax\Nexaflow.Syntax.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Search\Nexaflow.Search.csproj" />

@@ -1,20 +1,20 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Gantt;
 using Nexaflow.Markdown.Pipeline;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.Gantt;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Layout.Mermaid.Gantt;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
@@ -97,7 +97,7 @@ public class GanttBuilderTests : MermaidBuilderContract
         Assert.AreEqual(names[0].Right, names[^1].Right, 0.5, "every name set right");
         Assert.IsTrue(names.All(name => name.Right <= bars.Min(bar => bar.Left) - 8), "clear of where the dates start");
 
-        var lines = Pieces(laid, GanttPiece.Rows).Single().Marks.ToArray().OfType<GeometryMark>().Single(mark => (mark.Stroke as WpfStroke)?.Dashes is not null);
+        var lines = Pieces(laid, GanttPiece.Rows).Single().Marks.ToArray().OfType<GeometryMark>().Single(mark => (mark.Stroke as AvaloniaStroke)?.Dashes is not null);
         Assert.AreEqual(4, ((GeometryGroup)lines.Shape.Geometry()).Children.Count, "one along each of the four rows");
     });
 
@@ -177,6 +177,6 @@ public class GanttBuilderTests : MermaidBuilderContract
             ? new GanttBlockNode(chart, chart.Config, chart.Days, now, chart.AxisFormat, chart.Tick, chart.Marker, chart.Weekday, chart.TopAxis)
             : node);
 
-        return new GanttBuilder(ContentReading.Of(read), EditState.For(source), WpfStyles.Dark, true, WpfHandles.Medium, Laying.Hosting).Lay(700);
+        return new GanttBuilder(ContentReading.Of(read), EditState.For(source), AvaloniaStyles.Dark, true, AvaloniaHandles.Medium, Laying.Hosting).Lay(700);
     }
 }

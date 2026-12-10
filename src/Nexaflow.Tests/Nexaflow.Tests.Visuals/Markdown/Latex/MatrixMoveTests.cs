@@ -1,11 +1,11 @@
 using System;
 using System.Linq;
-using System.Windows;
+using Avalonia;
 
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Latex;
 

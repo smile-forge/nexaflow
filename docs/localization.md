@@ -12,9 +12,9 @@ for the ability to switch.
 |---|---|
 | **Source** | `src/<project>/Localization/<code>/…` — per project, beside the code it describes. A feature needs nothing from anyone else to ship its words. |
 | **Build** | `src/Nexaflow.Languages/Nexaflow.Language.<code>/` — a three-line project importing `LanguagePack.targets`, which embeds every `Localization/<code>/` file under `src/*/` and `src/*/*/` (test projects excepted). |
-| **Names** | Each file is embedded as `<ProjectFolder>/<path under Localization/<code>/>`, forward-slashed: `Nexaflow.Core/strings.json`, `Nexaflow.Features.Markdown/help/images/markdown/qr-codes.png`. |
-| **Ship** | `LanguagePacks.Deploy.targets` (imported by Core and Tests.Core) builds every pack and copies it to `$(OutDir)Languages\`. The installer's harvest ships the folder, and a guard fails the installer build when a pack is missing. |
-| **Run** | `LanguageManager` (Core, one per session: `ShellHost` makes it and points `Str` at it) lists packs by file name, loads the active pack and English — only those, and only on first use — and serves every resource along the chain *active → English*. |
+| **Names** | Each file is embedded as `<ProjectFolder>/<path under Localization/<code>/>`, forward-slashed: `Nexaflow.Shell/strings.json`, `Nexaflow.Features.Markdown/help/images/markdown/qr-codes.png`. |
+| **Ship** | `LanguagePacks.Deploy.targets` (imported by the app and Tests.Core) builds every pack and copies it to `$(OutDir)Languages\`. The installer's harvest ships the folder, and a guard fails the installer build when a pack is missing. |
+| **Run** | `LanguageManager` (Session, one per session: `ShellHost` makes it and points `Str` at it) lists packs by file name, loads the active pack and English — only those, and only on first use — and serves every resource along the chain *active → English*. |
 
 Packs are **drop-ins**. They are not in `deps.json`; `LanguageManager` loads them by path into a load context of
 their own, and nothing in them is code.
@@ -30,7 +30,7 @@ both panes and each pane's active tab.
 ## UI strings
 
 ```xml
-xmlns:loc="clr-namespace:Nexaflow.Visuals.Common.Localization;assembly=Nexaflow.Visuals.Common"
+xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
 
 <TextBlock Text="{loc:Str Help.OtherPages.Header}"/>
 ```
@@ -42,7 +42,7 @@ page.Title = Str.Format("Help.Tab.TitleFormat", title);
 - **Where they live.** `Localization/<code>/strings.json` at a project's root: one flat object, key → text.
   Comments and trailing commas are allowed.
 - **Keys** are `<Area>.<Surface>.<Element>`. The area is the owning project's short name — `Markdown` for
-  `Nexaflow.Features.Markdown` — and Core owns `Shell` and `Help`. Every project's table merges into one, so the
+  `Nexaflow.Features.Markdown` — and the shell's projects own `Shell` and `Help`. Every project's table merges into one, so the
   area is what keeps them apart.
 - **One thing, one key.** Text that several features show for the same thing lives in the shared project they all
   reference, not once per feature — a runtime two features declare is described by one key there, so the two
@@ -55,10 +55,10 @@ page.Title = Str.Format("Help.Tab.TitleFormat", title);
 - **Cost.** `{loc:Str}` resolves once, as the XAML loads: no `DynamicResource`, no binding. The first lookup reads
   every `strings.json` into one frozen table (logged as the startup milestone `Language.Strings`); every later lookup is
   a dictionary read.
-- **`Str` lives in `Nexaflow.Localization`**, a WPF-free leaf, with the formatters that put a size, a duration or a time
+- **`Str` lives in `Nexaflow.Localization`**, a toolkit-free leaf, with the formatters that put a size, a duration or a time
   into words (`Nexaflow.Localization.Formatting`). Anything that shows text references it: features and the visuals
-  through `Nexaflow.Visuals.Common`, headless code directly. The shell sets `Str.Source` at startup, so nothing needs
-  the shell. `{loc:Str}` is `Nexaflow.Visuals.Common`'s markup extension over it.
+  through `Nexaflow.Visuals.Avalonia.Common`, headless code directly. The shell sets `Str.Source` at startup, so nothing needs
+  the shell. `{loc:Str}` is `Nexaflow.Visuals.Avalonia.Common`'s markup extension over it.
 - **A key is a literal inside the call** — `on ? Str.Get("A.On") : Str.Get("A.Off")`, never
   `Str.Get(on ? "A.On" : "A.Off")` or a computed key. The guard finds keys by reading `Str.Get("…")`,
   `Str.Format("…"`, `[ConfigDisplayName("…")]` and `{loc:Str …}`; a key it cannot read is a key it cannot check.
@@ -116,14 +116,14 @@ a list a feature persists for itself isn't a setting and gets no row. A section 
 - **Don't write a contents list.** The pane gives every page with two or more `##` sections a **Topics** list where its
   introduction ends, and a **↑ Back to topics** link at the end of each section (`HelpContents`) — generated from the
   headings as the page loads, so it can't drift, and each translation gets its own.
-- `Nexaflow.Core/help/index.md` introduces help. It is shown — followed by a generated list of every help page —
+- `Nexaflow.Shell/help/index.md` introduces help. It is shown — followed by a generated list of every help page —
   for a page kind with no help yet, and under the pane's **☰** button.
 - A help page is the owning feature's **`docs` concern** in the product tree: give the feature node a `docs`
   snaplink to its English page (`nfi add-snaplink <node> --type markdown --concern docs --doc <path> --title-path <H1>`).
 
 How the pane opens beside a page, follows it and searches is covered under `Help/` in
-[Architecture.md](Architecture.md#nexaflowcore), and in the pane's own help,
-`src/Nexaflow.Core/Localization/en/help/Help.md`.
+[Architecture.md](Architecture.md#nexaflowshell), and in the pane's own help,
+`src/Nexaflow.Features/Nexaflow.Features.Help/Localization/en/help/Help.md`.
 
 ## Adding a language
 
@@ -135,19 +135,14 @@ How the pane opens beside a page, follows it and searches is covered under `Help
 Never put a culture in a file name under `Localization/` (`Help.fr.md`): MSBuild's culture detection would split it
 off into a satellite assembly instead of the pack.
 
-## Avalonia twins
 
-A project ported to Avalonia names the WPF project it replaces in its project file — `<WpfTwin>Nexaflow.Core</WpfTwin>` in
-`Nexaflow.Shell`, `<WpfTwin>Nexaflow.Visuals.Common</WpfTwin>` in `Nexaflow.Visuals.Avalonia.Common`. The two are one area:
-the port reads its twin's table and keeps an identical copy of it, so the words stay when the WPF project is removed. The guard
-holds each copy to what its twin says. A new port declares its twin and needs nothing else.
 
 ## What keeps it honest
 
 | Guard | Catches |
 |---|---|
 | `LanguagePackContentTests` | a shipped pack that doesn't hold exactly the source files; a mangled name; a satellite |
-| `LocalizationContentGuardTests` | a help page for a page kind its project doesn't register; an index outside Core; a missing picture; a key used in code but missing from English, or outside its project's area; a key two projects define, unless they are twins that word it alike; a translation with keys or pages English lacks; a `locate:` link naming an AutomationId no view declares |
+| `LocalizationContentGuardTests` | a help page for a page kind its project doesn't register; an index outside the app; a missing picture; a key used in code but missing from English, or outside its project's area; a key two projects define; a translation with keys or pages English lacks; a `locate:` link naming an AutomationId no view declares |
 | `ConfigLabelGuardTests` | an Options row or enum value with no `[ConfigDisplayName]`, or with text where its key belongs; a section title (outside a provider) not read through `Str` |
 | `LanguageManagerTests`, `LocalizedStringsTests` | discovery that loads packs; the fallback chain; a pack loaded twice |
 | `nexaflowSetup.wixproj` | an installer payload missing a pack |
@@ -156,7 +151,7 @@ holds each copy to what its twin says. A new port declares its twin and needs no
 
 The product tree's `i18n` concern is the ledger, and it sits only where words are shown: every feature root under
 `Features`, each `Nexaflow.Visuals.*` node under *Common / Shared*, each provider whose Options rows have labels, and
-each Core UX area panel (window frame, tab strip, Options, Workspaces, …) — never on a leaf, a sub-panel or a node
+each shell UX area panel (window frame, tab strip, Options, Workspaces, …) — never on a leaf, a sub-panel or a node
 with nothing to show. Its status says how far the node's words have come:
 
 | Status | Means | Snaplinks |

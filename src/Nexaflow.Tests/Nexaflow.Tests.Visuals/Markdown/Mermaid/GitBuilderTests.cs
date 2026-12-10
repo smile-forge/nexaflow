@@ -1,18 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Git;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.Git;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -71,7 +71,7 @@ public class GitBuilderTests : MermaidBuilderContract
     public void EveryCommitIsDrawnAlongTheLaneOfTheBranchItIsMadeOn() => UiThread.Run(() =>
     {
         var laid = Build(History);
-        var commits = Pieces(laid, GitPiece.Commit).Select(commit => Middle(commit.Bounds.ToWpf())).ToList();
+        var commits = Pieces(laid, GitPiece.Commit).Select(commit => Middle(commit.Bounds.ToAvalonia())).ToList();
 
         Assert.AreEqual(5, commits.Count, "four commits and the merge");
         Assert.IsTrue(commits[0].X < commits[1].X, "one commit after another");
@@ -119,7 +119,7 @@ public class GitBuilderTests : MermaidBuilderContract
     public void ABranchLeavesAlongItsLaneFromTheCommitItComesFrom_AndAMergeTurnsInAtTheMerge() => UiThread.Run(() =>
     {
         var laid = Build(History);
-        var commits = Pieces(laid, GitPiece.Commit).Select(commit => Middle(commit.Bounds.ToWpf())).ToList();
+        var commits = Pieces(laid, GitPiece.Commit).Select(commit => Middle(commit.Bounds.ToAvalonia())).ToList();
         var follows = Pieces(laid, GitPiece.Follow);
 
         // commit, commit, develop's commit, the merge, commit: develop leaves main at the second and comes back at the merge.
@@ -137,7 +137,7 @@ public class GitBuilderTests : MermaidBuilderContract
         // B is picked onto main past C on develop and D on main: whichever way the line turned, it would run through one.
         const string source = "gitGraph\n  commit id: \"A\"\n  branch develop\n  commit id: \"B\"\n  commit id: \"C\"\n  checkout main\n  commit id: \"D\"\n  cherry-pick id: \"B\"";
         var laid = Build(source);
-        var commits = Pieces(laid, GitPiece.Commit).Select(commit => Middle(commit.Marks.ToArray().OfType<GeometryMark>().First().Shape.Bounds.ToWpf())).ToList();
+        var commits = Pieces(laid, GitPiece.Commit).Select(commit => Middle(commit.Marks.ToArray().OfType<GeometryMark>().First().Shape.Bounds.ToAvalonia())).ToList();
         var picked = Pieces(laid, GitPiece.Follow).Single(follow => Written(source, follow.Part).StartsWith("cherry-pick", StringComparison.Ordinal) && follow.Bounds.Height > 1);
         var line = picked.Marks.ToArray().OfType<GeometryMark>().First().Shape.Geometry();
         var pen = new Pen(Brushes.Black, 2);
@@ -162,14 +162,14 @@ public class GitBuilderTests : MermaidBuilderContract
         var laid = Build("---\nconfig:\n  themeVariables:\n    'gitInv0': '#ff0000'\n---\ngitGraph\n  commit type: HIGHLIGHT");
         var outer = Pieces(laid, GitPiece.Commit).Single().Marks.ToArray().OfType<GeometryMark>().First();
 
-        Assert.AreEqual(Color.FromRgb(0xFF, 0, 0), ((SolidColorBrush)outer.Fill!.Brush()).Color, "gitInv0, its key quoted as Mermaid's documents write it");
+        Assert.AreEqual(Color.FromRgb(0xFF, 0, 0), ((ISolidColorBrush)outer.Fill!.Brush()).Color, "gitInv0, its key quoted as Mermaid's documents write it");
     });
 
     [TestMethod]
     public void RunningDownThePageTheLanesGoAcross_AndUpItTheHistoryTurnsOver() => UiThread.Run(() =>
     {
-        var down = Pieces(Build("gitGraph TB:\n  commit\n  commit"), GitPiece.Commit).Select(commit => Middle(commit.Bounds.ToWpf())).ToList();
-        var up = Pieces(Build("gitGraph BT:\n  commit\n  commit"), GitPiece.Commit).Select(commit => Middle(commit.Bounds.ToWpf())).ToList();
+        var down = Pieces(Build("gitGraph TB:\n  commit\n  commit"), GitPiece.Commit).Select(commit => Middle(commit.Bounds.ToAvalonia())).ToList();
+        var up = Pieces(Build("gitGraph BT:\n  commit\n  commit"), GitPiece.Commit).Select(commit => Middle(commit.Bounds.ToAvalonia())).ToList();
 
         Assert.IsTrue(down[0].Y < down[1].Y, "one commit under another");
         Assert.AreEqual(down[0].X, down[1].X, 0.5, "both on the one lane");

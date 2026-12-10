@@ -5,7 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Threading;
+
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Console;
 using Nexaflow.Features.Console.ViewModels;
@@ -32,14 +32,14 @@ public abstract class LiveShellTests
 {
     protected static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
-    private Dispatcher _ui = null!;
+    private LoopThread _ui = null!;
     private ILiveTerminal _terminal = null!;
     private IShellServices _shell = null!;
 
     /// <summary>A shell with a UI thread of its own, which is all the terminal asks of one here.</summary>
     public class OneAtATimeShell : DispatchProxy
     {
-        public Dispatcher Ui { get; set; } = null!;
+        public LoopThread Ui { get; set; } = null!;
 
         public List<string> Asked { get; } = [];
 
@@ -51,7 +51,7 @@ public abstract class LiveShellTests
             switch (method!.Name)
             {
                 case nameof(IShellServices.RunOnUiAsync):
-                    if (args![0] is Action action) return Ui.InvokeAsync(action).Task;
+                    if (args![0] is Action action) return Ui.InvokeAsync(action);
                     var asked = (Delegate)args[0]!;
                     return Ui.CheckAccess() ? asked.DynamicInvoke() : Ui.Invoke(() => asked.DynamicInvoke());
                 case "get_" + nameof(IShellServices.Clipboard):
@@ -147,16 +147,7 @@ public abstract class LiveShellTests
     {
         var route = await RouteAsync();
         _shell = DispatchProxy.Create<IShellServices, OneAtATimeShell>();
-        var running = new TaskCompletionSource<Dispatcher>();
-        var thread  = new Thread(() =>
-        {
-            running.SetResult(Dispatcher.CurrentDispatcher);
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
-            Dispatcher.Run();
-        }) { IsBackground = true };
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        _ui = await running.Task;
+        _ui = new LoopThread();
 
         ((OneAtATimeShell)(object)_shell).Ui = _ui;
         await await _ui.InvokeAsync(() =>
@@ -178,7 +169,7 @@ public abstract class LiveShellTests
     {
         if (_ui is null) return;
         _ui.Invoke(() => _terminal?.Dispose());
-        _ui.InvokeShutdown();
+        _ui.Dispose();
     }
 
     protected void OnUi(Action action) => _ui.Invoke(action);

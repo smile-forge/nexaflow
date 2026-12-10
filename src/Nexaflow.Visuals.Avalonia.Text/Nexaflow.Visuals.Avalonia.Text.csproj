@@ -1,13 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Nexaflow.Visuals.Text for Avalonia: the text surface over the engine (Nexaflow.Markdown), its margins, minimap, diagram
-    ribbon and printing, and the Avalonia medium every builder lays content in. What a document is, how it is read, laid out,
-    edited and printed is the engine's, toolkit-free; only the shaping, the painting and the input are Avalonia's. Its words
-    are Visuals.Text's own table: the two are one area, and every table ships in the one language pack.
+    The text surface over the engine (Nexaflow.Markdown), its margins, minimap, diagram ribbon and printing, and the Avalonia
+    medium every builder lays content in. What a document is, how it is read, laid out, edited and printed is the engine's,
+    toolkit-free; only the shaping, the painting and the input are Avalonia's. Its words are the Text area's table, shipped in the
+    language pack.
   -->
   <PropertyGroup>
-    <!-- Windows, as the WPF library is: a metafile in a document is played by GDI, and a sheet is printed by the Windows spooler. -->
+    <!-- Windows: a metafile in a document is played by GDI, and a sheet is printed by the Windows spooler. -->
     <TargetFramework>net10.0-windows</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
@@ -15,8 +15,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
-    <!-- The WPF project this one replaces: the localization guard reads it as this project's twin, which may keep a copy of its words. -->
-    <WpfTwin>Nexaflow.Visuals.Text</WpfTwin>
+
   </PropertyGroup>
 
   <ItemGroup>
@@ -39,6 +38,11 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Nexaflow.Tests.Visuals.Avalonia" />
+    <!-- The engraver's internals (stem and beam rules, staff geometry) and the diagrams' ribbons are asserted directly by the
+         text engine's tests — the parts a rendered bitmap can't tell you are right. -->
+    <InternalsVisibleTo Include="Nexaflow.Tests.Visuals" />
+    <!-- The print bench writes sheets as the printer is handed them, through the XPS writer. -->
+    <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
   </ItemGroup>
 
 </Project>

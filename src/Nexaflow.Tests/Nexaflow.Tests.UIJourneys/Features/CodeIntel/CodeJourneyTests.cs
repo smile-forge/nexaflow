@@ -14,8 +14,7 @@ namespace Nexaflow.Tests.Features.CodeIntel.UI;
 /// It opens a structured C# sample via the explicit <b>"ShowCodeAction"</b> ActionStrip button and drives every
 /// interactive surface in a single pass: the editor toolbar (encoding / EOL selectors, line-number and whitespace
 /// toggles, Save), the floating command panel and the menu its group drops, the status bar's line-operations menu
-/// and zoom, and the code-map collapse / reopen pair. Each check is soft, so one gap doesn't hide the rest. The page
-/// ships with the Avalonia app, so it runs with NEXAFLOW_TEST_JOURNEY_APP=Shell.
+/// and zoom, and the code-map collapse / reopen pair. Each check is soft, so one gap doesn't hide the rest.
 ///
 /// Individual controls are asserted by view-model unit tests at their own leaf nodes; this proves the
 /// wiring holds end-to-end. Nothing here mutates the sample: the toggles are view-only and Save is

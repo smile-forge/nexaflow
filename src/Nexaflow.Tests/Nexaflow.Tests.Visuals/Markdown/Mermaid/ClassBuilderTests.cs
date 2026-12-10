@@ -1,17 +1,17 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Class;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.Class;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -294,15 +294,15 @@ public class ClassBuilderTests : MermaidBuilderContract
             [.. Pieces(Build($"classDiagram\n  {relation}"), ClassPiece.Relation).Single()
                 .SelfAndDescendants().SelectMany(piece => piece.Marks.ToArray()).OfType<GeometryMark>()];
 
-        string Outline(string relation) => string.Join("|", Marks(relation).Select(mark => $"{PathGeometry.CreateFromGeometry(mark.Shape.Geometry()).ToString(CultureInfo.InvariantCulture)} {mark.Fill?.Color}"));
+        string Outline(string relation) => string.Join("|", Marks(relation).Select(mark => $"{mark.Shape.Outline()} {mark.Fill?.Color}"));
 
         var ends = new[] { "A <|-- B", "A *-- B", "A o-- B", "A --> B", "A -- B" }.Select(Outline).ToList();
         Assert.AreEqual(5, ends.Distinct().Count(), "inheritance, composition, aggregation, association and a link each draw their own");
         Assert.AreNotEqual(Outline("A <|-- B"), Outline("A <|--|> B"), "and one written both ways draws a head at either end");
 
-        Assert.IsNull((Marks("A --> B")[0].Stroke as WpfStroke)?.Dashes);
+        Assert.IsNull((Marks("A --> B")[0].Stroke as AvaloniaStroke)?.Dashes);
         foreach (var dotted in new[] { "A ..> B", "A ..|> B", "A .. B" })
-            Assert.IsNotNull((Marks(dotted)[0].Stroke as WpfStroke)?.Dashes, dotted);
+            Assert.IsNotNull((Marks(dotted)[0].Stroke as AvaloniaStroke)?.Dashes, dotted);
     });
 
     [TestMethod]

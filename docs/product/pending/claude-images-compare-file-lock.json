@@ -1,0 +1,36 @@
+{
+  "branch": "claude/images-compare-file-lock",
+  "nodes": {
+    "images": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ImageTabRegistration.cs",
+          "class": "ImageTabRegistration",
+          "method": "CreatePageDefinition"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/ViewModels/ImageViewModel.cs",
+          "class": "ImageViewModel"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Nexaflow.Features.Images.csproj"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Images/Model/PictureFileWork.cs",
+          "class": "PictureFileWork"
+        }
+      ]
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 1,
+  "touched_nodes": [
+    "images"
+  ]
+}

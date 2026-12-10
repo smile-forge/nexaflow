@@ -1,9 +1,9 @@
 using System.Linq;
-using System.Windows;
+using Avalonia;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 
 namespace Nexaflow.Tests.Visuals.Editing;
@@ -39,7 +39,7 @@ public class ContentSelectionTests
     /// </summary>
     private static LayoutPiece Matrix()
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         var cells = new int[3, 3];
 
         build.At(new LayoutRect(0, 0, 70, 60), new TestPart(0, 9), "grid");
@@ -76,7 +76,7 @@ public class ContentSelectionTests
     /// <summary><c>\frac{x^2}{2}+y</c> — rows without columns, which is not a grid.</summary>
     private static LayoutPiece Fraction()
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
 
         build.At(new LayoutRect(0, 0, 100, 44), new TestPart(0, 15), "row");
 
@@ -208,7 +208,7 @@ public class ContentSelectionTests
         // invent an answer for the cells that are not there. Nothing refuses anything now: a builder that
         // declared no runs gets the behaviour everything had before any of this — the stretch from one
         // piece to the other, grown out to whole constructs.
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
 
         build.At(new LayoutRect(0, 0, 70, 40), new TestPart(0, 5), "rows");
 

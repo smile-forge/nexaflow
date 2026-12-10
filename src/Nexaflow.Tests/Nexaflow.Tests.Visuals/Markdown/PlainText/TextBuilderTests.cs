@@ -5,7 +5,7 @@ using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.PlainText;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown.PlainText;
 
@@ -17,7 +17,7 @@ public class TextBuilderTests
     [TestMethod]
     public void ALineIsSetAsOneRunOfWhatIsWrittenOnIt_ATabAPieceOfItsOwn()
     {
-        var laid = Laying.Lay(TextParser.Language, "one  two\tthree\nfour\n", style: WpfStyles.Dark);
+        var laid = Laying.Lay(TextParser.Language, "one  two\tthree\nfour\n", style: AvaloniaStyles.Dark);
         var words = Words(laid).Where(piece => piece.Words is not null).ToList();
 
         CollectionAssert.AreEqual(new[] { "one  two", "three", "four" }, words.Select(piece => piece.Words!.Glyphs.Text).ToArray(),
@@ -33,8 +33,8 @@ public class TextBuilderTests
     {
         var line = string.Join(' ', Enumerable.Range(0, 40).Select(word => $"word{word}"));
 
-        var one = Laying.Lay(TextParser.Language, "x", room: 200, style: WpfStyles.Dark);
-        var laid = Laying.Lay(TextParser.Language, line + "\nshort\n", room: 200, style: WpfStyles.Dark);
+        var one = Laying.Lay(TextParser.Language, "x", room: 200, style: AvaloniaStyles.Dark);
+        var laid = Laying.Lay(TextParser.Language, line + "\nshort\n", room: 200, style: AvaloniaStyles.Dark);
 
         Assert.IsTrue(laid.Size.Width > 200, "a line kept whole reaches past the room");
         Assert.AreEqual(3 * one.Size.Height, laid.Size.Height, 0.01, "two lines, and the line after the last line end for the caret to stand on");

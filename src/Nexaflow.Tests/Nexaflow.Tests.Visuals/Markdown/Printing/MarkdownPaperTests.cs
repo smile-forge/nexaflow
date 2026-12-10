@@ -1,21 +1,22 @@
-using System.Windows;
-using System.Windows.Documents;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia;
+
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Printing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
-using Nexaflow.Visuals.Text.Printing;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Printing;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Pipeline;
+using Nexaflow.Markdown.Layout.Printing;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Printing;
 
@@ -172,7 +173,7 @@ public class MarkdownPaperTests
     [TestMethod]
     public void APageTheContentHasOfItsOwn_IsASheetOfItsOwn_AndWhatFlowsRoundItIsCutAsEver() => UiThread.Run(() =>
     {
-        var medium = WpfMedium.OnThisThread;
+        var medium = AvaloniaMedium.OnThisThread;
         var build = new LayoutBuilder(medium);
         build.Open("Document");
         Line(build, 0);
@@ -199,10 +200,10 @@ public class MarkdownPaperTests
     [TestMethod]
     public void LaidForASheetOfAnotherSize_NothingIsWorkedOverAgain_AndItIsOnlyLaidAgain() => UiThread.Run(() =>
     {
-        var print = new ContentPrint("Notes", ContentDocument.Of(Prose(12)), WpfStyles.Light, language: Counted);
-        var narrow = print.Lay(new LayoutSize(400, 500), WpfMedium.OnThisThread);
+        var print = new ContentPrint("Notes", ContentDocument.Of(Prose(12)), AvaloniaStyles.Light, language: Counted);
+        var narrow = print.Lay(new LayoutSize(400, 500), AvaloniaMedium.OnThisThread);
         var worked = Interlocked.CompareExchange(ref _worked, 0, 0);
-        var wide = print.Lay(new LayoutSize(800, 500), WpfMedium.OnThisThread);
+        var wide = print.Lay(new LayoutSize(800, 500), AvaloniaMedium.OnThisThread);
 
         Assert.IsTrue(worked > 0, "it is worked over to be laid");
         Assert.AreEqual(worked, Interlocked.CompareExchange(ref _worked, 0, 0), "laid for a sheet of another size, nothing is worked over again");
@@ -212,43 +213,40 @@ public class MarkdownPaperTests
     [TestMethod]
     public void NothingWritten_IsOneBlankSheet() => UiThread.Run(() =>
     {
-        var paper = Paper(string.Empty, new LayoutSize(816, 1056));
+        using var sheets = Paper(string.Empty, new LayoutSize(816, 1056));
 
-        Assert.AreEqual(1, paper.PageCount);
-        Assert.AreNotSame(DocumentPage.Missing, paper.GetPage(0));
+        Assert.AreEqual(1, sheets.Count);
+        Assert.IsNotNull(Sheet(sheets, 0));
     });
 
     [TestMethod]
     public void EverySheetIsPaintedAtTheSizeOfTheSheet_TheDocumentInsideItsMargins() => UiThread.Run(() =>
     {
-        var sheet = new Size(Room.Width + (2 * ContentPrint.Margin), Room.Height + (2 * ContentPrint.Margin));
+        var sheet = new LayoutSize(Room.Width + (2 * ContentPrint.Margin), Room.Height + (2 * ContentPrint.Margin));
         var inside = new Rect(new Point(ContentPrint.Margin, ContentPrint.Margin), Room);
-        var sheets = new ContentPrint("Notes", ContentDocument.Of(Prose(20)), WpfStyles.Light).Lay(new LayoutSize(sheet.Width, sheet.Height), WpfMedium.OnThisThread);
-        var paper = new SheetPaginator(sheets, new LayoutSize(sheet.Width, sheet.Height), default);
+        using var sheets = Paper(Prose(20), sheet);
 
-        Assert.IsTrue(paper.IsPageCountValid);
-        Assert.AreEqual(sheets.Count, paper.PageCount);
-        Assert.AreEqual(new LayoutSize(Room.Width, Room.Height), ContentPrint.Room(new LayoutSize(sheet.Width, sheet.Height)));
-        Assert.AreSame(DocumentPage.Missing, paper.GetPage(paper.PageCount));
+        Assert.AreEqual(new LayoutSize(Room.Width, Room.Height), ContentPrint.Room(sheet));
 
-        for (var at = 0; at < paper.PageCount; at++)
+        for (var at = 0; at < sheets.Count; at++)
         {
-            var page = paper.GetPage(at);
+            using var page = Painted(sheets, at, sheet);
 
-            Assert.AreEqual(sheet, page.Size);
-            Assert.IsTrue(Colours(page.Visual, inside).Any(colour => colour.A > 0), $"sheet {at + 1} has the document on it");
-            Assert.IsTrue(Colours(page.Visual, new Rect(0, 0, sheet.Width, ContentPrint.Margin)).All(colour => colour.A == 0),
+            Assert.AreEqual(new PixelSize((int)Math.Ceiling(sheet.Width), (int)Math.Ceiling(sheet.Height)), page.PixelSize);
+            Assert.IsTrue(Colours(page, inside).Any(colour => colour.A > 0), $"sheet {at + 1} has the document on it");
+            Assert.IsTrue(Colours(page, new Rect(0, 0, sheet.Width, ContentPrint.Margin)).All(colour => colour.A == 0),
                           $"and nothing of it is printed in sheet {at + 1}'s top margin: each band shows its own stretch of the page and no more");
         }
     });
 
     [TestMethod]
-    public void ASurfacePrintsOnWhitePaper_WhateverItIsDrawnIn() => UiThread.Run(() =>
+    public void ASurfacePrintsOnWhitePaper_WhateverItIsDrawnIn() => VisualsSession.OnUi(() =>
     {
-        var surface = new NexaTextSurface { Palette = WpfStyles.Dark, Document = new EditedDocument(Prose(3)) };
+        var surface = new NexaTextSurface { Palette = AvaloniaStyles.Dark, Document = new EditedDocument(Prose(3)) };
         var sheet = new LayoutSize(Room.Width + (2 * ContentPrint.Margin), Room.Height + (2 * ContentPrint.Margin));
-        var printed = new SheetPaginator(surface.Printable("Notes").Lay(sheet, WpfMedium.OnThisThread), sheet, default).GetPage(0);
-        var ink = Colours(printed.Visual, new Rect(0, 0, sheet.Width, sheet.Height)).Where(colour => colour.A > 200).ToList();
+        using var sheets = surface.Printable("Notes").Lay(sheet, AvaloniaMedium.OnThisThread);
+        using var printed = Painted(sheets, 0, sheet);
+        var ink = Colours(printed, new Rect(0, 0, sheet.Width, sheet.Height)).Where(colour => colour.A > 200).ToList();
 
         Assert.IsTrue(ink.Count > 0, "the sheet has words on it");
         Assert.IsTrue(ink.Average(colour => (colour.R + colour.G + colour.B) / 3.0) < 128, "and they are dark, as words on white paper are");
@@ -262,12 +260,12 @@ public class MarkdownPaperTests
     private static string Prose(int paragraphs) => string.Concat(Enumerable.Range(0, paragraphs).Select(n => $"Paragraph {n}: {Paragraph}\n\n"));
 
     private static Laid Laid(string markdown) =>
-        new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark).Lay(null, EditState.For(markdown), WpfStyles.Light, Room.Width, readOnly: true);
+        new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark).Lay(null, EditState.For(markdown), AvaloniaStyles.Light, Room.Width, readOnly: true);
 
     /// <summary>A line of words laid <paramref name="down"/> from the top of what is open in <paramref name="build"/>.</summary>
     private static void Line(LayoutBuilder build, double down)
     {
-        var style = WpfStyles.Light;
+        var style = AvaloniaStyles.Light;
         build.Open("Line", at: new LayoutPoint(0, down));
         build.Draw(new TextMark(build.Medium.Shape("Some words", style.Face(style.TextFont), style.TextSize, style.Text), default, style.Text));
         build.Close();
@@ -297,25 +295,31 @@ public class MarkdownPaperTests
 
     // ── What a sheet is painted with ─────────────────────────────────────────
 
-    /// <summary><paramref name="markdown"/> on sheets whose printable area is <paramref name="sheet"/>, as WPF's print system takes them.</summary>
-    private static SheetPaginator Paper(string markdown, LayoutSize sheet) =>
-        new(new ContentPrint("Notes", ContentDocument.Of(markdown), WpfStyles.Light).Lay(sheet, WpfMedium.OnThisThread), sheet, default);
+    /// <summary><paramref name="markdown"/> on sheets whose printable area is <paramref name="sheet"/>.</summary>
+    private static IPrintedSheets Paper(string markdown, LayoutSize sheet) =>
+        new ContentPrint("Notes", ContentDocument.Of(markdown), AvaloniaStyles.Light).Lay(sheet, AvaloniaMedium.OnThisThread);
 
-    private static List<Color> Colours(Visual visual, Rect within)
+    /// <summary>Sheet <paramref name="at"/> of <paramref name="sheets"/>, laid — waited for here, as the printer waits for each.</summary>
+    private static LayoutPiece Sheet(IPrintedSheets sheets, int at) => sheets.SheetAsync(at, CancellationToken.None).AsTask().GetAwaiter().GetResult();
+
+    /// <summary>Sheet <paramref name="at"/> of <paramref name="sheets"/> painted as it is printed: the sheet's whole <paramref name="area"/>, by the painter the screen is painted by.</summary>
+    private static RenderTargetBitmap Painted(IPrintedSheets sheets, int at, LayoutSize area)
     {
-        var bitmap = new RenderTargetBitmap((int)Math.Ceiling(within.Right), (int)Math.Ceiling(within.Bottom), 96, 96, PixelFormats.Pbgra32);
-        bitmap.Render(visual);
+        var sheet = Sheet(sheets, at);
+        return AvaloniaHandles.Drawn((int)Math.Ceiling(area.Width), (int)Math.Ceiling(area.Height),
+                                     dc => AvaloniaPainter.Paint(dc, sheet, sheets.Ink.Brush(), new LayoutRect(0, 0, area.Width, area.Height)));
+    }
 
-        var stride = bitmap.PixelWidth * 4;
-        var pixels = new byte[stride * bitmap.PixelHeight];
-        bitmap.CopyPixels(pixels, stride, 0);
-
+    private static List<Color> Colours(Bitmap page, Rect within)
+    {
+        var pixels = page.Bgra(premultiplied: false);
+        var (width, height) = (page.PixelSize.Width, page.PixelSize.Height);
         var colours = new List<Color>();
 
-        for (var y = (int)within.Top; y < bitmap.PixelHeight; y++)
-            for (var x = (int)within.Left; x < bitmap.PixelWidth; x++)
+        for (var y = (int)within.Top; y < Math.Min(height, (int)Math.Ceiling(within.Bottom)); y++)
+            for (var x = (int)within.Left; x < Math.Min(width, (int)Math.Ceiling(within.Right)); x++)
             {
-                var at = (y * stride) + (x * 4);
+                var at = (y * width * 4) + (x * 4);
                 colours.Add(Color.FromArgb(pixels[at + 3], pixels[at + 2], pixels[at + 1], pixels[at]));
             }
 

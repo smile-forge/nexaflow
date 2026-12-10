@@ -315,7 +315,7 @@ public class HelpViewTests
     /// <summary>Three help pages — the index, Text and Markdown — searched as the session's library searches them.</summary>
     private sealed class Pages : IHelpPages
     {
-        private static readonly HelpTopic Index = new(IHelpPages.IndexTopic, "Nexaflow help", "Nexaflow.Core/help/index.md");
+        private static readonly HelpTopic Index = new(IHelpPages.IndexTopic, "Nexaflow help", "Nexaflow.Shell/help/index.md");
         private static readonly HelpTopic Text = new("Text", "Text viewer", "Nexaflow.Features.Text/help/Text.md");
         private static readonly HelpTopic Markdown = new("Markdown", "Markdown", "Nexaflow.Features.Markdown/help/Markdown.md");
 

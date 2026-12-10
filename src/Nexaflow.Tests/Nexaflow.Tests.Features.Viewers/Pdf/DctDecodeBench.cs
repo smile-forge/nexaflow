@@ -1,6 +1,5 @@
 using System.IO;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Windows.Graphics.Imaging;
 
 using Nexaflow.Features.Pdf.Reading;
 using Nexaflow.Media.Jpeg;
@@ -8,6 +7,7 @@ using Nexaflow.Tests.Fixtures;
 using UglyToad.PdfPig.Filters;
 using static Nexaflow.Tests.Features.Pdf.DecodeTiming;
 using Nexaflow.IO.Documents.Pdf;
+using System.Runtime.InteropServices;
 
 namespace Nexaflow.Tests.Features.Pdf;
 
@@ -154,15 +154,24 @@ public class DctDecodeBench
     {
         try
         {
-            using var stream = new MemoryStream(jpeg, writable: false);
-            var frame = BitmapDecoder.Create(stream, BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.OnLoad).Frames[0];
-            var converted = new FormatConvertedBitmap(frame, components == 1 ? PixelFormats.Gray8 : PixelFormats.Rgb24, null, 0);
-            var stride = frame.PixelWidth * components;
-            var samples = new byte[stride * frame.PixelHeight];
-            converted.CopyPixels(samples, stride, 0);
-            return samples;
+            return Task.Run(async () =>
+            {
+                using var stream = new MemoryStream(jpeg, writable: false);
+                var decoder = await BitmapDecoder.CreateAsync(BitmapDecoder.JpegDecoderId, stream.AsRandomAccessStream());
+                var format = components == 1 ? BitmapPixelFormat.Gray8 : BitmapPixelFormat.Rgba8;
+                var data = await decoder.GetPixelDataAsync(format, BitmapAlphaMode.Ignore, new BitmapTransform(),
+                    ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage);
+                var decoded = data.DetachPixelData();
+                if (components == 1) return decoded;
+
+                // Three samples a pixel, as the reader asks for them: the fourth WIC hands back is dropped.
+                var samples = new byte[decoded.Length / 4 * 3];
+                for (int from = 0, to = 0; from < decoded.Length; from += 4, to += 3)
+                    (samples[to], samples[to + 1], samples[to + 2]) = (decoded[from], decoded[from + 1], decoded[from + 2]);
+                return samples;
+            }).GetAwaiter().GetResult();
         }
-        catch (Exception failure) when (failure is NotSupportedException or FileFormatException or ArgumentException or InvalidOperationException)
+        catch (Exception failure) when (failure is NotSupportedException or ArgumentException or InvalidOperationException or COMException)
         {
             return null;
         }

@@ -1,10 +1,10 @@
 using System.Linq;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -32,7 +32,7 @@ public class FocusAndPromptTests
     {
         UiThread.Run(() => MarkdownEditorHarness.Run("some prose", editor =>
         {
-            Keyboard.ClearFocus();
+            TopLevel.GetTopLevel(editor)!.FocusManager!.Focus(null);
             Assert.IsFalse(MarkdownEditorHarness.HasKeyboard(editor), "nothing has it to begin with");
 
             // The control is where the keys go: the document inside it is drawn, not typed into by a
@@ -56,13 +56,13 @@ public class FocusAndPromptTests
             // all. The field you have just been put into is exactly the one that needs to say what
             // goes in it.
             editor.Focus();
-            Assert.AreEqual(Visibility.Visible, PromptIn(editor).Visibility, "still nothing written");
+            Assert.IsTrue(PromptIn(editor).IsVisible, "still nothing written");
 
             // A host handing it a document is heard whether or not it has the keyboard: what it was told
             // of an edit never comes back as a new document, so there is nothing to guard against.
             editor.Document.Load("something");
 
-            Assert.AreEqual(Visibility.Collapsed, PromptIn(editor).Visibility,
+            Assert.IsFalse(PromptIn(editor).IsVisible,
                 "content silences it, which is the only thing it was ever standing in for");
         }));
     }

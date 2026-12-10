@@ -1,17 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
+using Avalonia;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
-using System.Windows.Media;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Localization;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -50,7 +50,7 @@ public abstract class MermaidBuilderContract
         Laying.Lay(Language, source, room, writing: writing);
 
     [TestMethod]
-    public void EveryBlockDrawsReadOrWritten_WideOrNarrow() => UiThread.Run(() =>
+    public void EveryBlockDrawsReadOrWritten_WideOrNarrow() => VisualsSession.OnUi(() =>
     {
         foreach (var (what, source) in Drawn)
             foreach (var room in new[] { double.PositiveInfinity, 700, 240 })
@@ -70,7 +70,7 @@ public abstract class MermaidBuilderContract
     protected virtual bool FitsTheRoom => false;
 
     [TestMethod]
-    public void EveryBlockIsNoWiderThanTheRoomItIsGiven() => UiThread.Run(() =>
+    public void EveryBlockIsNoWiderThanTheRoomItIsGiven() => VisualsSession.OnUi(() =>
     {
         if (!FitsTheRoom) Assert.Inconclusive($"{GetType().Name} does not fit itself to its room yet");
 
@@ -83,7 +83,7 @@ public abstract class MermaidBuilderContract
     });
 
     [TestMethod]
-    public void EveryBlockKeepsDrawingWhileItIsTyped() => UiThread.Run(() =>
+    public void EveryBlockKeepsDrawingWhileItIsTyped() => VisualsSession.OnUi(() =>
     {
         foreach (var (what, source) in Drawn)
         {
@@ -99,7 +99,7 @@ public abstract class MermaidBuilderContract
     });
 
     [TestMethod]
-    public void EverythingDrawnStandsForWhatWasWritten() => UiThread.Run(() =>
+    public void EverythingDrawnStandsForWhatWasWritten() => VisualsSession.OnUi(() =>
     {
         foreach (var (what, source) in Drawn)
             foreach (var piece in Lay(source, writing: true).Root.SelfAndDescendants())
@@ -111,7 +111,7 @@ public abstract class MermaidBuilderContract
     });
 
     [TestMethod]
-    public void WordsACaretGoesIntoAreTheCharactersWritten() => UiThread.Run(() =>
+    public void WordsACaretGoesIntoAreTheCharactersWritten() => VisualsSession.OnUi(() =>
     {
         foreach (var (what, source) in Drawn)
             foreach (var piece in Lay(source, writing: true).Root.SelfAndDescendants())
@@ -123,17 +123,17 @@ public abstract class MermaidBuilderContract
     });
 
     [TestMethod]
-    public void ItIsWhatTheMarkdownRendererShows() => UiThread.Run(() =>
+    public void ItIsWhatTheMarkdownRendererShows() => VisualsSession.OnUi(() =>
     {
         var (what, source) = Drawn.First();
-        var element = Alone.Drawn(Language, source, WpfStyles.Dark);
+        var element = Alone.Drawn(Language, source, AvaloniaStyles.Dark);
 
         Assert.IsInstanceOfType<NexaTextSurface>(element, $"{what}: drawn on the shared layout tree");
 
         var block = (NexaTextSurface)element;
         block.Measure(new Size(700, double.PositiveInfinity));
         block.Arrange(new Rect(block.DesiredSize));
-        Assert.IsTrue(block.CapturePicture(new System.Windows.Size(double.MaxValue, double.MaxValue))!.PixelWidth > 0, $"{what}: and has a picture to copy");
+        Assert.IsTrue(block.CapturePicture(new Avalonia.Size(double.MaxValue, double.MaxValue))!.PixelSize.Width > 0, $"{what}: and has a picture to copy");
     });
 
     // ── What a diagram's own tests ask of what it drew ──────────────────────
@@ -150,5 +150,5 @@ public abstract class MermaidBuilderContract
     /// <summary>The colour a piece is drawn in — the first fill under it — or null where nothing under it is filled.</summary>
     protected static Color? Fill(LayoutPiece piece) =>
         piece.SelfAndDescendants().SelectMany(inner => inner.Marks.ToArray()).OfType<GeometryMark>()
-            .Select(mark => mark.Fill?.Brush()).OfType<SolidColorBrush>().Select(brush => (Color?)brush.Color).FirstOrDefault();
+            .Select(mark => mark.Fill?.Brush()).OfType<ISolidColorBrush>().Select(brush => (Color?)brush.Color).FirstOrDefault();
 }

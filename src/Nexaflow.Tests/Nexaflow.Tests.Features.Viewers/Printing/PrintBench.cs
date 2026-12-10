@@ -8,10 +8,11 @@ using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Printing;
 using Nexaflow.Tests.Features.Pdf;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Painting;
-using Nexaflow.Visuals.Text.Printing;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Printing;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
+using Avalonia.Threading;
 
 namespace Nexaflow.Tests.Features.Printing;
 
@@ -55,7 +56,7 @@ public class PrintBench
 
         var guide = Path.GetFullPath(Path.Combine(TestSampleData.Root, "..", "docs", "MarkdownSupport.md"));
         var markdown = File.ReadAllText(guide);
-        documents.Add(Timed(Path.GetFileName(guide), () => new ContentPrint(Path.GetFileName(guide), ContentDocument.Of(markdown), WpfStyles.Light)));
+        documents.Add(Timed(Path.GetFileName(guide), () => new ContentPrint(Path.GetFileName(guide), ContentDocument.Of(markdown), AvaloniaStyles.Light)));
 
         if (Environment.GetEnvironmentVariable(LongPdf) is { Length: > 0 } pdf)
         {
@@ -64,13 +65,13 @@ public class PrintBench
 
             // Printed cold: a version of the text nothing has shown, made afresh each time, so nothing worked out for one print serves the next.
             var text = session.Text.Current.ToString();
-            documents.Add(Timed(Path.GetFileName(pdf), () => new ContentPrint(Path.GetFileName(pdf), ContentDocument.Of(text), WpfStyles.Light, inputs, "pdf")));
+            documents.Add(Timed(Path.GetFileName(pdf), () => new ContentPrint(Path.GetFileName(pdf), ContentDocument.Of(text), AvaloniaStyles.Light, inputs, "pdf")));
 
-            var printed = () => new ContentPrint(Path.GetFileName(pdf), session.Text.Current, WpfStyles.Light, inputs, "pdf");
+            var printed = () => new ContentPrint(Path.GetFileName(pdf), session.Text.Current, AvaloniaStyles.Light, inputs, "pdf");
 
             // As the tab prints it: once the page has shown it, so what the document's reading keeps of all of it has been worked out already.
-            UiThread.Run(() => new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Light, new SynchronizationContext())
-                                   .Lay("pdf", EditState.For(session.Text.Current), WpfStyles.Light, Sheet.Width, readOnly: true));
+            UiThread.Run(() => new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, new SynchronizationContext())
+                                   .Lay("pdf", EditState.For(session.Text.Current), AvaloniaStyles.Light, Sheet.Width, readOnly: true));
             documents.Add(Timed(Path.GetFileName(pdf) + " (shown)", printed));
         }
 
@@ -130,31 +131,56 @@ public class PrintBench
     private static Printing Printed(IPrintable work)
     {
         var before = Held();
-        var held = 0L;
         var clock = Stopwatch.StartNew();
 
-        using var sheets = work.LayAsync(new PrintSheet(Sheet, 600), WpfMedium.OnThisThread, CancellationToken.None).GetAwaiter().GetResult()
+        using var sheets = work.LayAsync(new PrintSheet(Sheet, 600), AvaloniaMedium.OnThisThread, CancellationToken.None).GetAwaiter().GetResult()
                            ?? throw new AssertFailedException($"{work.Title} has nothing to print");
         var lay = clock.Elapsed.TotalMilliseconds;
 
-        var paper = new SheetPaginator(sheets, Sheet, CancellationToken.None);
-        var first = 0.0;
+        // Written as the printer is handed it — every sheet painted into an XPS document, on the thread Avalonia draws on — into nowhere.
+        var taken = new SheetsTaken(sheets, clock, before);
+        var page = new PrintedPage(Sheet, new LayoutRect(0, 0, Sheet.Width, Sheet.Height));
+        Dispatcher.UIThread.InvokeAsync(() => XpsSheets.WriteAsync(taken, page, 600, Stream.Null, CancellationToken.None)).GetAwaiter().GetResult();
+        taken.Painted(sheets.Count - 1);
 
-        for (var index = 0; index < sheets.Count; index++)
+        return new Printing(sheets.Count, lay, taken.First, clock.Elapsed.TotalMilliseconds, taken.MostHeld / (1024.0 * 1024.0));
+    }
+
+    /// <summary>
+    /// <paramref name="sheets"/> as the printer takes them, watched: a sheet asked for means the one before it is painted, so the clock reads
+    /// when the first was, and what is held is measured every few sheets — with the clock stopped while it is.
+    /// </summary>
+    private sealed class SheetsTaken(IPrintedSheets sheets, Stopwatch clock, long before) : IPrintedSheets
+    {
+        public int Count => sheets.Count;
+
+        public LayoutInk Ink => sheets.Ink;
+
+        /// <summary>When the first sheet was painted, in milliseconds since the work began.</summary>
+        public double First { get; private set; }
+
+        /// <summary>The most the print held, past what was held before it.</summary>
+        public long MostHeld { get; private set; }
+
+        public ValueTask<LayoutPiece> SheetAsync(int index, CancellationToken ct)
         {
-            using (paper.GetPage(index))
-            {
-                if (index == 0) first = clock.Elapsed.TotalMilliseconds;
-            }
+            if (index > 0) Painted(index - 1);
+            return sheets.SheetAsync(index, ct);
+        }
 
-            if (index % HeldEvery != 0 && index != sheets.Count - 1) continue;
+        /// <summary>Sheet <paramref name="index"/> is painted.</summary>
+        public void Painted(int index)
+        {
+            if (index == 0) First = clock.Elapsed.TotalMilliseconds;
+            if (index % HeldEvery != 0 && index != sheets.Count - 1) return;
 
             clock.Stop();
-            held = Math.Max(held, Held() - before);
+            MostHeld = Math.Max(MostHeld, Held() - before);
             clock.Start();
         }
 
-        return new Printing(sheets.Count, lay, first, clock.Elapsed.TotalMilliseconds, held / (1024.0 * 1024.0));
+        /// <summary>The sheets are their caller's to let go of.</summary>
+        public void Dispose() { }
     }
 
     /// <summary>How many sheets go between two measures of what is held.</summary>

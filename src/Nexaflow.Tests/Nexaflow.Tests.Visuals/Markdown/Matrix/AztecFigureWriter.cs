@@ -1,17 +1,17 @@
 using System;
 using System.IO;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Matrix;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Matrix.Aztec;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Matrix;
@@ -33,9 +33,9 @@ public class AztecFigureWriter
 
         Directory.CreateDirectory(folder);
 
-        UiThread.Run(() =>
+        VisualsSession.OnUi(() =>
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.White };
+            var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Background = Brushes.White };
 
             foreach (var (caption, source) in ((string, string)[])
                      [
@@ -50,35 +50,29 @@ public class AztecFigureWriter
                 var column = new StackPanel
                 {
                     Margin            = new Thickness(14, 12, 14, 6),
-                    VerticalAlignment = VerticalAlignment.Bottom,   // so the captions share a baseline
+                    VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom,   // so the captions share a baseline
                 };
-                column.Children.Add(Alone.Drawn("aztec", source, WpfStyles.Light));
+                column.Children.Add(VisualsSession.Unstaged(Alone.Drawn("aztec", source, AvaloniaStyles.Light)));
                 column.Children.Add(new TextBlock
                 {
                     Text                = caption,
                     FontFamily          = new FontFamily("Segoe UI"),
                     FontSize            = 12,
                     Foreground          = Brushes.Black,
-                    HorizontalAlignment = HorizontalAlignment.Center,
+                    HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
                 });
                 row.Children.Add(column);
             }
 
+            VisualsSession.Staged(row);
             row.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             row.Arrange(new Rect(row.DesiredSize));
             row.UpdateLayout();
 
-            var bitmap = new RenderTargetBitmap((int)Math.Ceiling(row.DesiredSize.Width),
-                                                (int)Math.Ceiling(row.DesiredSize.Height),
-                                                96, 96, PixelFormats.Pbgra32);
+            using var bitmap = new RenderTargetBitmap(new PixelSize((int)Math.Ceiling(row.DesiredSize.Width), (int)Math.Ceiling(row.DesiredSize.Height)),
+                                                      new Vector(96, 96));
             bitmap.Render(row);
-
-            var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(bitmap));
-
-            string path = Path.Combine(folder, "aztec.png");
-            using var file = File.Create(path);
-            encoder.Save(file);
+            bitmap.Save(Path.Combine(folder, "aztec.png"));
         });
     }
 }

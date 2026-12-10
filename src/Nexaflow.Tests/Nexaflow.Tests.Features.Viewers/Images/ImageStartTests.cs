@@ -11,7 +11,7 @@ using Nexaflow.Features.Images.Editing.Restoring;
 using Nexaflow.Features.Images.ViewModels;
 using Nexaflow.IO.Common;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Common.Drafts;
+
 using NSubstitute;
 using SkiaSharp;
 using static Nexaflow.Tests.Features.Images.EditingFixtures;

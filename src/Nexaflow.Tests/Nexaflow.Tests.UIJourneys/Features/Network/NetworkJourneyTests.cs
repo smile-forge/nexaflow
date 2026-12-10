@@ -17,8 +17,7 @@ namespace Nexaflow.Tests.Features.Network.UI;
 /// <para>
 /// The panel is the reason this exists. It follows the selection, and a binding that inverted it would show
 /// it blank at rest and hide it the moment something is selected — in the running app, with its own layout
-/// and its real network, which is what a headless test of the view cannot stand in for. The page ships with
-/// the Avalonia app, so it runs with NEXAFLOW_TEST_JOURNEY_APP=Shell.
+/// and its real network, which is what a headless test of the view cannot stand in for.
 /// </para>
 /// <para>
 /// It sweeps a real network, so what is found is whatever is plugged in. Nothing here asserts on devices;

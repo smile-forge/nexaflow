@@ -3,16 +3,16 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Latex;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Tests.Visuals.Markdown;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine.Latex;
 using Nexaflow.Markdown.Engine.Music.Abc;
@@ -67,12 +67,12 @@ public class LayoutCostBench
         var lines = new List<string> { $"=== {DateTime.Now:yyyy-MM-dd HH:mm} — {Passes} passes each" };
 
         foreach (var (what, abc) in Tunes)
-            lines.Add(Measure(what, () => Laying.Engraved("abc", abc, 700, WpfStyles.Light),
-                              layout => (layout.Root, layout.Size, (Action<DrawingContext>)(dc => WpfPainter.Paint(dc, layout.Root, Brushes.Black)))));
+            lines.Add(Measure(what, () => Laying.Engraved("abc", abc, 700, AvaloniaStyles.Light),
+                              layout => (layout.Root, layout.Size, (Action<DrawingContext>)(dc => AvaloniaPainter.Paint(dc, layout.Root, Brushes.Black)))));
 
         foreach (var (what, latex) in Formulas)
             lines.Add(Measure(what, () => Laying.Formula(latex, 22)!,
-                              layout => (layout.Root, layout.Size, dc => WpfPainter.Paint(dc, layout.Root, Brushes.Black))));
+                              layout => (layout.Root, layout.Size, dc => AvaloniaPainter.Paint(dc, layout.Root, Brushes.Black))));
 
         lines.Add("");
         File.AppendAllLines(Path.Combine(into, "layout-cost.txt"), lines);
@@ -121,19 +121,14 @@ public class LayoutCostBench
     /// <summary>The marks executed into a drawing context — what a repaint costs when nothing has moved.</summary>
     private static void Draw((LayoutPiece Root, LayoutSize Size, Action<DrawingContext> Paint) laid)
     {
-        var visual = new DrawingVisual();
-        using var dc = visual.RenderOpen();
+        var drawing = new DrawingGroup();
+        using var dc = drawing.Open();
         laid.Paint(dc);
     }
 
     /// <summary>…and that turned into pixels, which is what actually reaches the screen.</summary>
     private static void Raster((LayoutPiece Root, LayoutSize Size, Action<DrawingContext> Paint) laid)
     {
-        var visual = new DrawingVisual();
-        using (var dc = visual.RenderOpen()) laid.Paint(dc);
-
-        var bitmap = new RenderTargetBitmap(Math.Max(1, (int)laid.Size.Width), Math.Max(1, (int)laid.Size.Height),
-                                            96, 96, PixelFormats.Pbgra32);
-        bitmap.Render(visual);
+        using var bitmap = AvaloniaHandles.Drawn(Math.Max(1, (int)laid.Size.Width), Math.Max(1, (int)laid.Size.Height), laid.Paint);
     }
 }

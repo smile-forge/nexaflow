@@ -3,7 +3,7 @@
   <!--
     The subfeature framework's metadata contract. Deliberately dependency-free and WPF-free: a subfeature
     assembly (a discovery probe, a codec backend, a transport) must stay cheap and headless, so it cannot be
-    made to reference Features.Common (net10.0-windows / UseWPF) just to declare that it exists.
+    made to reference Features.Common (net10.0-windows) just to declare that it exists.
 
     Pure contract, no behaviour — the same reason Nexaflow.Elevation.Contracts is allowed to sit outside the
     IO.*/Visuals.*/Syntax families. Core reads the attribute at scan time into the discovery index, which is

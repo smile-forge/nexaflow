@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
-using UserControl = System.Windows.Controls.UserControl;
-using Nexaflow.Core.Models;
-using Nexaflow.Core.Services;
+
+using Nexaflow.Shell.Models;
+using Nexaflow.Shell.Services;
 using Nexaflow.Features.Common;
 using Nexaflow.Tests.Fixtures;
 
@@ -138,7 +138,7 @@ public class ShellServicesTests
     [TestMethod, CoversNode("win-cux-tab-reuse")]
     public void OpenTab_SameFileNewOffset_ReusesTab_AndRepointsIt()
     {
-        RunSta(() =>
+        UiTurns.Run(() =>
         {
             var svc  = CreateSvc();
             var host = new FakeWindowHost();
@@ -165,7 +165,7 @@ public class ShellServicesTests
     [TestMethod, CoversNode("win-cux-tab-reuse")]
     public void OpenTab_NoLocationParams_LeavesRecordedParamsAlone()
     {
-        RunSta(() =>
+        UiTurns.Run(() =>
         {
             var svc  = CreateSvc();
             var host = new FakeWindowHost();
@@ -260,7 +260,7 @@ public class ShellServicesTests
     [TestMethod]
     public void CloseTab_DisposesContentViewModel_WhenDisposable()
     {
-        RunSta(() =>
+        UiTurns.Run(() =>
         {
             var svc  = CreateSvc();
             var host = new FakeWindowHost();
@@ -281,7 +281,7 @@ public class ShellServicesTests
     [TestMethod]
     public void CloseWindowTabs_DisposesContentViewModels()
     {
-        RunSta(() =>
+        UiTurns.Run(() =>
         {
             var svc  = CreateSvc();
             var host = new FakeWindowHost();
@@ -361,7 +361,7 @@ public class ShellServicesTests
     // ── User-mediated background-task registry (chrome controls beside the activity ticker) ──
 
     [TestMethod]
-    public void RegisterMediatedTask_AddsToCollection_AndDisposeRemoves()
+    public void RegisterMediatedTask_AddsToCollection_AndDisposeRemoves() => UiTurns.Run(() =>
     {
         var svc = CreateSvc();
         var reg = new MediatedTaskRegistration("Playing", new object());
@@ -371,7 +371,7 @@ public class ShellServicesTests
 
         handle.Dispose();
         CollectionAssert.DoesNotContain(svc.MediatedTasks, reg);
-    }
+    });
 
     [TestMethod]
     public void RegisterMediatedTask_DisposeIsIdempotent()
@@ -402,17 +402,6 @@ public class ShellServicesTests
         public void Reinitialize(Dictionary<string, string> pageParams) => LastParams = pageParams;
     }
 
-    // Runs an action on an STA thread and rethrows — WPF UserControl construction requires STA.
-    private static void RunSta(Action action)
-    {
-        Exception? caught = null;
-        var thread = new Thread(() => { try { action(); } catch (Exception ex) { caught = ex; } });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        if (caught is not null) throw caught;
-    }
-
     /// <summary>Counts the times its page was shown again.</summary>
     private sealed class ReshownVm : IPageViewModel
     {
@@ -424,7 +413,7 @@ public class ShellServicesTests
     [TestMethod]
     public void RequestRefresh_ReshowsThePageOfTheFocusedPane_NotTheOtherPanesActivePage()
     {
-        RunSta(() =>
+        UiTurns.Run(() =>
         {
             var svc  = CreateSvc();
             var host = new FakeWindowHost();

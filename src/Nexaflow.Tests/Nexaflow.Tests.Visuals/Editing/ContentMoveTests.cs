@@ -1,15 +1,15 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
+using Avalonia;
 
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
@@ -122,7 +122,7 @@ public class ContentMoveTests
     {
         var root = ContentPart.Of(MarkdownParser.Parsing()(source).Tree);
 
-        return new ContentMove(carried, to, new Landing(new EditState(source, to), Laid.Nothing(WpfMedium.OnThisThread), -1), default, root, root);
+        return new ContentMove(carried, to, new Landing(new EditState(source, to), Laid.Nothing(AvaloniaMedium.OnThisThread), -1), default, root, root);
     }
 
     private static ShownEngine Element(bool readOnly = false) => new(Source, readOnly: readOnly, room: 400);

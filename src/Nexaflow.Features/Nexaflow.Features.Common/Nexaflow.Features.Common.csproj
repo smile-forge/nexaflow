@@ -30,7 +30,7 @@
          contracts hub names them. The query language itself lives in the leaf, not here. -->
     <ProjectReference Include="..\..\Nexaflow.Search\Nexaflow.Search.csproj" />
     <!-- An action's icon is named, not drawn: IconRef for its glyph, ShellIconRef for a picture in a file's resources.
-         Both are WPF-free; the views that draw them are Nexaflow.Visuals.Icons'. -->
+         Both are toolkit-free; the views that draw them are Nexaflow.Visuals.Avalonia.Icons'. -->
     <ProjectReference Include="..\..\Nexaflow.Icons\Nexaflow.Icons.csproj" />
     <!-- A file-system provider answers in the file pane's words (FilePaneFolder, FilePaneItem, …), and IShellServices hands
          panes out: the engine is toolkit-, IO- and feature-free, so naming it here brings nothing in. -->

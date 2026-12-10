@@ -1,12 +1,12 @@
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Layout.Mermaid;
 using Nexaflow.Markdown.Engine.Editing;
 
@@ -142,7 +142,7 @@ public class DiagramSpanTests
         var panel = new LayoutRect(20, 10, 200, 100);
         var ticks = new[] { new DiagramTick(0, null), new DiagramTick(0.5, null), new DiagramTick(1, null) };
 
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("Root");
         DiagramGrid.Draw(build, "Grid", panel, ticks, upright: true, new DiagramStroke(Brushes.Gray.Ink()));
         build.Close();
@@ -158,7 +158,7 @@ public class DiagramSpanTests
     [TestMethod]
     public void AGridlineStandsForNothingAnybodyWrote() => UiThread.Run(() =>
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("Root");
         DiagramGrid.Draw(build, "Grid", new LayoutRect(0, 0, 100, 100), [new DiagramTick(0.5, null)],
                          upright: false, new DiagramStroke(Brushes.Gray.Ink()));
@@ -173,7 +173,7 @@ public class DiagramSpanTests
     [TestMethod]
     public void NoTicksIsNoGridAtAll() => UiThread.Run(() =>
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("Root");
         DiagramGrid.Draw(build, "Grid", new LayoutRect(0, 0, 100, 100), [], upright: false,
                          new DiagramStroke(Brushes.Gray.Ink()));

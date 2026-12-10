@@ -1,8 +1,8 @@
 using System.IO;
 using System.Text.Json.Nodes;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+
+
+
 
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
@@ -12,7 +12,10 @@ using Nexaflow.Tests.Core.Unit.Voice;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Localization;
 
-using Nexaflow.Core.Services;
+using Nexaflow.Shell.Services;
+using Avalonia;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 
 namespace Nexaflow.Tests.Core.Unit.Generation;
 
@@ -47,7 +50,7 @@ public class GenerationToolsTests
                                         made => { _opened.Add(made); return Task.CompletedTask; });
 
     /// <summary>A starting picture fitted to a clip's frame as the app does it.</summary>
-    private static readonly IPictureFitting Framing = new WpfPictureFitting();
+    private static readonly IPictureFitting Framing = new AvaloniaPictureFitting();
 
     private static readonly byte[] Drawn = [0x89, 0x50, 0x4E, 0x47, 1, 2, 3];
 
@@ -520,8 +523,8 @@ public class GenerationToolsTests
         Assert.IsTrue(result.Success, result.ModelText);
         var sent = filmer.Asked.Single().FirstFrame!;
         Assert.AreEqual("image/png", sent.MimeType);
-        var decoded = BitmapFrame.Create(new MemoryStream(sent.Bytes), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
-        Assert.AreEqual((64, 128), (decoded.PixelWidth, decoded.PixelHeight));
+        using var decoded = new Bitmap(new MemoryStream(sent.Bytes));
+        Assert.AreEqual((64, 128), (decoded.PixelSize.Width, decoded.PixelSize.Height));
     }
 
     [TestMethod]
@@ -561,12 +564,9 @@ public class GenerationToolsTests
 
     private static byte[] Picture(int width, int height)
     {
-        var pixels = new byte[width * height * 4];
-        var bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var bitmap = new WriteableBitmap(new PixelSize(width, height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
         using var output = new MemoryStream();
-        encoder.Save(output);
+        bitmap.Save(output);
         return output.ToArray();
     }
 

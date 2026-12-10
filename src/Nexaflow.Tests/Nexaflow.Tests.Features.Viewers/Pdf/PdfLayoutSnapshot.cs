@@ -2,12 +2,13 @@ using System;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using SkiaSharp;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 
 namespace Nexaflow.Tests.Features.Pdf;
@@ -55,7 +56,7 @@ internal static class PdfLayoutSnapshot
         if (paint.Opacity < 1) text.Append(" opacity ").Append(Number(paint.Opacity));
         if (paint.Mask is { } mask) text.Append(" mask ").Append(Brush(mask.Brush()));
         if (paint.Turn is { Count: > 0 } turns)
-            foreach (var turn in turns) text.Append(" turn ").Append(MatrixText(turn.Matrix.ToWpf()));
+            foreach (var turn in turns) text.Append(" turn ").Append(MatrixText(turn.Matrix.ToAvalonia()));
     }
 
     private static void Mark(LayoutMark mark, StringBuilder text)
@@ -63,12 +64,12 @@ internal static class PdfLayoutSnapshot
         switch (mark)
         {
             case GeometryMark geometry:
-                var stroke = geometry.Stroke as WpfStroke;
+                var stroke = geometry.Stroke as AvaloniaStroke;
                 text.Append("geometry ").Append(Box(geometry.Covers))
                     .Append(" fill ").Append(Brush(geometry.Fill?.Brush()))
                     .Append(" stroke ").Append(Brush(stroke?.Ink?.Brush()))
                     .Append(" thickness ").Append(Number(stroke?.Thickness ?? 0));
-                if (stroke?.Dashes is { Count: > 0 } dashes)
+                if (stroke?.Dashes is { Length: > 0 } dashes)
                     text.Append(" dashes ").Append(string.Join(',', System.Linq.Enumerable.Select(dashes, Number)));
                 if (stroke?.Ends is { } pen)
                     text.Append(" pen ").Append(pen.StartCap).Append('/').Append(pen.EndCap).Append('/').Append(pen.DashCap)
@@ -76,7 +77,7 @@ internal static class PdfLayoutSnapshot
                 text.Append(" shape ").Append(Hash(geometry.Shape));
                 break;
             case PictureMark picture:
-                text.Append("picture ").Append(Box(picture.Bounds)).Append(' ').Append(Image(((WpfPicture)picture.Picture).Source));
+                text.Append("picture ").Append(Box(picture.Bounds)).Append(' ').Append(Image(((AvaloniaPicture)picture.Picture).Source));
                 break;
             case WashMark wash:
                 text.Append("wash ").Append(Box(wash.Bounds)).Append(' ').Append(Brush(wash.Fill.Brush()));
@@ -87,80 +88,81 @@ internal static class PdfLayoutSnapshot
         }
     }
 
-    private static string Brush(Brush? brush) => brush switch
+    private static string Brush(IBrush? brush) => brush switch
     {
-        null                       => "none",
-        SolidColorBrush solid      => $"{solid.Color}@{Number(solid.Opacity)}",
-        LinearGradientBrush linear => $"linear {Point(linear.StartPoint)}-{Point(linear.EndPoint)} {Stops(linear.GradientStops)} {Transform(linear)}",
-        RadialGradientBrush radial => $"radial {Point(radial.Center)} r{Number(radial.RadiusX)} o{Point(radial.GradientOrigin)} {Stops(radial.GradientStops)} {Transform(radial)}",
-        ImageBrush image           => $"image {Image(image.ImageSource)} {Box(image.Viewport)} {Transform(image)}",
-        DrawingBrush drawing       => $"drawing {Box(drawing.Viewbox)} {drawing.TileMode} {Transform(drawing)} {Hash(drawing.Drawing)}",
-        _                          => brush.GetType().Name,
+        null                        => "none",
+        ISolidColorBrush solid      => $"{solid.Color}@{Number(solid.Opacity)}",
+        ILinearGradientBrush linear => $"linear {Point(linear.StartPoint)}-{Point(linear.EndPoint)} {Stops(linear.GradientStops)} {Transform(linear)}",
+        IRadialGradientBrush radial => $"radial {Point(radial.Center)} r{Scalar(radial.RadiusX)},{Scalar(radial.RadiusY)} o{Point(radial.GradientOrigin)} {Stops(radial.GradientStops)} {Transform(radial)}",
+        IImageBrush image           => $"image {Image(image.Source as IImage)} {Box(image.DestinationRect)} {Transform(image)}",
+        DrawingBrush drawing        => $"drawing {Box(drawing.SourceRect)} {drawing.TileMode} {Transform(drawing)} {Hash(drawing.Drawing)}",
+        _                           => brush.GetType().Name,
     };
 
-    private static string Stops(GradientStopCollection stops)
+    private static string Stops(IReadOnlyList<IGradientStop> stops)
     {
         var text = new StringBuilder("[");
         foreach (var stop in stops) text.Append(stop.Color).Append('@').Append(Number(stop.Offset)).Append(' ');
         return text.Append(']').ToString();
     }
 
-    private static string Transform(Brush brush) => brush.Transform is { } t && !t.Value.IsIdentity ? MatrixText(t.Value) : "-";
+    private static string Transform(IBrush brush) => brush.Transform is { Value: var turned } && !turned.IsIdentity ? MatrixText(turned) : "-";
 
-    private static string Image(ImageSource? source)
+    /// <summary>A picture by its size and a hash of its pixels.</summary>
+    private static string Image(IImage? source)
     {
-        if (source is not BitmapSource bitmap) return source?.GetType().Name ?? "none";
+        if (source is not Bitmap bitmap) return source?.GetType().Name ?? "none";
 
-        var stride = (bitmap.PixelWidth * bitmap.Format.BitsPerPixel + 7) / 8;
-        var pixels = new byte[stride * bitmap.PixelHeight];
-        bitmap.CopyPixels(pixels, stride, 0);
-        return $"{bitmap.PixelWidth}x{bitmap.PixelHeight} {bitmap.Format} {Convert.ToHexString(SHA256.HashData(pixels))[..16]}";
+        using var pixels = SkiaPictures.Of(bitmap);
+        return $"{pixels.Width}x{pixels.Height} {Convert.ToHexString(SHA256.HashData(SkiaPictures.Bgra(pixels, pixels.Width, pixels.Height)))[..16]}";
     }
 
-    /// <summary>A geometry by its path, through its transform, written at <see cref="Length"/> and hashed.</summary>
-    private static string Hash(Geometry geometry)
+    /// <summary>An outline by its path, written at <see cref="Length"/> and hashed.</summary>
+    private static string Hash(SKPath path)
     {
-        var path = PathGeometry.CreateFromGeometry(geometry);
-        var text = new StringBuilder(path.FillRule.ToString());
-        if (geometry.Transform is { Value.IsIdentity: false } turned) text.Append(MatrixText(turned.Value));
-        foreach (var figure in path.Figures)
+        var text = new StringBuilder(path.FillType.ToString());
+        using var walk = path.CreateRawIterator();
+        var at = new SKPoint[4];
+        for (var verb = walk.Next(at); verb != SKPathVerb.Done; verb = walk.Next(at))
         {
-            text.Append('M').Append(Point(figure.StartPoint));
-            foreach (var segment in figure.Segments)
+            switch (verb)
             {
-                switch (segment)
-                {
-                    case LineSegment line: text.Append('L').Append(Point(line.Point)); break;
-                    case PolyLineSegment lines: foreach (var p in lines.Points) text.Append('L').Append(Point(p)); break;
-                    case BezierSegment bezier: text.Append('C').Append(Point(bezier.Point1)).Append(Point(bezier.Point2)).Append(Point(bezier.Point3)); break;
-                    case PolyBezierSegment beziers: foreach (var p in beziers.Points) text.Append('C').Append(Point(p)); break;
-                    case QuadraticBezierSegment quad: text.Append('Q').Append(Point(quad.Point1)).Append(Point(quad.Point2)); break;
-                    case PolyQuadraticBezierSegment quads: foreach (var p in quads.Points) text.Append('Q').Append(Point(p)); break;
-                    case ArcSegment arc: text.Append('A').Append(Point(arc.Point)).Append(Number(arc.Size.Width)).Append(Number(arc.Size.Height)); break;
-                }
+                case SKPathVerb.Move: text.Append('M').Append(Point(at[0])); break;
+                case SKPathVerb.Line: text.Append('L').Append(Point(at[1])); break;
+                case SKPathVerb.Quad: text.Append('Q').Append(Point(at[1])).Append(Point(at[2])); break;
+                case SKPathVerb.Conic: text.Append('K').Append(Point(at[1])).Append(Point(at[2])).Append(Number(walk.ConicWeight())); break;
+                case SKPathVerb.Cubic: text.Append('C').Append(Point(at[1])).Append(Point(at[2])).Append(Point(at[3])); break;
+                case SKPathVerb.Close: text.Append('Z'); break;
             }
-
-            if (figure.IsClosed) text.Append('Z');
         }
 
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16];
     }
 
-    /// <summary>An outline the medium made, by the geometry WPF holds it as.</summary>
-    private static string Hash(LayoutShape shape) => Hash(((WpfShape)shape).Geometry);
+    /// <summary>An outline the medium made, by the path Skia holds it as.</summary>
+    private static string Hash(LayoutShape shape) => Hash(((AvaloniaShape)shape).Path);
 
     private static string Hash(Drawing drawing) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Box(drawing.Bounds))))[..16];
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Box(drawing.GetBounds()))))[..16];
 
-    private static string Box(LayoutRect box) => Box(box.ToWpf());
-
-    private static string Box(Rect box) =>
+    private static string Box(LayoutRect box) =>
         box.IsEmpty ? "empty" : $"{Number(box.X)},{Number(box.Y)} {Number(box.Width)}x{Number(box.Height)}";
 
-    private static string Point(System.Windows.Point point) => $"{Number(point.X)},{Number(point.Y)} ";
+    private static string Box(Rect box) => $"{Number(box.X)},{Number(box.Y)} {Number(box.Width)}x{Number(box.Height)}";
+
+    private static string Box(RelativeRect box) => $"{Box(box.Rect)}{Relative(box.Unit)}";
+
+    private static string Point(SKPoint point) => $"{Number(point.X)},{Number(point.Y)} ";
+
+    private static string Point(RelativePoint point) => $"{Number(point.Point.X)},{Number(point.Point.Y)}{Relative(point.Unit)} ";
+
+    private static string Scalar(RelativeScalar scalar) => $"{Number(scalar.Scalar)}{Relative(scalar.Unit)}";
+
+    /// <summary>A length said as a share of what it is drawn over is marked so: the same numbers in pixels draw something else.</summary>
+    private static string Relative(RelativeUnit unit) => unit == RelativeUnit.Relative ? "%" : "";
 
     private static string MatrixText(Matrix m) =>
-        $"[{Number(m.M11)} {Number(m.M12)} {Number(m.M21)} {Number(m.M22)} {Number(m.OffsetX)} {Number(m.OffsetY)}]";
+        $"[{Number(m.M11)} {Number(m.M12)} {Number(m.M21)} {Number(m.M22)} {Number(m.M31)} {Number(m.M32)}]";
 
     private static string Number(double value) =>
         double.IsFinite(value) ? Math.Round(value, 2).ToString(Length, CultureInfo.InvariantCulture) : value.ToString(CultureInfo.InvariantCulture);

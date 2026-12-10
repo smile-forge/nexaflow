@@ -12,8 +12,7 @@ namespace Nexaflow.Tests.Features.Scratchpad.UI;
 /// default-ribbon.json), so the journey uses <see cref="UITestBase.TryOpenTabWithElement"/> to click
 /// ribbon buttons until the view root (<c>ScratchpadView</c>) appears, then exercises the always-present
 /// toolbar / status-bar controls, the zoom presets, a note's timer, the note mini-ribbon, and a note's trip through
-/// the Recycle Bin — soft-asserting each so a single gap doesn't hide the rest. The page ships with the Avalonia app,
-/// so it runs with NEXAFLOW_TEST_JOURNEY_APP=Shell.
+/// the Recycle Bin — soft-asserting each so a single gap doesn't hide the rest.
 /// <para>
 /// The "＋ New" and "⤡ Fit" toolbar buttons and the Recycle-Bin toggle are safe to invoke (they only
 /// mutate the in-memory board / toggle an overlay panel). The bin-options split arrow

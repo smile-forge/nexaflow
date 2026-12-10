@@ -1,11 +1,11 @@
 using System.IO;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Threading;
+using Avalonia;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -22,7 +22,7 @@ public class MarkdownImageResolverTests
     private const string Doc = "![pic alt](pic.png)\n";
 
     [TestMethod]
-    public void TheSurfaceDrawsThePicturesItIsHanded() => UiThread.Run(() =>
+    public void TheSurfaceDrawsThePicturesItIsHanded() => VisualsSession.OnUi(() =>
     {
         var view = new NexaTextSurface { Pictures = new Later(Png()) { Here = true } };
         view.Document.Load(Doc);
@@ -33,10 +33,10 @@ public class MarkdownImageResolverTests
     });
 
     [TestMethod]
-    public void APictureOnItsWay_IsDrawnOnceItArrives() => UiThread.Run(() =>
+    public void APictureOnItsWay_IsDrawnOnceItArrives() => VisualsSession.OnUi(() =>
     {
         var later = new Later(Png());
-        var view = new NexaTextSurface { Pictures = later };
+        var view = VisualsSession.Staged(new NexaTextSurface { Pictures = later });
         view.Document.Load(Doc);
 
         Lay(view);
@@ -72,33 +72,23 @@ public class MarkdownImageResolverTests
         view.UpdateLayout();
     }
 
-    private static List<ImageSource> Drawn(NexaTextSurface view)
+    private static List<IImage> Drawn(NexaTextSurface view)
     {
-        var drawn = new List<ImageSource>();
+        var drawn = new List<IImage>();
 
         foreach (var piece in view.LaidOut.Root.SelfAndDescendants())
             foreach (var mark in piece.Marks)
-                if (mark is Nexaflow.Markdown.Layout.PictureMark picture) drawn.Add(((Nexaflow.Visuals.Text.Painting.WpfPicture)picture.Picture).Source);
+                if (mark is Nexaflow.Markdown.Layout.PictureMark picture) drawn.Add(((Nexaflow.Visuals.Avalonia.Text.Painting.AvaloniaPicture)picture.Picture).Source);
 
         return drawn;
     }
 
-    /// <summary>Runs what this thread was asked to do since — where the surface lays its page out again.</summary>
-    private static void Pump()
-    {
-        var frame = new DispatcherFrame();
-        Dispatcher.CurrentDispatcher.InvokeAsync(() => frame.Continue = false, DispatcherPriority.Background);
-        Dispatcher.PushFrame(frame);
-    }
+    /// <summary>Runs what the UI thread was asked to do since — where the surface lays its page out again.</summary>
+    private static void Pump() => Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
 
     private static byte[] Png()
     {
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[4], 4)));
-
-        using var written = new MemoryStream();
-        encoder.Save(written);
-
-        return written.ToArray();
+        using var picture = new WriteableBitmap(new PixelSize(1, 1), new Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul);
+        return picture.Png();
     }
 }

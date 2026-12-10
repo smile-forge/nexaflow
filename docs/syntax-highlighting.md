@@ -45,7 +45,7 @@ names → `TextSwatch.*`, for every surface that colours code.
 Several of these are **injection hosts** — they embed another language (see *Embedded languages* below).
 Three are **aliases**, parsing with another language's native grammar while keeping their own id
 (`CodeHighlighter.NativeAlias`): `jinja` parses with html and routes injection by its own id; `xaml`
-parses with xml so the structure extractor can read WPF meaning — `x:Class`, `x:Name`, `x:Key`, event
+parses with xml so the structure extractor can read XAML's meaning — `x:Class`, `x:Name`, `x:Key`, event
 handlers — out of the same tree, while a plain `.xml` gets a generic element outline; and `tex-file` parses
 with latex, because `latex` and `tex` already name the maths a fence or a formula is written in, which the
 shared engine typesets rather than colours.
@@ -154,7 +154,7 @@ Add a new role only if an existing one doesn't fit: add the token to `Tokens.xam
 3. **Register the extensions** in the `TreeSitterLanguages` static constructor
    (`src/Nexaflow.Syntax/TreeSitterLanguages.cs`): `Register("<id>", ".ext", …);`. The map lives there
    rather than in the editor so headless callers — the snaplink validator and its CLI — can resolve a
-   grammar, and therefore an outline, without dragging in WPF.
+   grammar, and therefore an outline, without dragging in a UI toolkit.
 
 4. **Add reference fixtures + run the consistency test.** Drop a source file and its ANSI-highlighted
    reference under `src/Nexaflow.Tests/Nexaflow.Tests.Fixtures/syntax-tests/{source,highlighted}/<Lang>/`
@@ -185,13 +185,13 @@ so verify a file of that language actually colours after adding a grammar.
 | File | Role |
 |------|------|
 | `tools/tree-sitter-grammars.props` | **The grammar set** — one row per language; read by the csproj, the native build script and the submodule bootstrap |
-| `src/Nexaflow.Syntax/TreeSitterLanguages.cs` | Extension → grammar id (WPF-free, so headless callers can resolve one) |
+| `src/Nexaflow.Syntax/TreeSitterLanguages.cs` | Extension → grammar id (toolkit-free, so headless callers can resolve one) |
 | `src/Nexaflow.Syntax/HighlightQueries.cs` | Per-grammar tree-sitter highlight queries |
 | `src/Nexaflow.Syntax/CodeHighlighter.cs` | Wraps a grammar + query; `Highlight` → spans, `GetParseTree`; recurses into embedded languages |
 | `src/Nexaflow.Syntax/LanguageInjections.cs` | Finds embedded-language sub-ranges per host grammar |
 | `src/Nexaflow.Markdown/Code/SyntaxTokenMap.cs` | Capture → `TextSwatch.*` — the role palette |
 | `src/Nexaflow.Markdown/Engine/Code/CodeSyntax.cs` | The surface's reading of a code file: parses what is on screen, colours it, carries the tree through each edit, and answers its folds |
 | `src/Nexaflow.Markdown/Engine/Code/ColourSwatchMarks.cs` | A bar under each colour the source writes, from the spans the grammar coloured on the stretch drawn |
-| `src/Nexaflow.Core/Themes/Tokens.xaml`, `Theme.<name>.xaml` | `TextSwatch.*` defaults + per-theme overrides |
+| `src/Nexaflow.Shell/Themes/Tokens.axaml`, `Themes/<Name>.axaml` | `TextSwatch.*` defaults + per-theme overrides |
 | `src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Editor/SyntaxHighlightConsistencyTests.cs` | Reference-corpus consistency test |
-| `src/Nexaflow.Tests/Nexaflow.Tests.Components/Syntax/CodeHighlighterTests.cs` | Grammar/capture assertions (the engine's own suite — no WPF) |
+| `src/Nexaflow.Tests/Nexaflow.Tests.Components/Syntax/CodeHighlighterTests.cs` | Grammar/capture assertions (the engine's own suite — no UI toolkit) |

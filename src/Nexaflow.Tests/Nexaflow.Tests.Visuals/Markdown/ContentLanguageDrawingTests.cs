@@ -2,11 +2,11 @@ using System.Collections.Generic;
 using System.Linq;
 
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Icons;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Icons;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Icons;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
@@ -139,7 +139,7 @@ public class ContentLanguageDrawingTests
             if (Laying.Read(named, body).Root.SelfAndDescendants().FirstOrDefault(part => part.Trouble is not null) is { } troubled)
                 faults.Add($"{name}: '{troubled.Text}' {troubled.Trouble}");
 
-            var laid = Laying.Lay(named, body, 480, WpfStyles.Dark);
+            var laid = Laying.Lay(named, body, 480, AvaloniaStyles.Dark);
             if (laid.Trouble.Count > 0) faults.Add($"{name}: {string.Join("; ", laid.Trouble.Select(trouble => trouble.Message))}");
             if (laid.ShowsSource || !Anything(laid)) faults.Add($"{name}: drew no {name}");
         }
@@ -174,7 +174,7 @@ public class ContentLanguageDrawingTests
     // ── Reading the answers ─────────────────────────────────────────────────
 
     private static Laid Lay(string named, string source) =>
-        Laying.Lay(null, $"```{named}\n{source}```\n", 480, WpfStyles.Dark);
+        Laying.Lay(null, $"```{named}\n{source}```\n", 480, AvaloniaStyles.Dark);
 
     /// <summary>Whether anything at all reached the page: a run of words, or a mark of any kind.</summary>
     private static bool Anything(Laid laid)

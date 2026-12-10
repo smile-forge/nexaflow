@@ -1,16 +1,17 @@
 using System;
 using System.Linq;
-using System.Windows;
-using System.Windows.Automation;
-using System.Windows.Automation.Peers;
-using System.Windows.Automation.Provider;
-using System.Windows.Controls;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+
+using Avalonia.Controls;
 
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
+using Avalonia.Automation.Provider;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -31,7 +32,7 @@ public class SourceHalfTests
 
     [TestMethod]
     [CoversNode("markdown-split")]
-    public void WhatIsWrittenInEitherHalf_IsShownInBoth_AndTakenBackFromEither() => UiThread.Run(() => Halves(Document, (rendered, source) =>
+    public void WhatIsWrittenInEitherHalf_IsShownInBoth_AndTakenBackFromEither() => VisualsSession.OnUi(() => Halves(Document, (rendered, source) =>
     {
         var at = "# Title\n\nSome ".Length;
 
@@ -58,9 +59,9 @@ public class SourceHalfTests
     }));
 
     [TestMethod]
-    public void ToAutomation_ItIsAFieldWhoseValueIsTheDocument_WrittenAsAStepToTakeBack() => UiThread.Run(() => Halves(Document, (_, source) =>
+    public void ToAutomation_ItIsAFieldWhoseValueIsTheDocument_WrittenAsAStepToTakeBack() => VisualsSession.OnUi(() => Halves(Document, (_, source) =>
     {
-        var value = (IValueProvider)UIElementAutomationPeer.CreatePeerForElement(source).GetPattern(PatternInterface.Value);
+        var value = ControlAutomationPeer.CreatePeerForElement(source).GetProvider<IValueProvider>()!;
 
         Assert.AreEqual(Document, value.Value);
         Assert.IsFalse(value.IsReadOnly);
@@ -78,7 +79,7 @@ public class SourceHalfTests
 
     [TestMethod]
     [CoversNode("markdown-find")]
-    public void PlacesAHostFound_AreWashedWithoutMovingAnything_UntilOneIsPickedOut() => UiThread.Run(() =>
+    public void PlacesAHostFound_AreWashedWithoutMovingAnything_UntilOneIsPickedOut() => VisualsSession.OnUi(() =>
     {
         var text = string.Concat(Enumerable.Range(0, 200).Select(line => $"line {line} of the source\n"));
         var places = new[] { (text.IndexOf("line 3 ", StringComparison.Ordinal), 6), (text.IndexOf("line 180 ", StringComparison.Ordinal), 8) };
@@ -107,7 +108,7 @@ public class SourceHalfTests
 
     [TestMethod]
     [CoversNode("markdown-find")]
-    public void APlacePickedOutOffThePage_StandsHalfWayDownIt_AndOneOnItIsLeftWhereItIs() => UiThread.Run(() =>
+    public void APlacePickedOutOffThePage_StandsHalfWayDownIt_AndOneOnItIsLeftWhereItIs() => VisualsSession.OnUi(() =>
     {
         var text = string.Concat(Enumerable.Range(0, 200).Select(line => $"line {line} of the source\n"));
 
@@ -129,7 +130,7 @@ public class SourceHalfTests
 
     [TestMethod]
     [CoversNode("markdown-find")]
-    public void APlacePickedOutFarDownALongDocument_IsLaidThere_AndStandsHalfWayDownThePage() => UiThread.Run(() =>
+    public void APlacePickedOutFarDownALongDocument_IsLaidThere_AndStandsHalfWayDownThePage() => VisualsSession.OnUi(() =>
     {
         var text = string.Concat(Enumerable.Range(0, 30_000).Select(line => $"line {line} of the document\n"));
 
@@ -156,7 +157,7 @@ public class SourceHalfTests
 
     [TestMethod]
     [CoversNode("markdown-find")]
-    public void APlaceFoundIsMarkedWhereItsRowStands_NotWhereItsLineComesInTheDocument() => UiThread.Run(() =>
+    public void APlaceFoundIsMarkedWhereItsRowStands_NotWhereItsLineComesInTheDocument() => VisualsSession.OnUi(() =>
     {
         // Two lines: the first a paragraph wrapping onto many rows, the second short. By line, the second is half way down.
         var text = string.Join(' ', Enumerable.Range(0, 400).Select(word => $"word{word}")) + "\nlast line\n";
@@ -174,7 +175,7 @@ public class SourceHalfTests
 
     [TestMethod]
     [CoversNode("markdown-split")]
-    public void AStretchStandsOnThePageAtOnce_WhereAllItsRowsDo() => UiThread.Run(() =>
+    public void AStretchStandsOnThePageAtOnce_WhereAllItsRowsDo() => VisualsSession.OnUi(() =>
     {
         var text = string.Concat(Enumerable.Range(0, 200).Select(line => $"line {line} of the source\n"));
 
@@ -186,18 +187,18 @@ public class SourceHalfTests
     });
 
     [TestMethod]
-    public void TextShownAsAPage_IsReadFromItsTop() => UiThread.Run(() => Halves(Document, (_, source) =>
+    public void TextShownAsAPage_IsReadFromItsTop() => VisualsSession.OnUi(() => Halves(Document, (_, source) =>
         Assert.AreEqual(0, source.Current.Caret, "a page of text is read from its top, not written at its end")));
 
     [TestMethod]
     [CoversNode("markdown-block-picture")]
-    public void TextShownAsAPage_OffersNoBlockCorner_ThoughTheSameTextInAFieldDoes() => UiThread.Run(() =>
+    public void TextShownAsAPage_OffersNoBlockCorner_ThoughTheSameTextInAFieldDoes() => VisualsSession.OnUi(() =>
     {
         bool Offered(bool page)
         {
-            var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+            var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
             engine.EditedDocument = new EditedDocument("one\ntwo\n");
-            engine.Show(new ShownAs(WpfStyles.Dark) { Language = ContentLanguages.AsTyped, WrapsLines = page });
+            engine.Show(new ShownAs(AvaloniaStyles.Dark) { Language = ContentLanguages.AsTyped, WrapsLines = page });
             engine.Fit(400);
 
             var box = engine.Where(engine.Blocked(1)!);
@@ -217,11 +218,11 @@ public class SourceHalfTests
     private static void Halves(string text, Action<NexaTextSurface, NexaTextSurface> test)
     {
         var document = new EditedDocument(text);
-        var rendered = new NexaTextSurface { IsReadOnly = false, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var rendered = new NexaTextSurface { IsReadOnly = false, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
         var source = new NexaTextSurface
         {
             IsReadOnly = false,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             WrittenIn = ContentLanguages.AsTyped,
             WrapsLines = true,
         };
@@ -235,7 +236,7 @@ public class SourceHalfTests
         var window = new Window
         {
             Width = 800, Height = 400, Content = halves, ShowActivated = false,
-            WindowStartupLocation = WindowStartupLocation.Manual, Left = -2000, Top = -2000,
+            WindowStartupLocation = WindowStartupLocation.Manual, Position = new PixelPoint(-2000, -2000),
         };
 
         try

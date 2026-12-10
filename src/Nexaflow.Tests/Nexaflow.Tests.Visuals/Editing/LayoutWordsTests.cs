@@ -1,12 +1,12 @@
 using System.Globalization;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 
 namespace Nexaflow.Tests.Visuals.Editing;
@@ -29,13 +29,13 @@ public class LayoutWordsTests
     private static readonly TestPart LabelPart = new(4, 4);
     private static readonly TestPart ValuePart = new(11, 3);
 
-    private static WpfText Set(string text) =>
-        WpfMedium.OnThisThread.Shape(text, new Typeface("Segoe UI"), 12, Brushes.Black, null, CultureInfo.InvariantCulture);
+    private static AvaloniaText Set(string text) =>
+        AvaloniaMedium.OnThisThread.Shape(text, AvaloniaMedium.OnThisThread.Face(new Typeface("Segoe UI")), 12, Brushes.Black);
 
     /// <summary>A label and a value, each one run of text, inside a piece standing for the whole line.</summary>
     private static LayoutTree Line(bool maps = true)
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("line", new TestPart(0, 14));
 
         LayoutText.Words(build, Set(Label), new LayoutPoint(10, 0), 200, LayoutAlign.Left, LabelPart, "label");
@@ -122,7 +122,7 @@ public class LayoutWordsTests
     [TestMethod]
     public void ARunGoesWhereverItsTreeIsPutDown() => UiThread.Run(() =>
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("page");
         build.Graft(Line(), new LayoutPoint(300, 100));
         build.Close();
@@ -156,7 +156,7 @@ public class LayoutWordsTests
     {
         const string said = "one two three four five six";
         var set = Set(said);
-        set.MaxTextWidth = set.Width / 2.5;
+        set.Bound(set.Width / 2.5, LayoutAlign.Left);
 
         var words = new LayoutWords(set, default, Maps: true);
         var first = words.Covers(0, 1);

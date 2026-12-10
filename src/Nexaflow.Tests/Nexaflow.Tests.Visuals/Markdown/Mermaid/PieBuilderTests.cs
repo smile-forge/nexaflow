@@ -1,16 +1,16 @@
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.Pie;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Pie;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -43,7 +43,7 @@ public class PieBuilderTests : MermaidBuilderContract
         Laying.Lay("mermaid", source, room);
 
     [TestMethod]
-    public void EverySliceIsAWedgeStandingForTheLineItWasWrittenOn() => UiThread.Run(() =>
+    public void EverySliceIsAWedgeStandingForTheLineItWasWrittenOn() => VisualsSession.OnUi(() =>
     {
         var laid = Build(Pets);
         var wedges = Pieces(laid, PiePiece.Wedge).ToList();
@@ -56,7 +56,7 @@ public class PieBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void APressOnAWedgeMeansThatSliceAndNotItsNeighbour() => UiThread.Run(() =>
+    public void APressOnAWedgeMeansThatSliceAndNotItsNeighbour() => VisualsSession.OnUi(() =>
     {
         var laid = Build(Pets);
         var wedges = Pieces(laid, PiePiece.Wedge).ToList();
@@ -92,7 +92,7 @@ public class PieBuilderTests : MermaidBuilderContract
     }
 
     [TestMethod]
-    public void AWedgeItsShareAndItsLegendRowAllStandForTheOneSlice() => UiThread.Run(() =>
+    public void AWedgeItsShareAndItsLegendRowAllStandForTheOneSlice() => VisualsSession.OnUi(() =>
     {
         var laid = Build(Pets);
         var dogs = Pets.IndexOf("\"Dogs\"", System.StringComparison.Ordinal);
@@ -108,7 +108,7 @@ public class PieBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void TheValueInTheLegendIsTheNumberItself() => UiThread.Run(() =>
+    public void TheValueInTheLegendIsTheNumberItself() => VisualsSession.OnUi(() =>
     {
         var laid = Build(Pets);
         var values = Pieces(laid, PiePiece.Value).ToList();
@@ -121,7 +121,7 @@ public class PieBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void ABackslashNInWhatIsWrittenBreaksTheLine() => UiThread.Run(() =>
+    public void ABackslashNInWhatIsWrittenBreaksTheLine() => VisualsSession.OnUi(() =>
     {
         var said = Lay("pie\n  \"Dogs\\nand cats\" : 3\n  \"Fish\" : 1").Root.SelfAndDescendants()
             .Where(piece => piece.Words is not null)
@@ -132,7 +132,7 @@ public class PieBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void WithoutShowDataTheLegendSaysOnlyWhatEachSliceIsAndItsShare() => UiThread.Run(() =>
+    public void WithoutShowDataTheLegendSaysOnlyWhatEachSliceIsAndItsShare() => VisualsSession.OnUi(() =>
     {
         var laid = Build("pie\n  \"Dogs\" : 30\n  \"Cats\" : 10");
 
@@ -141,7 +141,7 @@ public class PieBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void TheFrontMattersColoursAreWhatTheSlicesAreDrawnIn() => UiThread.Run(() =>
+    public void TheFrontMattersColoursAreWhatTheSlicesAreDrawnIn() => VisualsSession.OnUi(() =>
     {
         var laid = Build("---\nconfig:\n  themeVariables:\n    pie1: \"#ff0000\"\n---\npie\n  \"Dogs\" : 30\n  \"Cats\" : 10");
         var wedges = Pieces(laid, PiePiece.Wedge).ToList();
@@ -152,7 +152,7 @@ public class PieBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void ASliceTheConfigPicksOutIsPulledOutOfTheChart() => UiThread.Run(() =>
+    public void ASliceTheConfigPicksOutIsPulledOutOfTheChart() => VisualsSession.OnUi(() =>
     {
         var plain = Build(Pets);
         var picked = Build("---\nconfig:\n  pie:\n    highlightSlice: Dogs\n---\n" + Pets);
@@ -165,7 +165,7 @@ public class PieBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void TheDonutHoleIsNoPartOfAnySlice() => UiThread.Run(() =>
+    public void TheDonutHoleIsNoPartOfAnySlice() => VisualsSession.OnUi(() =>
     {
         var laid = Build("---\nconfig:\n  pie:\n    donutHole: 0.5\n---\n" + Pets);
         var wedges = Pieces(laid, PiePiece.Wedge).ToList();
@@ -179,7 +179,7 @@ public class PieBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void TheLegendGoesWhereTheFrontMatterAsks() => UiThread.Run(() =>
+    public void TheLegendGoesWhereTheFrontMatterAsks() => VisualsSession.OnUi(() =>
     {
         var right = Build(Pets);
         var left = Build("---\nconfig:\n  pie:\n    legendPosition: left\n---\n" + Pets);
@@ -189,7 +189,7 @@ public class PieBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void InARoomTooNarrowForBothTheLegendGoesUnderTheChart() => UiThread.Run(() =>
+    public void InARoomTooNarrowForBothTheLegendGoesUnderTheChart() => VisualsSession.OnUi(() =>
     {
         var wide = Build(Pets, room: 700);
         var narrow = Build(Pets, room: 260);
@@ -204,7 +204,7 @@ public class PieBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void ASliceWorthNoughtHasItsRowInTheLegendButNoWedge() => UiThread.Run(() =>
+    public void ASliceWorthNoughtHasItsRowInTheLegendButNoWedge() => VisualsSession.OnUi(() =>
     {
         var laid = Build("pie\n  \"Done\" : 3\n  \"Faulted\" : 0");
 
@@ -215,7 +215,7 @@ public class PieBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void APieWorthNoughtAltogetherIsItsOutlineAndItsLegend() => UiThread.Run(() =>
+    public void APieWorthNoughtAltogetherIsItsOutlineAndItsLegend() => VisualsSession.OnUi(() =>
     {
         var laid = Build("pie\n  \"None\" : 0");
 
@@ -225,7 +225,7 @@ public class PieBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void APieOfNothingWorthDrawingIsShownAsItWasWritten() => UiThread.Run(() =>
+    public void APieOfNothingWorthDrawingIsShownAsItWasWritten() => VisualsSession.OnUi(() =>
     {
         const string source = "pie\n  \"Dogs\" : lots";
         var laid = Build(source);
@@ -236,9 +236,9 @@ public class PieBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void ItDispatchesThroughTheDiagramRenderer() => UiThread.Run(() =>
+    public void ItDispatchesThroughTheDiagramRenderer() => VisualsSession.OnUi(() =>
     {
-        var content = (NexaTextSurface)Alone.Drawn("mermaid", Pets, WpfStyles.Dark);
+        var content = VisualsSession.Staged((NexaTextSurface)Alone.Drawn("mermaid", Pets, AvaloniaStyles.Dark));
 
         content.Measure(new Size(700, double.PositiveInfinity));
         Assert.IsTrue(content.DesiredSize.Width > 0 && content.DesiredSize.Height > 0);
@@ -246,7 +246,7 @@ public class PieBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void TheTitleIsSetOverTheChart() => UiThread.Run(() =>
+    public void TheTitleIsSetOverTheChart() => VisualsSession.OnUi(() =>
     {
         var laid = Build(Pets);
         var title = Pieces(laid, MermaidPiece.Title).Single();
@@ -256,7 +256,7 @@ public class PieBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void TheTitleIsSetAtTheSizeTheFrontMatterAsks() => UiThread.Run(() =>
+    public void TheTitleIsSetAtTheSizeTheFrontMatterAsks() => VisualsSession.OnUi(() =>
     {
         var plain = Pieces(Build(Pets), MermaidPiece.Title).Single().Bounds;
         var big = Pieces(Build("---\nconfig:\n  themeVariables:\n    pieTitleTextSize: 30\n---\n" + Pets), MermaidPiece.Title).Single().Bounds;
@@ -265,7 +265,7 @@ public class PieBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void AWedgeTooThinForItsShareSaysTheSliceWhilePointedAt_AndOneWithItsShareSaysNothing() => UiThread.Run(() =>
+    public void AWedgeTooThinForItsShareSaysTheSliceWhilePointedAt_AndOneWithItsShareSaysNothing() => VisualsSession.OnUi(() =>
     {
         const string written = "pie\n \"Big\" : 96\n \"Small\" : 4";
 

@@ -46,5 +46,5 @@ data runs out. Fatal errors become a `JpegException` with libjpeg's message; war
 ## Licence
 
 The IJG licence and libjpeg-turbo's BSD licence: [LICENSE.md](LICENSE.md) and [README.ijg](README.ijg) beside this
-file, the header of each source file, and the entry in `src/Nexaflow.Core/Assets/ThirdPartyNotices.md`. This software
+file, the header of each source file, and the entry in `src/Nexaflow.Shell/Assets/ThirdPartyNotices.md`. This software
 is based in part on the work of the Independent JPEG Group.

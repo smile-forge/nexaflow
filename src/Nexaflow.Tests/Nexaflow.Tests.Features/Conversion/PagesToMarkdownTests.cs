@@ -1,7 +1,6 @@
 using System.IO;
 using System.Text.RegularExpressions;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using SkiaSharp;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.Conversion;
 using Nexaflow.Features.Common.Jobs;
@@ -10,7 +9,7 @@ using Nexaflow.Features.Conversion.Pages;
 using Nexaflow.IO.Common;
 using Nexaflow.Localization;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using NSubstitute;
 
 namespace Nexaflow.Tests.Features.Conversion;
@@ -49,7 +48,7 @@ public partial class PagesToMarkdownTests
 
     /// <summary>Pages to Markdown keeping its readings and making its drafts in the test folder, never the app's own.</summary>
     private PagesToMarkdown Conversion(IPageReading reading, IAIService? ai, IShellServices shell, PageReadings? readings = null) =>
-        new(shell, ai ?? Substitute.For<IAIService>(), readings ?? Readings(), new WpfDiagramPictures(), reading, Path.Combine(_dir, "drafts"));
+        new(shell, ai ?? Substitute.For<IAIService>(), readings ?? Readings(), new AvaloniaDiagramPictures(), reading, Path.Combine(_dir, "drafts"));
 
     private static IPageReading Reading(ToolModelsState state, params PageBlock[] blocks)
     {
@@ -75,11 +74,12 @@ public partial class PagesToMarkdownTests
         key ?? Guid.NewGuid().ToString(), Path.Combine(_dir, "scan.png"), 1, (at, _) =>
         {
             string page = Path.Combine(_dir, $"page-{at + 1}-{Guid.NewGuid():N}.png");
-            var pixels = new byte[200 * 200 * 4];
-            Array.Fill(pixels, (byte)255);
-            var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(200, 200, 96, 96, PixelFormats.Bgra32, null, pixels, 200 * 4)));
-            using (var file = File.Create(page)) encoder.Save(file);
+            using (var blank = new SKBitmap(200, 200))
+            using (var file = File.Create(page))
+            {
+                blank.Erase(SKColors.White);
+                blank.Encode(file, SKEncodedImageFormat.Png, 100);
+            }
             lock (made) made.Add(page);
             return Task.FromResult<string?>(page);
         },

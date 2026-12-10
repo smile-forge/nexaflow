@@ -11,7 +11,7 @@ using Nexaflow.Markdown.Typesetting;
 using Nexaflow.Markdown.Typesetting.Tex.Rendering;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine.Latex;
 
@@ -38,7 +38,7 @@ internal static class Typeset
     {
         _environments ??= new Dictionary<TexStyle, TexEnvironment>();
         if (!_environments.TryGetValue(style, out var environment))
-            _environments[style] = environment = TexFonts.Of(WpfHandles.Medium, "Arial").Environment(style, 20.0);
+            _environments[style] = environment = TexFonts.Of(AvaloniaHandles.Medium, "Arial").Environment(style, 20.0);
 
         return environment;
     }

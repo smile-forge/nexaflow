@@ -1,15 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 
 using Nexaflow.Markdown.Rtf;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
@@ -29,7 +29,7 @@ public class RtfDrawingTests
     private const string Header = @"{\rtf1\ansi\deff0{\fonttbl{\f0\fswiss\fcharset0 Arial;}}{\colortbl ;\red255\green0\blue0;}" + "\r\n";
 
     /// <summary>The ordinary text size of the light palette, which every distance in a paragraph's look is measured in.</summary>
-    private static double Em => WpfStyles.Light.TextSize;
+    private static double Em => AvaloniaStyles.Light.TextSize;
 
     [TestMethod]
     public void OnlyTheWordsAreDrawn_NeverTheControlWordsRoundThem()
@@ -42,7 +42,7 @@ public class RtfDrawingTests
     {
         var laid = Lay(Header + @"\pard plain {\cf1 red}\par}");
         var red = Words(laid).Single(piece => piece.Words!.Glyphs.Text == "red");
-        var ink = (SolidColorBrush)Marks(red).OfType<TextMark>().Single().Ink!.Brush();
+        var ink = (ISolidColorBrush)Marks(red).OfType<TextMark>().Single().Ink!.Brush();
 
         Assert.AreEqual(Color.FromRgb(255, 0, 0), ink.Color);
     }
@@ -205,9 +205,9 @@ public class RtfDrawingTests
         Assert.AreEqual(2 * Em, picture.Bounds.Width, 0.5, "drawn at the size it was asked for");
 
         // Decoded by the medium as it is laid: the same reading laid again in other room draws the same picture, not one decoded afresh.
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
         engine.EditedDocument = new EditedDocument(@"{\rtf1 before {\pict\pngblip\picwgoal480\pichgoal480 " + png + @"} after\par}");
-        engine.Show(new ShownAs(WpfStyles.Light) { Language = RtfParser.Language });
+        engine.Show(new ShownAs(AvaloniaStyles.Light) { Language = RtfParser.Language });
         engine.Fit(480);
         var first = Drawn(engine.Laid);
         engine.Fit(300);
@@ -236,7 +236,7 @@ public class RtfDrawingTests
     // ── Reading the answers ─────────────────────────────────────────────────
 
     private static Laid Lay(string source, double room = 480) =>
-        Laying.Lay(RtfParser.Language, source, room, WpfStyles.Light);
+        Laying.Lay(RtfParser.Language, source, room, AvaloniaStyles.Light);
 
     /// <summary>What the document reads as, read from what it read to.</summary>
     private static DrawnText Read(string source) => DrawnText.Of(RtfParser.Parse(source));

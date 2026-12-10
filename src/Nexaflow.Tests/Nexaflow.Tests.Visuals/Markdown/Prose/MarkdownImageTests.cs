@@ -2,19 +2,19 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Documents;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Stages;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
@@ -43,16 +43,15 @@ public class MarkdownImageTests
     private const string Doc = "![pic alt](pic.png)\n";
 
     [TestMethod]
-    public void WhatTheHostReadsIsDrawn_DecodedOnceAndFrozen() => UiThread.Run(() =>
+    public void WhatTheHostReadsIsDrawn_DecodedOnceAndShared() => UiThread.Run(() =>
     {
         var png = Png(1, 1);
         var host = new Answering(named => named == "pic.png" ? png : null);
 
         var first = Pictures(Lay(Doc, host)).Single();
 
-        Assert.IsInstanceOfType<BitmapImage>(first, "the host's bytes are decoded");
-        Assert.IsTrue(first.IsFrozen, "frozen, so every view of the page shares it");
-        Assert.AreSame(first, Pictures(Lay(Doc, host)).Single(), "the same bytes are decoded once");
+        Assert.IsInstanceOfType<Bitmap>(first, "the host's bytes are decoded");
+        Assert.AreSame(first, Pictures(Lay(Doc, host)).Single(), "the same bytes are decoded once, and every view of the page shares the one picture");
     });
 
     [TestMethod]
@@ -150,7 +149,7 @@ public class MarkdownImageTests
     public void AnImageNobodyResolvedIsStillTheLinkItWasWritten() => UiThread.Run(() =>
     {
         // No stage ran at all, which is every surface that was never given a way to find a picture.
-        var laid = Laying.Lay(null, Doc, 480, WpfStyles.Dark);
+        var laid = Laying.Lay(null, Doc, 480, AvaloniaStyles.Dark);
 
         Assert.AreEqual(0, Pictures(laid).Count);
         StringAssert.Contains(Drawn(laid), "pic alt");
@@ -182,7 +181,7 @@ public class MarkdownImageTests
         return found;
     }
 
-    private static List<ImageSource> Pictures(Laid laid) => [.. Marks(laid).Select(mark => ((WpfPicture)mark.Picture).Source)];
+    private static List<IImage> Pictures(Laid laid) => [.. Marks(laid).Select(mark => ((AvaloniaPicture)mark.Picture).Source)];
 
     private static LayoutRect Box(Laid laid) => Marks(laid).Single().Bounds;
 
@@ -197,14 +196,8 @@ public class MarkdownImageTests
     /// <summary>A blank picture <paramref name="wide"/> by <paramref name="tall"/>, as the bytes of a PNG.</summary>
     private static byte[] Png(int wide, int tall)
     {
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(wide, tall, 96, 96, PixelFormats.Bgra32, null,
-                                                                  new byte[wide * tall * 4], wide * 4)));
-
-        using var written = new MemoryStream();
-        encoder.Save(written);
-
-        return written.ToArray();
+        using var picture = new WriteableBitmap(new PixelSize(wide, tall), new Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul);
+        return picture.Png();
     }
 
     /// <summary>A real pic.png in a throwaway folder, read the way a page reads the pictures beside its document.</summary>

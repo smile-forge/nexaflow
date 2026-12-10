@@ -1,6 +1,6 @@
 ﻿# Building a Feature
 
-A feature is a class library (`Nexaflow.Features.MyFeature`) that references only `Nexaflow.Features.Common` and WPF. Core never imports your types directly — everything goes through the contracts in `Features.Common`.
+A feature is a class library (`Nexaflow.Features.MyFeature`) that references only `Nexaflow.Features.Common` and the shared visuals. The shell never imports your types directly — everything goes through the contracts in `Features.Common`.
 
 > This is the map and the rules. For a working template, read a real sibling feature (pointers below) and the
 > target interface's own XML doc-comment — those are authoritative and never drift from the code.
@@ -11,11 +11,11 @@ A feature is a class library (`Nexaflow.Features.MyFeature`) that references onl
 
 | Step | Required | What |
 |------|----------|------|
-| Create project | yes | `net10.0-windows` WPF class library, reference `Features.Common` |
+| Create project | yes | `net10.0-windows` class library over `Nexaflow.Visuals.Avalonia.Common`, reference `Features.Common` |
 | `IPageRegistration` | yes | Factory that produces a `Page` (expose `static string StaticPageKind`) |
 | `IPageViewModel` on your ViewModel | yes | What the page is: `GetContext`, `GetClientTools`, `GetContextObject`, `GetContextGrant`, `Reinitialize` |
 | `[ViewFor(typeof(YourViewModel))]` on your view | yes | The view that draws it, with one constructor taking the view-model |
-| Add project reference in the app that draws its views — `Nexaflow.Core.csproj` (WPF) or `Nexaflow.Shell.csproj` (Avalonia) — a feature with no views, from the Avalonia app | yes | So the feature DLL ships beside that app and `FeatureManager` reflection-discovers it at startup — the app never uses a feature's types (`Apps_never_use_a_feature`) |
+| Add project reference from the app — `Nexaflow.Shell.csproj` | yes | So the feature DLL ships beside that app and `FeatureManager` reflection-discovers it at startup — the app never uses a feature's types (`Apps_never_use_a_feature`) |
 | Add a default-button entry in `src/Nexaflow.Session/Ribbon/default-ribbon.json` | optional | Puts a button on the default toolbar (loaded by `RibbonLayoutService.LoadDefaults`) |
 | `IFeatureConfig` | optional | Persisted settings, free Options panel UI |
 | Help page | recommended | `Localization/en/help/<StaticPageKind>.md` in your project — what the page can do, shown by the Help pane beside it; snaplink it as the feature's `docs` concern ([localization.md](localization.md#help-pages)) |
@@ -24,9 +24,9 @@ A feature is a class library (`Nexaflow.Features.MyFeature`) that references onl
 | `IKeyboardHandler` / `IDropTarget` / `IPasteTarget` | optional | Global keyboard shortcuts / what can be dropped, or pasted, on the page |
 
 The wiring steps that used to fail silently are now **enforced**: `Nexaflow.Tests.Features/Architecture/FeatureTouchPointTests`
-goes red naming any feature directory missing its app's (`Nexaflow.Core.csproj` or `Nexaflow.Shell.csproj`, never both) or
+goes red naming any feature directory missing the app's (`Nexaflow.Shell.csproj`) or
 `Nexaflow.Tests.Features.csproj` ProjectReference, and any viewer sample extension missing from `default-filemap.json`; the layering rules
-(no Core reference, no dispatcher outside a feature's views) are enforced by `ArchitectureRulesTests` in the same folder. Also update
+(no reference to the app, no dispatcher outside a feature's views) are enforced by `ArchitectureRulesTests` in the same folder. Also update
 the **product tree** — add the feature's node(s) under `features` in `.product/tree.json` (see the
 product-folder skill); the docs deliberately don't keep a feature inventory anywhere else.
 
@@ -34,13 +34,11 @@ product-folder skill); the docs deliberately don't keep a feature inventory anyw
 
 ## Project setup
 
-A `net10.0-windows` WPF class library referencing **only** `Features.Common` (plus the `Nexaflow.Visuals.*` /
-`Nexaflow.IO.Common` shared libs when needed). Add a `<ProjectReference>` to it from `Nexaflow.Core.csproj` so
-the DLL ships and `FeatureManager` reflection-discovers it at startup. A feature whose views are Avalonia's is an Avalonia
-class library over `Nexaflow.Visuals.Avalonia.Common`, its views `.axaml` marked with that library's `[ViewFor]`, and ships
-from `Nexaflow.Shell.csproj` instead; a feature that draws nothing — a converter, a codec backend — uses no UI toolkit and
-ships from `Nexaflow.Shell.csproj` too. Which app ships a feature is said by which app's csproj references it, and nowhere
-else. An Avalonia feature names no Avalonia package of
+A `net10.0-windows` class library referencing **only** `Features.Common` (plus the `Nexaflow.Visuals.*` /
+`Nexaflow.IO.Common` shared libs when needed), its views `.axaml` over `Nexaflow.Visuals.Avalonia.Common`, marked with that
+library's `[ViewFor]`. Add a `<ProjectReference>` to it from `Nexaflow.Shell.csproj` so the DLL ships and `FeatureManager`
+reflection-discovers it at startup; a feature that draws nothing — a converter, a codec backend — uses no UI toolkit and
+ships the same way. A feature names no Avalonia package of
 its own: Avalonia, and its XAML compiler, come through `Nexaflow.Visuals.Avalonia.Common`, at the one `$(AvaloniaVersion)` that
 `Directory.Build.props` sets for every Avalonia project. An app references the features it ships only so each lands beside it
 and is published, precompiled, with it — the catalog is the only way it reaches one (`Apps_never_use_a_feature`). Convention:
@@ -70,8 +68,8 @@ any `IFeatureConfig` from the **same assembly**, the runtime's `IShellServices`,
 
 The page is its view-model. `IPageViewModel.Reinitialize(pageParams)` is called whenever the shell routes the page a
 new param set (including re-clicking the active tab). The view is marked `[ViewFor(typeof(YourViewModel))]`
-(`Nexaflow.Visuals.Common.Viewing`), takes the view-model in its one constructor, and is made by Core when the page is
-first shown; nothing else refers to it, so no contract a page implements is WPF's. Anything a registration or the
+(`Nexaflow.Visuals.Avalonia.Common.Viewing`), takes the view-model in its one constructor, and is made by the app when the
+page is first shown; nothing else refers to it, so no contract a page implements names a UI toolkit. Anything a registration or the
 shell needs from the page — navigation, a title change, a page to open — comes from the view-model, never the view.
 `IPageViewModel` is also the AI-pipeline contract (`GetContext`, `GetClientTools`,
 `GetContextObject`, plus security-scope / readiness defaults — see its XML doc). A page that shows files says which
@@ -245,9 +243,9 @@ add it to the first-run wizard. Implement `IConfigMigration` to fix shape change
 
 ## File browser actions — `IFileAction` / `IFolderAction` / `IFileCreateAction` / `IFileCreateWithOptions`
 
-Context actions discovered by `FileSystemFeatureRegistry` (in Core, **not** `FeatureManager`) across Core and
-every feature. Viewer-opener actions live in the owning feature; system actions (copy/rename…) live in
-`Nexaflow.Core.FileActions`. The constructor receives `IShellServices` by injection, and the runtime's
+Context actions discovered by `FileSystemFeatureRegistry` (in `Nexaflow.Features.WindowsFileSystem`, **not**
+`FeatureManager`) across every feature. Viewer-opener actions live in the owning feature; system actions
+(copy/rename…) live in the WindowsFileSystem feature. The constructor receives `IShellServices` by injection, and the runtime's
 `IVirtualFileSystem` when it asks for one. `PerformActionAsync` and `CreateItemAsync` are awaitable: an action that
 touches files does so through that file system, so it works on a mount, in an archive and on a location alike, and
 one that only opens a tab answers at once.
@@ -282,7 +280,7 @@ data beyond the `GetContext()` string. Handlers gate on it with a type check —
 
 ## Keyboard, drag-drop and paste — `IKeyboardHandler` / `IDropTarget` / `IPasteTarget`
 
-Implement any of them on the `UserControl` or the ViewModel. None is WPF's (`Nexaflow.Interaction`).
+Implement any of them on the `UserControl` or the ViewModel. None names a UI toolkit (`Nexaflow.Interaction`).
 
 - **Keys:** the shell calls `CanProcessKey` before acting, on the **active** page only, with a `ConsoleKey` and
   `KeyModifiers`.
@@ -470,8 +468,8 @@ doc-comment is the authoritative, fuller description. Most are discovered by ref
 **An action's icon is named, never drawn by the action.** `IFileAction`, `IFolderAction` and `IFileCreateEntry` give
 `Icon` as an `IconRef` — an emoji or a Fluent icon (`Nexaflow.Icons`) — and may give `IconResource`, a `ShellIconRef`:
 a picture in a Windows file's resources, named as a registry `DefaultIcon` value names it
-(`%SystemRoot%\System32\shell32.dll,-4`, a negative number being a resource id). Neither is WPF, so the contracts stay
-free of it. A view draws both with `ResourceIcon` (`Visuals.Icons`): the glyph at once, then the picture once
+(`%SystemRoot%\System32\shell32.dll,-4`, a negative number being a resource id). Neither names a UI toolkit, so the
+contracts stay free of one. A view draws both with `ResourceIcon` (`Visuals.Avalonia.Icons`): the glyph at once, then the picture once
 `ShellResourceIcons` has drawn it on its background thread — once per file, index and size, kept for good — at the
 glyph's size, so its arrival never moves the layout. A ribbon button pinned from an action keeps the picture for as
 long as the user keeps the icon it was pinned with.
@@ -513,20 +511,20 @@ long as the user keeps the icon it was pinned with.
 ### Theming
 | Interface | What it's for |
 |---|---|
-| `IThemeContribution` | A feature ships fallback theme resources (region tokens / `Scene.*` templates) without Core referencing it. |
+| `IThemeContribution` | A feature ships fallback theme resources (region tokens / `Scene.*` templates) without the shell referencing it. |
 | `IFeatureStartup` | A feature sets itself up for the session once, as its assembly activates — after its global configs are registered, before anything of it is built for a workspace: a registry read from the machine, a store under the app's data folder (`FeatureStartupContext`). It may run on the background warm-up thread, so it never touches the UI. |
 
 ### Text size & zoom
 
 **A surface that shows a document never hard-codes a point size.** The shell has a *Text size* setting
 (Options → Shell), and the size a viewer renders at is that setting times the tab's own zoom. Both live in
-`Nexaflow.Visuals.Common.Theming`:
+`Nexaflow.Visuals.Avalonia.Common.Theming`:
 
 | Type | What it's for |
 |---|---|
-| `TextTypography` | The shell setting: `BaseFontSize`, plus `AddChangeListener` for code that has to react. Core pushes the value in at startup and on Options → Apply; nothing else writes it. |
+| `TextTypography` | The shell setting: `BaseFontSize`, plus `AddChangeListener` for code that has to react. The app pushes the value in at startup and on Options → Apply; nothing else writes it. |
 | `TextZoom` | One tab's zoom — `Percent`, `Presets`, the zoom in/out/reset commands, and `TryWheel` for the Ctrl+wheel gesture. `FontSize` is the number to bind: it already folds the shell setting in, and re-raises when *either* input moves. |
-| `ZoomChip` (`Visuals.Common.Controls`) | The chrome: the percentage and its preset popup. Set `PagePrefix` to the page's automation prefix and the ids compose as `{Prefix}_ZoomLabel` / `{Prefix}_Zoom{percent}`. |
+| `ZoomChip` (`Visuals.Avalonia.Common.Controls`) | The chrome: the percentage and its preset popup. Set `PagePrefix` to the page's automation prefix and the ids compose as `{Prefix}_ZoomLabel` / `{Prefix}_Zoom{percent}`. |
 
 So a viewer holds a `TextZoom` on its ViewModel, binds `Zoom.FontSize` onto whatever draws text, drops a
 `ZoomChip` in its toolbar or status bar, and wires the five Ctrl key bindings plus `PreviewMouseWheel`. Nothing
@@ -538,7 +536,7 @@ scales without flattening. Markdown gets this for free: `MarkdownSurface.BaseFon
 setting, so every markdown surface in the app honours Options with no wiring, and only a host that adds zoom has to
 set it.
 
-**A list of files draws each row's icon with `FileIcon`** (`Nexaflow.Visuals.Icons`), never a hand-picked glyph per
+**A list of files draws each row's icon with `FileIcon`** (`Nexaflow.Visuals.Avalonia.Icons`), never a hand-picked glyph per
 extension. Bind `Path` and `IsFolder` (and `Stamp` to the row's last-write time where it has one); a row inside an
 archive or a disk image sets `NameOnly`, so it is drawn from its extension and the disk is never touched. The row shows
 its `Fallback` glyph until the shell's icon is in hand. Behind it, `ShellFileIcons` draws each kind of file once and
@@ -548,11 +546,11 @@ view, and a recycled row is never handed its old path's icon. A Type column take
 `ShellFileTypes.NameFor`, the shell's own name for the kind ("Text Document"), safe to call from a background enumerator.
 `ShellFileIcons`, `ShellResourceIcons` and `ShellFileTypes` name no UI toolkit (`IO.Common`'s Shell namespace): an icon
 arrives as a `ShellIconPixels`, posted to the asking thread through its `IAnswerThread` — both `Nexaflow.Icons`', with
-the `FileIconQuery` a row asks with — and `FileIcon` and `ResourceIcon` turn each buffer into a WPF bitmap once with
+the `FileIconQuery` a row asks with — and `FileIcon` and `ResourceIcon` turn each buffer into a bitmap once with
 `ShellIconBitmaps`.
 
 
-**A file list in a cloud-synced folder shows sync status with `CloudStatusIcon`** (`Nexaflow.Visuals.Icons`), beside
+**A file list in a cloud-synced folder shows sync status with `CloudStatusIcon`** (`Nexaflow.Visuals.Avalonia.Icons`), beside
 `FileIcon`. Read the folder
 with `DirectoryListing` (`IO.Common.Listing`), not `DirectoryInfo`: it keeps each entry's reparse tag, so every
 `ListedEntry` already carries its `CloudState` — online only, available, always kept, sync pending — with no call per
@@ -567,7 +565,7 @@ which a `FileSystemWatcher` does not.
 ### External components (`Dependencies/`)
 | Interface | What it's for |
 |---|---|
-| `IExternalDependency` | A feature declares a third-party runtime/tool it needs present on the machine (Edge WebView2, libvlc, the `dotnet` CLI). Discovered by reflection like `IThemeContribution`; Core probes each off the UI thread and lists them in **Options → About → System components**. |
+| `IExternalDependency` | A feature declares a third-party runtime/tool it needs present on the machine (Edge WebView2, libvlc, the `dotnet` CLI). Discovered by reflection like `IThemeContribution`; the session probes each off the UI thread and lists them in **Options → About → System components**. |
 
 Two features may declare the **same** `Id` — one runtime that several features need. The registry keys
 on the id and merges them into one row naming both, and `Required` beats `Optional` whichever is seen first.
@@ -586,7 +584,7 @@ kind needed — its status's version saying what was found and its detail why. `
 unrecognised id, a probe that threw, and the window before the first probe finishes — always treat it as "carry on
 and try", never as "it isn't there".
 
-Core declares what Nexaflow's own models need to run on the GPU the same way (`Services/LocalAi/LocalAiDependencies.cs`):
+The session declares what Nexaflow's own models need to run on the GPU the same way (`Services/LocalAi/LocalAiDependencies.cs`):
 an NVIDIA GPU of its own, a driver new enough for the CUDA pack, the pack itself and the AI host. Each is judged by
 `LocalAiRequirements` with the rule the models' runtime decides by — `CudaRuntimePack.Applies` and `Locate` — on the
 hardware report the app probed at startup.

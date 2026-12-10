@@ -5,10 +5,10 @@ using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Music.Abc;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -71,7 +71,7 @@ public class AbcKeyTests
     private static string Pressed(int caret, EditKind kind, string text)
     {
         var state = new EditState(Tune, caret);
-        var laid = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark).Lay("abc", state, WpfStyles.Dark, 700, readOnly: false);
+        var laid = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark).Lay("abc", state, AvaloniaStyles.Dark, 700, readOnly: false);
         var made = ContentEngine.Edited(kind, text, new Landing(state, laid, -1));
 
         Assert.IsNotNull(made, $"{kind} '{text}' at {caret} was not answered at all");

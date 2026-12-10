@@ -12,9 +12,9 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Nexaflow.Features.Pdf.Editing;
 using Nexaflow.IO.Documents.Pdf.Resources;
 using Nexaflow.Markdown.Layout.Pdf;
@@ -26,10 +26,11 @@ using Windows.Storage.Streams;
 using WinPdf = Windows.Data.Pdf;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Printing;
+using SkiaSharp;
 
 namespace Nexaflow.Tests.Features.Pdf;
 
@@ -212,7 +213,7 @@ public class PdfCorpusFidelityTests
 
             // Rows measure one build's drawing at one resolution, so a run resumes only what that build at that resolution
             // began; what any other left is put aside.
-            var build = string.Join('+', new[] { typeof(PdfPageFacts), typeof(PdfDocumentResources), typeof(WpfPainter), typeof(PdfDocumentSession) }
+            var build = string.Join('+', new[] { typeof(PdfPageFacts), typeof(PdfDocumentResources), typeof(AvaloniaPainter), typeof(PdfDocumentSession) }
                             .Select(static type => type.Assembly.ManifestModule.ModuleVersionId))
                         + $" {dpi.ToString(CultureInfo.InvariantCulture)} dpi" + (revisit ? " review" : "");
             if (File.Exists(pages) && (revisit || !File.Exists(stamp) || File.ReadAllText(stamp).Trim() != build)) PutAside();
@@ -298,7 +299,7 @@ public class PdfCorpusFidelityTests
                 for (var r = 0; r < References.Length; r++) opened[r] = References[r].Open(file);
 
                 // Laid for paper here, on this thread, as the engine lays a page for a picture of it — a print of its own, as one print lays on one thread.
-                var print = new ContentPrint(relative, pages.Document, WpfStyles.Light, new ContentInputs(PdfResources: session.Resources), PdfParser.Language);
+                var print = new ContentPrint(relative, pages.Document, AvaloniaStyles.Light, new ContentInputs(PdfResources: session.Resources), PdfParser.Language);
 
                 var chosen = Revisiting?[relative];
                 for (var index = 0; index < pages.Count; index++)
@@ -326,14 +327,14 @@ public class PdfCorpusFidelityTests
             var number = index + 1;
             PdfDrawnPage page;
             Laid laid;
-            BitmapSource? ours;
+            SKBitmap? ours;
             var clock = Stopwatch.StartNew();
             try
             {
                 // The budget bounds the wait for the page's pictures: drawing the page itself is the engine's, and is not cut short.
                 using var budget = new CancellationTokenSource(PageBudget);
-                page = PdfSessions.DrawnOn(print.WorkedOver(index, WpfMedium.OnThisThread, budget.Token).Root);
-                laid = print.LaidPage(index, pages.Size(index).Width * PdfPageMeasure.DipsPerPoint, WpfMedium.OnThisThread, budget.Token);
+                page = PdfSessions.DrawnOn(print.WorkedOver(index, AvaloniaMedium.OnThisThread, budget.Token).Root);
+                laid = print.LaidPage(index, pages.Size(index).Width * PdfPageMeasure.DipsPerPoint, AvaloniaMedium.OnThisThread, budget.Token);
             }
             catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
             {
@@ -354,9 +355,11 @@ public class PdfCorpusFidelityTests
             {
                 // The page's own sheet, as large as the page, painted as a picture of the page is.
                 var area = new LayoutSize(points.Width * PdfPageMeasure.DipsPerPoint, points.Height * PdfPageMeasure.DipsPerPoint);
-                using var sheets = print.Lay(area, WpfMedium.OnThisThread);
+                using var sheets = print.Lay(area, AvaloniaMedium.OnThisThread);
                 var sheet = sheets.SheetAsync(index, CancellationToken.None).AsTask().GetAwaiter().GetResult();
-                ours = WpfPainter.Painted(sheet, new Rect(0, 0, area.Width, area.Height), PixelsPerPoint(points) * points.Width / area.Width, Brushes.Black, Brushes.White);
+                using var painted = AvaloniaPainter.Painted(sheet, new LayoutRect(0, 0, area.Width, area.Height), PixelsPerPoint(points) * points.Width / area.Width,
+                                                            Brushes.Black, Brushes.White);
+                ours = painted is null ? null : SkiaPictures.Of(painted);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
@@ -367,7 +370,7 @@ public class PdfCorpusFidelityTests
             var oursMs = clock.ElapsedMilliseconds;
             if (ours is null) return Row(relative, number, size, null, oursMs, omissions.Count, "ours-drew-nothing", null);
 
-            var pictures = new BitmapSource?[References.Length];
+            var pictures = new SKBitmap?[References.Length];
             var held = new Held[References.Length];
             var unmeasured = new List<string>();
             for (var r = 0; r < References.Length; r++)
@@ -422,7 +425,7 @@ public class PdfCorpusFidelityTests
         /// when not. A render a pixel off the size asked for is the renderers rounding the page differently and is measured
         /// over the size they share; one further off is not this page at this size and is not measured.
         /// </summary>
-        private BitmapSource? Reference(ReferenceRenderer renderer, ReferenceDocument? document, string relative, int number, int index,
+        private SKBitmap? Reference(ReferenceRenderer renderer, ReferenceDocument? document, string relative, int number, int index,
             (int Width, int Height) size, out string? why)
         {
             why = null;
@@ -451,7 +454,7 @@ public class PdfCorpusFidelityTests
                 var picture = Load(png);
                 if (!Fits(picture, size))
                 {
-                    why = $"drew {picture.PixelWidth}x{picture.PixelHeight} for {size.Width}x{size.Height}";
+                    why = $"drew {picture.Width}x{picture.Height} for {size.Width}x{size.Height}";
                     return null;
                 }
 
@@ -466,11 +469,11 @@ public class PdfCorpusFidelityTests
             }
         }
 
-        private void KeepForReview(string relative, int number, BitmapSource ours, BitmapSource reference)
+        private void KeepForReview(string relative, int number, SKBitmap ours, SKBitmap reference)
         {
             var folder = Directory.CreateDirectory(Path.Combine(_work, "review", relative)).FullName;
-            File.WriteAllBytes(Path.Combine(folder, $"p{number}-ours.png"), WpfPainter.Png(ours));
-            File.WriteAllBytes(Path.Combine(folder, $"p{number}-diff.png"), WpfPainter.Png(Measures.Map(ours, reference)));
+            File.WriteAllBytes(Path.Combine(folder, $"p{number}-ours.png"), SkiaPictures.Png(ours));
+            File.WriteAllBytes(Path.Combine(folder, $"p{number}-diff.png"), SkiaPictures.Png(Measures.Map(ours, reference)));
         }
 
         private void Finish(string relative, List<string> rows, StringBuilder trees)
@@ -746,7 +749,7 @@ public class PdfCorpusFidelityTests
     /// <summary>How one page of ours stands against the reference, pixel by pixel.</summary>
     private sealed record Measures(double Identical, double Near, double Off, double MeanError, double WorstTile)
     {
-        public static Measures Of(BitmapSource ours, BitmapSource reference)
+        public static Measures Of(SKBitmap ours, SKBitmap reference)
         {
             var (width, height, a, b) = Pair(ours, reference);
             long identical = 0, near = 0, off = 0, error = 0;
@@ -785,7 +788,7 @@ public class PdfCorpusFidelityTests
         /// Where the two differ, over a faded copy of the reference: red where a pixel is off, orange where it is past
         /// near, the reference's own grey, washed out, where they agree.
         /// </summary>
-        public static BitmapSource Map(BitmapSource ours, BitmapSource reference)
+        public static SKBitmap Map(SKBitmap ours, SKBitmap reference)
         {
             var (width, height, a, b) = Pair(ours, reference);
             var map = new byte[width * height * 4];
@@ -801,24 +804,20 @@ public class PdfCorpusFidelityTests
                 map[i + 3] = 255;
             }
 
-            var picture = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, map, width * 4);
-            picture.Freeze();
-            return picture;
+            return SkiaPictures.Of(map, width, height, width * 4);
         }
 
         /// <summary>Both pictures' pixels as BGRA over white, over the size they share (ours can round a pixel larger).</summary>
-        private static (int Width, int Height, byte[] A, byte[] B) Pair(BitmapSource ours, BitmapSource reference)
+        private static (int Width, int Height, byte[] A, byte[] B) Pair(SKBitmap ours, SKBitmap reference)
         {
-            var width = Math.Min(ours.PixelWidth, reference.PixelWidth);
-            var height = Math.Min(ours.PixelHeight, reference.PixelHeight);
+            var width = Math.Min(ours.Width, reference.Width);
+            var height = Math.Min(ours.Height, reference.Height);
             return (width, height, OverWhite(ours, width, height), OverWhite(reference, width, height));
         }
 
-        private static byte[] OverWhite(BitmapSource bitmap, int width, int height)
+        private static byte[] OverWhite(SKBitmap bitmap, int width, int height)
         {
-            var source = bitmap.Format == PixelFormats.Pbgra32 ? bitmap : new FormatConvertedBitmap(bitmap, PixelFormats.Pbgra32, null, 0);
-            var pixels = new byte[width * height * 4];
-            source.CopyPixels(new Int32Rect(0, 0, width, height), pixels, width * 4, 0);
+            var pixels = SkiaPictures.Bgra(bitmap, width, height);
             for (var i = 0; i < pixels.Length; i += 4)
             {
                 var clear = 255 - pixels[i + 3];
@@ -902,7 +901,7 @@ public class PdfCorpusFidelityTests
                 var picture = Load(png);
                 if (Fits(picture, size)) return png;
 
-                var scale = (double)picture.PixelWidth / asked.Width;
+                var scale = (double)picture.Width / asked.Width;
                 Volatile.Write(ref _scale, scale);
                 return Rendered(index, Requested(size, scale));
             }
@@ -983,7 +982,7 @@ public class PdfCorpusFidelityTests
 
             public override byte[] Render(int index, (int Width, int Height) size)
             {
-                BitmapSource picture;
+                SKBitmap picture;
                 lock (Gate)
                 {
                     var page = fpdfview.FPDF_LoadPage(_document, index);
@@ -1002,7 +1001,7 @@ public class PdfCorpusFidelityTests
                             var stride = fpdfview.FPDFBitmapGetStride(bitmap);
                             var pixels = new byte[stride * size.Height];
                             Marshal.Copy(fpdfview.FPDFBitmapGetBuffer(bitmap), pixels, 0, pixels.Length);
-                            picture = BitmapSource.Create(size.Width, size.Height, 96, 96, PixelFormats.Bgra32, null, pixels, stride);
+                            picture = SkiaPictures.Of(pixels, size.Width, size.Height, stride);
                         }
                         finally
                         {
@@ -1017,8 +1016,7 @@ public class PdfCorpusFidelityTests
                     }
                 }
 
-                picture.Freeze();
-                return WpfPainter.Png(picture);
+                using (picture) return SkiaPictures.Png(picture);
             }
 
             public override void Dispose()
@@ -1035,19 +1033,9 @@ public class PdfCorpusFidelityTests
     }
 
     /// <summary>A PNG's pixels as premultiplied BGRA belonging to no thread.</summary>
-    private static BitmapSource Load(byte[] png)
-    {
-        var decoder = BitmapDecoder.Create(new MemoryStream(png), BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.OnLoad);
-        var frame = new FormatConvertedBitmap(decoder.Frames[0], PixelFormats.Pbgra32, null, 0);
-        var stride = frame.PixelWidth * 4;
-        var pixels = new byte[stride * frame.PixelHeight];
-        frame.CopyPixels(pixels, stride, 0);
-        var copy = BitmapSource.Create(frame.PixelWidth, frame.PixelHeight, 96, 96, PixelFormats.Pbgra32, null, pixels, stride);
-        copy.Freeze();
-        return copy;
-    }
+    private static SKBitmap Load(byte[] png) => SkiaPictures.Decoded(png);
 
     /// <summary>Whether a render is the page at <paramref name="size"/>, a pixel either way for the renderer's rounding.</summary>
-    private static bool Fits(BitmapSource picture, (int Width, int Height) size) =>
-        Math.Abs(picture.PixelWidth - size.Width) <= 1 && Math.Abs(picture.PixelHeight - size.Height) <= 1;
+    private static bool Fits(SKBitmap picture, (int Width, int Height) size) =>
+        Math.Abs(picture.Width - size.Width) <= 1 && Math.Abs(picture.Height - size.Height) <= 1;
 }

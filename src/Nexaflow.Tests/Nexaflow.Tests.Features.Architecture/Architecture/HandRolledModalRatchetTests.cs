@@ -13,20 +13,20 @@ namespace Nexaflow.Tests.Features.Architecture;
 /// A modal a view builds for itself — a scrim wrapping a centred card — is the scaffold arch review §E1 found
 /// copied fourteen times, drifting in width, border, button order and even the scrim's own colour. A
 /// <i>question</i> belongs to the shell (<c>IShellServices.ConfirmAsync</c> / <c>ShowPrompt</c>); a <i>form</i>
-/// belongs in <c>Visuals.Common</c>'s <c>ModalCard</c>. This is what stops a new one being hand-rolled beside
+/// belongs in <c>Visuals.Avalonia.Common</c>'s <c>ModalCard</c>. This is what stops a new one being hand-rolled beside
 /// them — "migrate on touch" never fired because nothing told an agent editing a view that its overlay was debt.
 ///
 /// <para>
 /// <b>A ratchet, like <see cref="AutomationIdJourneyCoverageTests"/>.</b> The scaffolds that predate the rule
 /// are listed in <see cref="BaselineFile"/>: a new one fails, and a listed one that has since moved onto
 /// <c>ModalCard</c> fails until its line is deleted, so the list can only shrink. Each is keyed by its view and
-/// the property its visibility binds (<c>…/ProductView.xaml#SettingsVisible</c>), which survives the view being
+/// the property its visibility binds (<c>…/ProductView.axaml#SettingsVisible</c>), which survives the view being
 /// edited around it where a line number would not.
 /// </para>
 /// <para>
 /// What counts: an element whose <c>Background</c> is a translucent literal (<c>#AARRGGBB</c> with alpha below
 /// <c>FF</c>) or the <c>ScrimBrush</c> token, with a <c>Border</c> child centred both ways — the card. A veil
-/// over a centred <i>message</i> (a loading overlay) has no card and is not counted. <c>Visuals.Common</c> is
+/// over a centred <i>message</i> (a loading overlay) has no card and is not counted. <c>Visuals.Avalonia.Common</c> is
 /// skipped: <c>ModalCard</c>'s own template is the one sanctioned copy.
 /// </para>
 /// </summary>
@@ -63,7 +63,7 @@ public class HandRolledModalRatchetTests
             $"{fresh.Count} view(s) build their own modal — a scrim around a centred card:\n"
           + string.Join("\n", fresh.Select(key => $"  {key}    (line {found[key]})"))
           + "\nA yes/no question or one line of text goes through IShellServices.ConfirmAsync / ShowPrompt;\n"
-          + "a form goes in Visuals.Common's ModalCard (docs/Architecture.md, IShellServices section).");
+          + "a form goes in Visuals.Avalonia.Common's ModalCard (docs/Architecture.md, IShellServices section).");
     }
 
     /// <summary>
@@ -91,11 +91,11 @@ public class HandRolledModalRatchetTests
     private static Dictionary<string, int> Scaffolds()
     {
         var found = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.xaml", SearchOption.AllDirectories))
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.axaml", SearchOption.AllDirectories))
         {
             if (IsBuildOutput(file)) continue;
             var relative = Path.GetRelativePath(Root, file).Replace('\\', '/');
-            if (relative.StartsWith("src/Nexaflow.Visuals.Common/", StringComparison.Ordinal)) continue;
+            if (relative.StartsWith("src/Nexaflow.Visuals.Avalonia.Common/", StringComparison.Ordinal)) continue;
 
             var doc = TryLoad(file);
             if (doc is null) continue;
@@ -136,7 +136,7 @@ public class HandRolledModalRatchetTests
     /// </summary>
     private static string KeyOf(XElement scrim)
     {
-        var bound = BoundPath.Match(scrim.Attribute("Visibility")?.Value ?? string.Empty);
+        var bound = BoundPath.Match(scrim.Attribute("IsVisible")?.Value ?? string.Empty);
         if (bound.Success) return bound.Groups[1].Value;
         var name = scrim.Attributes().FirstOrDefault(a => a.Name.LocalName == "Name");
         if (name is not null) return name.Value;

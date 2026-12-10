@@ -19,7 +19,7 @@ public sealed class BacklogStatusDef
     public string Label { get; set; } = string.Empty;
 
     /// <summary>A <c>Swatch.*</c> theme-token key (resolved to a themeable brush via
-    /// <c>Nexaflow.Visuals.Common.Theming.SwatchPalette</c> at paint time).</summary>
+    /// <c>Nexaflow.Visuals.Avalonia.Common.Theming.SwatchPalette</c> at paint time).</summary>
     public string SwatchKey { get; set; } = "Swatch.Slate";
 
     /// <summary>The single terminal "cancelled" state: excluded from the forward Progress stepping,

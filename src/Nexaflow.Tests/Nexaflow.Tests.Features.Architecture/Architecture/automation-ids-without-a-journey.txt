@@ -9,32 +9,25 @@
 # So the right move on seeing an id here is to write the journey that clicks it and remove the line.
 # Grouped by the view that declares the id.
 
-# src/Nexaflow.Core/Controls/PageLoadErrorView.xaml
+# src/Nexaflow.Shell/Views/PageLoadErrorView.axaml
 PageLoadError
 PageLoadError_Components
 PageLoadError_Copy
 PageLoadError_Detail
 
-# src/Nexaflow.Core/Controls/ShellConfigControl.xaml
+# src/Nexaflow.Shell/Controls/ShellConfigControl.axaml
 ShellBatteryAnimationsToggle
 ShellLanguageCombo
 
-# src/Nexaflow.Core/Controls/WorkspaceIdentityControl.xaml
+# src/Nexaflow.Shell/Controls/WorkspaceIdentityControl.axaml
 identity_Color
 identity_Delete
 identity_Icon
 identity_Name
 
-# src/Nexaflow.Core/Controls/ConfigEditorView.xaml
-# This view is the property grid the CONFIGURE panel and the setup wizard render; the Options panel carries its
-# own copies of the same row templates, with its own ids. So these two are reachable only through a
-# workspace-scoped or provider config that declares the attribute, and none does: [FolderPath] is declared
-# nowhere in the repo at all, and the one [FilePath] setting (Git's manager path) is a GLOBAL config, which
-# only ever appears in Options — where OptionsJourneyTests drives it as Options_BrowseFile.
-ConfigEditor_BrowseFolder
-ConfigEditor_BrowseFile
 
-# src/Nexaflow.Core/Controls/AiAbilityGridControl.xaml
+
+# src/Nexaflow.Shell/Controls/AiAbilityGridControl.axaml
 # A column's remove button is collapsed on the None column, and None is the only column until a provider is
 # configured with a real key — which a journey's throwaway config does not have.
 AiGrid_RemoveColumn
@@ -47,15 +40,15 @@ AiGrid_RemoveColumn
 # A template row exists only once a template has been saved from a Tabular tab; a fresh config has none.
 TabularTemplates_Remove
 
-# src/Nexaflow.Core/MainWindow.xaml
+# src/Nexaflow.Shell/Windows/NexaWindow.axaml
 Chrome_NotificationsPanel
 
-# src/Nexaflow.Core/Views/PlaceholderPage.xaml
+# src/Nexaflow.Shell/Views/PlaceholderPage.axaml
 PlaceholderPage
 PlaceholderPage_Detail
 PlaceholderPage_Headline
 
-# src/Nexaflow.Core/Views/SetupWizardWindow.xaml
+# src/Nexaflow.Shell/Windows/SetupWizardWindow.axaml
 WizardBackButton
 
 
@@ -137,7 +130,7 @@ Editor_ReadOnlyBanner
 Editor_ReadOnlyIndicator
 Editor_UnsavedIndicator
 
-# src/Nexaflow.Core/MainWindow.xaml
+# src/Nexaflow.Shell/Windows/NexaWindow.axaml
 # Pause, Resume, Open and Delete show only for a job that can pause, and the one the app has — converting pages — runs on
 # page reading, which no journey's model folder holds; where it does, a reading ends sooner than a journey can be sure to
 # press Pause. Holding one open takes a page reading that waits, which only a test double can be; WorkspaceJobsTests drives
@@ -188,7 +181,7 @@ ProcessDetail_ReloadHandles
 
 
 
-# src/Nexaflow.Core/MainWindow.xaml
+# src/Nexaflow.Shell/Windows/NexaWindow.axaml
 # Transient, event-driven chrome: the notification rows and the toast exist only while something has raised
 # them. Reaching them means a journey that first provokes the event — a queued background task — rather than
 # one that presses what is on screen. The workspace lifetimes journey raises a toast (a workspace opened again
@@ -201,14 +194,6 @@ Toast_Dismiss
 # provider to produce the first one.
 AiBar_Queue
 
-# src/Nexaflow.Core/Controls/OptionsPanel.xaml
-# Per-field editors stamped by the options template: they exist only for a section that has a field of
-# that kind, so reaching them means a journey that walks the section list rather than one that opens the
-# panel. The Browse pair additionally opens a modal picker that has to be dismissed before anything else
-# can be clicked.
-Options_ClearValue
-Options_BrowseFolder
-Options_Toggle
 
 
 

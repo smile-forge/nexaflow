@@ -22,4 +22,4 @@ operations in its order with no fused multiply-add; code blocks and wavelet stri
 ## Licence
 
 BSD-2-Clause: [LICENSE](LICENSE) beside this file, the header of each source file, and the entry in
-`src/Nexaflow.Core/Assets/ThirdPartyNotices.md`.
+`src/Nexaflow.Shell/Assets/ThirdPartyNotices.md`.
