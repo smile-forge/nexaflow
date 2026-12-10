@@ -374,7 +374,7 @@ public class ShellServicesTests
     });
 
     [TestMethod]
-    public void RegisterMediatedTask_DisposeIsIdempotent()
+    public void RegisterMediatedTask_DisposeIsIdempotent() => UiTurns.Run(() =>
     {
         var svc = CreateSvc();
         var reg = new MediatedTaskRegistration("Playing", new object());
@@ -384,7 +384,7 @@ public class ShellServicesTests
         handle.Dispose();   // second dispose must be a no-op, not remove a re-registered instance
 
         Assert.AreEqual(0, svc.MediatedTasks.Count);
-    }
+    });
 
     // A page view-model that records how many times it was disposed (to prove idempotent, single teardown).
     private sealed class DisposableVm : IPageViewModel, IDisposable
