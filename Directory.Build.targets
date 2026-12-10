@@ -46,13 +46,12 @@
 
 
 
-  <!-- `dotnet build Nexaflow.slnx -t:Rebuild` failed with 278 errors in external/AngouriMath, every one of
-       them a missing polyfill type (IsExternalInit, NotNullWhen) in its netstandard2.0 pass. Nothing had
-       changed there: a plain `dotnet build` is green, and Rebuild is simply what nobody had run.
+  <!-- `dotnet build Nexaflow.slnx -t:Rebuild` fails in a project that takes `.cs.pp` contentFiles from a package,
+       every error a missing polyfill type (IsExternalInit, NotNullWhen), while a plain `dotnet build` is green.
 
-       It is an SDK bug in the Rebuild path, and it bites any project taking `.cs.pp` contentFiles from a
-       package — here the IsExternalInit and Nullable packages, which is how AngouriMath gets C# 9 syntax on
-       netstandard2.0. The SDK preprocesses those into obj\…\NuGet\ in target RunProduceContentAssets, whose
+       It is an SDK bug in the Rebuild path, and it bites any project taking such contentFiles — the IsExternalInit
+       and Nullable packages, say, which give a netstandard2.0 library C# 9 syntax. The SDK preprocesses those into
+       obj\…\NuGet\ in target RunProduceContentAssets, whose
        condition excludes a Clean that is not half of a Rebuild (`_CleaningWithoutRebuilding`). Rebuild breaks
        it two different ways depending on whether the project multi-targets:
 
@@ -60,14 +59,14 @@
            false, so the target RUNS during the Clean phase, writes the files, and reports them as FileWrites.
            CoreClean then deletes exactly those. The Build phase cannot re-run the target (MSBuild runs one at
            most once per instance), so the Compile items survive pointing at files that no longer exist.
-         • Multi-TFM (AngouriMath: netstandard2.0;net8.0;net10.0) — the outer project dispatches Clean, then
+         • Multi-TFM — the outer project dispatches Clean, then
            Build, to each inner TFM. Those inner instances are never asked for `Rebuild`, so `_SdkBeforeRebuild`
            never runs on them and `_SdkBeforeClean` leaves the property stuck at *true* for the rest of their
            life. RunProduceContentAssets is skipped in both phases, so this time the Compile items are missing
            as well as the files.
 
        Either way the compiler reports the polyfill types as undefined rather than the files as missing, which
-       is why it reads as AngouriMath breaking rather than as a build-ordering fault.
+       is why it reads as the library breaking rather than as a build-ordering fault.
 
        So: produce them again, once, immediately before the compiler needs them — and re-add the Compile items
        in the multi-TFM case, where the SDK never added them. The property is empty on a normal build, so this
@@ -93,8 +92,8 @@
     </ProduceContentAssets>
 
     <!-- Only when the SDK never got as far as adding them. Adding a second copy of a Compile item it already
-         holds would hand csc the same source twice — CS2002, which AngouriMath builds with
-         TreatWarningsAsErrors, so the cure would present as the disease. -->
+         holds would hand csc the same source twice — CS2002, which a project building with
+         TreatWarningsAsErrors fails on, so the cure would present as the disease. -->
     <CreateItem Include="@(_NexaflowProcessedContentItems)"
                 Condition="'$(_CleaningWithoutRebuilding)' == 'true' And '@(_NexaflowProcessedContentItems)' != ''">
       <Output TaskParameter="Include" ItemName="%(_NexaflowProcessedContentItems.ProcessedItemType)" />

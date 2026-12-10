@@ -105,22 +105,7 @@ with a `Root` in `tools/tree-sitter-grammars.props`, compiled by the same target
 | Our commits on `nexaflow` | (1) the grammar/runtime pin bumps; (2) an **empty `Directory.Build.props` + `.targets`** at the repo root. The second is integration-only and must never be upstreamed: the repo has none of its own, so without it MSBuild's walk-up would reach Nexaflow's root and silently apply our `Platforms=x64` and `NoWarn` to upstream's projects. |
 | Notes | The reason this exists at all is in the intro: the package's prebuilt grammars go stale and one of them silently deleted a whole file from the graph. **Grammar submodules point at their own upstreams** (`tree-sitter/tree-sitter-*`), not at `smile-forge` forks — we bump pins, we don't patch grammar source. If a grammar ever *does* need patching, fork that one repo then. Needs the **MSVC C toolchain**. |
 
-…and the fifth, which is here for a reason worth stating plainly — **not** because we patch it:
-
-| | **AngouriMath** |
-|---|---|
-| Submodule path | `external/AngouriMath` |
-| `origin` (committed, our fork) | `https://github.com/smile-forge/AngouriMath.git` |
-| `upstream` (original) | `https://github.com/asc-community/AngouriMath.git` |
-| **Upstream default branch** | **`master`** |
-| Tracked integration branch | `nexaflow` |
-| In-flight feature branches | *(none — `nexaflow` is a plain `upstream/master` commit)* |
-| Nexaflow consumer project | `src/Nexaflow.Features/Nexaflow.Features.Solver/Nexaflow.Features.Solver.csproj` |
-| Wired project(s) | `external/AngouriMath/Sources/AngouriMath/AngouriMath.csproj` — the C# kernel. Its two analyzer projects (`Sources/Analyzers/Analyzers`, `Sources/Analyzers/RuleRegistryGenerator`) come in as `OutputItemType="Analyzer"` references and **must be listed in `Nexaflow.slnx`** or VS restore fails with NU1105. |
-| Do **NOT** reference | `Sources/Tests`, `Sources/Samples`, `Sources/Terminal`, `Sources/Utils`, `Sources/Wrappers` (the F# and Jupyter wrappers). |
-| Notes | **Why a submodule rather than the NuGet package**: the Solver needs `MathS.Polynomials.Factor` (the `factor` chip) and `DerivationPath.OfSimplifying` (the local step-by-step chip), and *both landed after the 2.3.0 release* — 2.3.0 keeps polynomial factorisation `internal`, so from the package the capability is unreachable. So the pin is a commit on upstream `master`, not a tag, and we carry **no** patch. Keep it that way: if a future need does require one, it goes on an atomic `feat/*` branch merged into `nexaflow`, per recipe 2. Multi-targets `netstandard2.0;net8.0;net10.0` → consumers resolve `net10.0`. `Sources/Directory.Build.props` exists, so MSBuild's walk-up stops inside the submodule and this repo's `Platforms=x64` never leaks in — unlike tree-sitter-dotnet-bindings, this one needs no empty-props shim. Builds with `TreatWarningsAsErrors`; if a Roslyn bump ever breaks that, relax it on `nexaflow` as an integration-only commit. |
-
-…and the sixth, which carries no code at all:
+…and the fifth, which carries no code at all:
 
 | | **usbids** |
 |---|---|
@@ -473,18 +458,10 @@ the submodule convention (org fork, `upstream` remote, `nexaflow` integration br
 - **Forks are org-owned (`smile-forge`), not personal.** If a fork is accidentally created under a personal
   account, re-fork with `--org smile-forge` and `git -C <repo> submodule set-url <path> <org-url>` +
   `git -C <repo> submodule sync`.
-- **`-t:Rebuild` used to break AngouriMath, and it was never AngouriMath's fault.** `dotnet build
-  Nexaflow.slnx -t:Rebuild` failed with 278 errors in its netstandard2.0 pass — every one a missing polyfill
-  type (`IsExternalInit`, `NotNullWhen`) from the `.cs.pp` contentFiles it takes from the IsExternalInit and
-  Nullable packages. A plain `dotnet build` was green throughout; Rebuild was just something nobody ran. It is
-  an SDK bug: the target that preprocesses those files (`RunProduceContentAssets`) is guarded on
-  `_CleaningWithoutRebuilding`, and Rebuild defeats the guard — one way for a single-TFM project (produced
-  during the Clean phase, then deleted by `CoreClean` as a FileWrite, and un-re-runnable in the Build phase),
-  another for a multi-targeting one like this (the inner TFM builds are never asked for `Rebuild`, so the
-  property stays stuck at `true` and the target is skipped in both phases, taking the `Compile` items with
-  it). **`Directory.Build.targets` → `NexaflowRestorePreprocessedContentAfterRebuildClean` puts them back**;
-  the reasoning is written out there. Nothing in the submodule was touched, and nothing should be: if another
-  external ever ships `.cs.pp` content, the same target already covers it.
+- **`-t:Rebuild` loses a package's `.cs.pp` contentFiles** (the IsExternalInit and Nullable polyfills, say), so an
+  external that takes them reports every polyfill type missing while a plain build is green. It is an SDK bug, and
+  **`Directory.Build.targets` → `NexaflowRestorePreprocessedContentAfterRebuildClean` puts them back**; the reasoning
+  is written out there. Nothing in a submodule needs touching for it.
 - **Never PackageReference these** and **never open a PR from `nexaflow`.**
 
 ---

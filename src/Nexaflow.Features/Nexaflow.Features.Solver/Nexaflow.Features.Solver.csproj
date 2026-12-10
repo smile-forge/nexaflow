@@ -21,6 +21,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The computer-algebra engine: MathS.Polynomials is behind the `factor` chip and DerivationPath behind the local `steps` chip. -->
+    <PackageReference Include="AngouriMath" Version="2.10.0" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
     <!-- What this page's text is copied to the clipboard as, and pasted from it as (ContentClipboard). -->
     <ProjectReference Include="..\..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
@@ -28,12 +33,6 @@
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
     <!-- The text surface the Latex and Text editors and every answer are drawn on. -->
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Text\Nexaflow.Visuals.Avalonia.Text.csproj" />
-    <!--
-      The computer-algebra engine, consumed from source per docs/externals.md. The published NuGet
-      package cannot serve this feature: MathS.Polynomials (behind the `factor` chip) and
-      DerivationPath (behind the local `steps` chip) both landed after the 2.3.0 release.
-    -->
-    <ProjectReference Include="..\..\..\external\AngouriMath\Sources\AngouriMath\AngouriMath.csproj" />
   </ItemGroup>
 
   <ItemGroup>

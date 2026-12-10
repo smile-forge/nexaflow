@@ -615,14 +615,5 @@
     <Project Path="external/tree-sitter-dotnet-bindings/src/TreeSitter.csproj">
       <Platform Project="AnyCPU" />
     </Project>
-    <Project Path="external/AngouriMath/Sources/AngouriMath/AngouriMath.csproj">
-      <Platform Project="AnyCPU" />
-    </Project>
-    <Project Path="external/AngouriMath/Sources/Analyzers/Analyzers/Analyzers.csproj">
-      <Platform Project="AnyCPU" />
-    </Project>
-    <Project Path="external/AngouriMath/Sources/Analyzers/RuleRegistryGenerator/RuleRegistryGenerator.csproj">
-      <Platform Project="AnyCPU" />
-    </Project>
   </Folder>
 </Solution>
