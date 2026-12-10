@@ -21,10 +21,13 @@ internal sealed class RunTranscript
 
     private RunTranscript(string path) => _path = path;
 
-    /// <summary>A transcript for a run begun by <paramref name="input"/>, or null when transcripts are off.</summary>
+    /// <summary>A run's transcript, written into the folder <see cref="Variable"/> names — none where it names none.</summary>
     public static RunTranscript? Begin(string input)
+        => Environment.GetEnvironmentVariable(Variable) is { Length: > 0 } folder ? Begin(input, folder) : null;
+
+    /// <summary>A run's transcript, written into <paramref name="folder"/> and named for when it began and what was asked.</summary>
+    public static RunTranscript Begin(string input, string folder)
     {
-        if (Environment.GetEnvironmentVariable(Variable) is not { Length: > 0 } folder) return null;
         Directory.CreateDirectory(folder);
         var name = string.Concat(input.Where(char.IsLetterOrDigit).Take(40));
         return new RunTranscript(Path.Combine(folder, $"{DateTime.Now:yyyyMMdd-HHmmss-fff}-{name}.txt"));
