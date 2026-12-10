@@ -34,6 +34,17 @@ public abstract class AvaloniaShape : LayoutShape
     /// <summary>The outline as the geometry Avalonia draws it with.</summary>
     public Geometry Geometry => _geometry ??= MakeGeometry();
 
+    /// <summary>
+    /// What of the outline a pen inks: the whole path, but where a segment was made unstroked — which WPF's pen and widening both pass
+    /// over — each run of stroked segments its own open figure. What a stroke is outlined and widened along.
+    /// </summary>
+    public SKPath StrokedPath => _strokedPath ??= MakeStroked();
+
+    private SKPath? _strokedPath;
+
+    /// <summary>What of the path a pen inks — the whole of it, for an outline every segment of which is stroked.</summary>
+    protected virtual SKPath MakeStroked() => Path;
+
     public override LayoutRect Bounds => _bounds ??= Path.IsEmpty ? LayoutRect.Empty : Path.TightBounds.ToLayout();
 
     public override bool Contains(LayoutPoint point) => Filled.Contains((float)point.X, (float)point.Y);

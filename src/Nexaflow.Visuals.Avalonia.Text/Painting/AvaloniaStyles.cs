@@ -1,6 +1,8 @@
+using System.Collections.Immutable;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
+using Avalonia.Threading;
 using Nexaflow.Localization;
 using Nexaflow.Markdown.Code;
 using Nexaflow.Markdown.Engine;
@@ -100,9 +102,54 @@ public static class AvaloniaStyles
     /// <summary>The typeface a face of a style made here sets words in.</summary>
     public static Typeface Typeface(this LayoutFace face) => ((AvaloniaFace)face).Typeface;
 
-    /// <summary>A resource of the running application, in the theme it shows now — null where there is none, as in a test.</summary>
-    private static object? Resource(string key) =>
-        Application.Current is { } app && app.TryGetResource(key, app.ActualThemeVariant, out var value) ? value : null;
+    /// <summary>
+    /// A resource of the running application, in the theme it shows now — null where there is none, as in a test. The UI thread asks
+    /// the theme itself; any other thread — the paper a page is printed on, a layout made in the background — asks the snapshot the UI
+    /// thread keeps (<see cref="FollowTheme"/>), since the theme answers only the thread it belongs to.
+    /// </summary>
+    private static object? Resource(string key)
+    {
+        if (Application.Current is not { } app) return null;
+        if (!Dispatcher.UIThread.CheckAccess()) return Volatile.Read(ref _theme).GetValueOrDefault(key);
+
+        var value = Live(app, key);
+        if (!Volatile.Read(ref _themeKeys).Contains(key))
+        {
+            ImmutableInterlocked.Update(ref _themeKeys, keys => keys.Add(key));
+            ImmutableInterlocked.Update(ref _theme, theme => theme.SetItem(key, Frozen(value)));
+        }
+        return value;
+    }
+
+    /// <summary>
+    /// Keeps, for every thread to read, what <paramref name="app"/>'s theme holds for the keys styles here are drawn in — its code
+    /// colours and swatches from the start, and each key the UI thread has asked since — taken again whenever the theme or its
+    /// resources change. An app calls it once, on the UI thread, as it starts; without it, only the UI thread sees the theme.
+    /// </summary>
+    public static void FollowTheme(Application app)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        if (ReferenceEquals(Interlocked.Exchange(ref _followed, app), app)) return;
+        app.ActualThemeVariantChanged += (_, _) => Recapture(app);
+        app.ResourcesChanged += (_, _) => Recapture(app);
+        Recapture(app);
+    }
+
+    private static Application? _followed;
+
+    /// <summary>Every key the snapshot holds: the code colours and swatches, which other threads ask first, and whatever the UI thread has asked.</summary>
+    private static ImmutableHashSet<string> _themeKeys = [.. SyntaxTokenMap.ResourceKeys, .. SwatchPalette.Keys];
+
+    /// <summary>What the theme held for each of <see cref="_themeKeys"/> when last taken; replaced whole, never changed in place.</summary>
+    private static ImmutableDictionary<string, object?> _theme = ImmutableDictionary<string, object?>.Empty;
+
+    private static void Recapture(Application app)
+        => Volatile.Write(ref _theme, Volatile.Read(ref _themeKeys).ToImmutableDictionary(key => key, key => Frozen(Live(app, key))));
+
+    /// <summary>A value as any thread may read it: a theme's brush is an object of the UI thread's, so its immutable copy is kept.</summary>
+    private static object? Frozen(object? value) => value is IBrush brush ? brush.ToImmutable() : value;
+
+    private static object? Live(Application app, string key) => app.TryGetResource(key, app.ActualThemeVariant, out var value) ? value : null;
 
     /// <summary>What a theme's brushes are, before they are made the medium's inks.</summary>
     private sealed record Inks
@@ -299,7 +346,7 @@ public static class AvaloniaStyles
     private static IReadOnlyList<LayoutSwatch> Swatched() =>
     [
         .. SwatchPalette.Keys.Select(key => new LayoutSwatch(key[(key.IndexOf('.') + 1)..], SwatchPalette.HueName(key),
-                                                             Application.Current is not null && SwatchPalette.Resolve(key) is ISolidColorBrush { Color: var shade }
+                                                             Resource(key) is ISolidColorBrush { Color: var shade }
                                                                  ? new LayoutColor(shade.A, shade.R, shade.G, shade.B)
                                                                  : LayoutColors.Gray)),
     ];
