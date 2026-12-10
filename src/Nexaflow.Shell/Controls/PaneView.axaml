@@ -13,7 +13,8 @@
                 <ctrl:BreadcrumbBar x:Name="BreadcrumbBarControl" Grid.Column="0" beh:KeyboardRegion.IsRegion="True"
                                     AutomationProperties.AutomationId="Chrome_BreadcrumbBar"
                                     BorderBrush="{DynamicResource TabStrip.Border}" BorderThickness="0,0,1,0"/>
-                <ctrl:TabStrip x:Name="TabStripControl" Grid.Column="1" AutomationProperties.AutomationId="TabStrip" beh:KeyboardRegion.IsRegion="True"/>
+                <ctrl:TabStrip x:Name="TabStripControl" Grid.Column="1" AutomationProperties.AutomationId="TabStrip" beh:KeyboardRegion.IsRegion="True"
+                               beh:ArrowKeyBar.IsEnabled="True"/>
             </Grid>
         </Border>
 

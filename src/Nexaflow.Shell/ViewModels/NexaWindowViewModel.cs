@@ -920,6 +920,24 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
         if (ActiveTab is { } tab) CloseTab(tab);
     }
 
+    /// <summary>Ctrl+PageDown: the focused pane's next tab comes forward, round from the last to the first.</summary>
+    [RelayCommand]
+    private void ShowNextTab() => ShowTabAlong(+1);
+
+    /// <summary>Ctrl+PageUp: the focused pane's tab before comes forward, round from the first to the last.</summary>
+    [RelayCommand]
+    private void ShowPreviousTab() => ShowTabAlong(-1);
+
+    /// <summary>The tab <paramref name="step"/> along from the focused pane's active one brought forward — not while an overlay holds the page.</summary>
+    private void ShowTabAlong(int step)
+    {
+        if (AnyOverlayCoversPage || ActiveTab is not { } tab) return;
+        var pages = FocusedPane.Pages;
+        var at = pages.IndexOf(tab);
+        if (at < 0 || pages.Count < 2) return;
+        ActivateTab(pages[(at + step + pages.Count) % pages.Count]);
+    }
+
     [RelayCommand]
     private void TearOffTab(Page tab) => _shellServices.TearOffTab(tab);
 

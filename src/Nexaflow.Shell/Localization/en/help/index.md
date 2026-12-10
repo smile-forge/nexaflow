@@ -15,7 +15,10 @@ so what you are reading is always about what you are looking at.
 - **F6** moves to the next part of the window: the ribbon, the bar above a page, its tabs, the page — or each part
   of it, such as a folder tree and its file list — and the AI bar. **Shift+F6** goes back. Coming back to a part
   puts you where you were in it.
-- **Ctrl+Tab** goes straight to the AI bar, and **Ctrl+W** closes the tab you are on.
+- In the ribbon and the tabs, the **arrow keys** move along and **Enter** opens what you are on; **Tab** goes past
+  the whole row at once. **More…** opens with Enter, and **Esc** puts it away.
+- **Ctrl+PageDown** and **Ctrl+PageUp** go to the next and previous tab, **Ctrl+W** closes the tab you are on, and
+  **Ctrl+Tab** goes straight to the AI bar.
 - In a list, type the first letters of a name to go to it, and press **Enter** to open it.
 
 ## Dragging things in

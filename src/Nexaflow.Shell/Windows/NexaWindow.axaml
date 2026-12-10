@@ -24,6 +24,8 @@
     <Window.KeyBindings>
 
         <KeyBinding Gesture="Ctrl+W" Command="{Binding CloseActiveTabCommand}"/>
+        <KeyBinding Gesture="Ctrl+PageDown" Command="{Binding ShowNextTabCommand}"/>
+        <KeyBinding Gesture="Ctrl+PageUp" Command="{Binding ShowPreviousTabCommand}"/>
         <KeyBinding Gesture="F1" Command="{Binding ToggleHelpCommand}"/>
     </Window.KeyBindings>
 
@@ -155,7 +157,7 @@
 
             <Border Grid.Column="1" Background="{DynamicResource Chrome.Bg}" BorderBrush="{DynamicResource Chrome.Border}"
                     BorderThickness="0,1,0,0">
-                <ribbon:RibbonControl x:Name="RibbonControl" beh:KeyboardRegion.IsRegion="True"
+                <ribbon:RibbonControl x:Name="RibbonControl" beh:KeyboardRegion.IsRegion="True" beh:ArrowKeyBar.IsEnabled="True"
                                       AutomationProperties.AutomationId="RibbonControl"
                                       Runtime="{Binding CurrentRuntime}"
                                       Workspace="{Binding CurrentRuntime.Workspace}"

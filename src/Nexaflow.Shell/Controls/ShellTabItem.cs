@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 
 namespace Nexaflow.Shell.Controls;
 
@@ -25,6 +26,15 @@ internal sealed class ShellTabItem(Action activate) : TabStripItem
         base.OnPropertyChanged(change);
         if (change.Property == IsSelectedProperty)
             (ControlAutomationPeer.FromElement(this) as ShellTabItemAutomationPeer)?.SelectionChanged(change.GetNewValue<bool>());
+    }
+
+    /// <summary>Enter or Space on the tab the keyboard is on brings its page forward, as a click does.</summary>
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.Enter or Key.Space)) return;
+        Activate();
+        e.Handled = true;
     }
 }
 

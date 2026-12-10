@@ -35,11 +35,46 @@
           }
         ]
       }
+    },
+    "keyboard-bars": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Behaviors/ArrowKeyBar.cs",
+          "class": "ArrowKeyBar"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/ViewModels/NexaWindowViewModel.cs",
+          "class": "NexaWindowViewModel",
+          "method": "ShowTabAlong"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Common/Behaviors/ArrowKeyBarTests.cs",
+            "class": "ArrowKeyBarTests"
+          }
+        ],
+        "docs": [
+          {
+            "type": "markdown",
+            "doc": "src/Nexaflow.Shell/Localization/en/help/index.md",
+            "title_path": [
+              "Nexaflow help",
+              "Getting around with the keyboard"
+            ]
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 3,
+  "changed_sets": 6,
   "touched_nodes": [
+    "keyboard-bars",
     "keyboard-regions"
   ]
 }

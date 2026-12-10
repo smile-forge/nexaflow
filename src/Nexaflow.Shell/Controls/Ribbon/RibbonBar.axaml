@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+                          xmlns:beh="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
              x:Class="Nexaflow.Shell.Controls.Ribbon.RibbonBar">
     <UserControl.Styles>
         <!-- The overflow and customise buttons: full height, a divider on their left, the border colour under the pointer. -->
@@ -34,7 +35,7 @@
         <Popup x:Name="OverflowPopup" PlacementTarget="{Binding #OverflowBtn}" Placement="BottomEdgeAlignedRight"
                IsLightDismissEnabled="True" ShouldUseOverlayLayer="True">
             <Border Classes="popup" Padding="4" CornerRadius="4">
-                <StackPanel x:Name="OverflowList" MinWidth="120"/>
+                <StackPanel x:Name="OverflowList" MinWidth="120" beh:ArrowKeyBar.IsEnabled="True" beh:ArrowKeyBar.OpenedFrom="{Binding #OverflowBtn}"/>
             </Border>
         </Popup>
 
