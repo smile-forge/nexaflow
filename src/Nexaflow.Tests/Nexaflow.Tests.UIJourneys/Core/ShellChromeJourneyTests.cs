@@ -332,14 +332,6 @@ public class ShellChromeJourneyTests : UiJourneyTestBase
     /// <summary>The first ribbon button, which opens a page — null when the ribbon is empty in this build.</summary>
     private AutomationElement? FirstRibbonButton() => RibbonPageButtons().FirstOrDefault();
 
-    /// <summary>The ribbon's page buttons, known by their <c>Ribbon_</c> ids — not every button on the ribbon: the workspace selector
-    /// sits there too, and pressing it opens the workspace picker rather than a page.</summary>
-    private IEnumerable<AutomationElement> RibbonPageButtons() =>
-        MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("RibbonControl"))
-                  ?.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
-                  .Where(b => b.Properties.AutomationId.ValueOrDefault?.StartsWith("Ribbon_", StringComparison.Ordinal) == true)
-        ?? [];
-
     /// <summary>Opens the page the first ribbon button opens, so a pane holds realised page content.</summary>
     private bool OpenAPageFromTheRibbon()
     {

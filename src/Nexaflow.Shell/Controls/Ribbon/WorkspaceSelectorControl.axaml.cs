@@ -86,11 +86,15 @@ public partial class WorkspaceSelectorControl : UserControl
 
     private void OnTriggerClick(object? sender, RoutedEventArgs e)
     {
-        if (CanSwitch) FlyoutBase.ShowAttachedFlyout(TriggerButton);
+        // The selector toggles its list: a press while the list is open closes it.
+        if (FlyoutBase.GetAttachedFlyout(TriggerButton) is { IsOpen: true } switcher) switcher.Hide();
+        else if (CanSwitch) FlyoutBase.ShowAttachedFlyout(TriggerButton);
     }
 
     private void OnTriggerContextRequested(object? sender, ContextRequestedEventArgs e)
     {
+        // The menu takes the switcher's place rather than opening over it.
+        FlyoutBase.GetAttachedFlyout(TriggerButton)?.Hide();
         if (!CanSwitch) e.Handled = true;
     }
 

@@ -121,10 +121,14 @@
                                     <!-- The shell's own folder icon, so a customised folder wears its own. -->
                                     <icons:FileIcon Path="{Binding Path}" IsFolder="True" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                     IsVisible="{Binding Kind, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Folder}"/>
-                                    <controls:PlaceGlyph Kind="{Binding Item.Place.Icon, FallbackValue={x:Static fp:PlaceIcon.Disk}}"
-                                                         Status="{Binding Item.Place.Status, FallbackValue={x:Static fp:PlaceStatus.Ready}}"
-                                                         Width="18" Height="18" GlyphSize="12" DotSize="6"
-                                                         IsVisible="{Binding Kind, Converter={x:Static cv:EnumToBoolConverter.Instance}, ConverterParameter=Place}"/>
+                                    <!-- A place's picture, drawn only where the node is a place: a folder has no facts to bind to. -->
+                                    <ContentControl Content="{Binding Place}">
+                                        <ContentControl.ContentTemplate>
+                                            <DataTemplate x:DataType="fp:PlaceFacts">
+                                                <controls:PlaceGlyph Kind="{Binding Icon}" Status="{Binding Status}" Width="18" Height="18" GlyphSize="12" DotSize="6"/>
+                                            </DataTemplate>
+                                        </ContentControl.ContentTemplate>
+                                    </ContentControl>
                                 </Panel>
                                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
                             </StackPanel>
@@ -252,11 +256,15 @@
                                        IsVisible="{Binding IsLink}"/>
                             <!-- A mark its owner puts beside the name — a companion's badge (an edited photo's recipe), a search's verdict on a hit —
                                  as loud as its owner says. -->
-                            <TextBlock Classes="rowMark" Classes.muted="{Binding Mark.IsMuted, FallbackValue=False}"
-                                       Classes.warning="{Binding Mark.IsWarning, FallbackValue=False}" Classes.danger="{Binding Mark.IsDanger, FallbackValue=False}"
-                                       Text="{Binding Mark.Glyph, FallbackValue=''}" ToolTip.Tip="{Binding Mark.Tip, FallbackValue=''}"
-                                       FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center"
-                                       IsVisible="{Binding Mark, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                            <!-- Drawn only where the row has a mark: most have none, and nothing binds through one that is not there. -->
+                            <ContentControl Content="{Binding Mark}" VerticalAlignment="Center">
+                                <ContentControl.ContentTemplate>
+                                    <DataTemplate x:DataType="fp:FilePaneMark">
+                                        <TextBlock Classes="rowMark" Classes.muted="{Binding IsMuted}" Classes.warning="{Binding IsWarning}" Classes.danger="{Binding IsDanger}"
+                                                   Text="{Binding Glyph}" ToolTip.Tip="{Binding Tip}" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                    </DataTemplate>
+                                </ContentControl.ContentTemplate>
+                            </ContentControl>
                         </StackPanel>
                         </Panel>
                     </DataTemplate>

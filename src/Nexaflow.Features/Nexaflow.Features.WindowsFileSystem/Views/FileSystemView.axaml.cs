@@ -44,13 +44,14 @@ public partial class FileSystemView : UserControl, IDropTarget, IKeyboardHandler
     {
         _model      = model;
         _actionKeys = new FileSystemKeyboardHandler(model);
-        DataContext = model;
-
-        // The pane's slots sit inside the pane, whose data is the pane: what the browser puts there speaks to the browser.
+        // The pane's slots sit inside the pane, whose data is the pane: what the browser puts there speaks to the browser — given its
+        // own before the page's is set, so it never takes the pane's for a moment, which its bindings were never written for.
         OperationsPanel.DataContext = model.FileOperations;
         StackedViewlets.DataContext = model;
         FullViewlet.DataContext     = model;
         ActionStrip.DataContext     = model;
+
+        DataContext = model;
 
         model.PropertyChanged += OnModelChanged;
         Pane.DragOutEnded     += AskPendingChoice;

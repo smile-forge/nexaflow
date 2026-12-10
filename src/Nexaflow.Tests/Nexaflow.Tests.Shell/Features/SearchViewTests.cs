@@ -119,9 +119,10 @@ public class SearchViewTests
     private static TextBlock NameOf(Control view, string name) =>
         view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("rowName") && t.Text == name && t.IsEffectivelyVisible);
 
-    /// <summary>The mark the pane draws beside a row's name.</summary>
-    private static TextBlock BadgeOf(TextBlock name) =>
-        ((StackPanel)name.Parent!).Children.OfType<TextBlock>().Single(t => t.Classes.Contains("rowMark"));
+    /// <summary>The mark drawn beside a row's name, inside the presenter its row's mark fills; null where the row has none, which
+    /// draws nothing there.</summary>
+    private static TextBlock? BadgeOf(TextBlock name) =>
+        ((StackPanel)name.Parent!).GetVisualDescendants().OfType<TextBlock>().SingleOrDefault(t => t.Classes.Contains("rowMark"));
 
     [TestMethod]
     public void TheView_DrawsTheSearchPage() =>
@@ -207,7 +208,7 @@ public class SearchViewTests
              Row("unreadable.bin", SearchHitState.Unreadable, 4), Row("rejected.txt", SearchHitState.Rejected, 5));
         Listed(window, model, 5);
 
-        Assert.IsFalse(BadgeOf(NameOf(view, "proven.txt")).IsVisible, "a proven row carries no badge");
+        Assert.IsNull(BadgeOf(NameOf(view, "proven.txt")), "a proven row carries no badge");
         foreach (var (name, brush, mark) in new[]
                  {
                      ("queued.txt", "TextMutedBrush", "?"), ("probable.pdf", "WarningBrush", "?"),
@@ -215,7 +216,8 @@ public class SearchViewTests
                  })
         {
             var badge = BadgeOf(NameOf(view, name));
-            Assert.IsTrue(badge.IsVisible, $"{name} carries a badge");
+            Assert.IsNotNull(badge, $"{name} carries a badge");
+            Assert.IsTrue(badge.IsEffectivelyVisible, $"{name}'s badge is drawn");
             Assert.AreSame(Token(view, brush), badge.Foreground, $"{name}'s badge is {brush}");
             Assert.AreEqual(mark, badge.Text);
             Assert.IsNotNull(ToolTip.GetTip(badge), $"{name}'s badge says what it means");
@@ -228,7 +230,7 @@ public class SearchViewTests
 
         queued.State = SearchHitState.Verified;
         Settle(window);
-        Assert.IsFalse(BadgeOf(NameOf(view, "queued.txt")).IsVisible, "a row settled in place loses its badge in place");
+        Assert.IsNull(BadgeOf(NameOf(view, "queued.txt")), "a row settled in place loses its badge in place");
         window.Close();
     });
 

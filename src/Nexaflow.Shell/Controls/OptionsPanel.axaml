@@ -23,9 +23,14 @@
         <!-- The sections down the left; the selected one's page, or its property grid, on the right. -->
         <Grid Grid.Row="1" ColumnDefinitions="180,*">
             <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
-                <!-- The section list is a journey's handle on the Options interior: each item is known by its section's name. -->
+                <!-- The section list is a journey's handle on the Options interior: each item is known by its section's name.
+                     Every row is laid out, not only those on screen: the list is a short index of the panel, so a screen reader
+                     or a journey reaches any section — Shell at the top as much as About at the foot — without scrolling to it. -->
                 <ListBox AutomationProperties.AutomationId="Options_SectionList" Classes="plain" Padding="8,4"
                          ItemsSource="{Binding Sections}" SelectedItem="{Binding SelectedSection}">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
                     <ListBox.Styles>
                         <Style Selector="ListBoxItem" x:DataType="vm:ConfigEditViewModel">
                             <Setter Property="Padding" Value="10,8"/>
