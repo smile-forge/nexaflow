@@ -126,19 +126,22 @@ public class TestSelectionTests
     }
 
     [TestMethod]
-    public void AView_FindsTheJourneyThatNamesItsIds_ThoughNothingBindsToThem()
+    [DataRow(".xaml")]
+    [DataRow(".axaml")]
+    public void AView_FindsTheJourneyThatNamesItsIds_ThoughNothingBindsToThem(string extension)
     {
+        var view = "src/App/View" + extension;
         var files = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["src/App/View.xaml"]      = "<UserControl>\n  <Button AutomationProperties.AutomationId=\"App_Save\"/>\n</UserControl>\n",
-            ["src/App/View.xaml.cs"]   = "class View\n{\n}\n",
+            [view]                     = "<UserControl>\n  <Button AutomationProperties.AutomationId=\"App_Save\"/>\n</UserControl>\n",
+            [view + ".cs"]             = "class View\n{\n}\n",
             ["tests/J/ViewJourney.cs"] = "class ViewJourney\n{\n    [TestMethod]\n    public void Saves() => Click(\"App_Save\");\n}\n",
         };
         var graph = new KnowledgeGraph
         {
             Nodes =
             [
-                new GraphNode { Id = "code:src/App/View.xaml.cs#T:View", Type = NodeType.Type, Label = "View", FilePath = "src/App/View.xaml.cs",
+                new GraphNode { Id = $"code:{view}.cs#T:View", Type = NodeType.Type, Label = "View", FilePath = view + ".cs",
                                 Metadata = new Dictionary<string, string> { ["ast"] = "T:View", ["line"] = "1", ["endLine"] = "3" } },
                 Member("code:tests/J/ViewJourney.cs#T:ViewJourney/M:Saves", "Saves", "tests/J/ViewJourney.cs", 4, 4),
             ],
@@ -151,10 +154,10 @@ public class TestSelectionTests
             asked => [.. asked.Select(_ => (IReadOnlyList<TestSelection.Use>?)null)],
             null);
 
-        var selection = TestSelection.For(graph, "code:src/App/View.xaml.cs#T:View", sources);
+        var selection = TestSelection.For(graph, $"code:{view}.cs#T:View", sources);
 
         var journey = selection.Journeys.Single();
-        CollectionAssert.AreEqual(new[] { ".ViewJourney.Saves" }, journey.Filters.ToArray());
+        CollectionAssert.AreEqual(new[] { ".ViewJourney.Saves" }, journey.Filters.ToArray(), "the code-behind leads to its view");
         StringAssert.Contains(journey.Reasons.Single(), "App_Save", "and says it was the id that led there");
     }
 }

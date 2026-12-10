@@ -423,6 +423,139 @@ public class GraphBuilderTests
         finally { Directory.Delete(root, recursive: true); }
     }
 
+    /// <summary>
+    /// An Avalonia view is read as a WPF one is — its names, the bare <c>Name</c> as well as <c>x:Name</c>, its ids, its
+    /// handlers and its code-behind — and its bindings resolve against the type it states with <c>x:DataType</c>, scope by
+    /// scope: a template stating its own item type binds to that, and a template stating none binds to nothing. A type is
+    /// found through the view's xmlns, so a namesake in another namespace is not it, and a partial view-model is all its parts.
+    /// </summary>
+    [TestMethod]
+    public void Build_ReadsAnAvaloniaView_BindingsScopedByTheirDataType()
+    {
+        var root = Path.Combine(TestTemp.Root, "nexgraph-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, "Panel.axaml"),
+            "<UserControl x:Class=\"Demo.Panel\" xmlns=\"https://github.com/avaloniaui\"\n" +
+            "             xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"\n" +
+            "             xmlns:vm=\"using:Demo\" x:DataType=\"vm:PanelViewModel\">\n" +
+            "  <StackPanel x:Name=\"Body\">\n" +
+            "    <Button Name=\"Go\" AutomationProperties.AutomationId=\"Panel_Go\" Click=\"OnGo\"\n" +
+            "            Content=\"{Binding Caption}\" />\n" +
+            "    <Border Name=\"Pad\" PointerPressed=\"OnPadPressed\" />\n" +
+            "    <ListBox Name=\"Rows\" ItemsSource=\"{Binding Rows}\">\n" +
+            "      <ListBox.ItemTemplate>\n" +
+            "        <DataTemplate x:DataType=\"vm:RowViewModel\">\n" +
+            "          <TextBlock Name=\"RowTitle\" Text=\"{Binding Title}\" />\n" +
+            "        </DataTemplate>\n" +
+            "      </ListBox.ItemTemplate>\n" +
+            "    </ListBox>\n" +
+            "    <ItemsControl Name=\"Loose\">\n" +
+            "      <ItemsControl.ItemTemplate>\n" +
+            "        <DataTemplate>\n" +
+            "          <TextBlock Name=\"LooseCaption\" Text=\"{Binding Caption}\" />\n" +
+            "        </DataTemplate>\n" +
+            "      </ItemsControl.ItemTemplate>\n" +
+            "    </ItemsControl>\n" +
+            "    <ItemsControl Name=\"Typed\">\n" +
+            "      <ItemsControl.ItemTemplate>\n" +
+            "        <DataTemplate DataType=\"{x:Type vm:RowViewModel}\">\n" +
+            "          <TextBlock Name=\"TypedTitle\" Text=\"{Binding Title}\" />\n" +
+            "        </DataTemplate>\n" +
+            "      </ItemsControl.ItemTemplate>\n" +
+            "    </ItemsControl>\n" +
+            "  </StackPanel>\n" +
+            "</UserControl>\n");
+        File.WriteAllText(Path.Combine(root, "Panel.axaml.cs"),
+            "namespace Demo;\n" +
+            "public partial class Panel\n" +
+            "{\n" +
+            "    private void OnGo(object sender, System.EventArgs e)\n" +
+            "    {\n" +
+            "        Go.IsEnabled = false;\n" +
+            "    }\n" +
+            "\n" +
+            "    private void OnPadPressed(object sender, System.EventArgs e) { }\n" +
+            "}\n");
+        File.WriteAllText(Path.Combine(root, "PanelViewModel.cs"),
+            "namespace Demo;\n" +
+            "public partial class PanelViewModel\n" +
+            "{\n" +
+            "    [ObservableProperty] private string _caption = \"\";\n" +
+            "}\n");
+        // The other part of the same partial view-model: what the view binds to may be declared in either.
+        File.WriteAllText(Path.Combine(root, "PanelViewModel.Rows.cs"),
+            "namespace Demo;\n" +
+            "public partial class PanelViewModel\n" +
+            "{\n" +
+            "    public System.Collections.Generic.List<RowViewModel> Rows { get; } = [];\n" +
+            "}\n");
+        // A namesake in another namespace, as each app keeps its own view-models: the view's xmlns says which it means.
+        Directory.CreateDirectory(Path.Combine(root, "Elsewhere"));
+        File.WriteAllText(Path.Combine(root, "Elsewhere", "RowViewModel.cs"),
+            "namespace Elsewhere;\n" +
+            "public class RowViewModel\n" +
+            "{\n" +
+            "    public string Title { get; set; } = \"\";\n" +
+            "}\n");
+        File.WriteAllText(Path.Combine(root, "RowViewModel.cs"),
+            "namespace Demo;\n" +
+            "public class RowViewModel\n" +
+            "{\n" +
+            "    public string Title { get; set; } = \"\";\n" +
+            "}\n");
+
+        var state = new ProductState
+        {
+            Product = new ProductDocument { Product = "Demo" },
+            Nodes = new Dictionary<string, ProductNode> { ["root"] = new ProductNode { Title = "Root" } },
+        };
+
+        try
+        {
+            var g = GraphBuilder.Build(state, root, new GraphBuildOptions { GeneratedAt = "T" });
+
+            foreach (var id in new[] { "code:Panel.axaml#T:Panel", "code:Panel.axaml#N:Body", "code:Panel.axaml#N:Go",
+                                       "code:Panel.axaml#A:Panel_Go", "code:Panel.axaml#N:Go/M:OnGo", "code:Panel.axaml#N:Pad/M:OnPadPressed" })
+                Assert.IsTrue(g.Nodes.Any(n => n.Id == id), $"{id} is a node");
+
+            Assert.IsTrue(g.Edges.Any(e => e is { Source: "file:Panel.axaml", Target: "code:Panel.axaml.cs#T:Panel", Relationship: EdgeRelationship.ViewOf }),
+                "view_of links the .axaml to its code-behind type");
+            Assert.IsTrue(g.Edges.Any(e => e is { Source: "code:Panel.axaml#N:Go", Target: "code:Panel.axaml.cs#T:Panel/M:OnGo", Relationship: EdgeRelationship.Handles }),
+                "a bare Name is an anchor its Click handler hangs off");
+            Assert.IsTrue(g.Edges.Any(e => e is { Source: "code:Panel.axaml#N:Pad", Target: "code:Panel.axaml.cs#T:Panel/M:OnPadPressed", Relationship: EdgeRelationship.Handles }),
+                "an Avalonia pointer event is a handler");
+            Assert.IsTrue(g.Edges.Any(e => e is { Source: "code:Panel.axaml.cs#T:Panel/M:OnGo", Target: "code:Panel.axaml#N:Go", Relationship: EdgeRelationship.References }),
+                "the code-behind's use of the named element");
+
+            GraphEdge? BindingOf(string anchor, string file, string label) =>
+                g.Edges.FirstOrDefault(e => e.Relationship == EdgeRelationship.BindsTo && e.Source.StartsWith("code:Panel.axaml#" + anchor, StringComparison.Ordinal)
+                                            && g.Nodes.Any(n => n.Id == e.Target && n.FilePath == file && n.Label == label));
+
+            var caption = g.Edges.FirstOrDefault(e => e.Relationship == EdgeRelationship.BindsTo
+                                                      && e.Target == "code:PanelViewModel.cs#T:PanelViewModel/F:_caption"
+                                                      && e.Source is "code:Panel.axaml#N:Go" or "code:Panel.axaml#A:Panel_Go");
+            Assert.IsNotNull(caption, "{Binding Caption} on the button resolves against the view's x:DataType");
+            Assert.AreEqual(GraphConfidence.Extracted, caption!.Confidence, "a stated data type is the compiler's own answer");
+            Assert.IsNotNull(BindingOf("N:Rows", "PanelViewModel.Rows.cs", "Rows"), "ItemsSource binds to the part of the view's model that declares it");
+
+            var title = BindingOf("N:RowTitle", "RowViewModel.cs", "Title");
+            Assert.IsNotNull(title, "inside the item template, {Binding Title} resolves against the template's own x:DataType");
+            Assert.AreEqual(GraphConfidence.Extracted, title!.Confidence);
+            Assert.IsNull(BindingOf("N:RowTitle", "Elsewhere/RowViewModel.cs", "Title"), "the namesake in another namespace is not the type the xmlns names");
+
+            var typed = BindingOf("N:TypedTitle", "RowViewModel.cs", "Title");
+            Assert.IsNotNull(typed, "a template's own DataType states its item too");
+            Assert.AreEqual(GraphConfidence.Strong, typed!.Confidence, "stated, but not checked by the compiler against its bindings");
+
+            Assert.IsFalse(g.Edges.Any(e => e.Relationship == EdgeRelationship.BindsTo && e.Source == "code:Panel.axaml#N:LooseCaption"),
+                "a template stating no type is bound to its item, never to the view's model, so it resolves to nothing");
+
+            Assert.IsTrue(g.Edges.Any(e => e is { Source: "file:Panel.axaml", Target: "code:RowViewModel.cs#T:RowViewModel", Relationship: EdgeRelationship.References }),
+                "a type named by x:DataType is used by the view");
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
     [TestMethod]
     public void Build_LinksStringLiteralFileMentions_UniqueOnly()
     {

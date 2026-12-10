@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Nexaflow.Services.Initiatives.Graph.Model;
 using Nexaflow.Services.Initiatives.Product.Model;
+using Nexaflow.Syntax;
 
 namespace Nexaflow.Services.Initiatives.Graph;
 
@@ -162,7 +163,8 @@ public static class TestSelection
                              [.. all.Where(s => s.Journey).Select(s => s.Suite)], notes);
     }
 
-    /// <summary>The view a node is — a <c>.xaml</c> file or something in one — or is the code behind, else null.</summary>
+    /// <summary>The view a node is — a <c>.xaml</c> or <c>.axaml</c> file or something in one — or is the code behind,
+    /// else null.</summary>
     private static string? ViewOf(Dictionary<string, GraphNode> index, string nodeId)
     {
         var file = index.GetValueOrDefault(nodeId)?.FilePath;
@@ -171,8 +173,7 @@ public static class TestSelection
             file = nodeId["code:".Length..nodeId.IndexOf('#')];
 
         if (file is null) return null;
-        if (file.EndsWith(".xaml.cs", StringComparison.OrdinalIgnoreCase)) return file[..^".cs".Length];
-        return file.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase) ? file : null;
+        return TreeSitterLanguages.ViewOfCodeBehind(file) ?? (TreeSitterLanguages.IsXamlView(file) ? file : null);
     }
 
     /// <summary>The declarations a node stands for: itself, for a code node; the types it declares, for a file.</summary>

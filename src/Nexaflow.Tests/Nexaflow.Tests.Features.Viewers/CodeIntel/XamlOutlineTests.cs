@@ -33,6 +33,7 @@ public class XamlOutlineTests
     public void XamlAndXml_ResolveToAGrammar()
     {
         Assert.AreEqual("xaml", TreeSitterLanguages.ForFile("View.xaml"));
+        Assert.AreEqual("xaml", TreeSitterLanguages.ForFile("View.axaml"), "Avalonia's views are the same language");
         Assert.AreEqual("xml", TreeSitterLanguages.ForFile("data.xml"));
         Assert.IsTrue(TreeSitterLanguages.IsCode("View.xaml"));
 
@@ -99,6 +100,22 @@ public class XamlOutlineTests
                     .Types.Select(t => t.AstPath).ToList();
         CollectionAssert.Contains(paths, "N:Send");
         CollectionAssert.Contains(paths, "A:Send_Button");
+    }
+
+    [TestMethod]
+    [CoversNode("syntax-outline")]
+    public void BareName_NamesAnElementAsTheDirectiveDoes()
+    {
+        // Name is the runtime name in both frameworks, so the compiler gives `Name="Go"` the same field as `x:Name="Go"`,
+        // and Avalonia views write it bare as often as not.
+        var paths = Outline(View("""
+              <StackPanel x:Name="Body">
+                <Button Name="Go" AutomationProperties.AutomationId="Go_Button" />
+              </StackPanel>
+            """)).Types.Select(t => t.AstPath).ToList();
+        CollectionAssert.Contains(paths, "N:Body");
+        CollectionAssert.Contains(paths, "N:Go");
+        CollectionAssert.Contains(paths, "A:Go_Button");
     }
 
     [TestMethod]
@@ -185,6 +202,21 @@ public class XamlOutlineTests
         CollectionAssert.Contains(names, "OnRowClick");   // EventSetter Handler=
     }
 
+    [TestMethod]
+    [CoversNode("syntax-outline")]
+    public void AvaloniaInputAndItemEvents_AreHandlers()
+    {
+        var names = Outline(View("""
+              <Grid x:Name="Root" PointerPressed="OnPressed" PointerMoved="OnMoved" PointerReleased="OnReleased"
+                    PointerEntered="OnEntered" PointerExited="OnExited" PointerCaptureLost="OnCaptureLost" Tapped="OnTapped">
+                <ListBox ContainerPrepared="OnPrepared" ContainerClearing="OnClearing" />
+              </Grid>
+            """)).Types.Single(t => t.AstPath == "N:Root").Members.Select(m => m.Name).ToList();
+        CollectionAssert.AreEquivalent(
+            new[] { "OnPressed", "OnMoved", "OnReleased", "OnEntered", "OnExited", "OnCaptureLost", "OnTapped", "OnPrepared", "OnClearing" },
+            names);
+    }
+
     // ── spans, imports, robustness ───────────────────────────────────────────
 
     [TestMethod]
@@ -208,6 +240,17 @@ public class XamlOutlineTests
             <UserControl xmlns:x="{X}" xmlns:conv="clr-namespace:Demo.Converters" />
             """);
         Assert.IsTrue(o.Imports.Any(i => i.Text.Contains("clr-namespace:Demo.Converters")));
+    }
+
+    [TestMethod]
+    [CoversNode("syntax-outline")]
+    public void UsingXmlns_IsRecordedAsAnImport()
+    {
+        // Avalonia's spelling of a CLR namespace.
+        var o = Outline($"""
+            <UserControl xmlns:x="{X}" xmlns:vm="using:Demo.ViewModels" />
+            """);
+        Assert.IsTrue(o.Imports.Any(i => i.Text.Contains("using:Demo.ViewModels")));
     }
 
     [TestMethod]

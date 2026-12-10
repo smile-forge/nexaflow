@@ -36,9 +36,10 @@ public static class TreeSitterLanguages
         Register("jinja",             ".j2", ".jinja", ".jinja2");   // html + python {{ }}/{% %}
         // XML family. XAML *is* XML, so both ids resolve to the one native xml grammar we build from
         // external/tree-sitter-xml (see CodeHighlighter.NativeAlias). They stay separate ids so the
-        // structure extractor can read WPF meaning - x:Class/x:Name/x:Key, event handlers - out of .xaml
-        // while a plain .xml gets a generic element outline.
-        Register("xaml", ".xaml");
+        // structure extractor can read view meaning - x:Class/x:Name/x:Key, event handlers - out of a view
+        // while a plain .xml gets a generic element outline. WPF's .xaml and Avalonia's .axaml are the one
+        // language: the same XAML namespace, the same directives, the same code-behind pairing.
+        Register("xaml", ".xaml", ".axaml");
         // The build and the installer are XML too, and were the last unread part of how this app ships:
         // .wxs/.wxl author the MSI, .props/.targets carry logic every project inherits. (.wixproj already
         // reads through the csproj path — it is a project file with PropertyGroups like any other.)
@@ -91,6 +92,16 @@ public static class TreeSitterLanguages
     /// <summary>Whether a grammar id parses XML — the plain grammar or XAML, which is the same grammar read for WPF
     /// meaning. One test, so every layer that treats XML differently asks the same question.</summary>
     public static bool IsXml(string? grammarId) => grammarId is "xml" or "xaml";
+
+    /// <summary>Whether a file is a XAML view — a WPF <c>.xaml</c> or an Avalonia <c>.axaml</c>, whichever extension
+    /// reads with the xaml grammar. The one test every layer that treats a view differently asks, so a view kind added
+    /// here is a view everywhere.</summary>
+    public static bool IsXamlView(string path) => ForFile(path) == "xaml";
+
+    /// <summary>The view a code-behind file is the other half of — <c>Foo.axaml</c> for <c>Foo.axaml.cs</c> — or null
+    /// when the file is not one.</summary>
+    public static string? ViewOfCodeBehind(string path) =>
+        path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) && IsXamlView(path[..^".cs".Length]) ? path[..^".cs".Length] : null;
 
     /// <summary>Project and solution files: XML, read by the graph's structured layer rather than as code.</summary>
     private static readonly HashSet<string> EditedAsXml = new(StringComparer.OrdinalIgnoreCase)

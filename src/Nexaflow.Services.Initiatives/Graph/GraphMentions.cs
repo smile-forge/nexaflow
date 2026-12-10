@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Nexaflow.Services.Initiatives.Graph.Model;
+using Nexaflow.Syntax;
 
 namespace Nexaflow.Services.Initiatives.Graph;
 
@@ -21,8 +22,9 @@ public static class GraphMentions
     /// <summary>One line naming one of the names: where, what the line says, and the declaration it sits in.</summary>
     public sealed record Mention(string RelativePath, int Line, string Text, GraphNode? Owner);
 
-    /// <summary>The kinds of file a C# name can be used from.</summary>
-    private static readonly string[] Extensions = [".cs", ".xaml"];
+    /// <summary>Whether a file is one a C# name can be used from: C#, or a XAML view of either framework.</summary>
+    private static bool CanNameCode(string path) =>
+        path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) || TreeSitterLanguages.IsXamlView(path);
 
     /// <summary>Attributes whose values are words for a person — a label, a tooltip — rather than names for the code. A
     /// button captioned "Run" is not a use of <c>Run</c>, and counting it listed forty views for a method of that name.</summary>
@@ -70,13 +72,13 @@ public static class GraphMentions
             .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
 
         var found = new List<Mention>();
-        foreach (var rel in files.Where(f => Extensions.Any(e => f.EndsWith(e, StringComparison.OrdinalIgnoreCase)))
+        foreach (var rel in files.Where(CanNameCode)
                                  .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
         {
             if (read(rel) is not { } text || !wanted.Any(n => text.Contains(n, StringComparison.Ordinal))) continue;
 
             var lines = text.Split('\n');
-            var view = rel.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase);
+            var view = TreeSitterLanguages.IsXamlView(rel);
             for (var i = 0; i < lines.Length; i++)
                 if (view ? NamesInView(lines[i], word) : word.IsMatch(lines[i]))
                     found.Add(new Mention(rel, i + 1, lines[i].Trim(), Innermost(declarations.GetValueOrDefault(rel), i + 1)));

@@ -35,7 +35,7 @@ names → `TextSwatch.*`, for every surface that colours code.
 | Razor      | `razor`      | `.razor` `.cshtml` |
 | PHP        | `php`        | `.php` `.phtml` |
 | Jinja      | `jinja` *(→html native)* | `.j2` `.jinja` `.jinja2` |
-| XAML       | `xaml` *(→xml native)* | `.xaml` |
+| XAML       | `xaml` *(→xml native)* | `.xaml` `.axaml` |
 | XML        | `xml`        | `.xml` `.xsl` `.xslt` `.wxs` `.wxl` `.props` `.targets` `.manifest` `.config` `.xsd` `.nuspec` `.wsdl` `.ps1xml` `.proj` `.resx` `.vsixmanifest` |
 | PowerShell | `powershell` | `.ps1` `.psm1` `.psd1` |
 | SQL        | `sql`        | `.sql` |
