@@ -1,0 +1,143 @@
+<!--
+    A HID tool's tile: the collection, why its input cannot be watched where Windows keeps it; its report layout; a live monitor
+    of its input reports, newest first; its feature reports read on request and sent after asking; and its output report.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:h="using:Nexaflow.Features.UsbProbe.HidTools"
+             xmlns:hid="using:Nexaflow.IO.Usb.Hid"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
+             x:Class="Nexaflow.Features.UsbProbe.HidTools.Views.HidToolView"
+             x:DataType="h:HidTool">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.heading">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Margin" Value="0,10,0,4"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.cell">
+            <Setter Property="Margin" Value="8,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.cell.muted">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.cell.fixed">
+            <Setter Property="FontFamily" Value="Consolas"/>
+        </Style>
+        <Style Selector="TextBox.hex">
+            <Setter Property="FontFamily" Value="Consolas"/>
+        </Style>
+        <Style Selector="SelectableTextBlock.note">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel>
+        <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Collections}" SelectedItem="{Binding Collection}"
+                  DisplayMemberBinding="{Binding Title, x:DataType=hid:HidCollection}"
+                  AutomationProperties.AutomationId="UsbHid_Collection"/>
+        <SelectableTextBlock Classes="note" Margin="0,4,0,0" Text="{Binding ReachNote}"
+                             IsVisible="{Binding ReachNote, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+
+        <!-- ══ The report layout ══ -->
+        <TextBlock Classes="heading" Text="{loc:Str HidTools.Section.Layout}"/>
+        <tables:NexaGrid ItemsSource="{Binding Fields}" MaxHeight="220" RowHeight="24" SelectionMode="Extended" CanCopyRows="True"
+                         Background="{DynamicResource Surface2Brush}" BorderThickness="0"
+                         AutomationProperties.AutomationId="UsbHid_Layout">
+            <tables:NexaGridTemplateColumn x:DataType="h:HidFieldRow" Header="{loc:Str HidTools.Column.Kind}" Width="80" SortKey="Kind" Text="{Binding Kind}">
+                <DataTemplate x:DataType="h:HidFieldRow"><TextBlock Classes="cell muted" Text="{Binding Kind}"/></DataTemplate>
+            </tables:NexaGridTemplateColumn>
+            <tables:NexaGridTemplateColumn x:DataType="h:HidFieldRow" Header="{loc:Str HidTools.Column.Report}" Width="60" SortKey="ReportId" Text="{Binding ReportId}">
+                <DataTemplate x:DataType="h:HidFieldRow"><TextBlock Classes="cell muted fixed" Text="{Binding ReportId}"/></DataTemplate>
+            </tables:NexaGridTemplateColumn>
+            <tables:NexaGridTemplateColumn x:DataType="h:HidFieldRow" Header="{loc:Str HidTools.Column.Field}" Width="300" SortKey="Name" Text="{Binding Name}" NamesRow="True">
+                <DataTemplate x:DataType="h:HidFieldRow"><TextBlock Classes="cell" Text="{Binding Name}" ToolTip.Tip="{Binding Name}"/></DataTemplate>
+            </tables:NexaGridTemplateColumn>
+            <tables:NexaGridTemplateColumn x:DataType="h:HidFieldRow" Header="{loc:Str HidTools.Column.Bits}" Width="80" SortKey="Bits" Text="{Binding Bits}">
+                <DataTemplate x:DataType="h:HidFieldRow"><TextBlock Classes="cell muted fixed" Text="{Binding Bits}"/></DataTemplate>
+            </tables:NexaGridTemplateColumn>
+            <tables:NexaGridTemplateColumn x:DataType="h:HidFieldRow" Header="{loc:Str HidTools.Column.Range}" Width="140" SortKey="Range" Text="{Binding Range}">
+                <DataTemplate x:DataType="h:HidFieldRow"><TextBlock Classes="cell muted fixed" Text="{Binding Range}"/></DataTemplate>
+            </tables:NexaGridTemplateColumn>
+        </tables:NexaGrid>
+
+        <!-- ══ Input reports, as they arrive ══ -->
+        <StackPanel IsVisible="{Binding CanMonitor}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,10,0,4">
+                    <Button Classes="row" Content="{loc:Str HidTools.Button.Start}" Command="{Binding StartMonitorCommand}"
+                            IsVisible="{Binding !IsMonitoring}" AutomationProperties.AutomationId="UsbHid_StartMonitor"/>
+                    <Button Classes="row" Content="{loc:Str HidTools.Button.Stop}" Command="{Binding StopMonitorCommand}"
+                            IsVisible="{Binding IsMonitoring}" AutomationProperties.AutomationId="UsbHid_StopMonitor"/>
+                    <Button Classes="row" Content="{loc:Str HidTools.Button.Clear}" Command="{Binding ClearCommand}"
+                            AutomationProperties.AutomationId="UsbHid_Clear"/>
+                </StackPanel>
+                <TextBlock Classes="heading">
+                    <Run Text="{loc:Str HidTools.Section.Input}"/>
+                    <Run Text="{Binding ReportCount}" FontWeight="Normal" Foreground="{DynamicResource TextMutedBrush}"/>
+                </TextBlock>
+            </DockPanel>
+            <tables:NexaGrid ItemsSource="{Binding Reports}" Height="180" RowHeight="24" SelectionMode="Extended" CanCopyRows="True"
+                             Background="{DynamicResource Surface2Brush}" BorderThickness="0"
+                             AutomationProperties.AutomationId="UsbHid_Reports">
+                <tables:NexaGridTemplateColumn x:DataType="h:HidReportRow" Header="{loc:Str HidTools.Column.Time}" Width="96" Text="{Binding Time}" CanSort="False">
+                    <DataTemplate x:DataType="h:HidReportRow"><TextBlock Classes="cell muted fixed" Text="{Binding Time}"/></DataTemplate>
+                </tables:NexaGridTemplateColumn>
+                <tables:NexaGridTemplateColumn x:DataType="h:HidReportRow" Header="{loc:Str HidTools.Column.Report}" Width="50" Text="{Binding Id}" CanSort="False">
+                    <DataTemplate x:DataType="h:HidReportRow"><TextBlock Classes="cell muted fixed" Text="{Binding Id}"/></DataTemplate>
+                </tables:NexaGridTemplateColumn>
+                <tables:NexaGridTemplateColumn x:DataType="h:HidReportRow" Header="{loc:Str HidTools.Column.Bytes}" Width="220" Text="{Binding Hex}" CanSort="False">
+                    <DataTemplate x:DataType="h:HidReportRow"><TextBlock Classes="cell fixed" Text="{Binding Hex}" ToolTip.Tip="{Binding Hex}"/></DataTemplate>
+                </tables:NexaGridTemplateColumn>
+                <tables:NexaGridTemplateColumn x:DataType="h:HidReportRow" Header="{loc:Str HidTools.Column.Decoded}" Width="380" Text="{Binding Values}" NamesRow="True" CanSort="False">
+                    <DataTemplate x:DataType="h:HidReportRow"><TextBlock Classes="cell" Text="{Binding Values}" ToolTip.Tip="{Binding Values}"/></DataTemplate>
+                </tables:NexaGridTemplateColumn>
+            </tables:NexaGrid>
+        </StackPanel>
+
+        <!-- ══ Feature reports: read freely; sending one asks first ══ -->
+        <StackPanel IsVisible="{Binding HasFeatures}">
+            <TextBlock Classes="heading" Text="{loc:Str HidTools.Section.Feature}"/>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <ComboBox Width="90" ItemsSource="{Binding FeatureIds}" SelectedItem="{Binding FeatureId}"
+                          AutomationProperties.AutomationId="UsbHid_FeatureId">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="x:Byte">
+                            <TextBlock Text="{Binding StringFormat='0x{0:X2}'}" FontFamily="Consolas"/>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Classes="row" Content="{loc:Str HidTools.Button.ReadFeature}" Command="{Binding ReadFeatureCommand}"
+                        AutomationProperties.AutomationId="UsbHid_ReadFeature"/>
+            </StackPanel>
+            <SelectableTextBlock Margin="0,4,0,0" FontFamily="Consolas" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"
+                                 Text="{Binding FeatureResult}" IsVisible="{Binding FeatureResult, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+            <DockPanel Margin="0,6,0,0" IsVisible="{Binding CanWrite}">
+                <Button DockPanel.Dock="Right" Classes="row" Content="{loc:Str HidTools.Button.SendFeature}" Command="{Binding SendFeatureCommand}"
+                        AutomationProperties.AutomationId="UsbHid_SendFeature"/>
+                <TextBox Classes="hex" Margin="0,0,6,0" Text="{Binding FeatureHex}" PlaceholderText="{loc:Str HidTools.HexTip}"
+                         ToolTip.Tip="{loc:Str HidTools.HexTip}" AutomationProperties.AutomationId="UsbHid_FeatureHex"/>
+            </DockPanel>
+        </StackPanel>
+
+        <!-- ══ The output report: sending it asks first ══ -->
+        <StackPanel IsVisible="{Binding HasOutput}">
+            <TextBlock Classes="heading" Text="{loc:Str HidTools.Section.Output}"/>
+            <DockPanel IsVisible="{Binding CanWrite}">
+                <Button DockPanel.Dock="Right" Classes="row" Content="{loc:Str HidTools.Button.SendOutput}" Command="{Binding SendOutputCommand}"
+                        AutomationProperties.AutomationId="UsbHid_SendOutput"/>
+                <TextBox Classes="hex" Margin="0,0,6,0" Text="{Binding OutputHex}" PlaceholderText="{loc:Str HidTools.HexTip}"
+                         ToolTip.Tip="{loc:Str HidTools.HexTip}" AutomationProperties.AutomationId="UsbHid_OutputHex"/>
+            </DockPanel>
+        </StackPanel>
+        <SelectableTextBlock Classes="note" Margin="0,4,0,0" Text="{Binding SendResult}"
+                             IsVisible="{Binding SendResult, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+    </StackPanel>
+</UserControl>

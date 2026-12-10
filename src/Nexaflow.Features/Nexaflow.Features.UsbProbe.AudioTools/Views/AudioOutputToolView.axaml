@@ -1,0 +1,77 @@
+<!--
+    An audio output's tile: the endpoint and the format it mixes at; the signal (a tone, a sweep, a WAV), its frequency on a
+    scale with equal travel per octave, its level, and the channel it plays on; Play, Stop, and Identify channels, which names
+    each channel as it sounds.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="using:Nexaflow.Features.UsbProbe.AudioTools"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.UsbProbe.AudioTools.Views.AudioOutputToolView"
+             x:DataType="a:AudioOutputTool">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.label">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+        </Style>
+        <Style Selector="TextBlock.reading">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="8,0,0,0"/>
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel>
+        <SelectableTextBlock Text="{Binding Heading}" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,6"/>
+
+        <Grid ColumnDefinitions="90,*,80" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+            <TextBlock Grid.Row="0" Classes="label" Text="{loc:Str AudioTools.Label.Signal}"/>
+            <ComboBox Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,2" HorizontalAlignment="Stretch"
+                      ItemsSource="{Binding Signals}" SelectedValue="{Binding Signal}"
+                      DisplayMemberBinding="{ReflectionBinding Label}" SelectedValueBinding="{ReflectionBinding Value}"
+                      AutomationProperties.AutomationId="UsbAudio_Signal"/>
+
+            <TextBlock Grid.Row="1" Classes="label" Text="{loc:Str AudioTools.Label.Frequency}"/>
+            <Slider Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="1" SmallChange="0.01" LargeChange="0.1"
+                    Value="{Binding FrequencyPosition}" AutomationProperties.AutomationId="UsbAudio_Frequency"/>
+            <TextBlock Grid.Row="1" Grid.Column="2" Classes="reading" Text="{Binding FrequencyText}"/>
+
+            <TextBlock Grid.Row="2" Classes="label" Text="{loc:Str AudioTools.Label.Level}"/>
+            <Slider Grid.Row="2" Grid.Column="1" Minimum="-60" Maximum="0" SmallChange="1" LargeChange="6"
+                    Value="{Binding Level}" AutomationProperties.AutomationId="UsbAudio_Level"/>
+            <TextBlock Grid.Row="2" Grid.Column="2" Classes="reading" Text="{Binding LevelText}"/>
+
+            <TextBlock Grid.Row="3" Classes="label" Text="{loc:Str AudioTools.Label.Channel}"/>
+            <ComboBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,2" HorizontalAlignment="Stretch"
+                      ItemsSource="{Binding Channels}" SelectedValue="{Binding Channel}"
+                      DisplayMemberBinding="{ReflectionBinding Label}" SelectedValueBinding="{ReflectionBinding Value}"
+                      AutomationProperties.AutomationId="UsbAudio_Channel"/>
+
+            <TextBlock Grid.Row="4" Classes="label" Text="{loc:Str AudioTools.Label.File}" IsVisible="{Binding IsFile}"/>
+            <DockPanel Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,2" IsVisible="{Binding IsFile}">
+                <Button DockPanel.Dock="Right" Classes="row" Content="{loc:Str AudioTools.Button.PickFile}" Command="{Binding PickFileCommand}"
+                        AutomationProperties.AutomationId="UsbAudio_PickFile"/>
+                <SelectableTextBlock Text="{Binding File}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                     Foreground="{DynamicResource TextBrush}" Margin="0,0,6,0"/>
+            </DockPanel>
+        </Grid>
+
+        <WrapPanel Margin="0,8,0,0">
+            <Button Classes="row" Margin="0,0,6,0" Content="{loc:Str AudioTools.Button.Play}" Command="{Binding PlayCommand}"
+                    AutomationProperties.AutomationId="UsbAudio_Play"/>
+            <Button Classes="row" Margin="0,0,12,0" Content="{loc:Str AudioTools.Button.Stop}" Command="{Binding StopCommand}"
+                    AutomationProperties.AutomationId="UsbAudio_Stop"/>
+            <Button Classes="row" Content="{loc:Str AudioTools.Button.Identify}" Command="{Binding IdentifyChannelsCommand}"
+                    ToolTip.Tip="{loc:Str AudioTools.Button.IdentifyTip}"
+                    AutomationProperties.AutomationId="UsbAudio_Identify"/>
+        </WrapPanel>
+
+        <!-- The channel sounding while the channels are walked, large enough to read across the room. -->
+        <TextBlock Text="{Binding Sounding}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" Margin="0,6,0,0"
+                   IsVisible="{Binding Sounding, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+        <SelectableTextBlock Text="{Binding Status}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+    </StackPanel>
+</UserControl>

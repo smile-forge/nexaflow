@@ -14,7 +14,7 @@ public sealed partial class UsbDeviceViewModel
     /// </summary>
     public string GetContext()
     {
-        if (Device is null) return _started ? $"USB device page: no device at '{_target}' right now." : "USB device page: reading the device tree.";
+        if (Device is null) return _started ? $"USB device page: no device at '{_track.Target}' right now." : "USB device page: reading the device tree.";
 
         var sb = new StringBuilder();
         sb.AppendLine($"USB device page for {Title} ({Ids}) at '{Path}'{(IsPresent ? "" : " — unplugged; its tools are stopped until it returns")}.");

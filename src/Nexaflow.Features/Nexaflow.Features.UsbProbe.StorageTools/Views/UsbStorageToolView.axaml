@@ -1,0 +1,40 @@
+<!--
+    A USB disk's tile: each volume the storage stack mounted for it — its name, file system and room, with a bar of how full it
+    is — each opened in a file browser tab; or why there is none.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="using:Nexaflow.Features.UsbProbe.StorageTools"
+             xmlns:v="using:Nexaflow.Features.UsbProbe.StorageTools.Views"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.UsbProbe.StorageTools.Views.UsbStorageToolView"
+             x:DataType="s:UsbStorageTool">
+    <StackPanel Spacing="4">
+        <DockPanel>
+            <Button DockPanel.Dock="Right" Classes="row" Content="{loc:Str StorageTools.Refresh}" Command="{Binding ReadVolumesCommand}"
+                    AutomationProperties.AutomationId="UsbStorage_Refresh"/>
+            <SelectableTextBlock Text="{Binding Note}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"
+                                 IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                 AutomationProperties.AutomationId="UsbStorage_Note"/>
+        </DockPanel>
+        <ItemsControl ItemsSource="{Binding Volumes}" AutomationProperties.AutomationId="UsbStorage_Volumes">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:UsbStorageVolume">
+                    <Grid Margin="0,4" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+                        <SelectableTextBlock Grid.Row="0" Text="{Binding Name}" Foreground="{DynamicResource TextBrush}"/>
+                        <SelectableTextBlock Grid.Row="1" Text="{Binding Facts}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+                        <!-- How full it is: the room used, in the accent. -->
+                        <ProgressBar Grid.Row="2" Height="4" MinHeight="4" Margin="0,4,0,0" Minimum="0" Maximum="1" Value="{Binding UsedFraction}"
+                                     Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource Surface2Brush}"
+                                     IsVisible="{Binding HasRoom}"/>
+                        <Button Grid.Column="1" Grid.RowSpan="3" Classes="row" Margin="10,0,0,0" VerticalAlignment="Center"
+                                Content="{loc:Str StorageTools.Open}"
+                                Command="{Binding $parent[v:UsbStorageToolView].((s:UsbStorageTool)DataContext).OpenVolumeCommand}"
+                                CommandParameter="{Binding}"
+                                AutomationProperties.AutomationId="UsbStorage_OpenVolume"/>
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

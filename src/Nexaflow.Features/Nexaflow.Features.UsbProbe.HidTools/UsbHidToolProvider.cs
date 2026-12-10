@@ -20,8 +20,6 @@ public sealed class UsbHidToolProvider : IUsbToolProvider
 
     internal UsbHidToolProvider(IHidAccess access) => _access = access;
 
-    public Uri Templates { get; } = new("/Nexaflow.Features.UsbProbe.HidTools;component/Views/HidTemplates.xaml", UriKind.Relative);
-
     public IReadOnlyList<IUsbTool> Offer(UsbDeviceNode device, IUsbToolHost host) =>
     [
         .. device.Functions

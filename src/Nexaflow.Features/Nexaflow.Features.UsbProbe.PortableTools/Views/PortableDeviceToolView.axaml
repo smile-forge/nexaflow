@@ -1,0 +1,24 @@
+<!--
+    A phone's or camera's tile: where its files are, opened in a file browser tab; or why Windows has made no portable device of
+    it yet.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="using:Nexaflow.Features.UsbProbe.PortableTools"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.UsbProbe.PortableTools.Views.PortableDeviceToolView"
+             x:DataType="p:PortableDeviceTool">
+    <StackPanel Spacing="4">
+        <SelectableTextBlock Text="{Binding Note}" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}"
+                             IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}"
+                             AutomationProperties.AutomationId="UsbPortable_Note"/>
+        <StackPanel Spacing="4" IsVisible="{Binding Location, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <SelectableTextBlock Text="{Binding Status}" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"
+                                 AutomationProperties.AutomationId="UsbPortable_Location"/>
+            <TextBlock Text="{loc:Str PortableTools.Note.Share}" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}"/>
+            <Button Classes="row" HorizontalAlignment="Left" Margin="0,4,0,0" Content="{loc:Str PortableTools.Open}"
+                    Command="{Binding OpenFilesCommand}"
+                    AutomationProperties.AutomationId="UsbPortable_OpenFiles"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,45 @@
+<!--
+    An audio input's tile: the endpoint and the format it mixes at; a meter per channel — its RMS level filled, its peak marked,
+    the peak in dBFS beside it; and a recording of a chosen length, saved as a float WAV with every channel.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="using:Nexaflow.Features.UsbProbe.AudioTools"
+             xmlns:ctl="using:Nexaflow.Features.UsbProbe.AudioTools.Controls"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.UsbProbe.AudioTools.Views.AudioInputToolView"
+             x:DataType="a:AudioInputTool">
+    <StackPanel>
+        <SelectableTextBlock Text="{Binding Heading}" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,6"/>
+
+        <ItemsControl ItemsSource="{Binding Meters}" AutomationProperties.AutomationId="UsbAudio_Meters">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="a:AudioMeterRow">
+                    <Grid Margin="0,3" ColumnDefinitions="100,*,70">
+                        <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <ctl:AudioLevelBar Grid.Column="1" Height="8" VerticalAlignment="Center" Rms="{Binding RmsFill}" Peak="{Binding PeakFill}"
+                                           Track="{DynamicResource Surface2Brush}" Fill="{DynamicResource AccentBrush}"
+                                           PeakBrush="{DynamicResource TextBrush}"/>
+                        <TextBlock Grid.Column="2" Text="{Binding Text}" Foreground="{DynamicResource TextBrush}" FontFamily="Consolas"
+                                   Margin="8,0,0,0" VerticalAlignment="Center"/>
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <WrapPanel Margin="0,8,0,0">
+            <ComboBox Width="90" Margin="0,0,6,0" ItemsSource="{Binding Durations}" SelectedValue="{Binding Seconds}"
+                      DisplayMemberBinding="{ReflectionBinding Label}" SelectedValueBinding="{ReflectionBinding Value}"
+                      AutomationProperties.AutomationId="UsbAudio_Duration"/>
+            <Button Classes="row" Margin="0,0,6,0" Content="{loc:Str AudioTools.Button.Record}" Command="{Binding RecordCommand}"
+                    AutomationProperties.AutomationId="UsbAudio_Record"/>
+            <Button Classes="row" Content="{loc:Str AudioTools.Button.StopRecording}" Command="{Binding StopRecordingCommand}"
+                    IsVisible="{Binding IsRecording}"
+                    AutomationProperties.AutomationId="UsbAudio_StopRecording"/>
+        </WrapPanel>
+
+        <SelectableTextBlock Text="{Binding Status}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+        <SelectableTextBlock Text="{Binding LastRecording}" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" Margin="0,2,0,0"
+                             IsVisible="{Binding LastRecording, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+    </StackPanel>
+</UserControl>

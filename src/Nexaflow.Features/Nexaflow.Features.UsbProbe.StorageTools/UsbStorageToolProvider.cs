@@ -23,8 +23,6 @@ public sealed class UsbStorageToolProvider : IUsbToolProvider
 
     internal UsbStorageToolProvider(IUsbStorageLocator locator) => _locator = locator;
 
-    public Uri Templates { get; } = new("/Nexaflow.Features.UsbProbe.StorageTools;component/Views/StorageTemplates.xaml", UriKind.Relative);
-
     public IReadOnlyList<IUsbTool> Offer(UsbDeviceNode device, IUsbToolHost host) =>
     [
         .. device.Functions

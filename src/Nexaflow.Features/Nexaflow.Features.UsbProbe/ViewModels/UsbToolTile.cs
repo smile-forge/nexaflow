@@ -1,16 +1,25 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Nexaflow.Features.UsbProbe.Models;
 using Nexaflow.Icons;
 using Nexaflow.Interaction;
+using Nexaflow.Interaction.Tree;
+using Nexaflow.IO.Usb.Browsing;
 using Nexaflow.IO.Usb.Tools;
-using Nexaflow.Visuals.Common.Behaviors;
 
 namespace Nexaflow.Features.UsbProbe.ViewModels;
+
+/// <summary>A tile on the Live tools tab: a tool, or what no tool covers. Wide ones take a row of their own.</summary>
+public abstract class UsbTile : ObservableObject
+{
+    public abstract bool IsWide { get; }
+}
 
 /// <summary>
 /// One live tool on the device page: the tool, the tile around it, and when it runs. A tool runs while its tile is open
 /// and the Live tools tab is in view; collapsing the tile or leaving the tab stops what is live in it.
 /// </summary>
-public sealed partial class UsbToolTile : ObservableObject, IDisposable
+public sealed partial class UsbToolTile : UsbTile, IDisposable
 {
     readonly CancellationTokenSource _lifetime = new();
     bool _inView, _running;
@@ -24,7 +33,7 @@ public sealed partial class UsbToolTile : ObservableObject, IDisposable
 
     public IUsbTool Tool { get; }
     public string Key => Tool.Key;
-    public bool IsWide => Tool.Size == UsbToolSize.Wide;
+    public override bool IsWide => Tool.Size == UsbToolSize.Wide;
 
     /// <summary>The function the tool works through, as the Interfaces tab names it — only on a device with several.</summary>
     public string? FunctionName { get; }
@@ -79,30 +88,41 @@ public sealed partial class UsbToolTile : ObservableObject, IDisposable
     }
 }
 
-/// <summary>A function no live tool covers, with what it is and why nothing here talks to it.</summary>
-public sealed record UsbUncoveredFunction(string Name, string ClassName, string Guidance);
-
 /// <summary>The last tile on the Live tools tab: everything on the device no tool reached, and why.</summary>
-public sealed class UsbUncoveredTile(IReadOnlyList<UsbUncoveredFunction> functions)
+public sealed class UsbUncoveredTile(IReadOnlyList<UsbUncoveredFunction> functions) : UsbTile
 {
     public IReadOnlyList<UsbUncoveredFunction> Functions { get; } = functions;
+
+    public override bool IsWide => true;
 }
 
-/// <summary>One line of what the device's tools did, for the Diagnostics tab.</summary>
-public sealed record UsbToolLogEntry(DateTimeOffset At, string Tool, string Message) : IClipboardText
+/// <summary>
+/// A configuration, interface association, interface or endpoint in the Interfaces tab's tree, under what holds it. Every
+/// node starts open: a device's structure is a few dozen places, read at a glance.
+/// </summary>
+public sealed partial class UsbStructureNode : ObservableObject, ITreeNode, IClipboardText
 {
-    public string Time => At.ToLocalTime().ToString("HH:mm:ss");
-    public string ClipboardText => $"{Time}\t{Tool}\t{Message}";
-}
+    public UsbStructureNode(UsbLocation location)
+    {
+        Location = location;
+        Children.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasChildren));
+    }
 
-/// <summary>An interface association, interface or endpoint in the Interfaces tab's list, indented under its parent.</summary>
-public sealed class UsbStructureRow(Nexaflow.IO.Usb.Browsing.UsbLocation location, int depth) : IClipboardText
-{
     public string ClipboardText => $"{Path}\t{Name}\t{Summary}";
-    public Nexaflow.IO.Usb.Browsing.UsbLocation Location { get; } = location;
+    public UsbLocation Location { get; }
     public string Path => Location.Path;
     public IconRef Icon => UsbIcons.Of(Location);
     public string Name => Location.Name;
     public string Summary => Location.Summary;
-    public System.Windows.Thickness Indent { get; } = new(depth * 18, 0, 0, 0);
+
+    public ObservableCollection<UsbStructureNode> Children { get; } = [];
+
+    IReadOnlyList<ITreeNode> ITreeNode.Children => Children;
+
+    public bool HasChildren => Children.Count > 0;
+
+    [ObservableProperty] private bool _isExpanded = true;
+
+    /// <summary>This node and every one beneath it, in the order the tree shows them.</summary>
+    public IEnumerable<UsbStructureNode> SelfAndBeneath() => Children.SelectMany(c => c.SelfAndBeneath()).Prepend(this);
 }

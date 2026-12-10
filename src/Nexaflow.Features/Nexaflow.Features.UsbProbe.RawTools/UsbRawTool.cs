@@ -15,7 +15,7 @@ using Nexaflow.IO.Usb.Raw;
 using Nexaflow.IO.Usb.Tools;
 using Nexaflow.IO.Usb.Windows;
 using Nexaflow.Plugins;
-using Nexaflow.Visuals.Common.Behaviors;
+using Nexaflow.Features.UsbProbe.RawTools.Models;
 using Nexaflow.Localization;
 using Nexaflow.Interaction;
 
@@ -98,7 +98,7 @@ public sealed class RawTransferRow(RawUsbTransfer transfer) : IClipboardText
 /// </remarks>
 public sealed partial class UsbRawTool : ObservableObject, IUsbTool, IUsbToolDebugDetails
 {
-    const int ShownTransfers = 500;
+
     static readonly TimeSpan Flush = TimeSpan.FromMilliseconds(80);
 
     readonly UsbDeviceNode _device;
@@ -106,13 +106,12 @@ public sealed partial class UsbRawTool : ObservableObject, IUsbTool, IUsbToolDeb
     readonly IRawUsbAccess _access;
     readonly IUsbToolHost _host;
     readonly RawUsbSession _session = new();
-    readonly ConcurrentQueue<RawUsbTransfer> _arrived = new();
+    readonly RawTransferFeed _feed = new();
     readonly CancellationTokenSource _lifetime = new();
     readonly SemaphoreSlim _opening = new(1, 1);
     IRawUsbTransport? _transport;
     CancellationTokenSource? _reading, _writing;
     Timer? _flush;
-    long _total;
     bool _disposed;
 
     internal UsbRawTool(UsbDeviceNode device, UsbFunctionNode function, IRawUsbAccess access, IUsbToolHost host)
@@ -121,7 +120,7 @@ public sealed partial class UsbRawTool : ObservableObject, IUsbTool, IUsbToolDeb
         _function = function;
         _access = access;
         _host = host;
-        _session.Recorded += _arrived.Enqueue;
+        _session.Recorded += _feed.Arrive;
 
         var interfaces = device.InterfacesOf(function);
         Templates = UsbStandardRequests.Reads(interfaces.FirstOrDefault()?.Number ?? function.FunctionInterface ?? 0);
@@ -463,21 +462,16 @@ public sealed partial class UsbRawTool : ObservableObject, IUsbTool, IUsbToolDeb
     // ── Session log (R6) ───────────────────────────────────────────────────────────────────────────────────
 
     /// <summary>The newest transfers first; the whole session is in <see cref="SaveSessionAsync"/>.</summary>
-    public ObservableCollection<RawTransferRow> Transfers { get; } = [];
+    public ObservableCollection<RawTransferRow> Transfers => _feed.Rows;
 
     [ObservableProperty] private long _transferCount;
 
     /// <summary>Moves what arrived since the last flush into the list, keeping the list short.</summary>
     void Drain()
     {
-        var arrived = new List<RawUsbTransfer>();
-        while (_arrived.TryDequeue(out var transfer)) arrived.Add(transfer);
-        if (arrived.Count == 0) return;
-        _total += arrived.Count;
-        foreach (var transfer in arrived.TakeLast(ShownTransfers)) Transfers.Insert(0, new RawTransferRow(transfer));
-        while (Transfers.Count > ShownTransfers) Transfers.RemoveAt(Transfers.Count - 1);
-        TransferCount = _total;
-        ReadCount += arrived.Count(t => t.Kind == RawUsbTransferKind.EndpointIn && t.Succeeded);
+        if (!_feed.Drain()) return;
+        TransferCount = _feed.Total;
+        ReadCount = _feed.PacketsIn;
     }
 
     [RelayCommand]
@@ -485,8 +479,8 @@ public sealed partial class UsbRawTool : ObservableObject, IUsbTool, IUsbToolDeb
     {
         Drain();
         _session.Clear();
-        Transfers.Clear();
-        TransferCount = _total = 0;
+        _feed.Clear();
+        TransferCount = 0;
         ReadCount = 0;
     }
 
@@ -524,7 +518,7 @@ public sealed partial class UsbRawTool : ObservableObject, IUsbTool, IUsbToolDeb
         foreach (var row in Pipes) sb.AppendLine($"  endpoint {row.Pipe.Label}");
         if (IsReading && ReadPipe is { } reading) sb.AppendLine($"Reading 0x{reading.Address:X2}: {ReadCount} packet(s) so far.");
         if (IsWriting) sb.AppendLine("Writing.");
-        sb.AppendLine($"{_total} transfer(s) this session.");
+        sb.AppendLine($"{_feed.Total} transfer(s) this session.");
         foreach (var row in Transfers.Take(5)) sb.AppendLine($"  {row.ClipboardText}");
         return sb.ToString();
     }
@@ -654,8 +648,6 @@ public sealed class UsbRawToolProvider : IUsbToolProvider
     public UsbRawToolProvider() : this(new WinUsbRawAccess()) { }
 
     internal UsbRawToolProvider(IRawUsbAccess access) => _access = access;
-
-    public Uri Templates { get; } = new("/Nexaflow.Features.UsbProbe.RawTools;component/Views/RawTemplates.xaml", UriKind.Relative);
 
     public IReadOnlyList<IUsbTool> Offer(UsbDeviceNode device, IUsbToolHost host) =>
     [

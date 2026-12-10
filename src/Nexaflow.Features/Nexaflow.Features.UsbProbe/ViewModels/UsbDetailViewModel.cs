@@ -3,11 +3,10 @@ using Nexaflow.Icons;
 using Nexaflow.IO.Usb.Browsing;
 using Nexaflow.IO.Usb.Descriptors;
 using Nexaflow.IO.Usb.Descriptors.Layout;
-using Nexaflow.Visuals.Common.Behaviors;
-using Nexaflow.Visuals.Common.Controls;
+
 using Nexaflow.Localization;
 using Nexaflow.Interaction;
-using Nexaflow.Features.UsbProbe.Controls;
+using Nexaflow.Features.UsbProbe.Models;
 
 namespace Nexaflow.Features.UsbProbe.ViewModels;
 

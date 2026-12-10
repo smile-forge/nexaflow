@@ -1,0 +1,17 @@
+<!--
+    A serial function's tile: the COM port Windows made of it, what it is and its driver, and the way to its terminal.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="using:Nexaflow.Features.UsbProbe.SerialLink"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.UsbProbe.SerialLink.Views.SerialLinkToolView"
+             x:DataType="s:SerialLinkTool">
+    <StackPanel Spacing="2">
+        <SelectableTextBlock Text="{Binding Port}" FontSize="18" FontWeight="SemiBold" FontFamily="Consolas" Foreground="{DynamicResource TextBrush}"/>
+        <SelectableTextBlock Text="{Binding Heading}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+        <Button Classes="row" HorizontalAlignment="Left" Margin="0,6,0,0" Content="{loc:Str SerialLink.Open}"
+                Command="{Binding OpenTerminalCommand}" ToolTip.Tip="{loc:Str SerialLink.OpenTip}"
+                AutomationProperties.AutomationId="UsbSerial_OpenTerminal"/>
+    </StackPanel>
+</UserControl>

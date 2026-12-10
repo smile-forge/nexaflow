@@ -1,28 +1,18 @@
 using System.Collections.ObjectModel;
 using System.IO;
-using Nexaflow.IO.Usb.Tools;
-using Nexaflow.Plugins;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Features.Common;
+using Nexaflow.Features.UsbProbe.Models;
+using Nexaflow.Interaction;
 using Nexaflow.IO.Usb.Browsing;
 using Nexaflow.IO.Usb.Inventory;
 using Nexaflow.IO.Usb.Naming;
+using Nexaflow.IO.Usb.Tools;
 using Nexaflow.Localization;
-using Nexaflow.Interaction;
+using Nexaflow.Plugins;
 
 namespace Nexaflow.Features.UsbProbe.ViewModels;
-
-/// <summary>What a Copy item on the USB page copies.</summary>
-public enum UsbCopyKind
-{
-    /// <summary>The place's USB path: <c>3-10.2</c>, what the page, the device page and the agent all take.</summary>
-    Path,
-    /// <summary>A device's Windows instance ID, as Device Manager and <c>pnputil</c> name it.</summary>
-    InstanceId,
-    /// <summary>A device's vendor and product IDs: <c>046D:C332</c>.</summary>
-    Ids,
-}
 
 /// <summary>
 /// The USB page: the machine's buses, hubs, ports and devices as places to go, as the file browser has folders —
@@ -34,8 +24,8 @@ public enum UsbCopyKind
 /// It is live. The inventory reports arrivals, removals and driver changes from a background thread; each is
 /// marshalled here and folded into what is on screen in place — the open location, the selection, the tree's
 /// expansion and the listing's rows all survive — and a device that arrives while the page is open is marked
-/// new until it is looked at. When the open location's device leaves, the page moves to the nearest place that
-/// still exists and says what went.
+/// new until it is looked at (<see cref="UsbArrivals"/>). When the open location's device leaves, the page moves to the
+/// nearest place that still exists and says what went.
 /// </para>
 /// <para>
 /// Every location is a <see cref="UsbBrowser"/> path, so the user (breadcrumbs, <c>&gt;</c> in the AI bar) and
@@ -44,30 +34,28 @@ public enum UsbCopyKind
 /// </remarks>
 public sealed partial class UsbProbeViewModel : ObservableObject, IPageViewModel, IDisposable
 {
+    const int OverviewTab = 0, DescriptorTab = 1;
+
     readonly IUsbDeviceInventory _inventory;
     readonly UsbIdsStore _names;
-    readonly UsbProbeConfig _config;
     readonly IShellServices _shell;
-
+    readonly UsbNamesUpkeep _upkeep;
     readonly UsbDebugCollector _debug;
+    readonly UsbArrivals _arrivals = new();
     readonly CancellationTokenSource _lifetime = new();
-
-    /// <summary>Devices plugged in while the page was open and not looked at since.</summary>
-    readonly HashSet<string> _arrived = new(StringComparer.OrdinalIgnoreCase);
 
     UsbDescriptorMapCache _maps;
     UsbBrowser _browser;
-    bool _started;
-    bool _navigating;
-    bool _disposed;
+    bool _started, _navigating, _disposed, _choosingTab;
+    int _preferredTab;
 
     public UsbProbeViewModel(IUsbDeviceInventory inventory, UsbIdsStore names, UsbProbeConfig config,
         IReadOnlyList<ISubfeatureHandle<IUsbToolProvider>> providers, IShellServices shell, string? location)
     {
         _inventory = inventory;
         _names = names;
-        _config = config;
         _shell = shell;
+        _upkeep = new UsbNamesUpkeep(names, config);
         _debug = new UsbDebugCollector(providers, shell, names);
         _maps = new UsbDescriptorMapCache(names.Current);
         _browser = new UsbBrowser(UsbInventorySnapshot.Empty, _maps);
@@ -97,11 +85,23 @@ public sealed partial class UsbProbeViewModel : ObservableObject, IPageViewModel
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private bool _isBusy;
 
+    /// <summary>The place picked in the tree, which is where the page is — or, for a leaf in view, the place that holds it.</summary>
+    [ObservableProperty] private UsbTreeNode? _selectedTreeNode;
+
     /// <summary>True where the listing holds ports and devices (the columns a device has); false inside a device.</summary>
     [ObservableProperty] private bool _isTopologyListing = true;
 
     /// <summary>The detail pane's tab, kept as the selection moves so a user reading descriptors keeps reading descriptors.</summary>
     [ObservableProperty] private int _detailTab;
+
+    /// <summary>Words the listing's rows are narrowed to: each must be in a row's name, summary, type, port, IDs or driver.</summary>
+    [ObservableProperty] private string _filterText = "";
+
+    /// <summary>What the listing shows of its rows while <see cref="FilterText"/> narrows it; null shows them all.</summary>
+    public Func<object?, bool>? ListingFilter { get; private set; }
+
+    /// <summary>True while <see cref="FilterText"/> leaves none of the open place's rows: the listing says so.</summary>
+    [ObservableProperty] private bool _filterHidesAll;
 
     public bool IsContextReady => _started && !IsBusy;
 
@@ -246,16 +246,10 @@ public sealed partial class UsbProbeViewModel : ObservableObject, IPageViewModel
         _ => SelectedRow?.Location ?? Current,
     };
 
-    UsbDeviceNode? DeviceOf(object? target) => LocationOf(target) is { Kind: UsbLocationKind.Device } location ? location.Device : null;
+    UsbDeviceNode? DeviceOf(object? target) => LocationOf(target) is { } location ? UsbLocationCopy.DeviceOf(location) : null;
 
-    /// <summary>What a Copy item puts on the clipboard for the place its menu was opened on; null where the place has
-    /// none — a bus has no instance ID, the top no path.</summary>
-    internal string? CopyTextOf(object? target, UsbCopyKind kind) => LocationOf(target) is not { } location ? null : kind switch
-    {
-        UsbCopyKind.Path => location.Path.Length > 0 ? location.Path : null,
-        UsbCopyKind.InstanceId => DeviceOf(target)?.InstanceId,
-        _ => DeviceOf(target) is { } device ? $"{device.VendorId:X4}:{device.ProductId:X4}" : null,
-    };
+    /// <summary>What a Copy item puts on the clipboard for the place its menu was opened on; null where the place has none.</summary>
+    internal string? CopyTextOf(object? target, UsbCopyKind kind) => LocationOf(target) is { } location ? UsbLocationCopy.TextOf(location, kind) : null;
 
     bool CanCopyPath(object? target) => CopyTextOf(target, UsbCopyKind.Path) is not null;
     bool CanCopyInstanceId(object? target) => CopyTextOf(target, UsbCopyKind.InstanceId) is not null;
@@ -306,11 +300,11 @@ public sealed partial class UsbProbeViewModel : ObservableObject, IPageViewModel
 
     internal UsbDeviceNode? DeviceInView() => (SelectedRow?.Location ?? Current)?.Device;
 
-    /// <summary>Called by the tree when the user picks a node.</summary>
-    internal void TreeSelected(UsbTreeNode node)
+    /// <summary>The user picked a node in the tree: the page goes there.</summary>
+    partial void OnSelectedTreeNodeChanged(UsbTreeNode? value)
     {
-        if (_navigating || node.IsPlaceholder || node.Path == CurrentPath) return;
-        if (_browser.Resolve(node.Path) is { } location) Go(location);
+        if (_navigating || value is null || value.IsPlaceholder || value.Path == CurrentPath) return;
+        if (_browser.Resolve(value.Path) is { } location) Go(location);
     }
 
     void Go(UsbLocation location, string? select = null)
@@ -323,9 +317,11 @@ public sealed partial class UsbProbeViewModel : ObservableObject, IPageViewModel
             Current = location;
             Visited(location);
             IsTopologyListing = IsTopology(location);
-            Rows.ReplaceAll(_browser.Children(location).Select(c => new UsbListRow(c, IsNew(c))));
+            FilterText = "";
+            Rows.ReplaceAll(_browser.Children(location).Select(c => new UsbListRow(c, _arrivals.IsNew(c))));
             SelectedRow = select is null ? null : Rows.FirstOrDefault(r => r.Path == select);
             Detail = new UsbDetailViewModel(SelectedRow?.Location ?? location);
+            CountShown();
             RevealInTree(location);
             Announce();
         }
@@ -343,20 +339,20 @@ public sealed partial class UsbProbeViewModel : ObservableObject, IPageViewModel
         if (_navigating) return;
         if (value is not null) Visited(value.Location);
         Detail = Current is null ? null : new UsbDetailViewModel(value?.Location ?? Current);
-        ReReadCommand.NotifyCanExecuteChanged();
-        OpenDeviceCommand.NotifyCanExecuteChanged();
-        CopyPathCommand.NotifyCanExecuteChanged();
-        CopyInstanceIdCommand.NotifyCanExecuteChanged();
-        CopyIdsCommand.NotifyCanExecuteChanged();
-        CopyDebugDetailsCommand.NotifyCanExecuteChanged();
-        SaveDebugDetailsCommand.NotifyCanExecuteChanged();
+        NotifyCommands();
     }
 
-    partial void OnIsBusyChanged(bool value) => OnPropertyChanged(nameof(IsContextReady));
+    partial void OnFilterTextChanged(string value)
+    {
+        var words = value.Trim();
+        ListingFilter = words.Length == 0 ? null : item => item is UsbListRow row && row.Matches(words);
+        OnPropertyChanged(nameof(ListingFilter));
+        CountShown();
+    }
 
-    const int OverviewTab = 0, DescriptorTab = 1;
-    int _preferredTab;
-    bool _choosingTab;
+    void CountShown() => FilterHidesAll = ListingFilter is { } shows && Rows.Count > 0 && !Rows.Any(row => shows(row));
+
+    partial void OnIsBusyChanged(bool value) => OnPropertyChanged(nameof(IsContextReady));
 
     /// <summary>The tab the user last chose, where the new item has it; otherwise the one it does have.</summary>
     partial void OnDetailChanged(UsbDetailViewModel? value)
@@ -374,14 +370,10 @@ public sealed partial class UsbProbeViewModel : ObservableObject, IPageViewModel
 
     void Visited(UsbLocation location)
     {
-        if (location.Device is { } device && _arrived.Remove(device.InstanceId))
-        {
-            foreach (var row in Rows.Where(r => r.Device?.InstanceId == device.InstanceId)) row.IsNew = false;
-            SyncTree(Root);
-        }
+        if (!_arrivals.Seen(location)) return;
+        foreach (var row in Rows.Where(r => r.Device?.InstanceId == location.Device!.InstanceId)) row.IsNew = false;
+        SyncTree(Root);
     }
-
-    bool IsNew(UsbLocation location) => location.Kind == UsbLocationKind.Device && _arrived.Contains(location.Device!.InstanceId);
 
     void Announce()
     {
@@ -389,9 +381,14 @@ public sealed partial class UsbProbeViewModel : ObservableObject, IPageViewModel
             .Select(path => (_browser.Resolve(path)?.Name ?? path, path))
             .ToList();
         NavigationChanged?.Invoke(crumbs);
+        UpCommand.NotifyCanExecuteChanged();
+        NotifyCommands();
+    }
+
+    void NotifyCommands()
+    {
         ReReadCommand.NotifyCanExecuteChanged();
         OpenDeviceCommand.NotifyCanExecuteChanged();
-        UpCommand.NotifyCanExecuteChanged();
         CopyPathCommand.NotifyCanExecuteChanged();
         CopyInstanceIdCommand.NotifyCanExecuteChanged();
         CopyIdsCommand.NotifyCanExecuteChanged();
@@ -407,7 +404,7 @@ public sealed partial class UsbProbeViewModel : ObservableObject, IPageViewModel
         SyncTree(node);
     }
 
-    /// <summary>Opens the tree down to and including the place in view and selects it — or, for a leaf, the place that holds it.</summary>
+    /// <summary>Opens the tree down to and including the place in view and picks it — or, for a leaf, the place that holds it.</summary>
     void RevealInTree(UsbLocation location)
     {
         var node = Root;
@@ -425,11 +422,11 @@ public sealed partial class UsbProbeViewModel : ObservableObject, IPageViewModel
             if (!node.IsLoaded) Expand(node);
             node.IsExpanded = true;
         }
-        node.IsSelected = true;
+        SelectedTreeNode = node;
     }
 
     /// <summary>
-    /// Opens the tree down to a device just plugged in, so it shows — with its NEW badge — without being selected: what
+    /// Opens the tree down to a device just plugged in, so it shows — with its New badge — without being picked: what
     /// the reader was looking at stays in view.
     /// </summary>
     void RevealArrival(string path)
@@ -459,7 +456,7 @@ public sealed partial class UsbProbeViewModel : ObservableObject, IPageViewModel
     void SyncTree(UsbTreeNode node)
     {
         if (_browser.Resolve(node.Path) is not { } location) return;
-        node.Describe(location, IsNew(location));
+        node.Describe(location, _arrivals.IsNew(location));
 
         var containers = TreePlaces(location);
         if (!node.IsLoaded)
@@ -507,17 +504,12 @@ public sealed partial class UsbProbeViewModel : ObservableObject, IPageViewModel
     /// <summary>Folds a newer snapshot into the page without losing the user's place.</summary>
     internal void Show(UsbInventorySnapshot snapshot, IReadOnlyList<UsbInventoryChange> changes)
     {
-        string? leftName = null;
-        foreach (var change in changes)
-        {
-            if (change.Kind == UsbInventoryChangeKind.Arrived) _arrived.Add(change.InstanceId);
-            else if (change.Kind == UsbInventoryChangeKind.Removed)
-            {
-                _arrived.Remove(change.InstanceId);
-                if (Current?.Device?.InstanceId is { } id && string.Equals(id, change.InstanceId, StringComparison.OrdinalIgnoreCase))
-                    leftName = Current.Device.DisplayName;
-            }
-        }
+        string? leftName = changes
+            .Where(c => c.Kind == UsbInventoryChangeKind.Removed)
+            .FirstOrDefault(c => string.Equals(Current?.Device?.InstanceId, c.InstanceId, StringComparison.OrdinalIgnoreCase)) is not null
+            ? Current!.Device!.DisplayName
+            : null;
+        _arrivals.Take(changes);
 
         _browser = new UsbBrowser(snapshot, _maps);
         SyncTree(Root);
@@ -538,7 +530,7 @@ public sealed partial class UsbProbeViewModel : ObservableObject, IPageViewModel
         SyncRows(current);
         Detail = new UsbDetailViewModel(SelectedRow?.Location ?? current);
         Announce();
-        if (changes.Count > 0) Status = Describe(changes);
+        if (UsbChangeWords.Describe(changes) is { } said) Status = said;
     }
 
     /// <summary>Updates the listing row by row, so the selection and scroll position stay where they were.</summary>
@@ -549,8 +541,8 @@ public sealed partial class UsbProbeViewModel : ObservableObject, IPageViewModel
         var wanted = new List<UsbListRow>(children.Count);
         foreach (var child in children)
         {
-            if (existing.TryGetValue(child.Path, out var row)) row.Update(child, IsNew(child));
-            else row = new UsbListRow(child, IsNew(child));
+            if (existing.TryGetValue(child.Path, out var row)) row.Update(child, _arrivals.IsNew(child));
+            else row = new UsbListRow(child, _arrivals.IsNew(child));
             wanted.Add(row);
         }
 
@@ -564,22 +556,7 @@ public sealed partial class UsbProbeViewModel : ObservableObject, IPageViewModel
             else if (at != i) Rows.Move(at, i);
         }
         if (SelectedRow is not null && !keep.Contains(SelectedRow)) SelectedRow = null;
-    }
-
-    string Describe(IReadOnlyList<UsbInventoryChange> changes)
-    {
-        var parts = new List<string>();
-        foreach (var change in changes)
-        {
-            string name = change.Device?.DisplayName ?? change.InstanceId;
-            switch (change.Kind)
-            {
-                case UsbInventoryChangeKind.Arrived: parts.Add(Str.Format("UsbProbe.Status.Arrived", name)); break;
-                case UsbInventoryChangeKind.Removed: parts.Add(Str.Format("UsbProbe.Status.Removed", name)); break;
-                case UsbInventoryChangeKind.DriverChanged: parts.Add(Str.Format("UsbProbe.Status.DriverChanged", name)); break;
-            }
-        }
-        return parts.Count == 0 ? Status : string.Join(" · ", parts);
+        CountShown();
     }
 
     string Summary()
@@ -590,21 +567,16 @@ public sealed partial class UsbProbeViewModel : ObservableObject, IPageViewModel
 
     // ── Device names ───────────────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>The monthly look for a newer usb.ids, when Options allows it — off the UI thread, and silent unless it fails.</summary>
-    void CheckNamesInBackground()
+    /// <summary>The monthly look for a newer usb.ids — off the UI thread, and silent unless it fails.</summary>
+    void CheckNamesInBackground() => _ = Task.Run(async () =>
     {
-        if (!_config.CheckDeviceNamesMonthly || !_names.IsCheckDue()) return;
-        _ = Task.Run(async () =>
+        try
         {
-            try
-            {
-                var result = await _names.UpdateAsync(_lifetime.Token).ConfigureAwait(false);
-                if (result.Outcome == UsbIdsUpdateOutcome.Failed)
-                    await _shell.RunOnUiAsync(() => Status = Str.Format("UsbProbe.Status.NamesCheckFailed", result.Message)).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) { }
-        });
-    }
+            if (await _upkeep.CheckIfDueAsync(_lifetime.Token).ConfigureAwait(false) is { } failed)
+                await _shell.RunOnUiAsync(() => Status = Str.Format("UsbProbe.Status.NamesCheckFailed", failed)).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) { }
+    });
 
     void OnNamesChanged(object? sender, EventArgs e) => _ = ApplyNamesAsync();
 

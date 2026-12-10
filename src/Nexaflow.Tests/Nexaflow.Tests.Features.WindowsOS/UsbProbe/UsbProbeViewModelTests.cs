@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.UsbProbe;
+using Nexaflow.Features.UsbProbe.Models;
 using Nexaflow.Features.UsbProbe.ViewModels;
 using Nexaflow.Icons;
 using Nexaflow.IO.Usb.Browsing;
@@ -137,7 +138,7 @@ public class UsbProbeViewModelTests
         Assert.AreEqual("1-2", hub.Path, "the empty root ports are leaves, so listing rows rather than tree nodes");
         var lg = hub.Children.Single(c => c.Path == "1-2.4");
         Assert.AreEqual(0, lg.Children.Count, "what a device is made of is the listing's and its own page's, not the tree's");
-        var selected = Flatten(vm.Root).Single(n => n.IsSelected);
+        var selected = vm.SelectedTreeNode!;
         Assert.AreEqual("1-2.4", selected.Path, "inside a device, the tree holds the device selected");
     }
 
@@ -169,7 +170,7 @@ public class UsbProbeViewModelTests
         Assert.IsTrue(hub.IsExpanded, "the hub it was plugged into opens, so it shows");
         var arrived = hub.Children.Single(c => c.Path == "1-2.1");
         Assert.IsTrue(arrived.IsNew);
-        Assert.IsFalse(arrived.IsSelected);
+        Assert.AreNotSame(arrived, vm.SelectedTreeNode, "what was picked stays picked");
         Assert.AreEqual("1", vm.CurrentPath, "what was open stays open");
     }
 

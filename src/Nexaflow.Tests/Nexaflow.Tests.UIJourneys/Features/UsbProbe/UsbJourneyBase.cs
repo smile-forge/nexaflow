@@ -77,8 +77,19 @@ public abstract class UsbJourneyBase : OptionsOverlayJourney
         if (!WaitForFs(() => ai.Properties.HasKeyboardFocus.ValueOrDefault, 2)) return false;
         Keyboard.Type($"> {path}");
         Keyboard.Type(VirtualKeyShort.RETURN);
-        return WaitForFs(() => WaitForId("Usb_DetailPath", 1)?.AsTextBox().Text == path, Affordable(5));
+        return WaitForFs(() => TextOf("Usb_DetailPath") == path, Affordable(5));
     }
+
+    /// <summary>What a piece of text on the page reads: a box's value, or what a text says it is.</summary>
+    protected string? TextOf(string automationId) =>
+        WaitForId(automationId, 1) is { } element ? element.Patterns.Value.PatternOrDefault?.Value.ValueOrDefault ?? element.Name : null;
+
+    /// <summary>A list's rows: a grid shows each as a data item.</summary>
+    protected static AutomationElement[] RowsOf(AutomationElement grid) =>
+        grid.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.DataItem));
+
+    /// <summary>Whether a grid's row is the one selected.</summary>
+    protected static bool IsSelected(AutomationElement row) => row.Patterns.SelectionItem.PatternOrDefault?.IsSelected.ValueOrDefault ?? false;
 
     /// <summary>Goes to the device on the USB page and opens it on its own page with Open device.</summary>
     protected bool OpenDevicePage(UsbDeviceNode device)

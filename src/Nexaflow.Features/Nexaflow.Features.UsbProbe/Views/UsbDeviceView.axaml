@@ -1,0 +1,237 @@
+<!--
+    A device's page: which device this is with the two things to do with it as a whole; a band while it is unplugged; and four
+    tabs — what it is, its live tools as tiles (each drawn by the view its own assembly ships, in as many columns as fit), what
+    it is made of beside the selected part's detail, and what is wrong with it and what its tools did.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.UsbProbe.ViewModels"
+             xmlns:models="using:Nexaflow.Features.UsbProbe.Models"
+             xmlns:v="using:Nexaflow.Features.UsbProbe.Views"
+             xmlns:ctl="using:Nexaflow.Features.UsbProbe.Controls"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:viewing="using:Nexaflow.Visuals.Avalonia.Common.Viewing"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
+             xmlns:trees="using:Nexaflow.Visuals.Avalonia.Common.Trees"
+             x:Class="Nexaflow.Features.UsbProbe.Views.UsbDeviceView"
+             x:DataType="vm:UsbDeviceViewModel"
+             AutomationProperties.AutomationId="UsbDeviceView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.UsbProbe/Views/UsbStyles.axaml"/>
+        <!-- Each tile's container takes the tile's width: a wide tool a row of its own. -->
+        <Style Selector="ItemsControl#TileList > ContentPresenter" x:DataType="vm:UsbTile">
+            <Setter Property="ctl:ColumnTilePanel.IsWide" Value="{Binding IsWide}"/>
+        </Style>
+        <Style Selector="trees|NexaTree#StructureTree trees|NexaTreeItem" x:DataType="vm:UsbStructureNode">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="F5" Command="{Binding ReReadCommand}"/>
+    </UserControl.KeyBindings>
+
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+
+        <!-- ══ Which device this is, and the two things to do with it as a whole ══ -->
+        <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="12,8">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Spacing="4">
+                    <ProgressBar Classes="busy" Margin="0,0,8,0" IsVisible="{Binding IsBusy}"/>
+                    <Button Classes="row" Command="{Binding OpenInExplorerCommand}" Content="{loc:Str UsbProbe.Device.Toolbar.ShowInTree}"
+                            ToolTip.Tip="{loc:Str UsbProbe.Device.Toolbar.ShowInTreeTip}"
+                            AutomationProperties.AutomationId="UsbDevice_ShowInTree"/>
+                    <Button Classes="row" Command="{Binding ReReadCommand}" Content="{loc:Str UsbProbe.Device.Toolbar.ReRead}"
+                            ToolTip.Tip="{loc:Str UsbProbe.Device.Toolbar.ReReadTip}"
+                            AutomationProperties.AutomationId="UsbDevice_ReRead"/>
+                </StackPanel>
+                <icons:IconGlyph DockPanel.Dock="Left" Icon="{Binding Icon}" FontSize="28" Foreground="{DynamicResource AccentBrush}"
+                                 Margin="0,0,12,0" VerticalAlignment="Center"/>
+                <StackPanel VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <SelectableTextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                        <SelectableTextBlock Classes="note fixed" Text="{Binding Ids}" VerticalAlignment="Bottom" Margin="0,0,0,2"/>
+                        <SelectableTextBlock Classes="note fixed" Text="{Binding Path}" VerticalAlignment="Bottom" Margin="0,0,0,2"
+                                             AutomationProperties.AutomationId="UsbDevice_Path"/>
+                    </StackPanel>
+                    <SelectableTextBlock Classes="note" Text="{Binding Subtitle}"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ══ Unplugged: the page waits for it, and says so ══ -->
+        <Border Grid.Row="1" Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
+                Padding="12,6" IsVisible="{Binding !IsPresent}">
+            <SelectableTextBlock Classes="value" Text="{loc:Str UsbProbe.Device.Unplugged}"/>
+        </Border>
+
+        <TabControl Grid.Row="2" Classes="sections" Margin="8,6,8,0" SelectedIndex="{Binding SelectedTab, Mode=TwoWay}">
+
+            <!-- ══ Overview ══ -->
+            <TabItem Header="{loc:Str UsbProbe.Device.Tab.Overview}" AutomationProperties.AutomationId="UsbDevice_Tab_Overview">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <v:UsbFactsView Margin="4,8" Groups="{Binding FactGroups}"/>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ══ Live tools ══ A tool runs while its tile is open and this tab is shown. -->
+            <TabItem Header="{loc:Str UsbProbe.Device.Tab.Tools}" AutomationProperties.AutomationId="UsbDevice_Tab_Tools">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <SelectableTextBlock Classes="note" Margin="4,10" Text="{Binding NoTools}" IsVisible="{Binding NoTools, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                             AutomationProperties.AutomationId="UsbDevice_NoTools"/>
+                        <ItemsControl x:Name="TileList" ItemsSource="{Binding Tiles}" Margin="2,8"
+                                      AutomationProperties.AutomationId="UsbDevice_Tiles">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <ctl:ColumnTilePanel MinColumnWidth="400" Spacing="10"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.DataTemplates>
+                                <!-- A tool: its header toggles it open, and open it shows the tool's own view — or why it would not start. -->
+                                <DataTemplate DataType="vm:UsbToolTile" x:DataType="vm:UsbToolTile">
+                                    <Border Classes="tile">
+                                        <DockPanel>
+                                            <ToggleButton DockPanel.Dock="Top" Classes="tileHeader" IsChecked="{Binding IsExpanded}"
+                                                          ToolTip.Tip="{Binding Tool.Description}"
+                                                          AutomationProperties.Name="{Binding Tool.Title}"
+                                                          AutomationProperties.AutomationId="UsbDevice_TileToggle">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Left" Classes="chevron"/>
+                                                    <Ellipse DockPanel.Dock="Right" Classes="busy" IsVisible="{Binding Tool.IsBusy}"/>
+                                                    <icons:IconGlyph DockPanel.Dock="Left" Icon="{Binding Tool.Icon}" FontSize="20"
+                                                                     Foreground="{DynamicResource AccentBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                                    <StackPanel>
+                                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                                            <TextBlock Text="{Binding Tool.Title}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                                            <TextBlock Text="{Binding FunctionName}" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis"
+                                                                       IsVisible="{Binding FunctionName, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding Tool.Status}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11"
+                                                                   TextTrimming="CharacterEllipsis"/>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </ToggleButton>
+                                            <Panel Margin="10,0,10,10" IsVisible="{Binding IsExpanded}">
+                                                <SelectableTextBlock Classes="value" Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}"
+                                                                     IsVisible="{Binding HasError}"/>
+                                                <viewing:ModelHost Model="{Binding Tool}" IsVisible="{Binding !HasError}"/>
+                                            </Panel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+
+                                <!-- What no tool covers, and why. -->
+                                <DataTemplate DataType="vm:UsbUncoveredTile" x:DataType="vm:UsbUncoveredTile">
+                                    <Border Classes="tile uncovered">
+                                        <StackPanel>
+                                            <TextBlock Classes="section" Text="{loc:Str UsbProbe.Device.Tools.Uncovered}"/>
+                                            <ItemsControl ItemsSource="{Binding Functions}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="models:UsbUncoveredFunction">
+                                                        <StackPanel Margin="0,4">
+                                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                                <SelectableTextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                                                <SelectableTextBlock Classes="note" Text="{Binding ClassName}"/>
+                                                            </StackPanel>
+                                                            <SelectableTextBlock Classes="note" Text="{Binding Guidance}"/>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.DataTemplates>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ══ Interfaces ══ What the device is made of, beside the picked part's detail. -->
+            <TabItem Header="{loc:Str UsbProbe.Device.Tab.Interfaces}" AutomationProperties.AutomationId="UsbDevice_Tab_Interfaces">
+                <Grid Margin="0,8,0,0" ColumnDefinitions="400,5,*">
+                    <Border Grid.Column="0" MinWidth="200" Background="{DynamicResource SurfaceBrush}">
+                        <trees:NexaTree x:Name="StructureTree" Roots="{Binding Structure}" SelectedNode="{Binding SelectedStructure}" Padding="2,4"
+                                        AutomationProperties.AutomationId="UsbDevice_Structure">
+                            <trees:NexaTree.ItemTemplate>
+                                <DataTemplate x:DataType="vm:UsbStructureNode">
+                                    <StackPanel Orientation="Horizontal" ToolTip.Tip="{Binding Summary}">
+                                        <icons:IconGlyph Classes="place" Icon="{Binding Icon}"/>
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
+                                        <TextBlock Text="{Binding Summary}" VerticalAlignment="Center" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource TextMutedBrush}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </trees:NexaTree.ItemTemplate>
+                        </trees:NexaTree>
+                    </Border>
+                    <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="Transparent"/>
+                    <v:UsbDetailView Grid.Column="2" MinWidth="300" Detail="{Binding StructureDetail}" SelectedTab="{Binding StructureDetailTab, Mode=TwoWay}"/>
+                </Grid>
+            </TabItem>
+
+            <!-- ══ Diagnostics ══ What is wrong, the debug details for the developers, and what the tools did. -->
+            <TabItem Header="{loc:Str UsbProbe.Device.Tab.Diagnostics}" AutomationProperties.AutomationId="UsbDevice_Tab_Diagnostics">
+                <Grid Margin="4,8,4,0" RowDefinitions="Auto,*">
+                    <StackPanel Grid.Row="0" Margin="0,0,0,12">
+                        <TextBlock Classes="section" Text="{loc:Str UsbProbe.Device.Diagnostics.Problems}"/>
+                        <SelectableTextBlock Classes="note" Text="{loc:Str UsbProbe.Device.Diagnostics.NoProblems}" IsVisible="{Binding !HasProblems}"/>
+                        <ItemsControl ItemsSource="{Binding Problems}" AutomationProperties.AutomationId="UsbDevice_Problems">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <SelectableTextBlock Classes="value" Text="{Binding}" Margin="0,1"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Classes="section" Text="{loc:Str UsbProbe.Device.Diagnostics.Debug}" Margin="0,12,0,4"/>
+                        <SelectableTextBlock Classes="note" Text="{loc:Str UsbProbe.Device.Diagnostics.DebugNote}"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0" Spacing="6">
+                            <Button Classes="row" Command="{Binding CopyDebugDetailsCommand}"
+                                    AutomationProperties.AutomationId="UsbDevice_CopyDebug">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <icons:IconGlyph Icon="fluent:copy" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{loc:Str UsbProbe.Device.Diagnostics.CopyDebug}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="row" Command="{Binding SaveDebugDetailsCommand}"
+                                    AutomationProperties.AutomationId="UsbDevice_SaveDebug">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <icons:IconGlyph Icon="fluent:save" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{loc:Str UsbProbe.Device.Diagnostics.SaveDebug}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+                    <DockPanel Grid.Row="1">
+                        <TextBlock DockPanel.Dock="Top" Classes="section" Text="{loc:Str UsbProbe.Device.Diagnostics.Activity}"/>
+                        <tables:NexaGrid ItemsSource="{Binding Log}" RowHeight="24" SelectionMode="Extended" CanCopyRows="True"
+                                         Background="{DynamicResource SurfaceBrush}" BorderThickness="0"
+                                         AutomationProperties.AutomationId="UsbDevice_Log">
+                            <tables:NexaGridTemplateColumn x:DataType="models:UsbToolLogEntry" Header="{loc:Str UsbProbe.Device.Log.Time}" Width="80"
+                                                           Text="{Binding Time}" CanSort="False">
+                                <DataTemplate x:DataType="models:UsbToolLogEntry"><TextBlock Classes="cell muted fixed" Text="{Binding Time}"/></DataTemplate>
+                            </tables:NexaGridTemplateColumn>
+                            <tables:NexaGridTemplateColumn x:DataType="models:UsbToolLogEntry" Header="{loc:Str UsbProbe.Device.Log.Tool}" Width="160"
+                                                           SortKey="Tool" Text="{Binding Tool}">
+                                <DataTemplate x:DataType="models:UsbToolLogEntry"><TextBlock Classes="cell muted" Text="{Binding Tool}"/></DataTemplate>
+                            </tables:NexaGridTemplateColumn>
+                            <tables:NexaGridTemplateColumn x:DataType="models:UsbToolLogEntry" Header="{loc:Str UsbProbe.Device.Log.Message}" Width="700"
+                                                           Text="{Binding Message}" NamesRow="True" CanSort="False">
+                                <DataTemplate x:DataType="models:UsbToolLogEntry"><TextBlock Classes="cell" Text="{Binding Message}" ToolTip.Tip="{Binding Message}"/></DataTemplate>
+                            </tables:NexaGridTemplateColumn>
+                        </tables:NexaGrid>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+        </TabControl>
+
+        <!-- ══ Status line ══ -->
+        <Border Grid.Row="3" Classes="statusBar">
+            <SelectableTextBlock Text="{Binding Status}" AutomationProperties.AutomationId="UsbDevice_Status"/>
+        </Border>
+    </Grid>
+</UserControl>
