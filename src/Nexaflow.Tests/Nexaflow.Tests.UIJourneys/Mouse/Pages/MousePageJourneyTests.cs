@@ -56,33 +56,65 @@ public class MousePageJourneyTests : UiJourneyTestBase
                                         .Select(key => key["page:".Length..]);
 
     /// <summary>
-    /// Each of the ribbon's page buttons clicked in turn, and the page that comes forward noted. A tab the click opened is closed by
-    /// its ✕; one already open is left as it was. The ribbon is found again for every button: a tab opened or closed redraws it.
+    /// Each of the ribbon's pages opened in turn — those on the ribbon by their buttons, those it has no room for from its More… — and
+    /// the page that comes forward noted. A tab the click opened is closed by its ✕; one already open is left as it was.
     /// </summary>
     private void OpenFromTheRibbon(HashSet<string> opened)
     {
-        var count = RibbonPageButtons().Count();
-        for (var i = 0; i < count; i++)
-        {
-            if (RibbonPageButtons().ElementAtOrDefault(i) is not { } button) break;
-            var label = button.Name;
-            var before = TabIds();
-            var front = FrontTabId();
+        foreach (var id in ButtonIds(RibbonPagePrefix))
+            OpenThePage(opened, id, () => WaitForId(id, 3));
 
-            button.Click();
-            Wait.UntilInputIsProcessed();
-            var came = Retry.WhileNull(() => FrontTabId() is { } id && (id != front || !before.Contains(id)) ? id : null,
-                                       TimeSpan.FromSeconds(5)).Result;
-            if (App.HasExited)
+        if (WaitForId(OverflowId, 1) is null) return;
+        ClickId(OverflowId);
+        var overflowed = ButtonIds(OverflowPagePrefix);
+        Check($"More… lists the pages the ribbon has no room for ({overflowed.Count})", () => overflowed.Count > 0);
+        ClickId(OverflowId);   // put away again, so each page is reached as a user would, More… first
+
+        foreach (var id in overflowed)
+            OpenThePage(opened, id, () =>
             {
-                Check($"the app is still up after the ribbon's '{label}'", () => false);
-                return;
-            }
-            if (came is null) continue;   // a ribbon item that runs a command rather than opening a page
+                if (WaitForId(id, 1) is null) ClickId(OverflowId);
+                return WaitForId(id, 3);
+            });
+    }
 
-            if (came.StartsWith(TabPrefix, StringComparison.Ordinal)) opened.Add(came[TabPrefix.Length..]);
-            if (!before.Contains(came)) CloseByItsCross(came);
+    private const string RibbonPagePrefix = "Ribbon_", OverflowPagePrefix = "RibbonOverflow_", OverflowId = "Chrome_RibbonOverflow";
+
+    /// <summary>The ids of the buttons on screen whose id starts with <paramref name="prefix"/>, in the order they stand.</summary>
+    private List<string> ButtonIds(string prefix)
+        => [.. MainWindow.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
+                         .Select(button => button.Properties.AutomationId.ValueOrDefault ?? "")
+                         .Where(id => id.StartsWith(prefix, StringComparison.Ordinal))
+                         .Distinct()];
+
+    /// <summary>
+    /// The page behind the button <paramref name="find"/> brings on screen opened by a click, and the page that comes forward noted. A
+    /// tab the click opened — the strip holds one more — is closed by its ✕; one already open is left as it was. Tabs are counted, not
+    /// told apart by id: every folder's tab is the file pane's.
+    /// </summary>
+    private void OpenThePage(HashSet<string> opened, string buttonId, Func<AutomationElement?> find)
+    {
+        var button = find();
+        Check($"the ribbon's {buttonId} is on screen to click", () => button is not null);
+        if (button is null) return;
+
+        var count = Tabs().Count;
+        var front = FrontTabId();
+        button.Click();
+        Wait.UntilInputIsProcessed();
+        var came = Retry.WhileNull(() => FrontTabId() is { } id && (id != front || Tabs().Count != count) ? id : null,
+                                   TimeSpan.FromSeconds(5)).Result;
+        if (App.HasExited)
+        {
+            Check($"the app is still up after the ribbon's {buttonId}", () => false);
+            return;
         }
+        if (came is null) return;   // the page was already in front
+
+        if (came.StartsWith(TabPrefix, StringComparison.Ordinal)) opened.Add(came[TabPrefix.Length..]);
+        var added = Tabs().Count - count;
+        Check($"the ribbon's {buttonId} opens one tab at most ({added})", () => added <= 1);
+        if (added > 0) CloseByItsCross(came, count);
     }
 
     private void AddEveryCataloguedPage()
@@ -103,26 +135,37 @@ public class MousePageJourneyTests : UiJourneyTestBase
         Check("Done puts the editor away", () => WaitForGone("Chrome_RibbonEditor", 5));
     }
 
-    /// <summary>The tab carrying <paramref name="tabId"/> closed by its ✕, the pointer brought over it first, as the ✕ shows only then.</summary>
-    private void CloseByItsCross(string tabId)
+    /// <summary>
+    /// The tab in front, carrying <paramref name="tabId"/>, closed by its ✕ — once it stands still, as a tab brought forward is drawn
+    /// afresh at the front of the strip — the pointer brought over it first, as the ✕ shows only then; the strip is left holding
+    /// <paramref name="count"/> tabs.
+    /// </summary>
+    private void CloseByItsCross(string tabId, int count)
     {
-        var tab = Tabs().FirstOrDefault(item => item.Properties.AutomationId.ValueOrDefault == tabId);
-        var close = tab?.FindFirstDescendant(cf => cf.ByControlType(ControlType.Button));
-        Check($"the {tabId} tab carries its ✕", () => close is not null);
-        if (close is null) return;
+        var crossId = "CloseTab_" + tabId[TabPrefix.Length..];
+        var still = Retry.WhileFalse(() =>
+        {
+            var first = WaitForId(tabId, 1)?.BoundingRectangle;
+            Thread.Sleep(150);
+            return first is { } at && WaitForId(tabId, 1)?.BoundingRectangle == at;
+        }, TimeSpan.FromSeconds(5)).Result;
+        Check($"the {tabId} tab stands still to be closed", () => still);
 
-        Mouse.MoveTo(CentreOf(tab!));
-        close.Click();
+        if (WaitForId(tabId, 1) is { } tab) Mouse.MoveTo(CentreOf(tab));
+        var cross = WaitForId(crossId, 3);
+        Check($"the {tabId} tab carries its ✕", () => cross is not null);
+        if (cross is null) return;
+
+        cross.Click();
         Wait.UntilInputIsProcessed();
-        Check($"its ✕ closes the {tabId} tab", () => Retry.WhileFalse(() => !TabIds().Contains(tabId), TimeSpan.FromSeconds(5)).Result);
+        var closed = Retry.WhileFalse(() => Tabs().Count == count, TimeSpan.FromSeconds(5)).Result;
+        var left = string.Join(", ", Tabs().Select(item => item.Properties.AutomationId.ValueOrDefault));
+        Check($"its ✕ closes the {tabId} tab (the strip holds {left})", () => closed);
     }
 
     private List<AutomationElement> Tabs()
         => [.. MainWindow.FindAllDescendants(cf => cf.ByAutomationId("TabStrip"))
                          .SelectMany(strip => strip.FindAllDescendants(cf => cf.ByControlType(ControlType.TabItem)))];
-
-    private HashSet<string> TabIds()
-        => Tabs().Select(tab => tab.Properties.AutomationId.ValueOrDefault ?? "").ToHashSet(StringComparer.Ordinal);
 
     /// <summary>The id of the tab in front, or null when none is.</summary>
     private string? FrontTabId()

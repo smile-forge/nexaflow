@@ -41,27 +41,31 @@ public class MouseViewerJourneyTests : SampleSweepJourney
     }
 
     /// <summary>
-    /// The row of <paramref name="name"/> wheeled wholly into the list, as a user scrolls to it, then double-clicked on its name.
-    /// A row is found again after every turn of the wheel: the list hands its rows on to other files as it scrolls.
+    /// The row of <paramref name="name"/> wheeled into the list, as a user scrolls to it, then double-clicked on its name: wholly in,
+    /// clear of the room a horizontal scroll bar takes, or as far in as the wheel brings it — the last rows of a folder can go no
+    /// further. A row is found again after every turn of the wheel: the list hands its rows on to other files as it scrolls.
     /// </summary>
     protected override bool OpenRow(string name)
     {
         var list = WaitForId("FileListView", 5);
         if (list is null) return false;
 
+        double? wasAt = null;
         for (var turns = 0; turns < 60; turns++)
         {
             if (Row(name, list) is not { } row) return false;
+            var r = row.BoundingRectangle;
             var (inside, below) = Where(row, list);
-            if (inside)
+            var asFarAsItGoes = wasAt == r.Top && r.Top + r.Height / 2 < list.BoundingRectangle.Bottom;
+            if (inside || asFarAsItGoes)
             {
-                var r = row.BoundingRectangle;
                 Mouse.MoveTo(new Point(r.X + Math.Min(60, r.Width / 2), r.Y + (r.Height / 2)));
                 Mouse.DoubleClick();
                 Wait.UntilInputIsProcessed();
                 return true;
             }
 
+            wasAt = r.Top;
             Mouse.MoveTo(new Point(list.BoundingRectangle.X + (list.BoundingRectangle.Width / 2), list.BoundingRectangle.Y + (list.BoundingRectangle.Height / 2)));
             Mouse.Scroll(below ? -1 : 1);
             Wait.UntilInputIsProcessed();

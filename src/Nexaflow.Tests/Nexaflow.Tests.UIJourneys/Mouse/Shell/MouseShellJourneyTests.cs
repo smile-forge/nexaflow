@@ -1,3 +1,4 @@
+using System.IO;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
@@ -11,7 +12,9 @@ namespace Nexaflow.Tests.UIJourneys.MouseJourneys;
 /// A user who works with the mouse and their eyes goes round the shell: opens a page from the ribbon, brings a tab forward and
 /// closes it by its ✕, splits the window from the strip's menu and closes the pane again, opens the ribbon editor and puts it away,
 /// opens Options and every section it lists, opens the workspace's configuration from the workspace menu, opens the messages, and
-/// clicks a crumb and the window's frame. Every press is the mouse's, on what the user sees; nothing crashes.
+/// clicks a crumb and the window's frame; sends a tab to a window of its own and closes it; lets Rename and Delete ask and cancels
+/// them; copies a file and pastes it beside itself; and sends the AI bar what is typed. Every press is the mouse's, on what the user
+/// sees; nothing crashes.
 /// </summary>
 [TestClass]
 [CoversNode("core-ux")]
@@ -27,15 +30,23 @@ public class MouseShellJourneyTests : UiJourneyTestBase
     [JourneyCovers("shell:messages")]
     [JourneyCovers("shell:chrome-breadcrumb")]
     [JourneyCovers("shell:chrome-frame")]
+    [JourneyCovers("shell:window-handling")]
+    [JourneyCovers("shell:chrome-prompts")]
+    [JourneyCovers("shell:shell-clipboard")]
+    [JourneyCovers("shell:chat-interface")]
     public void A_mouse_user_goes_round_the_shell()
     {
         RunStep("a ribbon item opens its page, a click brings a tab forward, and its ✕ closes it", TabsByMouse);
         RunStep("the strip's menu splits the window, and the new pane's menu closes it", PanesByMouse);
+        RunStep("a tab's menu opens it in a window of its own, and that window's close button closes it", WindowsByMouse);
         RunStep("the ribbon editor opens, and Cancel puts it away", RibbonEditorByMouse);
         RunStep("Options opens every section it lists, and Cancel puts it away", OptionsByMouse);
         RunStep("the workspace menu opens the workspace's configuration, and it is put away", WorkspaceByMouse);
         RunStep("the messages open, and a second click closes them", MessagesByMouse);
         RunStep("a crumb is clicked, and the window is maximised and restored", FrameByMouse);
+        RunStep("Rename and Delete ask first, and Cancel leaves the file as it was", PromptsByMouse);
+        RunStep("Copy and Paste put a copy of a file beside it", ClipboardByMouse);
+        RunStep("the AI bar is clicked into, sent what is typed, and its answer put away", AiBarByMouse);
         AssertJourney();
     }
 
@@ -160,6 +171,112 @@ public class MouseShellJourneyTests : UiJourneyTestBase
     }
 
     // ── What the mouse aims at ───────────────────────────────────────────────────────────────────────────────────────
+
+    private void WindowsByMouse()
+    {
+        // A page of its own from the ribbon, to send to a window of its own.
+        ClickId("Ribbon_Solver");
+        const string id = "TabItem_Solver";
+        var tab = Retry.WhileNull(() => Tabs().FirstOrDefault(item => item.Properties.AutomationId.ValueOrDefault == id), TimeSpan.FromSeconds(5)).Result;
+        Check("the ribbon opens a page to send to a window of its own", () => tab is not null);
+        if (tab is null) return;
+
+        RightClickAt(CentreOf(tab));
+        var open = MenuItemNamed("Open in New Window");
+        Check("the tab's menu offers Open in New Window", () => open is not null);
+        open?.Click();
+
+        var window = Retry.WhileNull(() => App.GetAllTopLevelWindows(Automation)
+                                              .FirstOrDefault(w => w.FindFirstDescendant(cf => cf.ByAutomationId(id)) is not null
+                                                                   && w.FindFirstDescendant(cf => cf.ByAutomationId("TabItem_FileSystem")) is null),
+                                     TimeSpan.FromSeconds(10)).Result;
+        Check($"the tab opens in a window of its own ({id})", () => window is not null);
+        if (window is null) return;
+
+        window.FindFirstDescendant(cf => cf.ByAutomationId("Chrome_Close"))?.Click();
+        Check("that window's close button closes it",
+              () => Retry.WhileFalse(() => App.GetAllTopLevelWindows(Automation).Length == 1, TimeSpan.FromSeconds(10)).Result);
+        Check("the app is still up", () => !App.HasExited);
+    }
+
+    /// <summary>A folder of the journey's own holding one file, which the file pane is taken to.</summary>
+    private string FolderWithANote()
+    {
+        if (_scratch.Length == 0)
+        {
+            _scratch = TestTemp.CreateSubdirectory("mouse-shell-").FullName;
+            File.WriteAllText(Path.Combine(_scratch, Note), "a note");
+        }
+        NavigateFileBrowserTo(_scratch);
+        return _scratch;
+    }
+
+    private const string Note = "note.txt";
+
+    private string _scratch = "";
+
+    private void PromptsByMouse()
+    {
+        var folder = FolderWithANote();
+        var note = Path.Combine(folder, Note);
+
+        Check("the file's row is clicked", () => SelectInFileList(Note));
+        ClickId("RenameFile");
+        Check("Rename asks for the new name", () => WaitForId("ShellPromptBox", 5) is not null);
+        ClickId("ShellPromptCancel");
+        Check("Cancel puts the question away, and the name is as it was", () => WaitForGone("ShellPromptBox", 5) && File.Exists(note));
+
+        Check("the file's row is clicked", () => SelectInFileList(Note));
+        ClickId("DeleteFile");
+        Check("Delete asks first", () => WaitForId("Chrome_ConfirmCancel", 5) is not null);
+        ClickId("Chrome_ConfirmCancel");
+        Check("Cancel puts the question away, and the file stays", () => WaitForGone("Chrome_ConfirmCancel", 5) && File.Exists(note));
+    }
+
+    private void ClipboardByMouse()
+    {
+        var folder = FolderWithANote();
+
+        Check("the file's row is clicked", () => SelectInFileList(Note));
+        ClickId("CopyFiles");
+
+        // A click in the list's room below its rows lets the selection go, so the folder's own actions — Paste among them — show.
+        var list = WaitForId("FileListView", 5);
+        Assert.IsNotNull(list, "the file list");
+        var area = list!.BoundingRectangle;
+        Mouse.Click(new System.Drawing.Point(area.X + area.Width / 2, area.Bottom - 30));
+        Wait.UntilInputIsProcessed();
+
+        ClickId("PasteFiles");
+        Check("Paste puts a copy beside the file", () => WaitForFs(() => Directory.GetFiles(folder).Length == 2, 10));
+    }
+
+    private void AiBarByMouse()
+    {
+        // The page's context is offered to the AI and taken back.
+        ClickId("AiBar_ContextToggle");
+        ClickId("AiBar_ContextToggle");
+
+        ClickId("AiInputBox");
+        Keyboard.Type("tell me something about this app");
+        ClickId("AiBar_Send");
+
+        // With no model on the machine, the bar asks to download one first; otherwise it replies.
+        var answer = Retry.WhileNull(() => WaitForId("Chrome_ConfirmCancel", 1) ?? WaitForId("AiBar_Reply", 1), TimeSpan.FromSeconds(20)).Result;
+        Check("the bar answers what was sent", () => answer is not null);
+        if (answer is null) return;
+
+        if (answer.Properties.AutomationId.ValueOrDefault == "Chrome_ConfirmCancel")
+        {
+            ClickId("Chrome_ConfirmCancel");
+            Check("Not now puts the question away", () => WaitForGone("Chrome_ConfirmCancel", 5));
+            Check("and the bar takes what is typed again", () => Retry.WhileFalse(() => WaitForId("AiInputBox", 1)?.IsEnabled == true,
+                                                                                        TimeSpan.FromSeconds(10)).Result);
+            return;
+        }
+        ClickId("AiBar_ReplyDismiss");
+        Check("its answer is put away", () => WaitForGone("AiBar_Reply", 5));
+    }
 
     private List<AutomationElement> TabStrips()
         => [.. MainWindow.FindAllDescendants(cf => cf.ByAutomationId("TabStrip"))];
