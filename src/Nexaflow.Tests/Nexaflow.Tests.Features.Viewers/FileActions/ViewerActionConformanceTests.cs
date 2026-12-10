@@ -203,8 +203,8 @@ public class ShowSvgActionConformance : ViewerActionConformanceTests
 public class ShowRtfActionConformance : ViewerActionConformanceTests
 {
     protected override IFileAction CreateAction(IShellServices shell) =>
-        new Nexaflow.Features.Rtf.FileActions.ShowRtfAction(shell);
-    protected override string ExpectedPageKind => Nexaflow.Features.Rtf.RtfTabRegistration.StaticPageKind;
+        new Nexaflow.Features.Writing.Rtf.FileActions.ShowRtfAction(shell);
+        protected override string ExpectedPageKind => "Writing";
     protected override string AcceptableFile   => @"C:\docs\letter.rtf";
 }
 

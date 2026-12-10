@@ -56,7 +56,8 @@ internal sealed class RtfEdits : IContentLanguage, IOnEdit, IOnMove
     /// <inheritdoc/>
     public ContentChange? Edit(ContentEdit edit) => edit.Kind switch
     {
-        EditKind.Typing or EditKind.Pasting or EditKind.Dropping => Written(edit, edit.Text),
+        EditKind.Pasting => Pasted(edit),
+        EditKind.Typing or EditKind.Dropping => Written(edit, edit.Text),
         EditKind.Settling when edit.Text == "\n" => Ended(edit),
         EditKind.Settling => Written(edit, edit.Text),
         EditKind.Breaking => Written(edit, RtfSpelling.LineBreak.ToString()),
@@ -135,6 +136,43 @@ internal sealed class RtfEdits : IContentLanguage, IOnEdit, IOnMove
         else taken.Insert(0, new ContentWrite(at, 0, spelled));
 
         return new ContentChange(taken, at + spelled.Length);
+    }
+
+    /// <summary>
+    /// A paste: what was pasted written as it looks, where it came with a look (<see cref="ContentEdit.PastedAsShown"/>) — each block a
+    /// paragraph's words in a group of its own, the faces and colours it uses added to the document's tables where they are not there yet
+    /// (<see cref="RtfWriter.Fragment"/>) — or else its words, as typed. In a link's words it is words: a paragraph or a group there would
+    /// break the field the link is.
+    /// </summary>
+    private static ContentChange Pasted(ContentEdit edit)
+    {
+        var state = edit.State;
+        var from = state.HasSelection ? state.Selection.Min(range => range.Start) : Math.Clamp(state.Caret, 0, state.Document.Length);
+
+        if (edit.PastedAsShown?.Value is not { Blocks.Count: > 0 } shown || RtfDrawn.Inside(Covering(edit.Root, state, from, from), from, Kinds.Link))
+            return Written(edit, edit.Text);
+
+        var taken = new List<ContentWrite>();
+        var at = from;
+
+        if (state.HasSelection)
+        {
+            var root = Covering(edit.Root, state, from, state.Selection.Max(range => range.End));
+            if (Cleared(root, state.Selection, out _) is not { } cleared) return ContentChange.Stay(state);
+
+            taken = cleared;
+            if (taken.Count > 0) at = taken[0].Start;
+        }
+
+        var fragment = new RtfWriter().Fragment(shown, RtfHeader.Read(state.Document.ToString()));
+
+        if (taken.Count > 0 && taken[0].Start == at) taken[0] = new ContentWrite(at, taken[0].Length, fragment.Words);
+        else taken.Insert(0, new ContentWrite(at, 0, fragment.Words));
+
+        // What the head names besides goes in before the words: the caret moves on by it, as by them.
+        var named = fragment.Named.OrderBy(name => name.At).Select(name => new ContentWrite(name.At, 0, name.Text)).ToList();
+
+        return new ContentChange([.. named, .. taken], at + named.Sum(write => write.Text.Length) + fragment.Words.Length);
     }
 
     /// <summary>Enter: the paragraph ended where the caret is — except inside a link's words, which a link holds as one.</summary>

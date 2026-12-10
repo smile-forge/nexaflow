@@ -85,6 +85,7 @@ public sealed class WorkspacesConfig : IFeatureConfig, IConfigMigration
     private static readonly Dictionary<string, (string PageKind, string Parameter, string Value)> BecameAnotherKind = new(StringComparer.Ordinal)
     {
         ["Markdown"] = ("Writing", "format", "markdown"),
+        ["Rtf"] = ("Writing", "format", "rtf"),
     };
 
     /// <summary>

@@ -54,6 +54,12 @@ public interface IWritingFormat
     WritingUnit Unit { get; }
 
     /// <summary>
+    /// <paramref name="source"/> as the assistant reads and searches it, a <see cref="Unit"/> to a line: the source itself for a format
+    /// written as it is typed; the words a format draws, a paragraph to a line, for one written as formatting.
+    /// </summary>
+    string ReadAsUnits(string source) => source;
+
+    /// <summary>
     /// Whether its source is what its writer types, so the whole of it may be written at once, as text, by the assistant. Not for a format whose
     /// source is formatting nobody sees, which a document written whole as words would throw away.
     /// </summary>
@@ -64,6 +70,12 @@ public interface IWritingFormat
 
     /// <summary>How a document of it holds the ends of its lines: as the file writes them, or each as one line feed.</summary>
     WritingLineEnds LineEnds { get; }
+
+    /// <summary>
+    /// Why <paramref name="text"/>, read from a file this format was asked to open, is not a document of it — a file named as one that
+    /// is something else — or null where it is one. A page shows nothing of a file it refuses, rather than its text drawn as a document.
+    /// </summary>
+    string? ReasonNotOpened(string text) => null;
 }
 
 /// <summary>The views a document can be shown in.</summary>

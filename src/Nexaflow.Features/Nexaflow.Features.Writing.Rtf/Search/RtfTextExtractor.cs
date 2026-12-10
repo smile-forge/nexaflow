@@ -1,10 +1,9 @@
 using System.IO;
 using Nexaflow.Features.Common.Search;
-using Nexaflow.Features.Rtf.Reading;
 using Nexaflow.IO.Common;
 using Nexaflow.Markdown.Rtf;
 
-namespace Nexaflow.Features.Rtf.Search;
+namespace Nexaflow.Features.Writing.Rtf.Search;
 
 /// <summary>
 /// Makes rich-text documents searchable by content. Without this an <c>.rtf</c> reaches the search verifier's last-resort

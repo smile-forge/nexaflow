@@ -92,6 +92,7 @@ public sealed class WritingSession : IDisposable
     /// Null where there is no file there, which is a new document.
     /// </summary>
     /// <exception cref="WritingTooLongException">The file is longer than a page lays out.</exception>
+    /// <exception cref="WritingRefusedException">The file is not a document of its format.</exception>
     public async Task<string?> ReadAsync(CancellationToken ct = default)
     {
         if (!await _vfs.ExistsAsync(Path, ct)) return null;
@@ -114,6 +115,7 @@ public sealed class WritingSession : IDisposable
         }
 
         if (text.Length > MostCharacters) throw new WritingTooLongException(Path, text.Length);
+        if (Format.ReasonNotOpened(text) is { } refused) throw new WritingRefusedException(refused);
 
         Stamp();
         return Ended(text);
@@ -305,3 +307,6 @@ public sealed class WritingTooLongException(string path, long characters)
     /// <summary>How many characters it holds.</summary>
     public long Characters { get; } = characters;
 }
+
+/// <summary>A file its format says is not a document of it (<see cref="IWritingFormat.ReasonNotOpened"/>), and why.</summary>
+public sealed class WritingRefusedException(string reason) : IOException(reason);

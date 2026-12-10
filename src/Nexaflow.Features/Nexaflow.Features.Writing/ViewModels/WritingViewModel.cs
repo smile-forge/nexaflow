@@ -285,6 +285,12 @@ public sealed partial class WritingViewModel : ObservableObject, IPageViewModel,
     /// <summary>The footer said again, from what the format has counted and how long the file is.</summary>
     private void Counted() => StatusItems = _tally.Status(_session.Bytes);
 
+    /// <summary>The footer said again once a run of changes has settled, for a format that counts only then (<see cref="IWritingTally.CountsWhenSettled"/>).</summary>
+    private readonly IUiTimer? _recount;
+
+    /// <summary>How long changes have to stop for before such a footer is counted again.</summary>
+    private static readonly TimeSpan CountPause = TimeSpan.FromMilliseconds(300);
+
     /// <summary>This tab's zoom over the shell's text size. The rendered surface takes it as its body size
     /// (the rest of the document is proportional to that); the source box takes it directly.</summary>
     public TextZoom Zoom { get; } = new();
@@ -299,6 +305,7 @@ public sealed partial class WritingViewModel : ObservableObject, IPageViewModel,
         Format         = format;
         _session       = new WritingSession(vfs, format, filePath);
         _tally         = format.Tally();
+        _recount       = _tally.CountsWhenSettled ? shell.CreateUiDelay(CountPause, Counted) : null;
         _time          = time ?? TimeProvider.System;
         _shell         = shell;
         _vfs           = vfs;
@@ -345,6 +352,11 @@ public sealed partial class WritingViewModel : ObservableObject, IPageViewModel,
         catch (WritingTooLongException ex)
         {
             _shell.ShowError(Str.Format("Writing.Error.TooLongFormat", FileName, ex.Characters));
+            return;
+        }
+        catch (WritingRefusedException ex)
+        {
+            _shell.ShowError(ex.Message);
             return;
         }
         catch (Exception ex) when (Unreadable(ex))
@@ -419,6 +431,7 @@ public sealed partial class WritingViewModel : ObservableObject, IPageViewModel,
         TranslationWork?.Dispose();
         _documentModel?.Dispose();
 
+        _recount?.Dispose();
         _watch?.Dispose();
         _watch = null;
         _session.Dispose();
@@ -590,7 +603,8 @@ public sealed partial class WritingViewModel : ObservableObject, IPageViewModel,
     private void Wrote(ContentSourceChange change)
     {
         _tally.Carry(change);
-        Counted();
+        if (_recount is { } recount) recount.Restart();
+        else Counted();
 
         RefoundInSource();
         OnPropertyChanged(nameof(Source));

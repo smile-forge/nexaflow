@@ -56,7 +56,9 @@ public static class ContentClipboard
     /// </summary>
     public static ComposedPayload Payload(ContentCopy copy)
     {
-        var payload = ComposedPayload.OfText(PlainWords(copy)).With(DragKinds.Markdown, copy.Markdown);
+        // Words copied as drawn are no Markdown: a paste reads them as they look from the marked-up text instead.
+        var payload = ComposedPayload.OfText(PlainWords(copy));
+        if (copy.Words is null) payload = payload.With(DragKinds.Markdown, copy.Markdown);
         if (MarkedUp(copy) is { Length: > 0 } html) payload = payload.With(DragKinds.Html, html);
         if (RichText(copy) is { Length: > 0 } rtf) payload = payload.With(DragKinds.Rtf, rtf);
         if (copy.Picture is { } picture && Png(picture) is { } png) payload = payload.With(DragKinds.Image, png);

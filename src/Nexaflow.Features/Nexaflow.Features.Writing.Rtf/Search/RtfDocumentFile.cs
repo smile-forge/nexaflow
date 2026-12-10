@@ -3,10 +3,11 @@ using System.Text;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
 
-namespace Nexaflow.Features.Rtf.Reading;
+namespace Nexaflow.Features.Writing.Rtf.Search;
 
 /// <summary>
-/// A rich-text file as the text the RTF reader takes: each byte one character, as Latin-1 maps them.
+/// A rich-text file as the text the RTF reader takes: each byte one character, as Latin-1 maps them — what folder search reads, as the
+/// Writing page reads it (<see cref="RtfWritingFormat.Encoding"/>).
 /// <para>
 /// RTF is written in seven-bit characters, with anything past them escaped. A byte past seven bits that a writer left in
 /// anyway is a character of whichever code page the document names at that point, and only the reader knows which that
@@ -15,9 +16,6 @@ namespace Nexaflow.Features.Rtf.Reading;
 /// </summary>
 internal static class RtfDocumentFile
 {
-    /// <summary>How every RTF document opens: its outermost group, and the control word naming the format.</summary>
-    private const string Opening = @"{\rtf";
-
     private const int Chunk = 81920;
 
     /// <summary>
@@ -44,5 +42,5 @@ internal static class RtfDocumentFile
     }
 
     /// <summary>Whether <paramref name="source"/> is an RTF document — whether it opens as one, which is what every reader goes by.</summary>
-    public static bool IsRtf(string source) => source.StartsWith(Opening, StringComparison.Ordinal);
+    public static bool IsRtf(string source) => RtfWritingFormat.Opens(source);
 }

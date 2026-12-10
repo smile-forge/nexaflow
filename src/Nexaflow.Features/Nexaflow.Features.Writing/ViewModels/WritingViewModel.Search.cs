@@ -13,6 +13,7 @@ using System.Threading.Tasks;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.IO.Documents.Writing;
 
 namespace Nexaflow.Features.Writing.ViewModels;
 
@@ -127,7 +128,7 @@ public sealed partial class WritingViewModel : ISearchable
     // ── ISearchable ───────────────────────────────────────────────────────────
 
     public string SearchTargetDescription =>
-        string.IsNullOrEmpty(FileName) ? "the open markdown document" : $"the open markdown document '{FileName}'";
+        string.IsNullOrEmpty(FileName) ? $"the open {Format.DisplayName} document" : $"the open {Format.DisplayName} document '{FileName}'";
 
     /// <summary>Same curve as the other document viewers: a term or two is almost certainly a search.</summary>
     public float ScoreQuery(string input) => SearchScoring.TermCount(input) switch
@@ -144,26 +145,27 @@ public sealed partial class WritingViewModel : ISearchable
         if (!TextSearchMatcher.TryCreate(request, out var matcher, out var error))
             return SearchOutcome.Unsupported(error);
 
-        // Not on screen: the AI is reading the document. Search the source — that is what the file IS, and
-        // what read_document returns — and report the matches without touching the view.
+        // Not on screen: the AI is reading the document. Search it as the AI reads it — the source, or the words a format of formatting
+        // draws (IWritingFormat.ReadAsUnits) — and report the matches without touching the view.
         if (!display)
             return SourceOutcome(matcher, ct);
 
         return await _shell.RunOnUiAsync(() => Task.FromResult(ShowInActiveSurface(matcher, request, from: 0, ct)));
     }
 
-    /// <summary>Searches the raw source for the agent — line-numbered hits, no UI.</summary>
+    /// <summary>Searches the document as the agent reads it — hits numbered in the format's unit, no UI.</summary>
     private SearchOutcome SourceOutcome(TextSearchMatcher matcher, CancellationToken ct)
     {
         var hits  = new List<SearchHit>();
         var total = 0;
-        foreach (var line in matcher.ScanLines(Source ?? string.Empty))
+        var unit = Format.Unit == WritingUnit.Paragraphs ? "paragraph" : "line";
+        foreach (var line in matcher.ScanLines(Format.ReadAsUnits(Source ?? string.Empty)))
         {
             ct.ThrowIfCancellationRequested();
             total++;
             if (hits.Count < SearchHitCap)
                 hits.Add(new SearchHit(
-                    line.Index.ToString(CultureInfo.InvariantCulture), $"line {line.Index + 1}", line.Text.Trim()));
+                    line.Index.ToString(CultureInfo.InvariantCulture), $"{unit} {line.Index + 1}", line.Text.Trim()));
         }
         return total == 0 ? SearchOutcome.None() : SearchOutcome.Found(hits, total);
     }

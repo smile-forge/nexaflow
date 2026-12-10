@@ -1,10 +1,10 @@
 using Nexaflow.IO.Common;
 using System.IO;
 using System.Text;
-using Nexaflow.Features.Rtf.Search;
+using Nexaflow.Features.Writing.Rtf.Search;
 using Nexaflow.Tests.Fixtures;
 
-namespace Nexaflow.Tests.Features.Rtf;
+namespace Nexaflow.Tests.Features.Writing.Rtf;
 
 /// <summary>
 /// Rich-text documents in a folder search: found by the words they draw, the way the page reads them — never by their

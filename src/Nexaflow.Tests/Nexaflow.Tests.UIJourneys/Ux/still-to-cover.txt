@@ -314,12 +314,6 @@ node:ribbon-icon-picker
 node:ribbon-layout-sync
 node:ribbon-pin-group
 node:ribbon-quickedit-group
-node:rtf-file-reading
-node:rtf-find
-node:rtf-load-gate
-node:rtf-open-actions
-node:rtf-reload
-node:rtf-text-extractor
 node:run-in-sandbox
 node:sandstone
 node:scratchpad-config
@@ -386,8 +380,6 @@ node:win-cux-placement-restore
 node:win-cux-tab-drag-transfer
 node:win-cux-tab-reuse
 node:win-cux-window-registry
-
-node:writing-formats
 node:win-registry-search
 node:win-search-coverage
 node:win-search-folder-scan

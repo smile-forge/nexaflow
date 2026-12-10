@@ -4,7 +4,9 @@ using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine.Rtf;
+using Nexaflow.Markdown.Export;
 using Nexaflow.Markdown.Layout;
+using Nexaflow.Markdown.Prose;
 using Nexaflow.Markdown.Rtf;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Avalonia.Text.Painting;
@@ -249,5 +251,40 @@ public class RtfEditsTests
         Assert.IsNotNull(spelled);
         Assert.AreEqual(@"\{x\}\tab ", spelled.Writes.Single().Text);
         Assert.AreEqual(at + 10, spelled.Caret);
+    }
+
+    [TestMethod]
+    [CoversNode("rtf-paste")]
+    public void APasteWithALook_IsWrittenAsItLooks_ItsFaceAddedToTheDocumentsTable()
+    {
+        const string rtf = @"{\rtf1\ansi{\fonttbl{\f0 Arial;}}\f0 Hello world\par}";
+        var caret = At(rtf, " world");
+        var state = new EditState(rtf, caret);
+        var root = ContentPart.Of(RtfParser.Parse(rtf));
+        var shown = new ExportDocument([new ExportParagraph([new ExportStyled(ExportStyle.Strong, [new ExportText("bold")]),
+                                                            new ExportLooked(new TextLook { Font = "Georgia" }, [new ExportText("face")])])]);
+
+        var change = RtfEdits.Instance.Edit(new ContentEdit(EditKind.Pasting, "boldface", new Landing(state, Laid.Nothing(AvaloniaHandles.Medium), -1), default, root, root)
+        {
+            PastedAsShown = new Lazy<ExportDocument>(() => shown),
+        });
+
+        Assert.IsNotNull(change);
+        var after = state.Made(change);
+        var written = after.Document.ToString();
+
+        StringAssert.Contains(written, @"{\f1\fnil\fcharset0 Georgia;}}", "the face the paste uses, added to the document's table");
+        StringAssert.Contains(written, @"Hello{\b0\i0\ul0\strike0\caps0\nosupersub\cf0\highlight0 {\b bold}{\f1 face}} world", written);
+        Assert.AreEqual(written.IndexOf(" world", StringComparison.Ordinal), after.Caret, "the caret after what was pasted");
+    }
+
+    [TestMethod]
+    [CoversNode("rtf-paste")]
+    public void APasteOfWordsAlone_IsWrittenAsTyped()
+    {
+        const string rtf = @"{\rtf1\ansi Hello\par}";
+        var change = Answered(rtf, At(rtf, "\\par"), EditKind.Pasting, "{x}");
+
+        Assert.AreEqual(@"{\rtf1\ansi Hello\{x\}\par}", new EditState(rtf, 0).Made(change).Document.ToString());
     }
 }

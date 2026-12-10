@@ -17,6 +17,12 @@ public interface IWritingTally
 
     /// <summary>The footer's items as they now stand, left to right, for a file of <paramref name="bytes"/> bytes.</summary>
     IReadOnlyList<WritingStatusItem> Status(long bytes);
+
+    /// <summary>
+    /// Whether what it counts is only worth counting once a run of changes has settled — a format whose counts are read from the whole
+    /// document, not carried through a change — so the page asks for the footer then rather than after every key.
+    /// </summary>
+    bool CountsWhenSettled => false;
 }
 
 /// <summary>One item of a document's footer: what it says, already in the reader's language, and what it says on hover.</summary>

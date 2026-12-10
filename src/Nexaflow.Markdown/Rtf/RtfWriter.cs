@@ -69,34 +69,118 @@ public sealed class RtfWriter(RtfWriting? writing = null)
         return spelling.Document();
     }
 
+    /// <summary>
+    /// <paramref name="document"/> as words written into the RTF document whose head is <paramref name="into"/> — what pasting it there
+    /// writes. Each block is a paragraph's words in a group of its own, set as it looks and nothing round it reaching it, a paragraph's end
+    /// between one and the next; only what a paragraph holds is written, so a table's rows are lines with their cells a tab apart and a
+    /// list's items lines with their markers. The faces and colours it shares with the document go by the document's numbers, and those it
+    /// does not are what the fragment adds to the document's tables (<see cref="RtfFragment.Named"/>).
+    /// </summary>
+    public RtfFragment Fragment(ExportDocument document, RtfHeader into)
+    {
+        var spelling = new Spelling(_writing, into);
+        spelling.Blocks(document.Blocks, new Setting(0, Cell: false));
+
+        return spelling.Fragment(into);
+    }
+
     /// <summary>Where a block is written: how far in, and whether in a table's cell.</summary>
     private readonly record struct Setting(int Indent, bool Cell);
 
     /// <summary>One document being written: its words, and the fonts and colours they have named so far.</summary>
-    private sealed class Spelling(RtfWriting writing)
+    private sealed class Spelling
     {
+        private readonly RtfWriting _writing;
         private readonly StringBuilder _body = new();
-        private readonly List<string> _fonts = [writing.Face, writing.CodeFace];
-        private readonly List<uint> _colours = [];
 
-        private const int CodeFont = 1;
+        /// <summary>Every font named, by its number — the document's own first, where the words are written into one.</summary>
+        private readonly List<(int Number, string Name)> _fonts;
+
+        /// <summary>Every colour listed, its place its number — the first the reader's own.</summary>
+        private readonly List<uint?> _colours;
+
+        /// <summary>How many of each the document named before anything was written: those after are this writing's own.</summary>
+        private readonly int _fontsNamed, _coloursNamed;
+
+        /// <summary>Whether what is written goes into a paragraph of a document rather than being a document — a paste.</summary>
+        private readonly bool _inline;
+
+        /// <summary>How many blocks have been written into a paragraph, each after the first a paragraph of its own.</summary>
+        private int _placed;
+
+        /// <summary>A document of its own, naming its two faces.</summary>
+        public Spelling(RtfWriting writing)
+        {
+            _writing = writing;
+            _fonts = [(0, writing.Face), (1, writing.CodeFace)];
+            _colours = [null];
+        }
+
+        /// <summary>Words written into the document whose head is <paramref name="into"/>, using its numbers for what it names.</summary>
+        public Spelling(RtfWriting writing, RtfHeader into)
+        {
+            _writing = writing;
+            _fonts = [.. into.Fonts];
+            _colours = into.Colours.Count > 0 ? [.. into.Colours] : [null];
+            // A document's table that lists nothing has not even the reader's own colour in it: what is added starts with that.
+            (_fontsNamed, _coloursNamed, _inline) = (_fonts.Count, into.Colours.Count == 0 ? 0 : _colours.Count, true);
+        }
+
+        /// <summary>The face code is set in, by its number.</summary>
+        private int CodeFont => this.Font(_writing.CodeFace);
 
         /// <summary>The document whole: its head naming the fonts and colours its words use, then the words.</summary>
         public string Document()
         {
             var rtf = new StringBuilder(_body.Length + 256);
-            rtf.Append(@"{\rtf1\ansi\ansicpg1252\deff0\uc1{\fonttbl");
-
-            for (var at = 0; at < _fonts.Count; at++)
-                rtf.Append(@"{\f").Append(at).Append(at == CodeFont ? @"\fmodern" : @"\fnil").Append(@"\fcharset0 ")
-                   .Append(RtfSpelling.Spelled(_fonts[at], default)).Append(";}");
-
-            rtf.Append(@"}{\colortbl ;");
-            foreach (var colour in _colours)
-                rtf.Append(@"\red").Append((colour >> 16) & 0xFF).Append(@"\green").Append((colour >> 8) & 0xFF).Append(@"\blue").Append(colour & 0xFF).Append(';');
-
+            rtf.Append(@"{\rtf1\ansi\ansicpg1252\deff0\uc1{\fonttbl").Append(this.FontEntries(0)).Append(@"}{\colortbl ").Append(this.ColourEntries(0));
             rtf.Append("}\r\n").Append(_body).Append('}');
+
             return rtf.ToString();
+        }
+
+        /// <summary>
+        /// The words written into a document, and what its head is to name besides: the fonts and colours it did not, added to its tables —
+        /// or a table of their own, where it has none.
+        /// </summary>
+        public RtfFragment Fragment(RtfHeader into)
+        {
+            var named = new List<(int At, string Text)>();
+            var fonts = this.FontEntries(_fontsNamed);
+            var colours = _colours.Count > Math.Max(_coloursNamed, 1) ? this.ColourEntries(_coloursNamed) : string.Empty;
+
+            if (fonts.Length > 0) named.Add((into.FontsEnd ?? into.TablesAt, into.FontsEnd is null ? @"{\fonttbl" + fonts + "}" : fonts));
+            if (colours.Length > 0) named.Add((into.ColoursEnd ?? into.TablesAt, into.ColoursEnd is null ? @"{\colortbl " + colours + "}" : colours));
+
+            // Two tables new to the document go in the same place: one after the other, as one.
+            if (named is [var first, var second] && first.At == second.At) named = [(first.At, first.Text + second.Text)];
+
+            return new RtfFragment(_body.ToString(), named);
+        }
+
+        /// <summary>The font table's entries from the <paramref name="from"/>th on.</summary>
+        private string FontEntries(int from)
+        {
+            var entries = new StringBuilder();
+            foreach (var (number, name) in _fonts.Skip(from))
+                entries.Append(@"{\f").Append(number).Append(name == _writing.CodeFace ? @"\fmodern" : @"\fnil").Append(@"\fcharset0 ")
+                       .Append(RtfSpelling.Spelled(name, default)).Append(";}");
+
+            return entries.ToString();
+        }
+
+        /// <summary>The colour table's entries from the <paramref name="from"/>th on.</summary>
+        private string ColourEntries(int from)
+        {
+            var entries = new StringBuilder();
+            foreach (var colour in _colours.Skip(from))
+            {
+                if (colour is { } rgb)
+                    entries.Append(@"\red").Append((rgb >> 16) & 0xFF).Append(@"\green").Append((rgb >> 8) & 0xFF).Append(@"\blue").Append(rgb & 0xFF);
+                entries.Append(';');
+            }
+
+            return entries.ToString();
         }
 
         // ── Blocks ──────────────────────────────────────────────────────────
@@ -108,6 +192,12 @@ public sealed class RtfWriter(RtfWriting? writing = null)
 
         private void Block(ExportBlock block, Setting setting)
         {
+            if (_inline)
+            {
+                this.Placed(block);
+                return;
+            }
+
             switch (block)
             {
                 case ExportParagraph paragraph:
@@ -195,6 +285,98 @@ public sealed class RtfWriter(RtfWriting? writing = null)
                     break;
             }
         }
+
+        /// <summary>
+        /// A block written into a paragraph of a document: its words a paragraph of their own after the first, in a group of their own that
+        /// undoes the look of the words round them — and only what a paragraph can hold, a table's rows as lines with its cells a tab apart, a
+        /// list's items each with its marker.
+        /// </summary>
+        private void Placed(ExportBlock block)
+        {
+            switch (block)
+            {
+                case ExportParagraph paragraph: this.Line(string.Empty, paragraph.Words); break;
+                case ExportWords words: this.Line(string.Empty, words.Words); break;
+                case ExportHeading heading: this.Line($@"\b\fs{HeadingSizes[Math.Clamp(heading.Rank, 1, HeadingSizes.Length) - 1]}", heading.Words); break;
+                case ExportTerm term: this.Line(@"\b", term.Words); break;
+                case ExportCaption caption: this.Line(@"\i", caption.Words); break;
+
+                case ExportQuote quote:
+                    if (quote.Callout is { } callout) this.Line($@"\b\cf{this.Colour(callout.Ink)}", [new ExportText(callout.Label)]);
+                    foreach (var inner in quote.Blocks) this.Placed(inner);
+                    break;
+
+                case ExportList list:
+                    foreach (var item in list.Items)
+                    {
+                        var marker = item.Done switch { true => "\u2611", false => "\u2610", null => item.Marker };
+                        var rest = item.Blocks.Skip(1);
+
+                        if (item.Blocks is [ExportParagraph or ExportWords, ..] && Said(item.Blocks[0]) is { } first)
+                            this.Line(string.Empty, [new ExportText(marker), new ExportTab(), .. first]);
+                        else
+                        {
+                            this.Line(string.Empty, [new ExportText(marker)]);
+                            rest = item.Blocks;
+                        }
+
+                        foreach (var inner in rest) this.Placed(inner);
+                    }
+
+                    break;
+
+                case ExportTable table:
+                    foreach (var row in table.Rows)
+                    {
+                        var cells = new List<ExportInline>();
+                        foreach (var cell in row.Cells)
+                        {
+                            if (cells.Count > 0) cells.Add(new ExportTab());
+                            cells.AddRange(cell.Blocks.SelectMany(inner => Said(inner) ?? []));
+                        }
+
+                        this.Line(row.Head ? @"\b" : string.Empty, cells);
+                    }
+
+                    break;
+
+                case ExportDefinitions definitions: foreach (var inner in definitions.Entries) this.Placed(inner); break;
+                case ExportDescription description: foreach (var inner in description.Blocks) this.Placed(inner); break;
+                case ExportFigure figure: foreach (var inner in figure.Blocks) this.Placed(inner); break;
+                case ExportFooter footer: foreach (var inner in footer.Blocks) this.Placed(inner); break;
+
+                case ExportCode code:
+                    var lines = code.Text.ReplaceLineEndings("\n").Split('\n');
+                    this.Line($@"\f{this.CodeFont}\fs20", [.. lines.SelectMany((line, at) => at == 0 ? [new ExportText(line)] : new ExportInline[] { new ExportBreak(Hard: true), new ExportText(line) })]);
+                    break;
+
+                case ExportDrawn drawn:
+                    this.Line(string.Empty, [new ExportDrawnSpan(drawn.Drawing)]);
+                    break;
+
+                // A rule, a page's end and markup written by hand are nothing a paragraph holds.
+                case ExportRule or ExportPageBreak or ExportMarkup:
+                    break;
+            }
+        }
+
+        /// <summary>Words written into a paragraph: a paragraph's end before them where they are not the first, set as <paramref name="settings"/> say and nothing else.</summary>
+        private void Line(string settings, IReadOnlyList<ExportInline> words)
+        {
+            if (_placed++ > 0) _body.Append(@"\par ");
+
+            _body.Append(@"{\b0\i0\ul0\strike0\caps0\nosupersub\cf0\highlight0").Append(settings).Append(' ');
+            this.Inlines(words);
+            _body.Append('}');
+        }
+
+        /// <summary>The words of a block that is only words, where it is.</summary>
+        private static IReadOnlyList<ExportInline>? Said(ExportBlock block) => block switch
+        {
+            ExportParagraph paragraph => paragraph.Words,
+            ExportWords words => words.Words,
+            _ => null,
+        };
 
         /// <summary>A paragraph: set as <paramref name="look"/> says, its own settings after that, then its words.</summary>
         private void Paragraph(Setting setting, ParagraphLook? look, string settings, IReadOnlyList<ExportInline> words, string? marker = null)
@@ -502,30 +684,34 @@ public sealed class RtfWriter(RtfWriting? writing = null)
         /// <summary>Words, spelled as RTF spells them — after a control word this always ended with its space or a brace.</summary>
         private void Text(string words) => _body.Append(RtfSpelling.Spelled(words, default));
 
+        /// <summary>The number <paramref name="face"/> goes by — one more than any yet, where it has none.</summary>
         private int Font(string face)
         {
-            var at = _fonts.FindIndex(named => string.Equals(named, face, StringComparison.OrdinalIgnoreCase));
-            if (at >= 0) return at;
+            foreach (var (number, name) in _fonts)
+                if (string.Equals(name, face, StringComparison.OrdinalIgnoreCase)) return number;
 
-            _fonts.Add(face);
-            return _fonts.Count - 1;
+            var next = _fonts.Count == 0 ? 0 : _fonts.Max(font => font.Number) + 1;
+            _fonts.Add((next, face));
+            return next;
         }
 
-        /// <summary>Where <paramref name="argb"/> is in the colour table — the first entry is the reader's own, so the first named is one.</summary>
+        /// <summary>The number <paramref name="argb"/> goes by in the colour table — its place, past the reader's own at nought.</summary>
         private int Colour(uint argb)
         {
-            var rgb = argb & 0xFFFFFF;
-            var at = _colours.IndexOf(rgb);
-            if (at < 0)
-            {
-                _colours.Add(rgb);
-                at = _colours.Count - 1;
-            }
+            var rgb = 0xFF000000u | (argb & 0xFFFFFF);
+            for (var at = 1; at < _colours.Count; at++)
+                if (_colours[at] == rgb) return at;
 
-            return at + 1;
+            _colours.Add(rgb);
+            return _colours.Count - 1;
         }
 
         private static int Twips(double ems) => (int)Math.Round(ems * TwipsPerEm);
     }
 }
+
+/// <summary>Words written into an RTF document (<see cref="RtfWriter.Fragment"/>), and what its head is to name besides.</summary>
+/// <param name="Words">The words, as RTF, to go where they are written.</param>
+/// <param name="Named">What goes into the document's head, and where: the fonts and colours it does not name yet, in its own tables or in tables of their own.</param>
+public sealed record RtfFragment(string Words, IReadOnlyList<(int At, string Text)> Named);
 

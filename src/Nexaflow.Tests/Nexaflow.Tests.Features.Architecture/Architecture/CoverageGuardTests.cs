@@ -33,6 +33,7 @@ public class CoverageGuardTests
         ["UsbProbe.PortableTools"]  = "UsbProbe",
         ["UsbProbe.RawTools"]       = "UsbProbe",
         ["Writing.Markdown"]        = "Writing",     // the Writing page's formats share its suite, as the device page's plugins share UsbProbe's
+        ["Writing.Rtf"]             = "Writing",
     };
 
     [TestMethod]

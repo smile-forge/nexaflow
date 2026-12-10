@@ -1245,10 +1245,155 @@
           }
         ]
       }
+    },
+    "rtf-open-actions": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing.Rtf/FileActions/ShowRtfAction.cs",
+          "class": "ShowRtfAction"
+        }
+      ]
+    },
+    "rtf-text-extractor": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing.Rtf/Search/RtfTextExtractor.cs",
+          "class": "RtfTextExtractor"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/Rtf/RtfTextExtractorTests.cs",
+            "class": "RtfTextExtractorTests"
+          }
+        ]
+      }
+    },
+    "writing-rtf": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing.Rtf/Nexaflow.Features.Writing.Rtf.csproj"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing.Rtf/RtfWritingFormat.cs",
+          "class": "RtfWritingFormat"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing.Rtf/RtfWritingTally.cs",
+          "class": "RtfWritingTally"
+        },
+        {
+          "type": "markdown",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/Localization/en/help/Rtf.md"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/Model/WritingSession.cs",
+          "class": "WritingRefusedException"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Writing/Rtf/RtfWritingFormatTests.cs",
+            "class": "RtfWritingFormatTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Writing/RtfWritingJourneyTests.cs",
+            "class": "RtfWritingJourneyTests"
+          }
+        ]
+      }
+    },
+    "rtf-paste": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Markdown/Engine/Rtf/RtfEdits.cs",
+          "class": "RtfEdits",
+          "method": "Pasted"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Markdown/Rtf/RtfHeader.cs",
+          "class": "RtfHeader"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Markdown/Rtf/RtfWriter.cs",
+          "class": "RtfWriter",
+          "method": "Fragment"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Markdown/Engine/Editing/IOnEdit.cs",
+          "class": "ContentEdit"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Rtf/RtfFragmentTests.cs",
+            "class": "RtfFragmentTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Rtf/RtfEditsTests.cs",
+            "class": "RtfEditsTests",
+            "method": "APasteWithALook_IsWrittenAsItLooks_ItsFaceAddedToTheDocumentsTable"
+          }
+        ]
+      }
+    },
+    "rtf-find": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing/ViewModels/WritingViewModel.Search.cs",
+          "class": "WritingViewModel",
+          "method": "SearchAsync"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Writing.Rtf/RtfWritingFormat.cs",
+          "class": "RtfWritingFormat",
+          "method": "ReadAsUnits"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.Viewers/Search/RtfSearchableTests.cs",
+            "class": "RtfSearchableTests"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 69,
+  "changed_sets": 78,
   "touched_nodes": [
     "aztec",
     "barcode",
@@ -1283,6 +1428,10 @@
     "qr-code",
     "rtf-copy",
     "rtf-editing",
+    "rtf-find",
+    "rtf-open-actions",
+    "rtf-paste",
+    "rtf-text-extractor",
     "wordcloud",
     "writing",
     "writing-ai-act",
@@ -1297,6 +1446,7 @@
     "writing-formats",
     "writing-markdown",
     "writing-outline",
+    "writing-rtf",
     "writing-toolbar"
   ]
 }

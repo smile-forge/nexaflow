@@ -1,14 +1,12 @@
-using System.Threading;
-using System.Threading.Tasks;
 using Nexaflow.Features.Common;
 using Nexaflow.Icons;
 using Nexaflow.Localization;
 
-namespace Nexaflow.Features.Rtf.FileActions;
+namespace Nexaflow.Features.Writing.Rtf.FileActions;
 
 /// <summary>
-/// Opens a rich-text document in the RTF page. The bundled file-type map points <c>/document/rtf</c> at <c>*.rtf</c>, so this
-/// is what a double-click does. One document per tab — opening several files opens the first.
+/// Opens a rich-text document in a Writing page, as RTF. The bundled file-type map points <c>/document/rtf</c> at <c>*.rtf</c>, so this is
+/// what a double-click does. One document per tab — opening several files opens the first.
 /// </summary>
 public sealed class ShowRtfAction(IShellServices shell) : IFileAction, ICacheable
 {
@@ -30,9 +28,17 @@ public sealed class ShowRtfAction(IShellServices shell) : IFileAction, ICacheabl
 
     public Task<bool> PerformActionAsync(string filePath, CancellationToken ct = default)
     {
-        shell.OpenTab(RtfTabRegistration.StaticPageKind, new Dictionary<string, string> { ["path"] = filePath });
+        shell.OpenTab("Writing", Opening(filePath));
         return Task.FromResult(true);
     }
 
-    public Task<bool> PerformActionAsync(IEnumerable<string> filePaths, CancellationToken ct = default) => filePaths.FirstOrDefault() is { } path ? PerformActionAsync(path, ct) : Task.FromResult(false);
+    public Task<bool> PerformActionAsync(IEnumerable<string> filePaths, CancellationToken ct = default) =>
+        filePaths.FirstOrDefault() is { } path ? PerformActionAsync(path, ct) : Task.FromResult(false);
+
+    /// <summary>What a Writing page is opened with to show <paramref name="path"/> as rich text.</summary>
+    internal static Dictionary<string, string> Opening(string path) => new()
+    {
+        ["path"]   = path,
+        ["format"] = RtfWritingFormat.FormatId,
+    };
 }

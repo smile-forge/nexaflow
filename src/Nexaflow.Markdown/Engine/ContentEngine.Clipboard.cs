@@ -6,6 +6,7 @@ using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Markdown.Engine.Export;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Layout;
+using Nexaflow.Markdown.Export;
 
 namespace Nexaflow.Markdown.Engine;
 
@@ -171,7 +172,12 @@ public sealed partial class ContentEngine
             return;
         }
 
-        if (words.Length > 0 && Pasted(words.ReplaceLineEndings("\n"))) return;
+        // What was pasted as it is shown, for a language that writes formatting: the Markdown it came as, laid out on the page a copy is.
+        var shown = markdown.Length > 0
+            ? new Lazy<ExportDocument>(() => LayoutExport.Exported(markdown.ReplaceLineEndings("\n"), new ExportOccasion { Style = this.PaperStyle }, _medium))
+            : null;
+
+        if (words.Length > 0 && Pasted(words.ReplaceLineEndings("\n"), shown)) return;
         if (markdown.Length > 0) Replace(this.State.Insert(markdown.ReplaceLineEndings("\n")));
     }
 
