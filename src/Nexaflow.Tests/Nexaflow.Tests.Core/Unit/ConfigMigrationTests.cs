@@ -144,4 +144,21 @@ public class ConfigMigrationTests
     {
         try { if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); } catch { }
     }
+
+    [TestMethod]
+    public void Workspaces_CarriedForward_ReopenATabOfAKindThatBecameAnother_AsWhatItBecame()
+    {
+        var markdown = new DefaultTabDescriptor { PageKind = "Markdown", PageParams = new() { ["path"] = @"C:\notes\readme.md" } };
+        var left     = new DefaultTabDescriptor { PageKind = "Markdown" };
+        var files    = DefaultTabDescriptor.ThisPc();
+        var config   = new WorkspacesConfig { Contexts = [new Workspace { DefaultTabs = [files, markdown], LastSessionTabs = [left] }] };
+
+        config.MigrateFrom(new System.Text.Json.Nodes.JsonObject(), new Version(1, 0));
+
+        Assert.AreEqual("Writing", markdown.PageKind, "a Markdown tab is the Writing page now");
+        Assert.AreEqual("markdown", markdown.PageParams!["format"], "opened as Markdown");
+        Assert.AreEqual(@"C:\notes\readme.md", markdown.PageParams["path"], "on the same file");
+        Assert.AreEqual(("Writing", "markdown"), (left.PageKind, left.PageParams!["format"]), "the last session's tabs too");
+        Assert.AreEqual("FileSystem", files.PageKind, "a kind that is still itself is left as it is");
+    }
 }

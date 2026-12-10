@@ -69,7 +69,10 @@
     <Project Path="src/Nexaflow.Features/Nexaflow.Features.Logs/Nexaflow.Features.Logs.csproj" Id="01595234-c9f7-4d65-acb0-f419a242509b">
       <Platform Project="x64" />
     </Project>
-    <Project Path="src/Nexaflow.Features/Nexaflow.Features.Markdown/Nexaflow.Features.Markdown.csproj" Id="5a06ef32-279d-48a9-8d7f-0eba9c1b43f2">
+    <Project Path="src/Nexaflow.Features/Nexaflow.Features.Writing/Nexaflow.Features.Writing.csproj" Id="5a06ef32-279d-48a9-8d7f-0eba9c1b43f2">
+      <Platform Project="x64" />
+    </Project>
+    <Project Path="src/Nexaflow.Features/Nexaflow.Features.Writing.Markdown/Nexaflow.Features.Writing.Markdown.csproj">
       <Platform Project="x64" />
     </Project>
     <Project Path="src/Nexaflow.Features/Nexaflow.Features.Model3D/Nexaflow.Features.Model3D.csproj">

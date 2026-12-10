@@ -467,7 +467,7 @@ public class WindowedLayoutTests
 
     [TestMethod]
     [CoversNode("windowed-reading")]
-    [CoversNode("markdown-outline")]
+    [CoversNode("writing-outline")]
     public void TheOutlineOfALongDocument_HoldsEveryHeading_WithOnlyTheFirstScreenLaid()
     {
         var text = Paragraphs(4000);

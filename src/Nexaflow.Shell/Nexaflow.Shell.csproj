@@ -65,7 +65,7 @@
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Network\Nexaflow.Features.Network.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.WindowsApps\Nexaflow.Features.WindowsApps.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Web\Nexaflow.Features.Web.csproj" />
-    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Markdown\Nexaflow.Features.Markdown.csproj" />
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Writing\Nexaflow.Features.Writing.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Pdf\Nexaflow.Features.Pdf.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Text\Nexaflow.Features.Text.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Email\Nexaflow.Features.Email.csproj" />
@@ -118,6 +118,8 @@
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Network.Arp\Nexaflow.Features.Network.Arp.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Network.Ssdp\Nexaflow.Features.Network.Ssdp.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Network.Actions\Nexaflow.Features.Network.Actions.csproj" />
+    <!-- The Writing page's formats: what makes a document Markdown, shipped beside the page that shows it. -->
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Writing.Markdown\Nexaflow.Features.Writing.Markdown.csproj" />
   </ItemGroup>
 
   <ItemGroup>

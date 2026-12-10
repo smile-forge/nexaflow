@@ -1,15 +1,16 @@
 using Nexaflow.IO.Common;
 using Nexaflow.Features.Common;
-using Nexaflow.Features.Markdown.ViewModels;
+using Nexaflow.Features.Writing.ViewModels;
 using Nexaflow.Tests.Fixtures;
 using NSubstitute;
 using System.IO;
+using Nexaflow.Features.Writing.Markdown;
 
 namespace Nexaflow.Tests.Features.Markdown;
 
 /// <summary>
-/// Tests for <see cref="MarkdownViewModel"/>. The view-model now holds the whole
-/// document as a single <see cref="MarkdownViewModel.Markdown"/> string (two-way
+/// Tests for <see cref="WritingViewModel"/>. The view-model now holds the whole
+/// document as a single <see cref="WritingViewModel.Source"/> string (two-way
 /// bound to the shared inline editor); these cover load, dirty-tracking, save and
 /// the source-only view-mode flag. The inline edit/selection behaviour itself lives
 /// in the shared InlineMarkdownEditor and is covered under Tests.Core.
@@ -29,12 +30,12 @@ public class MarkdownViewModelEditingTests
 
     // ── Factory helpers ───────────────────────────────────────────────────────
 
-    private async Task<MarkdownViewModel> MakeAsync(string content)
+    private async Task<WritingViewModel> MakeAsync(string content)
     {
         var path = TestTemp.CreateFile();
         File.WriteAllText(path, content);
         _tempFiles.Add(path);
-        var vm = new MarkdownViewModel(path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
+        var vm = new WritingViewModel(new MarkdownWritingFormat(), path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
         await vm.Loaded;
         return vm;
     }
@@ -48,7 +49,7 @@ public class MarkdownViewModelEditingTests
     {
         var vm = await MakeAsync(ThreeBlock);
 
-        Assert.AreEqual(ThreeBlock, vm.Markdown);
+        Assert.AreEqual(ThreeBlock, vm.Source);
     }
 
     [TestMethod]
@@ -64,17 +65,17 @@ public class MarkdownViewModelEditingTests
     {
         var vm = await MakeAsync(ThreeBlock);
 
-        Assert.AreEqual(MarkdownViewMode.Rendered, vm.ViewMode);
+        Assert.AreEqual(WritingViewMode.Rendered, vm.ViewMode);
     }
 
     [TestMethod]
     public async Task MissingFile_LoadsEmpty_NotDirty()
     {
         var path = Path.Combine(TestTemp.Root, Path.GetRandomFileName() + ".md");
-        var vm = new MarkdownViewModel(path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);   // file does not exist
+        var vm = new WritingViewModel(new MarkdownWritingFormat(), path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);   // file does not exist
         await vm.Loaded;
 
-        Assert.AreEqual(string.Empty, vm.Markdown);
+        Assert.AreEqual(string.Empty, vm.Source);
         Assert.IsFalse(vm.IsDirty);
     }
 
@@ -106,11 +107,11 @@ public class MarkdownViewModelEditingTests
     {
         var vm = await MakeAsync(ThreeBlock);
 
-        vm.ViewMode = MarkdownViewMode.Split;
-        vm.ViewMode = MarkdownViewMode.Source;
+        vm.ViewMode = WritingViewMode.Split;
+        vm.ViewMode = WritingViewMode.Source;
 
         Assert.IsFalse(vm.IsDirty);
-        Assert.AreEqual(MarkdownViewMode.Source, vm.ViewMode);
+        Assert.AreEqual(WritingViewMode.Source, vm.ViewMode);
     }
 
     // ── Save ──────────────────────────────────────────────────────────────────
@@ -121,7 +122,7 @@ public class MarkdownViewModelEditingTests
         var path = TestTemp.CreateFile();
         _tempFiles.Add(path);
         File.WriteAllText(path, ThreeBlock);
-        var vm = new MarkdownViewModel(path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
+        var vm = new WritingViewModel(new MarkdownWritingFormat(), path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
         await vm.Loaded;
 
         vm.Document.WriteWhole("# Saved Heading");
@@ -180,7 +181,7 @@ public class MarkdownViewModelEditingTests
         const string crlf = "# Heading\r\n\r\nA paragraph.\r\n\r\n- item one\r\n- item two\r\n";
         var vm = await MakeAsync(crlf);
 
-        Assert.IsFalse(vm.Markdown.Contains('\r'), "Markdown still contains carriage returns after load.");
-        Assert.AreEqual(crlf.ReplaceLineEndings("\n"), vm.Markdown);
+        Assert.IsFalse(vm.Source.Contains('\r'), "Markdown still contains carriage returns after load.");
+        Assert.AreEqual(crlf.ReplaceLineEndings("\n"), vm.Source);
     }
 }

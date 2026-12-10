@@ -306,22 +306,12 @@ public sealed class ContentFile : IDisposable
 
         lock (_gate)
         {
-            if (RandomAccess.GetLength(_handle) != _scanned || File.GetLastWriteTimeUtc(this.Path) != _written) return ContentFileHold.Changed;
-
-            SafeFileHandle held;
-            try
-            {
-                // Read access, denying writers — so no other program writes it, and this one only reads it: a save writes another file.
-                held = File.OpenHandle(this.Path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-            }
-            catch (IOException)
-            {
-                return ContentFileHold.WrittenElsewhere;
-            }
+            var taken = FileHold.Take(this.Path, new FileAsRead(_scanned, _written), out var hold);
+            if (hold is null) return taken;
 
             // What reads the one it held is under way on keeps it until it is done.
             this.Retire(_handle);
-            _handle = held;
+            _handle = hold.Handle;
             _held = true;
         }
 
@@ -373,9 +363,10 @@ public sealed class ContentFile : IDisposable
 
     /// <summary>
     /// Writes, through <paramref name="write"/>, a file in <paramref name="encoding"/> — with its mark where <paramref name="preamble"/> says —
-    /// beside <paramref name="path"/>, then puts it in its place, so a save that fails leaves the file as it was; and says where it is.
+    /// beside <paramref name="path"/>, then puts it in its place, so a save that fails leaves the file as it was; and says where it is. A hold on
+    /// the file (<see cref="FileHold"/>) allows it, since it lets others delete what it holds and only denies them writing it.
     /// </summary>
-    internal static string Replace(string path, Encoding encoding, bool preamble, Action<TextWriter> write)
+    public static string Replace(string path, Encoding encoding, bool preamble, Action<TextWriter> write)
     {
         var full = System.IO.Path.GetFullPath(path);
         var beside = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(full)!, $".{System.IO.Path.GetFileName(full)}.{Guid.NewGuid():N}.saving");

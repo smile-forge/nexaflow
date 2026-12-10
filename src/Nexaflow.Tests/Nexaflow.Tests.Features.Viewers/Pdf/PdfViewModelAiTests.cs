@@ -414,7 +414,7 @@ public class PdfViewModelAiTests
 
             Assert.AreEqual(vm.PageCount, pictures.Count, "every page read, though none is a scan — the tab closed first");
             Assert.AreEqual(Math.Round(size.Width * 200 / 72), pictures[0].Width, 1, "drawn at 200 dots an inch");
-            shell.Received(1).OpenTab("Markdown", Arg.Any<Dictionary<string, string>?>());
+            shell.Received(1).OpenTab("Writing", Arg.Any<Dictionary<string, string>?>());
         }
         finally { vm.Dispose(); }
     }

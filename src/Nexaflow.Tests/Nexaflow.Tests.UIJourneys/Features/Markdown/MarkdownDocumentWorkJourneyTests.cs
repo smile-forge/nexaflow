@@ -128,12 +128,12 @@ public class MarkdownDocumentWorkJourneyTests : UiJourneyTestBase
     [SecondLaunch(SecondLaunchReason.SecondState, "The workspace's Documents model is Nexaflow's own and the app is started on its folder; without it the journey is inconclusive, and the editor's journey runs without.")]
     public void AWholeDocument_IsSummarisedAndTranslatedBesideIt_TheSummaryLeadingBackToEachSection()
     {
-        var view = OpenFileVia(_folder, FileName, "ShowMarkdownAction", "MarkdownView");
+        var view = OpenFileVia(_folder, FileName, "ShowMarkdownAction", "WritingView");
         Assert.IsNotNull(view, "MarkdownView did not open via the 'Markdown' action.");
         Check("the pond starts out of view, below the birds", () => Link("pond notes") is null or { IsOffscreen: true });
 
         // Summarise: the model loads, then the document is read a section at a time in the background.
-        CheckDoes("Summarise sets the summary going, and it opens beside the document", "Markdown_Summarize",
+        CheckDoes("Summarise sets the summary going, and it opens beside the document", "Writing_Summarize",
                   () => Made(() => Back("field-guide")), seconds: 10);
         Check("each section's heading leads back to it", () =>
             new[] { "field-guide", "birds", "trees", "the-pond" }.All(anchor => Back(anchor) is not null));
@@ -142,12 +142,12 @@ public class MarkdownDocumentWorkJourneyTests : UiJourneyTestBase
             && WaitFor(() => Link("pond notes") is { IsOffscreen: false } shown ? shown : null, 15) is not null);
 
         // Translate, from the document itself: the language is asked for, then the translation opens beside it.
-        Check("Translate asks for the language", () => Press(Leftmost("Markdown_Translate")) && WaitForId("Markdown_TranslateTo", 5) is not null);
-        Check("French is chosen", () => TypeInPopup("Markdown_TranslateTo", "French"));
-        CheckDoes("Translate it sets the translation going, and it opens beside the document", "Markdown_TranslateGo",
-                  () => Made(() => Rightmost("MarkdownView") is { } draft && Source(draft) is { } said && IsTranslation(said) ? draft : null), seconds: 10);
+        Check("Translate asks for the language", () => Press(Leftmost("Writing_Translate")) && WaitForId("Writing_TranslateTo", 5) is not null);
+        Check("French is chosen", () => TypeInPopup("Writing_TranslateTo", "French"));
+        CheckDoes("Translate it sets the translation going, and it opens beside the document", "Writing_TranslateGo",
+                  () => Made(() => Rightmost("WritingView") is { } draft && Source(draft) is { } said && IsTranslation(said) ? draft : null), seconds: 10);
 
-        var translated = Rightmost("MarkdownView") is { } shown ? Source(shown) ?? "" : "";
+        var translated = Rightmost("WritingView") is { } shown ? Source(shown) ?? "" : "";
         Check("its code is as it was", () => translated.Contains("`measure --girth`") && translated.Contains("```text\ngirth: 4.1 m\n```"));
         Check("its address is as it was", () => translated.Contains("(https://example.com/pond)"));
         Check("its link to a heading is re-pointed at the heading translated", () =>
@@ -166,13 +166,13 @@ public class MarkdownDocumentWorkJourneyTests : UiJourneyTestBase
     [TestMethod]
     public void APackage_IsSummarisedAsItsDocument_ItsButtonSayingWhatItDoes_AndTheSummaryLeadsBackIntoIt()
     {
-        var view = OpenFileVia(_folder, PackageName, "ShowMarkdownAction", "MarkdownView");
+        var view = OpenFileVia(_folder, PackageName, "ShowMarkdownAction", "WritingView");
         Assert.IsNotNull(view, "MarkdownView did not open the package via the 'Markdown' action.");
 
-        var summarize = CheckPresent("Summarise", "Markdown_Summarize");
+        var summarize = CheckPresent("Summarise", "Writing_Summarize");
         Check("Summarise is offered for a package", () => summarize is not null && summarize.IsEnabled);
         Check("while it summarises, Summarise says so", () =>
-            Press(summarize) && WaitFor(() => Leftmost("Markdown_Summarize") is { } button && button.HelpText.Contains("Summarising", StringComparison.OrdinalIgnoreCase) ? button : null, 60) is not null);
+            Press(summarize) && WaitFor(() => Leftmost("Writing_Summarize") is { } button && button.HelpText.Contains("Summarising", StringComparison.OrdinalIgnoreCase) ? button : null, 60) is not null);
 
     Check("the summary opens beside the package, its title leading back into it", () => Made(() => Back("field-guide", PackageName)));
         Check("each section's heading leads back into the package", () =>
@@ -181,7 +181,7 @@ public class MarkdownDocumentWorkJourneyTests : UiJourneyTestBase
             Back("the-pond", PackageName)?.Patterns.Invoke.PatternOrDefault is { } follow && Invoked(follow)
             && WaitFor(() => Link("pond notes") is { IsOffscreen: false } shown ? shown : null, 15) is not null);
         Check("and once it is made, Summarise is offered again", () =>
-            WaitFor(() => Leftmost("Markdown_Summarize") is { IsEnabled: true } button ? button : null, 30) is not null);
+            WaitFor(() => Leftmost("Writing_Summarize") is { IsEnabled: true } button ? button : null, 30) is not null);
 
         AssertJourney();
     }
@@ -224,11 +224,11 @@ public class MarkdownDocumentWorkJourneyTests : UiJourneyTestBase
     /// <summary>What <paramref name="view"/> holds, written out — its view slid to Source to read it.</summary>
     private string? Source(AutomationElement view)
     {
-        var slider = view.FindFirstDescendant(cf => cf.ByAutomationId("Markdown_ViewMode"));
+        var slider = view.FindFirstDescendant(cf => cf.ByAutomationId("Writing_ViewMode"));
         try { slider?.Patterns.RangeValue.Pattern.SetValue(2); }
         catch { return null; }
 
-        return WaitFor(() => view.FindFirstDescendant(cf => cf.ByAutomationId("Markdown_SourceBox")), 5)?.AsTextBox().Text.Replace("\r\n", "\n");
+        return WaitFor(() => view.FindFirstDescendant(cf => cf.ByAutomationId("Writing_SourceBox")), 5)?.AsTextBox().Text.Replace("\r\n", "\n");
     }
 
     /// <summary>The element of <paramref name="automationId"/> furthest left — the document's own, beside what it made.</summary>

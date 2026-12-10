@@ -239,10 +239,9 @@ node:markdown-dragdrop
 node:markdown-find
 node:markdown-heading-scroll
 node:markdown-links
-node:markdown-open-action
-node:markdown-package
+
 node:markdown-paste
-node:markdown-place-links
+
 node:markdown-save-as
 node:markdown-scroll-anchor
 node:messages-workspace-tag
@@ -387,6 +386,8 @@ node:win-cux-placement-restore
 node:win-cux-tab-drag-transfer
 node:win-cux-tab-reuse
 node:win-cux-window-registry
+
+node:writing-formats
 node:win-registry-search
 node:win-search-coverage
 node:win-search-folder-scan

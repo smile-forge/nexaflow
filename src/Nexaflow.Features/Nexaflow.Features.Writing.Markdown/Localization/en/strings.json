@@ -1,0 +1,8 @@
+{
+  "Markdown.Action.EditorDescription": "Markdown editor",
+  "Markdown.Action.Music": "Music",
+  "Markdown.Action.MusicDescription": "Music notation editor",
+  "Markdown.SaveAs.Package": "Markdown Package",
+  "Markdown.Footer.WordsFormat": "{0:N0} words",
+  "Markdown.Footer.LinesFormat": "{0:N0} lines"
+}

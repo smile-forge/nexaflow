@@ -1,6 +1,6 @@
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Compressed.Handlers;
-using Nexaflow.Features.Markdown.ViewModels;
+using Nexaflow.Features.Writing.ViewModels;
 using Nexaflow.IO.Common;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Avalonia.Text.Surface;
@@ -9,6 +9,7 @@ using System.IO;
 using System.IO.Compression;
 using Nexaflow.IO.Documents;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.Features.Writing.Markdown;
 
 namespace Nexaflow.Tests.Features.Markdown;
 
@@ -64,7 +65,7 @@ public class MarkdownSaveAsTests
         string source = Document();
         var shell = Picking(null);
 
-        await new MarkdownViewModel(source, shell, VirtualFileSystem.Instance).SaveAsCommand.ExecuteAsync(null);
+        await new WritingViewModel(new MarkdownWritingFormat(), source, shell, VirtualFileSystem.Instance).SaveAsCommand.ExecuteAsync(null);
 
         await shell.Received(1).PickSaveFileAsync("notes",
             Arg.Is<IReadOnlyList<SaveFileType>>(types => types.Select(t => t.Extension).SequenceEqual(new[] { ".mdz", ".md" })
@@ -78,7 +79,7 @@ public class MarkdownSaveAsTests
         string source = Document();
         string target = Path.Combine(_dir, "kept", "notes.mdz");
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        var vm = new MarkdownViewModel(source, Picking(target), VirtualFileSystem.Instance);
+        var vm = new WritingViewModel(new MarkdownWritingFormat(), source, Picking(target), VirtualFileSystem.Instance);
         await vm.Loaded;
         string? moved = null;
         vm.Moved += path => moved = path;
@@ -103,7 +104,7 @@ public class MarkdownSaveAsTests
         string source = Document();
         string target = Path.Combine(_dir, "kept", "notes.md");
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        var vm = new MarkdownViewModel(source, Picking(target), VirtualFileSystem.Instance);
+        var vm = new WritingViewModel(new MarkdownWritingFormat(), source, Picking(target), VirtualFileSystem.Instance);
         await vm.Loaded;
 
         await vm.SaveAsCommand.ExecuteAsync(null);
@@ -125,7 +126,7 @@ public class MarkdownSaveAsTests
             string source = Document();
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             var shell = Picking(target);
-            var vm = new MarkdownViewModel(source, shell, VirtualFileSystem.Instance);
+            var vm = new WritingViewModel(new MarkdownWritingFormat(), source, shell, VirtualFileSystem.Instance);
             await vm.Loaded;
             File.Delete(Path.Combine(Path.GetDirectoryName(source)!, "notes.figures", "figure 1.png"));
 
@@ -140,9 +141,9 @@ public class MarkdownSaveAsTests
     public async Task SaveAs_Cancelled_LeavesTheDocumentWhereItWas()
     {
         string source = Document();
-        var vm = new MarkdownViewModel(source, Picking(null), VirtualFileSystem.Instance);
+        var vm = new WritingViewModel(new MarkdownWritingFormat(), source, Picking(null), VirtualFileSystem.Instance);
         await vm.Loaded;
-        vm.Document.WriteWhole(vm.Markdown + "More.\n");
+        vm.Document.WriteWhole(vm.Source + "More.\n");
 
         await vm.SaveAsCommand.ExecuteAsync(null);
 
@@ -158,7 +159,7 @@ public class MarkdownSaveAsTests
         Directory.CreateDirectory(home);
         string target = Path.Combine(home, "notes.mdz");
         var shell = Picking(target);
-        var vm = new MarkdownViewModel(draft, shell, VirtualFileSystem.Instance, draftFolder: home);
+        var vm = new WritingViewModel(new MarkdownWritingFormat(), draft, shell, VirtualFileSystem.Instance, draftFolder: home);
         await vm.Loaded;
 
         Assert.IsFalse(vm.IsDirty);
@@ -178,13 +179,13 @@ public class MarkdownSaveAsTests
         string source = Document();
         string package = Path.Combine(_dir, "notes.mdz");
         await MarkdownPackage.PackAsync(VirtualFileSystem.Instance, File.ReadAllText(source), Path.GetDirectoryName(source)!, package);
-        var vm = new MarkdownViewModel(package, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
+        var vm = new WritingViewModel(new MarkdownWritingFormat(), package, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
         await vm.Loaded;
 
-        StringAssert.Contains(vm.Markdown, "](attachments/figure%201.png)", "opened, it reads as it is written in the package");
+        StringAssert.Contains(vm.Source, "](attachments/figure%201.png)", "opened, it reads as it is written in the package");
         Assert.IsTrue(File.Exists(Path.Combine(vm.DocumentFolder!, "attachments", "figure 1.png")), "its attachments beside it while it is open");
 
-        vm.Document.WriteWhole(vm.Markdown + "\nMore.\n");
+        vm.Document.WriteWhole(vm.Source + "\nMore.\n");
         await vm.SaveCommand.ExecuteAsync(null);
         string folder = vm.DocumentFolder!;
         vm.Release();

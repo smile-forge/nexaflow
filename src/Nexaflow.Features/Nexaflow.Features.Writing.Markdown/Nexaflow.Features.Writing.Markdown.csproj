@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Writing's Markdown: what makes a Markdown document one — the language it is read in (and a file of one notation, a tune, drawn whole by
+    its own), the Markdown Package it may be packed in, the files it carries when it is saved somewhere else, what its footer counts, and the
+    file actions that open it. A sub-feature of Writing ([Subfeature("writing", "markdown")]), loaded the first time a Markdown document is
+    opened. It cannot reference Nexaflow.Features.Writing — no feature references another — so the contract it implements is IO.Documents'
+    IWritingFormat; the page, the file's handling and the assistant's tools are Writing's, the same for every format.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The file actions that open a Markdown document or a tune in a Writing page. -->
+    <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- The contract it implements (IWritingFormat), the Markdown Package and the counts it keeps. -->
+    <ProjectReference Include="..\..\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.Plugins.Contracts\Nexaflow.Plugins.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>
