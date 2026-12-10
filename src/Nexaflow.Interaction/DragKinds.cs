@@ -36,6 +36,9 @@ public static class DragKinds
     /// <summary>Marked-up words as the clipboard packages HTML: a <c>string</c>.</summary>
     public const string Html = "Html";
 
+    /// <summary>Words set as they look, as rich text carries them — what Word, WordPad and Outlook read: RTF, as a <c>string</c>.</summary>
+    public const string Rtf = "Rtf";
+
     /// <summary>A picture with no file of its own: PNG bytes.</summary>
     public const string Image = "Image";
 
@@ -43,5 +46,5 @@ public static class DragKinds
     public const string Markdown = "Markdown";
 
     /// <summary>Every kind above: what another application can drag in. A drag with none of them is the app's own gesture.</summary>
-    public static IReadOnlyList<string> Shared { get; } = [Files, FileContents, Link, Text, Html, Image];
+    public static IReadOnlyList<string> Shared { get; } = [Files, FileContents, Link, Text, Html, Rtf, Image];
 }

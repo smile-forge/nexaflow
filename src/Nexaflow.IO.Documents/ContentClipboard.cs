@@ -14,7 +14,7 @@ namespace Nexaflow.IO.Documents;
 /// <summary>
 /// What a copy of content goes on a clipboard as, and what a paste off one comes to — for a page placing the copies its text asks
 /// for and answering its pastes. A copy goes on as the words a reader sees, its Markdown as the app's own kind, its marked-up text
-/// for a rich destination (Word, Outlook, mail), a picture it draws as PNG, and whether it is a block of columns; whatever it is
+/// and its rich text for a rich destination (Word, WordPad, Outlook, mail), a picture it draws as PNG, and whether it is a block of columns; whatever it is
 /// pasted into takes the one it can use. Everything is spelled from what the engine laid out for the copy, never read again.
 /// </summary>
 public static class ContentClipboard
@@ -31,14 +31,23 @@ public static class ContentClipboard
     /// <summary>The marked-up text of a copy, each heading with the name a link reaches it by.</summary>
     private static readonly HtmlDocumentWriter Html = new(new HtmlWriting { Anchors = true });
 
+    /// <summary>The rich text of a copy.</summary>
+    private static readonly RtfDocumentWriter Rich = new();
+
     /// <summary>The words a reader sees in <paramref name="copy"/>, with the marks taken off — what a plain destination is pasted.</summary>
-    public static string PlainWords(ContentCopy copy) => copy.Shown is { } shown ? Text.Written(shown) : copy.Markdown;
+    public static string PlainWords(ContentCopy copy) => copy.Words ?? (copy.Shown is { } shown ? Text.Written(shown) : copy.Markdown);
 
     /// <summary>
     /// <paramref name="copy"/> marked up, as a clipboard carries HTML — for a rich destination: Word, Outlook, mail. Empty where nothing
     /// in it is marked up.
     /// </summary>
     public static string MarkedUp(ContentCopy copy) => copy.Shown is { } shown ? WrapCfHtml(Html.Written(shown)) : string.Empty;
+
+    /// <summary>
+    /// <paramref name="copy"/> as rich text — what a word processor takes where it prefers RTF to HTML, WordPad among them. Empty where
+    /// nothing in it is set as it looks.
+    /// </summary>
+    public static string RichText(ContentCopy copy) => copy.Shown is { } shown ? Rich.Written(shown) : string.Empty;
 
     /// <summary>
     /// <paramref name="copy"/> as what goes on a clipboard: its words, its Markdown as the app's own kind, its marked-up text, and —
@@ -49,6 +58,7 @@ public static class ContentClipboard
     {
         var payload = ComposedPayload.OfText(PlainWords(copy)).With(DragKinds.Markdown, copy.Markdown);
         if (MarkedUp(copy) is { Length: > 0 } html) payload = payload.With(DragKinds.Html, html);
+        if (RichText(copy) is { Length: > 0 } rtf) payload = payload.With(DragKinds.Rtf, rtf);
         if (copy.Picture is { } picture && Png(picture) is { } png) payload = payload.With(DragKinds.Image, png);
         if (copy.Column) payload = payload.With(ColumnFormat, string.Empty);
         return payload;

@@ -263,7 +263,7 @@ public sealed partial class ContentEngine : IContentEditorView
     /// <summary>The word after the caret taken out, or the one before it — what is picked out, where anything is.</summary>
     private bool Worded(bool forward)
     {
-        if (this.Editor.Words(forward) is not { } taken) return true;
+        if ((ReadsAsDrawn ? DrawnWordTaken(forward) : this.Editor.Words(forward)) is not { } taken) return true;
 
         // A word at a time is a step at a time to take back, never joined to the typing either side of it.
         this.History.Break();
@@ -271,6 +271,26 @@ public sealed partial class ContentEngine : IContentEditorView
         this.History.Break();
 
         return true;
+    }
+
+    /// <summary>
+    /// The same where the source is formatting nobody reads (<see cref="IContentLanguage.ReadsAsDrawn"/>): the word drawn on that side of the
+    /// caret, found in the words drawn rather than in the source, and taken as Backspace takes what is picked out — by the language, which
+    /// alone knows what of the source the words are. Past the end of a run of words, the end of it, as Backspace or Delete takes it.
+    /// </summary>
+    private EditState? DrawnWordTaken(bool forward)
+    {
+        var over = this.State;
+
+        if (!over.HasSelection)
+        {
+            if (DrawnWords.WordEdge(over.Caret, forward) is not { } edge || edge == over.Caret)
+                return Edited(forward ? EditKind.Deleting : EditKind.Erasing, string.Empty, Landing);
+
+            over = over.Select(Math.Min(edge, over.Caret), Math.Abs(edge - over.Caret));
+        }
+
+        return Edited(EditKind.Erasing, string.Empty, new Landing(over, _laid, this.At));
     }
 
     /// <summary>Whether the content is laid line by line — code, or text shown as typed — where a block of columns can be picked out.</summary>

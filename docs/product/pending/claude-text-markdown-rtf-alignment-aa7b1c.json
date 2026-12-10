@@ -1174,10 +1174,81 @@
           }
         ]
       }
+    },
+    "rtf-editing": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Markdown/Engine/Rtf/RtfEdits.cs",
+          "class": "RtfEdits"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Markdown/Engine/Rtf/RtfDrawn.cs",
+          "class": "RtfDrawn"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Markdown/Rtf/RtfSpelling.cs",
+          "class": "RtfSpelling"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Rtf/RtfEditsTests.cs",
+            "class": "RtfEditsTests"
+          }
+        ]
+      }
+    },
+    "rtf-copy": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Documents/RtfDocumentWriter.cs",
+          "class": "RtfDocumentWriter"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.IO.Documents/ContentClipboard.cs",
+          "class": "ContentClipboard",
+          "method": "RichText"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Engine/Export/LayoutExport.cs",
+          "class": "LayoutExport",
+          "method": "Exported"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Dropping/DropFormats.cs",
+          "class": "DropFormats"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Markdown/Rtf/RtfWriter.cs",
+          "class": "RtfWriter"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Export/RtfDocumentWriterTests.cs",
+            "class": "RtfDocumentWriterTests"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 65,
+  "changed_sets": 69,
   "touched_nodes": [
     "aztec",
     "barcode",
@@ -1210,6 +1281,8 @@
     "mermaid",
     "pdf417",
     "qr-code",
+    "rtf-copy",
+    "rtf-editing",
     "wordcloud",
     "writing",
     "writing-ai-act",
