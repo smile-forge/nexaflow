@@ -81,6 +81,9 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
     /// <summary>The read of the set's ratings under way, stopped when the set changes.</summary>
     private CancellationTokenSource? _ratingsRead;
 
+    // The set's ratings being read, which a picture being deleted waits on to let go of its file.
+    private Task _ratingsReading = Task.CompletedTask;
+
     /// <summary>Every picture of the set, rated or not; the cards shown are those the rating filter admits.</summary>
     private readonly List<ImageThumbItem> _all = [];
 
@@ -415,15 +418,25 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         if (!await _shell.ConfirmAsync(Str.Get("Images.Delete.ConfirmTitle"), Str.Format(asked, name)))
             return;
 
-        // Closed first: closing writes any pending edit, which must land before the sidecar goes with the photo.
-        CloseSession(path);
-        if (!await PictureRemoval.RemoveAsync(files, path))
+        // Closed first: closing writes any pending edit, which must land before the sidecar goes with the photo. And what is reading the
+        // file lets go of it first — the picture's decodes, and the set's ratings and bursts, called off and read again after — or it
+        // cannot be moved.
+        var closed      = CloseSession(path);
+        var ratingsCut  = !_ratingsReading.IsCompleted;
+        var burstsCut   = !_burstsFinding.IsCompleted;
+        _ratingsRead?.Cancel();
+        _burstsFound?.Cancel();
+        await Task.WhenAll(closed, _ratingsReading, _burstsFinding).ContinueWith(static _ => { }, TaskScheduler.Default);
+
+        var removed = await PictureRemoval.RemoveAsync(files, path);
+        if (removed) RemoveAt(index);   // which looks for bursts again
+        if (ratingsCut) ReadRatings();
+        if (!removed)
         {
+            if (burstsCut && ShowsBursts) FindBursts();
             _shell.ShowError(Str.Format("Images.Delete.FailedFormat", name));
             if (index == CurrentIndex) LoadImage(index);
-            return;
         }
-        RemoveAt(index);
     }
 
     /// <summary>
@@ -751,7 +764,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         var items = _all.ToList();
         var ratings = _editing.Ratings;
 
-        _work.Start(async () =>
+        _ratingsReading = _work.Start(async () =>
         {
             var found = new List<(ImageThumbItem Item, PictureRating Rating)>();
             foreach (var item in items)
@@ -819,6 +832,9 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
 
     private CancellationTokenSource? _burstsFound;
 
+    // The set's shots being read for bursts, which a picture being deleted waits on to let go of its file.
+    private Task _burstsFinding = Task.CompletedTask;
+
     /// <summary>The bursts marked on the cards: each one's shots in the set's order, and its sharpest.</summary>
     private IReadOnlyList<(ImageThumbItem[] Shots, ImageThumbItem Sharpest)> _bursts = [];
 
@@ -860,7 +876,7 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         IsFindingBursts = true;
         BurstsNote = Str.Get("Images.Bursts.Finding");
 
-        _work.Start(async () =>
+        _burstsFinding = _work.Start(async () =>
         {
             IReadOnlyList<Burst> bursts;
             try { bursts = await looks.FindBurstsAsync([.. items.Select(i => i.FilePath)], token); }
@@ -1219,11 +1235,13 @@ public partial class ImageViewModel : ObservableObject, IPageViewModel, IContext
         OnPropertyChanged(nameof(CurrentSession));
     }
 
-    private void CloseSession(string path)
+    /// <returns>Done once the picture's decodes have let its files go.</returns>
+    private Task CloseSession(string path)
     {
-        if (_sessions.Remove(path) is not { } session) return;
+        if (_sessions.Remove(path) is not { } session) return Task.CompletedTask;
         if (ReferenceEquals(CurrentSession, session)) Stage.Show(null);
         session.Dispose();
+        return session.FileReads.SettledAsync();
     }
 
     private void ShowNothing()

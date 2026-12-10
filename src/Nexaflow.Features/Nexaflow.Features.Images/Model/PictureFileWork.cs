@@ -11,17 +11,18 @@ internal sealed class PictureFileWork
     private readonly HashSet<Task> _underway = [];
 
     /// <summary>Runs <paramref name="work"/> off the UI thread, as a piece of the work under way.</summary>
-    public void Start(Func<Task> work, CancellationToken ct = default) => Follow(Task.Run(work, ct));
+    public Task Start(Func<Task> work, CancellationToken ct = default) => Follow(Task.Run(work, ct));
 
     /// <inheritdoc cref="Start(Func{Task}, CancellationToken)"/>
-    public void Start(Action work, CancellationToken ct = default) => Follow(Task.Run(work, ct));
+    public Task Start(Action work, CancellationToken ct = default) => Follow(Task.Run(work, ct));
 
-    /// <summary>Work started elsewhere — a comparison pane's, say — counted as under way here until it is done.</summary>
-    public void Follow(Task work)
+    /// <summary>Work started elsewhere — a comparison pane's, say — counted as under way here until it is done; handed back.</summary>
+    public Task Follow(Task work)
     {
         lock (_gate) _underway.Add(work);
         _ = work.ContinueWith(done => { lock (_gate) _underway.Remove(done); },
                               CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        return work;
     }
 
     /// <summary>Done once nothing is under way — what a piece starts before it ends counted too — however each piece ended.</summary>

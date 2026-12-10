@@ -243,7 +243,7 @@ public class ImagesViewModelTests
 
     [TestMethod]
     [CoversNode("images-open-as-image")]
-    public void OnePictureOpened_JoinsItsFolder_StillOnIt_AndTheTabFollowsThePictureOnShow()
+    public async Task OnePictureOpened_JoinsItsFolder_StillOnIt_AndTheTabFollowsThePictureOnShow()
     {
         var dir = TestTemp.CreateSubdirectory("nexaflow-walk-").FullName;
         try
@@ -252,7 +252,7 @@ public class ImagesViewModelTests
             var shell = Substitute.For<IShellServices>();
             shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => { call.Arg<Action>()(); return Task.CompletedTask; });
             var page = new Page();
-            var vm = new ImageViewModel([Path.Combine(dir, "IMG_2.png")], shell, ImageViewMode.Carousel, Editing) { Host = page };
+            await using var vm = new ImageViewModel([Path.Combine(dir, "IMG_2.png")], shell, ImageViewMode.Carousel, Editing) { Host = page };
             Assert.AreEqual(1, vm.TotalImages, "the picture is shown at once, on its own");
 
             vm.WalkFolderAround();
@@ -267,7 +267,6 @@ public class ImagesViewModelTests
             vm.StepNext();
             Assert.AreEqual("IMG_10.png", vm.CurrentFileName);
             Assert.AreEqual("IMG_10.png", page.Title, "the tab is named for the picture on show");
-            vm.Dispose();
         }
         finally { Directory.Delete(dir, recursive: true); }
     }

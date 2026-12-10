@@ -378,6 +378,12 @@ public sealed class ImageDisplay : IDisposable
             _erased   = new MadeDecode(this, r => r.ErasedProxy, (r, picture, file) => r.AttachErased(picture, file), r => display.ErasedDecodeFailed?.Invoke(r));
         }
 
+        /// <summary>Runs a read of the picture's files off the UI thread, counted as the picture's (<see cref="PictureRendering.FileReads"/>) and the display's.</summary>
+        private void Start(Func<Task> work, CancellationToken ct) => _display._work.Follow(_rendering.FileReads.Start(work, ct));
+
+        /// <inheritdoc cref="Start(Func{Task}, CancellationToken)"/>
+        private void Start(Action work, CancellationToken ct) => _display._work.Follow(_rendering.FileReads.Start(work, ct));
+
         public void Cancel()
         {
             _decodeCts?.Cancel();
@@ -416,7 +422,7 @@ public sealed class ImageDisplay : IDisposable
             _decodeCts = cts;
             var rendering = _rendering;
 
-            _display._work.Start(async () =>
+            Start(async () =>
             {
                 DecodedImage decoded;
                 try
@@ -451,7 +457,7 @@ public sealed class ImageDisplay : IDisposable
             _cutOutCts = cts;
             var rendering = _rendering;
 
-            _display._work.Start(() =>
+            Start(() =>
             {
                 SKImage mask;
                 try
@@ -490,7 +496,7 @@ public sealed class ImageDisplay : IDisposable
             _sceneDepthCts = cts;
             var rendering = _rendering;
 
-            _display._work.Start(() =>
+            Start(() =>
             {
                 SceneDepthPlane plane;
                 try
@@ -528,7 +534,7 @@ public sealed class ImageDisplay : IDisposable
             _subjectCts = cts;
             var rendering = _rendering;
 
-            _display._work.Start(() =>
+            Start(() =>
             {
                 SKImage mask;
                 try
@@ -586,7 +592,7 @@ public sealed class ImageDisplay : IDisposable
                 _cts = cts;
                 var sourceSize = proxy.SourceSize;
 
-                display._work.Start(() =>
+                owner.Start(() =>
                 {
                     DecodedImage picture;
                     try

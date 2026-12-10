@@ -3,6 +3,7 @@ using Nexaflow.Features.Images.Editing.Kept;
 using Nexaflow.Features.Images.Editing.Recipe;
 using Nexaflow.Features.Images.Editing.Rendering;
 using Nexaflow.Features.Images.Editing.SceneDepth;
+using Nexaflow.Features.Images.Model;
 using SkiaSharp;
 
 namespace Nexaflow.Features.Images.Editing;
@@ -36,6 +37,12 @@ public abstract class PictureRendering : IDisposable
     private RenderPipeline? _pipeline;
     private long _version;
     private bool _disposed;
+
+    /// <summary>
+    /// The reads of this picture's files under way off the UI thread — its decodes, wherever it is shown — so whatever removes the file
+    /// can wait for them to let it go.
+    /// </summary>
+    internal PictureFileWork FileReads { get; } = new();
 
     /// <param name="path">The picture's file, wherever the file system finds it.</param>
     /// <param name="gate">The lock its renders take — shared by pictures rendered together; its own where none is given.</param>
