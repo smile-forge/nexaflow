@@ -47,6 +47,33 @@ feature (e.g. `Nexaflow.Features.Text`; for Avalonia views, `Nexaflow.Features.W
 
 ---
 
+## Which OS a feature is for
+
+A feature says which operating systems it runs on with .NET's own assembly-level attributes, and the catalog
+(`FeatureCatalog`) reads them off the file before anything of it loads (`AssemblyPlatforms`): one for another OS is
+passed over, named in the log and in `FeatureCatalog.NotForThisMachine`, and never loaded. Providers are passed over the
+same way by `ProviderManager`.
+
+- **Nothing declared** — every OS.
+- **A `-windows` target framework** — the SDK writes `[assembly: SupportedOSPlatform("Windows7.0")]` itself, so a
+  feature built for Windows declares it by being built so.
+- **Any other set** — written in the csproj, one `SupportedOSPlatformAttribute` per OS it runs on (any one will do) and
+  one `UnsupportedOSPlatformAttribute` per OS it never runs on:
+
+```xml
+<ItemGroup>
+  <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute"><_Parameter1>windows</_Parameter1></AssemblyAttribute>
+  <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute"><_Parameter1>linux</_Parameter1></AssemblyAttribute>
+  <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute"><_Parameter1>macos</_Parameter1></AssemblyAttribute>
+</ItemGroup>
+```
+
+A platform may carry a version (`windows10.0.19041`): the OS must be at least that one. The cached index records what
+each assembly declared and the runtime it was built on, so an index from another OS, or from before an update that
+brings a passed-over feature's version within reach, is built again.
+
+---
+
 ## The entry point — `IPageRegistration`
 
 The one required contract. The session's `FeatureManager` discovers it by reflection (reading
