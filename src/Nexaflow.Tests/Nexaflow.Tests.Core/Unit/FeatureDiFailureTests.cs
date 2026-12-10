@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Nexaflow.Core;
 using Nexaflow.Core.Models;
 using Nexaflow.Core.Services;
@@ -190,6 +191,46 @@ public class FeatureDiFailureTests
         }
 
         Assert.AreEqual(0, defects.Count, string.Join("\n", defects));
+    }
+
+    [TestMethod]
+    public void EveryContractTheFeatureManagerEnumerates_BuildsForARuntime()
+    {
+        // Every implementation the feature manager enumerates for a runtime, found by asking it as the shell does rather than from a
+        // list kept here: a breadcrumb filter the DI could not build once failed the window's binding to its panes, which left every
+        // tab's close mark and click acting on nothing. A contract added to the manager is covered the day it is added.
+        var workspace = WiredRuntime();
+        var defects   = new List<string>();
+        var asked     = 0;
+
+        foreach (var method in typeof(FeatureManager).GetMethods(BindingFlags.Public | BindingFlags.Instance).Where(EnumeratesAContract))
+        {
+            asked++;
+            object?[] args = method.GetParameters().Length == 1 ? [workspace] : ["", workspace];
+            try { method.Invoke(TestRuntimes.Features, args); }
+            catch (TargetInvocationException ex) { defects.Add($"{method.Name}: {ex.InnerException?.Message}"); }
+        }
+
+        Assert.IsTrue(asked >= 10, $"only {asked} enumeration(s) found on the feature manager; the shape this test looks for has changed");
+        Assert.AreEqual(0, defects.Count, string.Join("\n", defects));
+    }
+
+    /// <summary>A <c>Get…</c> that builds every discovered implementation of a contract for a runtime: it takes the runtime (after a
+    /// kind, for those that pick one by it) and answers the contract, or a list of it.</summary>
+    private static bool EnumeratesAContract(MethodInfo method)
+    {
+        if (!method.Name.StartsWith("Get", StringComparison.Ordinal)) return false;
+        var parameters = method.GetParameters().Select(p => p.ParameterType).ToArray();
+        bool takesARuntime = parameters.Length switch
+        {
+            1 => parameters[0] == typeof(WorkspaceRuntime),
+            2 => parameters[0] == typeof(string) && parameters[1] == typeof(WorkspaceRuntime),
+            _ => false,
+        };
+        if (!takesARuntime) return false;
+        var answers = method.ReturnType;
+        if (answers.IsGenericType && answers.GetGenericTypeDefinition() == typeof(IReadOnlyList<>)) answers = answers.GetGenericArguments()[0];
+        return answers.IsInterface;
     }
 
     private static IEnumerable<Type> Contracts() =>
