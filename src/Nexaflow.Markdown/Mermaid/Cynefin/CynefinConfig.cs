@@ -71,10 +71,14 @@ public sealed record CynefinConfig
             DomainFontSize = Size("domainFontSize"),
             TextColour = Colour("textColor"),
             ItemFontSize = Size("itemFontSize"),
+            Connector = ConnectorCurves.Read(config, "cynefin"),
         };
 
         string? Colour(string key) => theme.Value(key) ?? config.Theme.Value(key);
 
         double? Size(string key) => theme.Size(key) ?? config.Theme.Size(key);
     }
+
+    /// <summary>How a move bending between domains is drawn: rounded at its corners, unless the front matter's <c>curve</c> or <c>look</c> asks otherwise.</summary>
+    public ConnectorCurve Connector { get; init; } = ConnectorCurve.Rounded;
 }

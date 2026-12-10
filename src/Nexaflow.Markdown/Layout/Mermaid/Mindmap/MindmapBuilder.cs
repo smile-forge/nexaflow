@@ -208,9 +208,9 @@ internal sealed class MindmapBuilder : ContentBuilder
                 var lead = (end.X - start.X) / 2;
 
                 DiagramConnector.Draw(build, MindmapPiece.Branch, child.Part,
-                                              DiagramConnector.Curving(start, new LayoutPoint(start.X + lead, start.Y), new LayoutPoint(end.X - lead, end.Y), end),
+                                              [start, new LayoutPoint(start.X + lead, start.Y), new LayoutPoint(start.X + lead, end.Y), end],
                                               new DiagramStroke(Branch(config, child), Math.Max(Thinnest, Thickest - (Thinner * (child.Depth - 1)))),
-                                              end: DiagramHead.None, curved: true);
+                                              end: DiagramHead.None, curve: config.Connector);
             }
 
         build.Close();

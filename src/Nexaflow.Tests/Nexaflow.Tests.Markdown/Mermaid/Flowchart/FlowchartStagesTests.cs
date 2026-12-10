@@ -296,8 +296,8 @@ public class FlowchartStagesTests
 
         Assert.AreEqual(70, chart.NodeSpacing);
         Assert.AreEqual(90, chart.RankSpacing);
-        Assert.IsFalse(chart.Curved, "a linear curve is a straight line");
-        Assert.IsFalse(FlowchartConfig.Curving("linear"));
+        Assert.AreEqual(ConnectorCurve.Straight, chart.Connector, "a linear curve is a straight line");
+        Assert.AreEqual(ConnectorCurve.Straight, chart.ConnectorFor("linear"), "and so is a link of its own that asks for one");
 
         var lanes = (SwimlaneParserTests.Staged("---\nconfig:\n  swimlane:\n    automaticLaneOrdering: true\n  flowchart:\n    nodeSpacing: 40\n---\nswimlane-beta TB\n  subgraph A\n    one\n  end")
                      as ConfiguredNode<SwimlaneConfig>)!.Config;

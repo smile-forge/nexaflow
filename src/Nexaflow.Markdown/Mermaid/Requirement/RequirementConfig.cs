@@ -79,6 +79,10 @@ public sealed record RequirementConfig
             TextSize = requirements.Number("fontSize") is { } size and > 0 ? size : Size,
             RowHeight = requirements.Number("line_height") is { } row and > 0 ? row : Row,
             Wraps = config.Shared.Flag("markdownAutoWrap") ?? true,
+            Connector = ConnectorCurves.Read(config, "requirement"),
         };
     }
+
+    /// <summary>How the line of a relation is drawn: rounded at its corners, unless the front matter's <c>curve</c> or <c>look</c> asks otherwise.</summary>
+    public ConnectorCurve Connector { get; init; } = ConnectorCurve.Rounded;
 }
