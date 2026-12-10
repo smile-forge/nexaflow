@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
+using Nexaflow.Markdown.Export;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 
@@ -46,6 +47,13 @@ public sealed record ContentEdit(EditKind Kind, string Text, Landing Landing, La
 
     /// <summary>Whether a part is one of this language's, rather than of whatever it is written in.</summary>
     public bool Holds(ISourcePart part) => part.Start >= this.Start && part.End() <= this.End;
+
+    /// <summary>
+    /// For a paste, what was pasted as it is shown — its blocks and its words set as they look — for a language that writes formatting
+    /// rather than marks to write it as it looks; read only when asked for, since laying it out is work no other language needs. Null where
+    /// what was pasted is only words.
+    /// </summary>
+    public Lazy<ExportDocument>? PastedAsShown { get; init; }
 }
 
 /// <summary>

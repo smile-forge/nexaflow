@@ -9,6 +9,7 @@ using Nexaflow.Localization;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
+using Nexaflow.Markdown.Export;
 
 namespace Nexaflow.Markdown.Engine;
 
@@ -647,9 +648,9 @@ public sealed partial class ContentEngine
     /// <paramref name="words"/> pasted where the caret is, as the language there says — and whether it said anything. Where it says
     /// nothing, they are the host's to write as it writes them.
     /// </summary>
-    internal bool Pasted(string words)
+    internal bool Pasted(string words, Lazy<ExportDocument>? shown = null)
     {
-        if (Unwritable || Edited(EditKind.Pasting, words, Landing) is not { } pasted) return false;
+        if (Unwritable || Edited(EditKind.Pasting, words, Landing, pasted: shown) is not { } pasted) return false;
 
         Apply(pasted, notify: true);
         return true;

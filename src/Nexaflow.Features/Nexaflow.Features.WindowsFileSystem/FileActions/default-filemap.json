@@ -60,6 +60,13 @@
     ]
   },
   {
+    "ExperienceId": "/text/writing",
+    "Source": "User",
+    "Criteria": [
+      { "Type": "OptionalExtension", "Value": "*.txt" }
+    ]
+  },
+  {
     "ExperienceId": "/text/markdown",
     "Source": "User",
     "Criteria": [

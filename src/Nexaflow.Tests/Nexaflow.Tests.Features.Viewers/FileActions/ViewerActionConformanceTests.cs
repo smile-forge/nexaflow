@@ -141,9 +141,21 @@ public class ShowLogActionConformance : ViewerActionConformanceTests
 public class ShowMarkdownActionConformance : ViewerActionConformanceTests
 {
     protected override IFileAction CreateAction(IShellServices shell) =>
-        new Nexaflow.Features.Markdown.FileActions.ShowMarkdownAction(shell);
-    protected override string ExpectedPageKind => "Markdown";
+        new Nexaflow.Features.Writing.Markdown.FileActions.ShowMarkdownAction(shell);
+    protected override string ExpectedPageKind => Nexaflow.Features.Writing.WritingTabRegistration.StaticPageKind;
     protected override string AcceptableFile   => @"C:\notes\readme.md";
+
+
+}
+
+[TestClass]
+[CoversNode("writing-as-writing")]
+public class AsWritingActionConformance : ViewerActionConformanceTests
+{
+    protected override IFileAction CreateAction(IShellServices shell) =>
+        new Nexaflow.Features.Writing.FileActions.AsWritingAction(shell);
+    protected override string ExpectedPageKind => Nexaflow.Features.Writing.WritingTabRegistration.StaticPageKind;
+    protected override string AcceptableFile   => @"C:\notes\todo.txt";
 }
 
 [TestClass]
@@ -191,8 +203,8 @@ public class ShowSvgActionConformance : ViewerActionConformanceTests
 public class ShowRtfActionConformance : ViewerActionConformanceTests
 {
     protected override IFileAction CreateAction(IShellServices shell) =>
-        new Nexaflow.Features.Rtf.FileActions.ShowRtfAction(shell);
-    protected override string ExpectedPageKind => Nexaflow.Features.Rtf.RtfTabRegistration.StaticPageKind;
+        new Nexaflow.Features.Writing.Rtf.FileActions.ShowRtfAction(shell);
+        protected override string ExpectedPageKind => "Writing";
     protected override string AcceptableFile   => @"C:\docs\letter.rtf";
 }
 

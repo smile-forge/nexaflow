@@ -2,12 +2,13 @@ using System.IO;
 using NSubstitute;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.Search;
-using Nexaflow.Features.Markdown.ViewModels;
+using Nexaflow.Features.Writing.ViewModels;
 using Nexaflow.Search;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.IO.Common;
 using Nexaflow.Markdown.Engine;
+using Nexaflow.Features.Writing.Markdown;
 
 namespace Nexaflow.Tests.Features.Search;
 
@@ -51,7 +52,7 @@ public sealed class MarkdownSearchableTests : SearchableContentConformanceTests
     {
         _path = Path.Combine(TestTemp.Root, "nexasearch_" + Guid.NewGuid().ToString("N") + ".md");
         File.WriteAllText(_path, Document);
-        var vm = new MarkdownViewModel(_path, Shell(), VirtualFileSystem.Instance);
+        var vm = new WritingViewModel(new MarkdownWritingFormat(), _path, Shell(), VirtualFileSystem.Instance);
         await vm.Loaded;
         return vm;
     }
@@ -64,7 +65,7 @@ public sealed class MarkdownSearchableTests : SearchableContentConformanceTests
 
     protected override string Snapshot(ISearchable page)
     {
-        var vm = (MarkdownViewModel)page;
+        var vm = (WritingViewModel)page;
         return $"{vm.SearchMatchCount}|{vm.IsSearchActive}|{vm.CurrentSearchTerm}|{vm.ViewMode}";
     }
 
@@ -73,8 +74,8 @@ public sealed class MarkdownSearchableTests : SearchableContentConformanceTests
     [TestMethod]
     public void AgentSearch_ReadsSource_RegardlessOfViewMode() => WithPage(async page =>
     {
-        var vm = (MarkdownViewModel)page;
-        vm.ViewMode = MarkdownViewMode.Rendered;   // rendered view is showing
+        var vm = (WritingViewModel)page;
+        vm.ViewMode = WritingViewMode.Rendered;   // rendered view is showing
 
         var outcome = await vm.SearchAsync(new SearchRequest(LiteralTermInContent), display: false, default);
 
@@ -88,8 +89,8 @@ public sealed class MarkdownSearchableTests : SearchableContentConformanceTests
     [TestMethod]
     public void DisplayingInSourceMode_SelectsInTheSourceBox() => WithPage(async page =>
     {
-        var vm = (MarkdownViewModel)page;
-        vm.ViewMode = MarkdownViewMode.Source;
+        var vm = (WritingViewModel)page;
+        vm.ViewMode = WritingViewMode.Source;
 
         (int Offset, int Length)? span = null;
         vm.SourceSelectionRequested += (o, l) => span ??= (o, l);
@@ -98,22 +99,22 @@ public sealed class MarkdownSearchableTests : SearchableContentConformanceTests
 
         Assert.AreEqual(2, vm.SearchMatchCount);
         Assert.IsTrue(vm.IsSearchActive);
-        Assert.AreEqual(MarkdownViewMode.Source, vm.ViewMode, "the search never switches the view");
+        Assert.AreEqual(WritingViewMode.Source, vm.ViewMode, "the search never switches the view");
         Assert.IsNotNull(span, "the first match is selected in the source box");
-        Assert.AreEqual(LiteralTermInContent, vm.Markdown.Substring(span!.Value.Offset, span.Value.Length),
+        Assert.AreEqual(LiteralTermInContent, vm.Source.Substring(span!.Value.Offset, span.Value.Length),
             "the box is told to select the match itself");
     });
 
     [TestMethod]
     public void DisplayingSearch_NeverSwitchesTheView() => WithPage(async page =>
     {
-        var vm = (MarkdownViewModel)page;
-        vm.ViewMode = MarkdownViewMode.Rendered;      // rendered
+        var vm = (WritingViewModel)page;
+        vm.ViewMode = WritingViewMode.Rendered;      // rendered
         vm.FindInRendered = (_, _) => [new RenderedMatch(0, "The alpha42 build fixes the importer.")];
 
         await vm.SearchAsync(new SearchRequest(LiteralTermInContent), display: true, default);
 
-        Assert.AreEqual(MarkdownViewMode.Rendered, vm.ViewMode, "a rendered-mode search stays in the rendered view");
+        Assert.AreEqual(WritingViewMode.Rendered, vm.ViewMode, "a rendered-mode search stays in the rendered view");
         Assert.AreEqual(1, vm.SearchMatchCount, "the rendered surface's own match count is used");
     });
 
@@ -122,8 +123,8 @@ public sealed class MarkdownSearchableTests : SearchableContentConformanceTests
     [TestMethod]
     public void DisplayingInRenderedMode_DelegatesToTheRenderedSurface() => WithPage(async page =>
     {
-        var vm = (MarkdownViewModel)page;
-        vm.ViewMode = MarkdownViewMode.Rendered;
+        var vm = (WritingViewModel)page;
+        vm.ViewMode = WritingViewMode.Rendered;
 
         TextSearchMatcher? handed = null;
         vm.FindInRendered = (m, _) => { handed = m; return [new RenderedMatch(0, "preview")]; };
@@ -137,8 +138,8 @@ public sealed class MarkdownSearchableTests : SearchableContentConformanceTests
     [TestMethod]
     public void SwitchingToRendered_CarriesTheSearchOn_FromTheMatchTheReaderWasOn() => WithPage(async page =>
     {
-        var vm = (MarkdownViewModel)page;
-        vm.ViewMode = MarkdownViewMode.Source;
+        var vm = (WritingViewModel)page;
+        vm.ViewMode = WritingViewMode.Source;
 
         await vm.SearchAsync(new SearchRequest(LiteralTermInContent), display: true, default);
         vm.FindNextMatchCommand.Execute(null);   // on to the second of them
@@ -146,22 +147,22 @@ public sealed class MarkdownSearchableTests : SearchableContentConformanceTests
         int? from = null;
         vm.FindInRendered = (_, at) => { from = at; return [new RenderedMatch(0, "a"), new RenderedMatch(1, "b")]; };
 
-        vm.ViewMode = MarkdownViewMode.Rendered;   // slid back to the rendered view
+        vm.ViewMode = WritingViewMode.Rendered;   // slid back to the rendered view
         Assert.IsTrue(vm.IsSearchActive, "the search is the reader's, not the surface's");
 
         vm.CarrySearchToShownSurface();             // what the view does once the rendered surface is laid out
 
-        Assert.AreEqual(vm.Markdown.LastIndexOf(LiteralTermInContent, StringComparison.Ordinal), from, "taken up at the second match");
+        Assert.AreEqual(vm.Source.LastIndexOf(LiteralTermInContent, StringComparison.Ordinal), from, "taken up at the second match");
         Assert.AreEqual(2, vm.SearchMatchCount, "and counted on the surface now showing");
     });
 
     [TestMethod]
     public void SwitchingToSource_CarriesTheSearchOn_FromTheMatchTheReaderWasOn() => WithPage(async page =>
     {
-        var vm = (MarkdownViewModel)page;
-        vm.ViewMode = MarkdownViewMode.Rendered;
+        var vm = (WritingViewModel)page;
+        vm.ViewMode = WritingViewMode.Rendered;
 
-        var second = vm.Markdown.LastIndexOf(LiteralTermInContent, StringComparison.Ordinal);
+        var second = vm.Source.LastIndexOf(LiteralTermInContent, StringComparison.Ordinal);
         vm.FindInRendered = (_, _) => [new RenderedMatch(0, "a"), new RenderedMatch(1, "b")];
         vm.RenderedFound = () => ([(second, LiteralTermInContent.Length)], 0);   // the reader stepped on to the second
 
@@ -170,7 +171,7 @@ public sealed class MarkdownSearchableTests : SearchableContentConformanceTests
         (int Offset, int Length)? selected = null;
         vm.SourceSelectionRequested += (offset, length) => selected = (offset, length);
 
-        vm.ViewMode = MarkdownViewMode.Source;
+        vm.ViewMode = WritingViewMode.Source;
         vm.CarrySearchToShownSurface();
 
         Assert.IsTrue(vm.IsSearchActive);
@@ -180,11 +181,11 @@ public sealed class MarkdownSearchableTests : SearchableContentConformanceTests
     [TestMethod]
     public void ASearchClearedBeforeTheNewSurfaceIsLaidOut_IsNotTakenUpOnIt() => WithPage(async page =>
     {
-        var vm = (MarkdownViewModel)page;
-        vm.ViewMode = MarkdownViewMode.Source;
+        var vm = (WritingViewModel)page;
+        vm.ViewMode = WritingViewMode.Source;
         await vm.SearchAsync(new SearchRequest(LiteralTermInContent), display: true, default);
 
-        vm.ViewMode = MarkdownViewMode.Rendered;
+        vm.ViewMode = WritingViewMode.Rendered;
         vm.ClearSearchCommand.Execute(null);
 
         var asked = false;
@@ -200,8 +201,8 @@ public sealed class MarkdownSearchableTests : SearchableContentConformanceTests
     [TestMethod]
     public void InTheSourceView_EveryMatchIsWashed_AndSteppingMovesTheOneLookedAt() => WithPage(async page =>
     {
-        var vm = (MarkdownViewModel)page;
-        vm.ViewMode = MarkdownViewMode.Source;
+        var vm = (WritingViewModel)page;
+        vm.ViewMode = WritingViewMode.Source;
 
         await vm.SearchAsync(new SearchRequest(LiteralTermInContent), display: true, default);
 
@@ -215,8 +216,8 @@ public sealed class MarkdownSearchableTests : SearchableContentConformanceTests
     [TestMethod]
     public void InTheSourceView_TheSearchGoesOn_AsTheDocumentIsWrittenIn_WithoutPickingAnythingOut() => WithPage(async page =>
     {
-        var vm = (MarkdownViewModel)page;
-        vm.ViewMode = MarkdownViewMode.Source;
+        var vm = (WritingViewModel)page;
+        vm.ViewMode = WritingViewMode.Source;
 
         await vm.SearchAsync(new SearchRequest(LiteralTermInContent), display: true, default);
         vm.FindNextMatchCommand.Execute(null);   // on to the second of them
@@ -224,7 +225,7 @@ public sealed class MarkdownSearchableTests : SearchableContentConformanceTests
         var picked = 0;
         vm.SourceSelectionRequested += (_, _) => picked++;
 
-        vm.Document.WriteWhole($"Also {LiteralTermInContent} here.\n\n" + vm.Markdown);
+        vm.Document.WriteWhole($"Also {LiteralTermInContent} here.\n\n" + vm.Source);
 
         Assert.AreEqual(3, vm.SearchMatchCount, "the one written in is found too");
         Assert.AreEqual(2, vm.SourceSearch.At, "and the one looked at is still the one it was, third now");
@@ -234,8 +235,8 @@ public sealed class MarkdownSearchableTests : SearchableContentConformanceTests
     [TestMethod]
     public void InTheSplit_TheRawHalfWashesWhatTheRenderedHalfFound_AndFollowsItsSteps() => WithPage(async page =>
     {
-        var vm = (MarkdownViewModel)page;
-        vm.ViewMode = MarkdownViewMode.Split;
+        var vm = (WritingViewModel)page;
+        vm.ViewMode = WritingViewMode.Split;
 
         IReadOnlyList<(int Start, int Length)> places = [(10, 7), (90, 7)];
         var at = 0;
@@ -255,8 +256,8 @@ public sealed class MarkdownSearchableTests : SearchableContentConformanceTests
     [TestMethod]
     public void WithTheRenderedViewAlone_TheRawHalfWashesNothing() => WithPage(async page =>
     {
-        var vm = (MarkdownViewModel)page;
-        vm.ViewMode = MarkdownViewMode.Rendered;
+        var vm = (WritingViewModel)page;
+        vm.ViewMode = WritingViewMode.Rendered;
         vm.FindInRendered = (_, _) => [new RenderedMatch(0, "a")];
         vm.RenderedFound = () => ([(10, 7)], 0);
 
@@ -268,8 +269,8 @@ public sealed class MarkdownSearchableTests : SearchableContentConformanceTests
     [TestMethod]
     public void TheMarks_AreReadAgain_WhenTheRenderedSurfaceIsLaidOutAgain() => WithPage(async page =>
     {
-        var vm = (MarkdownViewModel)page;
-        vm.ViewMode = MarkdownViewMode.Rendered;
+        var vm = (WritingViewModel)page;
+        vm.ViewMode = WritingViewMode.Rendered;
 
         IReadOnlyList<double> marks = [0.1];
         vm.FindInRendered = (_, _) => [new RenderedMatch(0, "a"), new RenderedMatch(1, "b")];
@@ -287,13 +288,13 @@ public sealed class MarkdownSearchableTests : SearchableContentConformanceTests
     [TestMethod]
     public void InTheSourceView_TheMarksAreWhereTheSourceBoxStandsThem_AndAreReadAgainWhenItIsLaidOutAgain() => WithPage(async page =>
     {
-        var vm = (MarkdownViewModel)page;
-        vm.ViewMode = MarkdownViewMode.Source;
+        var vm = (WritingViewModel)page;
+        vm.ViewMode = WritingViewMode.Source;
 
         IReadOnlyList<double> marks = [0.2, 0.3];
         (IReadOnlyList<(int Offset, int Length)> Places, int At)? washed = null;
         vm.SourceMarkPositions = () => washed is { Places.Count: > 0 } ? marks : [];
-        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MarkdownViewModel.SourceSearch)) washed = vm.SourceSearch; };
+        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(WritingViewModel.SourceSearch)) washed = vm.SourceSearch; };
 
         await vm.SearchAsync(new SearchRequest(LiteralTermInContent), display: true, default);
         CollectionAssert.AreEqual(new[] { 0.2, 0.3 }, vm.MiniMapMarks.ToArray(), "the marks are read once the box has what it washes");
@@ -307,14 +308,14 @@ public sealed class MarkdownSearchableTests : SearchableContentConformanceTests
     [TestMethod]
     public void ClearingSearch_LeavesTheViewModeUntouched() => WithPage(async page =>
     {
-        var vm = (MarkdownViewModel)page;
-        vm.ViewMode = MarkdownViewMode.Rendered;
+        var vm = (WritingViewModel)page;
+        vm.ViewMode = WritingViewMode.Rendered;
         vm.FindInRendered = (_, _) => [new RenderedMatch(0, "x")];
 
         await vm.SearchAsync(new SearchRequest(LiteralTermInContent), display: true, default);
         vm.ClearSearchCommand.Execute(null);
 
         Assert.IsFalse(vm.IsSearchActive);
-        Assert.AreEqual(MarkdownViewMode.Rendered, vm.ViewMode, "clearing a search does not change the view mode");
+        Assert.AreEqual(WritingViewMode.Rendered, vm.ViewMode, "clearing a search does not change the view mode");
     });
 }

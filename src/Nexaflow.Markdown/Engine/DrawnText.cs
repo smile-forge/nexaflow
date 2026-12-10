@@ -114,6 +114,13 @@ public sealed class DrawnText
                 text.Append(decoded);
                 for (var letter = 0; letter < decoded.Length; letter++) from.Add(new SourcePlace(at, node.Width));
                 return;
+
+            // A tab reads as one, and a line ended where it was asked to be as the end of a line — one that only wraps, as a space.
+            case MarkdownKinds.Tab:
+            case MarkdownKinds.Break:
+                text.Append(node.Kind == MarkdownKinds.Tab ? '\t' : node.Role == MarkdownRoles.Hard ? '\n' : ' ');
+                from.Add(new SourcePlace(at, node.Width));
+                return;
         }
 
         foreach (var child in node.Children) Worded(child, text, from);
@@ -201,4 +208,41 @@ public sealed class DrawnText
 
     /// <summary>A line between blocks, which stands for no source at all.</summary>
     private static readonly SourcePlace Between = new(-1, 0);
+
+    /// <summary>
+    /// Where the next edge of a word is from <paramref name="offset"/> of the source, in what is drawn — past the spaces on that side, then
+    /// past the run of letters, or of punctuation, after them — as the place in the source it falls at; or null where nothing drawn is on
+    /// that side before the end of its run of words.
+    /// </summary>
+    public int? WordEdge(int offset, bool forward)
+    {
+        // The first character drawn at or after the offset, or the last one drawn before it.
+        var at = -1;
+        for (var index = 0; index < _from.Length; index++)
+        {
+            var from = _from[index];
+            if (from.Start < 0) continue;
+
+            if (forward ? from.Start >= offset : from.End <= offset) at = index;
+            if (forward && at >= 0) break;
+        }
+
+        if (at < 0) return null;
+
+        var step = forward ? 1 : -1;
+        var stop = at;
+
+        while (Inside(stop) && Text[stop] != '\n' && char.IsWhiteSpace(Text[stop])) stop += step;
+        if (!Inside(stop) || Text[stop] == '\n')
+            return stop == at ? null : forward ? _from[stop - step].End : _from[stop - step].Start;
+
+        var wordy = Wordy(Text[stop]);
+        while (Inside(stop) && Text[stop] != '\n' && !char.IsWhiteSpace(Text[stop]) && Wordy(Text[stop]) == wordy) stop += step;
+
+        return forward ? _from[stop - step].End : _from[stop - step].Start;
+
+        bool Inside(int index) => index >= 0 && index < Text.Length && _from[index].Start >= 0;
+
+        static bool Wordy(char character) => char.IsLetterOrDigit(character) || character == '_';
+    }
 }

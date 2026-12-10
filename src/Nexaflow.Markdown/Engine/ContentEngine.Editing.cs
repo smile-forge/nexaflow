@@ -8,6 +8,7 @@ using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Localization;
+using Nexaflow.Markdown.Export;
 
 namespace Nexaflow.Markdown.Engine;
 
@@ -39,16 +40,17 @@ public sealed partial class ContentEngine
     /// </para>
     /// </summary>
     /// <param name="from">The piece the edit applied to, where it is not the one the caret stands against — a right-click's.</param>
-    internal static EditState? Edited(EditKind kind, string text, Landing landing, LayoutPiece from = default) =>
-        Said(kind, text, landing, from) is { } change ? landing.State.Made(change) : null;
+    /// <param name="pasted">For a paste, what was pasted as it is shown (<see cref="ContentEdit.PastedAsShown"/>).</param>
+    internal static EditState? Edited(EditKind kind, string text, Landing landing, LayoutPiece from = default, Lazy<ExportDocument>? pasted = null) =>
+        Said(kind, text, landing, from, pasted) is { } change ? landing.State.Made(change) : null;
 
     /// <summary>
     /// The same, as the change itself rather than the content it comes to — for the one caller that has to see what the language
     /// said rather than only what it wrote: a language may ask for an edit of the engine's instead (<see cref="ContentChange.Asked"/>).
     /// </summary>
-    private static ContentChange? Said(EditKind kind, string text, Landing landing, LayoutPiece from)
+    private static ContentChange? Said(EditKind kind, string text, Landing landing, LayoutPiece from, Lazy<ExportDocument>? pasted = null)
     {
-        var edit = Walked(kind, text, landing, from);
+        var edit = Walked(kind, text, landing, from) with { PastedAsShown = pasted };
         // Nothing on the way up named a part of any tree: content written in one language is that language's even where nothing of it is laid,
         // and a document has no language to ask.
         var language = edit.Part is null ? landing.WrittenIn : ContentLanguages.WrittenIn(edit.Root);

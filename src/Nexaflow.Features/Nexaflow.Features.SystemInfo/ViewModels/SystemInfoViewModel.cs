@@ -83,7 +83,7 @@ public sealed partial class SystemInfoViewModel : ObservableObject, IPageViewMod
             (check.Outcome, check.OutcomeStatus) = done.Passed
                 ? (Str.Get("SystemInfo.LocalAi.Check.Passed"), SystemInfoStatus.Good)
                 : (Str.Get("SystemInfo.LocalAi.Check.NotPassed"), SystemInfoStatus.Warning);
-            _shell.OpenTab("Markdown", new Dictionary<string, string> { ["path"] = done.ReportPath });
+            _shell.OpenTab("Writing", new Dictionary<string, string> { ["path"] = done.ReportPath });
         }
         catch (InvalidOperationException ex)
         {

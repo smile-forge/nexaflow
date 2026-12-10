@@ -16,8 +16,8 @@ namespace Nexaflow.Visuals.Avalonia.Common.Dropping;
 public static class PayloadTransfer
 {
     /// <summary>
-    /// <paramref name="payload"/> in every format another application could want it in: words as Unicode text; HTML in the
-    /// clipboard's own format; a picture as a bitmap, which Windows is offered as PNG too, its transparency kept; files as a
+    /// <paramref name="payload"/> in every format another application could want it in: words as Unicode text; HTML and rich text
+    /// in the clipboard's own formats; a picture as a bitmap, which Windows is offered as PNG too, its transparency kept; files as a
     /// drop list, with whether a paste moves or copies them. A file is found through <paramref name="storage"/>, and one that
     /// is not on disk is not offered.
     /// </summary>
@@ -28,6 +28,7 @@ public static class PayloadTransfer
 
         if (payload.Text() is { } text) words.SetText(text);
         if (payload.Html() is { } html) words.Set(DropFormats.Html, Terminated(html, Encoding.UTF8));
+        if (payload.Rtf() is { } rtf) words.Set(DropFormats.Rtf, Terminated(rtf, Encoding.Latin1));
         if (payload.Image() is { } png) words.SetBitmap(new Bitmap(new MemoryStream(png)));
 
         var files = new List<IStorageItem>();

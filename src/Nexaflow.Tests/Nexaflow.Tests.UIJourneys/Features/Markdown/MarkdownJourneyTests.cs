@@ -19,88 +19,92 @@ namespace Nexaflow.Tests.Features.Markdown.UI;
 /// Interactive desktop only — run with --filter "TestCategory=UI".
 /// </summary>
 [TestClass]
-[CoversNode("markdown")]
+[CoversNode("writing")]
 public class MarkdownJourneyTests : UiJourneyTestBase
 {
     /// <summary>The journey starts in a Markdown tab on the first markdown sample: the action that opens one is its conformance test's.</summary>
-    protected override string? LaunchTabKind => "Markdown";
+    protected override string? LaunchTabKind => "Writing";
 
     protected override IReadOnlyDictionary<string, string> LaunchTabParams
         => new Dictionary<string, string> { ["path"] = TestSampleData.Files("markdown").First() };
     [TestMethod]
-    [CoversNode("markdown-ui")]
+    [CoversNode("writing-ui")]
     public void Markdown_Controls_RespondInOnePass()
     {
-        var view = WaitForId("MarkdownView", 15);
+        var view = WaitForId("WritingView", 15);
         Assert.IsNotNull(view, "The Markdown tab did not open on the sample it was launched with.");
 
         // Default surface: the rendered inline editor is visible, the raw-source box is not.
-        CheckPresent("Inline editor", "Markdown_Editor");
-        Check("Source box hidden by default", () => WaitForId("Markdown_SourceBox", 1) is null);
+        CheckPresent("Inline editor", "Writing_Editor");
+        Check("Source box hidden by default", () => WaitForId("Writing_SourceBox", 1) is null);
+
+        // A file opens read-only: Edit starts editing it and, pressed again on a clean document, stops without asking.
+        CheckInvoke("Edit (starts editing)", "Writing_Edit");
+        CheckInvoke("Edit (stops editing)", "Writing_Edit");
 
         // The view-mode slider's three stops, in the order it reads them: Rendered (0), Split (1), Source (2).
-        CheckPresent("View-mode slider", "Markdown_ViewMode");
+        CheckPresent("View-mode slider", "Writing_ViewMode");
 
         Check("Split shows both surfaces at once", () => SetViewMode(1)
-            && WaitForId("Markdown_SourceBox", 3) is not null
-            && WaitForId("Markdown_Editor", 3) is not null);
+            && WaitForId("Writing_SourceBox", 3) is not null
+            && WaitForId("Writing_Editor", 3) is not null);
 
         Check("Source hands the pane to the raw-source box", () => SetViewMode(2)
-            && WaitForId("Markdown_SourceBox", 3) is not null
-            && WaitForId("Markdown_Editor", 1) is null);
+            && WaitForId("Writing_SourceBox", 3) is not null
+            && WaitForId("Writing_Editor", 1) is null);
 
         Check("Rendered hands it back to the inline editor", () => SetViewMode(0)
-            && WaitForId("Markdown_Editor", 3) is not null
-            && WaitForId("Markdown_SourceBox", 1) is null);
+            && WaitForId("Writing_Editor", 3) is not null
+            && WaitForId("Writing_SourceBox", 1) is null);
 
         // The outline: collapsed until asked for, then the document's headings in a panel at the left — or a word saying it has none.
-        Check("Outline collapsed by default", () => WaitForId("Markdown_Outline", 1) is null && WaitForId("Markdown_OutlineEmpty", 1) is null);
-        CheckDoes("Outline opens", "Markdown_ToggleOutline",
-                  () => WaitForId("Markdown_Outline", 3) is not null || WaitForId("Markdown_OutlineEmpty", 1) is not null);
-        CheckDoes("Outline closes again", "Markdown_ToggleOutline",
-                  () => WaitForId("Markdown_Outline", 1) is null && WaitForId("Markdown_OutlineEmpty", 1) is null);
+        Check("Outline collapsed by default", () => WaitForId("Writing_Outline", 1) is null && WaitForId("Writing_OutlineEmpty", 1) is null);
+        CheckDoes("Outline opens", "Writing_ToggleOutline",
+                  () => WaitForId("Writing_Outline", 3) is not null || WaitForId("Writing_OutlineEmpty", 1) is not null);
+        CheckDoes("Outline closes again", "Writing_ToggleOutline",
+                  () => WaitForId("Writing_Outline", 1) is null && WaitForId("Writing_OutlineEmpty", 1) is null);
 
         // Zoom, in the footer. The label is a TextBlock that opens the presets when tapped rather than a Button,
         // so it supports no Invoke pattern — the base class falls back to a real click, which is what opens the
         // popup. The presets only exist in the UIA tree while it is open.
-        CheckInvoke("Zoom label (opens the preset popup)", "Markdown_ZoomLabel");
-        Check("Zoom popup opens", () => WaitForId("Markdown_Zoom100", 3) is not null);
-        CheckPresent("Zoom 80%",  "Markdown_Zoom80");
-        CheckPresent("Zoom 130%", "Markdown_Zoom130");
+        CheckInvoke("Zoom label (opens the preset popup)", "Writing_ZoomLabel");
+        Check("Zoom popup opens", () => WaitForId("Writing_Zoom100", 3) is not null);
+        CheckPresent("Zoom 80%",  "Writing_Zoom80");
+        CheckPresent("Zoom 130%", "Writing_Zoom130");
 
         // A preset that opens a popup and changes nothing is the failure a present-only check cannot see, so
         // require one to land. 120% is not the default, so the label has to move — and the match is exact,
         // because "contains 120" would also pass on a label still reading 1200%.
-        Check("Zoom starts at 100%", () => ZoomLabelReads("Markdown", "100%"));
-        CheckDoes("Zoom 120% applies", "Markdown_Zoom120", () => ZoomLabelReads("Markdown", "120%"));
+        Check("Zoom starts at 100%", () => ZoomLabelReads("Writing", "100%"));
+        CheckDoes("Zoom 120% applies", "Writing_Zoom120", () => ZoomLabelReads("Writing", "120%"));
 
         // Restoring is its own assertion, not a click for tidiness: a chip that can only go up is broken too.
-        CheckInvoke("Zoom label (reopen)", "Markdown_ZoomLabel");
-        CheckDoes("Zoom 100% restores the default", "Markdown_Zoom100", () => ZoomLabelReads("Markdown", "100%"));
+        CheckInvoke("Zoom label (reopen)", "Writing_ZoomLabel");
+        CheckDoes("Zoom 100% restores the default", "Writing_Zoom100", () => ZoomLabelReads("Writing", "100%"));
 
         // The whole document with the workspace's Documents model. Summarise is presence-only here: what pressing it does is
         // MarkdownDocumentWorkJourneyTests', on a real model. Translate asks for the language first, and cancelling that sets
         // nothing going.
-        var summarize = CheckPresent("Summarise", "Markdown_Summarize");
+        var summarize = CheckPresent("Summarise", "Writing_Summarize");
         Check("Summarise is offered for a markdown file", () => summarize is not null && summarize.IsEnabled);
-        CheckInvoke("Translate (asks for the language)", "Markdown_Translate");
-        Check("The language to translate into is asked for", () => WaitForId("Markdown_TranslateTo", 3) is not null);
-        CheckPresent("Translate it", "Markdown_TranslateGo");
-        CheckDoes("Cancel leaves it untranslated", "Markdown_TranslateCancel", () => WaitForId("Markdown_TranslateTo", 1) is null);
+        CheckInvoke("Translate (asks for the language)", "Writing_Translate");
+        Check("The language to translate into is asked for", () => WaitForId("Writing_TranslateTo", 3) is not null);
+        CheckPresent("Translate it", "Writing_TranslateGo");
+        CheckDoes("Cancel leaves it untranslated", "Writing_TranslateCancel", () => WaitForId("Writing_TranslateTo", 1) is null);
 
         // Save button — present and correctly disabled on a clean document (invoking it would prove nothing
         // and would risk a write, so assert the state instead).
-        var save = CheckPresent("Save", "Markdown_Save");
+        var save = CheckPresent("Save", "Writing_Save");
         Check("Save is disabled while the document is clean", () => save is not null && !save.IsEnabled);
 
         // Save as — offered whatever the document's state: the file picker, offering a Markdown Package or a Markdown file.
         Check("Save as opens the in-app file picker", () =>
-            PressNth("Markdown_SaveAs", 0) && WaitFor(() => FindInAppWindows("FileBrowser_Cancel"), 10) is not null);
+            PressNth("Writing_SaveAs", 0) && WaitFor(() => FindInAppWindows("FileBrowser_Cancel"), 10) is not null);
         Check("The picker offers what to save it as", () => FindInAppWindows("FileBrowser_SaveType") is not null);
         Check("Cancel closes the file picker", () => PressInDialog("FileBrowser_Cancel"));
 
         // Print — what it opens is the printer's own dialog, the system's rather than the app's, so it is seen offered and not pressed.
-        var print = CheckPresent("Print", "Markdown_Print");
+        var print = CheckPresent("Print", "Writing_Print");
         Check("Print is offered whatever the document's state", () => print is not null && print.IsEnabled);
 
         AssertJourney();
@@ -110,7 +114,7 @@ public class MarkdownJourneyTests : UiJourneyTestBase
     /// driven by its value, so the stop is set the way a drag would leave it.</summary>
     private bool SetViewMode(double stop)
     {
-        var slider = WaitForId("Markdown_ViewMode", 5);
+        var slider = WaitForId("Writing_ViewMode", 5);
         if (slider is null) return false;
         try { slider.Patterns.RangeValue.Pattern.SetValue(stop); return true; }
         catch { return false; }

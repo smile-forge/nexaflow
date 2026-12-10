@@ -1,0 +1,10 @@
+{
+  "Rtf.Format.Name": "Rich text (RTF)",
+  "Rtf.Action.AsRtf": "As rich text",
+  "Rtf.Action.AsRtfTip": "Show the document as it is laid out: its fonts, colours, tables and pictures",
+  "Rtf.Action.AsRtfDescription": "Rich-text (RTF) documents in a Writing page: laid out as written, searchable, editable in place, with their words for the assistant (.rtf)",
+
+  "Rtf.Footer.WordsFormat": "{0:N0} words",
+  "Rtf.Footer.ParagraphsFormat": "{0:N0} paragraphs",
+  "Rtf.Error.NotRtf": "This file isn't a rich-text document: RTF opens with {\\rtf, and this doesn't."
+}

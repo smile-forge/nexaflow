@@ -6,8 +6,9 @@ using Avalonia.LogicalTree;
 using Avalonia.Threading;
 
 using Nexaflow.Features.Common;
-using Nexaflow.Features.Markdown.ViewModels;
-using Nexaflow.Features.Markdown.Views;
+using Nexaflow.Features.Writing.Markdown;
+using Nexaflow.Features.Writing.ViewModels;
+using Nexaflow.Features.Writing.Views;
 using Nexaflow.IO.Common;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Session;
@@ -42,11 +43,11 @@ public class MarkdownViewTests
 
     private const string Pets = "# Pets\n\nAll about them.\n\n## Cats\n\nThey purr.\n\n## Dogs\n\nThey bark.\n";
 
-    private async Task<MarkdownViewModel> PageAsync(string text = Pets)
+    private async Task<WritingViewModel> PageAsync(string text = Pets)
     {
         var path = Path.Combine(_tempDir, "pets.md");
         File.WriteAllText(path, text);
-        var vm = new MarkdownViewModel(path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
+        var vm = new WritingViewModel(new MarkdownWritingFormat(), path, Substitute.For<IShellServices>(), VirtualFileSystem.Instance);
         await vm.Loaded;
         return vm;
     }
@@ -82,29 +83,29 @@ public class MarkdownViewTests
     }
 
     /// <summary>The whole document written over with <paramref name="text"/>, as a step the reader could take back.</summary>
-    private static void WriteWhole(MarkdownViewModel vm, string text) => vm.Document.Write(ContentChange.Write(0, vm.Document.Current.Length, text));
+    private static void WriteWhole(WritingViewModel vm, string text) => vm.Document.Write(ContentChange.Write(0, vm.Document.Current.Length, text));
 
     private static T Find<T>(Control root, string automationId) where T : Control
         => root.GetLogicalDescendants().OfType<T>().Single(c => AutomationProperties.GetAutomationId(c) == automationId);
 
     [TestMethod]
-    [CoversNode("markdown-toolbar")]
+    [CoversNode("writing-toolbar")]
     public void TheToolbar_CarriesEveryIdAJourneyNames() => HeadlessShell.RunAsync(async () =>
     {
         var vm = await PageAsync();
-        using var view = new MarkdownView(vm);
+        using var view = new WritingView(vm);
         var window = Show(view);
         try
         {
-            Assert.AreEqual("MarkdownView", AutomationProperties.GetAutomationId(view));
-            foreach (var id in new[] { "Markdown_ToggleOutline", "Markdown_Summarize", "Markdown_Translate", "Markdown_Save", "Markdown_SaveAs", "Markdown_Print" })
+            Assert.AreEqual("WritingView", AutomationProperties.GetAutomationId(view));
+            foreach (var id in new[] { "Writing_ToggleOutline", "Writing_Summarize", "Writing_Translate", "Writing_Save", "Writing_SaveAs", "Writing_Print" })
                 Assert.IsTrue(Find<Button>(view, id).IsEffectivelyVisible, id);
-            Assert.IsTrue(Find<Slider>(view, "Markdown_ViewMode").IsEffectivelyVisible);
+            Assert.IsTrue(Find<Slider>(view, "Writing_ViewMode").IsEffectivelyVisible);
 
-            Assert.IsFalse(Find<Button>(view, "Markdown_Save").IsEffectivelyEnabled, "nothing to save in a clean document");
+            Assert.IsFalse(Find<Button>(view, "Writing_Save").IsEffectivelyEnabled, "nothing to save in a clean document");
             WriteWhole(vm,"# Pets\n\nChanged.\n");
             Settle(window);
-            Assert.IsTrue(Find<Button>(view, "Markdown_Save").IsEffectivelyEnabled, "an edit has something to save");
+            Assert.IsTrue(Find<Button>(view, "Writing_Save").IsEffectivelyEnabled, "an edit has something to save");
         }
         finally { window.Close(); }
     });
@@ -114,30 +115,30 @@ public class MarkdownViewTests
     public void TheSlider_GivesThePaneToOneHalfOrBoth_AndTheHiddenHalfsColumnCloses() => HeadlessShell.RunAsync(async () =>
     {
         var vm = await PageAsync();
-        using var view = new MarkdownView(vm);
+        using var view = new WritingView(vm);
         var window = Show(view);
         try
         {
-            var source = Find<NexaTextSurface>(view, "Markdown_SourceBox");
-            var rendered = Find<NexaTextSurface>(view, "Markdown_Editor");
-            var slider = Find<Slider>(view, "Markdown_ViewMode");
+            var source = Find<NexaTextSurface>(view, "Writing_SourceBox");
+            var rendered = Find<NexaTextSurface>(view, "Writing_Editor");
+            var slider = Find<Slider>(view, "Writing_ViewMode");
 
             Assert.IsTrue(rendered.IsEffectivelyVisible, "the rendered document by default");
             Assert.IsFalse(source.IsEffectivelyVisible);
 
             slider.Value = 1;
             Settle(window);
-            Assert.AreEqual(MarkdownViewMode.Split, vm.ViewMode, "the slider is the view mode");
+            Assert.AreEqual(WritingViewMode.Split, vm.ViewMode, "the slider is the view mode");
             Assert.IsTrue(source.IsEffectivelyVisible && rendered.IsEffectivelyVisible, "the split shows both halves");
             Assert.IsTrue(source.Bounds.Width > 100 && rendered.Bounds.Width > 100, "and each has room");
 
-            vm.ViewMode = MarkdownViewMode.Source;
+            vm.ViewMode = WritingViewMode.Source;
             Settle(window);
             Assert.AreEqual(2, slider.Value, "the slider follows the view mode");
             Assert.IsFalse(rendered.IsEffectivelyVisible);
             Assert.IsTrue(source.Bounds.Width > 1000, "the raw source has the whole pane, not its share of it");
 
-            vm.ViewMode = MarkdownViewMode.Rendered;
+            vm.ViewMode = WritingViewMode.Rendered;
             Settle(window);
             Assert.IsFalse(source.IsEffectivelyVisible);
             Assert.IsTrue(rendered.Bounds.Width > 1000, "the rendered document has the whole pane back");
@@ -146,15 +147,15 @@ public class MarkdownViewTests
     });
 
     [TestMethod]
-    [CoversNode("markdown-outline")]
+    [CoversNode("writing-outline")]
     public void TheOutline_ListsTheRenderedHeadings_AndMarksTheSectionBeingRead() => HeadlessShell.RunAsync(async () =>
     {
         var vm = await PageAsync();
-        using var view = new MarkdownView(vm);
+        using var view = new WritingView(vm);
         var window = Show(view);
         try
         {
-            var outline = Find<ListBox>(view, "Markdown_Outline");
+            var outline = Find<ListBox>(view, "Writing_Outline");
             Assert.IsFalse(outline.IsEffectivelyVisible, "collapsed until asked for");
 
             vm.ToggleOutlineCommand.Execute(null);
@@ -176,7 +177,7 @@ public class MarkdownViewTests
     public void TheFooter_CountsWhatIsWritten_AndSaysWhenItIsUnsaved() => HeadlessShell.RunAsync(async () =>
     {
         var vm = await PageAsync("one two three\nfour\n");
-        using var view = new MarkdownView(vm);
+        using var view = new WritingView(vm);
         var window = Show(view);
         try
         {
@@ -200,7 +201,7 @@ public class MarkdownViewTests
     public void Translate_AsksForTheLanguageInAPopup() => HeadlessShell.RunAsync(async () =>
     {
         var vm = await PageAsync();
-        using var view = new MarkdownView(vm);
+        using var view = new WritingView(vm);
         var window = Show(view);
         try
         {
@@ -219,11 +220,11 @@ public class MarkdownViewTests
     });
 
     [TestMethod]
-    [CoversNode("markdown-ui")]
+    [CoversNode("writing-ui")]
     public void AClosedPage_LetsGoOfItsViewModel() => HeadlessShell.RunAsync(async () =>
     {
         var vm = await PageAsync();
-        var view = new MarkdownView(vm);
+        var view = new WritingView(vm);
         var window = Show(view);
         try
         {
@@ -238,11 +239,11 @@ public class MarkdownViewTests
     });
 
     [TestMethod]
-    [CoversNode("markdown-toolbar")]
+    [CoversNode("writing-toolbar")]
     public void InANarrowPane_TheToolbarsControlsStandApart_TheFileNameTrimmedAndTheButtonsDownToTheirIcons() => HeadlessShell.RunAsync(async () =>
     {
         var vm = await PageAsync();
-        using var view = new MarkdownView(vm);
+        using var view = new WritingView(vm);
         var window = Show(view);
         try
         {
@@ -255,9 +256,9 @@ public class MarkdownViewTests
                 var name = view.FindControl<TextBlock>("FileNameLabel")!;
                 var controls = new Control[]
                 {
-                    Find<Button>(view, "Markdown_ToggleOutline"), name, Find<Slider>(view, "Markdown_ViewMode"),
-                    Find<Button>(view, "Markdown_Summarize"), Find<Button>(view, "Markdown_Translate"), Find<Button>(view, "Markdown_Save"),
-                    Find<Button>(view, "Markdown_SaveAs"), Find<Button>(view, "Markdown_Print"),
+                    Find<Button>(view, "Writing_ToggleOutline"), name, Find<Slider>(view, "Writing_ViewMode"),
+                    Find<Button>(view, "Writing_Summarize"), Find<Button>(view, "Writing_Translate"), Find<Button>(view, "Writing_Save"),
+                    Find<Button>(view, "Writing_SaveAs"), Find<Button>(view, "Writing_Print"),
                 };
                 var bounds = controls.Select(control => control.TranslatePoint(default, window) is { } at ? new Rect(at, control.Bounds.Size) : default).ToArray();
 
@@ -265,7 +266,7 @@ public class MarkdownViewTests
                     Assert.IsTrue(bounds[left].Right <= bounds[left + 1].Left + 0.5,
                                   $"at {width}: {AutomationProperties.GetAutomationId(controls[left])} {bounds[left]} runs into the next control, {bounds[left + 1]}");
 
-                var label = Find<Button>(view, "Markdown_Save").GetLogicalDescendants().OfType<TextBlock>().Single();
+                var label = Find<Button>(view, "Writing_Save").GetLogicalDescendants().OfType<TextBlock>().Single();
                 Assert.AreEqual(width > 760, label.IsEffectivelyVisible, $"at {width} Save's word shows only while there is room for it");
             }
         }

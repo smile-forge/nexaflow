@@ -6,7 +6,7 @@ using Nexaflow.Localization;
 namespace Nexaflow.Session;
 
 
-public sealed class WorkspacesConfig : IFeatureConfig
+public sealed class WorkspacesConfig : IFeatureConfig, IConfigMigration
 {
     // Kept as "workcontexts" / "Contexts" so existing on-disk config (workcontexts.json) still loads.
     public string ConfigName   => "workcontexts";
@@ -75,6 +75,41 @@ public sealed class WorkspacesConfig : IFeatureConfig
         {
             var candidate = $"{name} {i}";
             if (taken.Add(candidate)) return candidate;
+        }
+    }
+
+    /// <summary>
+    /// Page kinds that became another, and the parameter that keeps a tab saved as one what it was: the Markdown page is the Writing page,
+    /// opened as Markdown.
+    /// </summary>
+    private static readonly Dictionary<string, (string PageKind, string Parameter, string Value)> BecameAnotherKind = new(StringComparer.Ordinal)
+    {
+        ["Markdown"] = ("Writing", "format", "markdown"),
+        ["Rtf"] = ("Writing", "format", "rtf"),
+    };
+
+    /// <summary>
+    /// Carried forward from an older version: every tab a workspace starts with or last left open, saved as a page kind that became another,
+    /// reopens as what it became — rather than being left out as a kind no feature opens.
+    /// </summary>
+    public void MigrateFrom(System.Text.Json.Nodes.JsonObject previous, Version previousVersion)
+    {
+        foreach (var workspace in Contexts)
+        {
+            Reopened(workspace.DefaultTabs);
+            if (workspace.LastSessionTabs is { } last) Reopened(last);
+        }
+    }
+
+    /// <summary>Each of <paramref name="tabs"/> saved as a kind that became another, made that kind, told what it was.</summary>
+    private static void Reopened(IEnumerable<DefaultTabDescriptor> tabs)
+    {
+        foreach (var tab in tabs)
+        {
+            if (!BecameAnotherKind.TryGetValue(tab.PageKind, out var became)) continue;
+
+            tab.PageKind = became.PageKind;
+            (tab.PageParams ??= []).TryAdd(became.Parameter, became.Value);
         }
     }
 }

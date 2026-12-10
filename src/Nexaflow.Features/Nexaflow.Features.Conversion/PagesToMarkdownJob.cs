@@ -95,8 +95,8 @@ internal sealed class PagesToMarkdownJob(PagePictures pages, Page? caller, IPage
         var parameters = new Dictionary<string, string> { ["path"] = draft, ["draft"] = Path.GetDirectoryName(pages.Path) ?? "" };
         await shell.RunOnUiAsync(() =>
         {
-            if (caller is not null && shell.GetOpenTabs().Contains(caller)) shell.OpenTab("Markdown", parameters, caller, inRightPane: true);
-            else shell.OpenTab("Markdown", parameters);
+            if (caller is not null && shell.GetOpenTabs().Contains(caller)) shell.OpenTab("Writing", parameters, caller, inRightPane: true);
+            else shell.OpenTab("Writing", parameters);
         });
     }
 
