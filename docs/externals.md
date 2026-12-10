@@ -358,7 +358,7 @@ Two separate failures come from getting this wrong, and they look nothing alike:
 
   Which is why `dotnet build` was green while VS could not compile at all — the classic shape of this bug.
 
-DiscUtils is therefore listed in full: all 27 projects in the closure of the three
+DiscUtils is therefore listed in full: all 29 projects in the closure of the three
 `Nexaflow.Features.VirtualDisk` references. Compute a closure with:
 
 ```powershell
