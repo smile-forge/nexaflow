@@ -687,9 +687,14 @@ AI bar — when nothing below took the key on its way back up, so a terminal's p
 keyboard user moves between marks each with `beh:KeyboardRegion.IsRegion="True"` (`Visuals.Avalonia.Common.Behaviors`),
 and its regions stand in for the page's one: the file pane marks its folder tree and its lists. Going into a region focuses
 the region itself when it takes focus (a list, which goes on to its current row), else where the focus last was there,
-else its first tab stop. A row of controls is one Tab stop the arrows move along — the ribbon, a pane's tabs, a popup's
-list — with `beh:ArrowKeyBar.IsEnabled="True"`; a popup's list names its button with `beh:ArrowKeyBar.OpenedFrom`, so
-opened from the keyboard it takes the focus and Esc gives it back.
+else its first tab stop. Ctrl+PageDown and Ctrl+PageUp go between the focused pane's tabs wherever the focus is, as a
+browser's do: the window takes them on the way down, before any scroll viewer reads them as a page's scroll, and steps
+along the tabs where they stand. A row of controls is one Tab stop the arrows move along — the ribbon, a pane's tabs, a
+popup's list — with `beh:ArrowKeyBar.IsEnabled="True"`; a popup's list names its button with `beh:ArrowKeyBar.OpenedFrom`,
+so opened from the keyboard (Enter or Space on that button) it takes the focus and Esc gives it back. The window's modal
+hosts — its questions, its panels, the ribbon editor — carry `beh:ModalFocus.IsEnabled="True"`: what they show takes the
+focus, Tab goes round inside it, and put away the focus goes back where it was; a feature's own modal form is a
+`ModalCard`, which does the same.
 
 ```csharp
 public bool CanProcessKey(ConsoleKey key, KeyModifiers modifiers)

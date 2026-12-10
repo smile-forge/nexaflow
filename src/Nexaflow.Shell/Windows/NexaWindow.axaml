@@ -24,8 +24,6 @@
     <Window.KeyBindings>
 
         <KeyBinding Gesture="Ctrl+W" Command="{Binding CloseActiveTabCommand}"/>
-        <KeyBinding Gesture="Ctrl+PageDown" Command="{Binding ShowNextTabCommand}"/>
-        <KeyBinding Gesture="Ctrl+PageUp" Command="{Binding ShowPreviousTabCommand}"/>
         <KeyBinding Gesture="F1" Command="{Binding ToggleHelpCommand}"/>
     </Window.KeyBindings>
 

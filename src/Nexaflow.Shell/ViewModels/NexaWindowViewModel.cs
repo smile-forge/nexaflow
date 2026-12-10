@@ -116,14 +116,7 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
 
     void IWindowHost.BringToFront(Page tab) => (OwningPane(tab) ?? FocusedPane).BringToFront(tab);
 
-    void IWindowHost.SetActiveTab(Page tab)
-    {
-        var pane = OwningPane(tab) ?? FocusedPane;
-        pane.BringToFront(tab);
-        pane.ActivePage = tab;
-        FocusedPane = pane;          // activating a tab focuses its pane
-        ChatInputFocusRequested?.Invoke();
-    }
+    void IWindowHost.SetActiveTab(Page tab) => ShowInPane(tab, toTheFront: true);
 
     void IWindowHost.ShowError(string message) => ShowError(Str.Get("Shell.Errors.Error"), message);
     void IWindowHost.ShowNotification(string message)
@@ -890,7 +883,13 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
     // ── Tab commands ──────────────────────────────────────────────────────
 
     [RelayCommand]
-    private void ActivateTab(Page tab)
+    private void ActivateTab(Page tab) => ShowTab(tab, toTheFront: true);
+
+    /// <summary>
+    /// Brings <paramref name="tab"/> forward in its pane and focuses that pane. <paramref name="toTheFront"/> moves it to the start
+    /// of its strip, as a click does; stepping along the tabs leaves each where it stands, or the next step would go back.
+    /// </summary>
+    private void ShowTab(Page tab, bool toTheFront)
     {
         if (tab.IsActive && tab == ActiveTab)
         {
@@ -899,10 +898,18 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
             return;
         }
 
-        ((IWindowHost)this).BringToFront(tab);
-        ((IWindowHost)this).SetActiveTab(tab);
+        ShowInPane(tab, toTheFront);
         tab.GetOrCreateViewModel();
         tab.Reinitialize(tab.PageParams ?? []);
+    }
+
+    private void ShowInPane(Page tab, bool toTheFront)
+    {
+        var pane = OwningPane(tab) ?? FocusedPane;
+        if (toTheFront) pane.BringToFront(tab);
+        pane.ActivePage = tab;
+        FocusedPane = pane;          // activating a tab focuses its pane
+        ChatInputFocusRequested?.Invoke();
     }
 
     [RelayCommand]
@@ -935,7 +942,7 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
         var pages = FocusedPane.Pages;
         var at = pages.IndexOf(tab);
         if (at < 0 || pages.Count < 2) return;
-        ActivateTab(pages[(at + step + pages.Count) % pages.Count]);
+        ShowTab(pages[(at + step + pages.Count) % pages.Count], toTheFront: false);
     }
 
     [RelayCommand]

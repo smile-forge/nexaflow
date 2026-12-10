@@ -65,12 +65,26 @@ public partial class TabStrip : UserControl, IDropTarget
     {
         base.OnPropertyChanged(change);
         if (change.Property != PaneProperty) return;
-        if (change.OldValue is Pane old) old.Pages.CollectionChanged -= OnTabsChanged;
-        if (change.NewValue is Pane pane) pane.Pages.CollectionChanged += OnTabsChanged;
+        if (change.OldValue is Pane old)
+        {
+            old.Pages.CollectionChanged -= OnTabsChanged;
+            old.PropertyChanged -= OnPaneChanged;
+        }
+        if (change.NewValue is Pane pane)
+        {
+            pane.Pages.CollectionChanged += OnTabsChanged;
+            pane.PropertyChanged += OnPaneChanged;
+        }
         RebuildAndLayout();
     }
 
     private void OnTabsChanged(object? sender, NotifyCollectionChangedEventArgs e) => RebuildAndLayout();
+
+    /// <summary>The tab in front changed in place — stepped to from the keyboard — so what the overflow holds is decided again.</summary>
+    private void OnPaneChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(Pane.ActivePage)) MeasureOverflow();
+    }
 
     private void RebuildAndLayout()
     {
@@ -131,10 +145,13 @@ public partial class TabStrip : UserControl, IDropTarget
         OverflowBtn.IsVisible = true;
         OverflowBtn.Measure(Size.Infinity);
         double usable = available - OverflowBtn.DesiredSize.Width - VisiblePanel.Margin.Left - VisiblePanel.Margin.Right;
-        double used   = 0;
+        // The tab in front is never in the overflow: its room is taken first, and the others fill what is left in their order.
+        var front = VisiblePanel.Children.FirstOrDefault(child => child.DataContext is Page tab && tab == Pane.ActivePage);
+        double used = front?.DesiredSize.Width ?? 0;
 
         foreach (var child in VisiblePanel.Children)
         {
+            if (child == front) continue;
             var width = child.DesiredSize.Width;
             if (used + width <= usable) { used += width; continue; }
             child.IsVisible = false;
