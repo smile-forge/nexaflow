@@ -544,16 +544,19 @@ public sealed partial class NexaTextSurface
             var placed = new Matrix(magnification, 0, 0, magnification, centred, 0);
             var device = placed * Matrix.CreateTranslation(_slid.X, _slid.Y) * Matrix.CreateScale(Scaling, Scaling);
 
+            // What this paint draws from kept pictures is held until the next: what is drawn now is drawn from them again, and what is not is let go.
+            var holding = new PaintedPictures();
             using (dc.PushTransform(placed))
             {
-                if (_engine.Frame.Preview is { } preview) PaintPreview(dc, preview.Laid, by, device);
-                else PaintContent(dc, by, device);
+                if (_engine.Frame.Preview is { } preview) PaintPreview(dc, preview.Laid, by, device, holding);
+                else PaintContent(dc, by, device, holding);
 
                 // Over everything, the buttons in the corner of the block the pointer is over.
                 if (_engine.Frame.Corner is { } corner)
                     using (dc.PushOpacity(_engine.Frame.PointerOnCorner ? 1 : Faint))
-                        AvaloniaPainter.Paint(dc, corner.Root, Palette.Text.Brush(), by: by, device: device);
+                        AvaloniaPainter.Paint(dc, corner.Root, Palette.Text.Brush(), by: by, device: device, holding: holding);
             }
+            _held = holding;
         }
 
         /// <summary>How many device pixels a device-independent pixel is drawn across where this is shown.</summary>
@@ -563,7 +566,7 @@ public sealed partial class NexaTextSurface
         private const double MarkThickness = 2;
 
         /// <summary>The content, and everything drawn over it, measured from where the page is drawn from (<paramref name="by"/>).</summary>
-        private void PaintContent(DrawingContext dc, LayoutVector by, Matrix device)
+        private void PaintContent(DrawingContext dc, LayoutVector by, Matrix device, PaintedPictures holding)
         {
             var laid = Laid;
             var state = State;
@@ -573,7 +576,7 @@ public sealed partial class NexaTextSurface
             var shown = _engine.View.OnScreen;
 
             _painted = shown is { } near ? AvaloniaPainter.Around(near) : null;
-            AvaloniaPainter.Paint(dc, laid.Root, Palette.Text.Brush(), shown, by, device);
+            AvaloniaPainter.Paint(dc, laid.Root, Palette.Text.Brush(), shown, by, device, holding);
 
             // One shape for the whole selection, joined across the spacing between what it holds — and not one box around it all: a column of a
             // matrix washed from its first cell to its last would highlight the lot. Only what is near the screen of it: a selection running down
@@ -757,18 +760,21 @@ public sealed partial class NexaTextSurface
         /// <summary>What was painted round what was shown, the last time anything was painted — in the content's own units.</summary>
         private LayoutRect? _painted;
 
+        /// <summary>The kept pictures the last paint drew, held while it stands.</summary>
+        private PaintedPictures? _held;
+
         /// <summary>
         /// Draws the content as it would read after the drop, with the carried part in the accent colour — once it's merged in (braces, spacing
         /// and all) nothing else would distinguish it.
         /// </summary>
-        private void PaintPreview(DrawingContext dc, Laid preview, LayoutVector by, Matrix device)
+        private void PaintPreview(DrawingContext dc, Laid preview, LayoutVector by, Matrix device, PaintedPictures holding)
         {
-            AvaloniaPainter.Paint(dc, preview.Root, Palette.Text.Brush(), by: by, device: device);
+            AvaloniaPainter.Paint(dc, preview.Root, Palette.Text.Brush(), by: by, device: device, holding: holding);
 
             // Over the top rather than instead of: painting all of it and then the carried part again is what keeps this to two calls, and the
             // second colour is the one that shows.
             foreach (var piece in _engine.Frame.PiecesCarried())
-                AvaloniaPainter.PaintOne(dc, piece, Palette.Accent.Brush(), by, device);
+                AvaloniaPainter.PaintOne(dc, piece, Palette.Accent.Brush(), by, device, holding);
         }
 
         /// <summary>The caret itself. One place, so content that is empty draws the same one as any other.</summary>
