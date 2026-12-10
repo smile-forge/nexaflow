@@ -98,6 +98,14 @@ public static class TestSampleData
             .ToList();
     }
 
+    /// <summary>The names of the files the set for <paramref name="subDirectory"/> holds — without generating the dataset to find them.</summary>
+    public static IReadOnlyList<string> FileNames(string subDirectory)
+    {
+        var set = Sets.FirstOrDefault(s => s.SubDirectory == subDirectory)
+            ?? throw new ArgumentException($"No sample set registered for '{subDirectory}'.", nameof(subDirectory));
+        return [.. set.Files.Select(f => f.Name)];
+    }
+
     /// <summary>
     /// The sub-directory of every registered sample family, in catalog order. The dataset root holds one
     /// folder per name here, plus <c>ui/</c> — which is <c>UiFixtures</c>' own and not a sample set — so the

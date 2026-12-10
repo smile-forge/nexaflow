@@ -30,6 +30,21 @@ public static class JourneySuiteLedger
 {
     private static readonly Regex Declared = new(@"JourneyCovers\(\s*""([^""]+)""\s*\)", RegexOptions.Compiled);
 
+    /// <summary>
+    /// What a sweep of the sample corpus covers, named once: every extension the corpus holds a file of, in each family the viewer map
+    /// (<see cref="Nexaflow.Tests.Features.Fixtures.ViewerMap"/>) says which viewer opens — the files such a sweep opens one by one.
+    /// </summary>
+    public const string SampledViewers = "viewer:sampled";
+
+    /// <summary>The viewer keys <see cref="SampledViewers"/> stands for.</summary>
+    public static IReadOnlySet<string> SampledViewerKeys() =>
+        Nexaflow.Tests.Features.Fixtures.ViewerMap.BySet
+            .SelectMany(set => TestSampleData.FileNames(set.SubDir))
+            .Select(name => Path.GetExtension(name).ToLowerInvariant())
+            .Where(extension => extension.Length > 1)
+            .Select(extension => "viewer:" + extension)
+            .ToHashSet(StringComparer.Ordinal);
+
     /// <summary>The suite's folder in the journey project.</summary>
     public static string Folder(JourneySuite suite)
         => Path.Combine(TestSampleData.RepoRoot, "src", "Nexaflow.Tests", "Nexaflow.Tests.UIJourneys", suite.ToString());
@@ -74,7 +89,10 @@ public static class JourneySuiteLedger
         if (Directory.Exists(Folder(suite)))
             foreach (var file in Directory.EnumerateFiles(Folder(suite), "*.cs", SearchOption.AllDirectories))
                 foreach (Match match in Declared.Matches(File.ReadAllText(file)))
-                    covered.Add(match.Groups[1].Value);
+                {
+                    if (match.Groups[1].Value == SampledViewers) covered.UnionWith(SampledViewerKeys());
+                    else covered.Add(match.Groups[1].Value);
+                }
         if (suite == JourneySuite.Ux)
             foreach (var entry in Entries(LeftToUnitTestsFile))
                 covered.Add(entry.Key);
