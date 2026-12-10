@@ -4,6 +4,7 @@ using Avalonia.Threading;
 
 using Nexaflow.Shell.Platform;
 using Nexaflow.Shell.Windows;
+using Nexaflow.Visuals.Avalonia.Automation;
 
 namespace Nexaflow.Shell.Lifetime;
 
@@ -73,6 +74,9 @@ public sealed class ShellLifetime
     public int Run()
     {
         Running = this;
+        // UI Automation is answered by Nexaflow's own bridge for every window and popup the app opens — the text a screen reader reads as a
+        // document among what it answers, which Avalonia's own bridge has no pattern for.
+        AutomationBridge.FollowEveryTopLevel();
         Window.WindowOpenedEvent.AddClassHandler(typeof(Window), OnWindowOpened, RoutingStrategies.Direct, handledEventsToo: true);
         Window.WindowClosedEvent.AddClassHandler(typeof(Window), OnWindowClosed, RoutingStrategies.Direct, handledEventsToo: true);
 

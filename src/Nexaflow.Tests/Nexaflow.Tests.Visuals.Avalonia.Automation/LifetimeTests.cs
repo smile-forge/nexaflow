@@ -33,7 +33,7 @@ public partial class LifetimeTests
     });
 
     [TestMethod]
-    public void Releasing_LetsEveryElementGo_AndDisconnectsIt() => AvaloniaSession.Run(() =>
+    public void Releasing_LetsEveryElementGo_AndDisconnectsIt_OnceTheClosingCallHasReturned() => AvaloniaSession.Run(() =>
     {
         var button = new Button();
         var bridged = Bridged.Showing(button);
@@ -42,11 +42,16 @@ public partial class LifetimeTests
 
         bridged.Dispose();
 
-        var disconnected = bridged.Events.Heard.Where(heard => heard.Kind == "disconnect").Select(heard => heard.Node).ToList();
-        CollectionAssert.Contains(disconnected, bridged.Bridge.Root);
+        // Gone at once to whoever asks — but UI Automation is told only once the call that closed the window has returned: a window can
+        // close inside a call another process waits on, a drop dragged in from it, and telling UI Automation reaches back to that process.
         Assert.IsTrue(bridged.Bridge.IsReleased);
         Assert.IsTrue(root.IsReleased);
         Assert.AreEqual(UiaErrors.ElementNotAvailable, Com.FailureOf(() => element.GetPropertyValue((int)UiaProperty.Name)));
+        Assert.IsFalse(bridged.Events.Heard.Any(heard => heard.Kind == "disconnect"), "not inside the call that closed it");
+
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var disconnected = bridged.Events.Heard.Where(heard => heard.Kind == "disconnect").Select(heard => heard.Node).ToList();
+        CollectionAssert.Contains(disconnected, bridged.Bridge.Root, "and then every element is disconnected");
     });
 
     [TestMethod]
