@@ -1,6 +1,7 @@
 using System.IO.MemoryMappedFiles;
 using System.Runtime.InteropServices;
 using System.Text;
+using Nexaflow.AiHost.Catalog;
 using Nexaflow.AiHost.Llama;
 using Nexaflow.Tests.Fixtures;
 
@@ -120,4 +121,33 @@ public class OnDemandPagesTests
     [DllImport("kernel32.dll", EntryPoint = "K32QueryWorkingSetEx")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool QueryWorkingSetEx(IntPtr process, [In, Out] WorkingSetExEntry[] entries, uint size);
+
+    /// <summary>Qwen 4's n-gram table, loaded as the host loads it, is read through the mapping of its shard — never read whole into
+    /// memory — and the rows a prompt reads wait on the standby list once trimmed.</summary>
+    [TestMethod]
+    [TestCategory("OwnedModel")]
+    public void QwenFoursTable_IsReadThroughItsMapping_AndTheRowsAPromptReads_WaitOnTheStandbyList()
+    {
+        if (PackRuntime.Bind() is null || !TestStore.HoldsAll(HostCatalog.Find("qwen-4-35b-a3b")!.Files))
+        {
+            Assert.Inconclusive($"{TestStore.Missing()} Or it does not hold Qwen 4 35B A3B.");
+            return;
+        }
+        var files = LlamaFiles.Of(TestStore.InProcessSpec("qwen-4-35b-a3b", "chat", 0));
+        var (path, table) = files.Paths.SelectMany(p => GgufTensorRanges.Read(p).Where(t => t.Name == "per_layer_token_embd.weight").Select(t => (p, t))).Single();
+
+        using var model = LlamaModel.Load(files, LlamaBackends.Gpus[0].Device);
+        var view = MappedFileView.Find(path);
+        Assert.IsNotNull(view, "the shard holding the table is mapped");
+        IntPtr rows = view.Value.Start + (nint)table.Offset;
+        double loaded = Resident(rows, table.Length);
+        Assert.IsTrue(loaded < 0.01, $"the table, {table.Length >> 20} MiB, is not read in as it loads ({loaded:P1} of it resident)");
+
+        using var context = new LlamaContext(model, 4096, 1);
+        var tokens = model.Tokenize("The quick brown fox jumps over the lazy dog; le renard brun saute par-dessus le chien; der schnelle braune Fuchs.");
+        context.Read([new SequenceRead(0, 0, tokens, Sample: true, Sampler: null)], new int[1]);
+        OnDemandPages.TrimAll();
+
+        Assert.AreEqual(0, Resident(rows, table.Length), "the rows it read are out of the working set");
+    }
 }

@@ -106,7 +106,7 @@ internal static class TestStore
         var built = entry.PartsFor(runtime).FirstOrDefault(p => p.Name == part) ?? entry.Parts.FirstOrDefault(p => p.Name == part)
                     ?? throw new ArgumentException($"'{model}' has no part '{part}'.", nameof(part));
         return new ModelSpec($"{model}/{part}", built.Runner, built.Folder, built.File, memoryBytes ?? built.MemoryBytes, contextTokens,
-                             built.CudaOptions, built.Projector, device);
+                             built.CudaOptions, built.Projector, device, Shards: built.Shards, Drafter: built.Drafter, OnDemandTensors: built.OnDemandTensors);
     }
 
     /// <summary>Where <paramref name="relative"/> lies in the test store — for a test that reads a model's file itself, as a reference

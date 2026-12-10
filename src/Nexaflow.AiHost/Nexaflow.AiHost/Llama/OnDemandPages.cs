@@ -178,11 +178,12 @@ internal sealed unsafe partial class OnDemandPages : IDisposable
 /// <summary>A view of a file mapped into the host's address space: where it starts, and how long it is.</summary>
 internal readonly unsafe partial record struct MappedFileView(IntPtr Start, long Length)
 {
-    /// <summary>The view of <paramref name="path"/> llama.cpp mapped — the whole file, from its first byte — found by asking Windows what
-    /// file each mapped region of the address space shows; null where none shows it.</summary>
+    /// <summary>The view of <paramref name="path"/> llama.cpp mapped — the whole file, from its first byte — found by asking Windows which
+    /// file each mapped region of the address space shows, and comparing that file with this one by what it is, not by a name: a file
+    /// with several names (hard links) is shown under any of them. Null where no region shows it.</summary>
     public static MappedFileView? Find(string path)
     {
-        string file = NtPath(path);
+        var file = IdentityOf(path);
         var names = stackalloc char[1024];
         var region = new MemoryBasicInformation();
         IntPtr? start = null;
@@ -197,7 +198,7 @@ internal readonly unsafe partial record struct MappedFileView(IntPtr Start, long
             }
             if (region.Type != MemMapped || region.BaseAddress != region.AllocationBase) continue;
             uint written = GetMappedFileName(-1, region.BaseAddress, names, 1024);
-            if (written > 0 && new string(names, 0, (int)written).Equals(file, StringComparison.OrdinalIgnoreCase))
+            if (written > 0 && IdentityOf(@"\\?\GLOBALROOT" + new string(names, 0, (int)written), quiet: true) == file)
             {
                 start = region.BaseAddress;
                 length = (long)region.RegionSize;
@@ -206,18 +207,22 @@ internal readonly unsafe partial record struct MappedFileView(IntPtr Start, long
         return start is { } view ? new MappedFileView(view, length) : null;
     }
 
-    /// <summary>The path Windows gives a mapped file's view of <paramref name="path"/>: its volume's device and the path on it.</summary>
-    private static string NtPath(string path)
+    /// <summary>What a file is, whatever it is named: its volume's serial number and its index on that volume; null, where
+    /// <paramref name="quiet"/>, for a file that cannot be opened.</summary>
+    private static (uint Volume, ulong Index)? IdentityOf(string path, bool quiet = false)
     {
-        using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        var name = stackalloc char[1024];
-        uint written = GetFinalPathNameByHandle(handle, name, 1024, VolumeNameNt);
-        return written is > 0 and < 1024 ? new string(name, 0, (int)written)
-             : throw new IOException($"Windows gives no path for {path}.", Marshal.GetLastPInvokeError());
+        try
+        {
+            using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var info = new FileInformation();
+            return GetFileInformationByHandle(handle, &info)
+                ? (info.VolumeSerialNumber, (ulong)info.FileIndexHigh << 32 | info.FileIndexLow)
+                : throw new IOException($"Windows says nothing of {path}.", Marshal.GetLastPInvokeError());
+        }
+        catch (Exception ex) when (quiet && ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
     private const uint MemMapped = 0x40000;
-    private const uint VolumeNameNt = 0x2;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct MemoryBasicInformation
@@ -232,12 +237,29 @@ internal readonly unsafe partial record struct MappedFileView(IntPtr Start, long
         public uint Type;
     }
 
+    /// <summary><c>BY_HANDLE_FILE_INFORMATION</c>.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FileInformation
+    {
+        public uint FileAttributes;
+        public long CreationTime;
+        public long LastAccessTime;
+        public long LastWriteTime;
+        public uint VolumeSerialNumber;
+        public uint FileSizeHigh;
+        public uint FileSizeLow;
+        public uint NumberOfLinks;
+        public uint FileIndexHigh;
+        public uint FileIndexLow;
+    }
+
     [LibraryImport("kernel32.dll")]
     private static partial nuint VirtualQuery(IntPtr address, MemoryBasicInformation* information, nuint length);
 
     [LibraryImport("kernel32.dll", EntryPoint = "K32GetMappedFileNameW")]
     private static partial uint GetMappedFileName(IntPtr process, IntPtr address, char* name, uint size);
 
-    [LibraryImport("kernel32.dll", EntryPoint = "GetFinalPathNameByHandleW", SetLastError = true)]
-    private static partial uint GetFinalPathNameByHandle(SafeFileHandle file, char* path, uint length, uint flags);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetFileInformationByHandle(SafeFileHandle file, FileInformation* information);
 }
