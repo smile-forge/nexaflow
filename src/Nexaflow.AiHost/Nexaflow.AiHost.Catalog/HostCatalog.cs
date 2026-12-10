@@ -74,7 +74,7 @@ public static partial class HostCatalog
                                bool RunsOnCpu, bool LoadsOnDemand, int Layers = 0, long BatchBytesPerToken = 0,
                                long BytesPerSequence = 0, long BackgroundBytes = 0, long StateBytes = 0, long ExpertBytes = 0,
                                StreamedBuild? Streamed = null, TiledBuild? Tiled = null, List<string>? Shards = null, string? Drafter = null,
-                               string? OnDemandTensors = null);
+                               string? OnDemandTensors = null, long DrafterBytes = 0, long SmallestExpertCache = 0);
     private sealed record StreamedBuild(string? File, long MemoryBytes, long HostBytes);
     private sealed record TiledBuild(int Cells, long MemoryBytes, long HostBytes);
 
@@ -294,6 +294,10 @@ public static partial class HostCatalog
             throw new InvalidDataException($"{what} '{id}' gives its {p.Role} shards, a drafting head or tensors read on demand, which only a language model has.");
         if ((p.Shards ?? []).Append(p.Drafter).OfType<string>().Any(f => !StorePath.IsPlain(f)))
             throw new InvalidDataException($"{what} '{id}' names a shard or drafting head of its {p.Role} that is not a plain path inside the model store.");
+        if ((p.Drafter is null) != (p.DrafterBytes == 0) || p.DrafterBytes < 0 || p.DrafterBytes >= p.MemoryBytes && p.Drafter is not null)
+            throw new InvalidDataException($"{what} '{id}' does not say what its drafting head holds, or says so without one.");
+        if (p.SmallestExpertCache < 0 || p.SmallestExpertCache > 0 && p.ExpertBytes <= 0)
+            throw new InvalidDataException($"{what} '{id}' gives a smallest expert cache to a {p.Role} with no experts.");
         if (p.OnDemandTensors is { } pattern && !IsPattern(pattern))
             throw new InvalidDataException($"{what} '{id}' names the tensors it reads on demand by '{pattern}', which is not a regular expression.");
 
@@ -301,7 +305,7 @@ public static partial class HostCatalog
                               p.Name ?? p.Role, p.Projector, p.BytesPerToken, p.LoadsOnDemand, p.Layers, p.BatchBytesPerToken, p.BytesPerSequence, p.BackgroundBytes,
                               p.StateBytes, p.ExpertBytes, p.Streamed is { } s ? new HostedStreamedBuild(s.File!, s.MemoryBytes, s.HostBytes) : null,
                               p.Tiled is { } t ? new HostedTiledBuild(t.Cells, t.MemoryBytes, t.HostBytes) : null,
-                              p.Shards is { Count: > 0 } shards ? [.. shards] : null, p.Drafter, p.OnDemandTensors);
+                              p.Shards is { Count: > 0 } shards ? [.. shards] : null, p.Drafter, p.OnDemandTensors, p.DrafterBytes, p.SmallestExpertCache);
     }
 
     /// <summary>Whether <paramref name="pattern"/> is a regular expression .NET reads — as llama.cpp's own reading of it is ECMAScript, a

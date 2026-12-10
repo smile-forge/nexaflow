@@ -287,14 +287,14 @@ public class OwnedLlmProviderTests
     }
 
     [TestMethod]
-    // Wholly on the card; its routed experts in this machine's memory and the rest on the card — Gemma 4 26B and Qwen 3.6 35B from
-    // 10 GB; or cut
+    // Wholly on the card; its routed experts in this machine's memory and the rest on the card — Gemma 4 26B, Qwen 3.6 35B and Qwen 4
+    // 35B from 10 GB, Qwen 4's 8-bit build from 11 GB; or cut
     // between it and the CPU where at least half its layers fit there — Phi 4's 31 of 40 on 11 GB, Gemma 4 31B's 42 of 60 on 24 GB.
-    [DataRow(10, new[] { "gemma-4-e4b-it", "qwen-3.5-9b", "mimo-v2.6-9b", "phi-4", "gemma-4-26b-a4b-it", "qwen-3.6-35b-a3b" })]
-    [DataRow(11, new[] { "gemma-4-e4b-it", "qwen-3.5-9b", "mimo-v2.6-9b", "phi-4", "gemma-4-26b-a4b-it", "qwen-3.6-35b-a3b" })]
-    [DataRow(16, new[] { "gemma-4-e4b-it", "qwen-3.5-9b", "mimo-v2.6-9b", "phi-4", "gemma-4-26b-a4b-it", "qwen-3.6-35b-a3b", "qwen-3.8-27b" })]
-    [DataRow(24, new[] { "gemma-4-e4b-it", "qwen-3.5-9b", "mimo-v2.6-9b", "phi-4", "gemma-4-26b-a4b-it", "qwen-3.6-35b-a3b", "qwen-3.8-27b", "gemma-4-31b-it" })]
-    [DataRow(32, new[] { "gemma-4-e4b-it", "qwen-3.5-9b", "mimo-v2.6-9b", "phi-4", "gemma-4-26b-a4b-it", "qwen-3.6-35b-a3b", "qwen-3.8-27b", "gemma-4-31b-it" })]
+    [DataRow(10, new[] { "gemma-4-e4b-it", "qwen-3.5-9b", "mimo-v2.6-9b", "phi-4", "gemma-4-26b-a4b-it", "qwen-3.6-35b-a3b", "qwen-4-35b-a3b" })]
+    [DataRow(11, new[] { "gemma-4-e4b-it", "qwen-3.5-9b", "mimo-v2.6-9b", "phi-4", "gemma-4-26b-a4b-it", "qwen-3.6-35b-a3b", "qwen-4-35b-a3b", "qwen-4-35b-a3b-q8" })]
+    [DataRow(16, new[] { "gemma-4-e4b-it", "qwen-3.5-9b", "mimo-v2.6-9b", "phi-4", "gemma-4-26b-a4b-it", "qwen-3.6-35b-a3b", "qwen-4-35b-a3b", "qwen-4-35b-a3b-q8", "qwen-3.8-27b" })]
+    [DataRow(24, new[] { "gemma-4-e4b-it", "qwen-3.5-9b", "mimo-v2.6-9b", "phi-4", "gemma-4-26b-a4b-it", "qwen-3.6-35b-a3b", "qwen-4-35b-a3b", "qwen-4-35b-a3b-q8", "qwen-3.8-27b", "gemma-4-31b-it" })]
+    [DataRow(32, new[] { "gemma-4-e4b-it", "qwen-3.5-9b", "mimo-v2.6-9b", "phi-4", "gemma-4-26b-a4b-it", "qwen-3.6-35b-a3b", "qwen-4-35b-a3b", "qwen-4-35b-a3b-q8", "qwen-3.8-27b", "gemma-4-31b-it" })]
     public void EachCard_ListsTheLanguageModelsItFits(int gigabytes, string[] listed)
     {
         var card = new MachineCards([new MachineCard("gpu", (long)gigabytes << 30)], CudaRuntimePack.MinimumDriver);
@@ -312,6 +312,8 @@ public class OwnedLlmProviderTests
         var tight = Provider(new FakeModelStore(), new FakeAiHost { Memory = HostMemory.Of(16 * gb, 50) }, card).Catalog.Select(m => m.Id);
 
         CollectionAssert.Contains(roomy.ToArray(), "gemma-4-26b-a4b-it", "32 GB of a 64 GB machine holds its 12.8 GB of experts");
+        CollectionAssert.Contains(roomy.ToArray(), "qwen-4-35b-a3b", "and Qwen 4's 18.1 GB of 4-bit experts");
+        CollectionAssert.DoesNotContain(roomy.ToArray(), "qwen-4-35b-a3b-q8", "but not its 34.2 GB of 8-bit experts");
         CollectionAssert.DoesNotContain(tight.ToArray(), "gemma-4-26b-a4b-it", "8 GB of a 16 GB machine does not");
     }
 

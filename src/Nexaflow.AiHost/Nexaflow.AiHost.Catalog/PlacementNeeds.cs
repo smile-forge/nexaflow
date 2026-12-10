@@ -29,7 +29,7 @@ public static class PlacementNeeds
                                  language ? ContextCache.Q8.BytesPerToken(part.BytesPerToken) : 0, language ? HostCatalog.ShortestContext : 0,
                                  part.Layers, language ? WeightsBytes(entry, part) : 0, part.BatchBytesPerToken,
                                  ContextCache.Q8.BytesPerToken(part.BytesPerSequence), part.BackgroundBytes, part.StateBytes, part.ExpertBytes,
-                                 Lighter(entry, part));
+                                 Lighter(entry, part), part.DrafterBytes, part.SmallestExpertCache);
     }
 
     /// <summary>How <paramref name="part"/> runs holding less on a GPU, most first: streamed, then decoded in tiles.</summary>
