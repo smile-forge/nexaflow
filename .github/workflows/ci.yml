@@ -25,7 +25,7 @@ jobs:
     runs-on: windows-latest   # net10.0-windows + WiX MSI need Windows
 
     steps:
-      # submodules: the build ProjectReferences third-party source under external/ (DiscUtils, AngouriMath,
+      # submodules: the build ProjectReferences third-party source under external/ (DiscUtils, PdfPig,
       # tree-sitter — public smile-forge forks), so without this the restore/build can't resolve them.
       # See docs/externals.md.
       # persist-credentials: false, because nothing here pushes and the submodules are public. Left on,

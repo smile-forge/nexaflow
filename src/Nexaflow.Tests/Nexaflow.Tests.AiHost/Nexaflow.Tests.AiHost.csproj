@@ -12,9 +12,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="MSTest" Version="4.5.1" />
+    <PackageReference Include="MSTest" Version="4.5.3" />
     <!-- Windows' own voice, for speech the speech-model tests listen to. -->
-    <PackageReference Include="System.Speech" Version="10.0.14" />
+    <PackageReference Include="System.Speech" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>

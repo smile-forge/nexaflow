@@ -23,7 +23,7 @@
     <PackageReference Include="fo-dicom" Version="5.2.6" />
     <!-- Native cross-platform codecs (JPEG-Lossless/JPEG-LS/JPEG 2000) so real CDs decode. x64 native
          binaries resolve because the solution is x64-pinned (Directory.Build.props). -->
-    <PackageReference Include="fo-dicom.Codecs" Version="5.16.7" />
+    <PackageReference Include="fo-dicom.Codecs" Version="6.1.1" />
   </ItemGroup>
 
   <ItemGroup>

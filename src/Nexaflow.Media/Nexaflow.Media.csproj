@@ -29,7 +29,7 @@
     <!-- Ogg Vorbis and Opus, which Media Foundation cannot decode (Audio/VorbisSound, Audio/OpusSound): pure managed decoders. Opus
          packets are read from the Ogg pages by our own reader (Audio/OggPackets), which seeks by granule position exactly. -->
     <PackageReference Include="NVorbis" Version="0.10.5" />
-    <PackageReference Include="Concentus" Version="2.2.2" />
+    <PackageReference Include="Concentus" Version="2.2.3" />
   </ItemGroup>
 
   <ItemGroup>

@@ -19,7 +19,7 @@
 
   <ItemGroup>
     <!-- Command line + owner for the details view (everything else is Toolhelp/managed). -->
-    <PackageReference Include="System.Management" Version="10.0.13" />
+    <PackageReference Include="System.Management" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>

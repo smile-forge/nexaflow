@@ -19,7 +19,7 @@
 
   <ItemGroup>
     <!-- The configuration's secrets, sealed to this user with DPAPI. -->
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.13" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>

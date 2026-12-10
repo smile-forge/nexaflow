@@ -6,7 +6,7 @@ Nexaflow brings your tools, information and work together in one adaptable works
 
 The goal is to make technology work more naturally around people, not the other way around. To remove the barriers between ideas and execution, keep knowledge connected to the work it informs, and make room for AI to amplify what we can do without taking away what we know.
 
-![Version 1.9.1](https://img.shields.io/badge/version-1.9.1-brightgreen)
+![Version 2.0.0](https://img.shields.io/badge/version-2.0.0-brightgreen)
 ![License: Unlicense](https://img.shields.io/badge/license-Unlicense-blue.svg)
 ![Platform: Windows](https://img.shields.io/badge/platform-Windows%2010%2F11-blue)
 ![.NET 10](https://img.shields.io/badge/.NET-10.0-purple)

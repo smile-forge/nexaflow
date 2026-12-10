@@ -19,9 +19,9 @@
     <Company>Smile-Forge</Company>
     <Product>Nexaflow</Product>
     <Description>Nexaflow is an open-source Windows shell replacement</Description>
-    <AssemblyVersion>1.9.1.0</AssemblyVersion>
-    <FileVersion>1.9.1.0</FileVersion>
-    <Version>1.9.1</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>2.0.0.0</FileVersion>
+    <Version>2.0.0</Version>
     <NeutralLanguage>en</NeutralLanguage>
     <!-- Nexaflow.exe: the app the installer ships. -->
     <AssemblyName>Nexaflow</AssemblyName>
@@ -39,9 +39,9 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.16" />
     <!-- The machine's power changes (Platform\Windows\WindowsPowerSource), which WPF carries itself and Avalonia does not. -->
-    <PackageReference Include="Microsoft.Win32.SystemEvents" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Win32.SystemEvents" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>

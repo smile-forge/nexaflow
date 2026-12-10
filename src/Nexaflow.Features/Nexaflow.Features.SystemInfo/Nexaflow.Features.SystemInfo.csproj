@@ -16,7 +16,7 @@
 
   <ItemGroup>
     <!-- WMI / CIM access for OS, hardware, Device Guard, TPM and disk info. -->
-    <PackageReference Include="System.Management" Version="10.0.13" />
+    <PackageReference Include="System.Management" Version="10.0.16" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 
   </ItemGroup>
