@@ -60,6 +60,8 @@ public class ConnectorPathTests
         Assert.AreEqual(ConnectorCurve.Hand, ConnectorCurves.Read(MermaidConfig.Read("config:\n  look: handDrawn"), "mindmap"), "a hand-drawn look draws by hand");
         Assert.AreEqual(ConnectorCurve.Spline, ConnectorCurves.Read(MermaidConfig.Read("config:\n  look: handDrawn\n  mindmap:\n    curve: basis"), "mindmap"), "a curve named beats the look");
         Assert.AreEqual(ConnectorCurve.Rounded, ConnectorCurves.Named("stepBefore", ConnectorCurve.Rounded), "a curve with none of its own here is the diagram's");
+        Assert.AreEqual(ConnectorCurve.Spline, ConnectorCurves.Read(MermaidConfig.Read(null), "mindmap", ConnectorCurve.Spline), "a diagram's own curve where nothing is asked");
+        Assert.AreEqual(ConnectorCurve.Hand, ConnectorCurves.Read(MermaidConfig.Read("config:\n  look: handDrawn"), "mindmap", ConnectorCurve.Spline), "which a hand-drawn look still draws by hand");
     }
 
     /// <summary>The line walked a unit at a time: every point it comes to, curves sampled as they are drawn.</summary>
