@@ -1,13 +1,19 @@
+using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using FlaUI.Core;
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Capturing;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
+using FlaUI.Core.Tools;
 using FlaUI.Core.WindowsAPI;
 using FlaUI.UIA3;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Tests.UIJourneys.Infrastructure;
 
 namespace Nexaflow.Tests.UIJourneys.Infrastructure;
 
@@ -352,4 +358,25 @@ public abstract class UITestBase
                   ?.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
                   .Where(b => b.Properties.AutomationId.ValueOrDefault?.StartsWith("Ribbon_", StringComparison.Ordinal) == true)
         ?? [];
+
+    /// <summary>The tabs of every pane's strip, in the order they stand.</summary>
+    protected List<AutomationElement> Tabs()
+        => [.. MainWindow.FindAllDescendants(cf => cf.ByAutomationId("TabStrip"))
+                         .SelectMany(strip => strip.FindAllDescendants(cf => cf.ByControlType(ControlType.TabItem)))];
+
+    /// <summary>The id of the tab in front, or null when none is.</summary>
+    protected string? FrontTabId()
+        => Tabs().FirstOrDefault(tab => tab.Patterns.SelectionItem.PatternOrDefault?.IsSelected.ValueOrDefault == true)
+                 ?.Properties.AutomationId.ValueOrDefault;
+
+    /// <summary>The automation id of the element with the keyboard's focus.</summary>
+    protected string? FocusedId() => Automation.FocusedElement()?.Properties.AutomationId.ValueOrDefault;
+
+    /// <summary>Whether the element with the keyboard's focus is <paramref name="automationId"/>'s, or inside it.</summary>
+    protected bool FocusIsIn(string automationId)
+    {
+        for (var element = Automation.FocusedElement(); element is not null; element = element.Parent)
+            if (element.Properties.AutomationId.ValueOrDefault == automationId) return true;
+        return false;
+    }
 }

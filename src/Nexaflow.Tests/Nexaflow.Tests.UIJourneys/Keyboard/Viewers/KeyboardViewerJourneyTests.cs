@@ -105,12 +105,4 @@ public class KeyboardViewerJourneyTests : SampleSweepJourney
         }
         return false;
     }
-
-    /// <summary>Whether the element with the keyboard's focus is <paramref name="automationId"/>'s, or inside it.</summary>
-    private bool FocusIsIn(string automationId)
-    {
-        for (var element = Automation.FocusedElement(); element is not null; element = element.Parent)
-            if (element.Properties.AutomationId.ValueOrDefault == automationId) return true;
-        return false;
-    }
 }

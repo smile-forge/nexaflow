@@ -162,13 +162,4 @@ public class MousePageJourneyTests : UiJourneyTestBase
         var left = string.Join(", ", Tabs().Select(item => item.Properties.AutomationId.ValueOrDefault));
         Check($"its ✕ closes the {tabId} tab (the strip holds {left})", () => closed);
     }
-
-    private List<AutomationElement> Tabs()
-        => [.. MainWindow.FindAllDescendants(cf => cf.ByAutomationId("TabStrip"))
-                         .SelectMany(strip => strip.FindAllDescendants(cf => cf.ByControlType(ControlType.TabItem)))];
-
-    /// <summary>The id of the tab in front, or null when none is.</summary>
-    private string? FrontTabId()
-        => Tabs().FirstOrDefault(tab => tab.Patterns.SelectionItem.PatternOrDefault?.IsSelected.ValueOrDefault == true)
-                 ?.Properties.AutomationId.ValueOrDefault;
 }

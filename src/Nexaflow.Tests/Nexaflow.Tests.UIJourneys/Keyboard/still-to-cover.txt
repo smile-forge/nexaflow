@@ -3,21 +3,6 @@
 # key comes off this list in the same change. One key per line; # starts a comment.
 
 # page
-page:Artist
-page:FileSystem
-page:Font
-page:Html
-page:Network
-page:Processes
-page:Scratchpad
-page:Serial
-page:Solver
-page:SystemEnvVars
-page:SystemInfo
-page:SystemServices
-page:UsbProbe
-page:WindowsApps
-page:WindowsRegistry
 
 # shell
 shell:background-tasks
@@ -27,13 +12,13 @@ shell:chrome-breadcrumb
 shell:chrome-frame
 shell:chrome-jumplist
 shell:chrome-prompts
-shell:chrome-tabstrip
+
 shell:crash-log
 shell:feature-startup
 shell:languages
 shell:messages
 shell:options
-shell:ribbon
+
 shell:safety-log
 shell:shell-clipboard
 shell:shell-session

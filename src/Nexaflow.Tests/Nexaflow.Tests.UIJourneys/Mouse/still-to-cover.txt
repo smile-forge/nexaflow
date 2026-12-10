@@ -11,6 +11,8 @@ shell:background-tasks   only an AI request, a WSL start or a local model's conv
 shell:binding-error-log  internal: nothing on screen to click
 shell:chrome-jumplist    on the taskbar's menu, outside the app's window
 shell:crash-log          internal: nothing on screen to click
+shell:keyboard-bars      the arrows along the ribbon and the tabs: the keyboard suite's; a mouse clicks what it wants
+shell:keyboard-regions   F6 between the window's parts: the keyboard suite's; a mouse goes straight to a part
 shell:feature-startup    internal: nothing on screen to click
 shell:safety-log         an Options switch and a file; the UX suite's Options journey reaches the switch
 shell:shell-session      internal: nothing on screen to click
