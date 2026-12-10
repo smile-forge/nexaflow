@@ -10,6 +10,14 @@ so what you are reading is always about what you are looking at.
 - **Ask the assistant.** With help open, the AI bar knows what this page says, so "how do I…" questions are
   answered from it.
 
+## Getting around with the keyboard
+
+- **F6** moves to the next part of the window: the ribbon, the bar above a page, its tabs, the page — or each part
+  of it, such as a folder tree and its file list — and the AI bar. **Shift+F6** goes back. Coming back to a part
+  puts you where you were in it.
+- **Ctrl+Tab** goes straight to the AI bar, and **Ctrl+W** closes the tab you are on.
+- In a list, type the first letters of a name to go to it, and press **Enter** to open it.
+
 ## Dragging things in
 
 You can drag from Windows or any other application. A label beside the pointer says what letting go will do.

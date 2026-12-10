@@ -682,6 +682,13 @@ Two rules the shell applies so it composes cleanly:
 A key is a `ConsoleKey` (a Windows virtual key) and what is held a `KeyModifiers`; the app's `KeyTranslation` is the one
 place Avalonia's keys become those.
 
+F6 and Shift+F6 go between the window's keyboard regions — the ribbon, each pane's breadcrumb bar, tabs and page, and the
+AI bar — when nothing below took the key on its way back up, so a terminal's program keeps its F6. A page whose parts a
+keyboard user moves between marks each with `beh:KeyboardRegion.IsRegion="True"` (`Visuals.Avalonia.Common.Behaviors`),
+and its regions stand in for the page's one: the file pane marks its folder tree and its lists. Going into a region focuses
+the region itself when it takes focus (a list, which goes on to its current row), else where the focus last was there,
+else its first tab stop.
+
 ```csharp
 public bool CanProcessKey(ConsoleKey key, KeyModifiers modifiers)
     => modifiers == KeyModifiers.Control && key == ConsoleKey.OemPlus;

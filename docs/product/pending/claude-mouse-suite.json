@@ -1,0 +1,45 @@
+{
+  "branch": "claude/mouse-suite",
+  "nodes": {
+    "keyboard-regions": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Behaviors/KeyboardRegion.cs",
+          "class": "KeyboardRegion",
+          "method": "MoveFocus"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/Windows/NexaWindow.axaml.cs",
+          "class": "NexaWindow",
+          "method": "OnRegionKeys"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Common/Behaviors/KeyboardRegionTests.cs",
+            "class": "KeyboardRegionTests"
+          }
+        ],
+        "docs": [
+          {
+            "type": "markdown",
+            "doc": "src/Nexaflow.Shell/Localization/en/help/index.md",
+            "title_path": [
+              "Nexaflow help",
+              "Getting around with the keyboard"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "is_empty": false,
+  "changed_sets": 3,
+  "touched_nodes": [
+    "keyboard-regions"
+  ]
+}

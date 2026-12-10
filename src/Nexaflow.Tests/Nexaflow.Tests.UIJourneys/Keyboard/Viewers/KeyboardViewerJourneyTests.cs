@@ -1,5 +1,6 @@
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Input;
+using FlaUI.Core.Tools;
 using FlaUI.Core.WindowsAPI;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Tests.UIJourneys.Infrastructure;
@@ -7,9 +8,10 @@ using Nexaflow.Tests.UIJourneys.Infrastructure;
 namespace Nexaflow.Tests.UIJourneys.KeyboardJourneys;
 
 /// <summary>
-/// A user of the keyboard alone opens every sample file from the file pane (<see cref="SampleSweepJourney"/>): Tabs to the AI bar and
-/// types the folder's path, Tabs into the file list and walks it with the arrows to the file, opens it with Shift+Enter — a
-/// double-click's keys — and closes its viewer with Ctrl+W. Nothing is clicked.
+/// A user of the keyboard alone opens every sample file from the file pane (<see cref="SampleSweepJourney"/>) the way the window
+/// means a keyboard to go: Ctrl+Tab to the AI bar to type the folder's path, Shift+F6 back to the file list beside it, the
+/// file's name typed to go to its row, Enter to open it, and Ctrl+W to close its viewer. Nothing is clicked, and nothing is
+/// walked to a control at a time.
 /// </summary>
 [TestClass]
 [TestCategory("UI")]
@@ -19,8 +21,11 @@ public class KeyboardViewerJourneyTests : SampleSweepJourney
     /// <summary>A family with a launch of its own: markdown is a third of the corpus.</summary>
     private const string OwnLaunch = "markdown";
 
-    /// <summary>The most Tab presses a control may be away: past this, the keyboard does not reach it.</summary>
-    private const int TabReach = 60;
+    /// <summary>
+    /// The most F6 presses one region of the window may be away from another: the ribbon, the bar above the page, its tabs, the
+    /// folder tree, the file list and the AI bar. Past this, F6 does not reach it.
+    /// </summary>
+    private const int RegionReach = 6;
 
     [TestMethod]
     [JourneyCovers("viewer:sampled")]    // JourneySuiteLedger.SampledViewers: the corpus this sweeps
@@ -31,10 +36,13 @@ public class KeyboardViewerJourneyTests : SampleSweepJourney
     [SecondLaunch(SecondLaunchReason.OverTwoMinutes, "Markdown alone is about two minutes of the corpus, and the other families together run past that.")]
     public void Every_markdown_sample_opens_from_the_keyboard_in_its_viewer() => Sweep([OwnLaunch]);
 
-    /// <summary>The AI bar reached with Tab, the folder's path typed into it and sent with Enter.</summary>
+    /// <summary>The AI bar reached with Ctrl+Tab, the folder's path typed into it and sent with Enter.</summary>
     protected override void GoToFolder(string folder)
     {
-        Assert.IsTrue(TabTo("AiInputBox"), "Tab reaches the AI bar");
+        if (!FocusIsIn("AiInputBox")) Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.TAB);
+        Wait.UntilInputIsProcessed();
+        Assert.IsTrue(Retry.WhileFalse(() => FocusIsIn("AiInputBox"), TimeSpan.FromSeconds(3)).Result, "Ctrl+Tab goes to the AI bar");
+
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
         Keyboard.Type(folder);
         Keyboard.Type(VirtualKeyShort.RETURN);
@@ -45,28 +53,22 @@ public class KeyboardViewerJourneyTests : SampleSweepJourney
     protected override bool ReturnToTheFilePane() => WaitForId("DirectoryTree", 5) is not null;
 
     /// <summary>
-    /// The file list reached with Tab, its first row taken with Home, the arrow walked down to <paramref name="name"/>, and the row
-    /// opened with Shift+Enter.
+    /// The file list reached with Shift+F6 — from the AI bar it is the region before — <paramref name="name"/> typed to go to its row,
+    /// and the row opened with Enter.
     /// </summary>
     protected override bool OpenRow(string name)
     {
-        if (!TabTo("FileListView")) return false;
-        Keyboard.Type(VirtualKeyShort.HOME);
-        Wait.UntilInputIsProcessed();
+        if (!RegionTo("FileListView")) return false;
+        var list = WaitForId("FileListView", 2);
+        if (list is null) return false;
 
-        var list = WaitForId("FileListView", 2)!;
-        for (var steps = 0; steps < 400; steps++)
-        {
-            if (SelectedName(list) == name)
-            {
-                Keyboard.TypeSimultaneously(VirtualKeyShort.SHIFT, VirtualKeyShort.RETURN);
-                Wait.UntilInputIsProcessed();
-                return true;
-            }
-            Keyboard.Type(VirtualKeyShort.DOWN);
-            Wait.UntilInputIsProcessed();
-        }
-        return false;
+        Keyboard.Type(name);
+        Wait.UntilInputIsProcessed();
+        if (!Retry.WhileFalse(() => SelectedName(list) == name, TimeSpan.FromSeconds(5)).Result) return false;
+
+        Keyboard.Type(VirtualKeyShort.RETURN);
+        Wait.UntilInputIsProcessed();
+        return true;
     }
 
     /// <summary>The viewer in front closed with Ctrl+W.</summary>
@@ -83,13 +85,13 @@ public class KeyboardViewerJourneyTests : SampleSweepJourney
                ? row.FindFirstDescendant(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Text))?.Name ?? row.Name
                : null;
 
-    /// <summary>Tab pressed until the keyboard's focus is on, or inside, <paramref name="automationId"/>; false past <see cref="TabReach"/>.</summary>
-    private bool TabTo(string automationId)
+    /// <summary>Shift+F6 pressed until the keyboard's focus is on, or inside, <paramref name="automationId"/>; false past <see cref="RegionReach"/>.</summary>
+    private bool RegionTo(string automationId)
     {
-        for (var presses = 0; presses <= TabReach; presses++)
+        for (var presses = 0; presses <= RegionReach; presses++)
         {
             if (FocusIsIn(automationId)) return true;
-            Keyboard.Type(VirtualKeyShort.TAB);
+            Keyboard.TypeSimultaneously(VirtualKeyShort.SHIFT, VirtualKeyShort.F6);
             Wait.UntilInputIsProcessed();
         }
         return false;

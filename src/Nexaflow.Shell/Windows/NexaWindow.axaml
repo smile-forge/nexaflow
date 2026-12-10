@@ -8,6 +8,7 @@
         xmlns:m="using:Nexaflow.Session.Models"
         xmlns:fc="using:Nexaflow.Features.Common"
         xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+                xmlns:beh="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
         xmlns:cv="using:Nexaflow.Visuals.Avalonia.Common.Converters"
         xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
         xmlns:md="using:Nexaflow.Visuals.Avalonia.Text.Surface"
@@ -154,7 +155,7 @@
 
             <Border Grid.Column="1" Background="{DynamicResource Chrome.Bg}" BorderBrush="{DynamicResource Chrome.Border}"
                     BorderThickness="0,1,0,0">
-                <ribbon:RibbonControl x:Name="RibbonControl"
+                <ribbon:RibbonControl x:Name="RibbonControl" beh:KeyboardRegion.IsRegion="True"
                                       AutomationProperties.AutomationId="RibbonControl"
                                       Runtime="{Binding CurrentRuntime}"
                                       Workspace="{Binding CurrentRuntime.Workspace}"
@@ -347,7 +348,7 @@
                                 <TextBlock DockPanel.Dock="Top" Classes="voiceTurn" Classes.fresh="{Binding Voice.IsTurnFresh}"
                                            AutomationProperties.AutomationId="AiBar_VoiceTurn" Text="{Binding Voice.TurnText}"
                                            FontSize="11" Margin="8,3,28,0" TextTrimming="CharacterEllipsis"/>
-                                <ctrl:PlaceholderTextBox x:Name="AiInput" AutomationProperties.AutomationId="AiInputBox"
+                                <ctrl:PlaceholderTextBox x:Name="AiInput" AutomationProperties.AutomationId="AiInputBox" beh:KeyboardRegion.IsRegion="True"
                                                          PlaceholderText="{loc:Str Shell.AiBar.Placeholder}"
                                                          Text="{Binding AiInputText}"
                                                          Classes="aiInput" Classes.aiTyping="{Binding AiInputIsAiTyping}"

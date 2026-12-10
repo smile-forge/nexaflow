@@ -706,7 +706,7 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
     private bool _pageCoveredByOverlay;
 
     /// <summary>True when any window-modal overlay currently covers the page content area.</summary>
-    private bool AnyOverlayCoversPage =>
+    internal bool AnyOverlayCoversPage =>
         OptionsOpen || WorkspaceConfigOpen || ConfirmationVisible || PromptVisible || NotificationsOpen
         || Ai.Card.IsOpen || _ribbon?.IsEditOpen == true || WorkspaceTasks.IsOpen;
 

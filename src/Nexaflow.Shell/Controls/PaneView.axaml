@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctrl="using:Nexaflow.Shell.Controls"
              xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+                          xmlns:beh="using:Nexaflow.Visuals.Avalonia.Common.Behaviors"
              x:Class="Nexaflow.Shell.Controls.PaneView"
              x:Name="PaneRoot">
     <Grid RowDefinitions="38,*">
@@ -9,16 +10,17 @@
         <Border Grid.Row="0" Background="{DynamicResource TabStrip.Bg}" BorderBrush="{DynamicResource TabStrip.Border}"
                 BorderThickness="0,0,0,1">
             <Grid ColumnDefinitions="0.35*,0.65*">
-                <ctrl:BreadcrumbBar x:Name="BreadcrumbBarControl" Grid.Column="0"
+                <ctrl:BreadcrumbBar x:Name="BreadcrumbBarControl" Grid.Column="0" beh:KeyboardRegion.IsRegion="True"
                                     AutomationProperties.AutomationId="Chrome_BreadcrumbBar"
                                     BorderBrush="{DynamicResource TabStrip.Border}" BorderThickness="0,0,1,0"/>
-                <ctrl:TabStrip x:Name="TabStripControl" Grid.Column="1" AutomationProperties.AutomationId="TabStrip"/>
+                <ctrl:TabStrip x:Name="TabStripControl" Grid.Column="1" AutomationProperties.AutomationId="TabStrip" beh:KeyboardRegion.IsRegion="True"/>
             </Grid>
         </Border>
 
-        <!-- The page, wrapped so a theme can draw a backdrop ("Page" region) behind whatever page is shown. -->
+        <!-- The page, wrapped so a theme can draw a backdrop ("Page" region) behind whatever page is shown; one keyboard region,
+             unless the page marks regions of its own. -->
         <vcc:ThemedRegion Grid.Row="1" Region="Page">
-            <ContentControl x:Name="ContentHost" Classes="pageHost"/>
+        <ContentControl x:Name="ContentHost" Classes="pageHost" beh:KeyboardRegion.IsRegion="True"/>
         </vcc:ThemedRegion>
     </Grid>
 </UserControl>
