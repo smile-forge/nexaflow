@@ -29,7 +29,7 @@ public static class PlacementNeeds
                                  language ? ContextCache.Q8.BytesPerToken(part.BytesPerToken) : 0, language ? HostCatalog.ShortestContext : 0,
                                  part.Layers, language ? WeightsBytes(entry, part) : 0, part.BatchBytesPerToken,
                                  ContextCache.Q8.BytesPerToken(part.BytesPerSequence), part.BackgroundBytes, part.StateBytes, part.ExpertBytes,
-                                 Lighter(entry, part));
+                                 Lighter(entry, part), part.DrafterBytes, part.SmallestExpertCache);
     }
 
     /// <summary>How <paramref name="part"/> runs holding less on a GPU, most first: streamed, then decoded in tiles.</summary>
@@ -47,9 +47,10 @@ public static class PlacementNeeds
     public static IReadOnlyList<Provisioning.ModelAsset> FilesOf(HostedEntry entry, HostedPart part)
         => [.. entry.Files.Where(f => f.RelativePath.StartsWith(part.Folder + "/", StringComparison.Ordinal))];
 
-    /// <summary>What <paramref name="part"/>'s own file holds — a language model's weights, its GGUF — read whole.</summary>
+    /// <summary>What <paramref name="part"/>'s own files hold — a language model's weights, its GGUF and its shards — read whole.</summary>
     private static long WeightsBytes(HostedEntry entry, HostedPart part)
-        => entry.Files.FirstOrDefault(f => f.RelativePath == $"{part.Folder}/{part.File}")?.Size ?? 0;
+        => new[] { part.File }.Concat(part.Shards ?? [])
+               .Sum(file => entry.Files.FirstOrDefault(f => f.RelativePath == $"{part.Folder}/{file}")?.Size ?? 0);
 
     /// <summary>What <paramref name="part"/> holds in memory on the CPU, with no context: its files, read whole — the catalog's
     /// footprints are its GPU's.</summary>
@@ -58,5 +59,6 @@ public static class PlacementNeeds
     /// <summary>A part as the catalog describes it, placed nowhere yet: its folder the store's name for it.</summary>
     private static ModelSpec Unplaced(HostedEntry entry, HostedPart part)
         => new(PartId(entry, part), part.Runner, part.Folder, part.File, part.MemoryBytes, part.ContextTokens, part.CudaOptions,
-               part.Projector, ContextCache: part.BytesPerToken > 0 ? ContextCache.Q8 : ContextCache.F16);
+               part.Projector, ContextCache: part.BytesPerToken > 0 ? ContextCache.Q8 : ContextCache.F16,
+               Shards: part.Shards, Drafter: part.Drafter, OnDemandTensors: part.OnDemandTensors);
 }

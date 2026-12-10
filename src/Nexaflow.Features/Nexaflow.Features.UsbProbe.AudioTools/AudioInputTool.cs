@@ -68,6 +68,9 @@ public sealed partial class AudioInputTool : ObservableObject, IUsbTool, IUsbToo
     public string EndpointName => _endpoint.Name;
     public string Format => Str.Format("AudioTools.Format", _endpoint.Channels, (_endpoint.SampleRate / 1000.0).ToString("0.#", CultureInfo.CurrentCulture));
 
+    /// <summary>"Speakers (USB Audio) · 8 ch · 48 kHz": the endpoint and the format it mixes at, as the tile's first line.</summary>
+    public string Heading => $"{EndpointName} · {Format}";
+
     public ObservableCollection<AudioMeterRow> Meters { get; } = [];
     public IReadOnlyList<AudioChoice<int>> Durations { get; }
 

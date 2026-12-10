@@ -15,8 +15,16 @@ namespace Nexaflow.AiHost.Generation;
 /// steps back in with its next token. A round is one GPU step, taken at the highest priority among its replies and counted
 /// to that reply's client, so a prompt being read or another model's work goes between rounds.
 /// </para>
+/// <para>
+/// Where the context has a drafting head (<see cref="LlamaContext.Drafter"/>), a reply reads in its round the token it chose and the
+/// head's guesses after it, keeping each guess its sampler would have chosen; the guesses kept are handed out one by one before the next
+/// round (<see cref="LiveConversation.TakeAhead"/>), so a round writes up to <see cref="MtpDrafter.Drafts"/> tokens more than one.
+/// <paramref name="mayGuess"/> says whether a reply may have guesses, the cache holding the cells given (the round's other guesses with
+/// its own).
+/// </para>
 /// </summary>
-internal sealed class TokenRounds(LlamaContext context, PromptReads prompts, Action<IEnumerable<LiveConversation>> gather)
+internal sealed class TokenRounds(LlamaContext context, PromptReads prompts, Action<IEnumerable<LiveConversation>> gather,
+                                  Func<LiveConversation, int, bool> mayGuess)
 {
     private readonly object _gate = new();
     private readonly List<Member> _members = [];
@@ -108,28 +116,32 @@ internal sealed class TokenRounds(LlamaContext context, PromptReads prompts, Act
         List<PromptReads.Slice> slices = [];
         try
         {
-            var chosen = new int[0];
+            int[] chosen, kept;
+            var guesses = new int[]?[round.Count];
             // The round's step is the most urgent reply's, counted to its client.
             var leading = round.MinBy(m => m.Priority)!;
             leading.Client.Enter();
             using (await leading.Turn())
             {
-                // The room its tokens leave read with whatever prompts are waiting to be read.
-    // Each conversation's own slice: read in one step only in the order of their sequences, a token each; prompts are read in
-    // steps of their own.
-    if (context.PerConversation)
-    {
-        gather(round.Select(member => member.Conversation));
-        round.Sort((a, b) => a.Conversation.Sequence.CompareTo(b.Conversation.Sequence));
-    }
-    else slices = prompts.Take(null, context.Batch - round.Count);
-                var reads = new SequenceRead[round.Count + slices.Count];
-                for (int i = 0; i < round.Count; i++) reads[i] = round[i].Conversation.Readying(round[i].Token);
-                for (int i = 0; i < slices.Count; i++) reads[round.Count + i] = slices[i].Reading();
+                // Each conversation's own slice: read in one step only in the order of their sequences, a token each; prompts are read in
+                // steps of their own.
+                if (context.PerConversation)
+                {
+                    gather(round.Select(member => member.Conversation));
+                    round.Sort((a, b) => a.Conversation.Sequence.CompareTo(b.Conversation.Sequence));
+                }
+                var mine = new SequenceRead[round.Count];
+                for (int i = 0; i < round.Count; i++) mine[i] = round[i].Conversation.Readying(round[i].Token);
+                // The room its tokens — and the guesses they check — leave, read with whatever prompts are waiting to be read.
+                if (!context.PerConversation) slices = prompts.Take(null, context.Batch - mine.Sum(read => read.Tokens.Length));
+                SequenceRead[] reads = [.. mine, .. slices.Select(slice => slice.Reading())];
                 chosen = new int[reads.Length];
-                context.Read(reads, chosen);
+                kept = new int[reads.Length];
+                context.Read(reads, chosen, kept);
+                // The guesses each reply checks in its next round, made while the step is still this one's.
+                if (context.Drafter is { } drafter) Guess(drafter, round, mine, chosen, kept, guesses);
             }
-            for (int i = 0; i < round.Count; i++) round[i].Conversation.Advanced(chosen[i]);
+            for (int i = 0; i < round.Count; i++) round[i].Conversation.Advanced(chosen[i], kept[i], guesses[i]);
             PromptReads.Finished(slices, chosen.AsSpan(round.Count));
             foreach (var member in round) member.Done!.TrySetResult();
         }
@@ -138,6 +150,22 @@ internal sealed class TokenRounds(LlamaContext context, PromptReads prompts, Act
             PromptReads.Failed(slices, ex);
             foreach (var member in round) member.Done!.TrySetException(ex);
         }
+    }
+
+    /// <summary>Guesses the next <see cref="MtpDrafter.Drafts"/> tokens of each reply of the round that may have them (<see cref="mayGuess"/>),
+    /// from the token it chose and the position it reads that at, into <paramref name="guesses"/>.</summary>
+    private void Guess(MtpDrafter drafter, List<Member> round, SequenceRead[] mine, int[] chosen, int[] kept, int[]?[] guesses)
+    {
+        var guessing = new List<int>();
+        for (int i = 0, more = MtpDrafter.Drafts; i < round.Count; i++)
+            if (mayGuess(round[i].Conversation, more))
+            {
+                guessing.Add(i);
+                more += MtpDrafter.Drafts;
+            }
+        if (guessing.Count == 0) return;
+        var drafted = drafter.Draft([.. guessing.Select(i => (mine[i].Sequence, chosen[i], mine[i].Position + 1 + kept[i]))]);
+        for (int j = 0; j < guessing.Count; j++) guesses[guessing[j]] = drafted[j];
     }
 
     /// <summary>One reply in the rounds.</summary>
@@ -192,10 +220,12 @@ internal sealed class TokenRounds(LlamaContext context, PromptReads prompts, Act
         internal TaskCompletionSource? Done { get; private set; }
 
         /// <summary>Reads <paramref name="token"/> — the reply's latest — in the next round, which chooses the one after it
-        /// (<see cref="LiveConversation.Next"/>). Cancelled while the round waits for the others, the token is taken back;
+        /// (<see cref="LiveConversation.Next"/>); a guess the last round kept, read already, is only handed out. Cancelled while the round waits for the others, the token is taken back;
         /// once the round has it, the round is waited for.</summary>
         public async Task AdvanceAsync(int token, CancellationToken ct)
         {
+            // A guess its last round kept is read already: handed out, it needs no round.
+            if (Conversation.TakeAhead()) return;
             Token = token;
             var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             Done = done;
@@ -209,7 +239,11 @@ internal sealed class TokenRounds(LlamaContext context, PromptReads prompts, Act
 
         public void Dispose()
         {
-            if (Interlocked.Exchange(ref _left, 1) == 0) _rounds.Leave(this);
+            if (Interlocked.Exchange(ref _left, 1) != 0) return;
+            // However the reply ended, a guess its last round kept that it stopped on — read already, not handed out — is let go with those after
+            // it: the conversation holds what it answered up to the token it stopped on, which it has not read.
+            Conversation.UnreadAhead();
+            _rounds.Leave(this);
         }
     }
 }

@@ -103,6 +103,14 @@
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Serial\Nexaflow.Features.Serial.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.OneDrive\Nexaflow.Features.OneDrive.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.PortableDevices\Nexaflow.Features.PortableDevices.csproj" />
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.UsbProbe\Nexaflow.Features.UsbProbe.csproj" />
+    <!-- The USB device page's live tools: subfeatures, each drawn by the view its own assembly marks [ViewFor] its tool. -->
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.UsbProbe.StorageTools\Nexaflow.Features.UsbProbe.StorageTools.csproj" />
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.UsbProbe.AudioTools\Nexaflow.Features.UsbProbe.AudioTools.csproj" />
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.UsbProbe.HidTools\Nexaflow.Features.UsbProbe.HidTools.csproj" />
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.UsbProbe.SerialLink\Nexaflow.Features.UsbProbe.SerialLink.csproj" />
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.UsbProbe.PortableTools\Nexaflow.Features.UsbProbe.PortableTools.csproj" />
+    <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.UsbProbe.RawTools\Nexaflow.Features.UsbProbe.RawTools.csproj" />
     <!-- The archive page's codec backends: subfeatures with no view, shipped beside the page whose file system reads through them. -->
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Compressed.SharpCompress\Nexaflow.Features.Compressed.SharpCompress.csproj" />
     <ProjectReference Include="..\Nexaflow.Features\Nexaflow.Features.Compressed.Modern\Nexaflow.Features.Compressed.Modern.csproj" />

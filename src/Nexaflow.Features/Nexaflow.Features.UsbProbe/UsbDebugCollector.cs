@@ -1,7 +1,7 @@
 using System.IO;
 using System.Reflection;
 using Nexaflow.Features.Common;
-using Nexaflow.Features.UsbProbe.ViewModels;
+using Nexaflow.Features.UsbProbe.Models;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Usb.Binding;
@@ -69,7 +69,7 @@ sealed class UsbDebugCollector(IReadOnlyList<ISubfeatureHandle<IUsbToolProvider>
             var answered = new List<UsbDebugTool>();
             foreach (var tool in tools) answered.Add(await DetailsOf(tool, mask, ct));
             var hid = await Task.Run(() => UsbHidReportReader.Read(device), ct);
-            var notCovered = UsbDeviceViewModel.Uncovered(device, tools)
+            var notCovered = UsbFunctionCoverage.Uncovered(device, tools)
                 .Select(u => $"{u.Name} ({u.ClassName}): {u.Guidance}").ToList();
             List<string> logged;
             lock (notes) logged = [.. notes];

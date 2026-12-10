@@ -16,7 +16,9 @@ namespace Nexaflow.Features.UsbProbe.StorageTools;
 /// <param name="Root">Its first mount point — <c>E:\</c> — or the volume name where it has none.</param>
 /// <param name="Name">"E: Backups" — the drive and the label, as a person names a volume.</param>
 /// <param name="Facts">Its file system, room and whether it is read-only, as one line.</param>
-public sealed record UsbStorageVolume(string Root, string Name, string Facts);
+/// <param name="UsedFraction">How full it is, 0 to 1; 0 when <paramref name="HasRoom"/> is false.</param>
+/// <param name="HasRoom">Whether the volume said how big it is and how much is free.</param>
+public sealed record UsbStorageVolume(string Root, string Name, string Facts, double UsedFraction = 0, bool HasRoom = false);
 
 /// <summary>
 /// H1, mass storage: the device's mounted volumes, each with its file system and room, each opened in a file browser tab — where
@@ -81,7 +83,7 @@ public sealed partial class UsbStorageTool : ObservableObject, IUsbTool, IUsbToo
         await _host.RunOnUiAsync(() =>
         {
             Volumes.Clear();
-            foreach (var volume in volumes) Volumes.Add(new UsbStorageVolume(volume.Root, volume.DisplayName, FactsOf(volume)));
+            foreach (var volume in volumes) Volumes.Add(new UsbStorageVolume(volume.Root, volume.DisplayName, FactsOf(volume), UsedOf(volume), volume.Capacity is > 0 && volume.Free is not null));
             Note = note;
             Status = Volumes.FirstOrDefault() is { } first ? $"{first.Name} · {first.Facts}" : note ?? "";
         });
@@ -96,6 +98,10 @@ public sealed partial class UsbStorageTool : ObservableObject, IUsbTool, IUsbToo
         if (volume.IsReadOnly) parts.Add(Str.Get("StorageTools.Volume.ReadOnly"));
         return string.Join(" · ", parts);
     }
+
+    /// <summary>How full the volume is, 0 to 1; 0 when it did not say.</summary>
+    static double UsedOf(UsbVolume volume) =>
+        volume.Capacity is { } total and > 0 && volume.Free is { } free ? Math.Clamp(1 - (double)free / total, 0, 1) : 0;
 
     /// <summary>Opens a volume in a file browser tab.</summary>
     [RelayCommand]

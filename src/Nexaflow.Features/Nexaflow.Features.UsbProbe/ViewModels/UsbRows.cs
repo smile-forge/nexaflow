@@ -1,13 +1,13 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nexaflow.Icons;
+using Nexaflow.Interaction;
+using Nexaflow.Interaction.Tree;
 using Nexaflow.IO.Usb.Browsing;
 using Nexaflow.IO.Usb.Descriptors;
 using Nexaflow.IO.Usb.Inventory;
 using Nexaflow.IO.Usb.Tools;
-using Nexaflow.Visuals.Common.Behaviors;
 using Nexaflow.Localization;
-using Nexaflow.Interaction;
 
 namespace Nexaflow.Features.UsbProbe.ViewModels;
 
@@ -72,9 +72,10 @@ public static class UsbIcons
 /// One place in the folder-style tree: the buses and the devices plugged in, a hub opening onto what hangs off it.
 /// What a device is made of, and an empty port, are rows in the listing, as a file is in the file browser.
 /// </summary>
-public sealed partial class UsbTreeNode : ObservableObject, IClipboardText
+/// <remarks>Its children are read when it is first opened: until then a placeholder stands in for them, so it shows an
+/// expander without the tree being walked.</remarks>
+public sealed partial class UsbTreeNode : ObservableObject, ITreeNode, IClipboardText
 {
-    public string ClipboardText => $"{Path}\t{Name}\t{Summary}";
     internal const string PlaceholderPath = "\0";
     readonly Action<UsbTreeNode> _expand;
 
@@ -82,11 +83,20 @@ public sealed partial class UsbTreeNode : ObservableObject, IClipboardText
     {
         Path = path;
         _expand = expand;
+        Children.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasChildren));
     }
+
+    public string ClipboardText => $"{Path}\t{Name}\t{Summary}";
 
     public string Path { get; }
 
     public ObservableCollection<UsbTreeNode> Children { get; } = [];
+
+    IReadOnlyList<ITreeNode> ITreeNode.Children => Children;
+
+    public bool HasChildren => Children.Count > 0;
+
+    bool ITreeNode.IsPlaceholder => IsPlaceholder;
 
     /// <summary>True once <see cref="Children"/> holds real children rather than the placeholder that shows the expander.</summary>
     internal bool IsLoaded { get; set; }
@@ -97,7 +107,6 @@ public sealed partial class UsbTreeNode : ObservableObject, IClipboardText
     [ObservableProperty] private string _summary = "";
     [ObservableProperty] private IconRef _icon;
     [ObservableProperty] private bool _isExpanded;
-    [ObservableProperty] private bool _isSelected;
     [ObservableProperty] private bool _isNew;
 
     internal void Describe(UsbLocation location, bool isNew)
@@ -117,12 +126,13 @@ public sealed partial class UsbTreeNode : ObservableObject, IClipboardText
 /// <summary>One row of the listing: a child of the open location, with the columns its kind has values for.</summary>
 public sealed partial class UsbListRow : ObservableObject, IClipboardText
 {
-    public string ClipboardText => $"{Path}\t{Name}\t{Summary}";
     public UsbListRow(UsbLocation location, bool isNew)
     {
         Path = location.Path;
         Update(location, isNew);
     }
+
+    public string ClipboardText => $"{Path}\t{Name}\t{Summary}";
 
     public string Path { get; }
 
@@ -135,18 +145,21 @@ public sealed partial class UsbListRow : ObservableObject, IClipboardText
     public string Name => Location.Name;
     public string Summary => Location.Summary;
     public string Kind => Location.Entry is { } entry && Location.Kind == UsbLocationKind.Descriptor ? entry.Kind : KindLabel(Location.Kind);
-    public string Port => Location.Kind switch
-    {
-        UsbLocationKind.Device or UsbLocationKind.Port => Location.Path,
-        UsbLocationKind.Bus => Location.Path,
-        _ => "",
-    };
-    public string Ids => Location.Device is { } d && Location.Kind == UsbLocationKind.Device ? $"{d.VendorId:X4}:{d.ProductId:X4}" : "";
-    public string Speed => Location.Kind == UsbLocationKind.Device ? SpeedLabel(Location.Device!.Speed) : "";
-    public string Driver => Location.Kind == UsbLocationKind.Device ? UsbLocationText.Modes(Location.Device!) : "";
-    public string Power => Location.Kind == UsbLocationKind.Device ? UsbLocationText.Power(Location.Device!.Power) : "";
+    public string Port => Location.Kind is UsbLocationKind.Device or UsbLocationKind.Port or UsbLocationKind.Bus ? Location.Path : "";
+    public string Ids => Device is { } d ? $"{d.VendorId:X4}:{d.ProductId:X4}" : "";
+    public string Speed => Device is { } d ? SpeedLabel(d.Speed) : "";
+    public string Driver => Device is { } d ? UsbLocationText.Modes(d) : "";
+    public string Power => Device is { } d ? UsbLocationText.Power(d.Power) : "";
     public string Offset => Location.Kind == UsbLocationKind.Descriptor && Location.Entry is { } e ? e.Offset.ToString() : "";
     public string Length => Location.Entry is { } entry ? entry.Length.ToString() : "";
+
+    /// <summary>Whether every word of <paramref name="words"/> is in what the row shows: its name, summary, type, port, IDs or driver.</summary>
+    public bool Matches(string words)
+    {
+        string shown = $"{Name}\n{Summary}\n{Kind}\n{Port}\n{Ids}\n{Driver}";
+        return words.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .All(word => shown.Contains(word, StringComparison.OrdinalIgnoreCase));
+    }
 
     /// <summary>Points the row at the same place in a newer snapshot, so the row — and its selection — survive the refresh.</summary>
     internal void Update(UsbLocation location, bool isNew)

@@ -31,7 +31,7 @@ The test beds behind every number here live outside the repository, in `D:\coded
 3. **Generation as agent tools**: images, speech, video clips, sounds and music.
 
 All three run on engines in Nexaflow's own process, and **Nexaflow owns everything around them**: **llama.cpp** for
-language models — Gemma 4 and Qwen 3.5 to 3.8, with the pictures and recordings they take in — and **ONNX Runtime**
+language models — Gemma 4 and Qwen 3.5 to Qwen 4, with the pictures and recordings they take in — and **ONNX Runtime**
 for the rest: plain sessions for speech recognition, TTS, voice activity detection, diffusion and audio generators,
 each model's decoding the host's own; our own catalog, downloads, runtime provisioning, chat templates, memory policy and scheduling.
 
@@ -60,7 +60,7 @@ sherpa-onnx 1.13.8, Foundry Local 2.1.0.
 
 ### The model
 
-**Gemma 4 E4B** (text, image and audio in; text out) runs on llama.cpp b13016 from Google's
+**Gemma 4 E4B** (text, image and audio in; text out) runs on llama.cpp b13132 from Google's
 [QAT Q4_0 GGUF](https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf) and its multimodal projector, through the
 host's own decode loop over llama.cpp's C API and its multimodal library.
 
@@ -1242,10 +1242,10 @@ Hugging Face repository and checked by SHA-256 — the runtime each part is buil
 download. A language model's part says what it holds on a GPU with no context, its projector at work included, what
 each token of context adds, and the context it is given where there is room.
 
-**The language models**, as the host runs them — measured on llama.cpp b11606, eight conversations in one cache, the
-projector loaded, sliding-window layers holding their window alone (RTX PRO 6000). On b13016, the build the host runs,
-llama.cpp's own benchmark writes 5–9% faster and reads prompts 6–57% faster on the four it was run on (Gemma 4 E4B and
-26B-A4B, Qwen 3.5 9B and 3.6 35B-A3B), and no slower with the experts in this machine's memory:
+**The language models**, as the host runs them — eight conversations in one cache, the projector loaded, sliding-window
+layers holding their window alone (RTX PRO 6000). The Qwen 4 rows are measured on llama.cpp b13132, the build the host
+runs, with its drafting head guessing; the rest on b11606, on which llama.cpp's own benchmark writes 5–9% slower and reads
+prompts 6–57% slower than on b13016 for the four it was run on (Gemma 4 E4B and 26B-A4B, Qwen 3.5 9B and 3.6 35B-A3B):
 
 | Model | Build | Download | Holds at 8k / 32k | Writes | Sees | Tool calls | Offered from |
 |---|---|---|---|---|---|---|---|
@@ -1256,33 +1256,59 @@ llama.cpp's own benchmark writes 5–9% faster and reads prompts 6–57% faster 
 | Gemma 4 26B-A4B | Google's QAT Q4_0 | 15.6 GB | 17.3 / 17.9 GB | ~165–195 tok/s | yes | yes | 10 GB |
 | Qwen 3.8 27B | ggml-org Q4_K_M | 19.6 GB | 20.4 / 21.8 GB | ~60 tok/s | yes | yes | 16 GB |
 | Qwen 3.6 35B-A3B | ggml-org Q4_K_M | 21.0 GB | 21.0 / 21.5 GB | ~210–225 tok/s | yes | yes | 10 GB |
+| Qwen 4 35B-A3B | ggml-org Q4_K_M, its Q4_0 MTP head | 34.6 GB | 24.8 / 25.3 GB | ~250 tok/s guessing, 181 without | yes | yes | 10 GB |
+| Qwen 4 35B-A3B, 8-bit | ggml-org Q8_0, the same head | 50.7 GB | 41.6 / 42.0 GB | ~230 tok/s guessing, 166 without | yes | yes | 11 GB |
 | Gemma 4 31B | Google's QAT Q4_0 | 18.9 GB | 25.5 / 27.7 GB | ~50–60 tok/s | yes | yes | 24 GB |
 
 "Offered from" is the smallest card the setup places a model on, as the code decides it — wholly, or else as below. "Holds"
 and "Writes" are the model wholly on a GPU.
 
 **On a card that holds less.** A mixture of experts keeps its routed experts in this machine's memory and the rest on the
-card, where that rest fits — 2.4 GB for Gemma 4 26B and 2.9 GB for Qwen 3.6 at 8k, one conversation; then each token reads
-its few experts on the CPU, and what the card has left holds the experts read last (llama.cpp's expert cache), where that is a
-quarter of them or more: a smaller cache writes slower than none, every expert it misses copied to the card rather than read
-where it is. A dense model is cut by layers, at least half of them on the card. All of it runs on one thread a core. Measured
-on the RTX PRO 6000 with a Ryzen 9 9950X3D, an 8k context in one conversation, writing:
+card, where that rest fits — 2.4 GB for Gemma 4 26B and 2.9 GB for Qwen 3.6 at 8k, one conversation, 4.7 GB for Qwen 4 at
+32k with eight; then each token reads its few experts on the CPU, and what the card has left holds the experts read last
+(llama.cpp's expert cache) where it holds at least the smallest cache measured to write faster than none — the catalog's
+`smallestExpertCache`: 1.5 GB for Qwen 3.6 and Qwen 4, 3 GB for Gemma 4 26B — or, for a model not measured, a quarter of
+its experts. A cache too small writes slower than none, every expert it misses copied to the card rather than read where it
+is, and how small that is is the model's own. A dense model is cut by layers, at least half of them on the card; Gemma 4
+26B with 21 of its 30 layers there writes 58 tokens/s (b11606). All of it runs on one thread a core. Measured on b13132,
+the RTX PRO 6000 with a Ryzen 9 9950X3D, a 32k context, writing:
 
-| | Gemma 4 26B-A4B | Qwen 3.6 35B-A3B |
-|---|---|---|
-| wholly on the card | 209 tok/s | 232 tok/s |
-| experts in memory, no cache (a 10 GB card) | 48 tok/s, prompts at 590 | 58 tok/s, prompts at 400 |
-| experts in memory, a 3 GB cache | 58 tok/s | 48 tok/s |
-| experts in memory, a 6 GB cache (a 14 GB card) | 145 tok/s | 127 tok/s |
-| cut, 21 of 30 layers on the card | 58 tok/s, prompts at 1,490 | — |
+| | Gemma 4 26B-A4B | Qwen 3.6 35B-A3B | Qwen 4 35B-A3B |
+|---|---|---|---|
+| wholly on the card | 249 tok/s | 265 tok/s | 181 tok/s, 253 guessing |
+| experts in memory, no cache | 47 tok/s | 55 tok/s | 49 tok/s |
+| experts in memory, a 1.5 GB cache (an 8 GB card) | 43 tok/s | 63 tok/s | 60 tok/s |
+| experts in memory, a 3 GB cache | 72 tok/s | 80 tok/s | — |
+| experts in memory, a 5–6 GB cache (a 12 GB card) | 140 tok/s (6 GB) | 118 tok/s (6 GB) | 100 tok/s (5 GB) |
 
 A machine is offered such a model only where the host's share of its memory holds the experts: 12.8 GB for Gemma 4 26B,
-18.1 GB for Qwen 3.6.
+18.1 GB for Qwen 3.6 and for Qwen 4, 34.2 GB for Qwen 4 at 8 bits.
 
 FreeToken's split of a token's missed experts — some copied to the cache, the rest read on the CPU where they lie, in the
 ratio of the link's bandwidth to the memory's — is a share llama.cpp's context takes (`moe_cache_cpu_share`, experimental),
-which the host leaves at none, every missed expert copied. What it would win is where the cache is small — the 10 GB card's no cache writes
-48 tokens/s, its estimated best near 60 — while a card with a quarter of the experts' room is already at 145.
+which the host leaves at none, every missed expert copied: on Qwen 4 a share of a half writes 46 tokens/s against 60 with a
+1.5 GB cache, and 79 against 100 with 5 GB.
+
+**Guessing ahead.** A model with a drafting head published beside it — Qwen 4's 1 GB Q4_0 MTP head (`drafter`), which
+guesses as often right as its 2 GB Q8_0 one — guesses the next three tokens of every reply its own lane writes, where the
+model is wholly on its card. The head reads each token with the main model's hidden state at the token before it, in a
+context of its own that follows the main one read for read. A round reads each reply's token with its three guesses, and
+the reply's own sampler chooses at each in turn: a guess is kept only where it chooses it, the first it does not choose is
+replaced by what it does, and the guesses after it are let go — wholly, the recurrent state of Qwen 4's DeltaNet layers too,
+from the snapshots llama.cpp keeps of it for each guess. Every token is still the reply's own choice; reading four tokens at
+once rounds differently from reading one, so a greedy reply can tip the other way at a near tie, as llama.cpp's own drafting
+does. Qwen 4 writes 253 tokens/s guessing three against 181 (230 guessing one, 251 two, 230 four), 231 against 166 at
+8 bits; the head and its context hold 1.2 GB. With the experts in this machine's memory a round's guesses read more experts
+than it saves, 54 tokens/s against 60 at a 1.5 GB cache, so there the head is not held and its room goes to the cache. The
+head's context does not read pictures: it guesses on from the text around one.
+
+**Read from disk on demand.** Qwen 4's n-gram table — 11.5 GB, of which each token reads a few rows — is read from its
+shard as tokens ask for its rows (the catalog's `onDemandTensors`, llama.cpp's lazy read), never whole into memory, so it is
+not counted in the host's share of it. The host keeps its pages out of its working set — trimmed each second and at
+Windows' low-memory signal, the host's memory priority below normal while it holds such a table — so the rows read wait on
+the standby list: read again from memory while memory is spare, among the first pages Windows hands another program when
+it is not, and never the reason another program pages. Read from the disk itself a token is as fast as the disk: from a
+spinning array, 21 tokens/s against 200 once the rows a reply reads are cached.
 
 - Reading a large photo adds 0.3–0.6 GB while it is read; the catalog's figures include it.
 - Every one is prompted by the chat template its own GGUF carries, rendered by the host's Jinja engine and held to
@@ -1290,6 +1316,8 @@ which the host leaves at none, every missed expert copied. What it would win is 
   template, to reason only when asked — which the host always does.
 - Phi-4's template has no tool calls, so it is given tools as a model without a protocol of its own is.
 - Qwen 3.8 reasons at its highest effort unless asked otherwise.
+- Qwen 4 carries Qwen's own template, which refuses settings that contradict each other (`enable_thinking` with a
+  `reasoning_effort` of `off`); the host gives it `enable_thinking` alone.
 
 The voice models — Nemotron streaming, Whisper large-v3-turbo and Kokoro — hold about 8 GB on a GPU together (the
 recogniser 2.25 GB, the transcriber 3.75 GB, each Kokoro 1 GB); with Whisper small or small.en the transcriber is

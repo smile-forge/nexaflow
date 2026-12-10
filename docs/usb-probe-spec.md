@@ -101,22 +101,23 @@ flowchart LR
 | **`Nexaflow.IO.Common`** (shared) | User | The COM-port catalog; `FileTransferEngine` with read-back verification |
 | **`Nexaflow.Media`** (shared) | User | Audio endpoints, test signals, playback and metering on owned WASAPI |
 | **`Nexaflow.PrivilegeBridge`** (existing elevated exe) | Admin | Runs the bind and restore operations, and restore-all for the uninstaller; nothing else USB-specific |
-| **`Nexaflow.Features.UsbProbe`** (WPF feature) | User | The USB page and the device page, their agent tools |
+| **`Nexaflow.Features.UsbProbe`** (Avalonia feature) | User | The USB page and the device page, their agent tools |
 | **`Nexaflow.Features.UsbProbe.StorageTools`, `.PortableTools`, `.AudioTools`, `.HidTools`, `.SerialLink`, `.RawTools`** | User | Live-tool plugins, found by `[Subfeature("usbprobe", …)]`; the device page references none of them |
 | **`Nexaflow.IO.Location.Wpd`** + **`Nexaflow.IO.Common` `PortableDevices`** | User | Each phone or camera as a location of its own, over Windows Portable Devices; `PortableDevices` names the location a devnode's device is, so the phone tool opens the same one the backend mounts |
-| **`Nexaflow.Features.Serial`** (WPF feature) | User | A terminal for any COM port |
+| **`Nexaflow.Features.Serial`** (Avalonia feature) | User | A terminal for any COM port |
 | **`spikes/UsbDriverBinding`** (console app) | Mixed | The Phase 0 experiments, kept for regression runs on new Windows builds |
 
 ### 4.2 The pages
 
-- **USB page** (`UsbProbe`): a tree of the places that hold something (bus › hub › port › device › configuration ›
-  association › interface › endpoint, plus BOS), a listing of what the open place holds, and below it everything
-  about the selection — its facts, and its descriptor's fields beside the bytes they came from. Breadcrumbs, `>` in
+- **USB page** (`UsbProbe`): a tree of the places that hold something (bus › hub › device), a listing of what the open
+  place holds (ports, devices, or what a device is made of: configuration › association › interface › endpoint, plus
+  BOS) that a filter box narrows, and below it everything about the selection — its facts, and its descriptor's fields
+  beside the bytes they came from. Breadcrumbs, `>` in
   the AI bar and the agent all move around by the same location paths (`3-10.2/config1/if0.0`). It follows hot-plug
   live and marks a newly arrived device until it is looked at.
 - **Device page** (`UsbDevice`): one device, with four tabs — **Overview** (what it is in plain words, its live
   tools, its facts), **Live tools** (one collapsible tile per tool, tiled across the width when there is room),
-  **Interfaces** (every association, interface and endpoint with the Windows function that owns it and its driver,
+  **Interfaces** (every association, interface and endpoint as a tree, with the Windows function that owns it and its driver,
   and each descriptor field by field) and **Diagnostics** (problem codes in words, descriptor problems, strings the
   device would not give, and a log of what the tools did). It follows the device by instance id: unplugged, it says
   so and stops its tools; plugged back in, into any port, it picks the device up again.
@@ -248,7 +249,6 @@ started.
 public interface IUsbToolProvider            // a [Subfeature("usbprobe", …)] plugin
 {
     IReadOnlyList<IUsbTool> Offer(UsbDeviceNode device, IUsbToolHost host);
-    Uri Templates { get; }                   // its DataTemplates, /Assembly;component/Views/….xaml
 }
 
 public interface IUsbTool : INotifyPropertyChanged, IDisposable
@@ -267,8 +267,9 @@ public interface IUsbToolHost                // what a tool may do outside itsel
 }
 ```
 
-A tool is a headless view-model; its provider ships the template that draws it. New classes (MTP, printer, video, a
-device-specific profile) are new assemblies, never an edit to the device page.
+A tool is a headless view-model; its own assembly ships the view that draws it, marked `[ViewFor]` its type, which the
+app's catalog finds and the device page's tile hosts (`ModelHost`). New classes (MTP, printer, video, a device-specific
+profile) are new assemblies, never an edit to the device page.
 
 ### 8.3 Take-over contracts (built)
 

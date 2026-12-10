@@ -15,10 +15,10 @@ One USB device on its own page: what it is, what you can do with it now, what it
 
 ## Live tools
 - Each thing the device can do gets a tile: open it to use it, shut it to stop what is live in it. Tiles sit side by side when the window is wide enough. [Show me](locate:UsbDevice_Tab_Tools,UsbDevice_Tiles)
-- **Mass storage** lists the device's volumes, each with its file system and how much room is left. [Open](locate:UsbStorage_OpenVolume) opens one in a file browser tab, where its files are browsed, copied, renamed and deleted as any disk's are — a copy onto it is read back from the media and checked, because it is removable. [Read again](locate:UsbStorage_Refresh) reads the volumes afresh.
+- **Mass storage** lists the device's volumes, each with its file system, how much room is left and a bar of how full it is. [Open](locate:UsbStorage_OpenVolume) opens one in a file browser tab, where its files are browsed, copied, renamed and deleted as any disk's are — a copy onto it is read back from the media and checked, because it is removable. [Read again](locate:UsbStorage_Refresh) reads the volumes afresh.
 - **Phone files** says where a phone's or camera's files are — its internal storage, an SD card — and [Open its files](locate:UsbPortable_OpenFiles) opens them in a file browser tab, where they are browsed, copied, renamed and deleted as anywhere else. A locked phone shares nothing: unlock it and choose File transfer in its USB settings, and its storage shows as soon as it does.
 - **Audio output** plays a tone, a 20 Hz – 20 kHz sweep or a WAV file on every channel or one, at a level you set. [Identify channels](locate:UsbAudio_Identify) sounds each channel in turn and names it as it plays.
-- **Audio input** meters every channel live, and [Record…](locate:UsbAudio_Record) saves a few seconds to a WAV exactly as the device sent it.
+- **Audio input** meters every channel live — the bar its loudness, the mark at its end its loudest sample — and [Record…](locate:UsbAudio_Record) saves a few seconds to a WAV exactly as the device sent it.
 - **HID** shows each collection's report layout as the HID class driver decoded it, [watches its input](locate:UsbHid_StartMonitor) live, and reads and sends feature and output reports. Sending a report asks first. Windows keeps keyboards and mice to itself, so their input cannot be watched here; their layout and feature reports can.
 - **Serial port** names the COM port of a serial device — or of a phone's modem — and [opens the serial terminal](locate:UsbSerial_OpenTerminal) on it.
 - **Driver** shows the driver Windows has on a part of the device, and [Take over…](locate:UsbTakeOver_TakeOver) puts that part on WinUSB, Windows' own generic driver, so Nexaflow can talk to it directly. It says first what stops working while it is taken over — an audio device stops playing, a serial port goes away — and Windows asks for administrator permission. Another of the same model plugged in later gets WinUSB too. [Restore its driver…](locate:UsbTakeOver_Restore) gives it back, and [Restore all…](locate:UsbTakeOver_RestoreAll) gives back every part Nexaflow took over on this PC, with one permission prompt. Hubs, disks, keyboards and mice in use are never taken over. Uninstalling Nexaflow restores them all.
@@ -32,7 +32,7 @@ One USB device on its own page: what it is, what you can do with it now, what it
 - Anything on the device no tool covers is listed last, with what it is and what a tool for it would use.
 
 ## Interfaces
-- The device's configurations, interface associations, interfaces and endpoints, each with its facts — the Windows function that owns it and that function's driver — and its descriptor field by field beside its bytes. [Show me](locate:UsbDevice_Tab_Interfaces,UsbDevice_Structure)
+- The device's configurations, interface associations, interfaces and endpoints as a tree, each under what holds it, and for the one picked its facts — the Windows function that owns it and that function's driver — and its descriptor field by field beside its bytes. [Show me](locate:UsbDevice_Tab_Interfaces,UsbDevice_Structure)
 
 ## Diagnostics
 - Problems Windows or the descriptors report: problem codes in plain words, descriptors that do not add up, strings the device did not answer for. [Show me](locate:UsbDevice_Tab_Diagnostics,UsbDevice_Problems)

@@ -1,0 +1,176 @@
+<!--
+    The USB page: a toolbar (Up, Refresh, Open device, Read again, and a box narrowing the listing); the tree of places that
+    hold something beside a listing of what the open place holds, sortable by any column; below the listing, everything about
+    the selected item, down to a descriptor's fields beside its bytes; and the status line. Right-click a place for what can be
+    done with it; double-click or Enter to open it.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.UsbProbe.ViewModels"
+             xmlns:v="using:Nexaflow.Features.UsbProbe.Views"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:vcc="using:Nexaflow.Visuals.Avalonia.Common.Controls"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
+             xmlns:trees="using:Nexaflow.Visuals.Avalonia.Common.Trees"
+             x:Class="Nexaflow.Features.UsbProbe.Views.UsbProbeView"
+             x:DataType="vm:UsbProbeViewModel"
+             AutomationProperties.AutomationId="UsbProbeView"
+             Background="{DynamicResource BgBrush}">
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nexaflow.Features.UsbProbe/Views/UsbStyles.axaml"/>
+        <!-- A place's row, named by its name for UI Automation. -->
+        <Style Selector="trees|NexaTree#Tree trees|NexaTreeItem" x:DataType="vm:UsbTreeNode">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="F5" Command="{Binding RefreshCommand}"/>
+        <KeyBinding Gesture="Back" Command="{Binding UpCommand}"/>
+        <KeyBinding Gesture="Alt+Up" Command="{Binding UpCommand}"/>
+    </UserControl.KeyBindings>
+
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <!-- ══ Toolbar ══ -->
+        <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="8,5">
+            <DockPanel>
+                <vcc:SearchBox DockPanel.Dock="Right" Width="240" Text="{Binding FilterText}" AutomationPrefix="Usb"
+                               Placeholder="{loc:Str UsbProbe.Toolbar.Filter}"/>
+                <StackPanel Orientation="Horizontal">
+                    <Button Classes="tool" Command="{Binding UpCommand}" ToolTip.Tip="{loc:Str UsbProbe.Toolbar.UpTip}"
+                            AutomationProperties.Name="{loc:Str UsbProbe.Toolbar.UpTip}"
+                            AutomationProperties.AutomationId="Usb_Up">
+                        <icons:IconGlyph Icon="fluent:arrow_up"/>
+                    </Button>
+                    <Button Classes="tool" Command="{Binding RefreshCommand}" ToolTip.Tip="{loc:Str UsbProbe.Toolbar.RefreshTip}"
+                            AutomationProperties.Name="{loc:Str UsbProbe.Toolbar.RefreshTip}"
+                            AutomationProperties.AutomationId="Usb_Refresh">
+                        <icons:IconGlyph Icon="fluent:arrow_clockwise"/>
+                    </Button>
+                    <Border Classes="rule"/>
+                    <Button Classes="tool" Command="{Binding OpenDeviceCommand}"
+                            AutomationProperties.Name="{loc:Str UsbProbe.Toolbar.OpenDevice}"
+                            AutomationProperties.AutomationId="Usb_OpenDevice">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <icons:IconGlyph Icon="fluent:open"/>
+                            <TextBlock Text="{loc:Str UsbProbe.Toolbar.OpenDevice}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="tool" Command="{Binding ReReadCommand}" ToolTip.Tip="{loc:Str UsbProbe.Toolbar.ReReadTip}"
+                            AutomationProperties.Name="{loc:Str UsbProbe.Toolbar.ReRead}"
+                            AutomationProperties.AutomationId="Usb_ReRead">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <icons:IconGlyph Icon="fluent:arrow_sync"/>
+                            <TextBlock Text="{loc:Str UsbProbe.Toolbar.ReRead}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <ProgressBar Classes="busy" Margin="12,0,0,0" IsVisible="{Binding IsBusy}"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Row="1" ColumnDefinitions="280,5,*">
+
+            <!-- ══ The tree of places ══ Only the rows on screen are made; the place the page is on is shown and scrolled to,
+                 and a place picked here is where the page goes. -->
+            <Border Grid.Column="0" MinWidth="160" Background="{DynamicResource SurfaceBrush}">
+                <trees:NexaTree x:Name="Tree" Roots="{Binding TreeRoots}" SelectedNode="{Binding SelectedTreeNode}" Padding="2,4"
+                                ContextRequested="OnTreeContextRequested"
+                                AutomationProperties.AutomationId="Usb_Tree">
+                    <trees:NexaTree.ItemTemplate>
+                        <DataTemplate x:DataType="vm:UsbTreeNode">
+                            <StackPanel Orientation="Horizontal">
+                                <icons:IconGlyph Classes="place" Icon="{Binding Icon}"/>
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource TextBrush}"/>
+                                <Border Classes="newBadge" IsVisible="{Binding IsNew}">
+                                    <TextBlock Text="{loc:Str UsbProbe.Listing.New}"/>
+                                </Border>
+                            </StackPanel>
+                        </DataTemplate>
+                    </trees:NexaTree.ItemTemplate>
+                </trees:NexaTree>
+            </Border>
+
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}"/>
+
+            <Grid Grid.Column="2" RowDefinitions="*,5,*" MinWidth="300">
+
+                <!-- ══ What the open place holds ══ Its columns are those of the place: ports and devices on a bus or a hub,
+                     descriptors inside a device (the view swaps them as the page moves). -->
+                <tables:NexaGrid Grid.Row="0" x:Name="Listing" MinHeight="120"
+                                 ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+                                 RowFilter="{Binding ListingFilter}" RowHeight="26" CanCopyRows="True"
+                                 Background="{DynamicResource SurfaceBrush}" BorderThickness="0"
+                                 RowActivated="OnRowActivated" ContextRequested="OnListingContextRequested"
+                                 AutomationProperties.AutomationId="Usb_Listing">
+                    <tables:NexaGridTemplateColumn x:Name="NameColumn" x:DataType="vm:UsbListRow" Header="{loc:Str UsbProbe.Column.Name}"
+                                                   Width="260" SortKey="Name" Text="{Binding Name}" NamesRow="True">
+                        <DataTemplate x:DataType="vm:UsbListRow">
+                            <StackPanel Orientation="Horizontal" Margin="8,0" VerticalAlignment="Center">
+                                <icons:IconGlyph Classes="place" Icon="{Binding Icon}"/>
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource TextBrush}"/>
+                                <Border Classes="newBadge" IsVisible="{Binding IsNew}">
+                                    <TextBlock Text="{loc:Str UsbProbe.Listing.New}"/>
+                                </Border>
+                            </StackPanel>
+                        </DataTemplate>
+                    </tables:NexaGridTemplateColumn>
+                    <tables:NexaGridTemplateColumn x:Name="PortColumn" x:DataType="vm:UsbListRow" Header="{loc:Str UsbProbe.Column.Port}"
+                                                   Width="80" SortKey="Port" Text="{Binding Port}">
+                        <DataTemplate x:DataType="vm:UsbListRow"><TextBlock Classes="cell muted fixed" Text="{Binding Port}"/></DataTemplate>
+                    </tables:NexaGridTemplateColumn>
+                    <tables:NexaGridTemplateColumn x:Name="IdsColumn" x:DataType="vm:UsbListRow" Header="{loc:Str UsbProbe.Column.Ids}"
+                                                   Width="90" SortKey="Ids" Text="{Binding Ids}">
+                        <DataTemplate x:DataType="vm:UsbListRow"><TextBlock Classes="cell muted fixed" Text="{Binding Ids}"/></DataTemplate>
+                    </tables:NexaGridTemplateColumn>
+                    <tables:NexaGridTemplateColumn x:Name="SpeedColumn" x:DataType="vm:UsbListRow" Header="{loc:Str UsbProbe.Column.Speed}"
+                                                   Width="80" SortKey="Speed" Text="{Binding Speed}">
+                        <DataTemplate x:DataType="vm:UsbListRow"><TextBlock Classes="cell muted" Text="{Binding Speed}"/></DataTemplate>
+                    </tables:NexaGridTemplateColumn>
+                    <tables:NexaGridTemplateColumn x:Name="DriverColumn" x:DataType="vm:UsbListRow" Header="{loc:Str UsbProbe.Column.Driver}"
+                                                   Width="200" SortKey="Driver" Text="{Binding Driver}">
+                        <DataTemplate x:DataType="vm:UsbListRow"><TextBlock Classes="cell muted" Text="{Binding Driver}"/></DataTemplate>
+                    </tables:NexaGridTemplateColumn>
+                    <tables:NexaGridTemplateColumn x:Name="PowerColumn" x:DataType="vm:UsbListRow" Header="{loc:Str UsbProbe.Column.Power}"
+                                                   Width="110" SortKey="Power" Text="{Binding Power}">
+                        <DataTemplate x:DataType="vm:UsbListRow"><TextBlock Classes="cell muted" Text="{Binding Power}"/></DataTemplate>
+                    </tables:NexaGridTemplateColumn>
+                    <tables:NexaGridTemplateColumn x:Name="TypeColumn" x:DataType="vm:UsbListRow" Header="{loc:Str UsbProbe.Column.Type}"
+                                                   Width="170" SortKey="Kind" Text="{Binding Kind}">
+                        <DataTemplate x:DataType="vm:UsbListRow"><TextBlock Classes="cell muted" Text="{Binding Kind}"/></DataTemplate>
+                    </tables:NexaGridTemplateColumn>
+                    <tables:NexaGridTemplateColumn x:Name="SummaryColumn" x:DataType="vm:UsbListRow" Header="{loc:Str UsbProbe.Column.Summary}"
+                                                   Width="420" SortKey="Summary" Text="{Binding Summary}">
+                        <DataTemplate x:DataType="vm:UsbListRow"><TextBlock Classes="cell muted" Text="{Binding Summary}" ToolTip.Tip="{Binding Summary}"/></DataTemplate>
+                    </tables:NexaGridTemplateColumn>
+                    <tables:NexaGridTemplateColumn x:Name="OffsetColumn" x:DataType="vm:UsbListRow" Header="{loc:Str UsbProbe.Column.Offset}"
+                                                   Width="64" SortKey="Offset" Text="{Binding Offset}">
+                        <DataTemplate x:DataType="vm:UsbListRow"><TextBlock Classes="cell muted fixed" Text="{Binding Offset}"/></DataTemplate>
+                    </tables:NexaGridTemplateColumn>
+                    <tables:NexaGridTemplateColumn x:Name="LengthColumn" x:DataType="vm:UsbListRow" Header="{loc:Str UsbProbe.Column.Length}"
+                                                   Width="64" SortKey="Length" Text="{Binding Length}">
+                        <DataTemplate x:DataType="vm:UsbListRow"><TextBlock Classes="cell muted fixed" Text="{Binding Length}"/></DataTemplate>
+                    </tables:NexaGridTemplateColumn>
+                </tables:NexaGrid>
+
+                <!-- A filter that leaves nothing says so, rather than an empty list that reads as an empty place. -->
+                <TextBlock Grid.Row="0" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                           Text="{loc:Str UsbProbe.Listing.NoMatch}" IsVisible="{Binding FilterHidesAll}"/>
+
+                <GridSplitter Grid.Row="1" ResizeDirection="Rows" Background="{DynamicResource BorderBrush}"/>
+
+                <v:UsbDetailView Grid.Row="2" MinHeight="160" Detail="{Binding Detail}" SelectedTab="{Binding DetailTab, Mode=TwoWay}"/>
+            </Grid>
+        </Grid>
+
+        <!-- ══ Status line ══ -->
+        <Border Grid.Row="2" Classes="statusBar">
+            <SelectableTextBlock Text="{Binding Status}" AutomationProperties.AutomationId="Usb_Status"/>
+        </Border>
+    </Grid>
+</UserControl>

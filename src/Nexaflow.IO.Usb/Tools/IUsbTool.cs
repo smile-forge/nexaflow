@@ -23,13 +23,12 @@ public sealed record UsbToolOperation(
 
 /// <summary>
 /// A live tool on one device: a mass-storage browser, an audio output tester, a HID input monitor. The device page
-/// draws each as a collapsible tile, using the <c>DataTemplate</c> its provider ships for the tool's type.
+/// draws each as a collapsible tile around the view the tool's own assembly marks as drawing its type.
 /// </summary>
 /// <remarks>
 /// <para>
-/// A tool is a view-model without WPF: it raises <see cref="INotifyPropertyChanged"/> and changes its observable
-/// state only through <see cref="IUsbToolHost.RunOnUiAsync"/>, so its own assembly stays headless in everything but
-/// its templates.
+/// A tool is a view-model that names no UI toolkit: it raises <see cref="INotifyPropertyChanged"/> and changes its
+/// observable state only through <see cref="IUsbToolHost.RunOnUiAsync"/>, so everything but its view is headless.
 /// </para>
 /// <para>
 /// <see cref="ActivateAsync"/> runs when the tile is first opened and each time it is opened again;
@@ -129,8 +128,4 @@ public interface IUsbToolProvider
     /// <see cref="IUsbTool.ActivateAsync"/>.
     /// </summary>
     IReadOnlyList<IUsbTool> Offer(UsbDeviceNode device, IUsbToolHost host);
-
-    /// <summary>A <c>ResourceDictionary</c> of <c>DataTemplate</c>s keyed by this provider's tool types — a relative
-    /// component URI into the provider's own assembly, <c>/Assembly;component/Views/Templates.xaml</c>.</summary>
-    Uri Templates { get; }
 }

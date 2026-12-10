@@ -289,8 +289,6 @@ internal static class TakeOverImpact
     Order = 7)]
 public sealed class UsbTakeOverToolProvider : IUsbToolProvider
 {
-    public Uri Templates { get; } = new("/Nexaflow.Features.UsbProbe.RawTools;component/Views/RawTemplates.xaml", UriKind.Relative);
-
     public IReadOnlyList<IUsbTool> Offer(UsbDeviceNode device, IUsbToolHost host)
     {
         if (device.IsEjected) return [];

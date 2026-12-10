@@ -43,8 +43,6 @@ public sealed class UsbAudioToolProvider : IUsbToolProvider
 
     internal UsbAudioToolProvider(IAudioDevices devices) => _devices = devices;
 
-    public Uri Templates { get; } = new("/Nexaflow.Features.UsbProbe.AudioTools;component/Views/AudioTemplates.xaml", UriKind.Relative);
-
     public IReadOnlyList<IUsbTool> Offer(UsbDeviceNode device, IUsbToolHost host)
     {
         var audio = device.Functions.Where(f => f.Mode != UsbFunctionMode.CompositeParent && device.Speaks(f, UsbClassCodes.Audio)).ToList();

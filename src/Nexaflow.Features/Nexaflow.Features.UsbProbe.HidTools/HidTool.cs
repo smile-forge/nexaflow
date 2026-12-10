@@ -10,7 +10,7 @@ using Nexaflow.IO.Usb.Hid;
 using Nexaflow.IO.Usb.Inventory;
 using Nexaflow.IO.Usb.Tools;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Common.Behaviors;
+using Nexaflow.Features.UsbProbe.HidTools.Models;
 using Nexaflow.Icons;
 using System.Text.Json.Nodes;
 using Nexaflow.IO.Usb.Diagnostics;
@@ -56,18 +56,17 @@ public sealed class HidReportRow(HidReport report) : IClipboardText
 /// </remarks>
 public sealed partial class HidTool : ObservableObject, IUsbTool, IUsbToolDebugDetails
 {
-    const int ShownReports = 300;
+
     static readonly TimeSpan Flush = TimeSpan.FromMilliseconds(80);
 
     readonly UsbFunctionNode _function;
     readonly IHidAccess _access;
     readonly IUsbToolHost _host;
-    readonly ConcurrentQueue<HidReport> _arrived = new();
+    readonly HidReportFeed _feed = new();
     IHidChannel? _channel;
     CancellationTokenSource? _monitoring;
     Timer? _flush;
     bool _read, _resume;
-    int _total;
 
     internal HidTool(UsbFunctionNode function, IHidAccess access, IUsbToolHost host)
     {
@@ -88,7 +87,8 @@ public sealed partial class HidTool : ObservableObject, IUsbTool, IUsbToolDebugD
 
     public ObservableCollection<HidCollection> Collections { get; } = [];
     public ObservableCollection<HidFieldRow> Fields { get; } = [];
-    public ObservableCollection<HidReportRow> Reports { get; } = [];
+    /// <summary>The input reports seen, newest first (<see cref="HidReportFeed"/>).</summary>
+    public ObservableCollection<HidReportRow> Reports => _feed.Rows;
     public ObservableCollection<byte> FeatureIds { get; } = [];
 
     [ObservableProperty] private string _status;
@@ -136,8 +136,8 @@ public sealed partial class HidTool : ObservableObject, IUsbTool, IUsbToolDebugD
         _channel = null;
         Fields.Clear();
         FeatureIds.Clear();
-        Reports.Clear();
-        ReportCount = _total = 0;
+        _feed.Clear();
+        ReportCount = 0;
         FeatureResult = SendResult = null;
         if (value is not null)
         {
@@ -181,7 +181,7 @@ public sealed partial class HidTool : ObservableObject, IUsbTool, IUsbToolDebugD
         {
             try
             {
-                await foreach (var report in channel.ReadInputAsync(monitoring.Token)) _arrived.Enqueue(report);
+                await foreach (var report in channel.ReadInputAsync(monitoring.Token)) _feed.Arrive(report);
             }
             catch (Exception e) when (e is IOException or InvalidOperationException or ObjectDisposedException)
             {
@@ -200,29 +200,20 @@ public sealed partial class HidTool : ObservableObject, IUsbTool, IUsbToolDebugD
         _flush = null;
         Drain();
         IsMonitoring = false;
-        Status = Str.Format("HidTools.Status.Seen", _total);
+        Status = Str.Format("HidTools.Status.Seen", _feed.Total);
     }
 
     [RelayCommand]
     private void Clear()
     {
-        Reports.Clear();
-        ReportCount = _total = 0;
+        _feed.Clear();
+        ReportCount = 0;
     }
 
     /// <summary>Moves what arrived since the last flush into the list, newest first, keeping the list short.</summary>
     void Drain()
     {
-        int added = 0;
-        while (_arrived.TryDequeue(out var report))
-        {
-            Reports.Insert(0, new HidReportRow(report));
-            added++;
-        }
-        while (Reports.Count > ShownReports) Reports.RemoveAt(Reports.Count - 1);
-        if (added == 0) return;
-        _total += added;
-        ReportCount = _total;
+        if (_feed.Drain() > 0) ReportCount = _feed.Total;
     }
 
     // ── Feature and output reports ─────────────────────────────────────────────────────────────────────────
@@ -290,7 +281,7 @@ public sealed partial class HidTool : ObservableObject, IUsbTool, IUsbToolDebugD
         foreach (var c in Collections)
             sb.AppendLine($"{(c == Collection ? "* " : "  ")}{c.Title}{(c.Product is { } p ? $" — {p}" : "")}: input {c.InputLength} B, output {c.OutputLength} B, feature {c.FeatureLength} B; {c.Reach}");
         if (ReachNote is not null) sb.AppendLine(ReachNote);
-        sb.AppendLine(IsMonitoring ? $"Monitoring: {_total} report(s) so far." : $"Not monitoring; {_total} report(s) seen.");
+        sb.AppendLine(IsMonitoring ? $"Monitoring: {_feed.Total} report(s) so far." : $"Not monitoring; {_feed.Total} report(s) seen.");
         foreach (var row in Reports.Take(5)) sb.AppendLine($"  {row.Time} {row.Id} {row.Hex} — {row.Values}");
         return sb.ToString();
     }
@@ -313,13 +304,13 @@ public sealed partial class HidTool : ObservableObject, IUsbTool, IUsbToolDebugD
                 if (!_read) await ActivateAsync(ct);
                 if (!CanMonitor) return ReachNote ?? Str.Get("HidTools.Status.NoCollections");
                 double seconds = args.TryGetValue("seconds", out var s) && double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? Math.Clamp(v, 1, 10) : 3;
-                int before = _total;
+                int before = _feed.Total;
                 bool was = IsMonitoring;
                 StartMonitor();
                 await Task.Delay(TimeSpan.FromSeconds(seconds), ct);
                 Drain();
                 if (!was) StopMonitor();
-                var fresh = Reports.Take(Math.Min(_total - before, 50)).ToList();
+                var fresh = Reports.Take(Math.Min(_feed.Total - before, 50)).ToList();
                 return fresh.Count == 0 ? $"No input in {seconds:0.#} s." : string.Join("\n", fresh.Select(r => $"{r.Time} {r.Id} {r.Hex} — {r.Values}"));
             }),
         new("read_feature", "Asks the device for one feature report and decodes it.", false,

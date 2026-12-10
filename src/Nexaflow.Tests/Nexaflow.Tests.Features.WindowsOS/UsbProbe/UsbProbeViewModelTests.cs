@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.UsbProbe;
+using Nexaflow.Features.UsbProbe.Models;
 using Nexaflow.Features.UsbProbe.ViewModels;
 using Nexaflow.Icons;
 using Nexaflow.IO.Usb.Browsing;
@@ -84,8 +85,18 @@ public class UsbProbeViewModelTests
         Assert.AreEqual("1-2.4", vm.SelectedRow?.Path, "going up selects where you came from");
         Assert.IsTrue(vm.IsTopologyListing);
 
+        // A device opens on its own page, not into what it is made of, which the tree does not show.
         vm.OpenCommand.Execute(vm.SelectedRow);
-        Assert.AreEqual("1-2.4", vm.CurrentPath);
+        Assert.AreEqual("1-2", vm.CurrentPath, "opening a device does not drill into it");
+        _shell.Received().OpenTab(UsbDevicePageRegistration.StaticPageKind,
+            Arg.Is<Dictionary<string, string>>(p => p[UsbDevicePageRegistration.DeviceParam] == "1-2.4"));
+
+        // A hub is a place the tree holds, so it is gone into; inside a device, a configuration is shown by selecting it.
+        vm.UpCommand.Execute(null);
+        vm.OpenCommand.Execute(vm.SelectedRow);
+        Assert.AreEqual("1-2", vm.CurrentPath, "the hub is gone into");
+        Assert.IsTrue(vm.Navigate("1-2.4"));
+        Assert.IsFalse(vm.OpenCommand.CanExecute(vm.Rows.First()), "a configuration has nothing to open");
         Assert.IsFalse(vm.Navigate("logitech"));
     }
 
@@ -137,7 +148,7 @@ public class UsbProbeViewModelTests
         Assert.AreEqual("1-2", hub.Path, "the empty root ports are leaves, so listing rows rather than tree nodes");
         var lg = hub.Children.Single(c => c.Path == "1-2.4");
         Assert.AreEqual(0, lg.Children.Count, "what a device is made of is the listing's and its own page's, not the tree's");
-        var selected = Flatten(vm.Root).Single(n => n.IsSelected);
+        var selected = vm.SelectedTreeNode!;
         Assert.AreEqual("1-2.4", selected.Path, "inside a device, the tree holds the device selected");
     }
 
@@ -169,7 +180,7 @@ public class UsbProbeViewModelTests
         Assert.IsTrue(hub.IsExpanded, "the hub it was plugged into opens, so it shows");
         var arrived = hub.Children.Single(c => c.Path == "1-2.1");
         Assert.IsTrue(arrived.IsNew);
-        Assert.IsFalse(arrived.IsSelected);
+        Assert.AreNotSame(arrived, vm.SelectedTreeNode, "what was picked stays picked");
         Assert.AreEqual("1", vm.CurrentPath, "what was open stays open");
     }
 

@@ -60,7 +60,7 @@ public class ActivityTickerTests
             TaskScheduler.UnobservedTaskException -= seen;
         }
 
-        Assert.AreEqual(0, faults.Count, string.Join("\n", faults.Select(f => f.InnerException?.Message ?? f.Message)));
+        Assert.AreEqual(0, faults.Count, string.Join("\n", faults.Select(f => f.InnerException?.ToString() ?? f.ToString())));
     });
 
     [TestMethod]

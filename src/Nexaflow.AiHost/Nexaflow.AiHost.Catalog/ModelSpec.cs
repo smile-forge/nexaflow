@@ -47,13 +47,20 @@ namespace Nexaflow.AiHost.Catalog;
 /// what every token reads and the CPU what few do. Their weights are counted with <see cref="HostBytes"/>.</param>
 /// <param name="ExpertCacheBytes">What a model keeping its experts in this machine's memory holds of them on its GPU besides, the
 /// most recently read kept there (llama.cpp's expert cache); 0 for none.</param>
+/// <param name="Shards">The files a language model's GGUF goes on in past <see cref="File"/>, in order, beside it in <see cref="Folder"/>;
+/// null for a GGUF that is one file.</param>
+/// <param name="Drafter">A language model's drafting head (MTP), beside its GGUF in <see cref="Folder"/>, loaded with it: it guesses the
+/// next few tokens, which the model then checks in one step; null where the model writes a token a step.</param>
+/// <param name="OnDemandTensors">A pattern naming a language model's tensors read from disk as tokens ask for their rows — a table each
+/// token reads a few rows of — rather than whole when it loads; null where every tensor is read whole.</param>
 /// <param name="TileCells">For a decoder, the side of the squares of latent cells it decodes a latent in, each alone and blended
 /// back where they overlap, so it holds one tile's work at a time; 0 decodes the whole latent at once.</param>
 public sealed record ModelSpec(string Id, string Runner, string Folder, string? File, long MemoryBytes, int ContextTokens,
                                IReadOnlyDictionary<string, string>? CudaOptions = null, string? Projector = null, int? Device = null,
                                int BatchTokens = ModelSpec.DefaultBatch, ContextCache ContextCache = ContextCache.F16, int? GpuLayers = null,
                                int Sequences = ModelSpec.DefaultSequences, int BackgroundSequences = 0, int BackgroundTokens = 0, long BackgroundBytes = 0,
-                               long HostBytes = 0, int Checkpoints = 0, bool ExpertsInHost = false, long ExpertCacheBytes = 0, int TileCells = 0)
+                               long HostBytes = 0, int Checkpoints = 0, bool ExpertsInHost = false, long ExpertCacheBytes = 0, int TileCells = 0,
+                               IReadOnlyList<string>? Shards = null, string? Drafter = null, string? OnDemandTensors = null)
 {
     /// <summary>Whether <paramref name="other"/> runs the same model in the same place at the same size — a model held
     /// as one and asked for as the other is loaded again.</summary>
@@ -63,7 +70,8 @@ public sealed record ModelSpec(string Id, string Runner, string Folder, string? 
            && BatchTokens == other.BatchTokens && ContextCache == other.ContextCache && GpuLayers == other.GpuLayers && Sequences == other.Sequences
                       && BackgroundSequences == other.BackgroundSequences && BackgroundTokens == other.BackgroundTokens && BackgroundBytes == other.BackgroundBytes
                       && HostBytes == other.HostBytes && Checkpoints == other.Checkpoints
-                      && ExpertsInHost == other.ExpertsInHost && ExpertCacheBytes == other.ExpertCacheBytes && TileCells == other.TileCells;
+                      && ExpertsInHost == other.ExpertsInHost && ExpertCacheBytes == other.ExpertCacheBytes && TileCells == other.TileCells
+                      && Drafter == other.Drafter;
 
     /// <summary>The sequences a language model's context holds where nothing gives it room for more: as many as the catalog's figures
     /// were measured holding.</summary>
