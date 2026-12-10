@@ -189,5 +189,7 @@
     <!-- ── Workspace selector: hover and press washes over the workspace's own colour. ── -->
     <SolidColorBrush x:Key="Workspace.SelectorHover"   Color="#28FFFFFF"/>
     <SolidColorBrush x:Key="Workspace.SelectorPressed" Color="#44FFFFFF"/>
+    <!-- The workspace's icon, dark on its colour in every theme: the workspace colours are bright. -->
+    <SolidColorBrush x:Key="Workspace.SelectorIcon"    Color="#FF000000"/>
 
 </ResourceDictionary>
