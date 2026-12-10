@@ -100,6 +100,12 @@ public class WslShellViewTests
         files.GetBreadcrumbs(Arg.Any<string>()).Returns([("Probe", Distro)]);
         files.GetDisplayName(Distro).Returns("Probe");
         files.EnumerateAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Nothing());
+        // The distro runs programs as a distro does: asked where it mounts this PC's drives, wslpath says under /mnt/. An auto-made host
+        // would answer no exit at all, and the page's question would fault where nothing observes it.
+        var programs = Substitute.For<Nexaflow.IO.Common.Locations.IProgramHost>();
+        programs.RunProgramAsync(Arg.Any<Nexaflow.IO.Common.Locations.ProgramRun>(), Arg.Any<IProgress<string>?>(), Arg.Any<CancellationToken>())
+            .Returns(ValueTask.FromResult(new Nexaflow.IO.Common.Locations.ProgramExit(0, "/mnt/c/\n", "")));
+        files.GetProgramHost(Arg.Any<string>()).Returns(programs);
         return files;
     }
 

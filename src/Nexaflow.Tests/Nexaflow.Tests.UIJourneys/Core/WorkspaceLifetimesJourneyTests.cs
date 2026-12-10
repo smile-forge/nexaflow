@@ -285,18 +285,25 @@ public class WorkspaceLifetimesJourneyTests : OptionsOverlayJourney
         MainWindow.FindAllDescendants(cf => cf.ByAutomationId("Toast_Action"))
                   .FirstOrDefault(action => !action.IsOffscreen && action.Name?.Contains("Restore", StringComparison.OrdinalIgnoreCase) == true);
 
-    /// <summary>
-    /// True when the restore offer's toast names <paramref name="workspace"/> as the one it is about. The toast heads its title
-    /// with the workspace's name, its icon before both.
-    /// </summary>
+    /// <summary>Whether the restore offer's heading names <paramref name="workspace"/>: the text shown with its title, whether it stands
+    /// beside the title or inside a group with the workspace's colour dot. Read in the raw view, as the evidence of a failure shows it.</summary>
     private bool ToastNames(string workspace)
     {
         var title = MainWindow.FindAllDescendants(cf => cf.ByControlType(ControlType.Text).And(cf.ByName(RestoreOfferTitle))).FirstOrDefault();
         if (title is null) return false;
         var walker = Automation.TreeWalkerFactory.GetRawViewWalker();
-        var heading = new List<string>();
-        for (var e = walker.GetPreviousSibling(title); e is not null && heading.Count < 2; e = walker.GetPreviousSibling(e))
-            heading.Add(e.Name ?? "");
-        return heading.Contains(workspace);
+        if (walker.GetParent(title) is not { } heading) return false;
+
+        var shown = new List<string>();
+        void Read(AutomationElement element, int depth)
+        {
+            for (var child = walker.GetFirstChild(element); child is not null; child = walker.GetNextSibling(child))
+            {
+                shown.Add(child.Name ?? "");
+                if (depth < 3) Read(child, depth + 1);
+            }
+        }
+        Read(heading, 0);
+        return shown.Contains(workspace);
     }
 }
