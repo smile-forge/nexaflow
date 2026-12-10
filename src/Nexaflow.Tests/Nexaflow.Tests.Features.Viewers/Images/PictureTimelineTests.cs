@@ -85,7 +85,7 @@ public class PictureTimelineTests
     }
 
     [TestMethod]
-    public void TheTimeline_ShowsTheSet_ADayAtATime_WithItsMonths()
+    public async Task TheTimeline_ShowsTheSet_ADayAtATime_WithItsMonths()
     {
         var dir = TestTemp.CreateSubdirectory("nexaflow-timeline-").FullName;
         try
@@ -101,7 +101,7 @@ public class PictureTimelineTests
             File.SetLastWriteTime(paths[3], new DateTime(2020, 3, 1));
             var shell = Substitute.For<IShellServices>();
             shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => { call.Arg<Action>()(); return Task.CompletedTask; });
-            using var vm = new ImageViewModel(paths, shell, ImageViewMode.Album, editing);
+            await using var vm = new ImageViewModel(paths, shell, ImageViewMode.Album, editing);
 
             vm.ViewMode = ImageViewMode.Timeline;
             Assert.IsTrue(Within(() => !vm.Timeline.IsReading && vm.Timeline.Days.Count == 3), "every picture's time read");

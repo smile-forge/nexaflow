@@ -26,35 +26,35 @@ the root `CLAUDE.md`. This section fixes the tiers and the rules between them.
 
 | Tier | Projects | Role |
 |------|----------|------|
-| Shell | `Nexaflow.Core` | WinExe entry point and the WPF app: window chrome, tab strip, ribbon, breadcrumbs, AI input bar, the views and view-models; fills `ShellPlatform` |
-| Session | `Nexaflow.Session`, `Nexaflow.Assistant`, `Nexaflow.Host` | WPF-free. `Session`: the shell session and the workspaces' lifetimes — configuration and what a config's attributes require (`ConfigRequirements`), the feature system (`FeatureManager`/`FeatureCatalog`), `WorkspaceManager`, `ProviderManager`, what first-run setup asks and saves (`SetupAgenda`, `WorkspaceAiSetup`), edits of a workspace's settings and its ability grid (`WorkspaceSettingsDraft`, `AiConfigDraft`), a workspace's ribbon (`WorkspaceRibbon`), which workspace each window shows (`WorkspaceWindows`), the inbox and its unread count, the folder watcher (`ShellFolderWatcher`, on a message-only window of its own), the logs, help. `Assistant`: each runtime's `AIService` and its tools, how what a window's AI bar sends is answered — the `/` quick-open and `?` search among it — and the answer the bar shows (`BarReply`: where it stands, the approval it waits on, its one line), and a spoken conversation's lifetime; it consumes the session, which never references it. `Host`: `ShellHost`, the composition root wiring both, which a UI app references alone |
-| Words | `Nexaflow.Localization` | WPF-free leaf: `Str`, which looks a UI string up in the active language, and the size / duration / time formatters — under everything that shows a person text, headless or drawn |
-| Contracts | `Nexaflow.Features.Common` | ALL feature-facing interfaces + small DTOs. Features and Core meet only here. Names no UI toolkit (no WPF): what a contract hands out to be shown is a model, drawn by a `[ViewFor]` view; `ArchitectureRulesTests` keeps it so |
+| Shell | `Nexaflow.Shell` | WinExe entry point (`Nexaflow.exe`) and the app, drawn by Avalonia: window chrome, tab strip, ribbon, breadcrumbs, AI input bar, the views and view-models; fills `ShellPlatform` |
+| Session | `Nexaflow.Session`, `Nexaflow.Assistant`, `Nexaflow.Host` | Toolkit-free. `Session`: the shell session and the workspaces' lifetimes — configuration and what a config's attributes require (`ConfigRequirements`), the feature system (`FeatureManager`/`FeatureCatalog`), `WorkspaceManager`, `ProviderManager`, what first-run setup asks and saves (`SetupAgenda`, `WorkspaceAiSetup`), edits of a workspace's settings and its ability grid (`WorkspaceSettingsDraft`, `AiConfigDraft`), a workspace's ribbon (`WorkspaceRibbon`), which workspace each window shows (`WorkspaceWindows`), the inbox and its unread count, the folder watcher (`ShellFolderWatcher`, on a message-only window of its own), the logs, help. `Assistant`: each runtime's `AIService` and its tools, how what a window's AI bar sends is answered — the `/` quick-open and `?` search among it — and the answer the bar shows (`BarReply`: where it stands, the approval it waits on, its one line), and a spoken conversation's lifetime; it consumes the session, which never references it. `Host`: `ShellHost`, the composition root wiring both, which a UI app references alone |
+| Words | `Nexaflow.Localization` | Toolkit-free leaf: `Str`, which looks a UI string up in the active language, and the size / duration / time formatters — under everything that shows a person text, headless or drawn |
+| Contracts | `Nexaflow.Features.Common` | ALL feature-facing interfaces + small DTOs. Features and the shell meet only here. Names no UI toolkit: what a contract hands out to be shown is a model, drawn by a `[ViewFor]` view; `ArchitectureRulesTests` keeps it so |
 | Features | `Nexaflow.Features.*` (~30, + 3 `Compressed.*` codec backends) | One assembly per feature; reflection-discovered, lazily loaded |
-| Input vocabulary | `Nexaflow.Interaction` | WPF-free `net10.0` leaf the contracts speak: `KeyModifiers`, `IDragPayload` + `DragKinds`, `IDropTarget`, `IPasteTarget` and the clipboard (`IShellClipboard`, `IClipboardText`). Beneath `Features.Common` rather than in it, so a shared control can take a drop or a paste, or copy, without seeing `IShellServices`. It also holds the toolkit-free pieces view-models share: `RangeObservableCollection`, `CollectionSync`, `SnapshotHistory` (undo), `DraftSaving`, and the shell's questions (`ConfirmationRequest`, `PromptRequest`); and the arithmetic of a view that pans and zooms (`PanZoomGeometry`: fit, cursor-anchored zoom, revealing a part, the overview's mapping) |
-| Shared leaves (non-contract) | `Nexaflow.Visuals.Common` (controls/converters/formatters), `Nexaflow.Visuals.Viewport` (a view that pans and zooms: `PanZoomSurface`, `ViewportFit`), `Nexaflow.Visuals.Tables` (`VirtualizedRowsControl` and the column and row view-models it binds — the one toolkit-free pair kept in a `Visuals.*`, beside the only control they serve), `Nexaflow.Markdown` (the WPF-free content pipeline and text engine), `Nexaflow.Visuals.Text` (the WPF text surface over it), `Nexaflow.Terminal` (the terminal engine, toolkit- and IO-free as `Nexaflow.Markdown` is for text: the VT screen with its colours and styles, and the display a terminal surface draws — `TerminalScreen`, `TerminalDisplay`), `Nexaflow.Visuals.Avalonia.Terminal` (the Avalonia terminal surface, `NexaTerminalSurface`: that display drawn cell by cell, and what is typed in it handed to the page's `ITerminalInput`), `Nexaflow.IO.Common` (encoding/line-endings, glob, hashing, base64 + `IStreamCodec`/`IArchiveHandler` codec contracts, the `VirtualFileSystem` over archives and mounts, the remote-location contracts and each runtime's `LocationFileSystem`, text index/transforms, file watching/splitting, row sources, and the shell's file types, icons and cloud statuses — an icon drawn as a `ShellIconPixels` and answered on the asking thread through its `IAnswerThread`, both `Nexaflow.Icons`'), `Nexaflow.IO.Terminal` (PTY host, the shells and their environments, a shell's life as a `TerminalSession` — launched, its output fed to the engine off the UI thread, its prompt and folder followed — the assistant's runs in it (`TerminalCommandRunner`), a shell's variables wherever its host keeps them (`ShellVariables`), the words a terminal page gives the assistant (`TerminalAssistantText`), and the console's toolkit-free logic: `CommandClassifier`, `TerminalEnterRouting`, `TerminalFileList`, `TerminalDropLogic`), `Nexaflow.Icons` (`IconRef`, the icon catalog and emoji, and the words a shell icon is asked for and handed back in: `FileIconQuery`, `ShellIconPixels`, `ShellIconLookup`, `IAnswerThread`), `Nexaflow.Media` (codecs, `DecodablePictures`, `GenerationChoices`, and the sound and video Windows plays and makes: a sound file decoded, converted and played — `SoundFiles`, `ConvertedSound`, `SoundPlayback` — the speech devices, an MP4 written), `Nexaflow.Syntax` (tree-sitter engine) | Concrete shared code a feature may reference; never references Core or a feature. `Visuals.*` holds only what needs WPF: a toolkit-free type there belongs in one of the others. And it only renders: it reaches no `Nexaflow.IO.*` and no feature, and is handed what IO reads through a contract its engine defines — the pictures a document names are an `IContentPictures` the page fills (`AssemblyBoundaryRatchetTests`, a ratchet over `rendering-reaching-io.txt`) |
+| Input vocabulary | `Nexaflow.Interaction` | Toolkit-free `net10.0` leaf the contracts speak: `KeyModifiers`, `IDragPayload` + `DragKinds`, `IDropTarget`, `IPasteTarget` and the clipboard (`IShellClipboard`, `IClipboardText`). Beneath `Features.Common` rather than in it, so a shared control can take a drop or a paste, or copy, without seeing `IShellServices`. It also holds the toolkit-free pieces view-models share: `RangeObservableCollection`, `CollectionSync`, `SnapshotHistory` (undo), `DraftSaving`, and the shell's questions (`ConfirmationRequest`, `PromptRequest`); and the arithmetic of a view that pans and zooms (`PanZoomGeometry`: fit, cursor-anchored zoom, revealing a part, the overview's mapping) |
+| Shared leaves (non-contract) | `Nexaflow.Visuals.Avalonia.Common` (controls, behaviours, converters, theming, a view that pans and zooms), `Nexaflow.Visuals.Avalonia.Icons` (the controls that draw icons, and the faces the app ships), `Nexaflow.Markdown` (the toolkit-free content pipeline and text engine), `Nexaflow.Visuals.Avalonia.Text` (the text surface over it), `Nexaflow.Terminal` (the terminal engine, toolkit- and IO-free as `Nexaflow.Markdown` is for text: the VT screen with its colours and styles, and the display a terminal surface draws — `TerminalScreen`, `TerminalDisplay`), `Nexaflow.Visuals.Avalonia.Terminal` (the Avalonia terminal surface, `NexaTerminalSurface`: that display drawn cell by cell, and what is typed in it handed to the page's `ITerminalInput`), `Nexaflow.IO.Common` (encoding/line-endings, glob, hashing, base64 + `IStreamCodec`/`IArchiveHandler` codec contracts, the `VirtualFileSystem` over archives and mounts, the remote-location contracts and each runtime's `LocationFileSystem`, text index/transforms, file watching/splitting, row sources, and the shell's file types, icons and cloud statuses — an icon drawn as a `ShellIconPixels` and answered on the asking thread through its `IAnswerThread`, both `Nexaflow.Icons`'), `Nexaflow.IO.Terminal` (PTY host, the shells and their environments, a shell's life as a `TerminalSession` — launched, its output fed to the engine off the UI thread, its prompt and folder followed — the assistant's runs in it (`TerminalCommandRunner`), a shell's variables wherever its host keeps them (`ShellVariables`), the words a terminal page gives the assistant (`TerminalAssistantText`), and the console's toolkit-free logic: `CommandClassifier`, `TerminalEnterRouting`, `TerminalFileList`, `TerminalDropLogic`), `Nexaflow.Icons` (`IconRef`, the icon catalog and emoji, and the words a shell icon is asked for and handed back in: `FileIconQuery`, `ShellIconPixels`, `ShellIconLookup`, `IAnswerThread`), `Nexaflow.Media` (codecs, `DecodablePictures`, `GenerationChoices`, and the sound and video Windows plays and makes: a sound file decoded, converted and played — `SoundFiles`, `ConvertedSound`, `SoundPlayback` — the speech devices, an MP4 written), `Nexaflow.Syntax` (tree-sitter engine) | Concrete shared code a feature may reference; never references the app or a feature. `Visuals.*` holds only what needs Avalonia: a toolkit-free type there belongs in one of the others. And it only renders: it reaches no `Nexaflow.IO.*` and no feature, and is handed what IO reads through a contract its engine defines — the pictures a document names are an `IContentPictures` the page fills (`AssemblyBoundaryRatchetTests`, a ratchet over `rendering-reaching-io.txt`) |
 | Providers | `Nexaflow.Providers.Common` and `Nexaflow.Providers.OpenAICompatible` (the chat-completions wire format OpenAI and xAI share), `Nexaflow.Providers.Local` (what a provider whose models run here offers) + one project per backend (Claude, Gemini, OpenAI, xAI, Ollama, Aria, Whisper, AiHost) | Loaded by file name at runtime; never compile-time referenced |
 | Elevation | `Nexaflow.Elevation.Contracts` (pure DTO leaf) + `Nexaflow.PrivilegeBridge` (separate elevated exe) | The admin-action trust boundary — see [Elevation / Privilege Bridge](#elevation--privilege-bridge) |
 | Languages | `Nexaflow.Language.<code>` under `src/Nexaflow.Languages/` — one resource-only pack per language, gathered from every project's `Localization/<code>/` | Shipped to `Languages\` and loaded by path, never referenced — see [localization.md](localization.md) |
-| Initiatives | `Nexaflow.Services.Initiatives` + `Nexaflow.Services.Initiatives.Cli` (`nfi`) | WPF-free backend for the product tree, the knowledge graph, `SnaplinkValidator` and graph edit plans — never references WPF, Core or a feature. The CLI runs the same validator headlessly for the installer's build gate (exit 1 = broken links) — see [product-graph.md](product-graph.md) |
+| Initiatives | `Nexaflow.Services.Initiatives` + `Nexaflow.Services.Initiatives.Cli` (`nfi`) | Toolkit-free backend for the product tree, the knowledge graph, `SnaplinkValidator` and graph edit plans — never references a UI toolkit, the app or a feature. The CLI runs the same validator headlessly for the installer's build gate (exit 1 = broken links) — see [product-graph.md](product-graph.md) |
 | Tests | `Nexaflow.Tests.*` (one suite per subject) + `Nexaflow.Tests.Fixtures` | See [testing.md](testing.md) |
 
 `Nexaflow.Syntax` owns `TreeSitterLanguages` (extension → grammar), so a headless caller resolves a grammar without
-WPF. The tree-sitter runtime **and** every grammar compile from pinned submodules (`external/tree-sitter-dotnet-bindings`
+a UI toolkit. The tree-sitter runtime **and** every grammar compile from pinned submodules (`external/tree-sitter-dotnet-bindings`
 + `external/tree-sitter-xml`, one row per language in `tools/tree-sitter-grammars.props`) — not the `TreeSitter.DotNet`
 package, whose prebuilt natives went stale. `.xaml` parses with the xml grammar under its own id, so the extractor can
-read WPF meaning (`x:Class` / `x:Name` / `x:Key` / handlers). See [externals.md](externals.md).
+read XAML's meaning (`x:Class` / `x:Name` / `x:Key` / handlers). See [externals.md](externals.md).
 
 **Dependency rules** (mechanically enforced by `Nexaflow.Tests.Features.Architecture/Architecture/ArchitectureRulesTests`
 and `Nexaflow.Tests.Providers/ArchitectureRulesTests` — a violation is a red build):
 
-- Features depend on `Features.Common` + the shared leaves only — never on Core, never on each other.
+- Features depend on `Features.Common` + the shared leaves only — never on the app, never on each other.
   (The `Compressed.*` codec backends reference only `IO.Common`, where the codec contracts live —
   not even the Compressed feature; they're discovered at runtime.)
-- Providers depend on `Providers.Common` only — never on Core, never on each other. A provider whose models run on this
+- Providers depend on `Providers.Common` only — never on the app, never on each other. A provider whose models run on this
   machine also references `Providers.Local` and the AI host SDK; `Providers.Common` holds nothing of local models, so a
   cloud provider — and a cloud-only user — carries none of it (`ArchitectureRulesTests`).
-- `Nexaflow.Core` depends on all features and providers (so they ship) but never instantiates feature
+- `Nexaflow.Shell` depends on all features and providers (so they ship) but never instantiates feature
   view/view-model types — all tab/viewlet creation goes through `FeatureManager`, all provider
   instances through `ProviderManager`'s pool. Features talk back only via `IShellServices`.
 - The session (`Nexaflow.Session`), the assistant (`Nexaflow.Assistant`) and the composition root (`Nexaflow.Host`) name no
@@ -83,12 +83,12 @@ A launch of a workspace already live opens a window on its runtime; tear-off and
 
 ### Central — the session (one per process)
 
-`ShellHost` builds the session in three stages — what the first window needs (its constructor), what follows the first frame (`FirstWindowDrawn`), what runs in the background meanwhile (`StartBackground`) — and ends it in reverse (`DisposeAsync`): every workspace runtime, the watches, the models held ahead, the AI host. It names no UI toolkit, nor does anything it is built from: what only a toolkit can do comes from the app in a `ShellPlatform` — the UI thread (`IUiThread`), the clipboard, the file and folder pickers (`IFilePickers`, answering when the person has chosen), the theme the features' resources fold into (`IThemeHost`), the attribute its views are marked with (WPF's `[ViewFor]`), which fenced markdown blocks its renderer draws as pictures, fitting a picture to a video's first frame (`IPictureFitting`), the microphone and speakers a spoken conversation is held through (`ISpeechDevices`), the printer (`IPrinting`), the diagrams a figure read off a page and drawn again is checked against, laid out and painted away from every window (`IDiagramPictures`), and the views pages are drawn with (`IPageViews`). What the session reads beside the app's exe — the AI host, the elevated bridge, the language packs — the app's project ships by importing `Nexaflow.Host.Deploy.targets`; the session's own data (the shipped ribbon) reaches the output through the reference. This run against the last — a first run, or the first since an update, until the setup that greets it records it — is `ShellHost.Runs` (`AppRuns`). Each runtime's assistant comes from the assistant's own factory (`WorkspaceAssistants`), held by the runtime as `IWorkspaceAssistant`; a window is reached as an `IWindowHost`. `SessionAssemblyRulesTests` keeps all of it so. What it has not yet handed over is still reached as a `*.Instance` singleton; `CoreSingletonRatchetTests` counts those left.
+`ShellHost` builds the session in three stages — what the first window needs (its constructor), what follows the first frame (`FirstWindowDrawn`), what runs in the background meanwhile (`StartBackground`) — and ends it in reverse (`DisposeAsync`): every workspace runtime, the watches, the models held ahead, the AI host. It names no UI toolkit, nor does anything it is built from: what only a toolkit can do comes from the app in a `ShellPlatform` — the UI thread (`IUiThread`), the clipboard, the file and folder pickers (`IFilePickers`, answering when the person has chosen), the theme the features' resources fold into (`IThemeHost`), the attribute its views are marked with (`[ViewFor]`), which fenced markdown blocks its renderer draws as pictures, fitting a picture to a video's first frame (`IPictureFitting`), the microphone and speakers a spoken conversation is held through (`ISpeechDevices`), the printer (`IPrinting`), the diagrams a figure read off a page and drawn again is checked against, laid out and painted away from every window (`IDiagramPictures`), and the views pages are drawn with (`IPageViews`). What the session reads beside the app's exe — the AI host, the elevated bridge, the language packs — the app's project ships by importing `Nexaflow.Host.Deploy.targets`; the session's own data (the shipped ribbon) reaches the output through the reference. This run against the last — a first run, or the first since an update, until the setup that greets it records it — is `ShellHost.Runs` (`AppRuns`). Each runtime's assistant comes from the assistant's own factory (`WorkspaceAssistants`), held by the runtime as `IWorkspaceAssistant`; a window is reached as an `IWindowHost`. `SessionAssemblyRulesTests` keeps all of it so. What it has not yet handed over is still reached as a `*.Instance` singleton; `CoreSingletonRatchetTests` counts those left.
 
 | Singleton | Owns | NOT responsible for |
 |-----------|------|---------------------|
 | `ConfigManager` | Base data path; **global** config registry. `Register(cfg,name)` = global config; `LoadFrom`/`SaveTo(dir,…)` = per-workspace config in that workspace's folder; what rules on a setting the app does not decide alone (`AddRulings`). One per session, made by `ShellHost` over this launch's folders (`AppDataFolders` — `%AppData%` and `%LocalAppData%\Smile\nexaflow`, or the root `NEXAFLOW_CONFIG_DIR` sets apart) and handed by constructor to whatever reads or writes a config: the feature and provider systems, the saved workspaces — which list each `Workspace` in it, so its folders and its own configs resolve — every runtime (`RuntimeSessionServices`) and window (`WindowServices`), whose Options, Configure and wizard view-models are given it | Writing down a stored value it could not read — it logs it as a fault (`ILogger<ConfigManager>`), which the crash log keeps |
-| `ShellLogging` (`Services/Logging/`) | The process's logs: one `ILoggerFactory` (Microsoft.Extensions.Logging) over the destinations each entry reaches, each keeping to its own level, file and format — the crash log (`CrashLogProvider`: `Error` and above, always, a file a day `crash-yyyy-MM-dd.log` in the config root, kept 10 days, 8 MB a day, a burst of identical faults written as five traces and a count), the session's log (`SessionLogProvider`: `Information` and above while Options → Shell → Enable safety logging is on, one `shell-<time>-<pid>.log` a session under `%LocalAppData%\Smile\nexaflow\logs`, which the AI host logs beside; what startup logs before the shell config loads is held in memory, then written out or dropped), the binding errors WPF reports, under `--uiTest` only (`BindingErrorLogProvider` → `binding-errors.log` in the config root, fed by the app's `BindingErrorTrace`), and the startup profiler, under `--timing` only (`StartupTimings`, timing the milestones logged through `StartupMilestones`). Made first by `App.OnStartup` from `AppDataFolders` — before the exception hooks, the single-instance guard and every startup step — held by the app and its fault handlers, and handed to `ShellHost` (`ShellHostOptions.Logging`), which hands each service it makes an `ILogger<T>`, or the factory, by constructor; every window (`WindowServices.Logging`) and runtime (`RuntimeSessionServices.Logs`) is given it, and a feature whose constructor asks for an `ILogger<T>` is given one by the feature injection | Whether a fault the UI thread's handler caught is still worth handling — `DispatcherFaultPolicy` decides that; the logs only record |
+| `ShellLogging` (`Services/Logging/`) | The process's logs: one `ILoggerFactory` (Microsoft.Extensions.Logging) over the destinations each entry reaches, each keeping to its own level, file and format — the crash log (`CrashLogProvider`: `Error` and above, always, a file a day `crash-yyyy-MM-dd.log` in the config root, kept 10 days, 8 MB a day, a burst of identical faults written as five traces and a count), the session's log (`SessionLogProvider`: `Information` and above while Options → Shell → Enable safety logging is on, one `shell-<time>-<pid>.log` a session under `%LocalAppData%\Smile\nexaflow\logs`, which the AI host logs beside; what startup logs before the shell config loads is held in memory, then written out or dropped), the binding errors Avalonia reports, under `--uiTest` only (`BindingErrorLogProvider` → `binding-errors.log` in the config root, fed by the app's `BindingErrorSink`), and the startup profiler, under `--timing` only (`StartupTimings`, timing the milestones logged through `StartupMilestones`). Made first by `ShellLaunch.Start` from `AppDataFolders` — before the exception hooks, the single-instance guard and every startup step — held by the app and its fault handlers, and handed to `ShellHost` (`ShellHostOptions.Logging`), which hands each service it makes an `ILogger<T>`, or the factory, by constructor; every window (`WindowServices.Logging`) and runtime (`RuntimeSessionServices.Logs`) is given it, and a feature whose constructor asks for an `ILogger<T>` is given one by the feature injection | Whether a fault the UI thread's handler caught is still worth handling — `DispatcherFaultPolicy` decides that; the logs only record |
 | `ProviderManager` | Loads provider **assemblies** by file name; records provider/config **types**; owns the shared `ActivityManager`; owns the **global ref-counted provider instance pool** (`AcquireProviderSet`/`ReleaseProviderSet`). Each `ILlmProvider` is **model-bound** (model injected via `ProviderModel`): one *capability* instance per (type+config) for model enumeration, plus one *execution* instance per (type+config+**model**) the grid assigns — creating one loads nothing; cooled + disposed on last release. One per session, made by `ShellHost` with the app-wide services a provider may take, and handed to every window (`WindowServices`) and runtime (`RuntimeSessionServices`; the runtime carries it as `WorkspaceRuntime.ProviderPool`) | Holds provider **configs** — those live on the saved `Workspace` |
 | `ModelResidency` | Which pooled models stay loaded: those `ModelPreloadConfig` (**global**) loads ahead, warmed after the first window draws; any other let go once idle. Counts each use in `ModelUseHistory` — **machine-local**, `model-use.json` in the AI folder beside the models, not per workspace: the models are loaded once for every workspace, and what is worth loading ahead depends on this machine | Loading a model before first paint |
 | `BackgroundActivityManager` | The one activity/notification surface (passed to ProviderManager, every window, every ShellServices) | — |
@@ -117,7 +117,7 @@ A launch of a workspace already live opens a window on its runtime; tear-off and
 Every config (global or per-workspace) persists as `…\{configName}\config_{AssemblyVersion}.json`, so the filename records the version that wrote it. On load — `ConfigManager.Register` for global, `LoadFrom` for per-workspace — when the current-version file is absent but an older one exists, `ConfigManager` **migrates it forward** rather than discarding it:
 
 1. The newest older `config_*.json` is loaded with a **lenient field-by-field carry-over**: unknown JSON fields are skipped and missing ones keep their type defaults, so additive and removed fields need no code.
-2. A shape change the carry-over can't express (a rename or restructure) opts into **`IConfigMigration`** — a tiny one-method interface mirrored in `Features.Common` and `Providers.Common` (kept parallel so the layering rule holds; Core checks both). Its `MigrateFrom(previousJson, previousVersion)` runs right after the carry-over, with the raw old JSON in hand.
+2. A shape change the carry-over can't express (a rename or restructure) opts into **`IConfigMigration`** — a tiny one-method interface mirrored in `Features.Common` and `Providers.Common` (kept parallel so the layering rule holds; the session checks both). Its `MigrateFrom(previousJson, previousVersion)` runs right after the carry-over, with the raw old JSON in hand.
 3. The result is rewritten under the current version and the stale files are deleted (**write-then-delete**, so a failed write never loses the prior data).
 
 Every load is lenient per value, not only a migration's. A stored value that no longer reads as its property's type — written by a build where that property had another shape, such as an enum that became a string — is skipped, so the property keeps its default, and is logged as a fault through the logger the session's `ConfigManager` is made with, which the crash log keeps. A dev build and the installed release share one `config_{AssemblyVersion}.json` while their versions match, so without this either could stop the other from starting. A config implementing `IConfigMigration` is handed the raw old JSON, so recovering such a value during a migration is the hook's job and nothing is recorded.
@@ -130,7 +130,7 @@ Migrated configs are tracked apart from brand-new ones (`GetMigratedConfigs` vs 
 
 ### Per-`Workspace` — shared, saved (one instance per named workspace)
 
-A `Workspace` (`Core/Models/Workspace.cs`) is a named, themed, saved configuration. `Name`/`Color`/`Icon` and the default/last-session tabsets persist inline (in `WorkspacesConfig`); the shared services below are runtime-only (`[JsonIgnore]`), loaded once by `Workspace.EnsureSharedServicesLoaded`, with on-disk state under `…\Smile\nexaflow\Contexts\<Name>\` (folder name kept for compat):
+A `Workspace` (`Session/Models/Workspace.cs`) is a named, themed, saved configuration. `Name`/`Color`/`Icon` and the default/last-session tabsets persist inline (in `WorkspacesConfig`); the shared services below are runtime-only (`[JsonIgnore]`), loaded once by `Workspace.EnsureSharedServicesLoaded`, with on-disk state under `…\Smile\nexaflow\Contexts\<Name>\` (folder name kept for compat):
 
 | Member on `Workspace` | What it scopes | On disk |
 |-----------------------|----------------|---------|
@@ -145,7 +145,7 @@ A `Workspace` (`Core/Models/Workspace.cs`) is a named, themed, saved configurati
 
 ### Per-`WorkspaceRuntime` — live (one per live `Workspace`; can have many windows)
 
-A `WorkspaceRuntime` (`Core/Models/WorkspaceRuntime.cs`) runs one `Workspace` and owns its live services. `WorkspaceRuntimeFactory` builds it wired — assistant, shell services, file system, feature scope — and started; `WorkspaceRuntimes` holds it and moves it through its states (`WorkspaceRuntimeState`: Starting → Active ⇄ Dormant → Ended, each raised as `StateChanged`); `DisposeAsync` ends it, letting go of what it holds in order:
+A `WorkspaceRuntime` (`Session/Models/WorkspaceRuntime.cs`) runs one `Workspace` and owns its live services. `WorkspaceRuntimeFactory` builds it wired — assistant, shell services, file system, feature scope — and started; `WorkspaceRuntimes` holds it and moves it through its states (`WorkspaceRuntimeState`: Starting → Active ⇄ Dormant → Ended, each raised as `StateChanged`); `DisposeAsync` ends it, letting go of what it holds in order:
 
 | Member on `WorkspaceRuntime` | What it scopes |
 |------------------------------|----------------|
@@ -164,7 +164,7 @@ turning dormant. There is always at least one workspace.
 ### Per-window / per-tab
 
 - A **window** (`IWindowHost`) registers into its runtime's `ShellServices`. Several windows can share one runtime (tear-off / "open in new window"). Switching the dropdown moves *this* window to the other workspace's runtime: it joins that runtime first — so the session is never without a window — then leaves its own, whose tabs in it close; when it was the last window there, the workspace records its session and turns dormant. The window then shows the workspace it joined: the session that workspace left, when it was dormant; its startup tabs otherwise.
-- A **`Page`** (tab) is built by `FeatureManager.CreateTab(pageKind, runtime, params)` → the matching `IPageRegistration.CreatePageDefinition`. Its view-model is made lazily by `ViewModelFactory` and lives for the life of the tab; the view that draws it is Core's (`PageViews`), found by `[ViewFor]`.
+- A **`Page`** (tab) is built by `FeatureManager.CreateTab(pageKind, runtime, params)` → the matching `IPageRegistration.CreatePageDefinition`. Its view-model is made lazily by `ViewModelFactory` and lives for the life of the tab; the view that draws it is the app's (`PageViews`), found by `[ViewFor]`.
 
 ### Per-feature (assembly)
 
@@ -174,30 +174,33 @@ turning dormant. There is always at least one workspace.
 
 ## Module Responsibilities
 
-### Nexaflow.Core
+### Nexaflow.Shell
 
-The WPF app: the window chrome, tab strip, ribbon bar, breadcrumb bar and the AI input row, the views and view-models they
-are drawn with, and the WPF side of every port the session declares. Nothing in Core knows how to _render_ any individual
-page — it only knows how to _host_ them — and nothing of the session's lives here: Core adapts `Nexaflow.Host`.
+The app, drawn by Avalonia: the window chrome, tab strip, ribbon bar, breadcrumb bar and the AI input row, the views and
+view-models they are drawn with, the themes, and the Avalonia side of every port the session declares. Nothing in it knows
+how to _render_ any individual page — it only knows how to _host_ them — and nothing of the session's lives here: the app
+adapts `Nexaflow.Host`. What Avalonia cannot answer — monitors, the jump list, the power source, placement — sits behind
+`Platform/`, each with its Windows implementation.
 
 | File | Responsibility |
 |------|----------------|
-| `App.xaml.cs` | The WPF adapter over the session: opens `ShellHost` with what only WPF makes (`ShellPlatform`: `WpfUiThread`, `ShellClipboard`, `WpfFilePickers`, `WpfThemeHost`, `[ViewFor]` as the view marker, `ContentLanguages.Draws`, `WpfPictureFitting`, `WasapiSpeechDevices`, `WpfPrinting`, `WpfDiagramPictures`, `PageViews`), hands it the app's version, applies the appearance settings, builds windows, and ends the session in `OnExit`. Also the windowless `--prestart` daemon and the window it keeps ready while none is open (`StandbyWindow`), and the single-instance IPC that forwards a later launch (a new window on the workspace's runtime; an `--open` path goes to the one workspace with windows open, else the first) |
-| `MainWindow.xaml.cs` | Wires shell commands; creates `ShellViewModel`; handles ESC/breadcrumb clicks; routes its drops (`DropRouter`) and pastes (`ClipboardRouter`) |
-| `ViewModels/ShellViewModel.cs` | Per-window VM and the session's `IWindowHost`: pane/split layout, overlays, the AI bar's words and what it shows (the bar is the `IAssistantBar` its `AssistantRequests` answer through), toasts, workspace lifecycle commands; `SelectWorkspace` (in-place switch, blocked while a modal overlay is open); showing, closing and placing its window, its pickers' owner |
-| `ViewModels/ConfigPageModels.cs` | The page a config is edited on where it has one of its own: the view marked `[ViewFor]` its model — its config, or the view-model a Core page that shows the session draws |
+| `Program.cs` · `Lifetime/ShellLifetime.cs` | The process: Avalonia started with the app's own lifetime, which keeps the open windows, ends the app when the session is idle and nothing keeps it resident, and restarts it on a reset |
+| `Lifetime/ShellLaunch.cs` | The adapter over the session: opens `ShellHost` with what only the app makes (`ShellPlatform`: `AvaloniaUiThread`, `AvaloniaShellClipboard`, `AvaloniaFilePickers`, `ShellAppearance`, `[ViewFor]` as the view marker, `ContentLanguages.Draws`, `AvaloniaPictureFitting`, `WasapiSpeechDevices`, `ForemostWindowPrinting`, `AvaloniaDiagramPictures`, `PageViews`), hands it the app's version, builds windows, and ends the session. Also the windowless `--prestart` daemon and the window it keeps ready while none is open (`StandbyWindow`), and the single-instance IPC that forwards a later launch (a new window on the workspace's runtime; an `--open` path goes to the one workspace with windows open, else the first) |
+| `Windows/NexaWindow.axaml.cs` | The window: its chrome, panes and overlays; routes its drops (`DropRouter`) and pastes (`ClipboardRouter`) |
+| `ViewModels/NexaWindowViewModel.cs` | Per-window VM and the session's `IWindowHost`: pane/split layout, overlays, the AI bar's words and what it shows (the bar is the `IAssistantBar` its `AssistantRequests` answer through), toasts, workspace lifecycle commands; `SelectWorkspace` (in-place switch, blocked while a modal overlay is open); showing, closing and placing its window, its pickers' owner |
+| `ViewModels/ConfigPageModels.cs` | The page a config is edited on where it has one of its own: the view marked `[ViewFor]` its model — its config, or the view-model a shell page that shows the session draws |
 | `Services/PageViews.cs` | The view each open page is drawn with (`IPageViews` to the session) |
-| `Services/WindowManager.cs` | Static DPI/monitor/cursor maths only — tab/window lifecycle is `ShellServices` |
-| `ViewModels/RibbonEditorViewModel.cs` | Ribbon customization on a deep-cloned draft, committed and saved once on Done; its view (`Controls/RibbonEditor.xaml`) exists only while it is open |
+| `Themes/` | The themes as Avalonia theme variants over Fluent (`ThemeManager`, `NexaThemes`), their palettes (`Colors.<Theme>.axaml`, `Tokens.axaml`), the shared looks (`Styles.axaml`, `ControlThemes.axaml`) and each theme's scene |
+| `ViewModels/RibbonEditorViewModel.cs` | Ribbon customization on a deep-cloned draft, committed and saved once on Done; its view (`Controls/Ribbon/RibbonEditor.axaml`) exists only while it is open |
 | `Models/RibbonItem.cs` | A ribbon item as the window draws and edits it, made from and saved as the session's `RibbonEntry` |
-| `Controls/RibbonItemButton.cs` | The one ribbon button visual — bar, editor strip and shape gallery — in any shape and colours |
-| `Controls/TabStrip.xaml.cs` | Renders tabs; emits tearoff drag events |
-| `Controls/BreadcrumbBar.xaml.cs` | Renders segments; dispatches `TargetPageKind` clicks back to shell |
+| `Controls/Ribbon/RibbonItemButton.cs` | The one ribbon button visual — bar, editor strip and shape gallery — in any shape and colours |
+| `Controls/TabStrip.axaml.cs` | Renders tabs; emits tearoff drag events |
+| `Controls/BreadcrumbBar.axaml.cs` | Renders segments; dispatches `TargetPageKind` clicks back to shell |
 | `Help/` | The ? above Options / F1 (`HelpPaneController`): opens the Help page (`Nexaflow.Features.Help`, by its page kind, `IHelpPageModel.PageKind`) for the page in use in the pane beside it — splitting if need be — follows that pane's page until the reader moves within help (`IHelpPageModel.IsPinned`), and closes when pressed while showing it |
 
 ### Nexaflow.Session
 
-The shell session and the workspaces' lifetimes, WPF-free: everything every workspace shares, and each live workspace's
+The shell session and the workspaces' lifetimes, toolkit-free: everything every workspace shares, and each live workspace's
 runtime. It names no UI toolkit, nor does anything it references (`SessionAssemblyRulesTests`); it never references the
 assistant or the host.
 
@@ -213,7 +216,7 @@ assistant or the host.
 | `Services/WorkspaceManager.cs` | The saved `Workspaces` list; `Add`/`Clone`/`Rename`/`Remove`/`DeleteWorkspace`, orphaned-data quarantine |
 | `ProviderManager.cs` | Loads provider **assemblies** + records provider/config **types**; `LoadProviderConfigs(dir)` + the ref-counted pool `AcquireProviderSet`/`ReleaseProviderSet`. Instances are model-bound (capability per config + execution per config+model); an execution instance is followed by `ModelResidency`, which loads its model ahead or lets it go idle, and cools with its pool lifetime |
 | `ProviderSet.cs` | A runtime's acquired provider **instances** + the workspace's configs + assembly map + pool keys |
-| `AI/AiConfig.cs` | Per-workspace AI ability config (`Columns` + each ability's `AbilityChain` of columns in `Assignments`); drawn by Core's `AiAbilityGridControl` |
+| `AI/AiConfig.cs` | Per-workspace AI ability config (`Columns` + each ability's `AbilityChain` of columns in `Assignments`); drawn by the app's `AiAbilityGridControl` |
 | `AI/AiConfigDraft.cs` | An edit of an `AiConfig`: chains kept to columns that exist and serve their ability, a Local model joining every row of its job, which provider × kind can add a column, what is changed, and `Apply` |
 | `ConfigRequirements.cs` | What a config's attributes say: `[Required]` settings complete (`IsComplete`) or all-or-none (`RequiredAllOrNone`), `[MandatorySetup]`, which properties are settings, putting an edited copy back, holding a typed value, and which setting greys out another |
 | `AppRuns.cs` | This run against the last: a first run, an update, and recording this version as run |
@@ -231,7 +234,7 @@ assistant or the host.
 
 ### Nexaflow.Assistant
 
-Each workspace runtime's assistant, WPF-free. It consumes the session; the session holds it only as `IWorkspaceAssistant`
+Each workspace runtime's assistant, toolkit-free. It consumes the session; the session holds it only as `IWorkspaceAssistant`
 (the `IAIService` features see, plus the providers it is handed and takes back), made by `WorkspaceAssistants`.
 
 | File | Responsibility |
@@ -272,7 +275,7 @@ The contract layer. Every feature depends on this; nothing else does.
 | `IBackgroundTask.cs` | Self-contained background work (`Description` + `RunAsync`) handed to `IShellServices.QueueBackgroundTask` |
 | `IFeatureConfig.cs` | Marks a POCO as a config section; discovered and instantiated by `FeatureManager` |
 | `IContext.cs` / `FileSystemContext.cs` | Typed context objects offered by ViewModels via `IPageViewModel.GetContextObject()` |
-| `ClientTools/*.cs` | Agent-loop contracts: `IClientTool`/`ClientToolBase`/`DelegateClientTool`, `ClientToolParameter`, `ToolSafety`, `ToolCall`, `ToolResult`, `ClientPlan`, `IToolApprovalCoordinator`, the shared `ToolArgs` argument reader. Contracts only — the Core-only wire-protocol parser (`ClientBlockParser`, `ParsedAssistantTurn`) lives in `Core/Services/Agent/` |
+| `ClientTools/*.cs` | Agent-loop contracts: `IClientTool`/`ClientToolBase`/`DelegateClientTool`, `ClientToolParameter`, `ToolSafety`, `ToolCall`, `ToolResult`, `ClientPlan`, `IToolApprovalCoordinator`, the shared `ToolArgs` argument reader. Contracts only — the assistant's wire-protocol parser (`ClientBlockParser`, `ParsedAssistantTurn`) lives in `Assistant/Agent/` |
 | `ConfigAttributes.cs` | `[ConfigDisplayName]`, `[FolderPath]`, `[FilePath]`, `[ListSource]`; an Options page of its own implements `ICustomConfigApply` / `IConfigChangeTracker` |
 | `AiResponse.cs` | `AiResponse` record returned by `IAIService.RunAgentAsync` |
 | `ConversationRecord.cs` | Chat conversation + message list + attachments |
@@ -289,26 +292,25 @@ The contract layer. Every feature depends on this; nothing else does.
 Each feature assembly follows the same internal structure:
 
 - One or more `*PageRegistration : IPageRegistration` (a few are named `*TabRegistration` but implement the same interface) — factory entry points, injected with `IShellServices` and any `IFeatureConfig` the assembly declares
-- `ViewModels/` — MVVM Toolkit `ObservableObject` view models; never reference Core
+- `ViewModels/` — MVVM Toolkit `ObservableObject` view models; never reference the app
 - Optional: `Model/` — what a page is when that is more than its view needs: where it is, what it lists, what it does and what the assistant is given, named in no UI toolkit and in none of the view-models over it (`FeatureModelRulesTests`), so every toolkit's view-model shows the same model. The file browser's is `FileSystemModel`
-- `Views/` — WPF `UserControl`s, each marked `[ViewFor(typeof(ItsViewModel))]` and taking that view-model in its one constructor; Core makes them (`Visuals.Common/Viewing/ViewRegistry`)
+- `Views/` — Avalonia `UserControl`s, each marked `[ViewFor(typeof(ItsViewModel))]` and taking that view-model in its one constructor; the app makes them (`Visuals.Avalonia.Common/Viewing/ViewRegistry`)
 - Optional: `IQueryHandler` implementations registered globally or resolved from the active ViewModel
 - Optional: `IFileAction` / `IFolderAction` implementations for file browser context menus
 - Optional: `IFeatureConfig` POCO for persisted settings (auto-discovered by `FeatureManager`)
 
 ### Shared UI (Nexaflow.Visuals.*)
 
-Non-contract UI shared across features and Core. Features may reference these (they are not `Features.Common`, but they carry no contracts — only controls/converters), and they never reference Core or a feature.
+Non-contract UI shared across features and the app. Features may reference these (they are not `Features.Common`, but they carry no contracts — only controls/converters), and they never reference the app or a feature.
 
 | Assembly | Holds |
 |----------|-------|
-| `Nexaflow.Visuals.Common` | Reusable WPF controls (`ModalCard`, `SearchBox`, `ZoomChip`) and the value converters (`BoolToVisibilityConverter`, `InverseBoolToVisibilityConverter`, `NullToBoolConverter`, …) used in nearly every feature view; and the UI-string seam, `Localization/` — `Str.Get` / `{loc:Str Key}`, whose source Core sets at startup ([localization.md](localization.md)); and `Locate/` — the `locate:` link scheme and the animated lasso it throws round a control on screen |
-| `Nexaflow.Visuals.Viewport` | A view that pans and zooms what it shows: `PanZoomSurface` (cursor-anchored zoom, drag to pan, an overview minimap, fit and 1:1) over its toolkit-free geometry, `PanZoomMiniMap`; and `ViewportFit` — fit, actual size and cursor-anchored zoom — for a view that owns its own transform. Used by the image collage, the executable inspector's dependency graph, DICOM and SVG. Its Avalonia counterpart is `PanZoomSurface` and `ViewportFit` in `Nexaflow.Visuals.Avalonia.Common` (`Viewport/`), over `Nexaflow.Interaction`'s `PanZoomGeometry`, which the scratchpad's corkboard is drawn on |
-| `Nexaflow.Visuals.Tables` | `VirtualizedRowsControl`: a table of more rows than can be realised at once, drawn from a window its host keeps filled, under sortable, resizable column headers; with the column and row view-models it binds (`VirtualizedColumn`, `VirtualizedRow`). Used by the Tabular viewer and the HDF5 data table |
-| `Nexaflow.Markdown` | Content in every language, WPF-free: the syntax and layout trees, each language's parser, stages and builder, and the text engine (`Engine/`) — `ContentEngine` and each view's `ContentEditor`, holding the caret, selection, history, find and the view, and deciding what is laid, shown and done for each key and press. Nothing in it names a UI toolkit (`EngineAssemblyRulesTests`), so it carries over to whatever draws it ([markdown-ast.md](markdown-ast.md#ownership)) |
-| `Nexaflow.Visuals.Text` | Text shown and written in, drawn in WPF: `NexaTextSurface` — read-only or not, a document or one block of a language — paints the engine's layout on one element and turns WPF's keys, pointer, scrolling, commands and screen reader into the engine's calls; with it the margins, the clipboard's formats and the WPF medium and painters. Every text host uses it, from AIChat's `ConversationView` to the Code, Text, Logs and Markdown pages and the Solver's formula field |
+| `Nexaflow.Visuals.Avalonia.Common` | Reusable controls (`ModalCard`, `SearchBox`, `ZoomChip`) and the value converters used in nearly every feature view; the views' registry (`Viewing/ViewRegistry`); the UI-string seam, `{loc:Str Key}` over `Str`, whose source the app sets at startup ([localization.md](localization.md)); `Locate/` — the `locate:` link scheme and the animated lasso it throws round a control on screen; `Dropping/` — every drag and paste routed to what takes it; and `Viewport/` — `PanZoomSurface` (cursor-anchored zoom, drag to pan, an overview minimap, fit and 1:1) and `ViewportFit`, over `Nexaflow.Interaction`'s `PanZoomGeometry`, used by the image collage, the executable inspector's dependency graph, DICOM, SVG and the scratchpad's corkboard |
+| `Nexaflow.Visuals.Avalonia.Icons` | The controls that draw an icon (`IconGlyph`, `IconLabel`, `ResourceIcon`, `FileIcon`, `CloudStatusIcon`), and every face the app ships, opened from one shelf (`AvaloniaFonts`) |
+| `Nexaflow.Markdown` | Content in every language, toolkit-free: the syntax and layout trees, each language's parser, stages and builder, and the text engine (`Engine/`) — `ContentEngine` and each view's `ContentEditor`, holding the caret, selection, history, find and the view, and deciding what is laid, shown and done for each key and press. Nothing in it names a UI toolkit (`EngineAssemblyRulesTests`), so it carries over to whatever draws it ([markdown-ast.md](markdown-ast.md#ownership)) |
+| `Nexaflow.Visuals.Avalonia.Text` | Text shown and written in: `NexaTextSurface` — read-only or not, a document or one block of a language — paints the engine's layout on one element and turns Avalonia's keys, pointer, scrolling, commands and the screen reader's text pattern into the engine's calls; with it the margins, the clipboard's formats, the Avalonia medium and painter, and printing. Every text host uses it, from AIChat's `ConversationView` to the Code, Text, Logs and Markdown pages and the Solver's formula field |
 
-**Theme/styles:** application brushes **and** shared control styles live in the app-merged `Nexaflow.Core/Themes/Styles.xaml`. Feature XAML references them by `{StaticResource <key>}` — there is no assembly reference; the lookup resolves up the tree to `Application.Resources`. Define a shared style there once rather than copy-pasting per view.
+**Theme/styles:** the palette's tokens (`Nexaflow.Shell/Themes/Tokens.axaml`, each theme's `Colors.<Theme>.axaml`) and the shared looks (`Styles.axaml`, `ControlThemes.axaml`) are the app's. A feature's view reaches them by `{DynamicResource <key>}` — there is no assembly reference; the lookup resolves up the tree to the application's resources, in the active theme variant. Define a shared style there once rather than copy-pasting per view ([theming.md](theming.md)).
 
 ### Nexaflow.Providers.*
 
@@ -491,10 +493,10 @@ never through a control. `Reinitialize` is called whenever the shell shows the p
 
 The view is the UI layer's concern. Mark it `[ViewFor(typeof(MyViewModel))]` and give it one constructor taking the
 view-model; `FeatureCatalog` records it (in feature assemblies and in `Nexaflow.Visuals.*`), `ViewRegistry`
-(`Visuals.Common/Viewing/`) makes it — a view-model no view names is drawn by the view of the type it derives from —
-and Core's `PageViews` keeps one per page until the tab closes, so a tab moved between panes or windows keeps its
+(`Visuals.Avalonia.Common/Viewing/`) makes it — a view-model no view names is drawn by the view of the type it derives from —
+and the app's `PageViews` keeps one per page until the tab closes, so a tab moved between panes or windows keeps its
 view. A page whose view-model or view cannot be made is drawn by `PageLoadErrorView` saying why. Because nothing in a
-page's contract is WPF's, another toolkit can draw the same view-models with views of its own.
+page's contract names a UI toolkit, another toolkit could draw the same view-models with views of its own.
 
 A view-model holds what its view needs. A page that is more than that keeps the rest in the feature's model, in its
 `Model/` folder: plain classes, observable where a view-model follows them, that name no UI toolkit and none of the
@@ -502,7 +504,7 @@ view-models over them (`FeatureModelRulesTests`). The page's view-model wraps on
 needs — the words it shows, its timers, its pickers; another toolkit's view-model wraps the same model, and what acts
 on a page from outside its view — client tools, a drop target — takes the model, so it serves both. The file browser is
 the pattern: `FileSystemModel` holds the tab's `FolderLocation`, `FolderListing`, `FolderNavigation`, `FileCreation`,
-`SelectionActions` and `FolderAssistance`, and `FileSystemViewModel` is the WPF view's view of it.
+`SelectionActions` and `FolderAssistance`, and `FileSystemViewModel` is its view's view of it.
 
 The same holds for what a contract hands out to be shown inside a feature's own surface — a page's context preview, a
 folder viewlet. Those are models too, and the feature hosting them places a `ModelHost` (`Visuals.Common/Viewing/`),
@@ -584,7 +586,7 @@ To make a page *searchable*, don't write a handler at all — implement `ISearch
 
 ### `IFileAction` / `IFolderAction` / `IFileCreateAction` — File browser context actions
 
-Implement in the assembly that owns the concern. `FileSystemFeatureRegistry` (in Core — **not** `FeatureManager`) discovers these across Core and the feature assemblies. Actions that open a viewer tab belong in the feature that owns the viewer; system-level actions (copy, rename…) belong in `Nexaflow.Core.FileActions`.
+Implement in the assembly that owns the concern. `FileSystemFeatureRegistry` (in `Nexaflow.Features.WindowsFileSystem` — **not** `FeatureManager`) discovers these across the feature assemblies. Actions that open a viewer tab belong in the feature that owns the viewer; system-level actions (copy, rename…) belong in the WindowsFileSystem feature.
 
 Actions are matched to files via `ExperienceId` — a hierarchical path (e.g. `"/image"`, `"/binary/installer"`) that `FileMapManager` resolves against the selected file. Constructor dependencies (e.g. `IShellServices`, and the runtime's `IVirtualFileSystem` for an action that touches files) are injected on resolution; show modal prompts via `IShellServices.ShowPrompt` / `ShowConfirmation`.
 
@@ -623,7 +625,7 @@ shellServices.QueueBackgroundTask(myBackgroundTask, onComplete: ok => …);
 shellServices.ShowOverlay(new MyOverlayVm());   // feature-defined shell-modal overlay; CloseOverlay() to dismiss
 ```
 
-A feature can show its own **shell-modal overlay**: pass any view-model to `ShowOverlay`. The Avalonia shell's overlay host (`NexaWindow`) draws it with the view marked `[ViewFor]` its type, made by the window's `ViewRegistry` as a page's view is, so the overlay's view lives in the feature beside its pages'; the WPF app's `MainWindow` matches a `DataTemplate` on the VM's type, shipped in a `ResourceDictionary` advertised through the feature's `IThemeContribution`. Implement `IShellOverlay` on the VM to opt into backdrop-click dismissal. The Options and Configure panels ride that same host (`OverlayCoordinator.ActiveOverlay`, one at a time, ranked feature overlay → Options → Configure).
+A feature can show its own **shell-modal overlay**: pass any view-model to `ShowOverlay`. The window's overlay host (`NexaWindow`) draws it with the view marked `[ViewFor]` its type, made by the window's `ViewRegistry` as a page's view is, so the overlay's view lives in the feature beside its pages'. Implement `IShellOverlay` on the VM to opt into backdrop-click dismissal. The Options and Configure panels ride that same host (`OverlayCoordinator.ActiveOverlay`, one at a time, ranked feature overlay → Options → Configure).
 
 The built-in **questions** — confirmation and prompt — get a host of their own above it (`ActiveModal`), because a panel is what raises most of them: the Options page's own Delete button asks before removing a workspace, and a question rendered in the panel's host would sit behind the panel where nobody can reach it, or replace it and take its unapplied edits down with it. So a question layers over whatever is open and hands the host back untouched when it is answered, Escape and the backdrop close the topmost thing only, and `ConfirmationVisible` / `PromptVisible` keep driving airspace coverage as before.
 
@@ -655,7 +657,7 @@ The title and each label are string-table keys, so the section reads in the acti
 
 For a fully custom options UI, mark the control as the view of the config — `[ViewFor(typeof(MyConfig))]`, with a constructor
 taking it — and implement `ICustomConfigApply` on the control. The config names no control, so it stays free of any UI toolkit,
-as a page's view-model does. The page is made through that constructor and reaches no service itself: a Core page that shows the
+as a page's view-model does. The page is made through that constructor and reaches no service itself: a shell page that shows the
 session — About, Shell, Workspaces — draws instead a view-model `ConfigPageModels` makes from the session's services, which the
 window hands its Options and Configure panels and the app its setup wizard.
 
@@ -677,8 +679,8 @@ Two rules the shell applies so it composes cleanly:
 - **The active page gets first refusal, then shell globals** (Ctrl+Tab → AI input, Ctrl+W → close tab). So a
   page may claim a key the shell would otherwise take.
 
-A key is a `ConsoleKey` (a Windows virtual key) and what is held a `KeyModifiers`; Core's `KeyTranslation` is the one
-place WPF's keys become those.
+A key is a `ConsoleKey` (a Windows virtual key) and what is held a `KeyModifiers`; the app's `KeyTranslation` is the one
+place Avalonia's keys become those.
 
 ```csharp
 public bool CanProcessKey(ConsoleKey key, KeyModifiers modifiers)
@@ -696,9 +698,9 @@ public bool ProcessKey(ConsoleKey key, KeyModifiers modifiers)
 ### `IDropTarget` — drag and drop
 
 Every drag over a window — from Windows, another application or the app itself — goes through one `DropRouter`
-(`Nexaflow.Visuals.Common/Dropping/`, attached by `MainWindow`). A feature never sets `AllowDrop` for one or handles a
+(`Nexaflow.Visuals.Avalonia.Common/Dropping/`, attached by `NexaWindow`). A feature never sets `AllowDrop` for one or handles a
 drag event: it says what it takes (`AcceptedKinds`), what a drop would do (`OfferDrop`, asked as the pointer moves, so
-it touches no disk) and takes it (`AcceptDropAsync`). Nothing in the contract is WPF's.
+it touches no disk) and takes it (`AcceptDropAsync`). Nothing in the contract names a UI toolkit.
 
 A target registers by where it is:
 
@@ -710,7 +712,7 @@ A target registers by where it is:
 | the ribbon | `IRibbonPinHandler` — what a drop becomes as buttons |
 | the AI bar | `IChatDropHandler` — what a drop becomes as text |
 
-The tabs are Core's own target: a file dropped there is raised as a `FileViewRequest`, a link as itself.
+The tabs are the shell's own target: a file dropped there is raised as a `FileViewRequest`, a link as itself.
 
 - **The innermost surface wins, a target or a control's own handling alike.** Words over a text box are the box's; a
   file over it, which the box refuses, goes to the targets around it. `OfferDrop` returning null passes to the surface
@@ -725,7 +727,7 @@ The tabs are Core's own target: a file dropped there is raised as a `FileViewReq
   `Contains(Files)` still tells files that were somewhere from content that had nowhere. A target that fails before it
   first waits is reported and the source told nothing was done; one that fails later is reported once it does.
 - **The source is never told its files were moved**, which is leave to delete them: a target that moves does the whole
-  move. A drag from elsewhere that nothing takes is refused — WPF's own default answer is Move.
+  move. A drag from elsewhere that nothing takes is refused, rather than answered with the platform's default of Move.
 - **Looking never launches.** `FileViewRequest` opens the viewer for the type, or text or bytes where none is mapped.
 - **A control's own gesture stays its own**: a list reordering, a layer dragged onto another. It carries a kind of its
   own, and the router leaves it with the control that set `AllowDrop` for it.
@@ -739,8 +741,8 @@ there (`OfText`, `OfImage`, `OfFiles`, `With`, and an app's own kind that is wor
 throws for a clipboard another application holds open: a read gives what it could, a write says whether it happened.
 `Kinds` says which shared kinds it holds without opening it — current after the app's own writes, and read again at the
 latest when the app is next activated, or sooner where the platform says so (`KindsChanged`) — so whether Paste can do
-anything is a question a command answers whenever asked. The WPF app's is `ShellClipboard`, through `WindowsDragPayload`
-and `WindowsDataObject`.
+anything is a question a command answers whenever asked. The app's is `AvaloniaShellClipboard`, read through
+`DataTransferPayload`.
 
 - **A view-model reaches it as `IShellServices.Clipboard`.** A control with no view-model reaches the one its window
   offers — `ClipboardRouter.Clipboard`, inherited by everything a window shows, popups included, and offered to the
@@ -786,7 +788,7 @@ they made themselves. `ResolveInFolder` is the stricter test for a new file — 
 
 - **A page's own tools** test against their page's grant: the file system tools (`FsTool.TryResolve`), Search's
   `index_coverage`, the product graph's edits (only under the product folder).
-- **Core's tools** are built per run in `AIService.GatherContext` with the run's scope (`RunScope.Of(page)`): the
+- **The assistant's own tools** are built per run in `AIService.GatherContext` with the run's scope (`RunScope.Of(page)`): the
   generation tools read pictures only from it and save only into a folder in it; `ask_local_model` reads only files in
   it; `open_page` refuses a parameter the page does not declare and holds each declared `PageParameter.OnDisk` value to
   it (a web address is no place on disk).
@@ -820,7 +822,7 @@ Nexaflow's host process runs **non-elevated** (`asInvoker`) — always. When a f
 action (kill a protected process, write HKLM, control a service, set a machine-scope environment
 variable), it calls **`IShellServices.RunElevatedAsync(ElevatedRequest)`**:
 
-1. `Services/Elevation/ElevatedBridgeLauncher.cs` (Core) opens a private message-mode named pipe and
+1. `Services/Elevation/ElevatedBridgeLauncher.cs` (Session) opens a private message-mode named pipe and
    launches `PrivilegeBridge.exe` **elevated** — one UAC prompt — authenticating the connection with a
    one-time token.
 2. The request DTO ships over the pipe (never on the command line); the bridge dispatches to the
@@ -829,7 +831,7 @@ variable), it calls **`IShellServices.RunElevatedAsync(ElevatedRequest)`**:
    as a typed `ElevatedErrorKind`, not an exception storm.
 
 **Layering:** `Nexaflow.Elevation.Contracts` is a pure DTO leaf (`ElevatedRequest`/`ElevatedResult`/
-`Operations`/pipe framing) referenced by `Features.Common` (for the `RunElevatedAsync` signature), Core
+`Operations`/pipe framing) referenced by `Features.Common` (for the `RunElevatedAsync` signature), the session
 and the bridge. `Nexaflow.PrivilegeBridge` is a standalone `requireAdministrator` exe **outside** the
 in-process layering — `Nexaflow.Host.Deploy.targets`, which the app's csproj imports, copies it beside the app
 (`ReferenceOutputAssembly=false` with `HelperFolder="PrivilegeBridge"`, which the `CopyHelperExes` target in
@@ -843,7 +845,7 @@ in-process layering — `Nexaflow.Host.Deploy.targets`, which the app's csproj i
 
 An operation may carry its logic in an IO leaf the bridge references rather than in the bridge itself: the USB
 operations are thin adapters over `Nexaflow.IO.Usb`'s `InboxWinUsbBinder`, so the take-over policy the client
-checks before prompting is the same code the bridge enforces. Such a leaf must stay free of WPF and of anything
+checks before prompting is the same code the bridge enforces. Such a leaf must stay free of any UI toolkit and of anything
 that would widen what the elevated process loads.
 
 The bridge has one way in besides its pipe: `--usb-restore-all`, which the uninstaller runs as SYSTEM before the
@@ -856,15 +858,15 @@ app's files go. It takes no other input and restores only what the admin-owned m
 ### Startup
 
 ```
-App.OnStartup
+ShellLaunch.Start (once ShellLifetime.Run has started Avalonia)
   → AppDataFolders.ForThisProcess()                         ← %AppData% + %LocalAppData%\Smile\nexaflow, or the root
         NEXAFLOW_CONFIG_DIR sets apart
   → ShellLogging.Open(the folders, --uiTest, --timing)      ← the process's logs, before anything that writes to them:
-        the exception hooks (the UI thread's judged by DispatcherFaultPolicy), WPF's binding trace under --uiTest,
-        the single-instance guard, every startup step
+        the exception hooks (the UI thread's judged by DispatcherFaultPolicy), Avalonia's binding log under --uiTest
+        (BindingErrorSink), the single-instance guard, every startup step
   → single-instance IPC listener                            ← a later launch never waits behind start-up
-  → new ShellHost(options (the folders, --reset, --uiTest, the logs), ShellPlatform(WPF UI thread, clipboard, folder
-        watcher, ApplyAppearance, page views)):
+  → new ShellHost(options (the folders, --reset, --uiTest, the logs), ShellPlatform(Avalonia UI thread, clipboard,
+        pickers, appearance, page views)):
       → new ConfigManager(the folders, its logger)          ← the session's configuration, handed by constructor to
             whatever reads or writes a config
       → the session's log turned on or off by ShellConfig.SafetyLogging, once it has loaded
@@ -896,8 +898,8 @@ App.OnStartup
   → WorkspaceRuntimes.Open(workspace)                       ← its runtime: running, resumed, or built by
         WorkspaceRuntimeFactory — workspace.EnsureSharedServicesLoaded, AIService + ShellServices +
         FeatureScope made with it, AcquireProviderSet(pool) → register providers, mount its connections
-  → new MainWindow(WindowServices, runtime)                 ← window on ONE runtime at a time
-      → ShellViewModel(WindowServices, runtime)   (CurrentRuntime = runtime)
+  → new NexaWindow(WindowServices, runtime)                 ← window on ONE runtime at a time
+      → NexaWindowViewModel(WindowServices, runtime)   (CurrentRuntime = runtime)
           → ribbon binds runtime.Workspace → RibbonViewModel.SetWorkspace → workspace.Ribbon.Entries (shared layout)
           → OpenWorkspaceTabs()   ← the session it left when resumed from dormancy, its startup tabs otherwise
   → win.Show(); its first frame → ShellHost.FirstWindowDrawn (models load ahead); ShellHost.StartBackground (warm-up)
@@ -1030,8 +1032,9 @@ dialog: its view-model hands an `IPrintable` to the `IPrinting` it was given, an
 - **`IPrintedSheets`** — the sheets, asked for one at a time as the printer takes them, so a long document holds one sheet's
   tree at a time.
 - **`IPrinting`** — the platform's printer, supplied by the UI app in `ShellPlatform.Printing` and given to features as an
-  app-wide tool. Under WPF it is `WpfPrinting`: the print dialog, then `SheetPaginator`, which paints each sheet with
-  `WpfPainter`, the painter the screen uses.
+  app-wide tool. The app's is `ForemostWindowPrinting` over `AvaloniaPrinting`: the print panel, then `XpsSheets`, which
+  paints each sheet with `AvaloniaPainter`, the painter the screen uses, into an XPS document written straight into the
+  Windows spooler.
 
 A new kind of page that prints writes an `IPrintable` and takes `IPrinting` in its registration; a new UI toolkit writes an
 `IPrinting` and nothing else changes.
@@ -1044,9 +1047,8 @@ The installer is its own solution, `NexaflowSetup.slnx`: `nexaflowSetup` builds 
 on a broken product tree (`ValidateSnaplinks`), `aihostSetup` the MSI that installs the AI host as the machine's service
 (installed by the bundle where its Install page's `InstallAiHost` asks — [local-ai.md](local-ai.md)), and
 `nexaflowBundle` the WiX Burn bundle released as the setup exe.
-The app in the MSI is the Avalonia shell: `Nexaflow.Shell`, published as `Nexaflow.exe` precompiled (ReadyToRun) into a
-staging folder with the features it references, its helpers and the language packs, and harvested from there. The WPF
-app (`NexaflowWpf.exe`) is not packaged.
+The app in the MSI is the shell: `Nexaflow.Shell`, published as `Nexaflow.exe` precompiled (ReadyToRun) into a
+staging folder with the features it references, its helpers and the language packs, and harvested from there.
 The bundle's chain puts what the app needs from Windows in place before the MSI. Each prerequisite is an `ExePackage`
 whose installer is downloaded only when a registry search finds the machine without it; it is permanent (uninstalling
 Nexaflow leaves it) and vital (a failure stops the chain before the MSI).

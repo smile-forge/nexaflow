@@ -173,7 +173,7 @@ note saying why. An absent concern is the weaker and correct statement for a nod
 visual at all. The practical difference shows up later: when such a component *does* grow a visual
 aspect, adding the concern is obvious, whereas someone facing a `theming=shouldnt` first has to work out
 whether it means "no UI here" or "we decided against theming this UI" — and only one of those is safe to
-flip. A WPF-free backend, a console tool, a pure grammar or a parser has no `theming` concern at all.
+flip. A toolkit-free backend, a console tool, a pure grammar or a parser has no `theming` concern at all.
 
 What each `tests` concern should be backed by — one journey on the UI node, one unit test per leaf — is
 [testing.md → What a feature's tests look like](testing.md#what-a-features-tests-look-like).
@@ -649,7 +649,7 @@ The weakest area: **the graph understands the application better than the buildi
 | What are the entry points? | `ask 'grep "static.*void Main" \| source'` | 🟡 — text search; **there is no `entrypoints` verb and no entry-point node kind** |
 | What scheduled/background jobs exist? | `graph search BackgroundActivity` — naming convention, not structure | 🟡 |
 | What build/deployment entry points exist? | The installer (`.wxs`/`.wixproj`) and MSBuild logic read as XML; build scripts (`.ps1`) and CI (`.yml`) are unparsed | 🟡 |
-| What HTTP endpoints exist? | — | ❌ none in a WPF app; also no extractor if there were |
+| What HTTP endpoints exist? | — | ❌ none in a desktop app; also no extractor if there were |
 | What message/event consumers exist? | — | ❌ C# `event`/`+=` wiring produces no edge (`graph-event-edges`) |
 | What public APIs does it expose? | `visibility` is on every type and member node, but there is no verb that assembles "the public surface of assembly X" | 🟡 |
 | For each entry point, what code does it reach? | — | ❌ needs an entry-point kind to start `paths` from |

@@ -9,8 +9,7 @@ namespace Nexaflow.Tests.Features.Notebook;
 /// One-pass UI journey for the Notebook viewer: opens the sample <c>.ipynb</c> through the explicit <b>"ShowNotebookAction"</b> ActionStrip
 /// button, then checks what the page shows and does — the cells with the outputs stored with them, the outline whose line brings its cell to
 /// the top, the zoom chip and its presets, and a <c>?</c> search from the AI bar with its chip's stepping and clearing — soft-asserting each so
-/// a single gap doesn't hide the rest. The notebook is read-only, so nothing here writes the sample. The page ships with the Avalonia app, so
-/// it runs with NEXAFLOW_TEST_JOURNEY_APP=Shell.
+/// a single gap doesn't hide the rest. The notebook is read-only, so nothing here writes the sample.
 ///
 /// Interactive desktop only — run with --filter "TestCategory=UI".
 /// </summary>

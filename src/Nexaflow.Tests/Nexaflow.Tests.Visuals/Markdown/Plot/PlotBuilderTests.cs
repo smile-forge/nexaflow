@@ -1,12 +1,12 @@
 using System.Linq;
-using System.Windows.Media;
+using Avalonia.Media;
 using Nexaflow.Markdown.Plot;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout.Plot;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -35,7 +35,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void ASettingThatWillNotRead_IsMarkedWhereItIsWritten() => UiThread.Run(() =>
+    public void ASettingThatWillNotRead_IsMarkedWhereItIsWritten() => VisualsSession.OnUi(() =>
     {
         // A setting nobody can read is a question about the whole picture, so the block is shown as written — with the value
         // at fault marked, not the whole block.
@@ -57,14 +57,14 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void EveryRowOfTheTableIsAMark() => UiThread.Run(() =>
+    public void EveryRowOfTheTableIsAMark() => VisualsSession.OnUi(() =>
     {
         Assert.AreEqual(3, Marks(Lay(Cars)).Length);
     });
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void AHeaderIsNotAMark() => UiThread.Run(() =>
+    public void AHeaderIsNotAMark() => VisualsSession.OnUi(() =>
     {
         // It names the columns; drawing it would put a point at the words.
         Assert.AreEqual(3, Marks(Lay(Cars)).Length);
@@ -74,7 +74,7 @@ public class PlotBuilderTests
     [TestMethod]
     [CoversNode("correlation-plots-render")]
     [CoversNode("correlation-plots-editing")]
-    public void AMarkStandsForTheRowItWasDrawnFrom() => UiThread.Run(() =>
+    public void AMarkStandsForTheRowItWasDrawnFrom() => VisualsSession.OnUi(() =>
     {
         // What makes the picture editable: a press on a point means the row it came from, so the numbers
         // behind it can be typed into.
@@ -89,7 +89,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void AMarkSitsWhereItsValuesAreAcrossAndUpTheRange() => UiThread.Run(() =>
+    public void AMarkSitsWhereItsValuesAreAcrossAndUpTheRange() => VisualsSession.OnUi(() =>
     {
         // The smallest x is left of the largest, and the smallest y is below the largest. Which way up
         // the panel runs is the whole of what an axis is for.
@@ -104,7 +104,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void ABiggerValueIsABiggerMarkWhereAColumnFeedsSize() => UiThread.Run(() =>
+    public void ABiggerValueIsABiggerMarkWhereAColumnFeedsSize() => VisualsSession.OnUi(() =>
     {
         var marks = Marks(Lay("weight  mpg  pop\n3504  18  10\n2372  24  400", PlotFence.Bubble));
 
@@ -113,7 +113,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void WithNoColumnFeedingSizeEveryMarkIsTheSame() => UiThread.Run(() =>
+    public void WithNoColumnFeedingSizeEveryMarkIsTheSame() => VisualsSession.OnUi(() =>
     {
         var marks = Marks(Lay(Cars));
 
@@ -124,7 +124,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void BothAxesAreDrawn() => UiThread.Run(() =>
+    public void BothAxesAreDrawn() => VisualsSession.OnUi(() =>
     {
         var laid = Lay(Cars);
 
@@ -134,14 +134,14 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void AnAxisIsNumberedWithRoundNumbers() => UiThread.Run(() =>
+    public void AnAxisIsNumberedWithRoundNumbers() => VisualsSession.OnUi(() =>
     {
         Assert.IsTrue(Of(Lay(Cars), PlotPiece.Tick).Length > 1, "an axis nobody can read is not an axis");
     });
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void AnAxisTakesItsTitleFromTheColumnFeedingIt() => UiThread.Run(() =>
+    public void AnAxisTakesItsTitleFromTheColumnFeedingIt() => VisualsSession.OnUi(() =>
     {
         var titles = Of(Lay(Cars), PlotPiece.AxisTitle).Select(piece => piece.Words?.Glyphs.Text).ToArray();
 
@@ -151,7 +151,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void WhatTheBlockCallsAnAxisWinsOverTheColumnsName() => UiThread.Run(() =>
+    public void WhatTheBlockCallsAnAxisWinsOverTheColumnsName() => VisualsSession.OnUi(() =>
     {
         var titles = Of(Lay("xTitle: Kerb weight\n\n" + Cars), PlotPiece.AxisTitle)
                      .Select(piece => piece.Words?.Glyphs.Text).ToArray();
@@ -161,7 +161,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void ATableWithNoHeaderHasNoAxisTitles() => UiThread.Run(() =>
+    public void ATableWithNoHeaderHasNoAxisTitles() => VisualsSession.OnUi(() =>
     {
         Assert.AreEqual(0, Of(Lay("1 2\n3 4"), PlotPiece.AxisTitle).Length);
     });
@@ -170,7 +170,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void OnlyAColumnFeedingColourMakesAKey() => UiThread.Run(() =>
+    public void OnlyAColumnFeedingColourMakesAKey() => VisualsSession.OnUi(() =>
     {
         Assert.AreEqual(0, Of(Lay(Cars), PlotPiece.Name).Length);
 
@@ -181,7 +181,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void LegendNoneDrawsNoKeyAtAll() => UiThread.Run(() =>
+    public void LegendNoneDrawsNoKeyAtAll() => VisualsSession.OnUi(() =>
     {
         var laid = Lay("colour: origin\nlegend: none\n\nweight  mpg  origin\n3504  18  USA\n2372  24  Japan");
 
@@ -192,14 +192,14 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void ThePlotIsFittedIntoTheRoomItIsGiven() => UiThread.Run(() =>
+    public void ThePlotIsFittedIntoTheRoomItIsGiven() => VisualsSession.OnUi(() =>
     {
         Assert.IsTrue(Lay(Cars, room: 300).Size.Width <= 300);
     });
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void AWidthWrittenInTheBlockWinsOverTheRoom() => UiThread.Run(() =>
+    public void AWidthWrittenInTheBlockWinsOverTheRoom() => VisualsSession.OnUi(() =>
     {
         Assert.AreEqual(420, Lay("width: 420\n\n" + Cars, room: 900).Size.Width, 0.001);
     });
@@ -208,7 +208,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void ABlockThatIsNotAPlotShowsItsOwnLines() => UiThread.Run(() =>
+    public void ABlockThatIsNotAPlotShowsItsOwnLines() => VisualsSession.OnUi(() =>
     {
         var laid = Lay("width: wide\n1 2");
 
@@ -218,7 +218,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void AnEmptyBlockSaysWhatItNeeds() => UiThread.Run(() =>
+    public void AnEmptyBlockSaysWhatItNeeds() => VisualsSession.OnUi(() =>
     {
         var laid = Lay("");
 
@@ -228,7 +228,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void ASettingThatCannotBeReadIsShownAsWritten_AndSaysWhyUnderIt() => UiThread.Run(() =>
+    public void ASettingThatCannotBeReadIsShownAsWritten_AndSaysWhyUnderIt() => VisualsSession.OnUi(() =>
     {
         const string source = "width: wide\n\n1 2\n3 4";
         var laid = Lay(source);
@@ -244,7 +244,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void ARowWithNoPlaceIsMarkedInTheSource() => UiThread.Run(() =>
+    public void ARowWithNoPlaceIsMarkedInTheSource() => VisualsSession.OnUi(() =>
     {
         // A plot is only read where it is drawn, so a row it cannot place is put right where it is written.
         var laid = Lay("weight  mpg\n3504  18\n2372  lots\n1613  35");
@@ -266,9 +266,9 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void AScatterBlockDispatchesThroughTheDiagramRenderer() => UiThread.Run(() =>
+    public void AScatterBlockDispatchesThroughTheDiagramRenderer() => VisualsSession.OnUi(() =>
     {
-        var element = Alone.Drawn("scatter", Cars, WpfStyles.Dark);
+        var element = Alone.Drawn("scatter", Cars, AvaloniaStyles.Dark);
 
         Assert.IsInstanceOfType<NexaTextSurface>(element,
             "a plot is rendered content, not the source text it was written as");
@@ -294,7 +294,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void ALogAxisIsNumberedInPowers() => UiThread.Run(() =>
+    public void ALogAxisIsNumberedInPowers() => VisualsSession.OnUi(() =>
     {
         var laid = Lay("xScale: log\n\ngdp  life\n430  54\n54225  83");
 
@@ -303,7 +303,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void ALogAxisPutsEachPowerTheSameDistanceApart() => UiThread.Run(() =>
+    public void ALogAxisPutsEachPowerTheSameDistanceApart() => VisualsSession.OnUi(() =>
     {
         var at = Along(Lay("xScale: log\n\ngdp  life\n430  54\n54225  83"), PlotPiece.XAxis);
 
@@ -316,7 +316,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void EndsWrittenInTheBlockAreTheEndsOfTheAxis() => UiThread.Run(() =>
+    public void EndsWrittenInTheBlockAreTheEndsOfTheAxis() => VisualsSession.OnUi(() =>
     {
         // Rather than the round numbers either side of the values, which is what nobody wrote.
         var marks = Marks(Lay("xLimits: 0 10\n\nx  y\n3  1\n4  2"), PlotPiece.XAxis);
@@ -327,7 +327,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void BreaksWrittenInTheBlockAreWhereItIsMarked() => UiThread.Run(() =>
+    public void BreaksWrittenInTheBlockAreWhereItIsMarked() => VisualsSession.OnUi(() =>
     {
         var marks = Marks(Lay("xBreaks: 0 50 100\nxLimits: 0 100\n\nx  y\n30  1\n40  2"), PlotPiece.XAxis);
 
@@ -336,7 +336,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void AValueWithNoPlaceOnALogAxisIsMarkedRatherThanDrawnAtNought() => UiThread.Run(() =>
+    public void AValueWithNoPlaceOnALogAxisIsMarkedRatherThanDrawnAtNought() => VisualsSession.OnUi(() =>
     {
         // Nought is a real place, and a log axis has nothing to say about a value of nought or less.
         var laid = Lay("xScale: log\n\ngdp  life\n0  54\n100  60\n1000  70");
@@ -350,7 +350,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void GridlinesAreDrawnBehindTheMarksUnlessTheBlockSaysNot() => UiThread.Run(() =>
+    public void GridlinesAreDrawnBehindTheMarksUnlessTheBlockSaysNot() => VisualsSession.OnUi(() =>
     {
         Assert.IsTrue(Of(Lay(Cars), PlotPiece.Grid).Length > 0);
         Assert.AreEqual(0, Of(Lay("grid: none\n\n" + Cars), PlotPiece.Grid).Length);
@@ -361,7 +361,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void AColumnCanFeedColourAndShapeAtOnce() => UiThread.Run(() =>
+    public void AColumnCanFeedColourAndShapeAtOnce() => VisualsSession.OnUi(() =>
     {
         // aes(colour = region, shape = region) — how a chart tells its groups apart twice over, so they
         // read in colour and in print alike.
@@ -376,12 +376,12 @@ public class PlotBuilderTests
     /// <summary>What a piece was drawn in, which is how two groups are told apart.</summary>
     private static Color? Fill(LayoutPiece piece) =>
         piece.SelfAndDescendants().SelectMany(inner => inner.Marks.ToArray()).OfType<GeometryMark>()
-             .Select(mark => mark.Fill?.Brush()).OfType<SolidColorBrush>().Select(brush => (Color?)brush.Color)
+             .Select(mark => mark.Fill?.Brush()).OfType<ISolidColorBrush>().Select(brush => (Color?)brush.Color)
              .FirstOrDefault();
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void AShapeNamingNeitherAColumnNorAMarkSaysSo() => UiThread.Run(() =>
+    public void AShapeNamingNeitherAColumnNorAMarkSaysSo() => VisualsSession.OnUi(() =>
     {
         var laid = Lay("shape: sunburst\n\n" + Cars);
 
@@ -397,14 +397,14 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void AHeatMapDrawsATilePerValue() => UiThread.Run(() =>
+    public void AHeatMapDrawsATilePerValue() => VisualsSession.OnUi(() =>
     {
         Assert.AreEqual(4, Marks(Lay(Sightings, PlotFence.Heatmap)).Length);
     });
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void AMatrixDrawsATilePerValueOfIt() => UiThread.Run(() =>
+    public void AMatrixDrawsATilePerValueOfIt() => VisualsSession.OnUi(() =>
     {
         // Two rows of two, which is four marks rather than two.
         Assert.AreEqual(4, Marks(Lay(Matrix, PlotFence.Heatmap)).Length);
@@ -412,7 +412,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void TilesFillThePanelOnceAndNoMore() => UiThread.Run(() =>
+    public void TilesFillThePanelOnceAndNoMore() => VisualsSession.OnUi(() =>
     {
         // A tile stands for one value rather than a stretch of them. Reading the years as a plain range
         // left every tile a third of the panel wide with three of them to fit, and the heat map was drawn
@@ -430,7 +430,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void ATileAxisOfNumbersIsStillReadInOrder() => UiThread.Run(() =>
+    public void ATileAxisOfNumbersIsStillReadInOrder() => VisualsSession.OnUi(() =>
     {
         CollectionAssert.AreEqual(new[] { "2023", "2024" }, Marks(Lay(Sightings, PlotFence.Heatmap), PlotPiece.YAxis));
     });
@@ -439,7 +439,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void AMatrixIsTitledByNeitherOfItsAxes() => UiThread.Run(() =>
+    public void AMatrixIsTitledByNeitherOfItsAxes() => VisualsSession.OnUi(() =>
     {
         // Its columns are its values, so an axis titled with one of them would be naming its own tick.
         Assert.AreEqual(0, Of(Lay(Matrix, PlotFence.Heatmap), PlotPiece.AxisTitle).Length);
@@ -449,7 +449,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void AColourThatIsAQuantityGetsABarRatherThanRows() => UiThread.Run(() =>
+    public void AColourThatIsAQuantityGetsABarRatherThanRows() => VisualsSession.OnUi(() =>
     {
         var laid = Lay(Sightings, PlotFence.Heatmap);
 
@@ -459,7 +459,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void ABiggerValueIsFurtherAlongTheRunOfColours() => UiThread.Run(() =>
+    public void ABiggerValueIsFurtherAlongTheRunOfColours() => VisualsSession.OnUi(() =>
     {
         var marks = Marks(Lay("gradient: blues\n\n" + Sightings, PlotFence.Heatmap));
 
@@ -469,7 +469,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void AMidpointPutsTheMiddleColourOnTheMiddleValue() => UiThread.Run(() =>
+    public void AMidpointPutsTheMiddleColourOnTheMiddleValue() => VisualsSession.OnUi(() =>
     {
         // Which is what makes the colour of a correlation mean its sign.
         var marks = Marks(Lay("gradient: rdbu\nmidpoint: 0\nfillLimits: -1 1\n\n" + Matrix, PlotFence.Heatmap));
@@ -482,7 +482,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void LabelsWriteEachValueOnItsOwnTile() => UiThread.Run(() =>
+    public void LabelsWriteEachValueOnItsOwnTile() => VisualsSession.OnUi(() =>
     {
         Assert.AreEqual(0, Of(Lay(Matrix, PlotFence.Heatmap), PlotPiece.Label).Length);
         Assert.AreEqual(4, Of(Lay("labels: true\n\n" + Matrix, PlotFence.Heatmap), PlotPiece.Label).Length);
@@ -490,7 +490,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void AGradientNamingNoRunOfColoursSaysSo() => UiThread.Run(() =>
+    public void AGradientNamingNoRunOfColoursSaysSo() => VisualsSession.OnUi(() =>
     {
         var laid = Lay("gradient: sunburst\n\n" + Sightings, PlotFence.Heatmap);
 
@@ -522,7 +522,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void ABinnedPlotDrawsBinsRatherThanAMarkPerRow() => UiThread.Run(() =>
+    public void ABinnedPlotDrawsBinsRatherThanAMarkPerRow() => VisualsSession.OnUi(() =>
     {
         var laid = Lay(Crowded("hex"), PlotFence.Heatmap);
 
@@ -532,7 +532,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void BothBinningsDrawSomething() => UiThread.Run(() =>
+    public void BothBinningsDrawSomething() => VisualsSession.OnUi(() =>
     {
         Assert.IsTrue(Of(Lay(Crowded("hex"), PlotFence.Heatmap), PlotPiece.Bin).Length > 4);
         Assert.IsTrue(Of(Lay(Crowded("bin2d"), PlotFence.Heatmap), PlotPiece.Bin).Length > 4);
@@ -541,7 +541,7 @@ public class PlotBuilderTests
     [TestMethod]
     [CoversNode("correlation-plots-render")]
     [CoversNode("correlation-plots-editing")]
-    public void ABinStandsForNoOneRow() => UiThread.Run(() =>
+    public void ABinStandsForNoOneRow() => VisualsSession.OnUi(() =>
     {
         // Nobody typed a bin — it is a count of rows, not one of them — so there is nowhere in one for a
         // caret to go, exactly as with a gridline.
@@ -551,7 +551,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void ABinnedPlotsKeyCountsRowsRatherThanNamingColumns() => UiThread.Run(() =>
+    public void ABinnedPlotsKeyCountsRowsRatherThanNamingColumns() => VisualsSession.OnUi(() =>
     {
         // There may be no third column at all, and the colours still mean something: how many fell there.
         var laid = Lay(Crowded("hex"), PlotFence.Heatmap);
@@ -562,7 +562,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void MoreBinsAreSmallerBins() => UiThread.Run(() =>
+    public void MoreBinsAreSmallerBins() => VisualsSession.OnUi(() =>
     {
         var few = Of(Lay(Crowded("bin2d").Replace("bins: 6", "bins: 4"), PlotFence.Heatmap), PlotPiece.Bin);
         var many = Of(Lay(Crowded("bin2d").Replace("bins: 6", "bins: 16"), PlotFence.Heatmap), PlotPiece.Bin);
@@ -572,7 +572,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void BinsThatAreNotWholeNumbersStopTheBlock() => UiThread.Run(() =>
+    public void BinsThatAreNotWholeNumbersStopTheBlock() => VisualsSession.OnUi(() =>
     {
         var laid = Lay("geom: hex\nbins: 2.5\n\nx  y\n1  1", PlotFence.Heatmap);
 
@@ -584,7 +584,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void ADensityDrawsContoursRatherThanAMarkPerRow() => UiThread.Run(() =>
+    public void ADensityDrawsContoursRatherThanAMarkPerRow() => VisualsSession.OnUi(() =>
     {
         var laid = Lay(Crowded("density2d"), PlotFence.Density2d);
 
@@ -594,7 +594,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void EveryWayOfDrawingADensityDrawsSomething() => UiThread.Run(() =>
+    public void EveryWayOfDrawingADensityDrawsSomething() => VisualsSession.OnUi(() =>
     {
         foreach (var how in new[] { "bands", "lines", "raster" })
         {
@@ -607,7 +607,7 @@ public class PlotBuilderTests
     [TestMethod]
     [CoversNode("correlation-plots-render")]
     [CoversNode("correlation-plots-editing")]
-    public void AContourStandsForNoOneRow() => UiThread.Run(() =>
+    public void AContourStandsForNoOneRow() => VisualsSession.OnUi(() =>
     {
         foreach (var piece in Of(Lay(Crowded("density2d"), PlotFence.Density2d), PlotPiece.Cloud))
             Assert.IsNull(piece.Part);
@@ -616,7 +616,7 @@ public class PlotBuilderTests
     [TestMethod]
     [CoversNode("correlation-plots-render")]
     [CoversNode("correlation-plots-editing")]
-    public void PointsDrawsTheRowsOverTheCloudAndTheyCanStillBePressed() => UiThread.Run(() =>
+    public void PointsDrawsTheRowsOverTheCloudAndTheyCanStillBePressed() => VisualsSession.OnUi(() =>
     {
         var over = Lay("points: true\n" + Crowded("density2d"), PlotFence.Density2d);
 
@@ -627,7 +627,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void RowsShownOverACloudAreSmallerThanRowsShownAlone() => UiThread.Run(() =>
+    public void RowsShownOverACloudAreSmallerThanRowsShownAlone() => VisualsSession.OnUi(() =>
     {
         // At the number of rows that make a cloud worth drawing, marks at their usual size are a solid
         // field with the cloud nowhere to be seen under it.
@@ -639,7 +639,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void TooFewRowsToSayHowThicklyTheyLieSaysSo() => UiThread.Run(() =>
+    public void TooFewRowsToSayHowThicklyTheyLieSaysSo() => VisualsSession.OnUi(() =>
     {
         var laid = Lay("x  y\n1  1\n2  2", PlotFence.Density2d);
 
@@ -651,7 +651,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void NoFitIsAskedForAndNoneIsDrawn() => UiThread.Run(() =>
+    public void NoFitIsAskedForAndNoneIsDrawn() => VisualsSession.OnUi(() =>
     {
         Assert.AreEqual(0, Of(Lay(Cars), PlotPiece.Fit).Length);
         Assert.AreEqual(0, Of(Lay(Cars), PlotPiece.Stats).Length);
@@ -659,7 +659,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void AFitIsDrawnWithTheBandItsOwnDoubtMakes() => UiThread.Run(() =>
+    public void AFitIsDrawnWithTheBandItsOwnDoubtMakes() => VisualsSession.OnUi(() =>
     {
         var laid = Lay("fit: lm\n\n" + Cars);
 
@@ -669,7 +669,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void SeFalseDrawsTheLineWithoutTheBand() => UiThread.Run(() =>
+    public void SeFalseDrawsTheLineWithoutTheBand() => VisualsSession.OnUi(() =>
     {
         var laid = Lay("fit: lm\nse: false\n\n" + Cars);
 
@@ -679,7 +679,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void BothKindsOfFitDrawSomething() => UiThread.Run(() =>
+    public void BothKindsOfFitDrawSomething() => VisualsSession.OnUi(() =>
     {
         Assert.AreEqual(1, Of(Lay("fit: lm\n\n" + Cars), PlotPiece.Fit).Length);
         Assert.AreEqual(1, Of(Lay("fit: loess\n\n" + Cars), PlotPiece.Fit).Length);
@@ -688,7 +688,7 @@ public class PlotBuilderTests
     [TestMethod]
     [CoversNode("correlation-plots-render")]
     [CoversNode("correlation-plots-editing")]
-    public void AFitStandsForNoOneRow() => UiThread.Run(() =>
+    public void AFitStandsForNoOneRow() => VisualsSession.OnUi(() =>
     {
         // Nobody typed a regression.
         foreach (var piece in Of(Lay("fit: lm\n\n" + Cars), PlotPiece.Fit))
@@ -697,7 +697,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void TheStatsAreWrittenOnThePanel() => UiThread.Run(() =>
+    public void TheStatsAreWrittenOnThePanel() => VisualsSession.OnUi(() =>
     {
         var said = Of(Lay("stats: r r2 n\n\n" + Cars), PlotPiece.Stats)
                    .Select(piece => piece.Words?.Glyphs.Text)
@@ -711,7 +711,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void ACorrelationIsReportedFromTheValuesRatherThanFromThePage() => UiThread.Run(() =>
+    public void ACorrelationIsReportedFromTheValuesRatherThanFromThePage() => VisualsSession.OnUi(() =>
     {
         // Down the page is the way a screen counts and not the way a number does. Worked out on the panel,
         // every correlation would come out with its sign turned about.
@@ -724,7 +724,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void EachMethodIsWrittenWithItsOwnLetter() => UiThread.Run(() =>
+    public void EachMethodIsWrittenWithItsOwnLetter() => VisualsSession.OnUi(() =>
     {
         StringAssert.Contains(Said("stats: r\nmethod: pearson\n\n" + Cars), "r = ");
         StringAssert.Contains(Said("stats: r\nmethod: spearman\n\n" + Cars), "ρ = ");
@@ -737,7 +737,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void AStatNobodyKnowsSaysWhatCouldHaveBeenAskedFor() => UiThread.Run(() =>
+    public void AStatNobodyKnowsSaysWhatCouldHaveBeenAskedFor() => VisualsSession.OnUi(() =>
     {
         var laid = Lay("stats: sigma\n\n" + Cars);
 
@@ -750,7 +750,7 @@ public class PlotBuilderTests
     [TestMethod]
     [CoversNode("correlation-plots-render")]
     [CoversNode("correlation-plots-editing")]
-    public void AValueDrawnOnItsTileIsTheCharactersItWasWrittenWith() => UiThread.Run(() =>
+    public void AValueDrawnOnItsTileIsTheCharactersItWasWrittenWith() => VisualsSession.OnUi(() =>
     {
         // What makes a heat map editable: a caret stands in the number, a drag picks out its digits, and
         // typing into the picture edits the block.
@@ -774,7 +774,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-editing")]
-    public void ATicksNumberIsWorkedOutRatherThanWritten() => UiThread.Run(() =>
+    public void ATicksNumberIsWorkedOutRatherThanWritten() => VisualsSession.OnUi(() =>
     {
         // Nobody typed "2000" on the axis — it is a number the plot chose — so there is nowhere in it for a
         // caret to stop.
@@ -784,7 +784,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-editing")]
-    public void ACategoryOnAnAxisIsWorkedOutToo() => UiThread.Run(() =>
+    public void ACategoryOnAnAxisIsWorkedOutToo() => VisualsSession.OnUi(() =>
     {
         // A category stands for every row carrying it rather than for one of them, so typing there would
         // have no one place to go.
@@ -798,7 +798,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void ASubtitleAndACaptionAreDrawn() => UiThread.Run(() =>
+    public void ASubtitleAndACaptionAreDrawn() => VisualsSession.OnUi(() =>
     {
         var said = Of(Lay("title: One\nsubtitle: Two\ncaption: Three\n\n" + Cars), PlotPiece.Title)
                    .Select(piece => piece.Words?.Glyphs.Text)
@@ -811,7 +811,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void TheKeyCarriesItsOwnTitle() => UiThread.Run(() =>
+    public void TheKeyCarriesItsOwnTitle() => VisualsSession.OnUi(() =>
     {
         var said = Of(Lay("colour: origin\nlegendTitle: Origin\n\nweight  mpg  origin\n3504  18  USA\n2372  24  Japan"),
                       PlotPiece.Name)
@@ -824,7 +824,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void AColumnMappedToAlphaMakesSomeMarksFainter() => UiThread.Run(() =>
+    public void AColumnMappedToAlphaMakesSomeMarksFainter() => VisualsSession.OnUi(() =>
     {
         var marks = Marks(Lay("alpha: share\n\nx  y  share\n1  1  1\n2  2  100"));
 
@@ -837,7 +837,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void JitterMovesMarksOffTheirPlaceAndAlwaysTheSameWay() => UiThread.Run(() =>
+    public void JitterMovesMarksOffTheirPlaceAndAlwaysTheSameWay() => VisualsSession.OnUi(() =>
     {
         const string Stacked = "x  y\n1  1\n1  1\n1  1";
 
@@ -854,7 +854,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void AColumnMappedToLabelNamesEachMark() => UiThread.Run(() =>
+    public void AColumnMappedToLabelNamesEachMark() => VisualsSession.OnUi(() =>
     {
         var said = Of(Lay("label: name\n\nx  y  name\n1  1  Alpha\n2  2  Beta"), PlotPiece.Label)
                    .Select(piece => piece.Words?.Glyphs.Text)
@@ -865,7 +865,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void FlipSwapsTheAxes() => UiThread.Run(() =>
+    public void FlipSwapsTheAxes() => VisualsSession.OnUi(() =>
     {
         // The upright title is the turned one, whichever order the pieces happen to be laid in.
         Assert.AreEqual("mpg", Upright(Lay(Cars)));
@@ -888,7 +888,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void AspectHoldsThePanelToTheShapeItAsksFor() => UiThread.Run(() =>
+    public void AspectHoldsThePanelToTheShapeItAsksFor() => VisualsSession.OnUi(() =>
     {
         // A correlation matrix asked for square cells is not a correlation matrix drawn oblong. The room
         // left over is simply not used, so it is the panel's shape that is held, not its width.
@@ -901,7 +901,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void AspectHoldsEvenWithAFitAndAFlipOverIt() => UiThread.Run(() =>
+    public void AspectHoldsEvenWithAFitAndAFlipOverIt() => VisualsSession.OnUi(() =>
     {
         // The combination the figure is drawn from, because a shape held in isolation and lost in company
         // is a shape nobody can rely on.
@@ -929,7 +929,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void TheTitleStandsClearOfThePanel() => UiThread.Run(() =>
+    public void TheTitleStandsClearOfThePanel() => VisualsSession.OnUi(() =>
     {
         // A title drawn over the top gridline is a title drawn inside the plot.
         Clear(Lay("title: Fuel economy by weight\naspect: 1\n\n" + Cars, room: 520));
@@ -965,7 +965,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void AColumnMappedToGroupFitsALinePerGroup() => UiThread.Run(() =>
+    public void AColumnMappedToGroupFitsALinePerGroup() => VisualsSession.OnUi(() =>
     {
         const string Two = "x  y  side\n1  1  up\n2  2  up\n3  3  up\n1  9  down\n2  8  down\n3  7  down";
 
@@ -975,7 +975,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void NoMarkIsShakenPastTheAxis() => UiThread.Run(() =>
+    public void NoMarkIsShakenPastTheAxis() => VisualsSession.OnUi(() =>
     {
         // A mark moved off its place to stop it hiding another is still a mark standing at a value, and a
         // value the axis says is not there is not one.
@@ -1004,7 +1004,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void ACorrelationMatrixDrawsATilePerPairOfColumns() => UiThread.Run(() =>
+    public void ACorrelationMatrixDrawsATilePerPairOfColumns() => VisualsSession.OnUi(() =>
     {
         // Three columns, so nine tiles — the table's four rows are not marks at all.
         Assert.AreEqual(9, Marks(Lay(Observations, PlotFence.Heatmap)).Length);
@@ -1012,7 +1012,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void BothAxesOfACorrelationMatrixAreTheColumnNames() => UiThread.Run(() =>
+    public void BothAxesOfACorrelationMatrixAreTheColumnNames() => VisualsSession.OnUi(() =>
     {
         var laid = Lay(Observations, PlotFence.Heatmap);
 
@@ -1024,7 +1024,7 @@ public class PlotBuilderTests
     [TestMethod]
     [CoversNode("correlation-plots-render")]
     [CoversNode("correlation-plots-editing")]
-    public void ACorrelationTileStandsForNothingWritten() => UiThread.Run(() =>
+    public void ACorrelationTileStandsForNothingWritten() => VisualsSession.OnUi(() =>
     {
         // No cell of the table holds the coefficient, so there is nowhere in it for a caret to go.
         foreach (var mark in Marks(Lay(Observations, PlotFence.Heatmap)))
@@ -1033,7 +1033,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void ThePerfectDiagonalIsTheStrongestColourOnTheMatrix() => UiThread.Run(() =>
+    public void ThePerfectDiagonalIsTheStrongestColourOnTheMatrix() => VisualsSession.OnUi(() =>
     {
         var marks = Marks(Lay(Observations, PlotFence.Heatmap));
 
@@ -1055,7 +1055,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void LabelsWritesTheCoefficientInsideEachTile() => UiThread.Run(() =>
+    public void LabelsWritesTheCoefficientInsideEachTile() => VisualsSession.OnUi(() =>
     {
         var laid = Lay("geom: corr\nlabels: true\n\nwt  mpg  hp\n2.620  21.0  110\n3.440  18.7  175\n"
                        + "1.615  30.4  52\n5.250  10.4  205", PlotFence.Heatmap);
@@ -1068,7 +1068,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void ATableWithOneNumericColumnIsNoMatrixAndSaysSo() => UiThread.Run(() =>
+    public void ATableWithOneNumericColumnIsNoMatrixAndSaysSo() => VisualsSession.OnUi(() =>
     {
         // Nothing to correlate, so nothing is drawn — and the block still stands rather than throwing.
         var laid = Lay("geom: corr\n\nname  wt\nMazda  2.620\nMerc  3.440\nFiat  2.200", PlotFence.Heatmap);
@@ -1078,7 +1078,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void NeitherAxisOfACorrelationMatrixIsTitledWithOneOfItsOwnColumns() => UiThread.Run(() =>
+    public void NeitherAxisOfACorrelationMatrixIsTitledWithOneOfItsOwnColumns() => VisualsSession.OnUi(() =>
     {
         // Both axes are the columns, so a title taken off a column would be naming one of its own ticks.
         var laid = Lay(Observations, PlotFence.Heatmap);
@@ -1088,7 +1088,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void ACorrelationMatrixStillTakesTheTitlesTheBlockWrites() => UiThread.Run(() =>
+    public void ACorrelationMatrixStillTakesTheTitlesTheBlockWrites() => VisualsSession.OnUi(() =>
     {
         var laid = Lay("geom: corr\nxTitle: Across\nyTitle: Down\n\nwt  mpg  hp\n2.620  21.0  110\n"
                        + "3.440  18.7  175\n1.615  30.4  52\n5.250  10.4  205", PlotFence.Heatmap);
@@ -1100,7 +1100,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void TheOneIsWhereAColumnMeetsItself() => UiThread.Run(() =>
+    public void TheOneIsWhereAColumnMeetsItself() => VisualsSession.OnUi(() =>
     {
         // The claim this holds: a tile reads one exactly when the name under it and the name beside it are
         // the same column. Read off the drawn page rather than off the model, so a matrix drawn transposed
@@ -1154,14 +1154,14 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void EachValueOfTheFacetColumnGetsAPanelOfItsOwn() => UiThread.Run(() =>
+    public void EachValueOfTheFacetColumnGetsAPanelOfItsOwn() => VisualsSession.OnUi(() =>
     {
         CollectionAssert.AreEquivalent(new[] { "six", "four", "eight" }, Strips(Lay(ByCylinders())));
     });
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void EveryRowIsStillAMarkOnceTheyAreSplitUp() => UiThread.Run(() =>
+    public void EveryRowIsStillAMarkOnceTheyAreSplitUp() => VisualsSession.OnUi(() =>
     {
         // Split across three panels, but not one row lost or drawn twice.
         Assert.AreEqual(12, Marks(Lay(ByCylinders())).Length);
@@ -1169,7 +1169,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void APanelHoldsOnlyItsOwnRows() => UiThread.Run(() =>
+    public void APanelHoldsOnlyItsOwnRows() => VisualsSession.OnUi(() =>
     {
         // Three panels in a row, so which one a mark is in is settled by how far across the page it is.
         var laid = Lay(ByCylinders("facet: cyl\nfacetCols: 3"));
@@ -1191,7 +1191,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void ThePanelsAreAllOnTheSameScales() => UiThread.Run(() =>
+    public void ThePanelsAreAllOnTheSameScales() => VisualsSession.OnUi(() =>
     {
         // The point of facets: read one panel against another. Each axis is numbered once for all of them.
         var laid = Lay(ByCylinders());
@@ -1204,7 +1204,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void OneValueIsNoDivisionAtAll() => UiThread.Run(() =>
+    public void OneValueIsNoDivisionAtAll() => VisualsSession.OnUi(() =>
     {
         // Everything in one group is one plot, not one panel with a name over it.
         var laid = Lay("facet: cyl\n\nweight  mpg   cyl\n2620  21.0  six\n2770  19.7  six\n3460  18.1  six");
@@ -1215,7 +1215,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void FacetColsSaysHowManyStandSideBySide() => UiThread.Run(() =>
+    public void FacetColsSaysHowManyStandSideBySide() => VisualsSession.OnUi(() =>
     {
         var strips = Of(Lay(ByCylinders("facet: cyl\nfacetCols: 1")), PlotPiece.Strip);
 
@@ -1226,7 +1226,7 @@ public class PlotBuilderTests
 
     [TestMethod]
     [CoversNode("correlation-plots-render")]
-    public void AFacetedPlotIsNotSplitByTheColumnItAlreadyPlots() => UiThread.Run(() =>
+    public void AFacetedPlotIsNotSplitByTheColumnItAlreadyPlots() => VisualsSession.OnUi(() =>
     {
         // The facet column is not used up as a place, so x and y are still the first two columns.
         Assert.AreEqual(12, Marks(Lay(ByCylinders())).Length, "nothing was left without somewhere to go");

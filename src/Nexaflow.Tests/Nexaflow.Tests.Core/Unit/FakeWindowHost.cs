@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using System.Windows;
-using Nexaflow.Core.Models;
-using Nexaflow.Core.Services;
+
+using Nexaflow.Shell.Models;
+using Nexaflow.Shell.Services;
 using Nexaflow.Features.Common;
 
 namespace Nexaflow.Tests.Core.Unit;

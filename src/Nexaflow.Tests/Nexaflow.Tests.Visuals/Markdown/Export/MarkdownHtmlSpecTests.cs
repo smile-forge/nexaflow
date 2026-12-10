@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 using Nexaflow.IO.Documents;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Engine.Export;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Export;
 
@@ -41,7 +41,7 @@ public partial class MarkdownHtmlSpecTests
 
         foreach (var example in MarkdownSpecs.Names.SelectMany(MarkdownSpecs.Examples))
         {
-            var written = writer.Written(LayoutExport.Exported(example.Markdown, new ExportOccasion { Style = WpfStyles.Light }, WpfMedium.OnThisThread));
+            var written = writer.Written(LayoutExport.Exported(example.Markdown, new ExportOccasion { Style = AvaloniaStyles.Light }, AvaloniaMedium.OnThisThread));
             if (Normalised(written) == Normalised(example.Html)) continue;
 
             found.Add(example.Id);

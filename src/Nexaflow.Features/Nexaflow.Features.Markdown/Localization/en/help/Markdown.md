@@ -92,7 +92,7 @@ links, and block quotes — all themed to match the app.
 ````markdown
 # Release notes
 
-**Nexaflow** renders _CommonMark_ plus a stack of extensions, drawn natively in WPF — no browser.
+**Nexaflow** renders _CommonMark_ plus a stack of extensions, drawn natively — no browser.
 
 1. Open any `.md` file from the explorer
 2. Edit inline, or toggle the raw source
@@ -115,7 +115,7 @@ check glyphs.
 |:------------|:------:|-------------------:|
 | Pipe tables |   ✅   | alignment + inline |
 | Task lists  |   ✅   | display glyphs     |
-| Math        |   ✅   | LaTeX via WpfMath  |
+| Math        |   ✅   | LaTeX, typeset     |
 
 - [x] Render tables
 - [x] Render task lists

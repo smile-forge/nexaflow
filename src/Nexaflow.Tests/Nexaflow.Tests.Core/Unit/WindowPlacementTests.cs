@@ -1,16 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Nexaflow.Core.Models;
+using Nexaflow.Shell.Models;
 
-using Nexaflow.Core.Services;
+using Nexaflow.Shell.Services;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Core.Unit;
 
 /// <summary>
-/// What a window's <c>WINDOWPLACEMENT</c> reads as, and how a saved placement is put onto the monitors attached
-/// now: as it was on its own monitor, in proportion on another, never outside the work area.
+/// How a saved placement is put onto the monitors attached now: as it was on its own monitor, in proportion on another, never
+/// outside the work area. What a window's <c>WINDOWPLACEMENT</c> reads as is the platform's (Tests.Shell's WindowsPlacementTests).
 /// </summary>
 [TestClass]
 [CoversNode("win-cux-placement-restore")]
@@ -24,32 +24,6 @@ public class WindowPlacementTests
         new("dell", new PixelRect(1920, 0, 3840, 1080), new PixelRect(1920, 0, 3840, 1040), IsPrimary: false);
 
     private static readonly PixelRect Restore = new(100, 100, 1100, 800);
-
-    [TestMethod]
-    public void Maximised_AndMinimisedFromMaximised_AreMaximised_AnyOtherMinimisedIsNormal()
-    {
-        var maximized = WindowPlacementTracker.FromNative(WindowPlacementTracker.SW_SHOWMAXIMIZED, 0, Restore, null, TopTaskbar);
-        var restoresToMax = WindowPlacementTracker.FromNative(WindowPlacementTracker.SW_SHOWMINIMIZED, WindowPlacementTracker.WPF_RESTORETOMAXIMIZED,
-                                                       Restore, new PixelRect(-32000, -32000, -31840, -31972), TopTaskbar);
-        var minimized = WindowPlacementTracker.FromNative(WindowPlacementTracker.SW_SHOWMINIMIZED, 0, Restore,
-                                                   new PixelRect(-32000, -32000, -31840, -31972), TopTaskbar);
-
-        Assert.IsTrue(maximized.Maximized);
-        Assert.IsTrue(restoresToMax.Maximized);
-        Assert.IsFalse(minimized.Maximized);
-        Assert.AreEqual(Restore, minimized.Normal, "a minimised window's own rectangle is never its placement");
-    }
-
-    [TestMethod]
-    public void ASnappedWindow_IsPlacedWhereItShows_InWorkspaceCoordinates()
-    {
-        // Snapped to the left half below the top taskbar: on screen (0,40)-(960,1080), restore rect elsewhere.
-        var snapped = WindowPlacementTracker.FromNative(WindowPlacementTracker.SW_SHOWNORMAL, 0, Restore,
-                                                 new PixelRect(0, 40, 960, 1080), TopTaskbar);
-
-        Assert.AreEqual(new PixelRect(0, 0, 960, 1040), snapped.Normal);
-        Assert.IsFalse(snapped.Maximized);
-    }
 
     [TestMethod]
     public void OnItsOwnMonitorLaidOutAsItWas_APlacementIsUnchanged_EvenPartlyOffIt()

@@ -1,10 +1,10 @@
 using System.Linq;
 using System.Text.Json;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Icons;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Icons;
+using Nexaflow.Visuals.Avalonia.Icons;
 
 namespace Nexaflow.Tests.Visuals.Icons;
 
@@ -35,11 +35,10 @@ public class IconCatalogTests
     [TestMethod]
     public void Fluent_EveryGlyphIsInTheFont()
     {
-        var typeface = new Typeface(IconFonts.FluentFont, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
-        Assert.IsTrue(typeface.TryGetGlyphTypeface(out var glyphs), "the bundled font did not load");
+        Assert.IsTrue(FontManager.Current.TryGetGlyphTypeface(new Typeface(IconFonts.FluentFont), out var glyphs), "the bundled font did not load");
 
         var missing = IconCatalog.All(IconSet.FluentRegular).Concat(IconCatalog.All(IconSet.FluentFilled))
-            .Where(e => !glyphs.CharacterToGlyphMap.ContainsKey(char.ConvertToUtf32(e.Glyph, 0)))
+            .Where(e => !glyphs.CharacterToGlyphMap.TryGetGlyph(char.ConvertToUtf32(e.Glyph, 0), out _))
             .Select(e => e.Icon.ToString())
             .ToList();
         Assert.AreEqual(0, missing.Count, string.Join(", ", missing.Take(10)));
@@ -56,8 +55,8 @@ public class IconCatalogTests
     public void Emoji_DrawsItself_InTheSurroundingFont()
     {
         Assert.AreEqual("📁", IconCatalog.GlyphFor(IconRef.Emoji("📁")));
-        Assert.IsNull(IconFonts.FontFor(IconRef.Emoji("📁")));
-        Assert.IsNotNull(IconFonts.FontFor(IconRef.Fluent("home")));
+        Assert.AreNotEqual(IconFonts.FluentFont, IconFonts.FamilyFor(IconRef.Emoji("📁"), FontFamily.Default), "an emoji is drawn in a face of its own, not the icon face");
+        Assert.AreEqual(IconFonts.FluentFont, IconFonts.FamilyFor(IconRef.Fluent("home"), FontFamily.Default));
     }
 
     [TestMethod]

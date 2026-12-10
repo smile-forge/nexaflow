@@ -3,13 +3,13 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Windows.Media;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Music.Abc;
@@ -59,7 +59,7 @@ public class AbcCorpusRenderTests
             Laid layout;
             try
             {
-                layout = Laying.Engraved("abc", abc, 700, WpfStyles.Light);
+                layout = Laying.Engraved("abc", abc, 700, AvaloniaStyles.Light);
             }
             catch (Exception ex)
             {

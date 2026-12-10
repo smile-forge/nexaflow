@@ -66,8 +66,9 @@ public class GrammarParseHealthTests
     [TestMethod]
     public void EveryCSharpFileInTheRepositoryParses() => AssertEveryFileParses(".cs", "c-sharp");
 
+    /// <summary>The app's views are Avalonia XAML (.axaml), read with the same grammar as any XAML.</summary>
     [TestMethod]
-    public void EveryXamlFileInTheRepositoryParses() => AssertEveryFileParses(".xaml", "xaml");
+    public void EveryXamlViewInTheRepositoryParses() => AssertEveryFileParses(".axaml", "xaml");
 
     [TestMethod]
     public void TheLanguageFeaturesThisRepositoryActuallyUsesAreSupported()

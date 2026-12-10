@@ -1,9 +1,10 @@
 using System.IO;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Nexaflow.Features.Pdf.Editing;
 using Nexaflow.Tests.Fixtures;
 using UglyToad.PdfPig;
+using SkiaSharp;
 
 namespace Nexaflow.Tests.Features.Pdf;
 
@@ -196,13 +197,9 @@ public class PdfDocumentSessionTests
 
     private static byte[] Png()
     {
-        var pixels = new byte[30 * 20 * 4];
-        Array.Fill(pixels, (byte)180);
-        var picture = BitmapSource.Create(30, 20, 96, 96, PixelFormats.Bgra32, null, pixels, 30 * 4);
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(picture));
-        using var stream = new MemoryStream();
-        encoder.Save(stream);
-        return stream.ToArray();
+        using var picture = new SKBitmap(new SKImageInfo(30, 20, SKColorType.Bgra8888, SKAlphaType.Unpremul));
+        picture.Erase(new SKColor(180, 180, 180, 180));
+        using var png = picture.Encode(SKEncodedImageFormat.Png, 100);
+        return png.ToArray();
     }
 }

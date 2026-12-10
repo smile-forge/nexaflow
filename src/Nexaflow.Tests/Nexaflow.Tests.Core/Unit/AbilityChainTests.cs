@@ -1,5 +1,5 @@
 using System.IO;
-using Nexaflow.Core;
+using Nexaflow.Shell;
 
 using Nexaflow.Tests.Fixtures;
 

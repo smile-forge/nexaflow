@@ -1,16 +1,11 @@
 # Binding errors the app is known to report, which a journey lets pass.
 #
-# The app, under --uiTest, writes each binding error WPF reports to binding-errors.log in its config root, one
-# signature per line (Nexaflow.Core.Services.Logging.BindingErrorLogProvider). UITestBase fails a journey on any signature not
+# The app, under --uiTest, writes each binding error it reports to binding-errors.log in its config root, one
+# signature per line (Nexaflow.Session.Services.Logging.BindingErrorLogProvider). UITestBase fails a journey on any signature not
 # listed here, so a binding that names a member its object no longer has is caught where it is shown.
 #
 # Copy a signature exactly as the failure prints it, with a comment above it saying why it cannot be fixed yet.
 # Fixing one means deleting its line: this list only shrinks.
 
-# WPF's own TreeViewItem theme style binds its content alignment to the nearest ItemsControl, and a tree item made
-# before it is placed in its tree has none yet; it finds the tree once placed. Gone when every TreeViewItem style
-# sets both alignments itself.
-4: Cannot find source for binding with reference 'RelativeSource FindAncestor, AncestorType='System.Windows.Controls.ItemsControl', AncestorLevel='1''. BindingExpression:Path=HorizontalContentAlignment; DataItem=null; target element is 'TreeViewItem' (Name=''); target property is 'HorizontalContentAlignment' (type 'HorizontalAlignment')
-4: Cannot find source for binding with reference 'RelativeSource FindAncestor, AncestorType='System.Windows.Controls.ItemsControl', AncestorLevel='1''. BindingExpression:Path=VerticalContentAlignment; DataItem=null; target element is 'TreeViewItem' (Name=''); target property is 'VerticalContentAlignment' (type 'VerticalAlignment')
 
 

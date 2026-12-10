@@ -22,7 +22,7 @@ using static Nexaflow.Tests.Features.Images.EditingFixtures;
 using Nexaflow.Localization;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Printing;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Features.Images;
 
@@ -527,7 +527,7 @@ public class ImagePaintTests
         var print = new PicturePrint("red.png", landscape: false, new SKSizeI(400, 300), 96,
                                      new PrintOptions(PrintSize.Fit, 0, PrintOrientation.Auto, 0, Centre: true), () => Task.FromResult<SKImage?>(rendered));
 
-        using var sheets = print.LayAsync(new PrintSheet(new LayoutSize(800, 1100), 600), WpfMedium.OnThisThread, CancellationToken.None)
+        using var sheets = print.LayAsync(new PrintSheet(new LayoutSize(800, 1100), 600), AvaloniaMedium.OnThisThread, CancellationToken.None)
                                 .GetAwaiter().GetResult()!;
         Assert.AreEqual(1, sheets.Count);
 

@@ -4,15 +4,15 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
@@ -98,8 +98,8 @@ public class LayoutSnapshotTests
     /// <summary>The document laid out the way a surface lays it — the one line to change when that way changes.</summary>
     private static Laid Lay(string text, bool readOnly)
     {
-        var style = WpfStyles.Dark;
-        return new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark).Lay(null, EditState.For(text), style, Room, readOnly);
+        var style = AvaloniaStyles.Dark;
+        return new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark).Lay(null, EditState.For(text), style, Room, readOnly);
     }
 
     private static string Dump(Laid laid)
@@ -113,7 +113,7 @@ public class LayoutSnapshotTests
 
             if (piece.Part is { } part) text.Append(" @").Append(part.Start).Append('+').Append(part.Length).Append(' ').Append(part.GetType().Name);
             if (piece.Words is { } words) text.Append(" words ").Append(words.Length);
-            if (piece.Turned is { } turned && !turned.IsIdentity) text.Append(" turned ").Append(turned.ToWpf().ToString(CultureInfo.InvariantCulture));
+            if (piece.Turned is { } turned && !turned.IsIdentity) text.Append(" turned ").Append(turned.ToAvalonia().Said());
             text.Append('\n');
 
             foreach (var mark in piece.Marks)
@@ -155,10 +155,10 @@ public class LayoutSnapshotTests
         return said.ToString();
     }
 
-    private static string Paint(Brush? brush) => brush switch
+    private static string Paint(IBrush? brush) => brush switch
     {
         null => "none",
-        SolidColorBrush solid => solid.Color.ToString(CultureInfo.InvariantCulture) + (solid.Opacity < 1 ? "*" + Number(solid.Opacity) : ""),
+        ISolidColorBrush solid => solid.Color.Said() + (solid.Opacity < 1 ? "*" + Number(solid.Opacity) : ""),
         _ => brush.GetType().Name,
     };
 

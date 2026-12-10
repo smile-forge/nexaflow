@@ -1,8 +1,8 @@
 using System.IO;
 using System.Linq;
-using Nexaflow.Core;
-using Nexaflow.Core.Models;
-using Nexaflow.Core.Services;
+using Nexaflow.Shell;
+using Nexaflow.Shell.Models;
+using Nexaflow.Shell.Services;
 using Nexaflow.Features.Common.Search;
 using Nexaflow.Tests.Fixtures;
 

@@ -1,5 +1,5 @@
 using System;
-using Nexaflow.Core.Services;
+using Nexaflow.Shell.Services;
 using Nexaflow.Features.Common;
 using Nexaflow.Tests.Fixtures;
 

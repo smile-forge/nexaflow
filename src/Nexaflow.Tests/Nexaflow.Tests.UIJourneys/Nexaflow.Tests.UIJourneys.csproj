@@ -7,8 +7,8 @@
        It also means a feature suite can no longer take over the desktop by accident — running the tests
        for the feature you are editing cannot start the app, because none of these live there any more.
 
-       Tests that merely need a desktop session but launch nothing (the WPF rendering tests over
-       Nexaflow.Visuals.*) deliberately stay in Nexaflow.Tests.Core, next to their subject. -->
+       Tests that draw but launch nothing (the views and the text surface, on Avalonia's headless
+       platform) deliberately stay in their subject's own suite. -->
   <PropertyGroup>
     <!-- Pinned to the WinRT platform version because Nexaflow.Features.WindowsApps targets it. -->
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>

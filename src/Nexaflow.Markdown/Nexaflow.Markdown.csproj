@@ -61,7 +61,7 @@
 
   <!--
     What LaTeX's names mean: every symbol and its class, and which character stands for which symbol and delimiter. XAML-Math's
-    tables (MIT; see Core's ThirdPartyNotices), read by TexVocabulary. How each symbol is drawn stays with the typesetter.
+    tables (MIT; see the app's ThirdPartyNotices), read by TexVocabulary. How each symbol is drawn stays with the typesetter.
   -->
   <ItemGroup>
     <EmbeddedResource Include="Latex\Data\TexSymbols.xml" LogicalName="Nexaflow.Markdown.Latex.Data.TexSymbols.xml" />
@@ -69,7 +69,7 @@
   </ItemGroup>
 
   <!--
-    How TeX sets maths, from XAML-Math (MIT; see Core's ThirdPartyNotices): the metrics of every glyph of the maths faces and the
+    How TeX sets maths, from XAML-Math (MIT; see the app's ThirdPartyNotices): the metrics of every glyph of the maths faces and the
     glue between classes, read by the typesetter. The faces themselves are a renderer's to open — a medium is handed their file
     names — so they stay with the renderer that draws them. Manifest names pinned to what the readers ask for.
   -->

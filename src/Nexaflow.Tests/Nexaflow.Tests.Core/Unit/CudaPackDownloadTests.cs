@@ -2,7 +2,7 @@ using System.IO;
 using Nexaflow.AiHost.Catalog;
 using Nexaflow.AiHost.Client;
 using Nexaflow.AiHost.Provisioning;
-using Nexaflow.Core.Services;
+using Nexaflow.Shell.Services;
 
 using Nexaflow.Features.Common;
 using Nexaflow.Providers.Common;

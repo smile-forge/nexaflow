@@ -1,6 +1,6 @@
-using Nexaflow.Core;
+using Nexaflow.Shell;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Common.Theming;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
 
 namespace Nexaflow.Tests.Core.Unit;
 

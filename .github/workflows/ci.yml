@@ -22,7 +22,7 @@ concurrency:
 jobs:
   build:
     name: Build, test & verify payload
-    runs-on: windows-latest   # WPF / net10.0-windows + WiX MSI need Windows
+    runs-on: windows-latest   # net10.0-windows + WiX MSI need Windows
 
     steps:
       # submodules: the build ProjectReferences third-party source under external/ (DiscUtils, AngouriMath,
@@ -138,15 +138,15 @@ jobs:
       #     machine happens to have indexed. A coin toss on a fresh VM. See docs/testing.md.
       #
       # TestCategory=UI is NOT excluded any more, and that is the point of the split: since the journeys
-      # moved into their own assembly, UI in the remaining suites means "constructs and renders WPF on an
-      # STA thread, opens no window" — fast, parallel-safe, and previously never run here at all.
+      # moved into their own assembly, UI in the remaining suites means "lays out and renders on Avalonia's
+      # headless platform, opens no window" — fast, parallel-safe, and previously never run here at all.
       #
       # Nexaflow.Tests.Features.Architecture reads tracked source, project files and baselines, so it gates
       # here like any other suite. The product tree it also checks is the gitignored .product/tree.json:
       # absent from a CI checkout, those guards return early and stay dev-time checks.
       #
       # The MSTest/MTP test exes take --filter directly. The TFM map is per-project because they genuinely
-      # differ — Initiatives and Maths are plain net10.0 (WPF-free subjects), IO/Providers/AiHost/Visuals/Components
+      # differ — Initiatives and Maths are plain net10.0 (toolkit-free subjects), IO/Providers/AiHost/Visuals/Components
       # are net10.0-windows (no WinRT), the rest carry the Windows SDK TFM.
       #
       # tools/ci/Invoke-UnitTests.ps1 runs them. Each suite writes a TRX report, and every failed test in it is

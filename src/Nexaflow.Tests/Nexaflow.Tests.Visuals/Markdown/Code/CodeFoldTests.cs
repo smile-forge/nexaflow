@@ -5,8 +5,8 @@ using System.Threading;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout.Lines;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Editing;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Code;
@@ -63,9 +63,9 @@ public class CodeFoldTests
     /// <summary>The engine showing <paramref name="source"/> as C#, laid once its reading's syntax has landed.</summary>
     private static ContentEngine Coded(string source)
     {
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
         engine.EditedDocument = new EditedDocument(source);
-        engine.Show(new ShownAs(WpfStyles.Dark) { Language = "csharp" });
+        engine.Show(new ShownAs(AvaloniaStyles.Dark) { Language = "csharp" });
 
         engine.Fit(480);
         for (var tries = 0; tries < 50 && engine.Foldable().Count == 0; tries++)

@@ -2,16 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Windows.Media;
+using Avalonia.Media;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Layout.Scores;
 using System.Text.RegularExpressions;
-using System.Windows;
-using System.Windows.Media.Imaging;
-using Nexaflow.Visuals.Text.Surface;
+using Avalonia;
+using Avalonia.Media.Imaging;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine.Music.Abc;
 using Nexaflow.Markdown.Engine;
@@ -106,9 +106,9 @@ public class LilyPondCorpusParityTests
     private static string? Compare(string abc, string ly)
     {
         Laid one, other;
-        try { one = Laying.Engraved("abc", abc, Width, WpfStyles.Light); }
+        try { one = Laying.Engraved("abc", abc, Width, AvaloniaStyles.Light); }
         catch (Exception e) { return $"abc threw {e.GetType().Name}: {e.Message}"; }
-        try { other = Laying.Engraved("lilypond", ly, Width, WpfStyles.Light); }
+        try { other = Laying.Engraved("lilypond", ly, Width, AvaloniaStyles.Light); }
         catch (Exception e) { return $"ly threw {e.GetType().Name}: {e.Message}"; }
 
         var (abcNotes, abcBars) = Read(one);
@@ -195,36 +195,29 @@ public class LilyPondCorpusParityTests
         var one = Engraved(abc, "abc");
         var other = Engraved(ly, "lilypond");
 
-        var height = one.PixelHeight + other.PixelHeight + 24;
-        var visual = new DrawingVisual();
-        using (var dc = visual.RenderOpen())
+        var height = one.PixelSize.Height + other.PixelSize.Height + 24;
+        using var both = AvaloniaHandles.Drawn((int)Width, height, dc =>
         {
             dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, Width, height));
-            dc.DrawImage(one, new Rect(0, 0, one.PixelWidth, one.PixelHeight));
-            dc.DrawRectangle(Brushes.OrangeRed, null, new Rect(0, one.PixelHeight + 11, Width, 2));
-            dc.DrawImage(other, new Rect(0, one.PixelHeight + 24, other.PixelWidth, other.PixelHeight));
-        }
+            dc.DrawImage(one, new Rect(0, 0, one.PixelSize.Width, one.PixelSize.Height));
+            dc.DrawRectangle(Brushes.OrangeRed, null, new Rect(0, one.PixelSize.Height + 11, Width, 2));
+            dc.DrawImage(other, new Rect(0, one.PixelSize.Height + 24, other.PixelSize.Width, other.PixelSize.Height));
+        });
 
-        var both = new RenderTargetBitmap((int)Width, height, 96, 96, PixelFormats.Pbgra32);
-        both.Render(visual);
-
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(both));
-        using var stream = File.Create(file);
-        encoder.Save(stream);
+        both.Save(file);
     }
 
     /// <summary>A source engraved as the page shows it, at the sweep's width.</summary>
     private static RenderTargetBitmap Engraved(string source, string dialect)
     {
-        var element = Alone.Shown(source, dialect, WpfStyles.Light, readOnly: true);
+        var element = VisualsSession.Staged(Alone.Shown(source, dialect, AvaloniaStyles.Light, readOnly: true));
         element.Measure(new Size(Width, double.PositiveInfinity));
         element.Arrange(new Rect(new Point(0, 0), element.DesiredSize));
 
         var bitmap = new RenderTargetBitmap(
-            Math.Max(1, (int)Math.Ceiling(Math.Min(Width, element.DesiredSize.Width))),
-            Math.Max(1, (int)Math.Ceiling(Math.Min(Tallest, element.DesiredSize.Height))),
-            96, 96, PixelFormats.Pbgra32);
+            new PixelSize(Math.Max(1, (int)Math.Ceiling(Math.Min(Width, element.DesiredSize.Width))),
+                          Math.Max(1, (int)Math.Ceiling(Math.Min(Tallest, element.DesiredSize.Height)))),
+            new Vector(96, 96));
         bitmap.Render(element);
         return bitmap;
     }

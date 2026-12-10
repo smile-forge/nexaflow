@@ -1,16 +1,17 @@
 using System;
 using System.Linq;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
 using Nexaflow.Markdown.Mermaid.Xy;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.Xy;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
+using Avalonia.VisualTree;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Mermaid;
 
@@ -60,7 +61,7 @@ public class XyEditingTests
     private static string Trouble(DocumentBlock chart) => string.Join(" | ", chart.Diagnostics.Select(diagnostic => diagnostic.Message));
 
     [TestMethod]
-    public void TypingInACategoryChangesTheCategory() => UiThread.Run(() =>
+    public void TypingInACategoryChangesTheCategory() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             Assert.IsFalse(chart.IsReadOnly, "an xychart's words are written in");
@@ -73,7 +74,7 @@ public class XyEditingTests
         }));
 
     [TestMethod]
-    public void ASpaceTypedIntoACategoryPutsItInQuotes() => UiThread.Run(() =>
+    public void ASpaceTypedIntoACategoryPutsItInQuotes() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             PressPast(chart, "feb");
@@ -85,7 +86,7 @@ public class XyEditingTests
         }));
 
     [TestMethod]
-    public void TypingInAnAxisTitleAndALegendRowChangesThem() => UiThread.Run(() =>
+    public void TypingInAnAxisTitleAndALegendRowChangesThem() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             PressPast(chart, "Month");
@@ -99,7 +100,7 @@ public class XyEditingTests
         }));
 
     [TestMethod]
-    public void DeletingAWholeCategoryLeavesAHoleToWriteANewOneIn() => UiThread.Run(() =>
+    public void DeletingAWholeCategoryLeavesAHoleToWriteANewOneIn() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             PressPast(chart, "feb");
@@ -113,18 +114,10 @@ public class XyEditingTests
             StringAssert.Contains(chart.Source, "[jan, mar]", chart.Source);
         }));
 
-    private static T? Find<T>(DependencyObject root) where T : DependencyObject
-    {
-        if (root is T hit) return hit;
-
-        for (var at = 0; at < VisualTreeHelper.GetChildrenCount(root); at++)
-            if (Find<T>(VisualTreeHelper.GetChild(root, at)) is { } found) return found;
-
-        return null;
-    }
+    private static T? Find<T>(Visual root) where T : Visual => root.GetSelfAndVisualDescendants().OfType<T>().FirstOrDefault();
 
     [TestMethod]
-    public void TypingIntoTheTurnedAxisTitleWritesWhereThePointerIs() => UiThread.Run(() =>
+    public void TypingIntoTheTurnedAxisTitleWritesWhereThePointerIs() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             var title = chart.Laid.Root.SelfAndDescendants().First(piece => piece.Words is { Maps: true } && piece.Kind == XyPiece.AxisTitle);

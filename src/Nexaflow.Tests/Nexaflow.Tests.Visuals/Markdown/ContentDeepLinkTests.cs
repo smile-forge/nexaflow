@@ -4,8 +4,8 @@ using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -104,7 +104,7 @@ public class ContentDeepLinkTests
         Assert.AreEqual(Doc.IndexOf("## Notes"), engine.Placed(notes)?.Start);
 
         var edited = "A paragraph written above.\n\n" + Doc;
-        engine.Lay(null, EditState.For(edited), WpfStyles.Dark, 480, readOnly: true);
+        engine.Lay(null, EditState.For(edited), AvaloniaStyles.Dark, 480, readOnly: true);
 
         Assert.AreEqual(edited.IndexOf("## Notes"), engine.Placed(notes)?.Start, "the heading the list holds, where it now stands");
     });
@@ -113,7 +113,7 @@ public class ContentDeepLinkTests
     [CoversNode("markdown-outline")]
     public void TheOutlineSaysItChanged_OnlyWhenAHeadingDid() => UiThread.Run(() =>
     {
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
         var said = 0;
         engine.Changed += (_, told) =>
         {
@@ -135,7 +135,7 @@ public class ContentDeepLinkTests
 
     private static ContentEngine Laid(string source) => Laying.LaidBy(null, source, 480).Engine;
 
-    private static void Lay(ContentEngine engine, string source) => engine.Lay(null, EditState.For(source), WpfStyles.Dark, 480, readOnly: true);
+    private static void Lay(ContentEngine engine, string source) => engine.Lay(null, EditState.For(source), AvaloniaStyles.Dark, 480, readOnly: true);
 
     private static string Said(string source, (int Start, int Length)? place) =>
         place is { } at ? source.Substring(at.Start, at.Length).TrimEnd('\r', '\n') : "nowhere";

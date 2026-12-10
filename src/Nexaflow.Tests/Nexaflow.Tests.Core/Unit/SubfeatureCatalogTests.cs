@@ -1,4 +1,4 @@
-using Nexaflow.Core.Services;
+using Nexaflow.Shell.Services;
 using Nexaflow.IO.Network.Probes;
 using Nexaflow.Plugins;
 using Nexaflow.Tests.Fixtures;

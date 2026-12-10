@@ -1,16 +1,17 @@
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
-using System.Windows.Media.Imaging;
+using Avalonia.Media.Imaging;
 using Nexaflow.Markdown.WordCloud;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
+using SkiaSharp;
 
 namespace Nexaflow.Tests.Visuals.Markdown.WordCloud;
 
@@ -32,7 +33,7 @@ public class WordCloudBuilderTests
     private const string Stack = "WPF: 40\nXAML: 25\nMVVM: 12";
 
     private static Laid Lay(string source, double room = 480) =>
-        Laying.Lay("wordcloud", source, room, WpfStyles.Dark);
+        Laying.Lay("wordcloud", source, room, AvaloniaStyles.Dark);
 
     private static LayoutPiece[] Words(Laid laid) =>
         [.. laid.Root.SelfAndDescendants().Where(piece => piece.Kind == WordCloudPiece.Word)];
@@ -110,14 +111,14 @@ public class WordCloudBuilderTests
                               five: 5
                               """));
 
-        var inked = words.Select(word => ((WpfText)word.Words!.Glyphs).BuildGeometry(word.Bounds.TopLeft.ToWpf())).ToList();
+        var inked = words.Select(word => ((AvaloniaText)word.Words!.Glyphs).Outline(word.Bounds.TopLeft) ?? new SKPath()).ToList();
 
         for (var one = 0; one < inked.Count; one++)
             for (var other = one + 1; other < inked.Count; other++)
             {
-                var shared = Geometry.Combine(inked[one], inked[other], GeometryCombineMode.Intersect, null);
+                using var shared = inked[one].Op(inked[other], SKPathOp.Intersect) ?? new SKPath();
 
-                Assert.AreEqual(0, shared.GetArea(), 0.5,
+                Assert.AreEqual(0, shared.Area(), 0.5,
                                 $"{Said(words[one])} and {Said(words[other])} share ink");
             }
     });
@@ -230,7 +231,7 @@ public class WordCloudBuilderTests
     {
         // Black on white, left half only — every word should land in that half.
         var laid = Laying.Lay("wordcloud", "mask: half.png\nminSize: 5\nmaxSize: 18\ngap: 1\n" + Many(), 600,
-                              inputs: new ContentInputs(Pictures: _ => WpfPicture.Of(Half())));
+                              inputs: new ContentInputs(Pictures: _ => AvaloniaPicture.Of(Half())));
 
         Assert.IsTrue(Words(laid).Length > 20, $"only {Words(laid).Length} word(s) were placed");
 
@@ -242,20 +243,11 @@ public class WordCloudBuilderTests
     });
 
     /// <summary>A picture whose left half is black and whose right half is white.</summary>
-    private static ImageSource Half()
+    private static IImage Half() => AvaloniaHandles.Drawn(200, 200, drawing =>
     {
-        var visual = new DrawingVisual();
-        using (var drawing = visual.RenderOpen())
-        {
-            drawing.DrawRectangle(Brushes.White, null, new Rect(0, 0, 200, 200));
-            drawing.DrawRectangle(Brushes.Black, null, new Rect(0, 0, 100, 200));
-        }
-
-        var picture = new RenderTargetBitmap(200, 200, 96, 96, PixelFormats.Pbgra32);
-        picture.Render(visual);
-        picture.Freeze();
-        return picture;
-    }
+        drawing.DrawRectangle(Brushes.White, null, new Rect(0, 0, 200, 200));
+        drawing.DrawRectangle(Brushes.Black, null, new Rect(0, 0, 100, 200));
+    });
 
     /// <summary>Enough words for a shape to have something to fill.</summary>
     private static string Many()

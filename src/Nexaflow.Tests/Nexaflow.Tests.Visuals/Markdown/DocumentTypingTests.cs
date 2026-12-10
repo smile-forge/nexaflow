@@ -2,15 +2,17 @@ using System;
 
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Automation;
-using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
+using Avalonia.LogicalTree;
+using Avalonia.Interactivity;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -32,7 +34,7 @@ namespace Nexaflow.Tests.Visuals.Markdown;
 public class DocumentTypingTests
 {
     [TestMethod]
-    public void TypingMidParagraphLandsExactlyAtTheCaret_OnTheSameDocument() => UiThread.Run(() =>
+    public void TypingMidParagraphLandsExactlyAtTheCaret_OnTheSameDocument() => VisualsSession.OnUi(() =>
     {
         const string original = "A live Process Explorer. An installed-apps manager.";
 
@@ -49,7 +51,7 @@ public class DocumentTypingTests
     });
 
     [TestMethod]
-    public void WhatIsTypedStaysWhatWasTyped() => UiThread.Run(() =>
+    public void WhatIsTypedStaysWhatWasTyped() => VisualsSession.OnUi(() =>
         MarkdownEditorHarness.Run("Some plain text here.", editor =>
         {
             MarkdownEditorHarness.PlaceCaret(editor, "Some ".Length);
@@ -60,7 +62,7 @@ public class DocumentTypingTests
         }));
 
     [TestMethod]
-    public void TypingBesideSomethingSetHeavyLeavesItAsItWas() => UiThread.Run(() =>
+    public void TypingBesideSomethingSetHeavyLeavesItAsItWas() => VisualsSession.OnUi(() =>
         MarkdownEditorHarness.Run("A **bold** word.", editor =>
         {
             MarkdownEditorHarness.PlaceCaret(editor, 0);
@@ -70,7 +72,7 @@ public class DocumentTypingTests
         }));
 
     [TestMethod]
-    public void TypingInAParagraphOfSeveralLinesLandsWhereTheCaretIs() => UiThread.Run(() =>
+    public void TypingInAParagraphOfSeveralLinesLandsWhereTheCaretIs() => VisualsSession.OnUi(() =>
         MarkdownEditorHarness.Run("line one\nline two", editor =>
         {
             MarkdownEditorHarness.PlaceCaret(editor, 0);
@@ -80,7 +82,7 @@ public class DocumentTypingTests
         }));
 
     [TestMethod]
-    public void NothingTheCaretDidNotTouchIsWrittenAgain() => UiThread.Run(() =>
+    public void NothingTheCaretDidNotTouchIsWrittenAgain() => VisualsSession.OnUi(() =>
     {
         // Constructs with more than one spelling, or none this renderer draws as they were written: a rewrite through
         // anything that understood them would normalise them, and none of them may move.
@@ -109,19 +111,19 @@ public class DocumentTypingTests
 
     [TestMethod]
     [CoversNode("markdown-context-menu")]
-    public void MarkdownOffersABlockInEveryLanguageThereIsOneToStartIn_EachDrawnAsItsIcon() => UiThread.Run(() =>
+    public void MarkdownOffersABlockInEveryLanguageThereIsOneToStartIn_EachDrawnAsItsIcon() => VisualsSession.OnUi(() =>
         MarkdownEditorHarness.Engine("Below:\n\nAfter.\n", editor =>
         {
             var adds = Ribbon(editor, "Below").Controls.OfType<MiniRibbonChoice>().Single(choice => choice.Id == "insert").Options;
 
             CollectionAssert.AreEqual(ContentLanguages.Insertable.Select(language => language.DisplayName?.Invoke() ?? language.Name).ToArray(),
                                       adds.Select(option => option.Name).ToArray(), "one for each language, in the table's order");
-            Assert.IsTrue(adds.All(option => option.Shape is WpfShape { Geometry: { IsFrozen: true } shape } && !shape.IsEmpty()), "each drawn as its icon");
+            Assert.IsTrue(adds.All(option => option.Shape is AvaloniaShape { Path.IsEmpty: false }), "each drawn as its icon");
         }));
 
     [TestMethod]
     [CoversNode("markdown-context-menu")]
-    public void ChoosingOneWritesItsBlockAfterTheParagraph_WithTheCaretAtTheEndOfItsLastLine() => UiThread.Run(() =>
+    public void ChoosingOneWritesItsBlockAfterTheParagraph_WithTheCaretAtTheEndOfItsLastLine() => VisualsSession.OnUi(() =>
         MarkdownEditorHarness.Engine("Below:\n\nAfter.\n", editor =>
         {
             var ribbon = Ribbon(editor, "Below");
@@ -136,7 +138,7 @@ public class DocumentTypingTests
 
     [TestMethod]
     [CoversNode("markdown-context-menu")]
-    public void AtTheEndOfTheDocumentTheBlockEndsIt() => UiThread.Run(() =>
+    public void AtTheEndOfTheDocumentTheBlockEndsIt() => VisualsSession.OnUi(() =>
         MarkdownEditorHarness.Engine("Only words", editor =>
         {
             var ribbon = Ribbon(editor, "Only");
@@ -167,16 +169,9 @@ public class DocumentTypingTests
     private static void Press(DiagramRibbon ribbon, string id)
     {
         var button = Logical(ribbon).OfType<Button>().Single(button => AutomationProperties.GetAutomationId(button) == id);
-        button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         MarkdownEditorHarness.Pump();
     }
 
-    private static IEnumerable<DependencyObject> Logical(DependencyObject from)
-    {
-        foreach (var child in LogicalTreeHelper.GetChildren(from).OfType<DependencyObject>())
-        {
-            yield return child;
-            foreach (var further in Logical(child)) yield return further;
-        }
-    }
+    private static IEnumerable<ILogical> Logical(ILogical from) => from.GetLogicalDescendants();
 }

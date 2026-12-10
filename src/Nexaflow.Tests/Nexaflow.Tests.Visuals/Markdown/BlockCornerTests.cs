@@ -1,22 +1,23 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Tests.Visuals.Editing;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
+using Avalonia.Controls;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -34,7 +35,7 @@ public class BlockCornerTests
     private const string Document = "Pets:\n\n```mermaid\npie showData\n  \"Dogs\" : 30\n  \"Cats\" : 10\n```\n\nThe end.\n";
 
     [TestMethod]
-    public void OverADiagramItsCornerOffersToCopyItAndToKeepAPictureOfIt() => UiThread.Run(() =>
+    public void OverADiagramItsCornerOffersToCopyItAndToKeepAPictureOfIt() => VisualsSession.OnUi(() =>
     {
         var engine = LaidOut(Document);
 
@@ -42,7 +43,7 @@ public class BlockCornerTests
     });
 
     [TestMethod]
-    public void OverABlockItsButtonsStandInItsCorner_AndPressingOneTellsTheHostWhichBlock() => UiThread.Run(() =>
+    public void OverABlockItsButtonsStandInItsCorner_AndPressingOneTellsTheHostWhichBlock() => VisualsSession.OnUi(() =>
     {
         var asked = new List<LayoutAct>();
         var engine = ShownEngine.Page(Document, new Keeper(asked), room: 600).Engine;
@@ -70,7 +71,7 @@ public class BlockCornerTests
     });
 
     [TestMethod]
-    public void OffEveryBlockNothingIsOffered() => UiThread.Run(() =>
+    public void OffEveryBlockNothingIsOffered() => VisualsSession.OnUi(() =>
     {
         var engine = LaidOut(Document);
         var below = new LayoutPoint(4, engine.Laid.Size.Height + 40);
@@ -79,7 +80,7 @@ public class BlockCornerTests
     });
 
     [TestMethod]
-    public void ABlockWhoseLanguageFallsOverOnItsCornerLeavesTheDocumentDrawn() => UiThread.Run(() =>
+    public void ABlockWhoseLanguageFallsOverOnItsCornerLeavesTheDocumentDrawn() => VisualsSession.OnUi(() =>
     {
         // The corner is worked out inside laying out but past the catch that covers it, and worked out again on every
         // hover, out of code the language wrote. Moving the pointer must not be able to cost the reader the document.
@@ -94,7 +95,7 @@ public class BlockCornerTests
     });
 
     [TestMethod]
-    public void AFormulaOnALineOfItsOwnIsAPictureWorthKeeping_AndOneInASentenceIsTheSentences() => UiThread.Run(() =>
+    public void AFormulaOnALineOfItsOwnIsAPictureWorthKeeping_AndOneInASentenceIsTheSentences() => VisualsSession.OnUi(() =>
     {
         const string document = "Area $\\pi r^2$ of a circle.\n\n$$\n\\frac{a}{b}\n$$\n";
         var engine = LaidOut(document);
@@ -107,7 +108,7 @@ public class BlockCornerTests
     });
 
     [TestMethod]
-    public void AndABlockOffersOnlyTheButtonsThatMeanAnythingForIt() => UiThread.Run(() =>
+    public void AndABlockOffersOnlyTheButtonsThatMeanAnythingForIt() => VisualsSession.OnUi(() =>
     {
         const string source = "```csharp\nvar x = 1;\n```\n\nWords.\n";
         var code = Verbs(LaidOut(source), Middle(Where(LaidOut(source), source, "var")));
@@ -118,7 +119,7 @@ public class BlockCornerTests
     });
 
     [TestMethod]
-    public void AndProseOffersNoPictureEither() => UiThread.Run(() =>
+    public void AndProseOffersNoPictureEither() => VisualsSession.OnUi(() =>
     {
         const string source = "Just some words.\n";
         var engine = LaidOut(source);
@@ -128,7 +129,7 @@ public class BlockCornerTests
     });
 
     [TestMethod]
-    public void ProseHasNoCornerAtAll() => UiThread.Run(() =>
+    public void ProseHasNoCornerAtAll() => VisualsSession.OnUi(() =>
     {
         const string source = "Just some words.\n";
         var engine = LaidOut(source);
@@ -137,7 +138,7 @@ public class BlockCornerTests
     });
 
     [TestMethod]
-    public void ABlockReachesAcrossThePageSoItsCornerCanBeReached() => UiThread.Run(() =>
+    public void ABlockReachesAcrossThePageSoItsCornerCanBeReached() => VisualsSession.OnUi(() =>
     {
         const string source = "```cs\nvar x = 1;\n```\n";
         var engine = LaidOut(source);
@@ -148,7 +149,7 @@ public class BlockCornerTests
     });
 
     [TestMethod]
-    public void APicturesCornerCanBeReachedFromTheTopOfThePicture() => UiThread.Run(() =>
+    public void APicturesCornerCanBeReachedFromTheTopOfThePicture() => VisualsSession.OnUi(() =>
     {
         // A barcode's bars stand for no characters, so a block found only by where its characters were drawn would be no
         // taller than the value printed under it — and the corner, at the block's top, would be off the block.
@@ -159,19 +160,19 @@ public class BlockCornerTests
     });
 
     [TestMethod]
-    public void APictureOfABlockIsTheSizeThatBlockIsDrawn() => UiThread.Run(() =>
+    public void APictureOfABlockIsTheSizeThatBlockIsDrawn() => VisualsSession.OnUi(() =>
         MarkdownEditorHarness.Run(Document, editor =>
         {
             var box = Box(editor, 0);
             var picture = editor.CapturePicture(MarkdownEditorHarness.Blocks(editor)[0], Brushes.White)!;
-            var scale = VisualTreeHelper.GetDpi(editor).PixelsPerDip;
+            var scale = TopLevel.GetTopLevel(editor)!.RenderScaling;
 
-            Assert.AreEqual(Math.Ceiling(box.Width * scale), picture.PixelWidth, 2, "as big as the block is drawn");
-            Assert.AreEqual(Math.Ceiling(box.Height * scale), picture.PixelHeight, 2);
+            Assert.AreEqual(Math.Ceiling(box.Width * scale), picture.PixelSize.Width, 2, "as big as the block is drawn");
+            Assert.AreEqual(Math.Ceiling(box.Height * scale), picture.PixelSize.Height, 2);
         }));
 
     [TestMethod]
-    public void APictureOfABlockIsItsOwnWidth_NotTheWidestLineInTheDocument() => UiThread.Run(() =>
+    public void APictureOfABlockIsItsOwnWidth_NotTheWidestLineInTheDocument() => VisualsSession.OnUi(() =>
     {
         // Nothing needs a block widened to the page any more: the buttons stand in from the panel, and a point is on a block
         // by the band of the page it owns. A block widened to the page here would make every picture of a chart carry a field
@@ -188,14 +189,14 @@ public class BlockCornerTests
                           "precondition: the paragraph made the document much wider than the chart");
 
             var picture = editor.CapturePicture(pie, Brushes.White)!;
-            var scale = VisualTreeHelper.GetDpi(editor).PixelsPerDip;
+            var scale = TopLevel.GetTopLevel(editor)!.RenderScaling;
 
-            Assert.AreEqual(Math.Ceiling(box.Width * scale), picture.PixelWidth, 2, "the chart's width, not the paragraph's");
+            Assert.AreEqual(Math.Ceiling(box.Width * scale), picture.PixelSize.Width, 2, "the chart's width, not the paragraph's");
         });
     });
 
     [TestMethod]
-    public void APictureLeavesOutWhatIsChosen() => UiThread.Run(() =>
+    public void APictureLeavesOutWhatIsChosen() => VisualsSession.OnUi(() =>
         MarkdownEditorHarness.Run(Document, editor =>
         {
             var pie = MarkdownEditorHarness.Blocks(editor)[0];
@@ -209,7 +210,7 @@ public class BlockCornerTests
         }));
 
     [TestMethod]
-    public void APointerCanTravelFromTheWordsToAButtonAndPressIt() => UiThread.Run(() =>
+    public void APointerCanTravelFromTheWordsToAButtonAndPressIt() => VisualsSession.OnUi(() =>
     {
         // A reader reaches a button by moving the pointer onto it, a few units at a time. Every point on that way is over
         // the block the corner belongs to or over the corner itself, so the corner has to survive all of them — arriving on
@@ -239,7 +240,7 @@ public class BlockCornerTests
     });
 
     [TestMethod]
-    public void OnlyTheButtonThePointerIsOnIsMarkedAsTheOneAPressWouldAnswer() => UiThread.Run(() =>
+    public void OnlyTheButtonThePointerIsOnIsMarkedAsTheOneAPressWouldAnswer() => VisualsSession.OnUi(() =>
     {
         // Whether the corner is faint is the whole corner's business and the element draws it. Which of its buttons a press
         // would answer is a different question, and marking them all would answer it wrongly for every button but one.
@@ -264,7 +265,7 @@ public class BlockCornerTests
     });
 
     [TestMethod]
-    public void EveryPointInsideABlockBelongsToIt_SoItsCornerStaysWhileThePointerIsOnIt() => UiThread.Run(() =>
+    public void EveryPointInsideABlockBelongsToIt_SoItsCornerStaysWhileThePointerIsOnIt() => VisualsSession.OnUi(() =>
     {
         // The empty corners of a diagram's card — the ones a pie's disc never reaches — have nothing of the diagram drawn
         // in them, so the piece nearest them is the paragraph above or below. A reader crossing one of those corners on the
@@ -294,7 +295,7 @@ public class BlockCornerTests
     });
 
     [TestMethod]
-    public void TheButtonsStandInFromThePanelsRightEdge_WhateverWidthTheWordsCameOutAt() => UiThread.Run(() =>
+    public void TheButtonsStandInFromThePanelsRightEdge_WhateverWidthTheWordsCameOutAt() => VisualsSession.OnUi(() =>
     {
         // The scroller a surface keeps a document in cannot scroll sideways, so the element is measured with the panel's width
         // and arranged at that same width however narrow the content came out — which is what this does, so the room the
@@ -388,10 +389,5 @@ public class BlockCornerTests
         public IReadOnlyList<LayoutIntent> Menu(LayoutAct act) => [];
     }
 
-    private static byte[] Pixels(BitmapSource picture)
-    {
-        var pixels = new byte[picture.PixelWidth * picture.PixelHeight * 4];
-        picture.CopyPixels(pixels, picture.PixelWidth * 4, 0);
-        return pixels;
-    }
+    private static byte[] Pixels(Bitmap picture) => picture.Bgra();
 }

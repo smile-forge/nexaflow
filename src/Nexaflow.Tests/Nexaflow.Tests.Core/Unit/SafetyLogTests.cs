@@ -4,7 +4,7 @@ using System.Linq;
 using System.Reflection;
 using Microsoft.Extensions.Logging;
 using Nexaflow.AiHost.Client;
-using Nexaflow.Core.Services;
+using Nexaflow.Shell.Services;
 
 using Nexaflow.Tests.Fixtures;
 

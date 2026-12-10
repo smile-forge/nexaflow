@@ -4,12 +4,13 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using System.Windows.Input;
+using Avalonia.Controls;
+using Avalonia.Input;
 
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -87,8 +88,8 @@ public partial class MarkdownLayoutBench
         var surface = new NexaTextSurface
         {
             IsReadOnly = false,
-            VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto,
-            Palette = Nexaflow.Visuals.Text.Painting.WpfStyles.Dark,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            Palette = Nexaflow.Visuals.Avalonia.Text.Painting.AvaloniaStyles.Dark,
             WrittenIn = "c-sharp",
             Editor = editor,
         };
@@ -137,8 +138,8 @@ public partial class MarkdownLayoutBench
         var surface = new NexaTextSurface
         {
             IsReadOnly = false,
-            VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto,
-            Palette = Nexaflow.Visuals.Text.Painting.WpfStyles.Dark,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            Palette = Nexaflow.Visuals.Avalonia.Text.Painting.AvaloniaStyles.Dark,
             WrittenIn = ContentLanguages.AsTyped,
             WrapsLines = true,
         };
@@ -166,8 +167,8 @@ public partial class MarkdownLayoutBench
             ["keyTop"] = Keys(surface, () => editor.MoveCaretTo(0), Typed),
             ["keyMiddle"] = Keys(surface, () => editor.MoveCaretTo(editor.State.Document.Length / 2), Typed),
             ["keyEnd"] = Keys(surface, () => editor.MoveCaretTo(editor.State.Document.Length), Typed),
-            ["pageDownMs"] = PagesDown(surface, () => editor.MoveCaretTo(0), () => surface.Pressed(Key.PageDown, ModifierKeys.None)),
-            ["toEndMs"] = Once(surface, () => editor.MoveCaretTo(0), () => surface.Pressed(Key.End, ModifierKeys.Control)),
+            ["pageDownMs"] = PagesDown(surface, () => editor.MoveCaretTo(0), () => surface.Pressed(Key.PageDown, KeyModifiers.None)),
+            ["toEndMs"] = Once(surface, () => editor.MoveCaretTo(0), () => surface.Pressed(Key.End, KeyModifiers.Control)),
         };
 
         window.Close();
@@ -187,7 +188,7 @@ public partial class MarkdownLayoutBench
     /// <see cref="TimedKeys"/> keystrokes made by <paramref name="key"/> after <paramref name="place"/> puts the caret where they go, each timed
     /// to <paramref name="half"/> laid out and drawn, and to the dispatcher settled.
     /// </summary>
-    private static Dictionary<string, object> Keys(System.Windows.FrameworkElement half, Action place, Action key)
+    private static Dictionary<string, object> Keys(Control half, Action place, Action key)
     {
         place();
         half.UpdateLayout();
@@ -215,7 +216,7 @@ public partial class MarkdownLayoutBench
     }
 
     /// <summary>The median page down of <see cref="TimedPages"/> from where <paramref name="place"/> puts the caret, to settled.</summary>
-    private static double PagesDown(System.Windows.FrameworkElement half, Action place, Action page)
+    private static double PagesDown(Control half, Action place, Action page)
     {
         place();
         half.UpdateLayout();
@@ -235,7 +236,7 @@ public partial class MarkdownLayoutBench
     }
 
     /// <summary>One <paramref name="act"/> from where <paramref name="place"/> puts the caret, to settled.</summary>
-    private static double Once(System.Windows.FrameworkElement half, Action place, Action act)
+    private static double Once(Control half, Action place, Action act)
     {
         place();
         half.UpdateLayout();

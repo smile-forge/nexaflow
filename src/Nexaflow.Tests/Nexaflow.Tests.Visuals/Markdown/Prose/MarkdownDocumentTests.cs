@@ -3,10 +3,10 @@ using System.Linq;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
@@ -69,7 +69,7 @@ public class MarkdownDocumentTests
     public void AShownLineIsTextToItsEndsAndNoFurther()
     {
         var state = new EditState("# Title\n", 0, null, new RawZone(0, 7));
-        var content = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
 
         // At its start there is nothing of it left to take, so the key stops rather than eating the line before it.
         Assert.IsNotNull(ContentEngine.Edited(EditKind.Erasing, string.Empty, Land(content, state)));
@@ -82,7 +82,7 @@ public class MarkdownDocumentTests
     public void TypingIntoAShownLineKeepsItShown()
     {
         var state = new EditState("# Title\n", 7, null, new RawZone(0, 7));
-        var content = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
 
         var typed = ContentEngine.Edited(EditKind.Typing, "!", Land(content, state));
 
@@ -93,7 +93,7 @@ public class MarkdownDocumentTests
     [TestMethod]
     public void DeleteIsLeftAloneEntirely()
     {
-        var content = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
         var state = new EditState("# Title\n", 7);
 
         Assert.IsNull(ContentEngine.Edited(EditKind.Deleting, string.Empty, Land(content, state)));
@@ -169,7 +169,7 @@ public class MarkdownDocumentTests
 
             Assert.AreEqual(PointerShape.Text, element.PointerAt(Middle(piece)), $"over '{words}'");
             Assert.AreEqual(PointerShape.Arrow,
-                            element.PointerAt(new System.Windows.Point(piece.Bounds.Right + 80, piece.Bounds.Y + (piece.Bounds.Height / 2))),
+                            element.PointerAt(new Avalonia.Point(piece.Bounds.Right + 80, piece.Bounds.Y + (piece.Bounds.Height / 2))),
                             $"on the blank page beside '{words}'");
         }
     });
@@ -186,7 +186,7 @@ public class MarkdownDocumentTests
 
     private static ShownEngine Laid(string source) => new(source, room: 480);
 
-    private static System.Windows.Point Middle(LayoutPiece piece) =>
+    private static Avalonia.Point Middle(LayoutPiece piece) =>
         new(piece.Bounds.X + (piece.Bounds.Width / 2), piece.Bounds.Y + (piece.Bounds.Height / 2));
 
     /// <summary>A document laid out, and its <paramref name="box"/>th task box pressed as a reader presses it.</summary>
@@ -197,7 +197,7 @@ public class MarkdownDocumentTests
 
         var tick = element.Laid.Root.SelfAndDescendants().Where(piece => piece.Kind == LayoutPieces.Tick).ElementAt(box);
 
-        element.BeginPointerSelect(new System.Windows.Point(tick.Bounds.X + (tick.Bounds.Width / 2), tick.Bounds.Y + (tick.Bounds.Height / 2)));
+        element.BeginPointerSelect(new Avalonia.Point(tick.Bounds.X + (tick.Bounds.Width / 2), tick.Bounds.Y + (tick.Bounds.Height / 2)));
         element.EndPointerSelect();
 
         return element;
@@ -207,11 +207,11 @@ public class MarkdownDocumentTests
 
     private static EditState? Erase(string source, int caret)
     {
-        var content = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+        var content = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
 
         return ContentEngine.Edited(EditKind.Erasing, string.Empty, Land(content, new EditState(source, caret)));
     }
 
     private static Landing Land(ContentEngine engine, EditState state) =>
-        new(state, engine.Lay(null, state, WpfStyles.Dark, 480, readOnly: false), -1);
+        new(state, engine.Lay(null, state, AvaloniaStyles.Dark, 480, readOnly: false), -1);
 }

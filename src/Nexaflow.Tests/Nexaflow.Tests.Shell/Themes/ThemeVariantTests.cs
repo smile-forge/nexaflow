@@ -11,8 +11,7 @@ using Nexaflow.Tests.Fixtures;
 namespace Nexaflow.Tests.Shell.Themes;
 
 /// <summary>
-/// The themes as Avalonia theme variants: each one shown live, Fluent given its accent, and every key the WPF shell's themes
-/// define found under it — so a view ported from Core finds each brush and template it names, in every theme.
+/// The themes as Avalonia theme variants: each one shown live, and Fluent given its accent.
 /// </summary>
 [TestClass]
 [CoversNode("theme-system")]
@@ -41,37 +40,4 @@ public class ThemeVariantTests
         }
         finally { themes.Apply(ThemeOption.Dark); }
     });
-
-    [TestMethod]
-    public void EveryKeyTheWpfThemesDefine_IsFoundUnderTheSameTheme() => HeadlessShell.Run(() =>
-    {
-        var app     = Application.Current!;
-        var themes  = new ThemeManager(app);
-        var wpf     = Path.Combine(TestSampleData.RepoRoot, "src", "Nexaflow.Core", "Themes");
-        var tokens  = KeysOf(Path.Combine(wpf, "Tokens.xaml"));
-        var missing = new List<string>();
-        try
-        {
-            foreach (var theme in Themes)
-            {
-                themes.Apply(theme);
-                var variant = NexaThemes.VariantOf(theme);
-                var keys    = KeysOf(Path.Combine(wpf, $"Colors.{theme}.xaml"))
-                    .Concat(tokens)
-                    .Concat(KeysOf(Path.Combine(wpf, $"Theme.{theme}.xaml")))
-                    .Distinct();
-                missing.AddRange(keys.Where(key => !app.TryGetResource(key, variant, out _)).Select(key => $"{theme}: {key}"));
-            }
-        }
-        finally { themes.Apply(ThemeOption.Dark); }
-
-        Assert.AreEqual(0, missing.Count, "keys the WPF themes define that the Avalonia themes do not:\n" + string.Join("\n", missing));
-    });
-
-    /// <summary>The keys a WPF resource dictionary defines at its top level.</summary>
-    private static List<string> KeysOf(string file)
-    {
-        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
-        return XDocument.Load(file).Root!.Elements().Select(entry => (string?)entry.Attribute(x + "Key")).OfType<string>().ToList();
-    }
 }

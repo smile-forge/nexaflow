@@ -1,16 +1,16 @@
 using System.Text.RegularExpressions;
-using Nexaflow.Core.Help;
+using Nexaflow.Shell.Help;
 using Nexaflow.Markdown.Pipeline;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
-using System.Windows.Threading;
+
 
 namespace Nexaflow.Tests.Core.Unit;
 
@@ -73,11 +73,11 @@ public class HelpContentsTests
 
     [TestMethod]
     [TestCategory("UI")]
-    public void EveryLinkItAdds_LandsOnARenderedHeading() => UiThread.Run(() =>
+    public void EveryLinkItAdds_LandsOnARenderedHeading() => UiTurns.Run(() =>
     {
         var result = HelpContents.AddTopics(Page);
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark, new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
-        var laid = engine.Lay(null, EditState.For(result), WpfStyles.Dark, 600, readOnly: true);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, SynchronizationContext.Current!);
+        var laid = engine.Lay(null, EditState.For(result), AvaloniaStyles.Dark, 600, readOnly: true);
 
         foreach (Match link in Regex.Matches(result, @"\]\(#([^)]+)\)"))
             Assert.IsTrue(engine.Sought(laid, link.Groups[1].Value).Exists, $"#{link.Groups[1].Value} has a heading to land on");

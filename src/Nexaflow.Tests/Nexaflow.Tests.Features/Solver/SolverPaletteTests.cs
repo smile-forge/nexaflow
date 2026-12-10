@@ -10,9 +10,7 @@ using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
-using System.Windows.Threading;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Features.Solver;
 
@@ -154,7 +152,14 @@ public class SolverPaletteTests
 
     [TestMethod]
     [CoversNode("solver-symbol-grid")]
-    public void EveryLatexKeyWritesSomethingTheFormulaSetsAsMaths() => UiThread.Run(() =>
+    public void EveryLatexKeyWritesSomethingTheFormulaSetsAsMaths()
+    {
+        // On a thread of its own, as the editor is: the engine that writes a formula posts back to the thread it was made on.
+        using var editor = new LoopThread();
+        editor.Invoke(() => WriteEveryLatexKey(editor.Context));
+    }
+
+    private static void WriteEveryLatexKey(SynchronizationContext editor)
     {
         // A key is pressed into an empty definition and laid out as the editor lays it, holes and all: nothing it writes may
         // be unreadable, read but undrawable, or drop the formula back to its source. Then its empty arguments are filled
@@ -169,9 +174,9 @@ public class SolverPaletteTests
                     ? "\\begin{array}{cc}\n a & b \\\\\n" + written + "\n\\end{array}"
                     : written;
 
-                var reading = OffScreen.Read(WpfMedium.OnThisThread, WpfStyles.Dark, "latex", formula, writing: true).Root;
-                var writing = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark, new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher))
-                    .Lay("latex", EditState.For(formula), WpfStyles.Dark, double.PositiveInfinity, readOnly: false);
+                var reading = OffScreen.Read(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, "latex", formula, writing: true).Root;
+                var writing = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, editor)
+                    .Lay("latex", EditState.For(formula), AvaloniaStyles.Dark, double.PositiveInfinity, readOnly: false);
 
                 var said = reading.SelfAndDescendants()
                     .Where(part => part.Trouble is not null && part.Kind != Kinds.Hole)
@@ -182,7 +187,7 @@ public class SolverPaletteTests
                 if (writing.ShowsSource) said.Add("shown as its source");
 
                 var finished = formula.Replace("{}", "{x}").Replace("[]", "[n]").Replace("()", "(x)");
-                var answer = OffScreen.Lay(WpfMedium.OnThisThread, WpfStyles.Dark, "latex", finished, double.PositiveInfinity);
+                var answer = OffScreen.Lay(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, "latex", finished, double.PositiveInfinity);
                 said.AddRange(answer.Trouble.Select(trouble => $"once filled in as {finished}: {trouble.Message}"));
                 if (answer.ShowsSource) said.Add($"once filled in as {finished}: shown as its source");
 
@@ -190,7 +195,7 @@ public class SolverPaletteTests
             }
 
         Assert.AreEqual(0, wrong.Count, "\n" + string.Join("\n", wrong));
-    });
+    }
 
     [TestMethod]
     [CoversNode("solver-symbol-grid")]

@@ -71,8 +71,8 @@ the config strictly and rejects unknown keys, including a `//` — hence this fi
 
 The cleanest 1:1 in the repo. `Tests.IO` references the IO projects and nothing else, and every subject is a
 pure function over bytes or text: `EncodingDetector`, `Glob`, `Hashing`, `Base64Codec`,
-`FileSplitter`. No WPF anywhere in the chain, so it is also the safe one to run on the machine you are
-sitting at. Start here.
+`FileSplitter`. No UI toolkit anywhere in the chain, so it is also the quickest one to run on the machine you
+are sitting at. Start here.
 
 ### `initiatives` — `Nexaflow.Services.Initiatives` via `Nexaflow.Tests.Initiatives`
 
@@ -88,7 +88,7 @@ that quietly fails open looks exactly like a clean tree. The first run found fou
 | 346 | `outline.Types.Concat(members)` → `.Except(members)` | the candidate set emptied |
 | 422 | `type.Members.Any(…)` → `.All(…)` | "this method exists" becomes "every member is this method" |
 
-`Tests.Initiatives` is WPF-free, so this target is safe to run locally.
+`Tests.Initiatives` is toolkit-free, so this target is quick to run locally.
 
 Widening the glob to `Graph/` later found the bigger gap. `GraphBuilder` and `GraphQuery` sat at 47-49%
 against 72-88% for the product-tree services, and two clusters were worth acting on immediately:
@@ -130,12 +130,12 @@ against `Tests.Features` alone and `SearchQueryScorer` is reported as 99 mutants
 tests live in `.WindowsOS`. Before adding any target for a shared library, check
 `nfi graph node code:<path>#T:<Type>` for the real consumer set.
 
-⚠️ This is the one target whose suites are `UseWPF`. See *Cleaning up*.
+
 
 ## Adding a target
 
 A library earns a target when its **failure mode is silence** — validators, parsers, matchers — and its
-tests map onto it cleanly. Feature ViewModels and anything WPF are deliberately excluded: most of their
+tests map onto it cleanly. Feature ViewModels and views are deliberately excluded: most of their
 mutable surface is binding glue, their tests need a pumped UI context, and Stryker's project analysis already
 fails on several `net10.0-windows` feature projects.
 
@@ -153,14 +153,11 @@ Then add a row to `$Targets` in `Run-Mutation.ps1` and a row to the table in
 ## Cleaning up
 
 Stryker rebuilds and re-runs per mutant, and it leaks: a sweep leaves dozens of MSBuild node-reuse workers
-and test hosts behind. Harmless for a WPF-free target. For `search`, enough orphaned WPF hosts **exhaust the
-interactive session's desktop heap**, and the symptom does not look like a resource problem — unrelated WPF
-tests start failing with `Win32Exception: Not enough memory resources` out of `HwndWrapper..ctor` while the
-machine has tens of GB free. It does not clear until you sign out.
+and test hosts behind, holding memory and file handles long after it ends.
 
 `Run-Mutation.ps1` runs the cleanup itself after every sweep (identifying orphans by start time, so it never
 touches an MSBuild node belonging to a Visual Studio you have open). `-Cleanup` does it standalone, for when a
-run was interrupted. If WPF tests still fail that way afterwards, sign out and back in.
+run was interrupted.
 
 A run can also end with `Failed to restore output assembly … Mutated assembly is still in place` — Stryker
 copies the mutated assembly into the test project's output and could not put the original back because a

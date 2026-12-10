@@ -12,6 +12,8 @@ public sealed class RatingWrites(PictureRatings ratings, TimeSpan pause) : IDisp
     private readonly Dictionary<string, Waiting> _waiting = new(StringComparer.OrdinalIgnoreCase);
     private readonly CancellationTokenSource _closing = new();
 
+    private readonly PictureFileWork _writes = new();
+
     /// <summary>A rating could not be written: the picture, and the rating its file still holds. Raised off the UI thread.</summary>
     public event Action<string, PictureRating>? Failed;
 
@@ -28,7 +30,7 @@ public sealed class RatingWrites(PictureRatings ratings, TimeSpan pause) : IDisp
             }
             var first = new Waiting { Rating = rating };
             _waiting[path] = first;
-            _ = Task.Run(() => WriteOnceSettledAsync(path, first));
+            _writes.Start(() => WriteOnceSettledAsync(path, first));
         }
     }
 
@@ -37,6 +39,9 @@ public sealed class RatingWrites(PictureRatings ratings, TimeSpan pause) : IDisp
     {
         lock (_gate) return _waiting.ContainsKey(path);
     }
+
+    /// <summary>Done once every rating asked for is in its file, or failed to go in — closing writes what is waiting at once.</summary>
+    internal Task WrittenAsync() => _writes.SettledAsync();
 
     private async Task WriteOnceSettledAsync(string path, Waiting waiting)
     {

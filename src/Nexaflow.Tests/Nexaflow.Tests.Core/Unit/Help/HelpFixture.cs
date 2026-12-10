@@ -4,7 +4,7 @@ using Nexaflow.Features.Common.Help;
 
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 namespace Nexaflow.Tests.Core.Unit;
 
@@ -14,7 +14,7 @@ namespace Nexaflow.Tests.Core.Unit;
 /// </summary>
 internal sealed class HelpFixture : IDisposable
 {
-    // A 1×1 PNG — the smallest picture WPF will decode.
+    // A 1×1 PNG — the smallest picture a decoder will read.
     public static readonly byte[] Png = Convert.FromBase64String(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=");
 
@@ -37,7 +37,7 @@ internal sealed class HelpFixture : IDisposable
         var packs = new Dictionary<string, FakePack>
         {
             ["en"] = new FakePack("en",
-                    ("Nexaflow.Core/help/index.md", "# Nexaflow help\n\nEvery page has help.\n"),
+                    ("Nexaflow.Shell/help/index.md", "# Nexaflow help\n\nEvery page has help.\n"),
                     ("Nexaflow.Features.Text/help/Text.md", TextPage),
                     ("Nexaflow.Features.Markdown/help/Markdown.md", MarkdownPage),
                     ("Nexaflow.Features.Text/strings.json", "{}"))

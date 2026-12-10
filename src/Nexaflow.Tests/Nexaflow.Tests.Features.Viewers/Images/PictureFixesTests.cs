@@ -113,7 +113,7 @@ public class PictureFixesTests
     // ── In the viewer ───────────────────────────────────────────────────────
 
     [TestMethod]
-    public void EachFix_IsOneUndoableEdit_AndAPressAgainTakesItsNextStep()
+    public async Task EachFix_IsOneUndoableEdit_AndAPressAgainTakesItsNextStep()
     {
         var dir = TestTemp.CreateSubdirectory("nexaflow-fixes-").FullName;
         try
@@ -126,7 +126,7 @@ public class PictureFixesTests
             var shell = Substitute.For<IShellServices>();
             shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => { call.Arg<Action>()(); return Task.CompletedTask; });
             var editing = new ImageEditingServices(VirtualFileSystem.Instance, Substitute.For<ISceneDepth>());
-            using var vm = new ImageViewModel([path], shell, ImageViewMode.Carousel, editing,
+            await using var vm = new ImageViewModel([path], shell, ImageViewMode.Carousel, editing,
                                               pictures: Substitute.For<IPictureTools>(), selection: Substitute.For<IPictureSelection>());
             Assert.IsTrue(Within(() => vm.CurrentSession?.Proxy is not null), "the photo is decoded");
             var fixes = vm.Fixes;
@@ -168,7 +168,7 @@ public class PictureFixesTests
     }
 
     [TestMethod]
-    public void WithoutTheModels_NeitherTheBackgroundNorAnAiUpscale_IsOffered()
+    public async Task WithoutTheModels_NeitherTheBackgroundNorAnAiUpscale_IsOffered()
     {
         var dir = TestTemp.CreateSubdirectory("nexaflow-fixes-").FullName;
         try
@@ -179,7 +179,7 @@ public class PictureFixesTests
                 File.WriteAllBytes(path, data.ToArray());
             var shell = Substitute.For<IShellServices>();
             shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => { call.Arg<Action>()(); return Task.CompletedTask; });
-            using var vm = new ImageViewModel([path], shell, ImageViewMode.Carousel, new ImageEditingServices(VirtualFileSystem.Instance));
+            await using var vm = new ImageViewModel([path], shell, ImageViewMode.Carousel, new ImageEditingServices(VirtualFileSystem.Instance));
             Assert.IsTrue(Within(() => vm.CurrentSession?.Proxy is not null));
 
             Assert.IsTrue(vm.Fixes.AutoToneCommand.CanExecute(null), "tone, level and size need no models");

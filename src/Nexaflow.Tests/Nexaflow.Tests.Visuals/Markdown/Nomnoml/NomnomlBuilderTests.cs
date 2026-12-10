@@ -9,10 +9,10 @@ using Nexaflow.Markdown.Engine.Mermaid.Class;
 using Nexaflow.Markdown.Layout.Nomnoml;
 using System;
 using System.Linq;
-using System.Windows;
+using Avalonia;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Nomnoml;

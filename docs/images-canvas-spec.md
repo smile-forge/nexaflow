@@ -335,7 +335,7 @@ given, and the file view can open one as a folder like any other package.
 
 | Part | Where | Why |
 |---|---|---|
-| `OpenRasterPackage`: the package's entries, `stack.xml` read into a tree (`OpenRasterStack`, `OpenRasterLayerEntry`) and written back, unknown attributes, elements and files kept | `Nexaflow.IO.Common/OpenRaster/`, over `IVirtualFileSystem` | WPF-free and pixel-free: it hands PNG streams in and out, so a preview elsewhere can read `mergedimage.png` without the Images feature |
+| `OpenRasterPackage`: the package's entries, `stack.xml` read into a tree (`OpenRasterStack`, `OpenRasterLayerEntry`) and written back, unknown attributes, elements and files kept | `Nexaflow.IO.Common/OpenRaster/`, over `IVirtualFileSystem` | Toolkit-free and pixel-free: it hands PNG streams in and out, so a preview elsewhere can read `mergedimage.png` without the Images feature |
 | `OpenRasterFormat`: `.ora` ⇄ `LayeredPicture`, PNG decode and encode through Skia | `Features.Images/Editing/Codecs/` | it needs the document model and Skia |
 | `OpenRasterDecoder : IImageDecoder`: `mergedimage.png` as one `DecodedImage` | beside it, registered in `ImageEditingServices` | the viewer, carousel, album and previews show an `.ora` as any picture |
 
@@ -430,7 +430,7 @@ PSD and PSB — the large document format — RGB or grayscale at 8, 16 or 32 bi
 
 | Part | Where | What |
 |---|---|---|
-| `PhotoshopReader`, `PhotoshopWriter`, `PhotoshopChannels` | `Nexaflow.Media/Photoshop`, WPF- and Skia-free | The file's structure from Adobe's specification — header, colour-mode data, resources, layer records, tagged blocks (`8BIM`, `8B64`, PSB's 8-byte lengths), the merged image — and each channel's samples, raw, RLE, ZIP or ZIP with prediction, a row at a time on demand |
+| `PhotoshopReader`, `PhotoshopWriter`, `PhotoshopChannels` | `Nexaflow.Media/Photoshop`, toolkit- and Skia-free | The file's structure from Adobe's specification — header, colour-mode data, resources, layer records, tagged blocks (`8BIM`, `8B64`, PSB's 8-byte lengths), the merged image — and each channel's samples, raw, RLE, ZIP or ZIP with prediction, a row at a time on demand |
 | `PhotoshopFormat` | `Features.Images/Editing/Codecs` | ⇄ `LayeredPicture` |
 | `PhotoshopDecoder` | beside it | the merged image as one picture, for the viewer and the saved look |
 

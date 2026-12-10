@@ -1,17 +1,18 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Latex;
 
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Latex;
-using System.Windows.Input;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Latex;
 
@@ -38,7 +39,7 @@ namespace Nexaflow.Tests.Visuals.Markdown.Latex;
 public class CaretIsDrawnTests
 {
     [TestMethod]
-    public void AnEmptyFormulaHoldingTheCaretDrawsOne() => UiThread.Run(() =>
+    public void AnEmptyFormulaHoldingTheCaretDrawsOne() => VisualsSession.OnUi(() =>
     {
         // The Latex tab as it opens: nothing written yet, and everything to write.
         var formula = Measured(string.Empty);
@@ -50,39 +51,41 @@ public class CaretIsDrawnTests
     });
 
     [TestMethod]
-    public void AFormulaWithSomethingInItDrawsOneToo() => UiThread.Run(() =>
+    public void AFormulaWithSomethingInItDrawsOneToo() => VisualsSession.OnUi(() =>
     {
         // The case that always worked, kept alongside so the fix cannot be "draw it only when empty".
         var formula = Measured("x+1");
+        var before = LinesDrawnBy(formula);
         formula.TakeCaret(3);
 
-        Assert.AreEqual(1, LinesDrawnBy(formula));
+        Assert.AreEqual(before + 1, LinesDrawnBy(formula));
     });
 
     [TestMethod]
-    public void ReleasingItStopsDrawingIt() => UiThread.Run(() =>
+    public void ReleasingItStopsDrawingIt() => VisualsSession.OnUi(() =>
     {
         var formula = Measured(string.Empty);
+        var before = LinesDrawnBy(formula);
         formula.TakeCaret(0);
         // The keyboard gone elsewhere, as a reader clicking away takes it: the caret goes with it.
-        formula.RaiseEvent(new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, 0, formula, null) { RoutedEvent = Keyboard.LostKeyboardFocusEvent });
+        formula.RaiseEvent(new FocusChangedEventArgs(InputElement.LostFocusEvent));
 
-        Assert.AreEqual(0, LinesDrawnBy(formula), "one caret on the page, and only where it is");
+        Assert.AreEqual(before, LinesDrawnBy(formula), "one caret on the page, and only where it is");
     });
 
     /// <summary>A formula laid out and measured, so it has a render size to draw into.</summary>
     private static NexaTextSurface Measured(string latex)
     {
-        var formula = Alone.Drawn("latex", latex, WpfStyles.Dark with { TextSize = 16 });
+        var formula = Alone.Drawn("latex", latex, AvaloniaStyles.Dark with { TextSize = 16 });
         formula.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         formula.Arrange(new Rect(formula.DesiredSize));
         return formula;
     }
 
     /// <summary>
-    /// How many straight lines the element painted. The caret is the only line an empty formula has,
-    /// and one more than whatever a written one draws for its own sake — which is why each case counts
-    /// from its own baseline.
+    /// How many straight lines the element painted — each recorded as an outline stroked by a pen and filled
+    /// with nothing, which is how Avalonia's recorder keeps a line. The caret is one more than whatever the
+    /// formula draws for its own sake, which is why each case counts from its own baseline.
     /// </summary>
     private static int LinesDrawnBy(NexaTextSurface formula) => Alone.Painted(formula).Sum(drawing => Lines(drawing).Count());
 
@@ -92,7 +95,7 @@ public class CaretIsDrawnTests
         {
             if (drawing is DrawingGroup nested)
                 foreach (var line in Lines(nested)) yield return line;
-            else if (drawing is GeometryDrawing { Geometry: LineGeometry } line2)
+            else if (drawing is GeometryDrawing { Pen: not null, Brush: null } line2)
                 yield return line2;
         }
     }

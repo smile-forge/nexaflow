@@ -1,7 +1,7 @@
 using Nexaflow.AiHost.Contracts;
-using Nexaflow.Core;
+using Nexaflow.Shell;
 
-using Nexaflow.Core.ViewModels;
+using Nexaflow.Shell.ViewModels;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Core.Unit;

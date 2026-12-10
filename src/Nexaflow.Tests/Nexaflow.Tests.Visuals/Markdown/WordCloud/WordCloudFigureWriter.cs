@@ -1,15 +1,15 @@
 using System;
 using System.IO;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Visuals.Markdown.WordCloud;
@@ -762,33 +762,28 @@ public class WordCloudFigureWriter
 
         UiThread.Run(() =>
         {
-            Write(Path.Combine(folder, "wordcloud.png"), Figure, WpfStyles.Light, Brushes.White, 720);
-            Write(Path.Combine(folder, "wordcloud-shapes.png"), Shaped, WpfStyles.Light, Brushes.White, 720);
-            Write(Path.Combine(folder, "wordcloud-letters.png"), Lettered, WpfStyles.Light, Brushes.White, 900);
+            Write(Path.Combine(folder, "wordcloud.png"), Figure, AvaloniaStyles.Light, Brushes.White, 720);
+            Write(Path.Combine(folder, "wordcloud-shapes.png"), Shaped, AvaloniaStyles.Light, Brushes.White, 720);
+            Write(Path.Combine(folder, "wordcloud-letters.png"), Lettered, AvaloniaStyles.Light, Brushes.White, 900);
         });
     }
 
-    private static void Write(string path, string source, LayoutStyle palette, Brush ground, double width)
+    private static void Write(string path, string source, LayoutStyle palette, IBrush ground, double width)
     {
         var host = new Border
         {
             Background = ground,
             Padding = new Thickness(16),
-            Child = Alone.Drawn("wordcloud", source, palette),
+            Child = VisualsSession.Unstaged(Alone.Drawn("wordcloud", source, palette)),
         };
 
+        VisualsSession.Staged(host);
         host.Measure(new Size(width, double.PositiveInfinity));
         host.Arrange(new Rect(host.DesiredSize));
         host.UpdateLayout();
 
-        var bitmap = new RenderTargetBitmap((int)Math.Ceiling(host.ActualWidth), (int)Math.Ceiling(host.ActualHeight),
-                                            96, 96, PixelFormats.Pbgra32);
+        using var bitmap = new RenderTargetBitmap(new PixelSize((int)Math.Ceiling(host.Bounds.Width), (int)Math.Ceiling(host.Bounds.Height)), new Vector(96, 96));
         bitmap.Render(host);
-
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(bitmap));
-
-        using var file = File.Create(path);
-        encoder.Save(file);
+        bitmap.Save(path);
     }
 }

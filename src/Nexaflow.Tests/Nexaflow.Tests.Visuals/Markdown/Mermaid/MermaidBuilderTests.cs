@@ -1,14 +1,14 @@
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Layout.Mermaid;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
@@ -27,7 +27,7 @@ public class MermaidBuilderTests
     /// <summary>The clear air between the card's edge and what is drawn on it — see DiagramSheet.</summary>
     private const double Pad = 12;
     [TestMethod]
-    public void AFrontMatterTitleIsSetOverTheDiagram_AndCarriesWhatWasWrittenForIt() => UiThread.Run(() =>
+    public void AFrontMatterTitleIsSetOverTheDiagram_AndCarriesWhatWasWrittenForIt() => VisualsSession.OnUi(() =>
     {
         const string source = "---\ntitle: Pets\n---\npie\n  \"Dogs\" : 1";
         var laid = Box.Build(source);
@@ -41,7 +41,7 @@ public class MermaidBuilderTests
     });
 
     [TestMethod]
-    public void WithNoTitleTheDiagramIsAtTheTop() => UiThread.Run(() =>
+    public void WithNoTitleTheDiagramIsAtTheTop() => VisualsSession.OnUi(() =>
     {
         var laid = Box.Build("pie\n  \"Dogs\" : 1");
 
@@ -52,7 +52,7 @@ public class MermaidBuilderTests
     });
 
     [TestMethod]
-    public void TheWholeBlockIsOnePieceStandingForAllOfIt() => UiThread.Run(() =>
+    public void TheWholeBlockIsOnePieceStandingForAllOfIt() => VisualsSession.OnUi(() =>
     {
         const string source = "pie\n  \"Dogs\" : 1";
         var root = Box.Build(source).Root;
@@ -62,7 +62,7 @@ public class MermaidBuilderTests
     });
 
     [TestMethod]
-    public void WhatCouldNotBeReadIsShownAsWritten_MarkedWhereItIs_AndWhySaidBeneath() => UiThread.Run(() =>
+    public void WhatCouldNotBeReadIsShownAsWritten_MarkedWhereItIs_AndWhySaidBeneath() => VisualsSession.OnUi(() =>
     {
         const string source = "pie\n  %%{init: never closed\n  \"Dogs\" : 1";
         var laid = Box.Build(source);
@@ -77,7 +77,7 @@ public class MermaidBuilderTests
     });
 
     [TestMethod]
-    public void SomethingWrongThatIsTypedIntoWhereItIsDrawnIsMarkedThere_WhileTheBlockIsWrittenIn() => UiThread.Run(() =>
+    public void SomethingWrongThatIsTypedIntoWhereItIsDrawnIsMarkedThere_WhileTheBlockIsWrittenIn() => VisualsSession.OnUi(() =>
     {
         const string source = "pie\n  %%{init: never closed\n  \"Dogs\" : 1";
 
@@ -95,7 +95,7 @@ public class MermaidBuilderTests
     private abstract class Sheeted : ContentBuilder
     {
         protected Sheeted(string source, bool isReadOnly)
-            : base(Laying.Read("pie", source), EditState.For(source), WpfStyles.Dark, isReadOnly, WpfMedium.OnThisThread, Laying.Hosting)
+            : base(Laying.Read("pie", source), EditState.For(source), AvaloniaStyles.Dark, isReadOnly, AvaloniaMedium.OnThisThread, Laying.Hosting)
         {
             Words = new DiagramText(Reading, State, Style, Medium, part => Nested(part, double.PositiveInfinity, LayoutStanding.Inline));
             Sheet = new DiagramSheet(State, Style, Medium, isReadOnly, Words, AsSource);
@@ -141,7 +141,7 @@ public class MermaidBuilderTests
     }
 
     [TestMethod]
-    public void ADiagramThatThrowsIsShownAsWrittenWithTheReason() => UiThread.Run(() =>
+    public void ADiagramThatThrowsIsShownAsWrittenWithTheReason() => VisualsSession.OnUi(() =>
     {
         var laid = Box.Build("pie", fail: true);
 
@@ -150,10 +150,10 @@ public class MermaidBuilderTests
     });
 
     [TestMethod]
-    public void AHeaderNamingNoTypeDispatchesToTheBlockAsWritten() => UiThread.Run(() =>
+    public void AHeaderNamingNoTypeDispatchesToTheBlockAsWritten() => VisualsSession.OnUi(() =>
     {
         const string source = "---\ntitle: T\n---\nwibble TD\n  a --> b";
-        var content = (NexaTextSurface)Alone.Drawn("mermaid", source, WpfStyles.Dark);
+        var content = VisualsSession.Staged((NexaTextSurface)Alone.Drawn("mermaid", source, AvaloniaStyles.Dark));
 
         content.Measure(new Size(600, double.PositiveInfinity));
         Assert.IsTrue(content.DesiredSize.Width > 0 && content.DesiredSize.Height > 0);
@@ -163,7 +163,7 @@ public class MermaidBuilderTests
     });
 
     [TestMethod]
-    public void AnUnknownDiagramShowsEveryCharacter_AndSaysWhy() => UiThread.Run(() =>
+    public void AnUnknownDiagramShowsEveryCharacter_AndSaysWhy() => VisualsSession.OnUi(() =>
     {
         const string source = "---\ntitle: T\n---\nwibble TD\n  a --> b";
         var laid = Laying.Lay("mermaid", source);
@@ -175,7 +175,7 @@ public class MermaidBuilderTests
     });
 
     [TestMethod]
-    public void AKnownDiagramNeverReachesTheUnknownBuilder() => UiThread.Run(() =>
+    public void AKnownDiagramNeverReachesTheUnknownBuilder() => VisualsSession.OnUi(() =>
     {
         // Every diagram a builder is named for is drawn on the shared layout tree — a drawing, not its own characters —
         // including a flowchart asking for nodes that fold, which is something the tree itself now does.
@@ -186,7 +186,7 @@ public class MermaidBuilderTests
                      "---\nconfig:\n  nexaflow:\n    collapsed:\n      - b\n---\nflowchart TD\n  a --> b",
                  })
         {
-            var drawn = (NexaTextSurface)Alone.Drawn("mermaid", source, WpfStyles.Dark);
+            var drawn = (NexaTextSurface)Alone.Drawn("mermaid", source, AvaloniaStyles.Dark);
             Assert.IsFalse(drawn.LaidOut.Root.SelfAndDescendants().Any(piece => piece.Kind == LayoutText.SourceKind), source);
         }
     });

@@ -7,7 +7,7 @@ using System.Threading;
 using Nexaflow.Markdown.Latex;
 using Nexaflow.Tests.Fixtures;
 
-using Nexaflow.Visuals.Text.Fonts;
+using Nexaflow.Visuals.Avalonia.Text.Fonts;
 using Nexaflow.Markdown.Layout.Maths;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Engine.Editing;

@@ -1,9 +1,9 @@
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Engine.Mermaid;
-using System.Windows.Media;
+using Avalonia.Media;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Layout.Mermaid;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Mermaid;
@@ -39,16 +39,16 @@ public class DiagramColourTests
     [TestMethod]
     public void Tint_KeepsRgbAndSetsAlpha()
     {
-        var b = (SolidColorBrush)DiagramColour.Tint(WpfHandles.Medium, LayoutColor.Of(0x10, 0x20, 0x30), 0x40).Brush();
+        var b = (ISolidColorBrush)DiagramColour.Tint(AvaloniaHandles.Medium, LayoutColor.Of(0x10, 0x20, 0x30), 0x40).Brush();
         Assert.AreEqual(Color.FromArgb(0x40, 0x10, 0x20, 0x30), b.Color);
-        Assert.IsTrue(b.IsFrozen, "brushes must be frozen to be shared safely");
+        Assert.IsInstanceOfType<IImmutableBrush>(b, "brushes must be immutable to be shared safely");
     }
 
     [TestMethod]
     public void Tint_FromBrushUsesItsColour()
     {
-        var source = WpfHandles.Medium.Ink(LayoutColor.Of(9, 8, 7));
-        var b = (SolidColorBrush)DiagramColour.Tint(WpfHandles.Medium, source, 0x80).Brush();
+        var source = AvaloniaHandles.Medium.Ink(LayoutColor.Of(9, 8, 7));
+        var b = (ISolidColorBrush)DiagramColour.Tint(AvaloniaHandles.Medium, source, 0x80).Brush();
         Assert.AreEqual(Color.FromArgb(0x80, 9, 8, 7), b.Color);
     }
 

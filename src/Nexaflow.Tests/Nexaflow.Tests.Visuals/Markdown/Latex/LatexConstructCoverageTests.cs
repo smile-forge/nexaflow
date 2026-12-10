@@ -5,7 +5,7 @@ using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Latex;
 
 using Nexaflow.Markdown.Layout.Maths;
-using Nexaflow.Visuals.Text.Fonts;
+using Nexaflow.Visuals.Avalonia.Text.Fonts;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine.Latex;
 
