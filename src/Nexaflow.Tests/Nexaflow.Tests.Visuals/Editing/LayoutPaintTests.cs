@@ -51,14 +51,15 @@ public class LayoutPaintTests
         var kept = new LayoutKept();
         var bar = Bar(new LayoutPaint(Kept: kept, Clip: Clip(new Rect(0, 0, 30, 20))));
 
-        // Kept while something draws it — however much is collected meanwhile.
+        // Kept while what painted it holds it — however much is collected meanwhile.
+        var held = new PaintedPictures();
         var drawn = new DrawingGroup();
-        using (var dc = drawn.Open()) AvaloniaPainter.Paint(dc, bar.Root, Brushes.White);
+        using (var dc = drawn.Open()) AvaloniaPainter.Paint(dc, bar.Root, Brushes.White, holding: held);
 
         GC.Collect();
         GC.WaitForPendingFinalizers();
         Assert.IsTrue(kept.Holds, "the picture was let go while something still drew it");
-        GC.KeepAlive(drawn);
+        GC.KeepAlive(held);
 
         var first = Read(Painted(bar, Brushes.White));
         var again = Read(Painted(bar, Brushes.White));
@@ -129,11 +130,13 @@ public class LayoutPaintTests
         build.Close();
         var root = build.Seal().Root;
 
+        var held = new PaintedPictures();
         var drawing = new DrawingGroup();
-        using (var dc = drawing.Open()) AvaloniaPainter.Paint(dc, root, Brushes.Black, new LayoutRect(0, 1000, 200, 100));
+        using (var dc = drawing.Open()) AvaloniaPainter.Paint(dc, root, Brushes.Black, new LayoutRect(0, 1000, 200, 100), holding: held);
 
         Assert.IsTrue(near.Holds, "the block on screen is painted and kept");
         Assert.IsFalse(far.Holds, "the one four thousand below it is not");
+        GC.KeepAlive(held);
     });
 
     [TestMethod]
@@ -167,7 +170,10 @@ public class LayoutPaintTests
         Assert.AreEqual(defaults.StartCap.ToString(), pen.LineCap.ToString());
         Assert.AreEqual(defaults.Join.ToString(), pen.LineJoin.ToString());
         Assert.AreEqual(defaults.MiterLimit, pen.MiterLimit);
-        Assert.AreEqual(0, pen.DashStyle!.Offset);
+        // Square dashes with flat ends are Avalonia's flat pen with each dash a thickness longer, each gap a thickness shorter, begun half a
+        // thickness early — which inks what square dash caps ink.
+        CollectionAssert.AreEqual(new double[] { 3, 1 }, pen.DashStyle!.Dashes!.ToArray());
+        Assert.AreEqual(0.5, pen.DashStyle.Offset);
     });
 
     [TestMethod]

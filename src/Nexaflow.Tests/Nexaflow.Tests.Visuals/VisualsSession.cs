@@ -8,6 +8,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Nexaflow.Localization;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals;
 
@@ -179,5 +180,8 @@ public sealed class VisualsApp : Application
         {
             Setters = { new Setter(TemplatedControl.TemplateProperty, presents) },
         };
+
+        // Text is laid off the UI thread here too — a test's own thread, a layout made in the background — and the theme answers only its own.
+        AvaloniaStyles.FollowTheme(this);
     }
 }

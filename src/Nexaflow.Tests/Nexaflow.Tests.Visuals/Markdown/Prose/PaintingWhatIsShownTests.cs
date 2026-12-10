@@ -73,12 +73,13 @@ public class PaintingWhatIsShownTests
         [.. laid.Root.SelfAndDescendants().Where(piece => piece.Kind == LayoutPieces.Whole).Select(piece => piece.Painting!.Kept!)];
 
     /// <summary>The page drawn with <paramref name="showing"/> on screen — what holds the pictures it drew, as a page on screen does.</summary>
-    private static DrawingGroup Paint(Laid laid, Rect? showing)
+    private static PaintedPictures Paint(Laid laid, Rect? showing)
     {
+        var held = new PaintedPictures();
         var drawing = new DrawingGroup();
-        using (var dc = drawing.Open()) AvaloniaPainter.Paint(dc, laid.Root, Brushes.Black, showing?.ToLayout());
+        using (var dc = drawing.Open()) AvaloniaPainter.Paint(dc, laid.Root, Brushes.Black, showing?.ToLayout(), holding: held);
 
-        return drawing;
+        return held;
     }
 
     /// <summary>The page drawn with <paramref name="showing"/> on screen and then drawn no more — in a frame of its own, so nothing still holds it once this returns.</summary>

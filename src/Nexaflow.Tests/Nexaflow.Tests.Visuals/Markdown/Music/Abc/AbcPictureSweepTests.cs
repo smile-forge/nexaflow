@@ -158,7 +158,11 @@ public class AbcPictureSweepTests
         var shuffled = tunes.Skip(1).Append(tunes[0]).ToList();
         var pairs = tunes.Select((tune, at) => (Tune: tune, Other: shuffled[at].Image)).ToList();
 
-        UiThread.Across(pairs, pair => scored.Add(Score(pair.Tune, pair.Other)));
+        // Each page is a control engraved and rasterised, so each is done on the one thread Avalonia's controls belong to.
+        VisualsSession.OnUi(() =>
+        {
+            foreach (var pair in pairs) scored.Add(Score(pair.Tune, pair.Other));
+        });
 
         var all = scored.OrderBy(s => s.Overlap).ToList();
         var drawn = all.Where(s => s.Trouble is null).ToList();
@@ -209,7 +213,7 @@ public class AbcPictureSweepTests
         Directory.CreateDirectory(into);
 
         foreach (var tune in chosen)
-            UiThread.Run(() =>
+            VisualsSession.OnUi(() =>
             {
                 var name = Path.GetFileNameWithoutExtension(tune.Abc);
                 using var theirs = new Bitmap(tune.Image);
