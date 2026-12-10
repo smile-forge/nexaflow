@@ -39,7 +39,7 @@ public class NexaTextSurfaceTests
         + "## Notes\n\n1. one\n1. two\n1. three\n";
 
     [TestMethod]
-    public void ASearchLooksInOnePlaceAndFindsWhatIsInsideADiagramToo() => UiThread.Run(() =>
+    public void ASearchLooksInOnePlaceAndFindsWhatIsInsideADiagramToo() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Doc);
 
@@ -48,7 +48,7 @@ public class NexaTextSurfaceTests
     });
 
     [TestMethod]
-    public void AndFindsWhatIsOnlyDrawnAsWellAsWhatIsWritten() => UiThread.Run(() =>
+    public void AndFindsWhatIsOnlyDrawnAsWellAsWhatIsWritten() => VisualsSession.OnUi(() =>
     {
         // Every item was numbered 1. and the page says 1. 2. 3. — and the chart says 23.1%, which nobody
         // wrote either. Both are things a reader can see and neither is anywhere in the source.
@@ -64,7 +64,7 @@ public class NexaTextSurfaceTests
     });
 
     [TestMethod]
-    public void SteppingThroughThemComesBackRoundBothWays() => UiThread.Run(() =>
+    public void SteppingThroughThemComesBackRoundBothWays() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Doc);
         surface.Find("chrome");
@@ -80,7 +80,7 @@ public class NexaTextSurfaceTests
     });
 
     [TestMethod]
-    public void AndStoppingIsARepaintWithNothingToPutBack() => UiThread.Run(() =>
+    public void AndStoppingIsARepaintWithNothingToPutBack() => VisualsSession.OnUi(() =>
     {
         // Nothing in the tree was changed to mark a hit, so there is no state to get out of step with the
         // document — which is why a search survives the document being written in.
@@ -95,7 +95,7 @@ public class NexaTextSurfaceTests
     });
 
     [TestMethod]
-    public void AndASearchThatFindsNothingSaysSoWithoutGoingAnywhere() => UiThread.Run(() =>
+    public void AndASearchThatFindsNothingSaysSoWithoutGoingAnywhere() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Doc);
 
@@ -105,7 +105,7 @@ public class NexaTextSurfaceTests
     });
 
     [TestMethod]
-    public void ShowingSomethingElseTakesTheSearchWithIt() => UiThread.Run(() =>
+    public void ShowingSomethingElseTakesTheSearchWithIt() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Doc);
         surface.Find("chrome");
@@ -117,7 +117,7 @@ public class NexaTextSurfaceTests
     });
 
     [TestMethod]
-    public void AReferenceLeadsBackToWhatItNamedAfterTheDocumentHasMovedOn() => UiThread.Run(() =>
+    public void AReferenceLeadsBackToWhatItNamedAfterTheDocumentHasMovedOn() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Doc);
 
@@ -130,7 +130,7 @@ public class NexaTextSurfaceTests
     });
 
     [TestMethod]
-    public void ALineNumberGoesToWhatWasDrawnForThatLine() => UiThread.Run(() =>
+    public void ALineNumberGoesToWhatWasDrawnForThatLine() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Doc);
 
@@ -144,7 +144,7 @@ public class NexaTextSurfaceTests
     });
 
     [TestMethod]
-    public void CopyingIsSomethingTheHostIsAskedToDo() => UiThread.Run(() =>
+    public void CopyingIsSomethingTheHostIsAskedToDo() => VisualsSession.OnUi(() =>
     {
         // Whether text copies is the page's. The surface says what would be copied and asks; it does not reach out and put
         // it anywhere.
@@ -161,7 +161,7 @@ public class NexaTextSurfaceTests
     });
 
     [TestMethod]
-    public void AndWhereNoPageAnswers_NothingIsCopied() => UiThread.Run(() =>
+    public void AndWhereNoPageAnswers_NothingIsCopied() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Doc);
         var asked = 0;
@@ -182,7 +182,7 @@ public class NexaTextSurfaceTests
     }
 
     [TestMethod]
-    public void CopyingADiagramCarriesThePictureAsWellAsTheLinesItIsWrittenAs() => UiThread.Run(() =>
+    public void CopyingADiagramCarriesThePictureAsWellAsTheLinesItIsWrittenAs() => VisualsSession.OnUi(() =>
     {
         // Pasted into a document the picture is what was wanted; pasted into an editor the lines are. Both go, and whatever
         // takes the copy chooses — nobody means to paste a chart as the word "pie" and a pair of numbers.
@@ -199,7 +199,7 @@ public class NexaTextSurfaceTests
     });
 
     [TestMethod]
-    public void AHostThatRefusesAChangeKeepsEveryWordItHad() => UiThread.Run(() =>
+    public void AHostThatRefusesAChangeKeepsEveryWordItHad() => VisualsSession.OnUi(() =>
     {
         // A host may own what is written — a document somebody else is saving, a field being checked as it is typed in. It is
         // asked before anything is written rather than told afterwards, so a refusal costs nothing to undo.
@@ -221,7 +221,7 @@ public class NexaTextSurfaceTests
     });
 
     [TestMethod]
-    public void AndCopyingCodeCarriesNoPicture() => UiThread.Run(() =>
+    public void AndCopyingCodeCarriesNoPicture() => VisualsSession.OnUi(() =>
     {
         // The same answer that leaves a code fence's Save button off leaves its picture off here.
         const string source = "```csharp\nvar x = 1;\n```\n\nWords.\n";
@@ -238,7 +238,7 @@ public class NexaTextSurfaceTests
     });
 
     [TestMethod]
-    public void TwoPressesOnABlockShowItAsItWasWritten() => UiThread.Run(() =>
+    public void TwoPressesOnABlockShowItAsItWasWritten() => VisualsSession.OnUi(() =>
     {
         var surface = new ShownEngine("# Title\n\nSome **bold** words.\n", room: 640);
 
@@ -251,7 +251,7 @@ public class NexaTextSurfaceTests
     });
 
     [TestMethod]
-    public void AndItIsDrawnAgainOnceTheCaretLeavesIt() => UiThread.Run(() =>
+    public void AndItIsDrawnAgainOnceTheCaretLeavesIt() => VisualsSession.OnUi(() =>
     {
         var surface = new ShownEngine("# Title\n\nSome **bold** words.\n", room: 640);
         surface.PointerDoubleClick(Middle(surface, "bold"));
@@ -262,7 +262,7 @@ public class NexaTextSurfaceTests
     });
 
     [TestMethod]
-    public void EveryKindOfBlockOpensWholeAndIsDrawnAgainOnceTheCaretLeaves() => UiThread.Run(() =>
+    public void EveryKindOfBlockOpensWholeAndIsDrawnAgainOnceTheCaretLeaves() => VisualsSession.OnUi(() =>
     {
         (string Block, string Word)[] blocks =
         [
@@ -293,7 +293,7 @@ public class NexaTextSurfaceTests
     });
 
     [TestMethod]
-    public void EscapeDrawsABlockAgainAndKeepsWhatWasWrittenInIt() => UiThread.Run(() =>
+    public void EscapeDrawsABlockAgainAndKeepsWhatWasWrittenInIt() => VisualsSession.OnUi(() =>
     {
         var surface = new ShownEngine("Some **bold** words.\n", room: 640);
         surface.PointerDoubleClick(Middle(surface, "bold"));
@@ -305,7 +305,7 @@ public class NexaTextSurfaceTests
     });
 
     [TestMethod]
-    public void AndTwoPressesInABlockAlreadyShownAreLeftToPickOutAWord() => UiThread.Run(() =>
+    public void AndTwoPressesInABlockAlreadyShownAreLeftToPickOutAWord() => VisualsSession.OnUi(() =>
     {
         var surface = new ShownEngine("Some **bold** words.\n", room: 640);
 
@@ -318,7 +318,7 @@ public class NexaTextSurfaceTests
     });
 
     [TestMethod]
-    public void AndNothingIsShownAsWrittenWhereTheDocumentIsOnlyRead() => UiThread.Run(() =>
+    public void AndNothingIsShownAsWrittenWhereTheDocumentIsOnlyRead() => VisualsSession.OnUi(() =>
     {
         var surface = new ShownEngine("Some **bold** words.\n", readOnly: true, room: 640);
 
@@ -330,14 +330,14 @@ public class NexaTextSurfaceTests
     // ── Reading the answers ─────────────────────────────────────────────────
 
     [TestMethod]
-    public void ADiagramWrittenInAlone_GivenNoWidth_IsLaidAtAPagesWidth_UnlessItsWidthIsUnlimited() => UiThread.Run(() =>
+    public void ADiagramWrittenInAlone_GivenNoWidth_IsLaidAtAPagesWidth_UnlessItsWidthIsUnlimited() => VisualsSession.OnUi(() =>
     {
         var chart = "flowchart LR\n" + string.Concat(Enumerable.Range(0, 9).Select(at => $"  n{at}[Step {at}] --> n{at + 1}[Step {at + 1}]\n"));
 
-        var page = new NexaTextSurface { WrittenIn = "mermaid", Document = new EditedDocument(chart) };
+        var page = VisualsSession.Staged(new NexaTextSurface { WrittenIn = "mermaid", Document = new EditedDocument(chart) });
         page.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
 
-        var unlimited = new NexaTextSurface { WrittenIn = "mermaid", Document = new EditedDocument(chart), UnlimitedWidth = true };
+        var unlimited = VisualsSession.Staged(new NexaTextSurface { WrittenIn = "mermaid", Document = new EditedDocument(chart), UnlimitedWidth = true });
         unlimited.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
 
         Assert.IsTrue(page.DesiredSize.Width <= 700, $"given no width, it is fitted to the room a page is set in: {page.DesiredSize.Width}");
@@ -358,7 +358,7 @@ public class NexaTextSurfaceTests
     }
 
     [TestMethod]
-    public void TheCaretWalksFromProseIntoAFormulaAndOutTheOtherSide() => UiThread.Run(() =>
+    public void TheCaretWalksFromProseIntoAFormulaAndOutTheOtherSide() => VisualsSession.OnUi(() =>
     {
         // The formula is pieces of the same laid tree as the words either side of it, so the arrow steps into it as
         // it steps from one word to the next: one walk, each step further on, with nothing handing the caret over.
@@ -415,7 +415,7 @@ public class NexaTextSurfaceTests
     }
 
     [TestMethod]
-    public void APageReadAsWhatItDrawsIsSearchedAndQuotedAsItsWords() => UiThread.Run(() =>
+    public void APageReadAsWhatItDrawsIsSearchedAndQuotedAsItsWords() => VisualsSession.OnUi(() =>
     {
         var surface = new NexaTextSurface { WrittenIn = RtfParser.Language, Document = new EditedDocument(@"{\rtf1\pard Keep the {\b paragraph} here.\par}") };
 

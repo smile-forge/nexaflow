@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using SkiaSharp;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -37,10 +38,25 @@ internal sealed class GrayImage
 
     public float this[int x, int y] => this.Ink[(y * this.Width) + x];
 
+    /// <summary>The picture at <paramref name="path"/>, read whatever its format as Skia reads it.</summary>
     public static GrayImage Load(string path)
     {
-        using var picture = new Bitmap(path);
-        return FromBitmap(picture);
+        using var decoded = SKBitmap.Decode(path) ?? throw new InvalidDataException($"{path} could not be read as a picture");
+        using var straight = decoded.Copy(SKColorType.Bgra8888) ?? throw new InvalidDataException($"{path} could not be read as colour");
+
+        var (width, height) = (straight.Width, straight.Height);
+        var ink = new float[width * height];
+        for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++)
+            {
+                var colour = straight.GetPixel(x, y);
+                // Over white paper, so a transparent pixel is blank rather than black.
+                var alpha = colour.Alpha / 255f;
+                var luminance = ((0.114f * colour.Blue) + (0.587f * colour.Green) + (0.299f * colour.Red)) / 255f;
+                ink[(y * width) + x] = 1f - ((alpha * luminance) + (1f - alpha));
+            }
+
+        return new GrayImage(width, height, ink);
     }
 
     public static GrayImage FromBitmap(Bitmap source)

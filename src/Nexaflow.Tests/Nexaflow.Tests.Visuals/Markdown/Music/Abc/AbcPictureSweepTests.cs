@@ -360,6 +360,7 @@ public class AbcPictureSweepTests
     /// </summary>
     private static GrayImage Raster(Control element, Size size)
     {
+        if (element.Parent is null) VisualsSession.Staged(element);
         var wide = Math.Max(1, (int)Math.Ceiling(size.Width));
         var tall = Math.Max(1, (int)Math.Ceiling(size.Height));
 

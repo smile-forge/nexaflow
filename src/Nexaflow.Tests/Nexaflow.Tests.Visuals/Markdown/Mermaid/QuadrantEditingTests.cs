@@ -51,7 +51,7 @@ public class QuadrantEditingTests
     private static string Trouble(DocumentBlock chart) => string.Join(" | ", chart.Diagnostics.Select(diagnostic => diagnostic.Message));
 
     [TestMethod]
-    public void TypingInACaptionAnAxisEndAndAPointsNameChangesThem() => UiThread.Run(() =>
+    public void TypingInACaptionAnAxisEndAndAPointsNameChangesThem() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             Assert.IsFalse(chart.IsReadOnly, "a quadrant chart's words are written in");
@@ -71,7 +71,7 @@ public class QuadrantEditingTests
         }));
 
     [TestMethod]
-    public void AColonTypedIntoAPointsNamePutsItInQuotes() => UiThread.Run(() =>
+    public void AColonTypedIntoAPointsNamePutsItInQuotes() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             PressPast(chart, "Task A");

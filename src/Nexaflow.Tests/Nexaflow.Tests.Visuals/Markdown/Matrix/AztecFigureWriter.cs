@@ -52,7 +52,7 @@ public class AztecFigureWriter
                     Margin            = new Thickness(14, 12, 14, 6),
                     VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom,   // so the captions share a baseline
                 };
-                column.Children.Add(Alone.Drawn("aztec", source, AvaloniaStyles.Light));
+                column.Children.Add(VisualsSession.Unstaged(Alone.Drawn("aztec", source, AvaloniaStyles.Light)));
                 column.Children.Add(new TextBlock
                 {
                     Text                = caption,
@@ -64,6 +64,7 @@ public class AztecFigureWriter
                 row.Children.Add(column);
             }
 
+            VisualsSession.Staged(row);
             row.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             row.Arrange(new Rect(row.DesiredSize));
             row.UpdateLayout();

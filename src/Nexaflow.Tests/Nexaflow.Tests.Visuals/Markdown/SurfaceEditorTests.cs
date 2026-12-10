@@ -23,11 +23,11 @@ public class SurfaceEditorTests
     private static readonly string Code = string.Join("\n", Enumerable.Range(1, 400).Select(line => $"var line{line} = {line};"));
 
     [TestMethod]
-    public void TheCaretAPagePut_StaysWhereItPutIt_TheLanguageToldAfterTheView() => UiThread.Run(() =>
+    public void TheCaretAPagePut_StaysWhereItPutIt_TheLanguageToldAfterTheView() => VisualsSession.OnUi(() =>
         Shown(surface => surface.WrittenIn = "c-sharp"));
 
     [TestMethod]
-    public void TheCaretAPagePut_StaysWhereItPutIt_TheLanguageToldBeforeTheView() => UiThread.Run(() =>
+    public void TheCaretAPagePut_StaysWhereItPutIt_TheLanguageToldBeforeTheView() => VisualsSession.OnUi(() =>
         Shown(surface => surface.WrittenIn = "c-sharp", editorLast: true));
 
     /// <summary>

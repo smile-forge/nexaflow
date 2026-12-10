@@ -432,9 +432,10 @@ public class PlotFigureWriter
         {
             Background = ground,
             Padding = new Thickness(16),
-            Child = Alone.Drawn(fence.ToString().ToLowerInvariant(), source, palette),
+            Child = VisualsSession.Unstaged(Alone.Drawn(fence.ToString().ToLowerInvariant(), source, palette)),
         };
 
+        VisualsSession.Staged(host);
         host.Measure(new Size(width, double.PositiveInfinity));
         host.Arrange(new Rect(host.DesiredSize));
         host.UpdateLayout();

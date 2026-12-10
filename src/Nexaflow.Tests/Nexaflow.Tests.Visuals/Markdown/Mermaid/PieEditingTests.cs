@@ -130,7 +130,7 @@ public class PieEditingTests
     }
 
     [TestMethod]
-    public void TypingInTheLegendChangesTheNumberItWasWrittenAs() => UiThread.Run(() =>
+    public void TypingInTheLegendChangesTheNumberItWasWrittenAs() => VisualsSession.OnUi(() =>
         Edited((editor, pie) =>
         {
             Assert.IsFalse(pie.IsReadOnly, "a pie's values are written in");
@@ -146,7 +146,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void AndTheChartIsDrawnFromWhatWasTyped() => UiThread.Run(() =>
+    public void AndTheChartIsDrawnFromWhatWasTyped() => VisualsSession.OnUi(() =>
         Edited((editor, pie) =>
         {
             var before = Share(pie, "Dogs");
@@ -159,7 +159,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void BackspaceInAValueTakesOneDigitRatherThanTheWholeNumber() => UiThread.Run(() =>
+    public void BackspaceInAValueTakesOneDigitRatherThanTheWholeNumber() => VisualsSession.OnUi(() =>
         Edited((editor, pie) =>
         {
             PressPastTheValue(pie, "30");
@@ -171,7 +171,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void BackspaceAtTheEndOfALabelTakesOneLetter() => UiThread.Run(() =>
+    public void BackspaceAtTheEndOfALabelTakesOneLetter() => VisualsSession.OnUi(() =>
         Edited((editor, pie) =>
         {
             var label = pie.Laid.Root.SelfAndDescendants()
@@ -188,7 +188,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void DeletingAWholeValueLeavesAHoleToWriteANewOneIn() => UiThread.Run(() =>
+    public void DeletingAWholeValueLeavesAHoleToWriteANewOneIn() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             PressPastTheValue(pie, "30");
@@ -205,7 +205,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void DeletingAWholeLabelLeavesAHoleToo() => UiThread.Run(() =>
+    public void DeletingAWholeLabelLeavesAHoleToo() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             PressPastTheLabel(pie, "Cats");
@@ -221,7 +221,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void AQuoteTypedIntoALabelIsWrittenAsItsEntityCode() => UiThread.Run(() =>
+    public void AQuoteTypedIntoALabelIsWrittenAsItsEntityCode() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             PressPastTheLabel(pie, "Dogs");
@@ -233,7 +233,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void DeleteInsideAWordStillTakesTheCharacterAfterTheCaret() => UiThread.Run(() =>
+    public void DeleteInsideAWordStillTakesTheCharacterAfterTheCaret() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             pie.TakeCaret(pie.Source.IndexOf("30", StringComparison.Ordinal) + 1);
@@ -243,7 +243,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void DownAndUpMoveBetweenTheRowsOfTheLegend() => UiThread.Run(() =>
+    public void DownAndUpMoveBetweenTheRowsOfTheLegend() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             PressPastTheValue(pie, "30");
@@ -257,7 +257,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void DownFromTheTitleGoesIntoTheLegend_AndUpComesBack() => UiThread.Run(() =>
+    public void DownFromTheTitleGoesIntoTheLegend_AndUpComesBack() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             PressInTheTitle(pie);
@@ -273,7 +273,7 @@ public class PieEditingTests
         }, Titled));
 
     [TestMethod]
-    public void UndoTakesAnEditBackWithoutOpeningTheSource() => UiThread.Run(() =>
+    public void UndoTakesAnEditBackWithoutOpeningTheSource() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             PressPastTheValue(pie, "30");
@@ -292,7 +292,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void ThePointerIsABarOnlyOverWhatIsWrittenIn() => UiThread.Run(() =>
+    public void ThePointerIsABarOnlyOverWhatIsWrittenIn() => VisualsSession.OnUi(() =>
         Edited((editor, pie) =>
         {
             var block = pie;
@@ -308,7 +308,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void AndOverAHole() => UiThread.Run(() =>
+    public void AndOverAHole() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             var hole = pie.Laid.Holes[0].Bounds;
@@ -317,7 +317,7 @@ public class PieEditingTests
         }, "pie\n  \"Dogs\" : 30\n  \"\" : "));
 
     [TestMethod]
-    public void DraggingInsideTheTitlePicksOutLetters() => UiThread.Run(() =>
+    public void DraggingInsideTheTitlePicksOutLetters() => VisualsSession.OnUi(() =>
         MarkdownEditorHarness.Engine("pie title Browser share\n  \"Dogs\" : 30", editor =>
         {
             var pie = MarkdownEditorHarness.Block(editor)!;
@@ -334,7 +334,7 @@ public class PieEditingTests
         }, language: "mermaid"));
 
     [TestMethod]
-    public void TheShareWrittenOnASliceIsNowhereToPutACaret() => UiThread.Run(() =>
+    public void TheShareWrittenOnASliceIsNowhereToPutACaret() => VisualsSession.OnUi(() =>
         Edited((editor, pie) =>
         {
             var shares = pie.Laid.Root.SelfAndDescendants().Where(piece => piece.Kind == PiePiece.Share).ToList();
@@ -345,7 +345,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void AndSteppingGoesFromOneValueToTheNextLabel() => UiThread.Run(() =>
+    public void AndSteppingGoesFromOneValueToTheNextLabel() => VisualsSession.OnUi(() =>
         Edited((editor, pie) =>
         {
             PressPastTheValue(pie, "30");
@@ -370,7 +370,7 @@ public class PieEditingTests
     // ── Keys in the legend ──────────────────────────────────────────────────
 
     [TestMethod]
-    public void ShiftEnterAtTheEndOfALabelBreaksItsLine() => UiThread.Run(() =>
+    public void ShiftEnterAtTheEndOfALabelBreaksItsLine() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             PressPastTheLabel(pie, "Dogs");
@@ -381,7 +381,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void EnterAtTheEndOfALabelStartsTheNextSliceUnderIt_ToFillIn() => UiThread.Run(() =>
+    public void EnterAtTheEndOfALabelStartsTheNextSliceUnderIt_ToFillIn() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             PressPastTheLabel(pie, "Dogs");
@@ -401,7 +401,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void EnterAtTheEndOfAValueStartsTheNextSliceToo() => UiThread.Run(() =>
+    public void EnterAtTheEndOfAValueStartsTheNextSliceToo() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             PressPastTheValue(pie, "10");
@@ -412,7 +412,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void EnterAtTheEndOfTheTitleStartsTheFirstSlice() => UiThread.Run(() =>
+    public void EnterAtTheEndOfTheTitleStartsTheFirstSlice() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             PressInTheTitle(pie, atEnd: true);
@@ -423,7 +423,7 @@ public class PieEditingTests
         }, Titled));
 
     [TestMethod]
-    public void DeleteAtTheEndOfALabelOrAValueTakesNothing() => UiThread.Run(() =>
+    public void DeleteAtTheEndOfALabelOrAValueTakesNothing() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             var before = pie.Source;
@@ -442,7 +442,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void BackspaceAtTheStartOfALabelOrAValueTakesNothing() => UiThread.Run(() =>
+    public void BackspaceAtTheStartOfALabelOrAValueTakesNothing() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             var before = pie.Source;
@@ -457,7 +457,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void TabGoesFromALabelToItsValue_AndFromAValueToTheNextLabel() => UiThread.Run(() =>
+    public void TabGoesFromALabelToItsValue_AndFromAValueToTheNextLabel() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             PressPastTheLabel(pie, "Dogs");
@@ -470,7 +470,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void RightGoesFromTheEndOfALabelToItsValue_AndFromTheEndOfAValueToTheNextLabel() => UiThread.Run(() =>
+    public void RightGoesFromTheEndOfALabelToItsValue_AndFromTheEndOfAValueToTheNextLabel() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             PressPastTheLabel(pie, "Dogs");
@@ -487,7 +487,7 @@ public class PieEditingTests
     // ── A slice chosen whole ────────────────────────────────────────────────
 
     [TestMethod]
-    public void DeleteTakesAChosenSliceAndItsLine() => UiThread.Run(() =>
+    public void DeleteTakesAChosenSliceAndItsLine() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             ChooseTheRow(pie, "Dogs");
@@ -504,7 +504,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void DeleteTakingTheLastLineLeavesNoEmptyLineBehind() => UiThread.Run(() =>
+    public void DeleteTakingTheLastLineLeavesNoEmptyLineBehind() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             ChooseTheRow(pie, "Cats");
@@ -514,7 +514,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void InsertStartsASliceAboveTheChosenOne() => UiThread.Run(() =>
+    public void InsertStartsASliceAboveTheChosenOne() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             ChooseTheRow(pie, "Cats");
@@ -527,7 +527,7 @@ public class PieEditingTests
     // ── The ribbon ──────────────────────────────────────────────────────────
 
     [TestMethod]
-    public void DraggingAChosenSliceOntoAnotherRowPutsItThere() => UiThread.Run(() =>
+    public void DraggingAChosenSliceOntoAnotherRowPutsItThere() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             ChooseTheRow(pie, "Dogs");
@@ -559,7 +559,7 @@ public class PieEditingTests
         ribbon.Controls.OfType<MiniRibbonChoice>().Single(choice => choice.Id == id).Current is { } current ? id + "." + current : null;
 
     [TestMethod]
-    public void TheLegendsRibbonSaysWhereItGoes_AndChoosingMovesIt() => UiThread.Run(() =>
+    public void TheLegendsRibbonSaysWhereItGoes_AndChoosingMovesIt() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             var ribbon = Ribbon(editor, Row(pie, "Dogs").Bounds.ToAvalonia());
@@ -576,7 +576,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void TheChartsRibbonOffersItsHoleAndItsStroke_AndChoosingWritesThem() => UiThread.Run(() =>
+    public void TheChartsRibbonOffersItsHoleAndItsStroke_AndChoosingWritesThem() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             var ribbon = Ribbon(editor, new Rect(InsideAWedge(pie), new Size(0, 0)));
@@ -596,7 +596,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void AChosenSliceIsNoPlaceToWrite_SoThereIsNoCaret() => UiThread.Run(() =>
+    public void AChosenSliceIsNoPlaceToWrite_SoThereIsNoCaret() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             PressPastTheLabel(pie, "Dogs");
@@ -610,7 +610,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void APasteInALabelIsWrittenSoTheLabelStillReads_AndTheCaretStandsAfterIt() => UiThread.Run(() =>
+    public void APasteInALabelIsWrittenSoTheLabelStillReads_AndTheCaretStandsAfterIt() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             Holding(editor, " \"good\"\ndogs");
@@ -624,7 +624,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void APasteInAValueTakesANumber_AndNothingElse() => UiThread.Run(() =>
+    public void APasteInAValueTakesANumber_AndNothingElse() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             Holding(editor, "5");
@@ -641,7 +641,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void APasteInTheTitleStaysOnItsOneLine() => UiThread.Run(() =>
+    public void APasteInTheTitleStaysOnItsOneLine() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             Holding(editor, " and\nfriends");
@@ -657,7 +657,7 @@ public class PieEditingTests
         }, Titled));
 
     [TestMethod]
-    public void APasteOverMoreThanOnePlaceWritesNothing() => UiThread.Run(() =>
+    public void APasteOverMoreThanOnePlaceWritesNothing() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             var before = editor.Document.ToString();
@@ -672,7 +672,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void TheRibbonOffersPasteOnlyWithTheCaretInALabelOrAValue_AndNeverCut() => UiThread.Run(() =>
+    public void TheRibbonOffersPasteOnlyWithTheCaretInALabelOrAValue_AndNeverCut() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             Holding(editor, "Big ");
@@ -692,7 +692,7 @@ public class PieEditingTests
         }));
 
     [TestMethod]
-    public void EveryOptionOnThePiesRibbonIsDrawn_AndSaysInWordsWhatItIs() => UiThread.Run(() =>
+    public void EveryOptionOnThePiesRibbonIsDrawn_AndSaysInWordsWhatItIs() => VisualsSession.OnUi(() =>
         InADocument((editor, pie) =>
         {
             var offers = Ribbon(editor, Row(pie, "Dogs").Bounds.ToAvalonia()).Controls

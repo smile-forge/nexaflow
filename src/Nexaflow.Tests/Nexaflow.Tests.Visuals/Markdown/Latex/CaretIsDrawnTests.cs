@@ -39,7 +39,7 @@ namespace Nexaflow.Tests.Visuals.Markdown.Latex;
 public class CaretIsDrawnTests
 {
     [TestMethod]
-    public void AnEmptyFormulaHoldingTheCaretDrawsOne() => UiThread.Run(() =>
+    public void AnEmptyFormulaHoldingTheCaretDrawsOne() => VisualsSession.OnUi(() =>
     {
         // The Latex tab as it opens: nothing written yet, and everything to write.
         var formula = Measured(string.Empty);
@@ -51,7 +51,7 @@ public class CaretIsDrawnTests
     });
 
     [TestMethod]
-    public void AFormulaWithSomethingInItDrawsOneToo() => UiThread.Run(() =>
+    public void AFormulaWithSomethingInItDrawsOneToo() => VisualsSession.OnUi(() =>
     {
         // The case that always worked, kept alongside so the fix cannot be "draw it only when empty".
         var formula = Measured("x+1");
@@ -61,7 +61,7 @@ public class CaretIsDrawnTests
     });
 
     [TestMethod]
-    public void ReleasingItStopsDrawingIt() => UiThread.Run(() =>
+    public void ReleasingItStopsDrawingIt() => VisualsSession.OnUi(() =>
     {
         var formula = Measured(string.Empty);
         formula.TakeCaret(0);

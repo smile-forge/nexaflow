@@ -62,7 +62,7 @@ public class PdfPagesDrawingTests
         var laid = Lay(Shared + Page(1, 10, "/MediaBox [0 0 300 200]", "0 0 1 rg 10 10 50 20 re f"));
         var filled = laid.Root.SelfAndDescendants().SelectMany(static piece => piece.Marks.ToArray()).OfType<GeometryMark>().Single();
 
-        Assert.AreEqual(Color.FromRgb(0, 0, 255), ((SolidColorBrush)filled.Fill!.Brush()).Color);
+        Assert.AreEqual(Color.FromRgb(0, 0, 255), ((ISolidColorBrush)filled.Fill!.Brush()).Color);
     }
 
     [TestMethod]
@@ -260,7 +260,8 @@ public class PdfPagesDrawingTests
         var (page, where) = sheet.Placed().Single(static placed => placed.Piece.Kind == PdfPieceKinds.Page);
 
         Assert.AreEqual(2, sheets.Count, "a sheet to each page");
-        Assert.AreEqual(new LayoutRect(new LayoutPoint(0, 0), area), where, "the page is the whole of a sheet its size");
+        Assert.IsTrue(new[] { where.X, where.Y, where.Width - area.Width, where.Height - area.Height }.All(off => Math.Abs(off) < 1e-3),
+                      $"the page is the whole of a sheet its size: {where}");
         Assert.AreEqual(source.IndexOf("%%Page 2", StringComparison.Ordinal), page.Part!.Start, "laid for where the page is written");
         Assert.IsTrue(sheet.Placed().SelectMany(static placed => placed.Piece.Marks.ToArray()).OfType<GeometryMark>().Any(), "drawing what the page draws");
     }

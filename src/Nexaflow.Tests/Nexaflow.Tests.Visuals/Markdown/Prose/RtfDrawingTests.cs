@@ -42,7 +42,7 @@ public class RtfDrawingTests
     {
         var laid = Lay(Header + @"\pard plain {\cf1 red}\par}");
         var red = Words(laid).Single(piece => piece.Words!.Glyphs.Text == "red");
-        var ink = (SolidColorBrush)Marks(red).OfType<TextMark>().Single().Ink!.Brush();
+        var ink = (ISolidColorBrush)Marks(red).OfType<TextMark>().Single().Ink!.Brush();
 
         Assert.AreEqual(Color.FromRgb(255, 0, 0), ink.Color);
     }

@@ -79,7 +79,7 @@ public class MatrixSelectionPicture
 
     private static RenderTargetBitmap Shot(string from, string to)
     {
-        var formula = Alone.Drawn("latex", Latex, AvaloniaStyles.Light with { TextSize = 26 });
+        var formula = VisualsSession.Staged(Alone.Drawn("latex", Latex, AvaloniaStyles.Light with { TextSize = 26 }));
         formula.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         formula.Arrange(new Rect(formula.DesiredSize));
 

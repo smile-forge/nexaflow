@@ -94,7 +94,7 @@ public class ContentOffersTests
     }
 
     [TestMethod]
-    public void TheRibbonIsTwoRows_WhatSetsSomethingAboveWhatIsDoneAtOnce() => UiThread.Run(() =>
+    public void TheRibbonIsTwoRows_WhatSetsSomethingAboveWhatIsDoneAtOnce() => VisualsSession.OnUi(() =>
     {
         var ribbon = new DiagramRibbon(
         [
@@ -114,7 +114,7 @@ public class ContentOffersTests
     });
 
     [TestMethod]
-    public void AChoiceOfMoreThanARowHoldsDropsDownFromOneButton_AndUsingAnyControlHandsBackItsOwnCallback() => UiThread.Run(() =>
+    public void AChoiceOfMoreThanARowHoldsDropsDownFromOneButton_AndUsingAnyControlHandsBackItsOwnCallback() => VisualsSession.OnUi(() =>
     {
         MiniRibbonOption? chosen = null;
         var pressed = false;
@@ -155,7 +155,7 @@ public class ContentOffersTests
     });
 
     [TestMethod]
-    public void AnEntryHandsBackOnlyAValueTheLanguageTakes_TypedOrPickedFromItsList() => UiThread.Run(() =>
+    public void AnEntryHandsBackOnlyAValueTheLanguageTakes_TypedOrPickedFromItsList() => VisualsSession.OnUi(() =>
     {
         var entered = new List<string>();
         var ribbon = new DiagramRibbon(
@@ -195,7 +195,7 @@ public class ContentOffersTests
     });
 
     [TestMethod]
-    public void AValueEnteredOrAButtonPressedTakesTheRibbonAway_AChoiceLeavesItOpen() => UiThread.Run(() =>
+    public void AValueEnteredOrAButtonPressedTakesTheRibbonAway_AChoiceLeavesItOpen() => VisualsSession.OnUi(() =>
     {
         var window = new Window { ShowActivated = false, WindowDecorations = WindowDecorations.None, Position = new PixelPoint(-10000, -10000), Width = 10, Height = 10 };
         window.Show();
@@ -225,14 +225,14 @@ public class ContentOffersTests
     });
 
     [TestMethod]
-    public void AButtonThatTakesSomethingAwayIsDrawnInTheColourForDanger() => UiThread.Run(() =>
+    public void AButtonThatTakesSomethingAwayIsDrawnInTheColourForDanger() => VisualsSession.OnUi(() =>
     {
         var ribbon = new DiagramRibbon([new MiniRibbonButton("delete", "Delete", _ => null) { Warns = true }, new MiniRibbonButton("copy", "Copy", _ => null)], _ => { });
         var buttons = Descendants(ribbon).OfType<Button>().ToList();
         var danger = Application.Current?.TryFindResource("DangerBrush", out var found) == true ? found as Avalonia.Media.ISolidColorBrush : null;
 
-        var warned = (Avalonia.Media.SolidColorBrush)buttons.Single(button => Id(button) == "Diagram_Ribbon_delete").Foreground;
-        var plain = (Avalonia.Media.SolidColorBrush)buttons.Single(button => Id(button) == "Diagram_Ribbon_copy").Foreground;
+        var warned = (Avalonia.Media.ISolidColorBrush)buttons.Single(button => Id(button) == "Diagram_Ribbon_delete").Foreground;
+        var plain = (Avalonia.Media.ISolidColorBrush)buttons.Single(button => Id(button) == "Diagram_Ribbon_copy").Foreground;
 
         Assert.AreEqual(danger?.Color ?? Avalonia.Media.Colors.Firebrick, warned.Color);
         Assert.AreNotEqual(warned.Color, plain.Color);
@@ -244,7 +244,7 @@ public class ContentOffersTests
         Assert.AreEqual(0, ContentLanguages.Markdown.Editing.Ribbon(new ContentAsk(string.Empty, ContentDocument.Of("words\n")) { IsReadOnly = true, Medium = AvaloniaMedium.OnThisThread, Style = AvaloniaStyles.Dark }).Count);
 
     [TestMethod]
-    public void EveryOfferIsSomethingAReaderCanRead() => UiThread.Run(() =>
+    public void EveryOfferIsSomethingAReaderCanRead() => VisualsSession.OnUi(() =>
     {
         // A verb is what the renderer calls it; what a reader sees is words.
         Assert.AreEqual(Str.Get("Markdown.Ribbon.Copy"), RibbonMarks.Names(new LayoutIntent(LayoutVerbs.Copy)));

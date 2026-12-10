@@ -21,7 +21,7 @@ namespace Nexaflow.Tests.Visuals.Markdown;
 public class ClipboardOffersTests
 {
     [TestMethod]
-    public void InCode_WhatIsPickedOutIsOfferedToCutCopyAndPaste() => UiThread.Run(() =>
+    public void InCode_WhatIsPickedOutIsOfferedToCutCopyAndPaste() => VisualsSession.OnUi(() =>
         MarkdownEditorHarness.Engine("Code:\n\n```csharp\nvar total = 1;\n```\n", editor =>
         {
             var code = MarkdownEditorHarness.Block(editor)!;

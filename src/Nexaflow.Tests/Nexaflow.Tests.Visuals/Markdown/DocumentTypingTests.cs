@@ -34,7 +34,7 @@ namespace Nexaflow.Tests.Visuals.Markdown;
 public class DocumentTypingTests
 {
     [TestMethod]
-    public void TypingMidParagraphLandsExactlyAtTheCaret_OnTheSameDocument() => UiThread.Run(() =>
+    public void TypingMidParagraphLandsExactlyAtTheCaret_OnTheSameDocument() => VisualsSession.OnUi(() =>
     {
         const string original = "A live Process Explorer. An installed-apps manager.";
 
@@ -51,7 +51,7 @@ public class DocumentTypingTests
     });
 
     [TestMethod]
-    public void WhatIsTypedStaysWhatWasTyped() => UiThread.Run(() =>
+    public void WhatIsTypedStaysWhatWasTyped() => VisualsSession.OnUi(() =>
         MarkdownEditorHarness.Run("Some plain text here.", editor =>
         {
             MarkdownEditorHarness.PlaceCaret(editor, "Some ".Length);
@@ -62,7 +62,7 @@ public class DocumentTypingTests
         }));
 
     [TestMethod]
-    public void TypingBesideSomethingSetHeavyLeavesItAsItWas() => UiThread.Run(() =>
+    public void TypingBesideSomethingSetHeavyLeavesItAsItWas() => VisualsSession.OnUi(() =>
         MarkdownEditorHarness.Run("A **bold** word.", editor =>
         {
             MarkdownEditorHarness.PlaceCaret(editor, 0);
@@ -72,7 +72,7 @@ public class DocumentTypingTests
         }));
 
     [TestMethod]
-    public void TypingInAParagraphOfSeveralLinesLandsWhereTheCaretIs() => UiThread.Run(() =>
+    public void TypingInAParagraphOfSeveralLinesLandsWhereTheCaretIs() => VisualsSession.OnUi(() =>
         MarkdownEditorHarness.Run("line one\nline two", editor =>
         {
             MarkdownEditorHarness.PlaceCaret(editor, 0);
@@ -82,7 +82,7 @@ public class DocumentTypingTests
         }));
 
     [TestMethod]
-    public void NothingTheCaretDidNotTouchIsWrittenAgain() => UiThread.Run(() =>
+    public void NothingTheCaretDidNotTouchIsWrittenAgain() => VisualsSession.OnUi(() =>
     {
         // Constructs with more than one spelling, or none this renderer draws as they were written: a rewrite through
         // anything that understood them would normalise them, and none of them may move.
@@ -111,7 +111,7 @@ public class DocumentTypingTests
 
     [TestMethod]
     [CoversNode("markdown-context-menu")]
-    public void MarkdownOffersABlockInEveryLanguageThereIsOneToStartIn_EachDrawnAsItsIcon() => UiThread.Run(() =>
+    public void MarkdownOffersABlockInEveryLanguageThereIsOneToStartIn_EachDrawnAsItsIcon() => VisualsSession.OnUi(() =>
         MarkdownEditorHarness.Engine("Below:\n\nAfter.\n", editor =>
         {
             var adds = Ribbon(editor, "Below").Controls.OfType<MiniRibbonChoice>().Single(choice => choice.Id == "insert").Options;
@@ -123,7 +123,7 @@ public class DocumentTypingTests
 
     [TestMethod]
     [CoversNode("markdown-context-menu")]
-    public void ChoosingOneWritesItsBlockAfterTheParagraph_WithTheCaretAtTheEndOfItsLastLine() => UiThread.Run(() =>
+    public void ChoosingOneWritesItsBlockAfterTheParagraph_WithTheCaretAtTheEndOfItsLastLine() => VisualsSession.OnUi(() =>
         MarkdownEditorHarness.Engine("Below:\n\nAfter.\n", editor =>
         {
             var ribbon = Ribbon(editor, "Below");
@@ -138,7 +138,7 @@ public class DocumentTypingTests
 
     [TestMethod]
     [CoversNode("markdown-context-menu")]
-    public void AtTheEndOfTheDocumentTheBlockEndsIt() => UiThread.Run(() =>
+    public void AtTheEndOfTheDocumentTheBlockEndsIt() => VisualsSession.OnUi(() =>
         MarkdownEditorHarness.Engine("Only words", editor =>
         {
             var ribbon = Ribbon(editor, "Only");

@@ -67,7 +67,7 @@ public class MermaidFigureWriter
     ];
 
     [TestMethod]
-    public void TheHelpPagesExamplesDrawWithNothingWrong() => UiThread.Run(() =>
+    public void TheHelpPagesExamplesDrawWithNothingWrong() => VisualsSession.OnUi(() =>
     {
         foreach (var (heading, _) in Figures)
         {

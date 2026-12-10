@@ -114,13 +114,13 @@ public class SankeyBuilderTests : MermaidBuilderContract
     public void AFlowIsColouredTheWayTheFrontMatterAsks() => UiThread.Run(() =>
     {
         var written = Marks(Build("---\nconfig:\n  sankey:\n    linkColor: \"#7f7f7f\"\n---\nsankey-beta\n\na,b,10"));
-        Assert.AreEqual(Color.FromRgb(0x7F, 0x7F, 0x7F), ((SolidColorBrush)written.Fill!.Brush()).Color);
+        Assert.AreEqual(Color.FromRgb(0x7F, 0x7F, 0x7F), ((ISolidColorBrush)written.Fill!.Brush()).Color);
 
         var gradient = Marks(Build("sankey-beta\na,b,10"));
-        Assert.IsInstanceOfType<LinearGradientBrush>(gradient.Fill?.Brush(), "a flow nothing colours runs from one end's colour to the other's");
+        Assert.IsInstanceOfType<ILinearGradientBrush>(gradient.Fill?.Brush(), "a flow nothing colours runs from one end's colour to the other's");
 
         var source = Marks(Build("---\nconfig:\n  sankey:\n    linkColor: source\n    nodeColors:\n      a: \"#ff0000\"\n---\nsankey-beta\n\na,b,10"));
-        Assert.AreEqual(Color.FromRgb(0xFF, 0, 0), ((SolidColorBrush)source.Fill!.Brush()).Color, "and one coloured by where it comes from takes that colour");
+        Assert.AreEqual(Color.FromRgb(0xFF, 0, 0), ((ISolidColorBrush)source.Fill!.Brush()).Color, "and one coloured by where it comes from takes that colour");
     });
 
     [TestMethod]
@@ -185,7 +185,7 @@ public class SankeyBuilderTests : MermaidBuilderContract
 
         Assert.AreEqual(0.5, ribbon.Opacity, 0.01, "the ribbon is the darker body of the flow");
         Assert.AreEqual(1, bar.Opacity, 0.01, "and the bars the light ends of it");
-        Assert.IsTrue(((LinearGradientBrush)ribbon).GradientStops.All(stop => stop.Color.A == 255), "faded as a whole, not stop by stop");
+        Assert.IsTrue(((ILinearGradientBrush)ribbon).GradientStops.All(stop => stop.Color.A == 255), "faded as a whole, not stop by stop");
     });
 
     private static Laid Build(string source, double room = 900) =>

@@ -174,7 +174,7 @@ public class DiagramShapesTests
         Assert.AreEqual(bounds.Top, band.Top, 0.5, "the band runs from the top of the shape");
         Assert.AreEqual(bounds.Width, band.Width, 0.5, "and right across it");
         Assert.AreEqual(6 + title.Height + 6, band.Height, 0.5, "down past the words by as much air again as is over them");
-        Assert.IsTrue(marks.Any(mark => mark.Shape.Geometry() is LineGeometry line && Math.Abs(line.StartPoint.Y - band.Bottom) < 0.5 && mark.Stroke?.Ink == Brushes.Black.Ink()),
+        Assert.IsTrue(marks.Any(mark => mark.Shape is AvaloniaShape { Path: { IsLine: true } line } && Math.Abs(line.GetLine()[0].Y - band.Bottom) < 0.5 && mark.Stroke?.Ink == Brushes.Black.Ink()),
                       "with a rule under it in the outline's ink");
         Assert.AreEqual(Brushes.White.Ink(), marks[0].Fill, "over the shape's own fill");
         Assert.AreEqual(MermaidPiece.Shape, root.PieceAt(new LayoutPoint(180, 4)).Kind, "and a press in the band beside the words still means the shape");

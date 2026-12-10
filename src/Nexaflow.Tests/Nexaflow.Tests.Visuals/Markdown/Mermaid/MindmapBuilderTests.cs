@@ -114,8 +114,8 @@ public class MindmapBuilderTests : MermaidBuilderContract
             .SelfAndDescendants().SelectMany(piece => piece.Marks.ToArray()).OfType<GeometryMark>().First(mark => mark.Stroke is not null);
         var words = node.SelfAndDescendants().SelectMany(piece => piece.Marks.ToArray()).OfType<TextMark>().First();
 
-        Assert.AreEqual(((SolidColorBrush)line.Stroke!.Ink!.Brush()).Color, ((SolidColorBrush)shape.Stroke!.Ink!.Brush()).Color, "edged in its branch's colour");
-        Assert.AreEqual(((SolidColorBrush)shape.Stroke.Ink!.Brush()).Color, ((SolidColorBrush)shape.Fill!.Brush()).Color, "washed in it");
+        Assert.AreEqual(((ISolidColorBrush)line.Stroke!.Ink!.Brush()).Color, ((ISolidColorBrush)shape.Stroke!.Ink!.Brush()).Color, "edged in its branch's colour");
+        Assert.AreEqual(((ISolidColorBrush)shape.Stroke.Ink!.Brush()).Color, ((ISolidColorBrush)shape.Fill!.Brush()).Color, "washed in it");
         Assert.IsTrue(shape.Fill!.Brush().Opacity < 0.5, "and only washed, not filled solid");
         Assert.AreSame(AvaloniaStyles.Dark.Text, words.Ink, "its words in the diagram's own ink");
     });
@@ -144,7 +144,7 @@ public class MindmapBuilderTests : MermaidBuilderContract
 
     /// <summary>What a branch is drawn in, by the node it reaches.</summary>
     private static Color Stroke(Laid laid, string source, string reaches) =>
-        ((SolidColorBrush)Pieces(laid, MindmapPiece.Branch).Single(one => Written(source, one.Part).Trim() == reaches)
+        ((ISolidColorBrush)Pieces(laid, MindmapPiece.Branch).Single(one => Written(source, one.Part).Trim() == reaches)
             .SelfAndDescendants().SelectMany(piece => piece.Marks.ToArray()).OfType<GeometryMark>().First(mark => mark.Stroke is not null).Stroke!.Ink!.Brush()).Color;
 
     [TestMethod]

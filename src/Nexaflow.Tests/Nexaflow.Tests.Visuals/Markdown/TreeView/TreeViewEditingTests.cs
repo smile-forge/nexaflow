@@ -45,7 +45,7 @@ public class TreeViewEditingTests
         });
 
     [TestMethod]
-    public void TypingInALabelChangesTheLabel_AndASpaceKeepsItBare() => UiThread.Run(() =>
+    public void TypingInALabelChangesTheLabel_AndASpaceKeepsItBare() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             Assert.IsFalse(tree.IsReadOnly, "a tree view's labels are written in");
@@ -59,7 +59,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void WhatWouldReadAsSomethingElseInABareLabelPutsItInQuotes() => UiThread.Run(() =>
+    public void WhatWouldReadAsSomethingElseInABareLabelPutsItInQuotes() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             PressPast(tree, "a.ts");
@@ -71,7 +71,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void EnterPutsANodeInAfterIt_AndWhatIsTypedNamesItBare() => UiThread.Run(() =>
+    public void EnterPutsANodeInAfterIt_AndWhatIsTypedNamesItBare() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             PressPast(tree, "a.ts");
@@ -84,7 +84,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void InADrawnTreeEnterDrawsTheTreeAgainRoundTheNewNode() => UiThread.Run(() =>
+    public void InADrawnTreeEnterDrawsTheTreeAgainRoundTheNewNode() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             PressPast(tree, "b.ts");
@@ -96,7 +96,7 @@ public class TreeViewEditingTests
         }, Drawn));
 
     [TestMethod]
-    public void TabTakesANodeIntoTheOneBeforeIt() => UiThread.Run(() =>
+    public void TabTakesANodeIntoTheOneBeforeIt() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             PressPast(tree, "README.md");
@@ -107,7 +107,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void BackspaceInALabelWithNothingInItTakesTheNodeOut() => UiThread.Run(() =>
+    public void BackspaceInALabelWithNothingInItTakesTheNodeOut() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             PressPast(tree, "a.ts");
@@ -118,7 +118,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void BackspaceAtTheStartOfABareLabelTakesNothingOfWhatSaysWhereItStands() => UiThread.Run(() =>
+    public void BackspaceAtTheStartOfABareLabelTakesNothingOfWhatSaysWhereItStands() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             var written = tree.Source;
@@ -129,7 +129,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void ARightClickOnANodeOffersWhatCanBeDoneToIt_AndWhatItCanBeTurnedInto() => UiThread.Run(() =>
+    public void ARightClickOnANodeOffersWhatCanBeDoneToIt_AndWhatItCanBeTurnedInto() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             var ribbon = Ribbon(editor, Row(tree.Laid, "a.ts"));
@@ -145,7 +145,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void AsAFolderAndAsAFileTurnANodeIntoTheOtherByItsSlash() => UiThread.Run(() =>
+    public void AsAFolderAndAsAFileTurnANodeIntoTheOtherByItsSlash() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             Click(Ribbon(editor, Row(tree.Laid, "README.md")), "treeview.kind");
@@ -156,7 +156,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void MovingALevelInOrOutIsOfferedOnlyWhereTheNodeCanGo() => UiThread.Run(() =>
+    public void MovingALevelInOrOutIsOfferedOnlyWhereTheNodeCanGo() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             // a.ts is the first under src: nothing before it to go under, but src to come out of.
@@ -175,7 +175,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void ShowIconsAndHideIconsWriteTheFrontMatter_AndAreOfferedAnywhereInTheTree() => UiThread.Run(() =>
+    public void ShowIconsAndHideIconsWriteTheFrontMatter_AndAreOfferedAnywhereInTheTree() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             var ribbon = Ribbon(editor, Row(tree.Laid, "a.ts"));
@@ -194,7 +194,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void AddingADescriptionPutsTheCaretWhereItIsWritten() => UiThread.Run(() =>
+    public void AddingADescriptionPutsTheCaretWhereItIsWritten() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             Click(Ribbon(editor, Row(tree.Laid, "a.ts")), "treeview.describe");
@@ -205,7 +205,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void AButtonPressedOnTheRibbonGivesTheKeyboardBackWithTheCaretWhereTheReaderWritesNext() => UiThread.Run(() =>
+    public void AButtonPressedOnTheRibbonGivesTheKeyboardBackWithTheCaretWhereTheReaderWritesNext() => VisualsSession.OnUi(() =>
         MarkdownEditorHarness.Run("Files:\n\n```treeview\n" + Tree + "\n```\n", editor =>
         {
             // The control's own business, so the control: a ribbon opened on it, a button on the ribbon taking the keyboard, and the
@@ -228,7 +228,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void ANodeDraggedOntoTheMiddleOfAnotherGoesInsideIt_AndOntoItsTopInFrontOfIt() => UiThread.Run(() =>
+    public void ANodeDraggedOntoTheMiddleOfAnotherGoesInsideIt_AndOntoItsTopInFrontOfIt() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             Drag(tree, Row(tree.Laid, "README.md"), Row(tree.Laid, "b.ts"), 0.5);
@@ -236,7 +236,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void ANodeDraggedOntoTheTopOfAnotherGoesInFrontOfIt() => UiThread.Run(() =>
+    public void ANodeDraggedOntoTheTopOfAnotherGoesInFrontOfIt() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             Drag(tree, Row(tree.Laid, "b.ts"), Row(tree.Laid, "a.ts"), 0.1);
@@ -244,7 +244,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void DeleteTakesAChosenFolderOutWithEverythingInIt() => UiThread.Run(() =>
+    public void DeleteTakesAChosenFolderOutWithEverythingInIt() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             tree.BeginPointerSelect(Clear(tree.Laid, Row(tree.Laid, "src"), 0.5));

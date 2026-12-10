@@ -220,7 +220,7 @@ public class RequirementBuilderTests : MermaidBuilderContract
     public void ABoxIsFilledWithWhatStylesIt() => UiThread.Run(() =>
     {
         var box = Pieces(Lay("requirementDiagram\n  A:::blue\n  classDef blue fill:#0000ff"), RequirementPiece.Box).Single();
-        var fills = box.SelfAndDescendants().SelectMany(piece => piece.Marks.ToArray()).OfType<GeometryMark>().Select(mark => mark.Fill?.Brush()).OfType<SolidColorBrush>();
+        var fills = box.SelfAndDescendants().SelectMany(piece => piece.Marks.ToArray()).OfType<GeometryMark>().Select(mark => mark.Fill?.Brush()).OfType<ISolidColorBrush>();
 
         Assert.IsTrue(fills.Any(fill => fill.Color == Color.FromRgb(0, 0, 0xFF)), "filled as its class says");
     });

@@ -66,9 +66,10 @@ public class SmilesFigureWriter
             Background = ground,
             Padding = new Thickness(16),
             Width = width,
-            Child = Alone.Drawn("smiles", source, palette),
+            Child = VisualsSession.Unstaged(Alone.Drawn("smiles", source, palette)),
         };
 
+        VisualsSession.Staged(host);
         host.Measure(new Size(width, double.PositiveInfinity));
         host.Arrange(new Rect(host.DesiredSize));
         host.UpdateLayout();

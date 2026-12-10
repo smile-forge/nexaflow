@@ -71,7 +71,7 @@ public class RadarEditingTests
     private static string Trouble(DocumentBlock radar) => string.Join(" | ", radar.Diagnostics.Select(diagnostic => diagnostic.Message));
 
     [TestMethod]
-    public void TypingInAnAxisLabelChangesTheLabel() => UiThread.Run(() =>
+    public void TypingInAnAxisLabelChangesTheLabel() => VisualsSession.OnUi(() =>
         InADocument((editor, radar) =>
         {
             Assert.IsFalse(radar.IsReadOnly, "a radar's labels are written in");
@@ -86,7 +86,7 @@ public class RadarEditingTests
         }));
 
     [TestMethod]
-    public void TypingInALegendRowChangesTheCurvesLabel() => UiThread.Run(() =>
+    public void TypingInALegendRowChangesTheCurvesLabel() => VisualsSession.OnUi(() =>
         InADocument((editor, radar) =>
         {
             PressPast(radar, "Alice");
@@ -97,7 +97,7 @@ public class RadarEditingTests
         }));
 
     [TestMethod]
-    public void DeletingAWholeLabelLeavesAHoleToWriteANewOneIn() => UiThread.Run(() =>
+    public void DeletingAWholeLabelLeavesAHoleToWriteANewOneIn() => VisualsSession.OnUi(() =>
         InADocument((editor, radar) =>
         {
             PressPast(radar, "UI");

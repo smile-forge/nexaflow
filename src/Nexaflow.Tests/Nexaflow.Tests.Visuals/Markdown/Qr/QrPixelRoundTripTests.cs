@@ -31,7 +31,7 @@ namespace Nexaflow.Tests.Visuals.Markdown.Qr;
 public class QrPixelRoundTripTests
 {
     [TestMethod]
-    public void EveryPayloadTypeSurvivesBeingDrawnAndReadBack() => UiThread.Run(() =>
+    public void EveryPayloadTypeSurvivesBeingDrawnAndReadBack() => VisualsSession.OnUi(() =>
     {
         (string Name, string Source)[] blocks =
         [
@@ -70,7 +70,7 @@ public class QrPixelRoundTripTests
     });
 
     [TestMethod]
-    public void ASmallCellSizeStillRasterisesEveryModule() => UiThread.Run(() =>
+    public void ASmallCellSizeStillRasterisesEveryModule() => VisualsSession.OnUi(() =>
     {
         // One device-independent pixel per module is the floor the parser allows, and the place a
         // rounding error would first swallow a row.

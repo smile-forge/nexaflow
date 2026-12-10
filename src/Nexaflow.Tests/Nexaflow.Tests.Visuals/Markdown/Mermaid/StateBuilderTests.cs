@@ -126,7 +126,7 @@ public class StateBuilderTests : MermaidBuilderContract
         var moving = Pieces(laid, StatePiece.State).Single(piece => Said(piece).Any(said => said.Words!.Glyphs.Text == "Moving"));
 
         var outline = moving.Children.First(piece => piece.Kind == MermaidPiece.Shape).Marks.ToArray().OfType<GeometryMark>().First().Shape;
-        var points = step.Marks.ToArray().OfType<GeometryMark>().First().Shape.Points();
+        var points = step.Marks.ToArray().OfType<GeometryMark>().First().Shape.CurvePoints();
 
         Assert.IsFalse(points.Any(point => outline.Contains(point.ToLayout())), "the line from Still to where the diagram stops passes Moving by rather than through it");
     });

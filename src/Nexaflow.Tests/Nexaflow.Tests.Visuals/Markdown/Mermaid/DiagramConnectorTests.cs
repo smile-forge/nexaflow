@@ -69,7 +69,7 @@ public class DiagramConnectorTests
     });
 
     /// <summary>Every point a curved line comes to, the curve flattened to the lines it is drawn as.</summary>
-    private static Point[] Flattened(LayoutPiece edge) => edge.Marks.ToArray().OfType<GeometryMark>().First().Shape.Points();
+    private static Point[] Flattened(LayoutPiece edge) => edge.Marks.ToArray().OfType<GeometryMark>().First().Shape.CurvePoints();
 
     private static LayoutPiece Curved(DiagramHead end, params LayoutPoint[] route)
     {

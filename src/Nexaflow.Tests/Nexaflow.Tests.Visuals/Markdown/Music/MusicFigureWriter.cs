@@ -42,7 +42,7 @@ public class MusicFigureWriter
         """;
 
     [TestMethod]
-    public void TheTuneEngravesWithNothingWrong() => UiThread.Run(() =>
+    public void TheTuneEngravesWithNothingWrong() => VisualsSession.OnUi(() =>
     {
         var block = Drawn(Reel);
         Assert.AreEqual(0, block.LaidOut.Trouble.Count, string.Join(" | ", block.LaidOut.Trouble.Select(d => d.Message)));
@@ -56,7 +56,7 @@ public class MusicFigureWriter
 
         Directory.CreateDirectory(folder);
 
-        UiThread.Run(() =>
+        VisualsSession.OnUi(() =>
         {
             // The score is engraved in the dark theme's ink, so it needs the dark theme's paper under it. On its own
             // it is pale staves on nothing, which disappears wherever the figure is shown against white.
@@ -68,6 +68,7 @@ public class MusicFigureWriter
                 Child = Drawn(Reel),
             };
 
+            VisualsSession.Staged(host);
             host.Measure(new Size(760, double.PositiveInfinity));
             host.Arrange(new Rect(host.DesiredSize));
             host.UpdateLayout();

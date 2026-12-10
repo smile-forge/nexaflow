@@ -157,7 +157,7 @@ public class BlockBuilderTests : MermaidBuilderContract
         Assert.AreEqual(Color.FromRgb(0xBB, 0xBB, 0xFF), Filled(blocks[1]), "and the style written for it");
 
         var outline = Marks(blocks[1])[0];
-        Assert.AreEqual(Color.FromRgb(0xFF, 0x66, 0x66), ((SolidColorBrush)outline.Stroke!.Ink!.Brush()).Color);
+        Assert.AreEqual(Color.FromRgb(0xFF, 0x66, 0x66), ((ISolidColorBrush)outline.Stroke!.Ink!.Brush()).Color);
         Assert.AreEqual(3, outline.Stroke.Thickness);
     });
 

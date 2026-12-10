@@ -40,6 +40,7 @@ internal static class MatrixLayouts
     public static IModuleMatrix ReadBack(Control element, int width, int height, MatrixSettings settings,
                                          double rowHeight = 1)
     {
+        VisualsSession.Staged(element);
         element.Margin = default;   // the block spacing is layout, not part of the picture
 
         element.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));

@@ -67,12 +67,12 @@ public class QrBuilderTests
         // The palette's QR tokens rather than its text and surface brushes: a code that follows the theme onto a
         // dark background stops being scannable.
         var themed = Build(Source);
-        Assert.AreEqual(((SolidColorBrush)AvaloniaStyles.Dark.QrLight.Brush()).Color,
-                        ((SolidColorBrush)MatrixLayouts.Ground(themed).Ink!.Brush()).Color);
+        Assert.AreEqual(((ISolidColorBrush)AvaloniaStyles.Dark.QrLight.Brush()).Color,
+                        ((ISolidColorBrush)MatrixLayouts.Ground(themed).Ink!.Brush()).Color);
 
         var overridden = Build($"{Source}\ndark: #123456\nlight: #fedcba");
-        Assert.AreEqual(Color.FromRgb(0xFE, 0xDC, 0xBA), ((SolidColorBrush)MatrixLayouts.Ground(overridden).Ink!.Brush()).Color);
-        Assert.IsTrue(MatrixLayouts.Ink(overridden).All(mark => ((SolidColorBrush)mark.Fill!.Brush()).Color == Color.FromRgb(0x12, 0x34, 0x56)));
+        Assert.AreEqual(Color.FromRgb(0xFE, 0xDC, 0xBA), ((ISolidColorBrush)MatrixLayouts.Ground(overridden).Ink!.Brush()).Color);
+        Assert.IsTrue(MatrixLayouts.Ink(overridden).All(mark => ((ISolidColorBrush)mark.Fill!.Brush()).Color == Color.FromRgb(0x12, 0x34, 0x56)));
     });
 
     [TestMethod]

@@ -39,7 +39,7 @@ public class FlowchartChoiceTests
     private const string Metadata = "flowchart LR\n  a@{ shape: cyl, label: \"Store\" }\n  a --> b\n";
 
     [TestMethod]
-    public void AChartOffersEveryShapeOverANode_AndSaysWhichOneItIsDrawnAs() => UiThread.Run(() =>
+    public void AChartOffersEveryShapeOverANode_AndSaysWhichOneItIsDrawnAs() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             var choice = Choice(Ribbon(editor, Node(chart, "Start")), "flowchart.shape");
@@ -58,7 +58,7 @@ public class FlowchartChoiceTests
         }));
 
     [TestMethod]
-    public void AndEveryColourOfTheSharedBank_WithTheClearOneAmongThem() => UiThread.Run(() =>
+    public void AndEveryColourOfTheSharedBank_WithTheClearOneAmongThem() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             var choice = Choice(Ribbon(editor, Node(chart, "Start")), "flowchart.fill");
@@ -72,7 +72,7 @@ public class FlowchartChoiceTests
         }));
 
     [TestMethod]
-    public void ChoosingAShapeTheBracketsCanSayIsWrittenInTheBrackets() => UiThread.Run(() =>
+    public void ChoosingAShapeTheBracketsCanSayIsWrittenInTheBrackets() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             Click(Ribbon(editor, Node(chart, "Start")), "flowchart.shape.circle");
@@ -83,7 +83,7 @@ public class FlowchartChoiceTests
         }));
 
     [TestMethod]
-    public void AndOneTheyCannotSayIsWrittenOnALineOfItsOwn() => UiThread.Run(() =>
+    public void AndOneTheyCannotSayIsWrittenOnALineOfItsOwn() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             // A cloud is one of the shapes no pair of brackets says, so only a line about the node can say it.
@@ -96,7 +96,7 @@ public class FlowchartChoiceTests
         }));
 
     [TestMethod]
-    public void AndWhereALineAlreadySaysTheShapeThatLineSaysTheNewOne() => UiThread.Run(() =>
+    public void AndWhereALineAlreadySaysTheShapeThatLineSaysTheNewOne() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             Assert.AreEqual("flowchart.shape.cyl", Current(editor, "Store", "Shape"), "what the line says now");
@@ -109,7 +109,7 @@ public class FlowchartChoiceTests
         }, Metadata));
 
     [TestMethod]
-    public void ChoosingAColourStylesThatNodeAndNoOther() => UiThread.Run(() =>
+    public void ChoosingAColourStylesThatNodeAndNoOther() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             Click(Ribbon(editor, Node(chart, "Start")), "flowchart.fill.blue");
@@ -123,7 +123,7 @@ public class FlowchartChoiceTests
         }));
 
     [TestMethod]
-    public void AndTheClearColourTakesTheFillBackOut_AndTheLineWithIt() => UiThread.Run(() =>
+    public void AndTheClearColourTakesTheFillBackOut_AndTheLineWithIt() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             Click(Ribbon(editor, Node(chart, "Start")), "flowchart.fill.blue");
@@ -135,7 +135,7 @@ public class FlowchartChoiceTests
         }));
 
     [TestMethod]
-    public void NoneOfItIsOfferedOverWhatIsNotANode() => UiThread.Run(() =>
+    public void NoneOfItIsOfferedOverWhatIsNotANode() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             var over = Groups(editor, Link(chart));
@@ -145,7 +145,7 @@ public class FlowchartChoiceTests
         }));
 
     [TestMethod]
-    public void AndNotOverASubgraphsOwnName() => UiThread.Run(() =>
+    public void AndNotOverASubgraphsOwnName() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             // A subgraph's name is written exactly as a node's is, and a link joins it by that name — but it is a box round nodes,
@@ -242,7 +242,7 @@ public class FlowchartChoiceTests
     /// shapes built from different geometry can still come out the same square.
     /// </summary>
     [TestMethod]
-    public void NoTwoShapesAreOfferedAsTheSamePicture() => UiThread.Run(() =>
+    public void NoTwoShapesAreOfferedAsTheSamePicture() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             var drawn = new Dictionary<string, string>();

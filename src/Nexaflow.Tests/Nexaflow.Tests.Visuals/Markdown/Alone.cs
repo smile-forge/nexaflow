@@ -55,7 +55,9 @@ internal static class Alone
 
     /// <summary>
     /// <paramref name="source"/> on a surface of its own, written in <paramref name="language"/> — a document where that is null — drawn in
-    /// <paramref name="palette"/> at its own text size and tab width, and answered by <paramref name="host"/>.
+    /// <paramref name="palette"/> at its own text size and tab width, and answered by <paramref name="host"/>: standing on a stage of its own
+    /// (<see cref="VisualsSession.Staged"/>), as a surface stands on a page, so it is laid, takes the keyboard and paints as one does. A test
+    /// that puts it in something of its own takes it off the stage first (<see cref="VisualsSession.Unstaged"/>).
     /// </summary>
     public static NexaTextSurface Shown(string source, string? language, LayoutStyle palette, ILayoutActions? host = null, bool readOnly = false)
     {
@@ -70,7 +72,7 @@ internal static class Alone
         };
         surface.Document.Load(source);
 
-        return surface;
+        return VisualsSession.Staged(surface);
     }
 
     /// <summary>

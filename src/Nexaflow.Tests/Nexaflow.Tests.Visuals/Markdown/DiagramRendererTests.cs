@@ -34,7 +34,7 @@ public class DiagramRendererTests
 
     [TestMethod]
     [CoversNode("sequence-diagram")]
-    public void Sequence_DrawsOnTheSharedLayoutTree() => UiThread.Run(() =>
+    public void Sequence_DrawsOnTheSharedLayoutTree() => VisualsSession.OnUi(() =>
     {
         var laid = Laying.Lay("mermaid", SequenceSrc, style: AvaloniaStyles.Dark);
 
@@ -44,14 +44,14 @@ public class DiagramRendererTests
 
     [TestMethod]
     [CoversNode("sequence-diagram")]
-    public void Sequence_DispatchesThroughDiagramRenderer() => UiThread.Run(() =>
+    public void Sequence_DispatchesThroughDiagramRenderer() => VisualsSession.OnUi(() =>
     {
         Assert.IsNotNull(Alone.Drawn("mermaid", SequenceSrc, AvaloniaStyles.Dark));
     });
 
     [TestMethod]
     [CoversNode("c4-sequence")]
-    public void C4Sequence_DrawsOnTheSharedLayoutTreeToo() => UiThread.Run(() =>
+    public void C4Sequence_DrawsOnTheSharedLayoutTreeToo() => VisualsSession.OnUi(() =>
     {
         const string source = "C4Sequence\nPerson(a, \"A\")\nSystem(b, \"B\")\nRel(a, b, \"Uses\", \"HTTPS\")";
         var laid = Laying.Lay("mermaid", source, style: AvaloniaStyles.Dark);
@@ -62,7 +62,7 @@ public class DiagramRendererTests
     });
 
     [TestMethod]
-    public void Frontmatter_PieRoutesToChartNotSourceText() => UiThread.Run(() =>
+    public void Frontmatter_PieRoutesToChartNotSourceText() => VisualsSession.OnUi(() =>
     {
         // A config front-matter block used to defeat routing → the diagram rendered as raw text.
         const string src = "---\nconfig:\n  pie:\n    textPosition: 0.5\n---\npie title T\n  \"A\" : 1\n  \"B\" : 2\n";
@@ -103,7 +103,7 @@ public class DiagramRendererTests
         """;
 
     [TestMethod]
-    public void Class_RendersOnTheSharedTreeNotSourceText() => UiThread.Run(() =>
+    public void Class_RendersOnTheSharedTreeNotSourceText() => VisualsSession.OnUi(() =>
     {
         var content = Alone.Drawn("mermaid", ClassSrc, AvaloniaStyles.Dark) as NexaTextSurface;
 
@@ -132,7 +132,7 @@ public class DiagramRendererTests
         """;
 
     [TestMethod]
-    public void Requirement_RendersOnTheSharedTreeNotSourceText() => UiThread.Run(() =>
+    public void Requirement_RendersOnTheSharedTreeNotSourceText() => VisualsSession.OnUi(() =>
     {
         var content = Alone.Drawn("mermaid", RequirementSrc, AvaloniaStyles.Dark) as NexaTextSurface;
 
@@ -170,7 +170,7 @@ public class DiagramRendererTests
         """;
 
     [TestMethod]
-    public void Er_RendersOnTheSharedTreeNotSourceText() => UiThread.Run(() =>
+    public void Er_RendersOnTheSharedTreeNotSourceText() => VisualsSession.OnUi(() =>
     {
         var content = Alone.Drawn("mermaid", ErSrc, AvaloniaStyles.Dark) as NexaTextSurface;
 
@@ -182,7 +182,7 @@ public class DiagramRendererTests
     });
 
     [TestMethod]
-    public void Er_WordCardinalityAndConfig_Render() => UiThread.Run(() =>
+    public void Er_WordCardinalityAndConfig_Render() => VisualsSession.OnUi(() =>
     {
         const string src =
             """
@@ -200,7 +200,7 @@ public class DiagramRendererTests
     });
 
     [TestMethod]
-    public void Er_EmptyDiagram_RendersWithoutThrowing() => UiThread.Run(() =>
+    public void Er_EmptyDiagram_RendersWithoutThrowing() => VisualsSession.OnUi(() =>
     {
         Assert.IsNotNull(Alone.Drawn("mermaid", "erDiagram\n", AvaloniaStyles.Dark));
     });

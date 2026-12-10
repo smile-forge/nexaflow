@@ -26,7 +26,7 @@ namespace Nexaflow.Tests.Visuals.Markdown;
 public class ContentMarginTests
 {
     [TestMethod]
-    public void TheLinesOnThePage_AreSaidWithTheirNumbers_EachStandingWhereItsRowsDo() => UiThread.Run(() =>
+    public void TheLinesOnThePage_AreSaidWithTheirNumbers_EachStandingWhereItsRowsDo() => VisualsSession.OnUi(() =>
     {
         var paragraph = string.Join(' ', Enumerable.Range(0, 80).Select(word => $"word{word}"));
 
@@ -43,7 +43,7 @@ public class ContentMarginTests
     });
 
     [TestMethod]
-    public void ScrolledFarDownALongDocument_TheLinesSaidAreTheOnesOnThePage() => UiThread.Run(() =>
+    public void ScrolledFarDownALongDocument_TheLinesSaidAreTheOnesOnThePage() => VisualsSession.OnUi(() =>
     {
         var text = string.Concat(Enumerable.Range(0, 30_000).Select(line => $"line {line} of the document\n"));
 
@@ -64,7 +64,7 @@ public class ContentMarginTests
     });
 
     [TestMethod]
-    public void ScrolledAFewLines_BeforeThePageIsPaintedAgain_TheLinesSaidStandWhereTheyAreDrawn() => UiThread.Run(() =>
+    public void ScrolledAFewLines_BeforeThePageIsPaintedAgain_TheLinesSaidStandWhereTheyAreDrawn() => VisualsSession.OnUi(() =>
     {
         var text = string.Concat(Enumerable.Range(0, 2_000).Select(line => $"line {line} of the document\n"));
 
@@ -87,7 +87,7 @@ public class ContentMarginTests
 
     [TestMethod]
     [CoversNode("windowed-reading")]
-    public void MovedWithinAUnitLaidInPart_EveryLineOnThePageIsLaidAndNumbered() => UiThread.Run(() =>
+    public void MovedWithinAUnitLaidInPart_EveryLineOnThePageIsLaidAndNumbered() => VisualsSession.OnUi(() =>
     {
         // Unit after unit of short lines: the line gone to is in the first unit, well past what its first screen laid.
         var text = string.Concat(Enumerable.Range(0, 30_000).Select(line => $"line {line} of the document\n"));
@@ -106,7 +106,7 @@ public class ContentMarginTests
     });
 
     [TestMethod]
-    public void MarginsStandOutwardFromThePage_InTheOrderListed_AndAreDrawnAtTheLinesTops() => UiThread.Run(() =>
+    public void MarginsStandOutwardFromThePage_InTheOrderListed_AndAreDrawnAtTheLinesTops() => VisualsSession.OnUi(() =>
     {
         var (near, far, after, beyond) = (new Marked(10), new Marked(20), new Marked(10), new Marked(20));
 
@@ -133,7 +133,7 @@ public class ContentMarginTests
     });
 
     [TestMethod]
-    public void AMarginTakenAway_StandsBesideNothing() => UiThread.Run(() =>
+    public void AMarginTakenAway_StandsBesideNothing() => VisualsSession.OnUi(() =>
     {
         var margin = new Marked(10);
 
@@ -150,7 +150,7 @@ public class ContentMarginTests
     });
 
     [TestMethod]
-    public void ContentLaidWithoutLines_HasNoneToSayBesideIt() => UiThread.Run(() =>
+    public void ContentLaidWithoutLines_HasNoneToSayBesideIt() => VisualsSession.OnUi(() =>
         Shown("# A heading\n\nSome words.\n", surface => Assert.AreEqual(0, surface.LinesShown().Count, "a rendered document said lines"), typed: false));
 
     /// <summary>

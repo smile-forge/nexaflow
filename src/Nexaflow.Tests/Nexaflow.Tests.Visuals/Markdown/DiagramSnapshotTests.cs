@@ -224,7 +224,7 @@ public class DiagramSnapshotTests
     /// <summary><paramref name="markdown"/> drawn as the viewer draws it, as a PNG.</summary>
     private static byte[] Page(string markdown, double width, double text)
     {
-        var surface = new NexaTextSurface { Document = new EditedDocument(markdown), Width = width, BaseFontSize = text };
+        var surface = VisualsSession.Staged(new NexaTextSurface { Document = new EditedDocument(markdown), Width = width, BaseFontSize = text });
 
         surface.Measure(new Size(width, double.PositiveInfinity));
         surface.Arrange(new Rect(0, 0, width, surface.DesiredSize.Height));
@@ -239,7 +239,7 @@ public class DiagramSnapshotTests
     /// <summary>Renders one fence at the fixed host width and returns the PNG bytes.</summary>
     private static byte[] Render(string source, LayoutStyle palette)
     {
-        var host = new Border { Width = HostWidth, Child = Alone.Drawn("mermaid", source, palette) };
+        var host = VisualsSession.Staged(new Border { Width = HostWidth, Child = VisualsSession.Unstaged(Alone.Drawn("mermaid", source, palette)) });
         host.Measure(new Size(HostWidth, double.PositiveInfinity));
         host.Arrange(new Rect(0, 0, HostWidth, host.DesiredSize.Height));
         host.UpdateLayout();

@@ -28,6 +28,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using KeyModifiers = Avalonia.Input.KeyModifiers;
 using Avalonia.Media.Imaging;
+using Avalonia.Headless;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -49,7 +50,13 @@ internal static class MarkdownEditorHarness
     /// </summary>
     public static void Pump()
     {
-        if (Dispatcher.UIThread.CheckAccess()) Dispatcher.UIThread.RunJobs(DispatcherPriority.ContextIdle);
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            // What is queued, then a frame — the headless platform paints only when its timer is told to tick — then what painting queued.
+            Dispatcher.UIThread.RunJobs(DispatcherPriority.ContextIdle);
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs(DispatcherPriority.ContextIdle);
+        }
         else ThreadTurns.OnThisThread().Pump();
     }
 

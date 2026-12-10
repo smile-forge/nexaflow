@@ -162,7 +162,7 @@ public class GitBuilderTests : MermaidBuilderContract
         var laid = Build("---\nconfig:\n  themeVariables:\n    'gitInv0': '#ff0000'\n---\ngitGraph\n  commit type: HIGHLIGHT");
         var outer = Pieces(laid, GitPiece.Commit).Single().Marks.ToArray().OfType<GeometryMark>().First();
 
-        Assert.AreEqual(Color.FromRgb(0xFF, 0, 0), ((SolidColorBrush)outer.Fill!.Brush()).Color, "gitInv0, its key quoted as Mermaid's documents write it");
+        Assert.AreEqual(Color.FromRgb(0xFF, 0, 0), ((ISolidColorBrush)outer.Fill!.Brush()).Color, "gitInv0, its key quoted as Mermaid's documents write it");
     });
 
     [TestMethod]

@@ -49,7 +49,7 @@ internal sealed class ShownEngine
     public ShownEngine(EditedDocument document, string? language = null, LayoutStyle? style = null, ILayoutActions? host = null, bool readOnly = false,
                        double room = 600, IDataContext? data = null, Size? view = null, bool wraps = false)
     {
-        Engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ThreadTurns.OnThisThread()) { PaperStyle = AvaloniaStyles.Light };
+        Engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark, ThreadTurns.ForThisThread()) { PaperStyle = AvaloniaStyles.Light };
         Engine.Show(new ShownAs(style ?? AvaloniaStyles.Dark)
         {
             Language = language,

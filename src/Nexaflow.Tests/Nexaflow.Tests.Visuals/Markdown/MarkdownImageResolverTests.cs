@@ -22,7 +22,7 @@ public class MarkdownImageResolverTests
     private const string Doc = "![pic alt](pic.png)\n";
 
     [TestMethod]
-    public void TheSurfaceDrawsThePicturesItIsHanded() => UiThread.Run(() =>
+    public void TheSurfaceDrawsThePicturesItIsHanded() => VisualsSession.OnUi(() =>
     {
         var view = new NexaTextSurface { Pictures = new Later(Png()) { Here = true } };
         view.Document.Load(Doc);
@@ -33,10 +33,10 @@ public class MarkdownImageResolverTests
     });
 
     [TestMethod]
-    public void APictureOnItsWay_IsDrawnOnceItArrives() => UiThread.Run(() =>
+    public void APictureOnItsWay_IsDrawnOnceItArrives() => VisualsSession.OnUi(() =>
     {
         var later = new Later(Png());
-        var view = new NexaTextSurface { Pictures = later };
+        var view = VisualsSession.Staged(new NexaTextSurface { Pictures = later });
         view.Document.Load(Doc);
 
         Lay(view);

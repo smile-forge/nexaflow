@@ -32,7 +32,7 @@ public class KanbanEditingTests : MermaidEditing
     protected override string Source => Plan;
 
     [TestMethod]
-    public void TypingInAColumnsTitleAndOnEachLineOfAWrappedCardTitleChangesThem() => UiThread.Run(() =>
+    public void TypingInAColumnsTitleAndOnEachLineOfAWrappedCardTitleChangesThem() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             Assert.IsFalse(chart.IsReadOnly, "a kanban board's words are written in");

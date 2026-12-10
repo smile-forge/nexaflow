@@ -44,7 +44,7 @@ public class AbcDragTests
         + "\"Em\"{^d}e2e2 E3F | GFGA BABc | \"D\"dcBA \"B7\"BAGF | \"Em\"E4 e2z2 :|\n";
 
     [TestMethod]
-    public void EveryDragAcrossItComesBackWithAnAnswer() => UiThread.Run(() =>
+    public void EveryDragAcrossItComesBackWithAnAnswer() => VisualsSession.OnUi(() =>
     {
         var layout = Laying.Engraved("abc", AuldGreyCat, 900, AvaloniaStyles.Light);
         var pieces = layout.Root.Leaves().ToList();
@@ -76,7 +76,7 @@ public class AbcDragTests
     });
 
     [TestMethod]
-    public void NothingThatDrewNothingIsLeftAsSomethingToPointAt() => UiThread.Run(() =>
+    public void NothingThatDrewNothingIsLeftAsSomethingToPointAt() => VisualsSession.OnUi(() =>
     {
         // The invariant the crash came from, asserted where it belongs. Ink is a promise that a reader can
         // point at the thing; an empty rectangle cannot be pointed at, hit-tested, washed or stood beside,
@@ -94,7 +94,7 @@ public class AbcDragTests
     });
 
     [TestMethod]
-    public void ZoomTheGraces() => UiThread.Run(() =>
+    public void ZoomTheGraces() => VisualsSession.OnUi(() =>
     {
         var into = Environment.GetEnvironmentVariable("NEXAFLOW_ABC_COMPARE");
         if (string.IsNullOrWhiteSpace(into)) { Assert.Inconclusive("set NEXAFLOW_ABC_COMPARE"); return; }
@@ -114,13 +114,13 @@ public class AbcDragTests
     });
 
     [TestMethod]
-    public void AScoreFillsThePageItIsGivenAndSitsInTheMiddleOfIt() => UiThread.Run(() =>
+    public void AScoreFillsThePageItIsGivenAndSitsInTheMiddleOfIt() => VisualsSession.OnUi(() =>
     {
         // What a window hands a block, and what the block does with it. The music is set into a share of the width and
         // centred in the rest — so what it must never do is take a width of its own choosing.
         const double Given = 1284;
 
-        var score = Alone.Drawn("abc", AuldGreyCat, AvaloniaStyles.Light);
+        var score = VisualsSession.Staged(Alone.Drawn("abc", AuldGreyCat, AvaloniaStyles.Light));
         score.Measure(new Avalonia.Size(Given, double.PositiveInfinity));
         score.Arrange(new Avalonia.Rect(new Avalonia.Point(0, 0), score.DesiredSize));
         score.UpdateLayout();
@@ -138,7 +138,7 @@ public class AbcDragTests
     });
 
     [TestMethod]
-    public void AndEveryLineOfAShortTuneComesOutTheSameLength() => UiThread.Run(() =>
+    public void AndEveryLineOfAShortTuneComesOutTheSameLength() => VisualsSession.OnUi(() =>
     {
         // Five one-bar lines, each ended by the writer rather than by the width. None of them fills the
         // page and none of them should — but they have to agree with each other, or the block reads as
@@ -164,7 +164,7 @@ public class AbcDragTests
     });
 
     [TestMethod]
-    public void ADragAlongTheStaffNeverTakesTheChordOverIt() => UiThread.Run(() =>
+    public void ADragAlongTheStaffNeverTakesTheChordOverIt() => VisualsSession.OnUi(() =>
     {
         // Reported from the app: a drag along the notes took the chord over the next bar the moment it reached
         // the bar line. The bar line was on no run, so the drag fell back to everything written between its two
@@ -187,7 +187,7 @@ public class AbcDragTests
     });
 
     [TestMethod]
-    public void ADragAlongTheStaffTakesTheRestsOnIt() => UiThread.Run(() =>
+    public void ADragAlongTheStaffTakesTheRestsOnIt() => VisualsSession.OnUi(() =>
     {
         // A rest is on the staff as much as a note is. Left off the staff's run, a drag from one side of it to
         // the other passed it by — and the wash, joined across the gap, claimed it anyway.
@@ -204,7 +204,7 @@ public class AbcDragTests
     });
 
     [TestMethod]
-    public void TheWashIsOneShapeAcrossTheGapsInWhatWasTaken() => UiThread.Run(() =>
+    public void TheWashIsOneShapeAcrossTheGapsInWhatWasTaken() => VisualsSession.OnUi(() =>
     {
         // Reported from the app: each note washed on its own, so a drag along a staff read as a scatter of
         // separate selections. The gaps between what was taken are spanned — along the staff, and down from the
@@ -226,7 +226,7 @@ public class AbcDragTests
     });
 
     [TestMethod]
-    public void TheWashNeverReachesAcrossWordsNobodyTook() => UiThread.Run(() =>
+    public void TheWashNeverReachesAcrossWordsNobodyTook() => VisualsSession.OnUi(() =>
     {
         // Two lines of music with their words under each. A drag along the staff from one line into the next
         // takes notes on both and none of the words between, and the wash has to say so: spanning down from one
@@ -245,7 +245,7 @@ public class AbcDragTests
     });
 
     [TestMethod]
-    public void ADragUpFromTheWordsAndAcrossTakesNoChord() => UiThread.Run(() =>
+    public void ADragUpFromTheWordsAndAcrossTakesNoChord() => VisualsSession.OnUi(() =>
     {
         // Reported from the app, on a hymn with a chord over every note: a drag from a word in the third verse up
         // to the notes and back across two columns took the chords over the last two. Each row of a block ran from
@@ -263,7 +263,7 @@ public class AbcDragTests
     });
 
     [TestMethod]
-    public void TheWashRunsOnUnderASlur() => UiThread.Run(() =>
+    public void TheWashRunsOnUnderASlur() => VisualsSession.OnUi(() =>
     {
         // Reported from the app: the wash broke wherever a slur or a tie crossed the gap between two notes. Nobody
         // typed the arc, so it is named by the group it is drawn in, and a group only partly taken read as something
@@ -277,7 +277,7 @@ public class AbcDragTests
     });
 
     [TestMethod]
-    public void TheWashOverANoteCoversTheStaffItStandsOn() => UiThread.Run(() =>
+    public void TheWashOverANoteCoversTheStaffItStandsOn() => VisualsSession.OnUi(() =>
     {
         // Reported from the app: washing only what a note drew left the top line of its staff showing over a low
         // note, which read as a gap in what was selected.
@@ -295,7 +295,7 @@ public class AbcDragTests
     });
 
     [TestMethod]
-    public void AWashOverABlockOfVersesIsOneShape() => UiThread.Run(() =>
+    public void AWashOverABlockOfVersesIsOneShape() => VisualsSession.OnUi(() =>
     {
         // Reported from the app, on the same hymn: the block from the third verse up to the notes washed each column
         // on its own. The verses are set as tightly as their letters allow, so the wash's pad reached into the verse

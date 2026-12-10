@@ -36,6 +36,13 @@ internal static class AvaloniaHandles
     /// </summary>
     public static byte[] Bgra(this Bitmap picture, bool premultiplied = true)
     {
+        // A picture drawn here is read back as the PNG it saves as: a rendered target hands out no pixels of its own.
+        if (picture is RenderTargetBitmap)
+        {
+            using var saved = new Bitmap(new MemoryStream(picture.Png()));
+            return saved.Bgra(premultiplied);
+        }
+
         var size = picture.PixelSize;
         var stride = size.Width * 4;
         var pixels = new byte[stride * size.Height];
@@ -177,4 +184,44 @@ internal static class AvaloniaHandles
 
     /// <summary>A colour written as its hex, alpha first.</summary>
     public static string Said(this Color colour) => $"#{colour.A:X2}{colour.R:X2}{colour.G:X2}{colour.B:X2}";
+
+    /// <summary>Every run of glyphs <paramref name="drawing"/> holds, each with the box it stands in within the drawing, the groups' own transforms applied.</summary>
+    public static IEnumerable<(GlyphRunDrawing Run, Rect Box)> GlyphRuns(this Drawing drawing) => GlyphRuns(drawing, Matrix.Identity);
+
+    private static IEnumerable<(GlyphRunDrawing Run, Rect Box)> GlyphRuns(Drawing drawing, Matrix outer) => drawing switch
+    {
+        GlyphRunDrawing run => [(run, run.GetBounds().TransformToAABB(outer))],
+        DrawingGroup group => group.Children.SelectMany(child => GlyphRuns(child, (group.Transform?.Value ?? Matrix.Identity) * outer)),
+        _ => [],
+    };
+
+    /// <summary>
+    /// Points along the curved runs of a shape's outline, each curve walked a unit at a time — its straight runs left out, as a path flattened
+    /// into lines keeps those as they were.
+    /// </summary>
+    public static Point[] CurvePoints(this LayoutShape shape)
+    {
+        var points = new List<Point>();
+        using var segments = ((AvaloniaShape)shape).Path.CreateRawIterator();
+        var at = new SKPoint[4];
+        for (var verb = segments.Next(at); verb != SKPathVerb.Done; verb = segments.Next(at))
+        {
+            if (verb is not (SKPathVerb.Quad or SKPathVerb.Conic or SKPathVerb.Cubic)) continue;
+
+            using var curve = new SKPath();
+            curve.MoveTo(at[0]);
+            switch (verb)
+            {
+                case SKPathVerb.Quad: curve.QuadTo(at[1], at[2]); break;
+                case SKPathVerb.Conic: curve.ConicTo(at[1], at[2], segments.ConicWeight()); break;
+                default: curve.CubicTo(at[1], at[2], at[3]); break;
+            }
+
+            using var measure = new SKPathMeasure(curve);
+            for (var along = 1f; along <= measure.Length; along += 1)
+                if (measure.GetPosition(along, out var point)) points.Add(new Point(point.X, point.Y));
+        }
+
+        return [.. points];
+    }
 }

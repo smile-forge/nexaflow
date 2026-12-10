@@ -96,7 +96,7 @@ public class AbcSelectionPicture
 
     private static RenderTargetBitmap Shot(string tune, Func<LayoutPiece, LayoutPiece> from, Func<LayoutPiece, LayoutPiece> to)
     {
-        var element = Alone.Engraved(MusicDialect.Abc, tune, AvaloniaStyles.Light);
+        var element = VisualsSession.Staged(Alone.Engraved(MusicDialect.Abc, tune, AvaloniaStyles.Light));
         element.Measure(new Size(760, double.PositiveInfinity));
         element.Arrange(new Rect(new Point(0, 0), element.DesiredSize));
 

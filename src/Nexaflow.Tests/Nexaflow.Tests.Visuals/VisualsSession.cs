@@ -46,6 +46,14 @@ public static class VisualsSession
             try
             {
                 VisualsApp.BuildAvaloniaApp().SetupWithoutStarting();
+
+                // What the UI thread throws while turning of its own accord — something a control posted — is kept to be reported to the
+                // test it ran under (OnUi), or at the end of the run, rather than taking the process and every other test with it.
+                Dispatcher.UIThread.UnhandledException += (_, e) =>
+                {
+                    Faults.Enqueue(e.Exception);
+                    e.Handled = true;
+                };
             }
             catch (Exception e)
             {
@@ -64,11 +72,85 @@ public static class VisualsSession
         if (failure is not null) throw new InvalidOperationException("Avalonia could not be started for the suite.", failure);
     }
 
-    /// <summary>Runs <paramref name="test"/> on the UI thread and waits for it, failing the test with what it threw.</summary>
-    public static void OnUi(Action test) => Dispatcher.UIThread.Invoke(test);
+    /// <summary>Runs <paramref name="test"/> on the UI thread and waits for it, failing the test with what it threw — or with what the UI
+    /// thread threw meanwhile.</summary>
+    public static void OnUi(Action test)
+    {
+        Dispatcher.UIThread.Invoke(test);
+        Reported();
+    }
 
-    /// <summary>Runs <paramref name="test"/> on the UI thread and hands back what it answered.</summary>
-    public static T OnUi<T>(Func<T> test) => Dispatcher.UIThread.Invoke(test);
+    /// <summary>Runs <paramref name="test"/> on the UI thread and hands back what it answered, as <see cref="OnUi(Action)"/>.</summary>
+    public static T OnUi<T>(Func<T> test)
+    {
+        var answer = Dispatcher.UIThread.Invoke(test);
+        Reported();
+        return answer;
+    }
+
+    /// <summary>What the UI thread threw while turning of its own accord, kept until a test or the end of the run reports it.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentQueue<Exception> Faults = new();
+
+    /// <summary>Fails with whatever the UI thread threw and nobody has reported yet.</summary>
+    private static void Reported()
+    {
+        var faults = new List<Exception>();
+        while (Faults.TryDequeue(out var fault)) faults.Add(fault);
+        if (faults.Count > 0) throw new AggregateException("the UI thread threw while this ran", faults);
+    }
+
+    /// <summary>Takes the stages down, and ends the run failed where the UI thread threw something no test reported.</summary>
+    [AssemblyCleanup]
+    public static void End()
+    {
+        Dispatcher.UIThread.Invoke(() =>
+        {
+            foreach (var stage in Stages) stage.Close();
+            Stages.Clear();
+        });
+        Reported();
+    }
+
+    /// <summary>
+    /// <paramref name="control"/> put on a stage of its own — in an offscreen window, shown, so it stands in a visual tree as a control on a
+    /// page does — for a test that measures, lays or pictures it alone. The stage never measures or arranges it: what the test asks of it
+    /// is what it is laid to, and stays so when something in it asks to be laid again. The stage stays up until the run ends.
+    /// </summary>
+    public static T Staged<T>(T control) where T : Control
+    {
+        if (control.Parent is Stage) return control;
+
+        var stage = new Window
+        {
+            Content = new Stage { Children = { control } },
+            ShowActivated = false,
+            WindowDecorations = WindowDecorations.None,
+            Position = new PixelPoint(-20000, -20000),
+            Width = 10,
+            Height = 10,
+        };
+        stage.Show();
+        Stages.Add(stage);
+        return control;
+    }
+
+    /// <summary>Every stage put up, taken down when the run ends.</summary>
+    private static readonly List<Window> Stages = [];
+
+    /// <summary>A panel that holds what stands on it without laying it: whoever holds the control lays it.</summary>
+    private sealed class Stage : Panel
+    {
+        protected override Size MeasureOverride(Size availableSize) => default;
+
+        protected override Size ArrangeOverride(Size finalSize) => finalSize;
+    }
+
+    /// <summary><paramref name="control"/> taken off the stage it stands on, if it stands on one — for a test that puts it in something of its own.</summary>
+    public static T Unstaged<T>(T control) where T : Control
+    {
+        if (control.Parent is Stage stage) stage.Children.Remove(control);
+        return control;
+    }
 }
 
 /// <summary>

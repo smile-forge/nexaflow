@@ -72,7 +72,7 @@ public class SourceLettersTests
         }
     });
 
-    /// <summary>Where the type engine draws each letter: its line set as one run, a line's height below the lines above it.</summary>
+    /// <summary>Where the medium's own text draws each letter: its line set as one run, a line's height below the lines above it.</summary>
     private static Dictionary<int, Rect> Drawn(string written, (Typeface Face, double Size) setting)
     {
         var boxes = new Dictionary<int, Rect>();
@@ -88,8 +88,8 @@ public class SourceLettersTests
             var line = shown > start ? Set(written[start..shown], setting) : null;
 
             for (var at = start; at < shown; at++)
-                if (line!.BuildHighlightGeometry(new Point(0, top), at - start, 1)?.Bounds is { Width: > 0, Height: > 0 } box)
-                    boxes[at] = box;
+                if (line!.LetterAt(at - start) is { Width: > 0, Height: > 0 } box)
+                    boxes[at] = new Rect(box.X, box.Y + top, box.Width, box.Height);
 
             top += line?.Height ?? blank;
             start = end + 1;
@@ -98,9 +98,9 @@ public class SourceLettersTests
         return boxes;
     }
 
-    /// <summary>A line set by WPF's type engine as one run, in the face and size it is asked in.</summary>
-    private static FormattedText Set(string text, (Typeface Face, double Size) setting) =>
-        new(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, setting.Face, setting.Size, Brushes.Black);
+    /// <summary>A line set by the medium's own text as one run, in the face and size it is asked in — the text the page draws.</summary>
+    private static AvaloniaText Set(string text, (Typeface Face, double Size) setting) =>
+        AvaloniaMedium.OnThisThread.Shape(text, AvaloniaMedium.OnThisThread.Face(setting.Face), setting.Size, Brushes.Black);
 
     private static bool Close(Rect a, Rect b) =>
         new[] { a.X - b.X, a.Y - b.Y, a.Width - b.Width, a.Height - b.Height }.All(d => System.Math.Abs(d) < 0.01);

@@ -61,7 +61,7 @@ public class XyEditingTests
     private static string Trouble(DocumentBlock chart) => string.Join(" | ", chart.Diagnostics.Select(diagnostic => diagnostic.Message));
 
     [TestMethod]
-    public void TypingInACategoryChangesTheCategory() => UiThread.Run(() =>
+    public void TypingInACategoryChangesTheCategory() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             Assert.IsFalse(chart.IsReadOnly, "an xychart's words are written in");
@@ -74,7 +74,7 @@ public class XyEditingTests
         }));
 
     [TestMethod]
-    public void ASpaceTypedIntoACategoryPutsItInQuotes() => UiThread.Run(() =>
+    public void ASpaceTypedIntoACategoryPutsItInQuotes() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             PressPast(chart, "feb");
@@ -86,7 +86,7 @@ public class XyEditingTests
         }));
 
     [TestMethod]
-    public void TypingInAnAxisTitleAndALegendRowChangesThem() => UiThread.Run(() =>
+    public void TypingInAnAxisTitleAndALegendRowChangesThem() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             PressPast(chart, "Month");
@@ -100,7 +100,7 @@ public class XyEditingTests
         }));
 
     [TestMethod]
-    public void DeletingAWholeCategoryLeavesAHoleToWriteANewOneIn() => UiThread.Run(() =>
+    public void DeletingAWholeCategoryLeavesAHoleToWriteANewOneIn() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             PressPast(chart, "feb");
@@ -117,7 +117,7 @@ public class XyEditingTests
     private static T? Find<T>(Visual root) where T : Visual => root.GetSelfAndVisualDescendants().OfType<T>().FirstOrDefault();
 
     [TestMethod]
-    public void TypingIntoTheTurnedAxisTitleWritesWhereThePointerIs() => UiThread.Run(() =>
+    public void TypingIntoTheTurnedAxisTitleWritesWhereThePointerIs() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             var title = chart.Laid.Root.SelfAndDescendants().First(piece => piece.Words is { Maps: true } && piece.Kind == XyPiece.AxisTitle);

@@ -26,7 +26,7 @@ public class MarkdownExportTests
     public void AnAlertIsWrittenInTheColourAndUnderTheWordItIsDrawnWith() => UiThread.Run(() =>
     {
         var quote = (ExportQuote)Exported("> [!WARNING]\n> Careful.\n").Blocks.Single();
-        var warning = ((SolidColorBrush)AvaloniaStyles.Light.Warning.Brush()).Color;
+        var warning = ((ISolidColorBrush)AvaloniaStyles.Light.Warning.Brush()).Color;
 
         Assert.AreEqual(new ExportCallout("WARNING", "Warning", Argb(warning)), quote.Callout);
         StringAssert.Contains(new HtmlDocumentWriter().Written(Exported("> [!WARNING]\n> Careful.\n")), $"#{warning.R:X2}{warning.G:X2}{warning.B:X2}");

@@ -309,7 +309,7 @@ public class FlowchartBuilderTests : MermaidBuilderContract
 
         Assert.AreEqual(48, shape.Bounds.Height, 0.5, "as tall as it is asked to be");
         Assert.IsTrue(words.Bounds.Bottom <= shape.Bounds.Top + 0.5, "with its label above it, as pos: t asks");
-        Assert.IsTrue(shape.Marks.ToArray().OfType<GeometryMark>().Any(mark => mark.Shape.Geometry() is EllipseGeometry), "standing in its circle");
+        Assert.IsTrue(shape.Marks.ToArray().OfType<GeometryMark>().Any(mark => mark.Shape is AvaloniaShape { Path.IsOval: true }), "standing in its circle");
     });
 
     [TestMethod]
@@ -547,5 +547,5 @@ public class FlowchartBuilderTests : MermaidBuilderContract
     /// <summary>The colour a link's line is drawn in.</summary>
     private static Color? Stroked(LayoutPiece link) =>
         link.SelfAndDescendants().SelectMany(part => part.Marks.ToArray()).OfType<GeometryMark>()
-            .Select(mark => (mark.Stroke?.Ink?.Brush() as SolidColorBrush)?.Color).FirstOrDefault(colour => colour is not null);
+            .Select(mark => (mark.Stroke?.Ink?.Brush() as ISolidColorBrush)?.Color).FirstOrDefault(colour => colour is not null);
 }

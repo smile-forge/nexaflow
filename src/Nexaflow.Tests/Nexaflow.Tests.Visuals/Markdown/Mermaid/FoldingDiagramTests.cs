@@ -84,7 +84,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void AnOrdinaryFlowchartDrawsNoChips() => UiThread.Run(() =>
+    public void AnOrdinaryFlowchartDrawsNoChips() => VisualsSession.OnUi(() =>
     {
         var surface = Shown("graph TD\n  a[\"A\"] --> b[\"B\"]\n");
 
@@ -94,7 +94,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void WhatIsPastTheFrontierIsNotDrawnAndWhatHoldsItCarriesAChip() => UiThread.Run(() =>
+    public void WhatIsPastTheFrontierIsNotDrawnAndWhatHoldsItCarriesAChip() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Src);
         var words = Words(surface);
@@ -109,7 +109,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("diagram-bound-content")]
-    public void PickingOutASuppliedNodeSaysWhichNode() => UiThread.Run(() =>
+    public void PickingOutASuppliedNodeSaysWhichNode() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Src + "\n  {{More}}",  new ReflectionDataContext(new { More = "root --> other[\"Other\"]\n" }));
 
@@ -127,7 +127,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void WhatWasOpenedIsForgottenOnlyWhenTheHostSaysSo() => UiThread.Run(() =>
+    public void WhatWasOpenedIsForgottenOnlyWhenTheHostSaysSo() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Src);
 
@@ -140,7 +140,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void AClickLineIsFollowedOnOnePressWithNoChipInSight() => UiThread.Run(() =>
+    public void AClickLineIsFollowedOnOnePressWithNoChipInSight() => VisualsSession.OnUi(() =>
     {
         var surface = Shown("graph TD\n  a[\"A\"] --> b[\"B\"]\n  click a \"https://example.com/a\"\n");
 
@@ -152,7 +152,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("diagram-bound-content")]
-    public void AndTwoPressesOnOneSayTheSameNodeAndThatThereWereTwo() => UiThread.Run(() =>
+    public void AndTwoPressesOnOneSayTheSameNodeAndThatThereWereTwo() => VisualsSession.OnUi(() =>
     {
         // A node is not a link. The content says which node was pressed and how often, and nothing about what either
         // comes to: one press on a module of an import tree picks it out and fills the detail pane, two open it in a
@@ -180,7 +180,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void RightClickingOffersWhatThatOneThingCanDo() => UiThread.Run(() =>
+    public void RightClickingOffersWhatThatOneThingCanDo() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Src);
 
@@ -197,7 +197,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void SomethingThatMeansNothingOffersNothingOfItsOwn() => UiThread.Run(() =>
+    public void SomethingThatMeansNothingOffersNothingOfItsOwn() => VisualsSession.OnUi(() =>
     {
         var surface = Shown("graph TD\n  a[\"A\"] --> b[\"B\"]\n");
 
@@ -225,7 +225,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void TooManyChildrenDrawTheFirstOfThemAndOneNodeOfferingTheRest() => UiThread.Run(() =>
+    public void TooManyChildrenDrawTheFirstOfThemAndOneNodeOfferingTheRest() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Wide(10));
         var words = Words(surface);
@@ -239,7 +239,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void ASetOfChildrenWithinTheCapDrawsNoSuchNode() => UiThread.Run(() =>
+    public void ASetOfChildrenWithinTheCapDrawsNoSuchNode() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Wide(3));
 
@@ -249,7 +249,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void ItIsDrawnAndNobodyWroteIt() => UiThread.Run(() =>
+    public void ItIsDrawnAndNobodyWroteIt() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Wide(10));
         var offering = surface.Laid.Root.SelfAndDescendants().First(piece => piece.Kind == MermaidPiece.More);
@@ -262,7 +262,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void PressingAChipShowsWhatIsFoldedBehindIt() => UiThread.Run(() =>
+    public void PressingAChipShowsWhatIsFoldedBehindIt() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Src);
         Assert.IsFalse(Words(surface).Contains("Hidden"), "it starts folded, or there is nothing to open");
@@ -275,7 +275,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void AndPressingItAgainFoldsItAway() => UiThread.Run(() =>
+    public void AndPressingItAgainFoldsItAway() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Src);
 
@@ -289,7 +289,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void AndEverythingElseOnThePageIsLeftWhereItWas() => UiThread.Run(() =>
+    public void AndEverythingElseOnThePageIsLeftWhereItWas() => VisualsSession.OnUi(() =>
     {
         var surface = new ShownEngine("Before it.\n\n```mermaid\n" + Src + "\n```\n\nAfter it.\n", readOnly: true, room: 900);
         Settled(surface);
@@ -408,7 +408,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void AChipOnASuppliedDiagramTellsWhateverSuppliedIt() => UiThread.Run(() =>
+    public void AChipOnASuppliedDiagramTellsWhateverSuppliedIt() => VisualsSession.OnUi(() =>
     {
         var surface = Grown(out var walker);
         Assert.IsFalse(Words(surface).Contains("deep.dll"), "what is behind the module has not been fetched yet");
@@ -422,7 +422,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void AndTheNodeOfferingWhatIsLeftOverOpensWithoutTellingAnybody() => UiThread.Run(() =>
+    public void AndTheNodeOfferingWhatIsLeftOverOpensWithoutTellingAnybody() => VisualsSession.OnUi(() =>
     {
         var surface = Grown(out var walker);
         Assert.IsFalse(Words(surface).Contains("fourth.dll"), "what is past the width it draws at is not drawn");
@@ -436,7 +436,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void APressOnASuppliedNodeSaysTheNameItsProducerGaveIt() => UiThread.Run(() =>
+    public void APressOnASuppliedNodeSaysTheNameItsProducerGaveIt() => VisualsSession.OnUi(() =>
     {
         var surface = Grown(out _);
 
@@ -473,7 +473,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("executable-dependency-viewport")]
-    public void APressOnTheEmptyPartOfADrawingIsNotTheDrawings() => UiThread.Run(() =>
+    public void APressOnTheEmptyPartOfADrawingIsNotTheDrawings() => VisualsSession.OnUi(() =>
     {
         var surface = Grown(out _);
 
@@ -497,7 +497,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("executable-dependency-viewport")]
-    public void AndTheDrawingLetsGoOfAPressWhoseCaptureIsTakenAway() => UiThread.Run(() =>
+    public void AndTheDrawingLetsGoOfAPressWhoseCaptureIsTakenAway() => VisualsSession.OnUi(() =>
     {
         // What left a selection following the pointer about: a host that decides the gesture is its own takes the
         // capture, so the button-up goes to it and never reaches the content.
@@ -518,7 +518,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("diagram-bound-content")]
-    public void AndNothingIsCarriedAcrossADrawingNobodyMayWriteIn() => UiThread.Run(() =>
+    public void AndNothingIsCarriedAcrossADrawingNobodyMayWriteIn() => VisualsSession.OnUi(() =>
     {
         // What crashed the inspector. A drawing is only read, and most of this one was never written here at all: the
         // lines came from a binding. Picking out the header — which *is* written — and then pressing on that and

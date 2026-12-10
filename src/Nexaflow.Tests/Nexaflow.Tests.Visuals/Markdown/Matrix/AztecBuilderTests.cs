@@ -35,7 +35,7 @@ public class AztecBuilderTests
 
     [TestMethod]
     [CoversNode("aztec-render")]
-    public void AnAztecFenceIsDrawnByItsLanguageWithNowhereInItToWrite() => UiThread.Run(() =>
+    public void AnAztecFenceIsDrawnByItsLanguageWithNowhereInItToWrite() => VisualsSession.OnUi(() =>
     {
         var element = new ShownEngine("type: text\ntext: hello", "aztec");
 
@@ -108,7 +108,7 @@ public class AztecBuilderTests
 
     [TestMethod]
     [CoversNode("aztec-render")]
-    public void ACompactSymbolIsItsBullseye_ItsModeMessage_AndItsData() => UiThread.Run(() =>
+    public void ACompactSymbolIsItsBullseye_ItsModeMessage_AndItsData() => VisualsSession.OnUi(() =>
     {
         var laid = Build("type: text\ntext: hello\nformat: compact\ncellSize: 1\nmargin: 0");
 
@@ -124,7 +124,7 @@ public class AztecBuilderTests
 
     [TestMethod]
     [CoversNode("aztec-render")]
-    public void AFullRangeSymbolCarriesItsReferenceGrid() => UiThread.Run(() =>
+    public void AFullRangeSymbolCarriesItsReferenceGrid() => VisualsSession.OnUi(() =>
     {
         var laid = Build("type: text\ntext: hello\nformat: full\ncellSize: 1\nmargin: 0");
 
@@ -135,7 +135,7 @@ public class AztecBuilderTests
     /// <summary>The picture reads back, off the pixels, as the symbol the encoder built.</summary>
     [TestMethod]
     [CoversNode("aztec-render")]
-    public void ThePictureReadsBack() => UiThread.Run(() =>
+    public void ThePictureReadsBack() => VisualsSession.OnUi(() =>
     {
         const string source = "type: text\ntext: An Aztec Code\ncellSize: 4\nmargin: 2";
 
@@ -155,7 +155,7 @@ public class AztecBuilderTests
     [TestMethod]
     [CoversNode("aztec-render")]
     [CoversNode("aztec-block-syntax")]
-    public void ABadBlock_IsShownAsWritten_WithTheReason() => UiThread.Run(() =>
+    public void ABadBlock_IsShownAsWritten_WithTheReason() => VisualsSession.OnUi(() =>
     {
         var laid = Build("type: text");
 

@@ -34,7 +34,7 @@ namespace Nexaflow.Tests.Visuals.Markdown.Latex;
 public class SelectionWashTests
 {
     [TestMethod]
-    public void TheWashReachesPastTheGlyphItMarks() => UiThread.Run(() =>
+    public void TheWashReachesPastTheGlyphItMarks() => VisualsSession.OnUi(() =>
     {
         // The three the report named, and a wide one beside them so the wash cannot simply be the
         // element: `i` and `l` for width, `a` for height.

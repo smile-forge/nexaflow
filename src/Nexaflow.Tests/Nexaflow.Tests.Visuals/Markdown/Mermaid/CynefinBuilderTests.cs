@@ -121,7 +121,7 @@ public class CynefinBuilderTests : MermaidBuilderContract
         var laid = Build("---\nconfig:\n  themeVariables:\n    cynefin:\n      complexBg: \"#4e79a7\"\n---\ncynefin-beta\n  complex\n    \"One\"");
         var mark = Pieces(laid, CynefinPiece.Domain)[0].Marks.ToArray().OfType<GeometryMark>().Single();
 
-        Assert.AreEqual(Color.FromRgb(0x4E, 0x79, 0xA7), ((SolidColorBrush)mark.Fill!.Brush()).Color);
+        Assert.AreEqual(Color.FromRgb(0x4E, 0x79, 0xA7), ((ISolidColorBrush)mark.Fill!.Brush()).Color);
     });
 
     [TestMethod]
@@ -162,9 +162,9 @@ public class CynefinBuilderTests : MermaidBuilderContract
         var cliff = Pieces(laid, CynefinPiece.Boundaries).Single().Marks.ToArray().OfType<GeometryMark>().Last();
         var move = Pieces(laid, CynefinPiece.Move).Single().Marks.ToArray().OfType<GeometryMark>().First();
 
-        Assert.AreEqual(Color.FromRgb(0xFF, 0, 0), ((SolidColorBrush)cliff.Stroke!.Ink!.Brush()).Color);
+        Assert.AreEqual(Color.FromRgb(0xFF, 0, 0), ((ISolidColorBrush)cliff.Stroke!.Ink!.Brush()).Color);
         Assert.AreEqual(5, cliff.Stroke.Thickness);
-        Assert.AreEqual(Color.FromRgb(0, 0xFF, 0), ((SolidColorBrush)move.Stroke!.Ink!.Brush()).Color);
+        Assert.AreEqual(Color.FromRgb(0, 0xFF, 0), ((ISolidColorBrush)move.Stroke!.Ink!.Brush()).Color);
 
     });
 

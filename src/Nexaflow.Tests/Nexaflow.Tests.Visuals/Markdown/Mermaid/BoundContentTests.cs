@@ -67,7 +67,7 @@ public class BoundContentTests
     [TestMethod]
     public void ADiagramIsNeverBoundWhole_ABindingBeforeItsHeaderIsShownAsWrittenSayingWhy()
     {
-        UiThread.Run(() =>
+        VisualsSession.OnUi(() =>
         {
             var element = Drawn("{{Graph}}\n", new ReflectionDataContext(new Host()));
 
@@ -79,7 +79,7 @@ public class BoundContentTests
     [TestMethod]
     public void LinesBoundAfterTheHeaderAreLinesOfThatDiagram()
     {
-        UiThread.Run(() =>
+        VisualsSession.OnUi(() =>
         {
             var element = Drawn("graph TD\n  a[\"Alpha\"] --> b[\"Beta\"]\n  {{More}}\n", new ReflectionDataContext(new Host()));
 
@@ -90,7 +90,7 @@ public class BoundContentTests
     [TestMethod]
     public void ABindingNothingSuppliesIsDrawnAsWritten()
     {
-        UiThread.Run(() =>
+        VisualsSession.OnUi(() =>
         {
             var element = Drawn("graph TD\n  {{Nowhere}}\n", new ReflectionDataContext(new Host()));
 
@@ -102,7 +102,7 @@ public class BoundContentTests
     [TestMethod]
     public void ContentThatGrowsIsDrawnAgainWhenItSaysSo()
     {
-        UiThread.Run(() =>
+        VisualsSession.OnUi(() =>
         {
             const string lines = "a[\"Alpha\"] --> b[\"Beta\"]\n";
             var graph = new BoundGraph<string>((opened, _) => Task.FromResult(opened.Count == 0 ? lines : lines + "b --> c[\"Gamma\"]\n"),
@@ -122,7 +122,7 @@ public class BoundContentTests
     [TestMethod]
     public void APressOnSuppliedContentPicksItOutWhole()
     {
-        UiThread.Run(() =>
+        VisualsSession.OnUi(() =>
         {
             var element = Drawn(Grown, new ReflectionDataContext(new Host()));
 
@@ -141,7 +141,7 @@ public class BoundContentTests
     [TestMethod]
     public void NothingCanBeWrittenInSuppliedContent()
     {
-        UiThread.Run(() =>
+        VisualsSession.OnUi(() =>
         {
             var element = Drawn(Grown, new ReflectionDataContext(new Host()));
 
@@ -156,7 +156,7 @@ public class BoundContentTests
     [TestMethod]
     public void WhatWasWrittenBesideItIsWrittenInAsEver()
     {
-        UiThread.Run(() =>
+        VisualsSession.OnUi(() =>
         {
             var element = Drawn(Grown, new ReflectionDataContext(new Host()));
 
@@ -171,7 +171,7 @@ public class BoundContentTests
     [TestMethod]
     public void ADragPicksOutEverySuppliedPieceItSpans()
     {
-        UiThread.Run(() =>
+        VisualsSession.OnUi(() =>
         {
             var element = Drawn("graph TD\n  a[\"Alpha\"] --> b[\"Beta\"]\n  {{Two}}\n", new ReflectionDataContext(new Host()));
 

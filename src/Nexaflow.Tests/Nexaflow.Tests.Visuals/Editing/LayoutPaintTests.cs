@@ -157,20 +157,17 @@ public class LayoutPaintTests
     });
 
     [TestMethod]
-    public void AnOutlineWithNoPenOfItsOwnIsDrawnAsAPenDrawsIt() => UiThread.Run(() =>
+    public void AnOutlineWithNoEndsOfItsOwnIsDrawnAsTheRecordSaysOne() => UiThread.Run(() =>
     {
+        // The record's defaults are a pen's as SVG and the page's own drawing have them — flat ends, a mitred join, a limit of ten — whatever
+        // the toolkit's own pen defaults to.
         var pen = ((AvaloniaStroke)Medium.Stroke(Medium.Ink(Brushes.Red), 1, [2, 2])).PenFor(Brushes.Black);
-        var plain = new Pen();
-
-        Assert.AreEqual(plain.LineCap, pen.LineCap);
-        Assert.AreEqual(plain.LineJoin, pen.LineJoin);
-        Assert.AreEqual(plain.MiterLimit, pen.MiterLimit);
-        Assert.AreEqual(0, pen.DashStyle!.Offset);
-
         var defaults = new StrokeEnds();
-        Assert.AreEqual(plain.LineCap, (PenLineCap)defaults.StartCap, "and a pen's defaults are the record's");
-        Assert.AreEqual(plain.LineJoin, (PenLineJoin)defaults.Join);
-        Assert.AreEqual(plain.MiterLimit, defaults.MiterLimit);
+
+        Assert.AreEqual(defaults.StartCap.ToString(), pen.LineCap.ToString());
+        Assert.AreEqual(defaults.Join.ToString(), pen.LineJoin.ToString());
+        Assert.AreEqual(defaults.MiterLimit, pen.MiterLimit);
+        Assert.AreEqual(0, pen.DashStyle!.Offset);
     });
 
     [TestMethod]

@@ -210,7 +210,7 @@ public class LilyPondCorpusParityTests
     /// <summary>A source engraved as the page shows it, at the sweep's width.</summary>
     private static RenderTargetBitmap Engraved(string source, string dialect)
     {
-        var element = Alone.Shown(source, dialect, AvaloniaStyles.Light, readOnly: true);
+        var element = VisualsSession.Staged(Alone.Shown(source, dialect, AvaloniaStyles.Light, readOnly: true));
         element.Measure(new Size(Width, double.PositiveInfinity));
         element.Arrange(new Rect(new Point(0, 0), element.DesiredSize));
 

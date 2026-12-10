@@ -20,7 +20,7 @@ namespace Nexaflow.Tests.Visuals.Markdown;
 public class LineNumberMarginTests
 {
     [TestMethod]
-    public void EveryLineOnThePage_HasItsNumber_OnItsFirstRow() => UiThread.Run(() =>
+    public void EveryLineOnThePage_HasItsNumber_OnItsFirstRow() => VisualsSession.OnUi(() =>
     {
         var numbers = new LineNumberMargin();
         var paragraph = string.Join(' ', Enumerable.Range(0, 80).Select(word => $"word{word}"));
@@ -36,14 +36,14 @@ public class LineNumberMarginTests
             for (var at = 0; at < lines.Count; at++)
             {
                 var (top, row) = (lines[at].Top + shift, lines[0].Height);
-                Assert.IsTrue(drawn[at].GlyphRun.Bounds.Top >= top - 0.5 && drawn[at].GlyphRun.Bounds.Bottom <= top + row + 0.5,
+                Assert.IsTrue(drawn[at].Box.Top >= top - 0.5 && drawn[at].Box.Bottom <= top + row + 0.5,
                               $"the number of line {lines[at].Number} is not on its first row");
             }
         }, surface => surface.LeadingMargins.Add(numbers));
     });
 
     [TestMethod]
-    public void TheColumn_IsAsWideAsTheDocumentsLastNumber_TwoDigitsAtTheLeast() => UiThread.Run(() =>
+    public void TheColumn_IsAsWideAsTheDocumentsLastNumber_TwoDigitsAtTheLeast() => VisualsSession.OnUi(() =>
     {
         double Wide(int lines)
         {
@@ -61,14 +61,7 @@ public class LineNumberMarginTests
         Assert.IsTrue(ten000 > ninetyNine, "five-digit numbers stand in a two-digit column");
     });
 
-    /// <summary>What <paramref name="numbers"/> drew, top to bottom: one run of glyphs for each number.</summary>
-    private static GlyphRunDrawing[] Glyphs(LineNumberMargin numbers) =>
-        [.. numbers.OwnDrawing().Children.SelectMany(Runs).OrderBy(run => run.GlyphRun.Bounds.Top)];
-
-    private static System.Collections.Generic.IEnumerable<GlyphRunDrawing> Runs(Drawing drawing) => drawing switch
-    {
-        GlyphRunDrawing run => [run],
-        DrawingGroup group => group.Children.SelectMany(Runs),
-        _ => [],
-    };
+    /// <summary>What <paramref name="numbers"/> drew, top to bottom: one run of glyphs for each number, with the box it stands in.</summary>
+    private static (GlyphRunDrawing Run, Rect Box)[] Glyphs(LineNumberMargin numbers) =>
+        [.. numbers.OwnDrawing().GlyphRuns().OrderBy(run => run.Box.Top)];
 }

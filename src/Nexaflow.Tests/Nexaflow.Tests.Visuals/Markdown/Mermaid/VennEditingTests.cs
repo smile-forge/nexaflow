@@ -73,7 +73,7 @@ public class VennEditingTests
     }
 
     [TestMethod]
-    public void TypingInALabelChangesTheLabel() => UiThread.Run(() =>
+    public void TypingInALabelChangesTheLabel() => VisualsSession.OnUi(() =>
         InADocument((editor, venn) =>
         {
             Assert.IsFalse(venn.IsReadOnly, "a Venn diagram's labels are written in");
@@ -88,7 +88,7 @@ public class VennEditingTests
         }));
 
     [TestMethod]
-    public void ABackslashInALabelIsOnlyACharacter() => UiThread.Run(() =>
+    public void ABackslashInALabelIsOnlyACharacter() => VisualsSession.OnUi(() =>
         InADocument((editor, venn) =>
         {
             PressPast(venn, "Frontend");
@@ -108,7 +108,7 @@ public class VennEditingTests
     private const string Bare = "venn-beta\n  set Frontend\n    text A1[\"React\"]\n  set Backend[Server]";
 
     [TestMethod]
-    public void WhatABareNameCannotHoldPutsTheNameInQuotes() => UiThread.Run(() =>
+    public void WhatABareNameCannotHoldPutsTheNameInQuotes() => VisualsSession.OnUi(() =>
         InADocument((editor, venn) =>
         {
             PressPast(venn, "Frontend");
@@ -126,7 +126,7 @@ public class VennEditingTests
         }, Bare));
 
     [TestMethod]
-    public void AQuoteTypedIntoALabelIsWrittenAsItsEntityCode_AndReadsAsAQuote() => UiThread.Run(() =>
+    public void AQuoteTypedIntoALabelIsWrittenAsItsEntityCode_AndReadsAsAQuote() => VisualsSession.OnUi(() =>
         InADocument((editor, venn) =>
         {
             PressPast(venn, "Frontend");
@@ -142,7 +142,7 @@ public class VennEditingTests
         }));
 
     [TestMethod]
-    public void ALabelInBracketsGivenABracketIsPutInQuotes() => UiThread.Run(() =>
+    public void ALabelInBracketsGivenABracketIsPutInQuotes() => VisualsSession.OnUi(() =>
         InADocument((editor, venn) =>
         {
             PressPast(venn, "Server");
@@ -158,7 +158,7 @@ public class VennEditingTests
         + "  style Frontend fill:#4e79a7\n  style A1 color:red";
 
     [TestMethod]
-    public void CtrlAddsEachThingPressedToWhatIsChosen_AndTakesItBackOut() => UiThread.Run(() =>
+    public void CtrlAddsEachThingPressedToWhatIsChosen_AndTakesItBackOut() => VisualsSession.OnUi(() =>
         InADocument((editor, venn) =>
         {
             foreach (var words in new[] { "Frontend", "Shared" })
@@ -176,7 +176,7 @@ public class VennEditingTests
         }));
 
     [TestMethod]
-    public void ShiftChoosesFromTheCaretToThePress() => UiThread.Run(() =>
+    public void ShiftChoosesFromTheCaretToThePress() => VisualsSession.OnUi(() =>
         InADocument((editor, venn) =>
         {
             PressPast(venn, "Frontend");
@@ -214,7 +214,7 @@ public class VennEditingTests
         venn.Laid.Root.SelfAndDescendants().Any(piece => piece.Words?.Glyphs.Text == text);
 
     [TestMethod]
-    public void DeletingAWholeLabelLeavesAHoleToWriteANewOneIn() => UiThread.Run(() =>
+    public void DeletingAWholeLabelLeavesAHoleToWriteANewOneIn() => VisualsSession.OnUi(() =>
         InADocument((editor, venn) =>
         {
             PressPast(venn, "Shared");
@@ -230,7 +230,7 @@ public class VennEditingTests
         }));
 
     [TestMethod]
-    public void UndoTakesAnEditBackWithTheDiagramStillDrawn() => UiThread.Run(() =>
+    public void UndoTakesAnEditBackWithTheDiagramStillDrawn() => VisualsSession.OnUi(() =>
         InADocument((editor, venn) =>
         {
             PressPast(venn, "Frontend");

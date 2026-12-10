@@ -23,7 +23,7 @@ public class HomeAndEndTests
     private const string Wide = "A paragraph long enough to run the page out much wider than any line written in the fence below it.";
 
     [TestMethod]
-    public void InATextFence_EndGoesToTheEndOfTheLine_AndHomeToItsStart() => UiThread.Run(() =>
+    public void InATextFence_EndGoesToTheEndOfTheLine_AndHomeToItsStart() => VisualsSession.OnUi(() =>
     {
         var document = $"# Heading\n\n{Wide}\n\n```text\nalpha beta\n    indented  two\n```\n\nAfter.\n";
         var engine = Written(document, caret: At(document, "indented"));
@@ -36,7 +36,7 @@ public class HomeAndEndTests
     });
 
     [TestMethod]
-    public void InACodeFenceNarrowerThanThePage_EndGoesToTheEndOfTheLine() => UiThread.Run(() =>
+    public void InACodeFenceNarrowerThanThePage_EndGoesToTheEndOfTheLine() => VisualsSession.OnUi(() =>
     {
         var document = $"{Wide}\n\n```csharp\nvar x = 1;\nvar y = 2;\n```\n";
         var engine = Written(document, caret: At(document, "var y"));
@@ -46,7 +46,7 @@ public class HomeAndEndTests
     });
 
     [TestMethod]
-    public void OnTheLastRowOfAWrappedLine_HomeGoesToTheStartOfThatRow_NotOfTheLongerRowAbove() => UiThread.Run(() =>
+    public void OnTheLastRowOfAWrappedLine_HomeGoesToTheStartOfThatRow_NotOfTheLongerRowAbove() => VisualsSession.OnUi(() =>
     {
         var line = string.Join(' ', Enumerable.Range(0, 30).Select(word => $"word{word}"));
         var document = $"```text\n{line}\n```\n";
@@ -68,7 +68,7 @@ public class HomeAndEndTests
     [DataRow("```text\n{0}```\n", null)]
     [DataRow("```csharp\n{0}```\n", null)]
     [DataRow("{0}", ContentLanguages.AsTyped)]
-    public void APressPastTheEndOfAShortLine_PutsTheCaretAtItsEnd_NotOnTheLongerLineAbove(string shape, string? language) => UiThread.Run(() =>
+    public void APressPastTheEndOfAShortLine_PutsTheCaretAtItsEnd_NotOnTheLongerLineAbove(string shape, string? language) => VisualsSession.OnUi(() =>
     {
         var document = string.Format(shape, "a much longer line written above the one under it\nbrief\n");
         var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);

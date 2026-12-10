@@ -30,7 +30,7 @@ public class MarkdownZoomFocusTests
     /// text did not. That shipped once; this is what stops it shipping again.
     /// </summary>
     [TestMethod]
-    public void BaseFontSize_AppliesEvenWhileTheEditorHasFocus() => UiThread.Run(() =>
+    public void BaseFontSize_AppliesEvenWhileTheEditorHasFocus() => VisualsSession.OnUi(() =>
     {
         var editor = new NexaTextSurface { IsReadOnly = false, Document = new EditedDocument("Body text.\n"), BaseFontSize = 15 };
         var window = new Window

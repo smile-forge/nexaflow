@@ -36,7 +36,7 @@ public class DataMatrixBuilderTests
 
     [TestMethod]
     [CoversNode("datamatrix-render")]
-    public void ADataMatrixFenceIsDrawnByItsLanguageWithNowhereInItToWrite() => UiThread.Run(() =>
+    public void ADataMatrixFenceIsDrawnByItsLanguageWithNowhereInItToWrite() => VisualsSession.OnUi(() =>
     {
         var element = new ShownEngine("type: text\ntext: hello", "datamatrix");
 
@@ -45,7 +45,7 @@ public class DataMatrixBuilderTests
 
     [TestMethod]
     [CoversNode("datamatrix-render")]
-    public void ARectangle_MeasuresToItsOwnWidthAndHeight() => UiThread.Run(() =>
+    public void ARectangle_MeasuresToItsOwnWidthAndHeight() => VisualsSession.OnUi(() =>
     {
         // A symbol whose two sides differ.
         const string source = "type: text\ntext: ABCDEFGH\nshape: rectangle\ncellSize: 3\nmargin: 1";
@@ -60,7 +60,7 @@ public class DataMatrixBuilderTests
 
     [TestMethod]
     [CoversNode("datamatrix-render")]
-    public void EveryRegionWearsAFinderAndAClock() => UiThread.Run(() =>
+    public void EveryRegionWearsAFinderAndAClock() => VisualsSession.OnUi(() =>
     {
         // The L runs down the left and along the bottom, and the clock across the top and down the right — so the
         // finder's bounds are the whole symbol, as the clock's are.
@@ -76,7 +76,7 @@ public class DataMatrixBuilderTests
 
     [TestMethod]
     [CoversNode("datamatrix-render")]
-    public void TheInkCoversExactlyTheDarkModules_EachOnce_AcrossSeveralRegions() => UiThread.Run(() =>
+    public void TheInkCoversExactlyTheDarkModules_EachOnce_AcrossSeveralRegions() => VisualsSession.OnUi(() =>
     {
         // Long enough to need more than one data region, so the borders between regions are shared out too.
         var source = $"type: text\ntext: {new string('x', 120)}\ncellSize: 1\nmargin: 0";
@@ -93,7 +93,7 @@ public class DataMatrixBuilderTests
 
     [TestMethod]
     [CoversNode("datamatrix-render")]
-    public void ThePictureReadsBack() => UiThread.Run(() =>
+    public void ThePictureReadsBack() => VisualsSession.OnUi(() =>
     {
         // Rendered, rasterised, sampled at each module's centre and decoded.
         const string source = "type: ppn\npzn: 01234562\nlot: L1\ncellSize: 3\nmargin: 2";
@@ -110,7 +110,7 @@ public class DataMatrixBuilderTests
 
     [TestMethod]
     [CoversNode("datamatrix-render")]
-    public void ABadBlock_IsShownAsWritten_WithTheReason() => UiThread.Run(() =>
+    public void ABadBlock_IsShownAsWritten_WithTheReason() => VisualsSession.OnUi(() =>
     {
         var laid = Build("type: ppn\npzn: 1");
 

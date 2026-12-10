@@ -34,7 +34,7 @@ public class Pdf417BuilderTests
 
     [TestMethod]
     [CoversNode("pdf417-render")]
-    public void APdf417FenceIsDrawnByItsLanguageWithNowhereInItToWrite() => UiThread.Run(() =>
+    public void APdf417FenceIsDrawnByItsLanguageWithNowhereInItToWrite() => VisualsSession.OnUi(() =>
     {
         var element = new ShownEngine("type: text\ntext: hello", "pdf417");
 
@@ -78,7 +78,7 @@ public class Pdf417BuilderTests
 
     [TestMethod]
     [CoversNode("pdf417-render")]
-    public void RowsAreDrawnTallerThanTheyAreWide() => UiThread.Run(() =>
+    public void RowsAreDrawnTallerThanTheyAreWide() => VisualsSession.OnUi(() =>
     {
         // The one code whose modules are not square. A PDF417 row carries nothing in its height, so it is drawn tall
         // enough for a scanner sweeping across the symbol to stay inside one row.
@@ -93,7 +93,7 @@ public class Pdf417BuilderTests
 
     [TestMethod]
     [CoversNode("pdf417-render")]
-    public void EveryRowIsStartIndicatorsCodewordsAndStop() => UiThread.Run(() =>
+    public void EveryRowIsStartIndicatorsCodewordsAndStop() => VisualsSession.OnUi(() =>
     {
         // Every one of them opens with a bar, so each starts where its column does: seventeen modules a column, the
         // start pattern first and three columns of data before the right indicator.
@@ -119,7 +119,7 @@ public class Pdf417BuilderTests
 
     [TestMethod]
     [CoversNode("pdf417-render")]
-    public void ThePictureReadsBack() => UiThread.Run(() =>
+    public void ThePictureReadsBack() => VisualsSession.OnUi(() =>
     {
         const string source = "type: url\nurl: https://markdown.org\ncolumns: 3\ncellSize: 2\nmargin: 2\nrowHeight: 3";
         var block = Read(source);
@@ -136,7 +136,7 @@ public class Pdf417BuilderTests
     [TestMethod]
     [CoversNode("pdf417-render")]
     [CoversNode("pdf417-block-syntax")]
-    public void ABadBlock_IsShownAsWritten_WithTheReason() => UiThread.Run(() =>
+    public void ABadBlock_IsShownAsWritten_WithTheReason() => VisualsSession.OnUi(() =>
     {
         var laid = Build("type: text\ntext: x\ncolumns: 99");
 

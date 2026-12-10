@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Avalonia.Threading;
 
 namespace Nexaflow.Tests.Visuals;
 
@@ -39,4 +40,11 @@ internal sealed class ThreadTurns : SynchronizationContext
     {
         while (_waiting.TryDequeue(out var next)) next.Callback(next.State);
     }
+
+    /// <summary>
+    /// Where an engine shown on the calling thread posts what it follows up on: the UI thread's own dispatcher where that is the thread, so
+    /// a control and the engine it shows turn together; on any other thread, that thread's turns.
+    /// </summary>
+    public static SynchronizationContext ForThisThread() =>
+        Dispatcher.UIThread.CheckAccess() ? SynchronizationContext.Current ?? new AvaloniaSynchronizationContext() : OnThisThread();
 }

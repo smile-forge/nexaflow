@@ -27,7 +27,7 @@ public class MarkdownAnchorTests
         "## Opening and closing help\n\nText.\n\n## Searching\n\nText.\n\n## Searching\n\nAgain.\n";
 
     [TestMethod]
-    public void Headings_CarryGitHubStyleIds_ARepeatNumbered() => UiThread.Run(() =>
+    public void Headings_CarryGitHubStyleIds_ARepeatNumbered() => VisualsSession.OnUi(() =>
     {
         var (engine, laid) = Laying.LaidBy(null, Doc, 640, AvaloniaStyles.Dark);
 
@@ -40,7 +40,7 @@ public class MarkdownAnchorTests
     });
 
     [TestMethod]
-    public void AnInPageLink_IsTheViewsToResolve_NeverTheHosts() => UiThread.Run(() =>
+    public void AnInPageLink_IsTheViewsToResolve_NeverTheHosts() => VisualsSession.OnUi(() =>
     {
         var view = new ShownEngine(Doc, room: 640);
         var handed = view.Navigated;
@@ -53,7 +53,7 @@ public class MarkdownAnchorTests
     });
 
     [TestMethod]
-    public void AClickLinesAddressIsHungOnTheNodeItNames() => UiThread.Run(() =>
+    public void AClickLinesAddressIsHungOnTheNodeItNames() => VisualsSession.OnUi(() =>
     {
         // Mermaid lets the address be written on a line of its own, so nothing where the node is written says where it leads. The
         // chart's own reading of itself puts the two together, and puts it there as a link — which is what lets whoever draws a
@@ -70,7 +70,7 @@ public class MarkdownAnchorTests
     });
 
     [TestMethod]
-    public void PressingAChartsNodeGoesWhereItsClickLineSaid() => UiThread.Run(() =>
+    public void PressingAChartsNodeGoesWhereItsClickLineSaid() => VisualsSession.OnUi(() =>
     {
         var view = new ShownEngine("```mermaid\nflowchart LR\n  a[\"Apples\"] --> b[\"Bananas\"]\n  click a href \"https://example.com/a\"\n```\n", room: 640);
         var handed = view.Navigated;
@@ -83,7 +83,7 @@ public class MarkdownAnchorTests
     });
 
     [TestMethod]
-    public void ScrollToAnchor_FindsItsHeading_AndSaysWhenThereIsNone() => UiThread.Run(() =>
+    public void ScrollToAnchor_FindsItsHeading_AndSaysWhenThereIsNone() => VisualsSession.OnUi(() =>
     {
         var view = new NexaTextSurface { VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
 
@@ -105,7 +105,7 @@ public class MarkdownAnchorTests
     }
 
     [TestMethod]
-    public void ARelativeLinkThatIsNotAnAnchor_StaysInert() => UiThread.Run(() =>
+    public void ARelativeLinkThatIsNotAnAnchor_StaysInert() => VisualsSession.OnUi(() =>
     {
         var view = new ShownEngine("[notes](notes.md)\n", room: 640);
         Press(view, "notes");

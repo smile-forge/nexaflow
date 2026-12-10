@@ -334,7 +334,7 @@ public class SingleFormulaEditorTests
         // the tab you are not looking at as well - which asks it to hold a block open while it has no
         // layout at all. It has to survive that quietly: the alternative is coming back to a tab that
         // is rendered when the one you left was not.
-        UiThread.Run(() => MarkdownEditorHarness.Run(@"\frac{a}{b}", editor =>
+        VisualsSession.OnUi(() => MarkdownEditorHarness.Run(@"\frac{a}{b}", editor =>
         {
             editor.EditAsSource = true;
             editor.EditAsSource = false;
@@ -350,7 +350,7 @@ public class SingleFormulaEditorTests
 
     /// <summary>Runs <paramref name="test"/> against an editor holding <paramref name="latex"/> as one formula.</summary>
     private static void RunInFormula(string latex, System.Action<ShownEngine> test) =>
-        UiThread.Run(() => MarkdownEditorHarness.Engine(latex, test, language: "latex"));
+        VisualsSession.OnUi(() => MarkdownEditorHarness.Engine(latex, test, language: "latex"));
 
     /// <summary>The editor holding the keyboard with the caret in the first thing written, which here is the formula.</summary>
     private static DocumentBlock Focused(ShownEngine editor)

@@ -74,7 +74,7 @@ public class AdditionalCommandsTests
         // The ink each glyph chose, in the order drawn — null where it chose none and takes the theme's.
         Avalonia.Media.Color? Ink(string markup, int glyph) =>
             (Marks(markup).Select(one => one.Mark).OfType<GlyphMark>().ElementAt(glyph).Ink?.Brush()
-                as Avalonia.Media.SolidColorBrush)?.Color;
+                as Avalonia.Media.ISolidColorBrush)?.Color;
 
         Assert.AreEqual(Avalonia.Media.Colors.Red, Ink(@"\textcolor{red}{a} b", 0));
         Assert.IsNull(Ink(@"\textcolor{red}{a} b", 1), "what follows the argument is not coloured");

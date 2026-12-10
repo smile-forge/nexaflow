@@ -28,7 +28,7 @@ namespace Nexaflow.Tests.Visuals.Markdown.Prose;
 public class LaidLinkTests
 {
     [TestMethod]
-    public void EveryLinkIsOneHyperlink_NamedByTheWordsAReaderSees() => UiThread.Run(() =>
+    public void EveryLinkIsOneHyperlink_NamedByTheWordsAReaderSees() => VisualsSession.OnUi(() =>
     {
         var view = Shown("see [the **bold** page](https://example.org/a) and [two](https://example.org/b)\n");
 
@@ -42,7 +42,7 @@ public class LaidLinkTests
     });
 
     [TestMethod]
-    public void ALinkThatWraps_IsStillOneLink() => UiThread.Run(() =>
+    public void ALinkThatWraps_IsStillOneLink() => VisualsSession.OnUi(() =>
     {
         var view = Shown("[a link long enough that a narrow page has to carry it over onto another line](https://example.org/w)\n",
                          width: 140);
@@ -51,7 +51,7 @@ public class LaidLinkTests
     });
 
     [TestMethod]
-    public void AMarkTheHostSetsBesideALink_IsNotPartOfItsName() => UiThread.Run(() =>
+    public void AMarkTheHostSetsBesideALink_IsNotPartOfItsName() => VisualsSession.OnUi(() =>
     {
         // The help pane's locate: links carry a pin in front, which is the host's and not the writer's.
         var view = Shown("[the Help button](locate:Chrome_HelpButton)\n",
@@ -66,7 +66,7 @@ public class LaidLinkTests
     });
 
     [TestMethod]
-    public void InvokingALink_RaisesWhatAClickRaises() => UiThread.Run(() =>
+    public void InvokingALink_RaisesWhatAClickRaises() => VisualsSession.OnUi(() =>
     {
         var view = Shown("[one](https://example.org/1) and [two](https://example.org/2)\n");
         var followed = new List<string>();
@@ -78,7 +78,7 @@ public class LaidLinkTests
     });
 
     [TestMethod]
-    public void AnInPageLink_IsAnsweredByTheDocument_AndNeverHandedToTheHost() => UiThread.Run(() =>
+    public void AnInPageLink_IsAnsweredByTheDocument_AndNeverHandedToTheHost() => VisualsSession.OnUi(() =>
     {
         var view = Shown("## Notes\n\nwords\n\n[back up](#notes)\n");
         var followed = new List<string>();
@@ -90,7 +90,7 @@ public class LaidLinkTests
     });
 
     [TestMethod]
-    public void ALinkFromALayoutSinceReplaced_IsGone() => UiThread.Run(() =>
+    public void ALinkFromALayoutSinceReplaced_IsGone() => VisualsSession.OnUi(() =>
     {
         var view = Shown("[one](https://example.org/1)\n");
         var stale = Hyperlinks(view).Single();

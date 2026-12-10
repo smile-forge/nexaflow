@@ -51,8 +51,8 @@ public class VennBuilderTests : MermaidBuilderContract
     private static (Point Centre, double Radius) Round(LayoutPiece circle)
     {
         foreach (var mark in circle.Marks)
-            if (mark is GeometryMark { Shape: AvaloniaShape { Geometry: EllipseGeometry shape } })
-                return (shape.Center + new Vector(circle.Anchor.X, circle.Anchor.Y), shape.RadiusX);
+            if (mark is GeometryMark { Shape: AvaloniaShape { Path: { IsOval: true } shape } })
+                return (new Point(shape.Bounds.MidX + circle.Anchor.X, shape.Bounds.MidY + circle.Anchor.Y), shape.Bounds.Width / 2);
 
         Assert.Fail("a circle is drawn as a circle");
         return default;
@@ -67,7 +67,7 @@ public class VennBuilderTests : MermaidBuilderContract
     }
 
     [TestMethod]
-    public void EverySetIsACircleStandingForItsRegion() => UiThread.Run(() =>
+    public void EverySetIsACircleStandingForItsRegion() => VisualsSession.OnUi(() =>
     {
         var laid = Build(Sized);
         var circles = Pieces(laid, VennPiece.Circle).ToList();
@@ -79,7 +79,7 @@ public class VennBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void ACirclesAreaIsItsSetsSize() => UiThread.Run(() =>
+    public void ACirclesAreaIsItsSetsSize() => VisualsSession.OnUi(() =>
     {
         var circles = Pieces(Build(Sized), VennPiece.Circle).Select(Round).ToList();
 
@@ -87,7 +87,7 @@ public class VennBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void TwoSetsOverlapByAsMuchAsTheirUnionSays() => UiThread.Run(() =>
+    public void TwoSetsOverlapByAsMuchAsTheirUnionSays() => VisualsSession.OnUi(() =>
     {
         var circles = Pieces(Build(Sized), VennPiece.Circle).Select(Round).ToList();
         var (a, b) = (circles[0], circles[1]);
@@ -97,7 +97,7 @@ public class VennBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void SetsNothingSaysOverlapStandApart() => UiThread.Run(() =>
+    public void SetsNothingSaysOverlapStandApart() => VisualsSession.OnUi(() =>
     {
         var circles = Pieces(Build("venn-beta\n  set A\n  set B"), VennPiece.Circle).Select(Round).ToList();
 
@@ -105,7 +105,7 @@ public class VennBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void TheFirstSetIsOnTheLeftOfTwo_AndAtTheTopOfThree() => UiThread.Run(() =>
+    public void TheFirstSetIsOnTheLeftOfTwo_AndAtTheTopOfThree() => VisualsSession.OnUi(() =>
     {
         var two = Pieces(Build(Sized), VennPiece.Circle).Select(Round).ToList();
         Assert.IsTrue(two[0].Centre.X < two[1].Centre.X);
@@ -117,7 +117,7 @@ public class VennBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void APressWhereAUnionsCirclesOverlapMeansTheUnion_AndOneInASetAloneMeansTheSet() => UiThread.Run(() =>
+    public void APressWhereAUnionsCirclesOverlapMeansTheUnion_AndOneInASetAloneMeansTheSet() => VisualsSession.OnUi(() =>
     {
         var laid = Build(Sized);
         var circles = Pieces(laid, VennPiece.Circle).ToList();
@@ -137,7 +137,7 @@ public class VennBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void ALabelIsTheCharactersItWasWrittenAs() => UiThread.Run(() =>
+    public void ALabelIsTheCharactersItWasWrittenAs() => VisualsSession.OnUi(() =>
     {
         var laid = Build(Sized);
         var labels = Pieces(laid, VennPiece.Label).ToList();
@@ -147,7 +147,7 @@ public class VennBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void ASetWithNoLabelShowsItsName_AndAUnionWithNoneTheNamesOfItsSets() => UiThread.Run(() =>
+    public void ASetWithNoLabelShowsItsName_AndAUnionWithNoneTheNamesOfItsSets() => VisualsSession.OnUi(() =>
     {
         const string source = "venn-beta\n  set Frontend\n  set Backend\n  union Frontend,Backend";
         var labels = Pieces(Build(source), VennPiece.Label).ToList();
@@ -158,7 +158,7 @@ public class VennBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void AnItemIsWrittenInsideItsRegion() => UiThread.Run(() =>
+    public void AnItemIsWrittenInsideItsRegion() => VisualsSession.OnUi(() =>
     {
         var laid = Build(Sized);
         var item = Pieces(laid, VennPiece.Item).Single();
@@ -171,7 +171,7 @@ public class VennBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void AUnionOfThreeSetsHasARegionOfItsOwn() => UiThread.Run(() =>
+    public void AUnionOfThreeSetsHasARegionOfItsOwn() => VisualsSession.OnUi(() =>
     {
         var source = Features;
         var laid = Build(source);
@@ -185,18 +185,18 @@ public class VennBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void StylesAndTheFrontMatterAreWhatItIsDrawnIn() => UiThread.Run(() =>
+    public void StylesAndTheFrontMatterAreWhatItIsDrawnIn() => VisualsSession.OnUi(() =>
     {
         var laid = Build("---\nconfig:\n  themeVariables:\n    venn2: \"#00ff00\"\n---\nvenn-beta\n  set A\n  set B\n  style A fill:#ff0000, fill-opacity:1");
         var circles = Pieces(laid, VennPiece.Circle).ToList();
 
-        Assert.AreEqual(Color.FromRgb(0xFF, 0, 0), ((SolidColorBrush)Paint(circles[0])!).Color);
+        Assert.AreEqual(Color.FromRgb(0xFF, 0, 0), ((ISolidColorBrush)Paint(circles[0])!).Color);
         Assert.AreEqual(1, Paint(circles[0])!.Opacity, "as solid as the style asks");
-        Assert.AreEqual(Color.FromRgb(0, 0xFF, 0), ((SolidColorBrush)Paint(circles[1])!).Color, "venn2 for the second set");
+        Assert.AreEqual(Color.FromRgb(0, 0xFF, 0), ((ISolidColorBrush)Paint(circles[1])!).Color, "venn2 for the second set");
     });
 
     [TestMethod]
-    public void TheTitleIsSetOverTheDiagram() => UiThread.Run(() =>
+    public void TheTitleIsSetOverTheDiagram() => VisualsSession.OnUi(() =>
     {
         var laid = Build(Sized);
         var title = Pieces(laid, MermaidPiece.Title).Single();
@@ -206,14 +206,14 @@ public class VennBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void TheDebugLayoutDrawsItsWorkingsWhereAskedFor() => UiThread.Run(() =>
+    public void TheDebugLayoutDrawsItsWorkingsWhereAskedFor() => VisualsSession.OnUi(() =>
     {
         Assert.AreEqual(0, Pieces(Build(Sized), VennPiece.Debug).Count());
         Assert.AreEqual(1, Pieces(Build("---\nconfig:\n  venn:\n    useDebugLayout: true\n---\n" + Sized), VennPiece.Debug).Count());
     });
 
     [TestMethod]
-    public void InARoomNarrowerThanTheDrawingItIsFittedToTheRoom() => UiThread.Run(() =>
+    public void InARoomNarrowerThanTheDrawingItIsFittedToTheRoom() => VisualsSession.OnUi(() =>
     {
         var laid = Build(Sized, room: 260);
         Assert.IsTrue(laid.Size.Width <= 260, $"fitted into the room it was given, and took {laid.Size.Width}");
@@ -223,7 +223,7 @@ public class VennBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void ADiagramOfNoSetsIsShownAsItWasWritten() => UiThread.Run(() =>
+    public void ADiagramOfNoSetsIsShownAsItWasWritten() => VisualsSession.OnUi(() =>
     {
         var laid = Build("venn-beta\n  circle A");
 
@@ -233,9 +233,9 @@ public class VennBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void ItDispatchesThroughTheDiagramRenderer() => UiThread.Run(() =>
+    public void ItDispatchesThroughTheDiagramRenderer() => VisualsSession.OnUi(() =>
     {
-        var content = (NexaTextSurface)Alone.Drawn("mermaid", Sized, AvaloniaStyles.Dark);
+        var content = VisualsSession.Staged((NexaTextSurface)Alone.Drawn("mermaid", Sized, AvaloniaStyles.Dark));
 
         content.Measure(new Size(700, double.PositiveInfinity));
         Assert.IsTrue(content.DesiredSize.Width > 0 && content.DesiredSize.Height > 0);
@@ -254,7 +254,7 @@ public class VennBuilderTests : MermaidBuilderContract
     private static bool Inside(Point at, (Point Centre, double Radius) circle) => ((Vector)(at - circle.Centre)).Length < circle.Radius;
 
     [TestMethod]
-    public void TheDocumentedFeaturesDrawAsTheyAreWritten() => UiThread.Run(() =>
+    public void TheDocumentedFeaturesDrawAsTheyAreWritten() => VisualsSession.OnUi(() =>
     {
         var laid = Build(Features);
         var said = Said(laid);
@@ -265,7 +265,7 @@ public class VennBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void AnItemSitsInTheRegionItIsWrittenUnder_OrTheOneItNames() => UiThread.Run(() =>
+    public void AnItemSitsInTheRegionItIsWrittenUnder_OrTheOneItNames() => VisualsSession.OnUi(() =>
     {
         var laid = Build("venn-beta\nset A\nset B\nunion B,A\ntext A,B AB1[\"OpenAPI\"]\ntext A A1");
         var circles = Pieces(laid, VennPiece.Circle).Select(Round).ToList();
@@ -276,7 +276,7 @@ public class VennBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void ASetWrittenTwiceIsOneCircle_ItsLaterLabelAndSizeWinning() => UiThread.Run(() =>
+    public void ASetWrittenTwiceIsOneCircle_ItsLaterLabelAndSizeWinning() => VisualsSession.OnUi(() =>
     {
         var laid = Build("venn-beta\n  set A\n    text A1\n  set A[\"Alpha\"]:5\n    text A2\n  set B:5");
         var circles = Pieces(laid, VennPiece.Circle).Select(Round).ToList();
@@ -288,11 +288,11 @@ public class VennBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void EachSetTakesTheColourWrittenForItsPlace_AndThePaletteStartsAgainAfterEight() => UiThread.Run(() =>
+    public void EachSetTakesTheColourWrittenForItsPlace_AndThePaletteStartsAgainAfterEight() => VisualsSession.OnUi(() =>
     {
         var sets = string.Join('\n', Enumerable.Range(1, 9).Select(at => $"  set S{at}"));
         var circles = Pieces(Build($"---\nconfig:\n  themeVariables:\n    venn1: \"#ff0000\"\n    venn3: green\n---\nvenn-beta\n{sets}"), VennPiece.Circle)
-            .Select(circle => ((SolidColorBrush)Paint(circle)!).Color).ToList();
+            .Select(circle => ((ISolidColorBrush)Paint(circle)!).Color).ToList();
 
         Assert.AreEqual(Color.FromRgb(0xFF, 0, 0), circles[0]);
         Assert.AreEqual(Colors.Green, circles[2]);
@@ -301,7 +301,7 @@ public class VennBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void SetsAUnionOfMoreOverlapsOverlapEachOther() => UiThread.Run(() =>
+    public void SetsAUnionOfMoreOverlapsOverlapEachOther() => VisualsSession.OnUi(() =>
     {
         var circles = Pieces(Build("venn-beta\n  set A:20\n  set B:12\n  set C\n  union A,B,C"), VennPiece.Circle).Select(Round).ToList();
 
@@ -310,13 +310,13 @@ public class VennBuilderTests : MermaidBuilderContract
     });
 
     [TestMethod]
-    public void AUnionOfASetNotWrittenAboveItIsNoOverlap() => UiThread.Run(() =>
+    public void AUnionOfASetNotWrittenAboveItIsNoOverlap() => VisualsSession.OnUi(() =>
     {
         Assert.AreEqual(0, Pieces(Laying.Lay("mermaid", "venn-beta\n  set A\n  union A,B\n  set B", 700, writing: true), VennPiece.Overlap).Count());
     });
 
     [TestMethod]
-    public void WhereANameOrALabelIsStillToBeWrittenAHoleStandsInIt() => UiThread.Run(() =>
+    public void WhereANameOrALabelIsStillToBeWrittenAHoleStandsInIt() => VisualsSession.OnUi(() =>
     {
         const string source = "venn-beta\n  set A[\"\"]\n    text \"\"";
 

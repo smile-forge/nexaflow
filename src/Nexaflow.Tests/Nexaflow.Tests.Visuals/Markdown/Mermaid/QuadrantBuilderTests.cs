@@ -100,7 +100,7 @@ public class QuadrantBuilderTests : MermaidBuilderContract
 
         Assert.AreEqual(24, dot.Bounds.Width, 1, "its own radius over its class's");
         var mark = dot.Marks.ToArray().OfType<GeometryMark>().Single();
-        Assert.AreEqual(Color.FromRgb(0xFF, 0, 0), ((SolidColorBrush)mark.Fill!.Brush()).Color, "its class's colour");
+        Assert.AreEqual(Color.FromRgb(0xFF, 0, 0), ((ISolidColorBrush)mark.Fill!.Brush()).Color, "its class's colour");
     });
 
     [TestMethod]

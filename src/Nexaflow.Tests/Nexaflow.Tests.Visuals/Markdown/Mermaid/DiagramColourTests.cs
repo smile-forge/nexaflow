@@ -48,7 +48,7 @@ public class DiagramColourTests
     public void Tint_FromBrushUsesItsColour()
     {
         var source = AvaloniaHandles.Medium.Ink(LayoutColor.Of(9, 8, 7));
-        var b = (SolidColorBrush)DiagramColour.Tint(AvaloniaHandles.Medium, source, 0x80).Brush();
+        var b = (ISolidColorBrush)DiagramColour.Tint(AvaloniaHandles.Medium, source, 0x80).Brush();
         Assert.AreEqual(Color.FromArgb(0x80, 9, 8, 7), b.Color);
     }
 

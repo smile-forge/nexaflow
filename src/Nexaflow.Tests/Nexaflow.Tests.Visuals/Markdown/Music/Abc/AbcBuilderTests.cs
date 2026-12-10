@@ -44,7 +44,7 @@ public class AbcBuilderTests
         + "GABc dedB|dedB dedB|c2ec B2dB|A2AG A2:|\n";
 
     [TestMethod]
-    public void EveryPieceOfThePictureNamesARealPartOfTheTuneOrNothingAtAll() => UiThread.Run(() =>
+    public void EveryPieceOfThePictureNamesARealPartOfTheTuneOrNothingAtAll() => VisualsSession.OnUi(() =>
     {
         foreach (var (what, abc) in AbcConstructs.Everything)
         {
@@ -101,7 +101,7 @@ public class AbcBuilderTests
     });
 
     [TestMethod]
-    public void AndWhatNobodyWroteIsDrawnWithoutBeingSelectable() => UiThread.Run(() =>
+    public void AndWhatNobodyWroteIsDrawnWithoutBeingSelectable() => VisualsSession.OnUi(() =>
     {
         var layout = Laying.Engraved("abc", SpeedThePlough, 700, AvaloniaStyles.Light);
 
@@ -117,7 +117,7 @@ public class AbcBuilderTests
     });
 
     [TestMethod]
-    public void EveryConstructEngravesToSomething() => UiThread.Run(() =>
+    public void EveryConstructEngravesToSomething() => VisualsSession.OnUi(() =>
     {
         foreach (var (what, abc) in AbcConstructs.Everything)
         {
@@ -131,7 +131,7 @@ public class AbcBuilderTests
     });
 
     [TestMethod]
-    public void ABarLineCanBePointedAtBecauseSomebodyWroteIt() => UiThread.Run(() =>
+    public void ABarLineCanBePointedAtBecauseSomebodyWroteIt() => VisualsSession.OnUi(() =>
     {
         var layout = Laying.Engraved("abc", "X:1\nK:C\nCDE|FGA|]\n", 400, AvaloniaStyles.Light);
 
@@ -150,7 +150,7 @@ public class AbcBuilderTests
     // ── What is drawn beside the notes ──────────────────────────────────────
 
     [TestMethod]
-    public void ATieAndASlurAreCurvesThatNobodyTyped() => UiThread.Run(() =>
+    public void ATieAndASlurAreCurvesThatNobodyTyped() => VisualsSession.OnUi(() =>
     {
         var layout = Laying.Engraved("abc", "X:1\nL:1/8\nK:C\nA-A (BcdB)|\n", 500, AvaloniaStyles.Light);
 
@@ -171,7 +171,7 @@ public class AbcBuilderTests
     });
 
     [TestMethod]
-    public void AndASlurAcrossASystemBreakIsDrawnAtBothEnds() => UiThread.Run(() =>
+    public void AndASlurAcrossASystemBreakIsDrawnAtBothEnds() => VisualsSession.OnUi(() =>
     {
         // Narrow enough that the tune cannot sit on one line, with a slur running over the break.
         var layout = Laying.Engraved("abc", 
@@ -185,7 +185,7 @@ public class AbcBuilderTests
     });
 
     [TestMethod]
-    public void ADecorationIsDrawnWhereItsKindBelongs() => UiThread.Run(() =>
+    public void ADecorationIsDrawnWhereItsKindBelongs() => VisualsSession.OnUi(() =>
     {
         var plain = Laying.Engraved("abc", "X:1\nK:C\nA|\n", 400, AvaloniaStyles.Light);
         var marked = Laying.Engraved("abc", "X:1\nK:C\n.HA|\n", 400, AvaloniaStyles.Light);
@@ -199,7 +199,7 @@ public class AbcBuilderTests
     });
 
     [TestMethod]
-    public void GraceNotesAreDrawnOnTheNoteTheyBelongTo() => UiThread.Run(() =>
+    public void GraceNotesAreDrawnOnTheNoteTheyBelongTo() => VisualsSession.OnUi(() =>
     {
         var plain = Laying.Engraved("abc", "X:1\nK:C\nA|\n", 400, AvaloniaStyles.Light);
         var graced = Laying.Engraved("abc", "X:1\nK:C\n{gAG}A|\n", 400, AvaloniaStyles.Light);
@@ -212,7 +212,7 @@ public class AbcBuilderTests
     });
 
     [TestMethod]
-    public void ARepeatBracketRunsFromItsNumberToWhereTheRepeatEnds() => UiThread.Run(() =>
+    public void ARepeatBracketRunsFromItsNumberToWhereTheRepeatEnds() => VisualsSession.OnUi(() =>
     {
         var layout = Laying.Engraved("abc", 
             "X:1\nL:1/8\nK:G\n|:GABc dedB|1 dedB dedB:|2 c2ec B2dB|]\n", 700, AvaloniaStyles.Light);
@@ -230,7 +230,7 @@ public class AbcBuilderTests
     });
 
     [TestMethod]
-    public void APlacedAnnotationGoesWhereItsQuotesSaid() => UiThread.Run(() =>
+    public void APlacedAnnotationGoesWhereItsQuotesSaid() => VisualsSession.OnUi(() =>
     {
         var layout = Laying.Engraved("abc", """
             X:1
@@ -255,7 +255,7 @@ public class AbcBuilderTests
       + "V:2 clef=bass name=!Bass!\nC,D,E,F, G,A,B,C|CB,A,G, F,E,D,C,|\n";
 
     [TestMethod]
-    public void TwoVoicesAreBracketedIntoOneSystem() => UiThread.Run(() =>
+    public void TwoVoicesAreBracketedIntoOneSystem() => VisualsSession.OnUi(() =>
     {
         var layout = Laying.Engraved("abc", PartSong.Replace('!', '"'), 700, AvaloniaStyles.Light);
 
@@ -282,7 +282,7 @@ public class AbcBuilderTests
     });
 
     [TestMethod]
-    public void AndTheirBarsLineUp() => UiThread.Run(() =>
+    public void AndTheirBarsLineUp() => VisualsSession.OnUi(() =>
     {
         var layout = Laying.Engraved("abc", PartSong.Replace('!', '"'), 700, AvaloniaStyles.Light);
 
@@ -297,7 +297,7 @@ public class AbcBuilderTests
     });
 
     [TestMethod]
-    public void AndEachTakesTheClefAndNameItsVoiceAskedFor() => UiThread.Run(() =>
+    public void AndEachTakesTheClefAndNameItsVoiceAskedFor() => VisualsSession.OnUi(() =>
     {
         // Both are written on the V: line, which is in the header — before any music. Reading them under
         // the guard that stops the header's meter being printed twice is how the first voice lost both.
@@ -318,7 +318,7 @@ public class AbcBuilderTests
     });
 
     [TestMethod]
-    public void ButVoicesBarredDifferentlyStackHonestlyInstead() => UiThread.Run(() =>
+    public void ButVoicesBarredDifferentlyStackHonestlyInstead() => VisualsSession.OnUi(() =>
     {
         // Real tunebooks do this, and it is nobody's mistake. Forcing a grid onto voices that disagree
         // about where the bars are would misalign every bar after the first difference.
@@ -332,7 +332,7 @@ public class AbcBuilderTests
     });
 
     [TestMethod]
-    public void AKeyCanNameTheClef_WithOrWithoutClefEquals() => UiThread.Run(() =>
+    public void AKeyCanNameTheClef_WithOrWithoutClefEquals() => VisualsSession.OnUi(() =>
     {
         // The standard makes `clef=` optional, and the corpus writes both. C, is the second space of a bass
         // staff and far under a treble one, so where its head lands says which clef it was drawn in.
@@ -355,7 +355,7 @@ public class AbcBuilderTests
     });
 
     [TestMethod]
-    public void ALineThatNamesItsVoiceFirstIsThatVoicesLine() => UiThread.Run(() =>
+    public void ALineThatNamesItsVoiceFirstIsThatVoicesLine() => VisualsSession.OnUi(() =>
     {
         // The chorale shape: every voice declared in the header, then each line of music opening with the voice
         // it belongs to. Filed under the voice before it, every part took its neighbour's clef — the soprano hung
@@ -378,7 +378,7 @@ public class AbcBuilderTests
     });
 
     [TestMethod]
-    public void LessRoomIsADifferentPage_BecauseASystemBreaksWhereItRunsOut() => UiThread.Run(() =>
+    public void LessRoomIsADifferentPage_BecauseASystemBreaksWhereItRunsOut() => VisualsSession.OnUi(() =>
     {
         // A system breaks where it runs out of room, so less room is another page — the one thing that sets a score again.
         var roomy = Engraved(SpeedThePlough, 840);
@@ -391,7 +391,7 @@ public class AbcBuilderTests
     /// <summary>A score, measured and arranged into a given width.</summary>
     private static NexaTextSurface Engraved(string abc, double available)
     {
-        var element = Alone.Engraved(MusicDialect.Abc, abc, AvaloniaStyles.Dark);
+        var element = VisualsSession.Staged(Alone.Engraved(MusicDialect.Abc, abc, AvaloniaStyles.Dark));
         element.Measure(new Size(available, double.PositiveInfinity));
         element.Arrange(new Rect(new Point(0, 0), element.DesiredSize));
         return element;
@@ -412,11 +412,11 @@ public class AbcBuilderTests
     }
 
     [TestMethod]
-    public void ItPaintsWithoutFaulting() => UiThread.Run(() =>
+    public void ItPaintsWithoutFaulting() => VisualsSession.OnUi(() =>
     {
         // Rendering to a bitmap forces OnRender to run — measure and arrange alone would not — so this
         // exercises every draw path end to end: clef, key, meter, heads, stems, flags, beams, bar lines.
-        var element = Alone.Engraved(MusicDialect.Abc, SpeedThePlough, AvaloniaStyles.Dark);
+        var element = VisualsSession.Staged(Alone.Engraved(MusicDialect.Abc, SpeedThePlough, AvaloniaStyles.Dark));
         element.Measure(new Size(700, double.PositiveInfinity));
         element.Arrange(new Rect(new Point(0, 0), element.DesiredSize));
 
@@ -431,7 +431,7 @@ public class AbcBuilderTests
     });
 
     [TestMethod]
-    public void EveryLineButAShortLastOneSharesOneWidth() => UiThread.Run(() =>
+    public void EveryLineButAShortLastOneSharesOneWidth() => VisualsSession.OnUi(() =>
     {
         var layout = Laying.Engraved("abc", SpeedThePlough, 600, AvaloniaStyles.Light);
 

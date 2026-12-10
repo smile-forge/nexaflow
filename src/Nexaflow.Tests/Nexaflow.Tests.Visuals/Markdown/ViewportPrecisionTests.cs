@@ -31,7 +31,7 @@ public class ViewportPrecisionTests
     private const int Lines = 2_000_000;
 
     [TestMethod]
-    public void AtTheEndOfAVeryLongFile_TheLastLinesAreDrawnInTheView() => UiThread.Run(() =>
+    public void AtTheEndOfAVeryLongFile_TheLastLinesAreDrawnInTheView() => VisualsSession.OnUi(() =>
     {
         ContentMarginTests.Shown(Numbered(Lines), surface =>
         {
@@ -45,13 +45,13 @@ public class ViewportPrecisionTests
 
             var tall = surface.ViewportHeight;
             foreach (var run in drawn)
-                Assert.IsTrue(run.GlyphRun.Bounds.Top > -2 * tall && run.GlyphRun.Bounds.Bottom < 3 * tall,
-                              $"a line was drawn at {run.GlyphRun.Bounds.Top:0}, not near a view {tall:0} tall");
+                Assert.IsTrue(run.Box.Top > -2 * tall && run.Box.Bottom < 3 * tall,
+                              $"a line was drawn at {run.Box.Top:0}, not near a view {tall:0} tall");
         }, Typed);
     });
 
     [TestMethod]
-    public void APressFarDownAVeryLongFile_MeansTheLineUnderIt() => UiThread.Run(() =>
+    public void APressFarDownAVeryLongFile_MeansTheLineUnderIt() => VisualsSession.OnUi(() =>
     {
         var shown = Scrolled();
         var lines = AtTheEnd(shown);
@@ -65,7 +65,7 @@ public class ViewportPrecisionTests
     });
 
     [TestMethod]
-    public void ALineGoneToHalfWayDownAVeryLongFile_StandsAtTheTop_AndTheLinesBesideThePageSaySo() => UiThread.Run(() =>
+    public void ALineGoneToHalfWayDownAVeryLongFile_StandsAtTheTop_AndTheLinesBesideThePageSaySo() => VisualsSession.OnUi(() =>
     {
         ContentMarginTests.Shown(Numbered(Lines), surface =>
         {
@@ -91,7 +91,7 @@ public class ViewportPrecisionTests
     });
 
     [TestMethod]
-    public void AfterTheEndWasShown_ALineGoneToHalfWayDown_IsMarkedForTheScreenAlone() => UiThread.Run(() =>
+    public void AfterTheEndWasShown_ALineGoneToHalfWayDown_IsMarkedForTheScreenAlone() => VisualsSession.OnUi(() =>
     {
         // The end laid first, so that what is laid is far apart: what stands on the page, and the end of the file.
         var shown = Scrolled();
@@ -113,7 +113,7 @@ public class ViewportPrecisionTests
     });
 
     [TestMethod]
-    public void DownThroughAFileLaidAtBothEnds_StepsALineAPress_WithoutStalling() => UiThread.Run(() =>
+    public void DownThroughAFileLaidAtBothEnds_StepsALineAPress_WithoutStalling() => VisualsSession.OnUi(() =>
     {
         // On a surface, because a step down lands on lines that painting the screen lays: the engine alone, with nobody painting, has none.
         ContentMarginTests.Shown(Numbered(Lines), surface =>
@@ -146,7 +146,7 @@ public class ViewportPrecisionTests
     });
 
     [TestMethod]
-    public void ALineGoneToHalfWayDownAFileReadWhereItStands_StandsAtTheTop_AndTheLinesBesideThePageSaySo() => UiThread.Run(() =>
+    public void ALineGoneToHalfWayDownAFileReadWhereItStands_StandsAtTheTop_AndTheLinesBesideThePageSaySo() => VisualsSession.OnUi(() =>
     {
         var path = System.IO.Path.Combine(TestTemp.Root, $"viewport-{System.Guid.NewGuid():N}.txt");
         System.IO.File.WriteAllText(path, Numbered(Lines), new UTF8Encoding(false));
@@ -188,9 +188,9 @@ public class ViewportPrecisionTests
 
                 // And drawn so: a number beside every line on the page, not where the lines stood before the page moved.
                 var margin = surface.LeadingMargins[0];
-                var drawn = Glyphs(margin).Where(run => run.GlyphRun.Bounds.Bottom > 0 && run.GlyphRun.Bounds.Top < margin.Bounds.Height).ToList();
+                var drawn = Glyphs(margin).Where(run => run.Box.Bottom > 0 && run.Box.Top < margin.Bounds.Height).ToList();
                 Assert.IsTrue(drawn.Count >= lines.Count - 1, $"{drawn.Count} numbers drawn beside the {lines.Count} lines on the page");
-                Assert.IsTrue(drawn.Min(run => run.GlyphRun.Bounds.Top) < atTop.Height, $"the first number is drawn {drawn.Min(run => run.GlyphRun.Bounds.Top):0} down, not beside the top line");
+                Assert.IsTrue(drawn.Min(run => run.Box.Top) < atTop.Height, $"the first number is drawn {drawn.Min(run => run.Box.Top):0} down, not beside the top line");
             }
             finally { window.Close(); }
         }
@@ -277,14 +277,7 @@ public class ViewportPrecisionTests
         return text.ToString(0, text.Length - 1);
     }
 
-    /// <summary>Every run of glyphs drawn on <paramref name="root"/> and on everything inside it, each in its own visual's frame.</summary>
-    private static List<GlyphRunDrawing> Glyphs(Visual root) =>
-        [.. root.GetSelfAndVisualDescendants().SelectMany(visual => Runs(visual.OwnDrawing()))];
-
-    private static IEnumerable<GlyphRunDrawing> Runs(Drawing? drawing) => drawing switch
-    {
-        GlyphRunDrawing run => [run],
-        DrawingGroup group => group.Children.SelectMany(Runs),
-        _ => [],
-    };
+    /// <summary>Every run of glyphs drawn on <paramref name="root"/> and on everything inside it, each in its own visual's frame, with the box it stands in.</summary>
+    private static List<(GlyphRunDrawing Run, Rect Box)> Glyphs(Visual root) =>
+        [.. root.GetSelfAndVisualDescendants().SelectMany(visual => visual.OwnDrawing().GlyphRuns())];
 }

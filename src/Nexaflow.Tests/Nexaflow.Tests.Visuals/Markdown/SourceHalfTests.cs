@@ -32,7 +32,7 @@ public class SourceHalfTests
 
     [TestMethod]
     [CoversNode("markdown-split")]
-    public void WhatIsWrittenInEitherHalf_IsShownInBoth_AndTakenBackFromEither() => UiThread.Run(() => Halves(Document, (rendered, source) =>
+    public void WhatIsWrittenInEitherHalf_IsShownInBoth_AndTakenBackFromEither() => VisualsSession.OnUi(() => Halves(Document, (rendered, source) =>
     {
         var at = "# Title\n\nSome ".Length;
 
@@ -59,7 +59,7 @@ public class SourceHalfTests
     }));
 
     [TestMethod]
-    public void ToAutomation_ItIsAFieldWhoseValueIsTheDocument_WrittenAsAStepToTakeBack() => UiThread.Run(() => Halves(Document, (_, source) =>
+    public void ToAutomation_ItIsAFieldWhoseValueIsTheDocument_WrittenAsAStepToTakeBack() => VisualsSession.OnUi(() => Halves(Document, (_, source) =>
     {
         var value = ControlAutomationPeer.CreatePeerForElement(source).GetProvider<IValueProvider>()!;
 
@@ -79,7 +79,7 @@ public class SourceHalfTests
 
     [TestMethod]
     [CoversNode("markdown-find")]
-    public void PlacesAHostFound_AreWashedWithoutMovingAnything_UntilOneIsPickedOut() => UiThread.Run(() =>
+    public void PlacesAHostFound_AreWashedWithoutMovingAnything_UntilOneIsPickedOut() => VisualsSession.OnUi(() =>
     {
         var text = string.Concat(Enumerable.Range(0, 200).Select(line => $"line {line} of the source\n"));
         var places = new[] { (text.IndexOf("line 3 ", StringComparison.Ordinal), 6), (text.IndexOf("line 180 ", StringComparison.Ordinal), 8) };
@@ -108,7 +108,7 @@ public class SourceHalfTests
 
     [TestMethod]
     [CoversNode("markdown-find")]
-    public void APlacePickedOutOffThePage_StandsHalfWayDownIt_AndOneOnItIsLeftWhereItIs() => UiThread.Run(() =>
+    public void APlacePickedOutOffThePage_StandsHalfWayDownIt_AndOneOnItIsLeftWhereItIs() => VisualsSession.OnUi(() =>
     {
         var text = string.Concat(Enumerable.Range(0, 200).Select(line => $"line {line} of the source\n"));
 
@@ -130,7 +130,7 @@ public class SourceHalfTests
 
     [TestMethod]
     [CoversNode("markdown-find")]
-    public void APlacePickedOutFarDownALongDocument_IsLaidThere_AndStandsHalfWayDownThePage() => UiThread.Run(() =>
+    public void APlacePickedOutFarDownALongDocument_IsLaidThere_AndStandsHalfWayDownThePage() => VisualsSession.OnUi(() =>
     {
         var text = string.Concat(Enumerable.Range(0, 30_000).Select(line => $"line {line} of the document\n"));
 
@@ -157,7 +157,7 @@ public class SourceHalfTests
 
     [TestMethod]
     [CoversNode("markdown-find")]
-    public void APlaceFoundIsMarkedWhereItsRowStands_NotWhereItsLineComesInTheDocument() => UiThread.Run(() =>
+    public void APlaceFoundIsMarkedWhereItsRowStands_NotWhereItsLineComesInTheDocument() => VisualsSession.OnUi(() =>
     {
         // Two lines: the first a paragraph wrapping onto many rows, the second short. By line, the second is half way down.
         var text = string.Join(' ', Enumerable.Range(0, 400).Select(word => $"word{word}")) + "\nlast line\n";
@@ -175,7 +175,7 @@ public class SourceHalfTests
 
     [TestMethod]
     [CoversNode("markdown-split")]
-    public void AStretchStandsOnThePageAtOnce_WhereAllItsRowsDo() => UiThread.Run(() =>
+    public void AStretchStandsOnThePageAtOnce_WhereAllItsRowsDo() => VisualsSession.OnUi(() =>
     {
         var text = string.Concat(Enumerable.Range(0, 200).Select(line => $"line {line} of the source\n"));
 
@@ -187,12 +187,12 @@ public class SourceHalfTests
     });
 
     [TestMethod]
-    public void TextShownAsAPage_IsReadFromItsTop() => UiThread.Run(() => Halves(Document, (_, source) =>
+    public void TextShownAsAPage_IsReadFromItsTop() => VisualsSession.OnUi(() => Halves(Document, (_, source) =>
         Assert.AreEqual(0, source.Current.Caret, "a page of text is read from its top, not written at its end")));
 
     [TestMethod]
     [CoversNode("markdown-block-picture")]
-    public void TextShownAsAPage_OffersNoBlockCorner_ThoughTheSameTextInAFieldDoes() => UiThread.Run(() =>
+    public void TextShownAsAPage_OffersNoBlockCorner_ThoughTheSameTextInAFieldDoes() => VisualsSession.OnUi(() =>
     {
         bool Offered(bool page)
         {
