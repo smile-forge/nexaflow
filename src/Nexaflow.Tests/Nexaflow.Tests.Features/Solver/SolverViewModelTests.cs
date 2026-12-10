@@ -314,7 +314,7 @@ public class SolverViewModelTests
     public async Task ASolverFailureBecomesAnErrorCellRatherThanNothing()
     {
         var vm = Build();
-        vm.DefinitionText = "e^(x^2)";
+        vm.DefinitionText = "x^x";
         Assert.IsTrue(await WaitForChip(vm, "∫ dx"));
 
         await vm.Chips.First(c => c.Label == "∫ dx").RunCommand.ExecuteAsync(null);

@@ -159,11 +159,22 @@ public class SolverEngineTests
     [CoversNode("solver-calculus")]
     public async Task AnIntegralWithNoClosedFormSaysSoRatherThanRenderingItself()
     {
-        var result = await Run("e^(x^2)", "∫ dx");
+        // x^x has no antiderivative in elementary or special functions, so the engine hands the integral back.
+        var result = await Run("x^x", "∫ dx");
 
         Assert.IsTrue(result.IsError,
             "the engine hands back an unevaluated integral, which typesets perfectly and would read as an answer");
         StringAssert.Contains(result.Markdown, "No closed form");
+    }
+
+    [TestMethod]
+    [CoversNode("solver-calculus")]
+    public async Task AnIntegralThroughASpecialFunctionIsAnAnswer()
+    {
+        var result = await Run("e^(x^2)", "∫ dx");
+
+        Assert.IsFalse(result.IsError, "e^(x^2) integrates to sqrt(pi)/2 erfi(x), which is a closed form");
+        StringAssert.Contains(result.Markdown, "erfi");
     }
 
     [TestMethod]
