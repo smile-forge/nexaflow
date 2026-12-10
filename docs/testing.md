@@ -192,6 +192,31 @@ working on:
 | **Compressed** | the widest Functionality subtree — one backend assembly per container family — and an action bar where every destructive action goes through a choice or password overlay, so the leaf tests are all "cancelling leaves the archive byte-for-byte as it was" |
 | **Product** | the multi-view reference: three views (five planned) as panels under one UI node, one shared Functionality subtree, and *one* AI node — because the views are views of one tree. Also where `get_context` splits per view while the tool set stays shared |
 
+### The four journey suites
+
+The journeys are four suites, each a folder of `Nexaflow.Tests.UIJourneys` named for `JourneySuite` (`Nexaflow.Tests.Fixtures`),
+each run against the Avalonia app:
+
+| Suite | Folder | The user it stands for, and what it proves |
+|---|---|---|
+| Mouse | `Mouse/` | Works with the mouse and their eyes: every viewer opens the right page for its files, every page that opens without a file opens, and the shell's areas — tabs, panes, the ribbon and its editor, Options, workspaces, messages — are used, and nothing crashes |
+| Keyboard | `Keyboard/` | Never touches the mouse: the same items, reached by keys alone, and nothing crashes |
+| UX correctness | `Ux/` | Does what each feature offers through its UI, menus included, and gets what it says: content made is checked, not only made, and a setting changed changes what it governs. What a unit test proves whole is not done again |
+| AI correctness | `Ai/` | Asks the app's AI bar, on a local model (`NEXAFLOW_TEST_STORE`), for what each feature offers a model, and the tool is used — read from the run's transcript (`NEXAFLOW_AI_TRANSCRIPTS`) and the page's state |
+
+What each suite must cover is a set of keys, `kind:name`, taken from where the items are defined: `viewer:.pdf` for each
+extension the bundled `default-filemap.json` opens by default, `page:<PageKind>` for each page of the ribbon catalog (opened
+without a file), `shell:<id>` for each child of the product tree's `core-ux`, `node:<id>` for each feature's Functionality
+behaviours and each part of a shell area, `config:<Config>.<Property>` for each setting a feature saves, and `ai:<id>` for each
+leaf under a feature's `…-ai-act` node. A journey names what it covers with `[JourneyCovers("<key>")]`; what none covers yet is
+listed in its suite's `still-to-cover.txt`. `JourneySuiteLedger` holds the two together, and the list is a ratchet that only
+shrinks: an item no journey covers and the list does not name fails, and so does a listed key that a journey now covers or that
+names nothing. The UX suite's `left-to-unit-tests.txt` holds what a unit test already proves whole, each entry naming that test.
+
+`JourneySuiteCoverageTests` (Architecture) holds the viewers and settings everywhere, and the tree's items where the live tree is
+(`LiveProductTree`, which follows a worktree to its main checkout; `.product/` is gitignored, so CI says nothing of them).
+`JourneySuitePageCoverageTests` (Tests.Core) holds the pages, which only the feature manager can name.
+
 ---
 
 ## Projects
