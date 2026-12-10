@@ -405,7 +405,7 @@ internal sealed class RequirementBuilder : ContentBuilder
         plan.Spill.Draw(build, room, Ink.Surface, new DiagramStroke(Style.CodeBorder, 1, DiagramStroke.Dotted));
         build.Close();
 
-        Relations(build, routes);
+        Relations(build, routes, diagram.Config.Connector);
 
         return room.Size;
     }
@@ -507,7 +507,7 @@ internal sealed class RequirementBuilder : ContentBuilder
             : [];
 
     /// <summary>The relations, drawn over the diagram.</summary>
-    private void Relations(LayoutBuilder build, IReadOnlyList<Route> routes)
+    private void Relations(LayoutBuilder build, IReadOnlyList<Route> routes, ConnectorCurve curve)
     {
         if (routes.Count == 0) return;
 
@@ -522,7 +522,7 @@ internal sealed class RequirementBuilder : ContentBuilder
             DiagramConnector.Draw(build, RequirementPiece.Relation, route.Relation.Part, route.Along, stroke,
                                           holds ? DiagramHead.CrossCircle : DiagramHead.None,
                                           holds ? DiagramHead.None : DiagramHead.Open,
-                                          curved: true);
+                                          curve);
 
             DiagramConnector.Says(build, RequirementPiece.Label, route.Relation.Part, route.Room, route.Said, Style.CodeBg);
         }

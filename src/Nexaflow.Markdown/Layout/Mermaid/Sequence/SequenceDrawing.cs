@@ -992,7 +992,7 @@ internal sealed partial class SequenceDrawing
             DiagramConnector.Draw(build, SequencePiece.Line, message.Part,
                                           [new LayoutPoint(row.From, row.Arrow), new LayoutPoint(away, row.Arrow),
                                    new LayoutPoint(away, row.Arrow + drop), new LayoutPoint(row.From, row.Arrow + drop)],
-                                          stroke, Headed(message.Near), Headed(message.Far), curved: !config.Square);
+                                          stroke, Headed(message.Near), Headed(message.Far), config.Square ? ConnectorCurve.Straight : ConnectorCurve.Hand);   // rightAngles: false bows the loop
 
             var room = new LayoutRect(away + Clear, row.Arrow, Math.Max(20, taken.Width), Math.Max(0, drop));
 

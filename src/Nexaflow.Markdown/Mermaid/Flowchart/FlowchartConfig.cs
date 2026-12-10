@@ -41,8 +41,8 @@ public sealed record FlowchartConfig
     /// <summary>How much room is left above a subgraph's own blocks for what is written on it.</summary>
     public double TitleMargin { get; init; }
 
-    /// <summary>Whether the line of a link is drawn curved, which is what every curve but <c>linear</c> asks for.</summary>
-    public bool Curved { get; init; } = true;
+    /// <summary>How the line of a link is drawn: rounded at its corners, unless the front matter's <c>curve</c> or <c>look</c> asks otherwise.</summary>
+    public ConnectorCurve Connector { get; init; } = ConnectorCurve.Rounded;
 
     /// <summary>What the front matter called the curve, as it was written.</summary>
     public string? Curve { get; init; }
@@ -66,14 +66,11 @@ public sealed record FlowchartConfig
             Wrapping = chart.Number("wrappingWidth") is { } widest and > 0 ? widest : Widest,
             TitleMargin = chart.Number("subGraphTitleMargin") is { } margin and >= 0 ? margin : 0,
             Curve = curve,
-            Curved = Curving(curve),
+            Connector = ConnectorCurves.Read(config, "flowchart"),
             Wraps = config.Shared.Flag("markdownAutoWrap") ?? true,
         };
     }
 
-    /// <summary>
-    /// Whether a curve named in the front matter, or in a link's own metadata, draws a curved line: every one of Mermaid's but
-    /// <c>linear</c>, which is the straight line between the points the layout gave it.
-    /// </summary>
-    public static bool Curving(string? curve) => !string.Equals(curve, "linear", StringComparison.OrdinalIgnoreCase);
+    /// <summary>The curve a link draws: the one its own metadata names, over the one the front matter asks of every link.</summary>
+    public ConnectorCurve ConnectorFor(string? own) => ConnectorCurves.Named(own, Connector);
 }

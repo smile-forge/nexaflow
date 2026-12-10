@@ -72,13 +72,17 @@ internal sealed class BridgedWindow
         if (IsReleased) return;
 
         IsReleased = true;
-        foreach (var (_, node) in _nodes)
-        {
-            node.Release();
-            Events.Disconnect(node);
-        }
-
+        var released = _nodes.Select(pair => pair.Value).ToList();
         _nodes.Clear();
+        foreach (var node in released) node.Release();
+
+        // UI Automation is told they are gone once the call that closed the window has returned, not inside it: a window can close inside
+        // a call another process is waiting on — the hint a drop dragged in from another application shows — and telling UI Automation
+        // reaches back into its clients, that other process among them, which then wait on each other. Until then, each answers as gone.
+        Dispatcher.UIThread.Post(() =>
+        {
+            foreach (var node in released) Events.Disconnect(node);
+        }, DispatcherPriority.Background);
     }
 
     private ElementNode Make(AutomationPeer peer)

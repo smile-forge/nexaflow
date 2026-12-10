@@ -75,7 +75,7 @@ public class DiagramConnectorTests
     {
         var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("page");
-        DiagramConnector.Draw(build, "Edge", new TestPart(0, 3), route, new DiagramStroke(Brushes.Black.Ink()), end: end, curved: true);
+        DiagramConnector.Draw(build, "Edge", new TestPart(0, 3), route, new DiagramStroke(Brushes.Black.Ink()), end: end, curve: ConnectorCurve.Rounded);
         build.Close();
 
         return build.Seal().Root.SelfAndDescendants().Single(piece => piece.Kind == "Edge");

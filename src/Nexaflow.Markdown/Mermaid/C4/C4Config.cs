@@ -16,6 +16,9 @@ public sealed record C4Metrics(double Widest, double Tallest, double Apart, doub
 {
     /// <summary>How wide what is written in a card runs before it wraps.</summary>
     public double Wrapping => this.Wraps ? Math.Max(20, this.Widest - (this.Padded * 2)) : this.Widest * 20;
+
+    /// <summary>How the line of a relationship is drawn: rounded at its corners, unless the front matter's <c>curve</c> or <c>look</c> asks otherwise.</summary>
+    public ConnectorCurve Connector { get; init; } = ConnectorCurve.Rounded;
 }
 
 /// <summary>
@@ -69,6 +72,9 @@ public static class C4Config
             Framed: c4.Number("boxMargin") is { } framed and >= 0 ? framed : 10,
             Across: c4.Number("diagramMarginX") is { } across and >= 0 ? across : 50,
             Padding: c4.Number("diagramMarginY") is { } down and >= 0 ? down : 10,
-            Wraps: c4.Flag("wrap") ?? true);
+            Wraps: c4.Flag("wrap") ?? true)
+            {
+                Connector = ConnectorCurves.Read(front, "c4"),
+            };
     }
 }

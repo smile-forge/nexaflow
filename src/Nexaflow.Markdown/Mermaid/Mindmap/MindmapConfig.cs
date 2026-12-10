@@ -46,6 +46,10 @@ public sealed record MindmapConfig
             ScaleInverse = theme.Swatches("cScaleInv", 12, first: 0),
             RootFill = theme.Value("git0"),
             RootTextFill = theme.Value("gitBranchLabel0"),
+            Connector = ConnectorCurves.Read(config, "mindmap"),
         };
     }
+
+    /// <summary>How a branch is drawn from its parent: rounded at its corners, unless the front matter's <c>curve</c> or <c>look</c> asks otherwise.</summary>
+    public ConnectorCurve Connector { get; init; } = ConnectorCurve.Rounded;
 }

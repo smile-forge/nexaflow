@@ -280,7 +280,7 @@ internal sealed class CynefinBuilder : ContentBuilder
         foreach (var (said, at, _) in words) over.Add(build.Medium.Rectangle(new LayoutRect(at + shift, new LayoutSize(said.Width, said.Height))));
         foreach (var (_, bounds, _) in cards) over.Add(build.Medium.Rectangle(LayoutRect.Offset(bounds, shift)));
         if (cloud.Width > 0) over.Add(DiagramShapes.Outline(build.Medium, DiagramShape.Cloud, LayoutRect.Offset(blob, shift)));
-        foreach (var (_, route) in routes) over.Add(DiagramConnector.Band(build.Medium, [.. route.Select(at => at + shift)], Thick, curved: route.Count > 2));
+        foreach (var (_, route) in routes) over.Add(DiagramConnector.Band(build.Medium, [.. route.Select(at => at + shift)], Thick, route.Count > 2 ? config.Connector : ConnectorCurve.Straight));
 
         Domains(build, diagram, cells, shift, build.Medium.Group(over));
         Boundaries(build, config, plot, blob, cloud, shift);
@@ -479,7 +479,7 @@ internal sealed class CynefinBuilder : ContentBuilder
 
         build.Open(CynefinPiece.Moves, part: null, stops: LayoutStops.None);
         foreach (var (move, route) in routes)
-            DiagramConnector.Draw(build, CynefinPiece.Move, move.Part, [.. route.Select(at => at + shift)], stroke, curved: route.Count > 2);
+            DiagramConnector.Draw(build, CynefinPiece.Move, move.Part, [.. route.Select(at => at + shift)], stroke, curve: route.Count > 2 ? config.Connector : ConnectorCurve.Straight);
         build.Close();
     }
 

@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Nexaflow.Visuals.Avalonia.Automation.Bridge;
 
@@ -45,5 +46,24 @@ public static class AutomationBridge
     {
         ArgumentNullException.ThrowIfNull(topLevel);
         return Installed.TryGetValue(topLevel, out _);
+    }
+
+    private static int _following;
+
+    /// <summary>
+    /// Answers UI Automation for every Win32 top level of the app from now on — its windows, and the popups its menus, flyouts and
+    /// drop-downs open in — each as it is first shown, so the whole app is read one way. Called once, on the UI thread, as the app
+    /// starts and before its first window; calling it again changes nothing. A top level with no Win32 window — the headless
+    /// platform's — is left to Avalonia's own bridge.
+    /// </summary>
+    public static void FollowEveryTopLevel()
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        if (Interlocked.Exchange(ref _following, 1) == 1) return;
+
+        Control.LoadedEvent.AddClassHandler(typeof(TopLevel), (sender, _) =>
+        {
+            if (sender is TopLevel topLevel && topLevel.TryGetPlatformHandle() is { HandleDescriptor: "HWND", Handle: not 0 }) Install(topLevel);
+        }, RoutingStrategies.Direct, handledEventsToo: true);
     }
 }

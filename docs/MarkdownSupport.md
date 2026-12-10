@@ -221,8 +221,13 @@ says; and a `class` line naming nothing, or a class no `classDef` writes, styles
 what was written**: a node for the node written for it, a line for the link that was written, and what is drawn on a node is the
 characters written — its label, or its id where nothing else says anything — typed into where it is drawn. **The front matter is
 applied** ([`FlowchartConfig`](../src/Nexaflow.Markdown/Mermaid/Flowchart/FlowchartConfig.cs)): `config: flowchart:`
-`nodeSpacing`, `rankSpacing`, `diagramPadding`, `wrappingWidth`, `subGraphTitleMargin` and `curve` (`linear` draws straight lines,
-anything else curves them), and the shared `markdownAutoWrap`. **Divergences from Mermaid:** a label is written on one line, where
+`nodeSpacing`, `rankSpacing`, `diagramPadding`, `wrappingWidth`, `subGraphTitleMargin` and `curve`, and the shared
+`markdownAutoWrap`. **How a link is drawn** ([`ConnectorCurve`](../src/Nexaflow.Markdown/Mermaid/ConnectorCurve.cs)): with
+straight runs and rounded corners where nothing asks otherwise, which keeps to the route the layout chose and runs straight into
+what it meets; `curve: basis` sweeps a B-spline inside the corners, `catmullRom`, `cardinal` or `natural` passes through every
+point as a pen would, `linear` draws straight lines, and `look: handDrawn` draws by hand where no `curve` is named. A link's own
+`curve` beats the front matter's. State, C4, requirement, mind-map and Cynefin diagrams read the same `curve` under their own
+section, and `look`. **Divergences from Mermaid:** a label is written on one line, where
 Mermaid lets a markdown string run across several — `<br/>` breaks a line here; `htmlLabels`, `defaultRenderer` and `useMaxWidth`
 have nothing to ask for, since labels are drawn by the layout tree, there is one layout, and the chart is drawn at the size its
 nodes come to; nothing is fetched, so an `icon:` node is drawn in its `form:` as an icon of a pack the app ships, where it names

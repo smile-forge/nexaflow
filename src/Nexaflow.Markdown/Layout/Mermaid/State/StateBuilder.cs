@@ -471,7 +471,7 @@ internal sealed class StateBuilder : ContentBuilder
         plan.Spill.Draw(build, room, Ink.Surface, new DiagramStroke(Style.CodeBorder, 1, DiagramStroke.Dotted));
         build.Close();
 
-        Steps(build, routes);
+        Steps(build, routes, diagram.Config.Connector);
 
         return room.Size;
     }
@@ -703,7 +703,7 @@ internal sealed class StateBuilder : ContentBuilder
     }
 
     /// <summary>The transitions, drawn over the diagram.</summary>
-    private void Steps(LayoutBuilder build, IReadOnlyList<Route> routes)
+    private void Steps(LayoutBuilder build, IReadOnlyList<Route> routes, ConnectorCurve curve)
     {
         if (routes.Count == 0) return;
 
@@ -712,7 +712,7 @@ internal sealed class StateBuilder : ContentBuilder
         foreach (var route in routes)
         {
             DiagramConnector.Draw(build, StatePiece.Step, route.Step.Part, route.Along,
-                                          new DiagramStroke(Ink.Link, 1), DiagramHead.None, DiagramHead.Arrow, curved: true);
+                                          new DiagramStroke(Ink.Link, 1), DiagramHead.None, DiagramHead.Arrow, curve);
 
             DiagramConnector.Says(build, StatePiece.Label, route.Step.Part, route.Room, route.Said, Style.CodeBg);
         }
