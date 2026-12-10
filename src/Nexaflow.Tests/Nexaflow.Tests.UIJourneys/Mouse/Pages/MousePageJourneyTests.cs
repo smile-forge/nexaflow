@@ -35,6 +35,8 @@ public class MousePageJourneyTests : UiJourneyTestBase
     [JourneyCovers("page:UsbProbe")]
     [JourneyCovers("page:WindowsApps")]
     [JourneyCovers("page:WindowsRegistry")]
+    // Each tab's ✕ is clicked straight after the ribbon button that opened it, whose tooltip can stand over the ✕.
+    [JourneyCovers("shell:chrome-tooltips")]
     public void A_mouse_user_opens_every_page_from_the_ribbon()
     {
         var opened = new HashSet<string>(StringComparer.Ordinal);

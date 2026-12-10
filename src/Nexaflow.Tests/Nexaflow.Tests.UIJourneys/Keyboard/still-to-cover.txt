@@ -12,6 +12,7 @@ shell:chrome-breadcrumb
 shell:chrome-frame
 shell:chrome-jumplist
 shell:chrome-prompts
+shell:chrome-tooltips    a tooltip is the pointer's: the keyboard has none standing in its way
 
 shell:crash-log
 shell:feature-startup

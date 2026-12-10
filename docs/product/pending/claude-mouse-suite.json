@@ -14,6 +14,11 @@
           "doc": "src/Nexaflow.Shell/Windows/NexaWindow.axaml.cs",
           "class": "NexaWindow",
           "method": "OnRegionKeys"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Visuals.Avalonia.Common/Behaviors/ModalFocus.cs",
+          "class": "ModalFocus"
         }
       ],
       "concerns": {
@@ -22,6 +27,11 @@
             "type": "code",
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Common/Behaviors/KeyboardRegionTests.cs",
             "class": "KeyboardRegionTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Visuals.Avalonia/Common/Behaviors/ModalFocusTests.cs",
+            "class": "ModalFocusTests"
           }
         ],
         "docs": [
@@ -69,11 +79,36 @@
           }
         ]
       }
+    },
+    "chrome-tooltips": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/Platform/Windows/WindowsPointerPassThrough.cs",
+          "class": "WindowsPointerPassThrough"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Shell/Lifetime/ShellLifetime.cs",
+          "class": "ShellLifetime",
+          "method": "OnToolTipShown"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Mouse/Pages/MousePageJourneyTests.cs",
+            "class": "MousePageJourneyTests"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 6,
+  "changed_sets": 8,
   "touched_nodes": [
+    "chrome-tooltips",
     "keyboard-bars",
     "keyboard-regions"
   ]
