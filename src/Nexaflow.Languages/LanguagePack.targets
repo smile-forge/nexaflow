@@ -3,7 +3,7 @@
     A language pack: one resource-only assembly per language, Nexaflow.Language.<code>.dll, gathered from every
     project's own Localization/<code>/ folder. The source stays with the project that owns it; only the packaging
     is shared. Each file is embedded as "<ProjectFolder>/<path under Localization/<code>/>", forward-slashed —
-    Nexaflow.Features.Markdown/help/Markdown.md, Nexaflow.Core/strings.json — which is the name LanguageManager
+    Nexaflow.Features.Markdown/help/Markdown.md, Nexaflow.Shell/strings.json — which is the name LanguageManager
     reads it back by. See docs/localization.md.
 
     Never give a file under Localization/ a culture infix (x.fr.md): AssignCulture would split it off into a
@@ -26,7 +26,7 @@
     <_NfLocRe>^(?:.*[\\/])?([^\\/]+)[\\/]Localization[\\/][^\\/]+[\\/]</_NfLocRe>
   </PropertyGroup>
 
-  <!-- A project's Localization/ sits at its root, one or two levels under src/ (Nexaflow.Core/,
+  <!-- A project's Localization/ sits at its root, one or two levels under src/ (Nexaflow.Shell/,
        Nexaflow.Features/Nexaflow.Features.X/). Fixed-depth globs, so bin/ and obj/ are never walked. -->
   <ItemGroup>
     <EmbeddedResource Include="$(_NfSrc)*\Localization\$(LanguageCode)\**\*;$(_NfSrc)*\*\Localization\$(LanguageCode)\**\*"

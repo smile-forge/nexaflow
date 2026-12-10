@@ -1,13 +1,14 @@
 using System;
 using System.Linq;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.VisualTree;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Mermaid;
 
@@ -50,7 +51,7 @@ public class QuadrantEditingTests
     private static string Trouble(DocumentBlock chart) => string.Join(" | ", chart.Diagnostics.Select(diagnostic => diagnostic.Message));
 
     [TestMethod]
-    public void TypingInACaptionAnAxisEndAndAPointsNameChangesThem() => UiThread.Run(() =>
+    public void TypingInACaptionAnAxisEndAndAPointsNameChangesThem() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             Assert.IsFalse(chart.IsReadOnly, "a quadrant chart's words are written in");
@@ -70,7 +71,7 @@ public class QuadrantEditingTests
         }));
 
     [TestMethod]
-    public void AColonTypedIntoAPointsNamePutsItInQuotes() => UiThread.Run(() =>
+    public void AColonTypedIntoAPointsNamePutsItInQuotes() => VisualsSession.OnUi(() =>
         InADocument((editor, chart) =>
         {
             PressPast(chart, "Task A");
@@ -80,13 +81,5 @@ public class QuadrantEditingTests
             Assert.AreEqual(0, chart.Diagnostics.Count, Trouble(chart));
         }));
 
-    private static T? Find<T>(DependencyObject root) where T : DependencyObject
-    {
-        if (root is T hit) return hit;
-
-        for (var at = 0; at < VisualTreeHelper.GetChildrenCount(root); at++)
-            if (Find<T>(VisualTreeHelper.GetChild(root, at)) is { } found) return found;
-
-        return null;
-    }
+    private static T? Find<T>(Visual root) where T : Visual => root.GetSelfAndVisualDescendants().OfType<T>().FirstOrDefault();
 }

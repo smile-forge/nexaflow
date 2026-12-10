@@ -1,13 +1,13 @@
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using System.Collections.Generic;
 using System;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine.Music.Abc;
 using Nexaflow.Markdown.Engine;
@@ -43,7 +43,7 @@ public class AbcPointerTests
         // A head, a stem, a ledger line and a dot are how a note is drawn, not anything anybody typed.
         // Each is a node so that a press lands on it and climbs — which is the same rule that resolves a
         // staff line, said once rather than per piece.
-        var layout = Laying.Engraved("abc", Sung, 900, WpfStyles.Light);
+        var layout = Laying.Engraved("abc", Sung, 900, AvaloniaStyles.Light);
 
         foreach (var note in Every(layout, "note"))
             foreach (var piece in note.Children)

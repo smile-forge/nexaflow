@@ -153,9 +153,10 @@ public sealed partial class ContentEngine
         if (_reveal is { } target && this.LaidAt(window, target)) (_revealed, _reveal) = (target, null);
         if (this.Short(window, state) || bodiesShort) Grow();
 
-        // A background reading done since this began has handed back what it did: taken in before asking what is left to do.
-        if (window.Read is { IsCompleted: true } && Received(window)) Grow();
-        if (window.Read is not { IsCompleted: false } && (!window.Units.Done || this.Unworked(window))) Background(window, style);
+        // What a background reading done since this began handed back is taken in by the next laying, not here: the units are listed
+        // already, and taken in now they would be read past what is listed, so the window would count as laid with only this much laid.
+        if (window.Read is { IsCompleted: true } && (!window.Arrived.IsEmpty || !window.Worked.IsEmpty)) Grow();
+        else if (window.Read is not { IsCompleted: false } && (!window.Units.Done || this.Unworked(window))) Background(window, style);
         if (shifted != 0) Tell(new ContentChanges(ContentChanged.Shifted) { Shift = shifted });
         if (shifted != 0 && View.Scrolls) Tell(ContentChanged.View);
 

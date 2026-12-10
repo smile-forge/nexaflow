@@ -6,8 +6,7 @@ namespace Nexaflow.Tests.Features.Rtf.UI;
 /// <summary>
 /// One-pass UI journey for the rich-text page: opens the sample through the explicit <b>"ShowRtfAction"</b> ActionStrip
 /// button, checks the drawn document is there, and works the footer — the zoom chip's presets, and Print, which is
-/// present rather than pressed: pressing it asks for a printer. The page ships with the Avalonia app, so it runs with
-/// NEXAFLOW_TEST_JOURNEY_APP=Shell.
+/// present rather than pressed: pressing it asks for a printer.
 /// Interactive desktop only — run with --filter "TestCategory=UI".
 /// </summary>
 [TestClass]

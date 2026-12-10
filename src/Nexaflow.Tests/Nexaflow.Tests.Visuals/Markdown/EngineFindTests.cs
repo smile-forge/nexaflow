@@ -5,8 +5,8 @@ using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -128,9 +128,9 @@ public class EngineFindTests
 
     private static ContentEngine Laid(string text, string? language)
     {
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
         engine.EditedDocument = new EditedDocument(text);
-        engine.Show(new ShownAs(WpfStyles.Dark) { Language = language });
+        engine.Show(new ShownAs(AvaloniaStyles.Dark) { Language = language });
         engine.Fit(400);
 
         return engine;

@@ -1,18 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Input;
+using Avalonia;
+using Avalonia.Input;
 
-using System.Windows.Threading;
+using Avalonia.Threading;
 using Nexaflow.IO.Documents;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Painting;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -49,7 +49,7 @@ public class CodeFenceSelectionTests
         var asked = surface.Copied;
 
         Sweep(surface, Before(surface, "x = 1"), After(surface, "2;"));
-        surface.Pressed(Key.C, ModifierKeys.Control);
+        surface.Pressed(Key.C, KeyModifiers.Control);
 
         Assert.AreEqual(Dragged, ContentClipboard.PlainWords(asked.Single()).ReplaceLineEndings("\n"), "the code picked out, and no fence round it");
     });
@@ -61,7 +61,7 @@ public class CodeFenceSelectionTests
         var asked = surface.Copied;
 
         Sweep(surface, Before(surface, "x = 1"), After(surface, "2;"));
-        surface.Pressed(Key.C, ModifierKeys.Control);
+        surface.Pressed(Key.C, KeyModifiers.Control);
 
         Assert.AreEqual(Dragged, surface.Current.SelectedText, "a reader who may not write may still pick code out");
         Assert.AreEqual(Dragged, ContentClipboard.PlainWords(asked.Single()).ReplaceLineEndings("\n"), "and copy it");
@@ -97,7 +97,7 @@ public class CodeFenceSelectionTests
         Assert.IsTrue(offset >= 0, "precondition: the text is in the document");
 
         var box = surface.Laid.Root.RangeRects(offset, 1).First();
-        return box.ToWpf();
+        return box.ToAvalonia();
     }
 
     /// <summary>

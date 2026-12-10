@@ -47,12 +47,17 @@ public static class AvaloniaPainter
     /// How what is drawn lands on device pixels: the surface's own scaling, so a piece snapped to a pixel grid lands on the screen's
     /// pixels. Null for one device pixel to a unit.
     /// </param>
-    public static void Paint(DrawingContext dc, LayoutPiece piece, IBrush ink, LayoutRect? showing = null, LayoutVector by = default, Matrix? device = null)
+    /// <param name="holding">
+    /// What holds the kept pictures drawn, for a caller that keeps what it painted — a surface, until it paints again — so they are drawn
+    /// from what was kept the next time rather than recorded anew. Null for a paint nothing keeps.
+    /// </param>
+    public static void Paint(DrawingContext dc, LayoutPiece piece, IBrush ink, LayoutRect? showing = null, LayoutVector by = default, Matrix? device = null,
+                             PaintedPictures? holding = null)
     {
         if (!piece.Exists) return;
 
         var near = showing is { } shown ? LayoutRect.Offset(Around(shown), by) : (LayoutRect?)null;
-        new Walk(dc, AvaloniaMedium.OnThisThread.Ink(ink), device ?? Matrix.Identity).Layers(piece, by, near);
+        new Walk(dc, AvaloniaMedium.OnThisThread.Ink(ink), device ?? Matrix.Identity) { Holding = holding }.Layers(piece, by, near);
     }
 
     /// <summary>
@@ -69,11 +74,12 @@ public static class AvaloniaPainter
     /// own. Everything holding it is entered first and draws nothing, because a piece's place is relative and its frame is therefore the
     /// thing above it. The page is drawn moved along by <paramref name="by"/>, as <see cref="Paint"/> draws it.
     /// </summary>
-    public static void PaintOne(DrawingContext dc, LayoutPiece piece, IBrush ink, LayoutVector by = default, Matrix? device = null)
+    public static void PaintOne(DrawingContext dc, LayoutPiece piece, IBrush ink, LayoutVector by = default, Matrix? device = null,
+                                PaintedPictures? holding = null)
     {
         if (!piece.Exists) return;
 
-        var walk = new Walk(dc, AvaloniaMedium.OnThisThread.Ink(ink), device ?? Matrix.Identity);
+        var walk = new Walk(dc, AvaloniaMedium.OnThisThread.Ink(ink), device ?? Matrix.Identity) { Holding = holding };
         var above = new List<LayoutPiece>();
         for (var up = piece.DrawnHolder; up.Exists; up = up.DrawnHolder) above.Add(up);
 
@@ -220,6 +226,9 @@ public static class AvaloniaPainter
         /// </summary>
         public bool IntoDrawing { get; init; }
 
+        /// <summary>What holds the kept pictures this walk draws, for as long as what it painted is kept; none, for a paint nothing keeps.</summary>
+        public PaintedPictures? Holding { get; init; }
+
         /// <summary>How many pushes are standing — handed back to <see cref="Leave"/> to undo everything pushed since.</summary>
         public int Mark => _pushed.Count;
 
@@ -294,7 +303,11 @@ public static class AvaloniaPainter
             if (painting?.Kept is { } kept && Until is null && Alone is null)
             {
                 if (washes && (near is not { } painted || painted.IntersectsWith(box)))
-                    Recorded(kept.For(foreground, () => Record(piece)), offset);
+                    {
+                        var picture = kept.For(foreground, () => Record(piece));
+                        Holding?.Hold(picture);
+                        Recorded(picture, offset);
+                    }
             }
             else
             {
@@ -377,7 +390,7 @@ public static class AvaloniaPainter
 
                         // A stroke whose ends no Avalonia pen caps as WPF does is filled as the outline it inks.
                         if (stroke is { Penned: false })
-                            dc.DrawGeometry(Brush(stroke.Ink) ?? fallback, null, Outlined.GetOrCreateValue(outline).GetValue(stroke, held => AvaloniaShape.Of(held.Outlined(outline.Path)).Geometry));
+                            dc.DrawGeometry(Brush(stroke.Ink) ?? fallback, null, Outlined.GetOrCreateValue(outline).GetValue(stroke, held => AvaloniaShape.Of(held.Outlined(outline.StrokedPath)).Geometry));
                     }
 
                     break;

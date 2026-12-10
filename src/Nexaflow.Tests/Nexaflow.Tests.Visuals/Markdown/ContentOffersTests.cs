@@ -1,18 +1,21 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Controls;
+using Avalonia;
+using Avalonia.Controls;
 
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.IO.Documents;
+using Avalonia.LogicalTree;
+using Avalonia.Interactivity;
+using Avalonia.Input;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -91,7 +94,7 @@ public class ContentOffersTests
     }
 
     [TestMethod]
-    public void TheRibbonIsTwoRows_WhatSetsSomethingAboveWhatIsDoneAtOnce() => UiThread.Run(() =>
+    public void TheRibbonIsTwoRows_WhatSetsSomethingAboveWhatIsDoneAtOnce() => VisualsSession.OnUi(() =>
     {
         var ribbon = new DiagramRibbon(
         [
@@ -101,7 +104,7 @@ public class ContentOffersTests
             new MiniRibbonButton("copy", "Copy", _ => null),
         ], _ => { });
 
-        var rows = ((Panel)((System.Windows.Controls.Border)ribbon.Content).Child).Children.OfType<StackPanel>().ToList();
+        var rows = ((Panel)((Avalonia.Controls.Border)ribbon.Content).Child).Children.OfType<StackPanel>().ToList();
 
         Assert.AreEqual(2, rows.Count, "never more than two rows");
         CollectionAssert.IsSubsetOf(new[] { "Diagram_Ribbon_size.s", "Diagram_Ribbon_size.m", "Diagram_Ribbon_size.l", "Diagram_Ribbon_width_List" },
@@ -111,7 +114,7 @@ public class ContentOffersTests
     });
 
     [TestMethod]
-    public void AChoiceOfMoreThanARowHoldsDropsDownFromOneButton_AndUsingAnyControlHandsBackItsOwnCallback() => UiThread.Run(() =>
+    public void AChoiceOfMoreThanARowHoldsDropsDownFromOneButton_AndUsingAnyControlHandsBackItsOwnCallback() => VisualsSession.OnUi(() =>
     {
         MiniRibbonOption? chosen = null;
         var pressed = false;
@@ -124,13 +127,13 @@ public class ContentOffersTests
             new MiniRibbonButton("go", "Go", _ => { pressed = true; return null; }),
         ], made => handed = made);
 
-        var window = new Window { Content = ribbon, ShowActivated = false, WindowStyle = WindowStyle.None, Left = -10000, Top = -10000 };
+        var window = new Window { Content = ribbon, ShowActivated = false, WindowDecorations = WindowDecorations.None, Position = new PixelPoint(-10000, -10000) };
         window.Show();
 
         try
         {
             var buttons = Descendants(ribbon).OfType<Button>().ToList();
-            var list = Descendants(ribbon).OfType<System.Windows.Controls.Primitives.Popup>().Single();
+            var list = Descendants(ribbon).OfType<Avalonia.Controls.Primitives.Popup>().Single();
 
             Assert.IsFalse(list.IsOpen, "out of the way until it is opened");
             Press(buttons.Single(button => Id(button) == "Diagram_Ribbon_many"));
@@ -152,7 +155,7 @@ public class ContentOffersTests
     });
 
     [TestMethod]
-    public void AnEntryHandsBackOnlyAValueTheLanguageTakes_TypedOrPickedFromItsList() => UiThread.Run(() =>
+    public void AnEntryHandsBackOnlyAValueTheLanguageTakes_TypedOrPickedFromItsList() => VisualsSession.OnUi(() =>
     {
         var entered = new List<string>();
         var ribbon = new DiagramRibbon(
@@ -163,12 +166,12 @@ public class ContentOffersTests
             },
         ], made => made(null!));
 
-        var window = new Window { Content = ribbon, ShowActivated = false, WindowStyle = WindowStyle.None, Left = -10000, Top = -10000 };
+        var window = new Window { Content = ribbon, ShowActivated = false, WindowDecorations = WindowDecorations.None, Position = new PixelPoint(-10000, -10000) };
         window.Show();
 
         try
         {
-            var box = Descendants(ribbon).OfType<TextBox>().Single(found => System.Windows.Automation.AutomationProperties.GetAutomationId(found) == "Diagram_Ribbon_bits");
+            var box = Descendants(ribbon).OfType<TextBox>().Single(found => Avalonia.Automation.AutomationProperties.GetAutomationId(found) == "Diagram_Ribbon_bits");
             Assert.AreEqual("4", box.Text, "it holds the value the content has now");
 
             box.Text = "0";
@@ -188,16 +191,13 @@ public class ContentOffersTests
         }
 
         static void Enter(TextBox box) =>
-            box.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(box)!, 0, System.Windows.Input.Key.Enter)
-            {
-                RoutedEvent = System.Windows.Input.Keyboard.KeyDownEvent,
-            });
+            box.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Avalonia.Input.Key.Enter });
     });
 
     [TestMethod]
-    public void AValueEnteredOrAButtonPressedTakesTheRibbonAway_AChoiceLeavesItOpen() => UiThread.Run(() =>
+    public void AValueEnteredOrAButtonPressedTakesTheRibbonAway_AChoiceLeavesItOpen() => VisualsSession.OnUi(() =>
     {
-        var window = new Window { ShowActivated = false, WindowStyle = WindowStyle.None, Left = -10000, Top = -10000, Width = 10, Height = 10 };
+        var window = new Window { ShowActivated = false, WindowDecorations = WindowDecorations.None, Position = new PixelPoint(-10000, -10000), Width = 10, Height = 10 };
         window.Show();
 
         try
@@ -210,7 +210,7 @@ public class ContentOffersTests
                      })
             {
                 var ribbon = new DiagramRibbon([control], made => made(null!));
-                var shown = new System.Windows.Controls.Primitives.Popup { Child = ribbon, PlacementTarget = window, StaysOpen = true, IsOpen = true };
+                var shown = new Avalonia.Controls.Primitives.Popup { Child = ribbon, PlacementTarget = window, IsLightDismissEnabled = false, IsOpen = true };
 
                 Press(Descendants(ribbon).OfType<Button>().Single(button => Id(button) == used));
 
@@ -225,26 +225,26 @@ public class ContentOffersTests
     });
 
     [TestMethod]
-    public void AButtonThatTakesSomethingAwayIsDrawnInTheColourForDanger() => UiThread.Run(() =>
+    public void AButtonThatTakesSomethingAwayIsDrawnInTheColourForDanger() => VisualsSession.OnUi(() =>
     {
         var ribbon = new DiagramRibbon([new MiniRibbonButton("delete", "Delete", _ => null) { Warns = true }, new MiniRibbonButton("copy", "Copy", _ => null)], _ => { });
         var buttons = Descendants(ribbon).OfType<Button>().ToList();
-        var danger = Application.Current?.TryFindResource("DangerBrush") as System.Windows.Media.SolidColorBrush;
+        var danger = Application.Current?.TryFindResource("DangerBrush", out var found) == true ? found as Avalonia.Media.ISolidColorBrush : null;
 
-        var warned = (System.Windows.Media.SolidColorBrush)buttons.Single(button => Id(button) == "Diagram_Ribbon_delete").Foreground;
-        var plain = (System.Windows.Media.SolidColorBrush)buttons.Single(button => Id(button) == "Diagram_Ribbon_copy").Foreground;
+        var warned = (Avalonia.Media.ISolidColorBrush)buttons.Single(button => Id(button) == "Diagram_Ribbon_delete").Foreground;
+        var plain = (Avalonia.Media.ISolidColorBrush)buttons.Single(button => Id(button) == "Diagram_Ribbon_copy").Foreground;
 
-        Assert.AreEqual(danger?.Color ?? System.Windows.Media.Colors.Firebrick, warned.Color);
+        Assert.AreEqual(danger?.Color ?? Avalonia.Media.Colors.Firebrick, warned.Color);
         Assert.AreNotEqual(warned.Color, plain.Color);
     });
 
     [TestMethod]
     [CoversNode("markdown-context-menu")]
     public void NothingIsOfferedToAReaderWhoMayNotWrite() =>
-        Assert.AreEqual(0, ContentLanguages.Markdown.Editing.Ribbon(new ContentAsk(string.Empty, ContentDocument.Of("words\n")) { IsReadOnly = true, Medium = WpfMedium.OnThisThread, Style = WpfStyles.Dark }).Count);
+        Assert.AreEqual(0, ContentLanguages.Markdown.Editing.Ribbon(new ContentAsk(string.Empty, ContentDocument.Of("words\n")) { IsReadOnly = true, Medium = AvaloniaMedium.OnThisThread, Style = AvaloniaStyles.Dark }).Count);
 
     [TestMethod]
-    public void EveryOfferIsSomethingAReaderCanRead() => UiThread.Run(() =>
+    public void EveryOfferIsSomethingAReaderCanRead() => VisualsSession.OnUi(() =>
     {
         // A verb is what the renderer calls it; what a reader sees is words.
         Assert.AreEqual(Str.Get("Markdown.Ribbon.Copy"), RibbonMarks.Names(new LayoutIntent(LayoutVerbs.Copy)));
@@ -259,19 +259,19 @@ public class ContentOffersTests
 
     /// <summary>What copying <paramref name="chosen"/> out of <paramref name="source"/> would put on a clipboard.</summary>
     private static ContentCopy Copied(string source, (int Start, int Length)? chosen) =>
-        new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Light).CopyOf(ContentDocument.Of(source), chosen);
+        new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).CopyOf(ContentDocument.Of(source), chosen);
 
-    private static ContentAsk Ask(string named, string source) => new(named, ContentDocument.Of(source)) { Medium = WpfMedium.OnThisThread, Style = WpfStyles.Dark };
+    private static ContentAsk Ask(string named, string source) => new(named, ContentDocument.Of(source)) { Medium = AvaloniaMedium.OnThisThread, Style = AvaloniaStyles.Dark };
 
     /// <summary>The handle a journey presses a button by.</summary>
-    private static string Id(Button button) => System.Windows.Automation.AutomationProperties.GetAutomationId(button);
+    private static string Id(Button button) => Avalonia.Automation.AutomationProperties.GetAutomationId(button);
 
-    private static void Press(Button button) => button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+    private static void Press(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
-    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    private static IEnumerable<object> Descendants(ILogical root)
     {
-        var seen = new HashSet<DependencyObject>();
-        var pending = new Stack<DependencyObject>([root]);
+        var seen = new HashSet<object>();
+        var pending = new Stack<object>([root]);
 
         while (pending.Count > 0)
         {
@@ -280,18 +280,15 @@ public class ContentOffersTests
 
             yield return node;
 
-            if (node is FrameworkElement element)
-                foreach (var child in LogicalTreeHelper.GetChildren(element).OfType<DependencyObject>())
+            if (node is ILogical logical)
+                foreach (var child in logical.LogicalChildren)
                     pending.Push(child);
 
             if (node is ItemsControl items)
-                foreach (var child in items.Items.OfType<DependencyObject>())
+                foreach (var child in items.Items.OfType<ILogical>())
                     pending.Push(child);
 
-            if (node is ContentControl { Content: DependencyObject content }) pending.Push(content);
-            if (node is System.Windows.Controls.Border { Child: { } inner }) pending.Push(inner);
-            if (node is Panel panel)
-                foreach (DependencyObject child in panel.Children) pending.Push(child);
+            if (node is ContentControl { Content: ILogical content }) pending.Push(content);
         }
     }
 }

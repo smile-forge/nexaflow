@@ -11,8 +11,7 @@ namespace Nexaflow.Tests.Features.Logs.UI;
 /// ActionStrip button (not a default-mapping double-click), then exercises the toolbar — the level
 /// highlight toggles, the pause/follow monitoring toggles, the highlight-term box, the encoding
 /// selector, the line-numbers toggle, the filter-pattern box with its clear cross, the time range, and the zoom chip — soft-asserting each
-/// so a single gap doesn't hide the rest. The buffer is read-only, so toggling these controls does not mutate the sample file. The page
-/// ships with the Avalonia app, so it runs with NEXAFLOW_TEST_JOURNEY_APP=Shell.
+/// so a single gap doesn't hide the rest. The buffer is read-only, so toggling these controls does not mutate the sample file.
 ///
 /// Interactive desktop only — run with --filter "TestCategory=UI".
 /// </summary>

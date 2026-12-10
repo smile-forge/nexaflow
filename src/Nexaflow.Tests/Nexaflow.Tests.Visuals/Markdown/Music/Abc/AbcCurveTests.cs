@@ -1,12 +1,12 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows.Media;
+using Avalonia.Media;
 using Nexaflow.Tests.Features.Fixtures;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Music.Abc;
@@ -31,7 +31,7 @@ public class AbcCurveTests
     [TestMethod]
     public void ATieInsideABarGathersTheTwoNotesItJoins() => UiThread.Run(() =>
     {
-        var layout = Laying.Engraved("abc", "X:1\nL:1/4\nK:C\nA- A B c |\n", 700, WpfStyles.Light);
+        var layout = Laying.Engraved("abc", "X:1\nL:1/4\nK:C\nA- A B c |\n", 700, AvaloniaStyles.Light);
 
         // Written as two groups, so the two notes are siblings in the bar. Written as one — `A-A` —
         // they would be siblings inside that written group instead and the tie would gather there: the
@@ -51,7 +51,7 @@ public class AbcCurveTests
         // Gathering these two would mean lifting a note out of each bar, and a bar that no longer holds
         // its own notes can never be selected as one. The line is the smallest thing that reaches across
         // a bar line, so that is where the tie goes.
-        var layout = Laying.Engraved("abc", "X:1\nL:1/4\nK:C\nA B-|B c |\n", 700, WpfStyles.Light);
+        var layout = Laying.Engraved("abc", "X:1\nL:1/4\nK:C\nA B-|B c |\n", 700, AvaloniaStyles.Light);
 
         var set = Only(layout, "tie-set");
 
@@ -68,7 +68,7 @@ public class AbcCurveTests
         // nodes, and a note moved out of its bar is a bar that can no longer be selected whole.
         foreach (var (what, abc) in AbcConstructs.Everything)
         {
-            var layout = Laying.Engraved("abc", abc, 700, WpfStyles.Light);
+            var layout = Laying.Engraved("abc", abc, 700, AvaloniaStyles.Light);
 
             foreach (var note in layout.Root.SelfAndDescendants().Where(n => Kind(n) is "note" or "rest"))
                 Assert.IsTrue(note.Ancestors().Any(a => Kind(a) == "measure"),
@@ -81,7 +81,7 @@ public class AbcCurveTests
     {
         // "The two notes, note-sets or beam groups the curve connects" — whatever the two ends turn out
         // to be at the level they share, which for a note slurred to a beamed run is the run.
-        var layout = Laying.Engraved("abc", "X:1\nL:1/8\nK:C\nA2(A2 GFGA) |\n", 700, WpfStyles.Light);
+        var layout = Laying.Engraved("abc", "X:1\nL:1/8\nK:C\nA2(A2 GFGA) |\n", 700, AvaloniaStyles.Light);
 
         var set = Only(layout, "slur-set");
 
@@ -96,7 +96,7 @@ public class AbcCurveTests
         // paints it twice and measures it twice, both invisibly.
         foreach (var (what, abc) in AbcConstructs.Everything)
         {
-            var layout = Laying.Engraved("abc", abc, 700, WpfStyles.Light);
+            var layout = Laying.Engraved("abc", abc, 700, AvaloniaStyles.Light);
             var seen = new HashSet<LayoutPiece>();
 
             foreach (var node in layout.Root.SelfAndDescendants())

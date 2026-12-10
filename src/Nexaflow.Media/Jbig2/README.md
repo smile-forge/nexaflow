@@ -61,4 +61,4 @@ changed. It is held to two references:
 ## Licence
 
 The Apache License 2.0: [LICENSE](LICENSE) and [NOTICE](NOTICE) beside this file, the header of each source file, and
-the entry in `src/Nexaflow.Core/Assets/ThirdPartyNotices.md`.
+the entry in `src/Nexaflow.Shell/Assets/ThirdPartyNotices.md`.

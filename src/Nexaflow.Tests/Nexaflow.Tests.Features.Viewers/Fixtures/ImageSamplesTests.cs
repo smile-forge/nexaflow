@@ -1,5 +1,5 @@
 using System.IO;
-using System.Windows.Media.Imaging;
+using Windows.Graphics.Imaging;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.Features.Fixtures;
@@ -26,9 +26,15 @@ public class ImageSamplesTests
         {
             Assert.IsTrue(File.Exists(path), $"sample not generated: {path}");
 
-            using var fs = File.OpenRead(path);
-            var frame = BitmapFrame.Create(fs, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
-            Assert.IsTrue(frame.PixelWidth > 0 && frame.PixelHeight > 0, $"did not decode as an image: {path}");
+            // Decoded whole by Windows' own codecs, which read every format the samples are written in.
+            var (width, height) = Task.Run(async () =>
+            {
+                using var file = File.OpenRead(path);
+                var decoder = await BitmapDecoder.CreateAsync(file.AsRandomAccessStream());
+                await decoder.GetPixelDataAsync();
+                return (decoder.PixelWidth, decoder.PixelHeight);
+            }).GetAwaiter().GetResult();
+            Assert.IsTrue(width > 0 && height > 0, $"did not decode as an image: {path}");
         }
     }
 }

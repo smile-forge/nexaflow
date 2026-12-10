@@ -134,10 +134,11 @@ public class JsonViewModelTests
             vm.SetTextModeCommand.Execute(null);
 
             var inline = vm.DisplayItems.OfType<JsonInlineTextDisplayItem>().Single();
+            var document = inline.Document;
 
-            Assert.AreEqual(inline.RawJson, inline.Document.ToString());
-            Assert.IsFalse(inline.Document.IsDirty);
-            Assert.AreSame(inline.Document, inline.Document, "the row keeps its one document, which a recycled editor is given again");
+            Assert.AreEqual(inline.RawJson, document.ToString());
+            Assert.IsFalse(document.IsDirty);
+            Assert.AreSame(document, inline.Document, "the row keeps its one document, which a recycled editor is given again");
         }
         finally { File.Delete(path); }
     }
@@ -408,7 +409,7 @@ public class JsonViewModelTests
         var path = WriteTempJson(sb.ToString());
 
         // The page chains its reads through the UI thread; here that is a queue turned by hand, as the dispatcher would.
-        var queue = new System.Collections.Generic.Queue<Action>();
+        var queue = new System.Collections.Concurrent.ConcurrentQueue<Action>();
         var shell = Substitute.For<IShellServices>();
         shell.RunOnUiAsync(Arg.Any<Action>()).Returns(ci => { queue.Enqueue(ci.Arg<Action>()); return Task.CompletedTask; });
         var vm = new JsonViewModel(path, VirtualFileSystem.Instance, new JsonPathEvaluator(), shell);
@@ -424,8 +425,8 @@ public class JsonViewModelTests
                 var count = vm.DisplayItems.Count;
                 vm.SetVisibleRange(count - 30, count - 1);
                 vm.TriggerVirtualLoads();
-                for (var wait = 0; wait < 200 && queue.Count == 0; wait++) await Task.Delay(5);
-                while (queue.Count > 0) queue.Dequeue()();
+                for (var wait = 0; wait < 200 && queue.IsEmpty; wait++) await Task.Delay(5);
+                while (queue.TryDequeue(out var next)) next();
 
                 var rows  = vm.DisplayItems.Skip(1).ToList();
                 var order = rows.Select(r => r is JsonVirtualDisplayItem v ? v.RootChildIndex : r.Node.Index ?? -1).ToList();
@@ -526,7 +527,11 @@ public class JsonViewModelTests
             sb.Append($"  {{ \"id\": {i}, \"name\": \"item_{i}\" }}").Append(i < 29999 ? ",\n" : "\n");
         sb.Append("]\n");
         var path = WriteTempJson(sb.ToString());
-        var vm = new JsonViewModel(path, VirtualFileSystem.Instance, new JsonPathEvaluator(), Substitute.For<IShellServices>());
+        // A read is taken in on the UI thread; here that is a queue turned by hand, as the dispatcher would.
+        var queue = new System.Collections.Concurrent.ConcurrentQueue<Action>();
+        var shell = Substitute.For<IShellServices>();
+        shell.RunOnUiAsync(Arg.Any<Action>()).Returns(ci => { queue.Enqueue(ci.Arg<Action>()); return Task.CompletedTask; });
+        var vm = new JsonViewModel(path, VirtualFileSystem.Instance, new JsonPathEvaluator(), shell);
         try
         {
             await vm.LoadAsync(CancellationToken.None);
@@ -534,7 +539,11 @@ public class JsonViewModelTests
 
             // The first placeholder past what was read, picked as a click or End picks one; picking it reads it in.
             vm.SelectedDisplayItem = vm.DisplayItems.OfType<JsonVirtualDisplayItem>().First();
-            for (var wait = 0; wait < 200 && vm.SelectedDisplayItem is JsonVirtualDisplayItem; wait++) await Task.Delay(10);
+            for (var wait = 0; wait < 200 && vm.SelectedDisplayItem is JsonVirtualDisplayItem; wait++)
+            {
+                await Task.Delay(10);
+                while (queue.TryDequeue(out var next)) next();
+            }
 
             Assert.IsInstanceOfType<JsonTreeDisplayItem>(vm.SelectedDisplayItem, "the item it stood for is picked once it arrives");
             Assert.AreEqual(50, vm.SelectedNode!.Index);

@@ -5,14 +5,14 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Threading;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Threading;
 
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
@@ -57,8 +57,8 @@ public partial class MarkdownLayoutBench
         var surface = new NexaTextSurface
         {
             IsReadOnly = false,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Palette = WpfStyles.Dark,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            Palette = AvaloniaStyles.Dark,
         };
 
         var window = Hosted(surface);
@@ -153,15 +153,14 @@ public partial class MarkdownLayoutBench
     }
 
     /// <summary>A window holding <paramref name="surface"/>, off the desktop but shown: what is not shown is neither laid out nor painted.</summary>
-    private static Window Hosted(FrameworkElement content) => new()
+    private static Window Hosted(Control content) => new()
     {
         Width = Room + 40,
         Height = Screen.Height,
-        Left = -32000,
-        Top = 0,
+        Position = new PixelPoint(-32000, 0),
         ShowActivated = false,
         ShowInTaskbar = false,
-        WindowStyle = WindowStyle.None,
+        WindowDecorations = WindowDecorations.None,
         Content = content,
     };
 
@@ -245,7 +244,7 @@ public partial class MarkdownLayoutBench
     /// view of its own the window's size — for what the engine alone answers: what is under the pointer, a drag, a carry.
     /// </summary>
     private static ShownEngine OnItsOwn(string text, string? writtenIn = null) =>
-        new(text, writtenIn, WpfStyles.Dark, room: Room, view: new Size(Room, Screen.Height));
+        new(text, writtenIn, AvaloniaStyles.Dark, room: Room, view: new Size(Room, Screen.Height));
 
     /// <summary>
     /// The middle of a run of timings, the one nine in ten come under, and the worst — a reader notices the worst, and a step that

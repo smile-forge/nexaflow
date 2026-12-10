@@ -1,5 +1,5 @@
-using Nexaflow.Core.Models;
-using Nexaflow.Core.Services;
+using Nexaflow.Shell.Models;
+using Nexaflow.Shell.Services;
 using Nexaflow.Tests.Fixtures;
 using TaskStatus = Nexaflow.Session.Models.TaskStatus;
 

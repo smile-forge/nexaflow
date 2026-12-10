@@ -10,6 +10,7 @@ using Nexaflow.Features.WindowsFileSystem.ViewModels;
 using Nexaflow.IO.Common;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.FilePane;
+using Nexaflow.Tests.Features.Infrastructure;
 
 namespace Nexaflow.Tests.Features.WindowsFileSystem;
 
@@ -17,6 +18,10 @@ namespace Nexaflow.Tests.Features.WindowsFileSystem;
 /// What keeps the browser quick to answer: a folder opened replaces the rows shown rather than emptying the list first, so
 /// the list re-binds its rows instead of making new ones; and the action strip answers a selection at once, holds a run of
 /// changes until it settles, and keeps the tiles it already shows.
+/// <para>
+/// Each test runs on one pumped thread, as the page does on its UI thread: the strip is worked out across an await and its tiles
+/// laid down where it resumes, so without the pump they are changed on a pool thread while the test reads them.
+/// </para>
 /// </summary>
 [TestClass]
 [CoversNode("winfs-filelist")]
@@ -98,7 +103,7 @@ public class FileBrowserResponsivenessTests
     // ── The folder left behind ────────────────────────────────────────────────
 
     [TestMethod]
-    public async Task OpeningAFolder_ReplacesTheRowsShown_WithoutEmptyingTheListFirst()
+    public void OpeningAFolder_ReplacesTheRowsShown_WithoutEmptyingTheListFirst() => AsyncPump.Run(async () =>
     {
         var left = Path.Combine(_scratch, "left");
         var next = Path.Combine(_scratch, "next");
@@ -117,10 +122,10 @@ public class FileBrowserResponsivenessTests
         Assert.IsFalse(emptied, "the list never went empty between the two folders");
         Assert.IsFalse(vm.Model.Listing.HoldsPreviousFolder, "the next folder's rows replaced them");
         CollectionAssert.AreEqual(new[] { "c.txt" }, vm.Model.Listing.Entries.Select(e => e.Name).ToArray());
-    }
+    });
 
     [TestMethod]
-    public async Task AFolderSlowToAnswer_HasTheFolderLeftBehindTakenDown_OnceItsGraceIsUp()
+    public void AFolderSlowToAnswer_HasTheFolderLeftBehindTakenDown_OnceItsGraceIsUp() => AsyncPump.Run(async () =>
     {
         var left = Path.Combine(_scratch, "left");
         var next = Path.Combine(_scratch, "next");
@@ -142,10 +147,10 @@ public class FileBrowserResponsivenessTests
         Assert.AreEqual(0, rowsWhenTakenDown, "past its grace the folder left behind comes down, and the list shows it is reading");
         Assert.IsFalse(vm.Model.Listing.HoldsPreviousFolder);
         CollectionAssert.AreEqual(new[] { "c.txt" }, vm.Model.Listing.Entries.Select(e => e.Name).ToArray());
-    }
+    });
 
     [TestMethod]
-    public async Task OpeningAFolderFromThisPc_LeavesNoPlaceStanding()
+    public void OpeningAFolderFromThisPc_LeavesNoPlaceStanding() => AsyncPump.Run(async () =>
     {
         // This PC's places are shown by the drive list; the file list a folder opens into must not show them.
         var left = Path.Combine(_scratch, "left");
@@ -161,13 +166,13 @@ public class FileBrowserResponsivenessTests
 
         Assert.IsFalse(held);
         Assert.IsFalse(vm.Model.Listing.Entries.Any(e => e.Place is not null), "only the folder's rows are listed");
-    }
+    });
 
     // ── The action strip ──────────────────────────────────────────────────────
 
     [TestMethod]
     [CoversNode("winfs-action-strip")]
-    public async Task ASelection_IsAnsweredAtOnce_AndAChangeInsideTheRun_OnceItSettles()
+    public void ASelection_IsAnsweredAtOnce_AndAChangeInsideTheRun_OnceItSettles() => AsyncPump.Run(async () =>
     {
         var left = Path.Combine(_scratch, "left");
         // Copy path is offered for a folder selected, never for the open folder itself (an empty selection).
@@ -188,11 +193,11 @@ public class FileBrowserResponsivenessTests
 
         settle.Elapse();
         await Until(() => !OffersCopyPath(), "the strip for where the run ended");
-    }
+    });
 
     [TestMethod]
     [CoversNode("winfs-action-strip")]
-    public async Task MovingBetweenItemsOfferedTheSameActions_KeepsTheTilesShown()
+    public void MovingBetweenItemsOfferedTheSameActions_KeepsTheTilesShown() => AsyncPump.Run(async () =>
     {
         var left = Path.Combine(_scratch, "left");
         var vm = Browse(left, typeof(CopyPaths));
@@ -212,5 +217,5 @@ public class FileBrowserResponsivenessTests
 
         Assert.AreEqual(0, changes, "the strip did not change: the same actions, the same tiles");
         CollectionAssert.AreEqual(tiles, vm.FileActions.ToList());
-    }
+    });
 }

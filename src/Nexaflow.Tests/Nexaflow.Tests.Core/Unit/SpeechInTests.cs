@@ -1,7 +1,7 @@
 using System.IO;
 
-using Nexaflow.Core.Models;
-using Nexaflow.Core.Services;
+using Nexaflow.Shell.Models;
+using Nexaflow.Shell.Services;
 using Nexaflow.Providers.Common;
 using Nexaflow.Tests.Core.Unit.Voice;
 using Nexaflow.Tests.Fixtures;

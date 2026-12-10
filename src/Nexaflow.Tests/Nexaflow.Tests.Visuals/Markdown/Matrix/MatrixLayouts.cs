@@ -1,14 +1,15 @@
 using System;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Nexaflow.Markdown.Matrix;
 using Nexaflow.Markdown.Layout.Matrix;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
+using Avalonia.Controls;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Matrix;
 
@@ -30,29 +31,28 @@ internal static class MatrixLayouts
                 .OfType<GeometryMark>()];
 
     /// <summary>How much of the page the module ink covers.</summary>
-    public static double InkedArea(Laid laid) => Ink(laid).Sum(mark => mark.Shape.Geometry().GetArea(0.01, ToleranceType.Absolute));
+    public static double InkedArea(Laid laid) => Ink(laid).Sum(mark => mark.Shape.Area());
 
     /// <summary>
     /// Lays <paramref name="element"/> out at 96 dpi, rasterises it, and samples the middle of each module back into
     /// a matrix — what a scanner does, minus finding the code in a photograph.
     /// </summary>
-    public static IModuleMatrix ReadBack(FrameworkElement element, int width, int height, MatrixSettings settings,
+    public static IModuleMatrix ReadBack(Control element, int width, int height, MatrixSettings settings,
                                          double rowHeight = 1)
     {
+        VisualsSession.Staged(element);
         element.Margin = default;   // the block spacing is layout, not part of the picture
 
         element.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         element.Arrange(new Rect(element.DesiredSize));
         element.UpdateLayout();
 
-        var bitmap = new RenderTargetBitmap(
-            (int)Math.Ceiling(element.DesiredSize.Width), (int)Math.Ceiling(element.DesiredSize.Height),
-            96, 96, PixelFormats.Pbgra32);
+        using var bitmap = new RenderTargetBitmap(
+            new PixelSize((int)Math.Ceiling(element.DesiredSize.Width), (int)Math.Ceiling(element.DesiredSize.Height)), new Vector(96, 96));
         bitmap.Render(element);
 
-        int stride = bitmap.PixelWidth * 4;
-        var pixels = new byte[stride * bitmap.PixelHeight];
-        bitmap.CopyPixels(pixels, stride, 0);
+        int stride = bitmap.PixelSize.Width * 4;
+        var pixels = bitmap.Bgra();
 
         double cell = settings.CellSize;
         double pitch = cell * rowHeight;
@@ -65,7 +65,7 @@ internal static class MatrixLayouts
                 int py = (int)(settings.Margin * cell + (y + 0.5) * pitch);
                 int i = py * stride + px * 4;
 
-                // Pbgra32: B, G, R, A. A dark module is far from the near-white ground, so the midpoint separates
+                // B, G, R, A. A dark module is far from the near-white ground, so the midpoint separates
                 // them without needing to know either colour.
                 modules[x, y] = (pixels[i] + pixels[i + 1] + pixels[i + 2]) / 3 < 128;
             }

@@ -116,9 +116,9 @@ internal static class EditCheck
         var touched  = files.Select(f => f.RelativePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var host   = HostFor(codeRoot);
-        var report = files.Any(f => IsCSharp(f.RelativePath) || f.RelativePath.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase))
+        var report = files.Any(f => IsCSharp(f.RelativePath) || TreeSitterLanguages.IsXamlView(f.RelativePath))
             ? host.Check(
-                [.. files.Where(f => IsCSharp(f.RelativePath) || f.RelativePath.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase))
+                [.. files.Where(f => IsCSharp(f.RelativePath) || TreeSitterLanguages.IsXamlView(f.RelativePath))
                          .Select(f => new SourceChange(Full(codeRoot, f.RelativePath), f.Before, f.After))],
                 [.. mentions.Where(m => IsCSharp(m.RelativePath) && !touched.Contains(m.RelativePath))
                             .Select(m => Full(codeRoot, m.RelativePath)).Distinct(StringComparer.OrdinalIgnoreCase)],
@@ -154,13 +154,13 @@ internal static class EditCheck
             }
 
             byCompiler = false;
-            uses.AddRange(mentions.Where(m => !m.RelativePath.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase)
+            uses.AddRange(mentions.Where(m => !TreeSitterLanguages.IsXamlView(m.RelativePath)
                                            && m.Text.Contains(declaration.Name, StringComparison.Ordinal)
                                            && !touched.Contains(m.RelativePath))
                                   .Select(m => new Use(m.RelativePath, m.Line, m.Owner)));
         }
 
-        var views = mentions.Where(m => m.RelativePath.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase)).ToList();
+        var views = mentions.Where(m => TreeSitterLanguages.IsXamlView(m.RelativePath)).ToList();
         return new Findings(names, uses.Distinct().ToList(), byCompiler, views, report, notSearched.Distinct().ToList());
     }
 
@@ -297,7 +297,7 @@ internal static class EditCheck
                 {
                     if (!NotSource.Contains(name)) pending.Push(entry);
                 }
-                else if (name.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase))
+                else if (name.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) || TreeSitterLanguages.IsXamlView(name))
                     yield return Relative(codeRoot, entry);
             }
         }

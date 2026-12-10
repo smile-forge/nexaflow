@@ -2,10 +2,10 @@ using System.Linq;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Latex;
 
-using Point = System.Windows.Point;
+using Point = Avalonia.Point;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine.Latex;
 

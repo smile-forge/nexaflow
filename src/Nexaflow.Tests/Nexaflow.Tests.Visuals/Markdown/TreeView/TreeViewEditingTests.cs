@@ -1,19 +1,21 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.TreeView;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
+using Avalonia.LogicalTree;
+using Avalonia.Interactivity;
 
 namespace Nexaflow.Tests.Visuals.Markdown.TreeView;
 
@@ -43,7 +45,7 @@ public class TreeViewEditingTests
         });
 
     [TestMethod]
-    public void TypingInALabelChangesTheLabel_AndASpaceKeepsItBare() => UiThread.Run(() =>
+    public void TypingInALabelChangesTheLabel_AndASpaceKeepsItBare() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             Assert.IsFalse(tree.IsReadOnly, "a tree view's labels are written in");
@@ -57,7 +59,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void WhatWouldReadAsSomethingElseInABareLabelPutsItInQuotes() => UiThread.Run(() =>
+    public void WhatWouldReadAsSomethingElseInABareLabelPutsItInQuotes() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             PressPast(tree, "a.ts");
@@ -69,7 +71,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void EnterPutsANodeInAfterIt_AndWhatIsTypedNamesItBare() => UiThread.Run(() =>
+    public void EnterPutsANodeInAfterIt_AndWhatIsTypedNamesItBare() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             PressPast(tree, "a.ts");
@@ -82,7 +84,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void InADrawnTreeEnterDrawsTheTreeAgainRoundTheNewNode() => UiThread.Run(() =>
+    public void InADrawnTreeEnterDrawsTheTreeAgainRoundTheNewNode() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             PressPast(tree, "b.ts");
@@ -94,7 +96,7 @@ public class TreeViewEditingTests
         }, Drawn));
 
     [TestMethod]
-    public void TabTakesANodeIntoTheOneBeforeIt() => UiThread.Run(() =>
+    public void TabTakesANodeIntoTheOneBeforeIt() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             PressPast(tree, "README.md");
@@ -105,7 +107,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void BackspaceInALabelWithNothingInItTakesTheNodeOut() => UiThread.Run(() =>
+    public void BackspaceInALabelWithNothingInItTakesTheNodeOut() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             PressPast(tree, "a.ts");
@@ -116,7 +118,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void BackspaceAtTheStartOfABareLabelTakesNothingOfWhatSaysWhereItStands() => UiThread.Run(() =>
+    public void BackspaceAtTheStartOfABareLabelTakesNothingOfWhatSaysWhereItStands() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             var written = tree.Source;
@@ -127,7 +129,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void ARightClickOnANodeOffersWhatCanBeDoneToIt_AndWhatItCanBeTurnedInto() => UiThread.Run(() =>
+    public void ARightClickOnANodeOffersWhatCanBeDoneToIt_AndWhatItCanBeTurnedInto() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             var ribbon = Ribbon(editor, Row(tree.Laid, "a.ts"));
@@ -143,7 +145,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void AsAFolderAndAsAFileTurnANodeIntoTheOtherByItsSlash() => UiThread.Run(() =>
+    public void AsAFolderAndAsAFileTurnANodeIntoTheOtherByItsSlash() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             Click(Ribbon(editor, Row(tree.Laid, "README.md")), "treeview.kind");
@@ -154,7 +156,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void MovingALevelInOrOutIsOfferedOnlyWhereTheNodeCanGo() => UiThread.Run(() =>
+    public void MovingALevelInOrOutIsOfferedOnlyWhereTheNodeCanGo() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             // a.ts is the first under src: nothing before it to go under, but src to come out of.
@@ -173,7 +175,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void ShowIconsAndHideIconsWriteTheFrontMatter_AndAreOfferedAnywhereInTheTree() => UiThread.Run(() =>
+    public void ShowIconsAndHideIconsWriteTheFrontMatter_AndAreOfferedAnywhereInTheTree() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             var ribbon = Ribbon(editor, Row(tree.Laid, "a.ts"));
@@ -192,7 +194,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void AddingADescriptionPutsTheCaretWhereItIsWritten() => UiThread.Run(() =>
+    public void AddingADescriptionPutsTheCaretWhereItIsWritten() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             Click(Ribbon(editor, Row(tree.Laid, "a.ts")), "treeview.describe");
@@ -203,7 +205,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void AButtonPressedOnTheRibbonGivesTheKeyboardBackWithTheCaretWhereTheReaderWritesNext() => UiThread.Run(() =>
+    public void AButtonPressedOnTheRibbonGivesTheKeyboardBackWithTheCaretWhereTheReaderWritesNext() => VisualsSession.OnUi(() =>
         MarkdownEditorHarness.Run("Files:\n\n```treeview\n" + Tree + "\n```\n", editor =>
         {
             // The control's own business, so the control: a ribbon opened on it, a button on the ribbon taking the keyboard, and the
@@ -211,13 +213,13 @@ public class TreeViewEditingTests
             Assert.IsTrue(editor.ShowContextRibbon(Clear(editor.LaidOut, Row(editor.LaidOut, "a.ts"), 0.5)), "a right-click on a node opens the ribbon");
             var shown = editor.ContextRibbon!;
             var button = Logical(shown.Child).OfType<Button>()
-                .Single(button => System.Windows.Automation.AutomationProperties.GetAutomationId(button) == "Diagram_Ribbon_treeview.insert.after");
+                .Single(button => Avalonia.Automation.AutomationProperties.GetAutomationId(button) == "Diagram_Ribbon_treeview.insert.after");
 
             // What a press on it does first: the button takes the keyboard.
             Assert.IsTrue(button.Focus(), "a button on the ribbon takes the keyboard when pressed");
             Assert.IsFalse(MarkdownEditorHarness.HasKeyboard(editor));
 
-            button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             MarkdownEditorHarness.Pump();
 
             Assert.IsFalse(shown.IsOpen, "a button pressed takes the ribbon away");
@@ -226,7 +228,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void ANodeDraggedOntoTheMiddleOfAnotherGoesInsideIt_AndOntoItsTopInFrontOfIt() => UiThread.Run(() =>
+    public void ANodeDraggedOntoTheMiddleOfAnotherGoesInsideIt_AndOntoItsTopInFrontOfIt() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             Drag(tree, Row(tree.Laid, "README.md"), Row(tree.Laid, "b.ts"), 0.5);
@@ -234,7 +236,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void ANodeDraggedOntoTheTopOfAnotherGoesInFrontOfIt() => UiThread.Run(() =>
+    public void ANodeDraggedOntoTheTopOfAnotherGoesInFrontOfIt() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             Drag(tree, Row(tree.Laid, "b.ts"), Row(tree.Laid, "a.ts"), 0.1);
@@ -242,7 +244,7 @@ public class TreeViewEditingTests
         }));
 
     [TestMethod]
-    public void DeleteTakesAChosenFolderOutWithEverythingInIt() => UiThread.Run(() =>
+    public void DeleteTakesAChosenFolderOutWithEverythingInIt() => VisualsSession.OnUi(() =>
         InADocument((editor, tree) =>
         {
             tree.BeginPointerSelect(Clear(tree.Laid, Row(tree.Laid, "src"), 0.5));
@@ -271,7 +273,7 @@ public class TreeViewEditingTests
     private static Rect Row(Laid laid, string label) =>
         laid.Root.SelfAndDescendants().First(piece => piece.Kind == TreeViewPiece.Row
                                                            && piece.SelfAndDescendants().Any(inner => inner.Kind == TreeViewPiece.Label && inner.Words?.Glyphs.Text == label))
-            .Bounds.ToWpf();
+            .Bounds.ToAvalonia();
 
     /// <summary>
     /// A point on a row, clear of its words and its ends — halfway between where its words end and where the row does —
@@ -279,7 +281,7 @@ public class TreeViewEditingTests
     /// </summary>
     private static Point Clear(Laid laid, Rect row, double down)
     {
-        var words = laid.Root.SelfAndDescendants().Where(piece => piece.Words is not null && piece.Bounds.ToWpf() is var at && at.Top >= row.Top - 0.5 && at.Bottom <= row.Bottom + 0.5);
+        var words = laid.Root.SelfAndDescendants().Where(piece => piece.Words is not null && piece.Bounds.ToAvalonia() is var at && at.Top >= row.Top - 0.5 && at.Bottom <= row.Bottom + 0.5);
         var end = words.Max(piece => piece.Bounds.Right);
 
         return new(end + ((row.Right - end) / 2), row.Top + (row.Height * down));
@@ -320,8 +322,8 @@ public class TreeViewEditingTests
 
     private static void Click(DiagramRibbon ribbon, string named)
     {
-        var button = Logical(ribbon).OfType<Button>().Single(button => System.Windows.Automation.AutomationProperties.GetAutomationId(button) == "Diagram_Ribbon_" + named);
-        button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        var button = Logical(ribbon).OfType<Button>().Single(button => Avalonia.Automation.AutomationProperties.GetAutomationId(button) == "Diagram_Ribbon_" + named);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         MarkdownEditorHarness.Pump();
     }
 
@@ -329,14 +331,7 @@ public class TreeViewEditingTests
 
     /// <summary>Whether the button <paramref name="named"/> is drawn so it can be pressed.</summary>
     private static bool Pressable(DiagramRibbon ribbon, string named) =>
-        Logical(ribbon).OfType<Button>().Single(button => System.Windows.Automation.AutomationProperties.GetAutomationId(button) == "Diagram_Ribbon_" + named).IsEnabled;
+        Logical(ribbon).OfType<Button>().Single(button => Avalonia.Automation.AutomationProperties.GetAutomationId(button) == "Diagram_Ribbon_" + named).IsEnabled;
 
-    private static IEnumerable<DependencyObject> Logical(DependencyObject from)
-    {
-        foreach (var child in LogicalTreeHelper.GetChildren(from).OfType<DependencyObject>())
-        {
-            yield return child;
-            foreach (var further in Logical(child)) yield return further;
-        }
-    }
+    private static IEnumerable<ILogical> Logical(ILogical from) => from.GetLogicalDescendants();
 }

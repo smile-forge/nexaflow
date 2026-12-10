@@ -68,33 +68,74 @@ internal sealed class OutlineShape(OutlineShape.Figure[] figures, bool evenOdd) 
             if (onlyFilled && !figure.Filled) continue;
 
             path.MoveTo(figure.Start.ToSkia());
-            foreach (var segment in figure.Segments)
-                switch (segment.Kind)
-                {
-                    case SegmentKind.Line:
-                        path.LineTo(segment.To.ToSkia());
-                        break;
-
-                    case SegmentKind.Quadratic:
-                        path.QuadTo(segment.First.ToSkia(), segment.To.ToSkia());
-                        break;
-
-                    case SegmentKind.Bezier:
-                        path.CubicTo(segment.First.ToSkia(), segment.Second.ToSkia(), segment.To.ToSkia());
-                        break;
-
-                    case SegmentKind.Arc:
-                        path.ArcTo((float)segment.First.X, (float)segment.First.Y, (float)segment.Second.X,
-                                   segment.Large ? SKPathArcSize.Large : SKPathArcSize.Small,
-                                   segment.Clockwise ? SKPathDirection.Clockwise : SKPathDirection.CounterClockwise,
-                                   (float)segment.To.X, (float)segment.To.Y);
-                        break;
-                }
+            foreach (var segment in figure.Segments) Append(path, segment);
 
             if (figure.Closed) path.Close();
         }
 
         return path;
+    }
+
+    protected override SKPath MakeStroked() => figures.All(figure => figure.Segments.All(segment => segment.Stroked)) ? Path : Traced();
+
+    /// <summary>
+    /// The stroked segments only: a run of them is a figure of its own, broken where a segment is unstroked, and a closed figure is
+    /// closed only where every segment of it is stroked — otherwise its closing edge is a stroked segment of the run it ends.
+    /// </summary>
+    private SKPath Traced()
+    {
+        var path = new SKPath { FillType = evenOdd ? SKPathFillType.EvenOdd : SKPathFillType.Winding };
+
+        foreach (var figure in figures)
+        {
+            var at = figure.Start;
+            var drawing = false;
+
+            foreach (var segment in figure.Segments)
+            {
+                if (segment.Stroked)
+                {
+                    if (!drawing) path.MoveTo(at.ToSkia());
+                    drawing = true;
+                    Append(path, segment);
+                }
+                else drawing = false;
+
+                at = segment.To;
+            }
+
+            if (!figure.Closed || at == figure.Start) continue;
+            if (!drawing) path.MoveTo(at.ToSkia());
+            path.LineTo(figure.Start.ToSkia());
+        }
+
+        return path;
+    }
+
+    /// <summary>One segment, drawn on from where the path stands.</summary>
+    private static void Append(SKPath path, Segment segment)
+    {
+        switch (segment.Kind)
+        {
+            case SegmentKind.Line:
+                path.LineTo(segment.To.ToSkia());
+                break;
+
+            case SegmentKind.Quadratic:
+                path.QuadTo(segment.First.ToSkia(), segment.To.ToSkia());
+                break;
+
+            case SegmentKind.Bezier:
+                path.CubicTo(segment.First.ToSkia(), segment.Second.ToSkia(), segment.To.ToSkia());
+                break;
+
+            case SegmentKind.Arc:
+                path.ArcTo((float)segment.First.X, (float)segment.First.Y, (float)segment.Second.X,
+                           segment.Large ? SKPathArcSize.Large : SKPathArcSize.Small,
+                           segment.Clockwise ? SKPathDirection.Clockwise : SKPathDirection.CounterClockwise,
+                           (float)segment.To.X, (float)segment.To.Y);
+                break;
+        }
     }
 
     /// <summary>One figure: where it starts, whether it is filled and closed, and its segments in order.</summary>

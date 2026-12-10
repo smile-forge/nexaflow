@@ -1,15 +1,15 @@
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using System.IO;
 using Nexaflow.Markdown.Latex;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Latex;
 using Nexaflow.Markdown.Engine.Editing;
@@ -320,7 +320,7 @@ public class MarkdownSampleRenderTests
     /// </summary>
     private static void Lays(string md, IEnumerable<ContentPart> fences, string what)
     {
-        var laid = Laying.Lay(null, md, 700, WpfStyles.Dark);
+        var laid = Laying.Lay(null, md, 700, AvaloniaStyles.Dark);
         Assert.IsTrue(laid.Draws, $"{what}: the document drew nothing");
 
         var drawn = laid.Root.SelfAndDescendants().Where(piece => piece.Part is not null).Select(piece => piece.Sits().Start).ToList();

@@ -11,7 +11,7 @@ using Nexaflow.Features.Json.Services;
 using Nexaflow.Features.Json.ViewModels;
 using Nexaflow.Tests.Features.Infrastructure;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Common.Controls;
+using Nexaflow.Visuals.Avalonia.Common.Controls;
 using NSubstitute;
 
 namespace Nexaflow.Tests.Features.Json;

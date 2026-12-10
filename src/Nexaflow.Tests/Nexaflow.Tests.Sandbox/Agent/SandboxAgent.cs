@@ -75,7 +75,7 @@ internal sealed class SandboxAgent : IDisposable
         Log(added.Count == 0 ? "Visual C++ runtime already present" : $"installed the Visual C++ runtime: {string.Join(", ", added)}");
 
         // The host's NEXAFLOW_TEST_* variables, which every journey run is given, are the agent's too: the app it launches to be
-        // looked at is the one the journeys drive (BuiltOutput.JourneyAppVariable), found in this session's copy of the build.
+        // looked at is the one the journeys drive (BuiltOutput.App), found in this session's copy of the build.
         foreach (var (name, value) in SessionFolder.ReadJson<Dictionary<string, string>>(_session.EnvironmentFile) ?? [])
             Environment.SetEnvironmentVariable(name, value);
 

@@ -232,10 +232,10 @@ public sealed class AvaloniaMedium : ILayoutMedium
     public LayoutShape Combine(LayoutShape a, LayoutShape b, ShapeCombine combine) => new CombinedShape((AvaloniaShape)a, (AvaloniaShape)b, combine);
 
     public LayoutShape Widen(LayoutShape shape, double thickness) =>
-        AvaloniaShape.Of(StrokeOutline.Of(((AvaloniaShape)shape).Path, thickness, null, new StrokeEnds()));
+        AvaloniaShape.Of(StrokeOutline.Of(((AvaloniaShape)shape).StrokedPath, thickness, null, new StrokeEnds()));
 
     /// <inheritdoc/>
-    public LayoutShape Widen(LayoutShape shape, LayoutStroke stroke) => AvaloniaShape.Of(((AvaloniaStroke)stroke).Outlined(((AvaloniaShape)shape).Path));
+    public LayoutShape Widen(LayoutShape shape, LayoutStroke stroke) => AvaloniaShape.Of(((AvaloniaStroke)stroke).Outlined(((AvaloniaShape)shape).StrokedPath));
 
     /// <inheritdoc/>
     /// <remarks>An outline's combination is worked out the first time it is asked about and kept, so resolving one is asking it now.</remarks>

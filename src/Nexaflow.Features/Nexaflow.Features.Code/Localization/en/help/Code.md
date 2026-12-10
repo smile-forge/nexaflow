@@ -21,7 +21,7 @@ Shows a source file with syntax colouring and an outline of its structure, and l
 - The class diagram has a box per type with its members, base classes and interfaces, and embedded code gets its own cluster. Members lists the top-level functions, for languages that have them.
 - Click any member row to jump to it. The jump follows the declaration, so it stays right as you edit above it.
 - Collapse the map with [the chevron in its header](locate:Code_MapToggle), or drag it wider; the width is remembered. A tab on the edge brings it back.
-- A `.xaml` file maps its `x:Class`, every `x:Name` and `x:Key`, its automation ids and its event handlers. The map keeps working while the file does not yet parse.
+- A `.axaml` or `.xaml` view maps its `x:Class`, every named element and `x:Key`, its automation ids and its event handlers. The map keeps working while the file does not yet parse.
 
 ## Editing and saving
 - Save with Ctrl+S, or from the toolbar, where the encoding and line-ending controls sit beside it. [Show me](locate:Editor_Encoding,Editor_Eol,Editor_Save)

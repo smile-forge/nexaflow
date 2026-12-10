@@ -1,10 +1,10 @@
 using System.Linq;
-using System.Windows;
-using System.Windows.Controls.Primitives;
+using Avalonia;
+using Avalonia.Controls.Primitives;
 
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -26,7 +26,7 @@ public class SurfaceBarsTests
     {
         var bar = Bar(surface);
 
-        Assert.AreEqual(Visibility.Visible, bar.Visibility, "nothing on the screen said the page runs on past it");
+        Assert.IsTrue(bar.IsVisible, "nothing on the screen said the page runs on past it");
         Assert.AreEqual(surface.ScrollableHeight, bar.Maximum, 1, "the bar stands for a page of another length");
         Assert.AreEqual(0, surface.VerticalOffset, "laying it moved the view");
     }, AsTyped));
@@ -43,13 +43,13 @@ public class SurfaceBarsTests
         MarkdownEditorHarness.Pump();
 
         Assert.AreEqual(0, surface.VerticalOffset, "the view was left past the end of what is there");
-        Assert.AreEqual(Visibility.Collapsed, Bar(surface).Visibility, "the bar stayed for a page that fits");
+        Assert.IsFalse(Bar(surface).IsVisible, "the bar stayed for a page that fits");
     }, AsTyped));
 
     [TestMethod]
     public void ThePage_IsLaidInTheViewLessTheRoomKeptRoundIt_SoNothingIsLaidUnderTheBar() => UiThread.Run(() => MarkdownEditorHarness.Run(Prose, surface =>
     {
-        Assert.AreEqual(Visibility.Visible, Bar(surface).Visibility);
+        Assert.IsTrue(Bar(surface).IsVisible);
         Assert.IsTrue(surface.ExtentWidth <= surface.ViewportWidth + 0.5,
                       $"the page, the room round it among it, was laid {surface.ExtentWidth:0} wide in a view {surface.ViewportWidth:0} wide: its last words stand past the view's edge");
     }, surface => surface.ContentPadding = new Thickness(30, 10, 30, 10)));
@@ -60,7 +60,7 @@ public class SurfaceBarsTests
 
     /// <summary>The bar the view scrolls down by.</summary>
     private static ScrollBar Bar(NexaTextSurface surface) =>
-        MarkdownEditorHarness.Drawn<ScrollBar>(surface) is { Orientation: System.Windows.Controls.Orientation.Vertical } bar
+        MarkdownEditorHarness.Drawn<ScrollBar>(surface) is { Orientation: Avalonia.Layout.Orientation.Vertical } bar
             ? bar
             : throw new AssertFailedException("the surface has no bar to scroll down by");
 

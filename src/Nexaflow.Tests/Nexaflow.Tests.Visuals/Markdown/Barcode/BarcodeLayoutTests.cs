@@ -1,13 +1,13 @@
 using System;
 using System.Linq;
-using System.Windows;
+using Avalonia;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Barcode;
 using Nexaflow.Markdown.Layout.Barcode;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -28,7 +28,7 @@ namespace Nexaflow.Tests.Visuals.Markdown.Barcode;
 public class BarcodeLayoutTests
 {
     /// <summary>A block laid out as a document being written lays it: somewhere its value can be put right in place.</summary>
-    private static Laid Written(string source) => Laying.Lay("barcode", source, style: WpfStyles.Dark, writing: true);
+    private static Laid Written(string source) => Laying.Lay("barcode", source, style: AvaloniaStyles.Dark, writing: true);
 
     private static LayoutPiece Root(string source) => Written(source).Root;
 
@@ -108,7 +108,7 @@ public class BarcodeLayoutTests
     {
         const string source = "format: CODE39\nvalue: MARKdOWN-39";
 
-        var looked = Laying.Lay("barcode", source, style: WpfStyles.Dark);
+        var looked = Laying.Lay("barcode", source, style: AvaloniaStyles.Dark);
         Assert.IsTrue(looked.ShowsSource, "only being looked at, there is nowhere to put it right but its source");
         Assert.AreEqual(ValueAt(source, "MARKdOWN-39"), looked.Trouble.Single().Start, "with the value marked");
 
@@ -218,7 +218,7 @@ public class BarcodeLayoutTests
         Assert.AreEqual(0, written.Trouble.Count, "nothing is wrong yet, there is only something still to write");
         Assert.AreEqual(source.Length, hole.Sits().Start, "and the hole stands where the value goes");
 
-        var looked = Laying.Lay("barcode", source, style: WpfStyles.Dark);
+        var looked = Laying.Lay("barcode", source, style: AvaloniaStyles.Dark);
         Assert.IsTrue(looked.ShowsSource, "only being read, a missing value is shown as written");
         Assert.AreEqual(source.IndexOf("value:", StringComparison.Ordinal), looked.Trouble.Single().Start, "with its line marked");
     });

@@ -117,13 +117,14 @@ public sealed class CompileHost
             var standing = 0;
             _loadedNow.Clear();
 
-            // A view is not compiled here - its generated code comes from the build - but the analyzers it is handed can be asked,
-            // before and after, as C# is compiled before and after.
+            // A change that is not C# is what its project hands its analyzers as an additional file - a view, WPF's or Avalonia's,
+            // whichever the caller counts as one. It is not compiled here - its generated code comes from the build - but
+            // those analyzers can be asked, before and after, as C# is compiled before and after.
             var viewsChecked    = new List<string>();
             var viewsIntroduced = new List<CompileProblem>();
             var viewsFixed      = new List<CompileProblem>();
             var viewsStanding   = 0;
-            foreach (var change in changes.Where(c => c.FullPath.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase)))
+            foreach (var change in changes.Where(c => !c.FullPath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)))
             {
                 if (ProjectOf(change.FullPath) is not { } owner)
                 {

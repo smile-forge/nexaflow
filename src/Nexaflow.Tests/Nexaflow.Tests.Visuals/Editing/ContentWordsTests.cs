@@ -1,14 +1,14 @@
 using System.Globalization;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Visuals.Markdown;
@@ -47,7 +47,7 @@ public class ContentWordsTests
             ? state.Document.ToString()[Number.Start..Number.End()]
             : double.Parse(state.Document.ToString()[Number.Start..Number.End()], CultureInfo.InvariantCulture).ToString("0.00", CultureInfo.InvariantCulture);
 
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("row", new SourceSpan(0, state.Document.ToString().Length));
 
         // A formatted view of its own source: pressing it shows what was written, which is what `writes` says.
@@ -61,7 +61,7 @@ public class ContentWordsTests
     }
 
     private static IShapedText Set(string text) =>
-        WpfMedium.OnThisThread.Shape(text, new Typeface("Segoe UI"), 12, Brushes.Black, null, CultureInfo.InvariantCulture);
+        AvaloniaMedium.OnThisThread.Shape(text, AvaloniaMedium.OnThisThread.Face(new Typeface("Segoe UI")), 12, Brushes.Black);
 
     private static ShownEngine Element(bool readOnly = false) => HandLaid.Engine(Source, (state, _) => Lay(state), readOnly, room: 400);
 

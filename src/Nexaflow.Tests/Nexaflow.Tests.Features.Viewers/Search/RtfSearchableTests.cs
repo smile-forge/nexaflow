@@ -6,7 +6,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.Search;
 using Nexaflow.Features.Rtf.ViewModels;
 using Nexaflow.Search;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Engine;
 

@@ -63,7 +63,7 @@ public class PictureMapTests
     }
 
     [TestMethod]
-    public void TheMap_PlacesThePicturesThatSayWhere_AndAPinListsItsPictures()
+    public async Task TheMap_PlacesThePicturesThatSayWhere_AndAPinListsItsPictures()
     {
         var dir = TestTemp.CreateSubdirectory("nexaflow-map-").FullName;
         try
@@ -79,7 +79,7 @@ public class PictureMapTests
             ];
             var shell = Substitute.For<IShellServices>();
             shell.RunOnUiAsync(Arg.Any<Action>()).Returns(call => { call.Arg<Action>()(); return Task.CompletedTask; });
-            using var vm = new ImageViewModel(paths, shell, ImageViewMode.Album, editing);
+            await using var vm = new ImageViewModel(paths, shell, ImageViewMode.Album, editing);
 
             vm.ViewMode = ImageViewMode.Map;
             Assert.IsTrue(Within(() => !vm.Map.IsReading && vm.Map.Places.Count == 2), "the two that say where");

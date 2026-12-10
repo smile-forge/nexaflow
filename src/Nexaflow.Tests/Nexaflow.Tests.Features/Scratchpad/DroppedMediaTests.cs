@@ -7,7 +7,7 @@ using Nexaflow.IO.Documents;
 
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+
 
 namespace Nexaflow.Tests.Features.Scratchpad;
 

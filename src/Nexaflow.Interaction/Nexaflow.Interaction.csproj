@@ -8,7 +8,7 @@
     question to confirm or answer, a draft's Save as, an undo history, a list filled in one change, a row's copied text. And
     the arithmetic of a view that pans and zooms (Viewport/): fit, cursor-anchored zoom, revealing a part, and the overview's
     mapping, which the pan/zoom surface draws with and a view-model keeping a view of its own reckons with.
-    Plain net10.0: WPF cannot get in. What turns Windows' drag into these is Nexaflow.Visuals.Common's (Dropping/).
+    Plain net10.0: no UI toolkit can get in. What turns Windows' drag into these is Nexaflow.Visuals.Avalonia.Common's (Dropping/).
   -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>

@@ -1,14 +1,14 @@
 using System;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Tests.Visuals.Editing;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Layout.Mermaid;
 using Nexaflow.Markdown.Engine.Editing;
 
@@ -25,7 +25,7 @@ public class DiagramConnectorTests
 {
     private static LayoutPiece Drawn(DiagramHead end, DiagramStroke? stroke = null, params LayoutPoint[] route)
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("page");
         DiagramConnector.Draw(build, "Edge", new TestPart(0, 3), route.Length > 0 ? route : [new LayoutPoint(0, 50), new LayoutPoint(100, 50)],
                               stroke ?? new DiagramStroke(Brushes.Black.Ink()), end: end);
@@ -69,17 +69,13 @@ public class DiagramConnectorTests
     });
 
     /// <summary>Every point a curved line comes to, the curve flattened to the lines it is drawn as.</summary>
-    private static Point[] Flattened(LayoutPiece edge) =>
-        [.. PathGeometry.CreateFromGeometry(edge.Marks.ToArray().OfType<GeometryMark>().First().Shape.Geometry())
-                        .GetFlattenedPathGeometry()
-                        .Figures
-                        .SelectMany(figure => figure.Segments.OfType<PolyLineSegment>().SelectMany(segment => segment.Points))];
+    private static Point[] Flattened(LayoutPiece edge) => edge.Marks.ToArray().OfType<GeometryMark>().First().Shape.CurvePoints();
 
     private static LayoutPiece Curved(DiagramHead end, params LayoutPoint[] route)
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("page");
-        DiagramConnector.Draw(build, "Edge", new TestPart(0, 3), route, new DiagramStroke(Brushes.Black.Ink()), end: end, curved: true);
+        DiagramConnector.Draw(build, "Edge", new TestPart(0, 3), route, new DiagramStroke(Brushes.Black.Ink()), end: end, curve: ConnectorCurve.Rounded);
         build.Close();
 
         return build.Seal().Root.SelfAndDescendants().Single(piece => piece.Kind == "Edge");
@@ -100,7 +96,7 @@ public class DiagramConnectorTests
     {
         LayoutRect Head(double heads)
         {
-            var build = new LayoutBuilder(WpfMedium.OnThisThread);
+            var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
             build.Open("page");
             DiagramConnector.Draw(build, "Edge", new TestPart(0, 3), [new LayoutPoint(0, 50), new LayoutPoint(100, 50)], new DiagramStroke(Brushes.Black.Ink()), heads: heads);
             build.Close();
@@ -136,7 +132,7 @@ public class DiagramConnectorTests
     public void ADashedLineIsDrawnDashed() => UiThread.Run(() =>
     {
         var line = (GeometryMark)Drawn(DiagramHead.Arrow, new DiagramStroke(Brushes.Black.Ink(), 1, DiagramStroke.Dashed)).Marks[0];
-        CollectionAssert.AreEqual(DiagramStroke.Dashed, ((WpfStroke)line.Stroke!).Dashes?.ToArray());
+        CollectionAssert.AreEqual(DiagramStroke.Dashed, ((AvaloniaStroke)line.Stroke!).Dashes?.ToArray());
     });
 
     [TestMethod]
@@ -156,7 +152,7 @@ public class DiagramConnectorTests
     [TestMethod]
     public void TheBandARouteStandsInReachesEitherSideOfIt() => UiThread.Run(() =>
     {
-        var band = DiagramConnector.Band(WpfHandles.Medium, [new LayoutPoint(0, 0), new LayoutPoint(100, 0)]);
+        var band = DiagramConnector.Band(AvaloniaHandles.Medium, [new LayoutPoint(0, 0), new LayoutPoint(100, 0)]);
 
         Assert.IsTrue(band.Contains(new LayoutPoint(50, 3)), "within reach of the line");
         Assert.IsFalse(band.Contains(new LayoutPoint(50, 20)), "and no further from it");

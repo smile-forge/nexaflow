@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 
+using System.Xml;
 using System.Xml.Linq;
 using Nexaflow.IO.Common;
 using Nexaflow.Services.Initiatives.Graph.Communities;
@@ -970,16 +971,17 @@ public sealed class GraphBuilder
         }
     }
 
-    // ── Phase C.4 — pair each WPF view with its code-behind ──────────────────────────────────────────
+    // ── Phase C.4 — pair each XAML view with its code-behind ─────────────────────────────────────────
     /// <summary>
-    /// Joins the two halves of a WPF view. A <c>.xaml</c> and its <c>.xaml.cs</c> are one component to the
+    /// Joins the two halves of a XAML view — WPF's <c>.xaml</c> or Avalonia's <c>.axaml</c>, each with its <c>.cs</c>
+    /// beside it (<see cref="TreeSitterLanguages.IsXamlView"/>). The two are one component to the
     /// compiler but two files to everything else, and the edges between them are exactly what a reader needs:
     /// which method handles this button, which code touches this element, which brush this control resolves.
     /// <list type="bullet">
     ///   <item><c>view_of</c> — the file → the partial class its <c>x:Class</c> names.</item>
     ///   <item><c>handles</c> — an element → the code-behind method wired to one of its events.</item>
     ///   <item><c>references</c> — a code-behind member → the named element it touches. Deliberately this
-    ///   direction: WPF generates the <c>x:Name</c> field into <c>obj/*.g.i.cs</c>, so there is no member in
+    ///   direction: the XAML compiler generates the named element's field into <c>obj/</c>, so there is no member in
     ///   the code-behind to point <em>at</em>; what exists is the code that uses it.</item>
     ///   <item><c>uses_resource</c> — an element → the <c>x:Key</c> a <c>{StaticResource}</c> resolves to.</item>
     /// </list>
@@ -1004,8 +1006,7 @@ public sealed class GraphBuilder
         }
 
         foreach (var rel in _nodes.Values
-                     .Where(n => n.Type == NodeType.File && n.FilePath is { } f
-                                 && f.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase))
+                     .Where(n => n.Type == NodeType.File && n.FilePath is { } f && TreeSitterLanguages.IsXamlView(f))
                      .Select(n => n.FilePath!)
                      .Where(InScope)
                      .ToList())
@@ -1136,12 +1137,22 @@ public sealed class GraphBuilder
     /// <summary>A namespace-prefixed name: an element <c>&lt;ctrl:ActivityTicker&gt;</c>, or a type argument
     /// <c>{x:Type vmo:PromptOverlay}</c>. The prefix is what marks it as one of ours rather than a framework tag.</summary>
     private static readonly Regex PrefixedTypeUse =
-        new(@"[<{]\s*(?:x:Type\s+)?[A-Za-z_]\w*:([A-Za-z_]\w*)", RegexOptions.Compiled);
+        new(@"[<{]\s*(?:x:Type\s+)?(?<prefix>[A-Za-z_]\w*):(?<name>[A-Za-z_]\w*)", RegexOptions.Compiled);
 
     /// <summary>An attached property — <c>ctrl:FocusOnLoad.Enabled="True"</c>. The type is named by an
     /// attribute rather than a tag, which is the other half of how a view uses one of our classes.</summary>
     private static readonly Regex PrefixedAttachedUse =
-        new(@"[\s{][A-Za-z_]\w*:([A-Za-z_]\w*)\.[A-Za-z_]", RegexOptions.Compiled);
+        new(@"[\s{](?<prefix>[A-Za-z_]\w*):(?<name>[A-Za-z_]\w*)\.[A-Za-z_]", RegexOptions.Compiled);
+
+    /// <summary>The type a view states its bindings are against — <c>x:DataType="vm:EditorViewModel"</c>, Avalonia's
+    /// compiled-binding declaration. Constructed by nothing in the view, it is still a use: the compiler checks every
+    /// binding beneath it against that type.</summary>
+    private static readonly Regex PrefixedDataTypeUse =
+        new(@"\bx:DataType\s*=\s*""\s*(?<prefix>[A-Za-z_]\w*):(?<name>[A-Za-z_]\w*)", RegexOptions.Compiled);
+
+    /// <summary>An xmlns a view declares: the prefix, and the URI — a CLR namespace, or a framework's own.</summary>
+    private static readonly Regex XmlnsDeclaration =
+        new(@"\bxmlns:(?<prefix>[A-Za-z_][\w.-]*)\s*=\s*""(?<uri>[^""]*)""", RegexOptions.Compiled);
 
     /// <summary>
     /// A view's use of a CLR type — <c>&lt;ctrl:ActivityTicker/&gt;</c>, <c>&lt;conv:BoolToVis/&gt;</c>,
@@ -1159,16 +1170,27 @@ public sealed class GraphBuilder
         var full = Path.Combine(_codeRoot, rel.Replace('/', Path.DirectorySeparatorChar));
         if (!File.Exists(full) || SnaplinkTargets.ReadText(full) is not { } text) return;
 
-        foreach (var pattern in new[] { PrefixedTypeUse, PrefixedAttachedUse })
+        // A prefix that names a CLR namespace says which of several same-named types it means; one bound to a framework
+        // URI says nothing, and only a name that is one type of ours resolves.
+        var clrByPrefix = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (Match x in XmlnsDeclaration.Matches(text))
+            if (ClrNamespaceOf(x.Groups["uri"].Value) is { } clr) clrByPrefix[x.Groups["prefix"].Value] = clr;
+
+        foreach (var pattern in new[] { PrefixedTypeUse, PrefixedAttachedUse, PrefixedDataTypeUse })
             foreach (Match m in pattern.Matches(text))
             {
-                if (!typesByName.TryGetValue(m.Groups[1].Value, out var candidates) || candidates.Count != 1) continue;
-                Edge("file:" + rel, candidates[0].Id, EdgeRelationship.References,
-                     GraphConfidence.Strong, provenance: rel);
+                var types = TypesCalled(m.Groups["name"].Value, typesByName);
+                if (clrByPrefix.TryGetValue(m.Groups["prefix"].Value, out var stated))
+                    types = [.. types.Where(t => DeclaredNamespace(t[0].FilePath!) == stated)];
+                if (types is not [var parts]) continue;
+                foreach (var part in parts)
+                    Edge("file:" + rel, part.Id, EdgeRelationship.References, GraphConfidence.Strong, provenance: rel);
             }
     }
 
-    private static readonly Regex BindingRef = new(@"\{\s*Binding\s+([^}]+)\}", RegexOptions.Compiled);
+    /// <summary>A binding's markup: <c>{Binding …}</c>, and Avalonia's explicit <c>{CompiledBinding …}</c> and
+    /// <c>{ReflectionBinding …}</c>, which name their path the same way.</summary>
+    private static readonly Regex BindingRef = new(@"\{\s*(?:Compiled|Reflection)?Binding\s+([^}]+)\}", RegexOptions.Compiled);
 
     private static readonly Regex DesignInstance =
         new(@"d:DataContext\s*=\s*""\{\s*d:DesignInstance[^}]*?Type\s*=\s*(?:\{\s*x:Type\s+)?(?:\w+:)?(\w+)", RegexOptions.Compiled);
@@ -1178,12 +1200,19 @@ public sealed class GraphBuilder
     /// Resolves <c>{Binding Foo}</c> to the ViewModel property it names — the edge that answers "what drives
     /// this control", which is otherwise a guess from the outside.
     /// <para>
-    /// The DataContext is a runtime value, so this only resolves it where the file states it: an explicit
-    /// <c>d:DesignInstance</c>, else the single <c>*ViewModel</c> the code-behind is seen to instantiate. It
-    /// runs after <see cref="ResolveReferences"/> because that is what produces those instantiation edges, and
-    /// it skips anything inside a keyed resource — a template carries its own data context, and guessing there
-    /// is what would make the whole layer untrustworthy.
-    /// </para></summary>
+    /// The DataContext is a runtime value, so this resolves it only where the view states it. An element's
+    /// <c>x:DataType</c> — Avalonia's compiled-binding type, checked by its compiler — is the type of every binding on
+    /// and below it, and is <see cref="GraphConfidence.Extracted"/>. Where no element states one, the view's own type
+    /// stands for its root (<see cref="ViewModelFor"/>). A template, a keyed resource and an element handed a
+    /// <c>DataContext</c> each start a scope of their own: their bindings are read against something else at runtime,
+    /// so without a type of their own — an <c>x:DataType</c>, or a template's <c>DataType</c>, stated but not compiler-checked
+    /// and so <see cref="GraphConfidence.Strong"/> — they resolve against nothing rather than against the view's: a wrong
+    /// binding edge is what would make the whole layer untrustworthy. A stated type is found through the view's xmlns and
+    /// is every part of a partial class (<see cref="DataTypeNamed"/>).
+    /// </para>
+    /// It runs after <see cref="ResolveReferences"/> because that is what produces the code-behind's instantiation
+    /// edges the root's fallback reads.
+    /// </summary>
     private void ResolveXamlBindings()
     {
         if (_opts.Scope != GraphScope.WholeRepo) return;
@@ -1192,54 +1221,164 @@ public sealed class GraphBuilder
         foreach (var n in _nodes.Values)
             if (n.Type == NodeType.Type && n.FilePath is { } f && f.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
                 Index(typesByName, n.Label, n);
+        var surfaces = new Dictionary<string, Dictionary<string, GraphNode>>(StringComparer.Ordinal);
 
         foreach (var rel in _nodes.Values
-                     .Where(n => n.Type == NodeType.File && n.FilePath is { } f
-                                 && f.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase))
+                     .Where(n => n.Type == NodeType.File && n.FilePath is { } f && TreeSitterLanguages.IsXamlView(f))
                      .Select(n => n.FilePath!)
                      .Where(InScope)
                      .ToList())
         {
             var full = Path.Combine(_codeRoot, rel.Replace('/', Path.DirectorySeparatorChar));
             if (!File.Exists(full) || SnaplinkTargets.ReadText(full) is not { } text) continue;
-            if (!text.Contains("{Binding", StringComparison.Ordinal)) continue;
+            if (!BindingRef.IsMatch(text)) continue;
 
-            var (vm, confidence) = ViewModelFor(rel, text, typesByName);
-            if (vm is null) continue;
-
-            var prefix = vm.Metadata?.GetValueOrDefault("ast") + "/";
-            var properties = _nodes.Values
-                .Where(n => n.Type == NodeType.Member && n.FilePath == vm.FilePath
-                            && n.Metadata?.GetValueOrDefault("ast") is { } a
-                            && a.StartsWith(prefix, StringComparison.Ordinal))
-                .GroupBy(n => n.Label, StringComparer.Ordinal)
-                .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
-            AddGeneratedMvvmNames(vm, prefix, properties);
-            if (properties.Count == 0) continue;
+            // The element tree is what a data context is scoped by. A view that does not load as XML is mid-edit, and its
+            // bindings wait until it does.
+            XDocument document;
+            try { document = XDocument.Parse(text, LoadOptions.SetLineInfo); }
+            catch (XmlException) { continue; }
+            if (document.Root is not { } root) continue;
 
             var anchors = AnchorsOf(rel)
-                .Select(a => (a.Ast, a.Node,
+                .Select(a => (a.Node,
                               Start: int.TryParse(a.Node.Metadata?.GetValueOrDefault("line"), out var s) ? s : 0,
                               End: int.TryParse(a.Node.Metadata?.GetValueOrDefault("endLine"), out var e) ? e : int.MaxValue))
                 .Where(a => a.Start > 0)
+                .OrderBy(a => a.End - a.Start)   // innermost first, so a binding lands on the tightest anchor around it
                 .ToList();
+            if (anchors.Count == 0) continue;
 
-            var lines = text.Replace("\r", "").Split('\n');
-            for (var i = 0; i < lines.Length; i++)
-                foreach (Match m in BindingRef.Matches(lines[i]))
+            Bind(root, ViewModelFor(rel, text, typesByName));
+
+            void Bind(XElement element, (GraphNode? Vm, double Confidence) around)
+            {
+                // x:DataType is the compiler's; a template's own DataType names the item it is chosen for, which is stated but
+                // not checked against its bindings.
+                var stated    = element.Attribute(XamlLanguageNamespace + "DataType");
+                var templated = stated is null && StartsDataScope(element) ? element.Attribute("DataType") : null;
+                (GraphNode? Vm, double Confidence) own =
+                      stated is not null    ? (DataTypeNamed(element, stated.Value, typesByName), GraphConfidence.Extracted)
+                    : templated is not null ? (DataTypeNamed(element, templated.Value, typesByName), GraphConfidence.Strong)
+                    : element.Attribute(XamlLanguageNamespace + "Key") is not null || StartsDataScope(element) ? (null, 0)
+                    : around;
+                (GraphNode? Vm, double Confidence) below = stated is null && templated is null && SetsDataContext(element) ? (null, 0) : own;
+
+                foreach (var attribute in element.Attributes())
                 {
-                    if (BindingPath(m.Groups[1].Value) is not { } path) continue;
-                    if (!properties.TryGetValue(path, out var property)) continue;
+                    // The DataContext an element is handed is read in the scope it sits in; the rest of it reads what it was handed.
+                    var scope = attribute.Name == "DataContext" ? own : below;
+                    if (scope.Vm is not { } vm || BindingSurface(vm, typesByName, surfaces) is not { Count: > 0 } surface) continue;
 
-                    var lineNo = i + 1;
-                    var enclosing = anchors.Where(a => lineNo >= a.Start && lineNo <= a.End).ToList();
-                    if (enclosing.Count == 0) continue;
-                    if (enclosing.Any(a => a.Ast.StartsWith("K:", StringComparison.Ordinal))) continue;  // template scope
-
-                    var owner = enclosing.OrderBy(a => a.End - a.Start).First().Node;
-                    Edge(owner.Id, property.Id, EdgeRelationship.BindsTo, confidence, provenance: rel);
+                    var line = ((IXmlLineInfo)attribute).LineNumber;
+                    foreach (Match m in BindingRef.Matches(attribute.Value))
+                    {
+                        if (BindingPath(m.Groups[1].Value) is not { } path || !surface.TryGetValue(path, out var property)) continue;
+                        if (anchors.FirstOrDefault(a => line >= a.Start && line <= a.End).Node is not { } owner) continue;
+                        Edge(owner.Id, property.Id, EdgeRelationship.BindsTo, scope.Confidence, provenance: rel);
+                    }
                 }
+
+                foreach (var child in element.Elements()) Bind(child, below);
+            }
         }
+    }
+
+    /// <summary>The XAML language namespace — <c>x:</c> by convention, the same URI in WPF and Avalonia.</summary>
+    private static readonly XNamespace XamlLanguageNamespace = "http://schemas.microsoft.com/winfx/2006/xaml";
+
+    /// <summary>A type a view names — <c>vm:EditorViewModel</c>, or <c>{x:Type vm:EditorViewModel}</c> — as its xmlns prefix
+    /// and its own name.</summary>
+    private static readonly Regex DataTypeName =
+        new(@"^\s*(?:\{\s*x:Type\s+)?(?:(?<prefix>[A-Za-z_]\w*):)?(?:\w+[.+])*(?<name>[A-Za-z_]\w*)\s*\}?\s*$", RegexOptions.Compiled);
+
+    /// <summary>
+    /// The one type of ours a view names, read where the view puts it: its xmlns prefix is a CLR namespace
+    /// (<c>using:</c> in Avalonia, <c>clr-namespace:</c> in WPF), and the type is the one of that name declared in that
+    /// namespace — every part of it, if it is partial. Null when the prefix is the framework's, or nothing or several of
+    /// ours answer: a stated type that cannot be pinned leaves its scope unresolved rather than falling back to the one
+    /// around it.
+    /// </summary>
+    private GraphNode? DataTypeNamed(XElement element, string value, Dictionary<string, List<GraphNode>> typesByName)
+    {
+        if (DataTypeName.Match(value) is not { Success: true } m) return null;
+        var prefix = m.Groups["prefix"].Value;
+        var xmlns  = prefix.Length > 0 ? element.GetNamespaceOfPrefix(prefix) : element.GetDefaultNamespace();
+        if (xmlns is null || ClrNamespaceOf(xmlns) is not { } clr) return null;
+
+        return TypesCalled(m.Groups["name"].Value, typesByName)
+                   .Where(parts => DeclaredNamespace(parts[0].FilePath!) == clr).ToList() is [var only]
+            ? only[0]
+            : null;
+    }
+
+    /// <summary>The CLR namespace an xmlns maps to, or null when it is a framework's own URI.</summary>
+    private static string? ClrNamespaceOf(XNamespace xmlns)
+    {
+        var uri = xmlns.NamespaceName;
+        if (uri.StartsWith("using:", StringComparison.Ordinal)) return uri["using:".Length..];
+        if (!uri.StartsWith("clr-namespace:", StringComparison.Ordinal)) return null;
+        var rest = uri["clr-namespace:".Length..];
+        return rest.IndexOf(';') is var semi and >= 0 ? rest[..semi] : rest;
+    }
+
+    /// <summary>
+    /// Every type of ours with this name, each as its parts. A partial class is one type to the compiler and one node per
+    /// file to the graph — a view-model the MVVM Toolkit generates into is always partial — so the parts are the nodes
+    /// that share a name, a path inside their file and the namespace their file declares. Two types of one name in
+    /// different namespaces (a view-model each app keeps) stay two.
+    /// </summary>
+    private List<List<GraphNode>> TypesCalled(string name, Dictionary<string, List<GraphNode>> typesByName)
+    {
+        if (!typesByName.TryGetValue(name, out var candidates)) return [];
+        if (candidates.Count == 1) return [[candidates[0]]];
+        return [.. candidates.GroupBy(n => (DeclaredNamespace(n.FilePath!), n.Metadata?.GetValueOrDefault("ast")))
+                             .Select(g => g.ToList())];
+    }
+
+    /// <summary>The parts of the type <paramref name="part"/> is one of — itself alone when it is not partial.</summary>
+    private List<GraphNode> PartsOfType(GraphNode part, Dictionary<string, List<GraphNode>> typesByName) =>
+        TypesCalled(part.Label, typesByName).FirstOrDefault(parts => parts.Contains(part)) ?? [part];
+
+    /// <summary>The namespace a C# file declares, read once per file.</summary>
+    private string? DeclaredNamespace(string relPath)
+    {
+        if (_declaredNamespaces.TryGetValue(relPath, out var known)) return known;
+        var full = Path.Combine(_codeRoot, relPath.Replace('/', Path.DirectorySeparatorChar));
+        var text = File.Exists(full) ? SnaplinkTargets.ReadText(full) : null;
+        return _declaredNamespaces[relPath] = text is null ? null : StructuralEdit.NamespaceOf("c-sharp", text);
+    }
+
+    private readonly Dictionary<string, string?> _declaredNamespaces = new(StringComparer.Ordinal);
+
+    /// <summary>A template's content is bound to whatever it is applied to — an item, a templated control — never to the
+    /// view around it. A property element (<c>ListBox.ItemTemplate</c>) is not one; the template it holds is.</summary>
+    private static bool StartsDataScope(XElement element) =>
+        element.Name.LocalName is var local && !local.Contains('.') && local.EndsWith("Template", StringComparison.Ordinal);
+
+    /// <summary>Whether an element is handed a DataContext of its own — as an attribute, or as a property element.</summary>
+    private static bool SetsDataContext(XElement element) =>
+        element.Attribute("DataContext") is not null
+        || element.Elements().Any(c => c.Name.LocalName == element.Name.LocalName + ".DataContext");
+
+    /// <summary>The names a view can bind to on a view-model: the members of every part of it, and the ones the MVVM
+    /// Toolkit generates from them. Worked out once per view-model, since several views share one.</summary>
+    private Dictionary<string, GraphNode> BindingSurface(GraphNode vm, Dictionary<string, List<GraphNode>> typesByName,
+                                                         Dictionary<string, Dictionary<string, GraphNode>> surfaces)
+    {
+        if (surfaces.TryGetValue(vm.Id, out var known)) return known;
+
+        var properties = new Dictionary<string, GraphNode>(StringComparer.Ordinal);
+        foreach (var part in PartsOfType(vm, typesByName))
+        {
+            var prefix = part.Metadata?.GetValueOrDefault("ast") + "/";
+            foreach (var member in _nodes.Values.Where(n => n.Type == NodeType.Member && n.FilePath == part.FilePath
+                                                            && n.Metadata?.GetValueOrDefault("ast") is { } a
+                                                            && a.StartsWith(prefix, StringComparison.Ordinal)))
+                properties.TryAdd(member.Label, member);
+            AddGeneratedMvvmNames(part, prefix, properties);
+        }
+        return surfaces[vm.Id] = properties;
     }
 
     /// <summary>
@@ -1272,19 +1411,20 @@ public sealed class GraphBuilder
             s.EndsWith(suffix, StringComparison.Ordinal) && s.Length > suffix.Length ? s[..^suffix.Length] : s;
     }
 
-    /// <summary>The view's DataContext type, or null when the file does not say. Never inferred from the
-    /// <c>View</c>/<c>ViewModel</c> name convention — a convention is not evidence, and a wrong binding edge
-    /// is worse than none.</summary>
+    /// <summary>The view's own DataContext type where no element states one with <c>x:DataType</c>: an explicit
+    /// <c>d:DesignInstance</c>, else the single view-model the code-behind uses, else a unique name match — each
+    /// weaker than the last, and marked so; null when none answers.</summary>
     private (GraphNode? Vm, double Confidence) ViewModelFor(
         string rel, string text, Dictionary<string, List<GraphNode>> typesByName)
     {
         if (DesignInstance.Match(text) is { Success: true } d
-            && typesByName.TryGetValue(d.Groups[1].Value, out var declared) && declared.Count == 1)
+            && TypesCalled(d.Groups[1].Value, typesByName) is [var declared])
             return (declared[0], GraphConfidence.Extracted);
 
         // Else: the single *ViewModel the code-behind is seen to use. Not just `new FooViewModel(...)` — the
         // usual shape here is `DataContext = _vm;` over an injected field, so any reference the code layer
-        // already resolved out of that file counts. Exactly one, or nothing: two candidates is not an answer.
+        // already resolved out of that file counts. Exactly one type, or nothing: two candidates is not an answer,
+        // but the parts of one partial view-model are one.
         var codeBehind = rel + ".cs";
         var used = _edges.Values
             .Where(e => e.ProvenanceFile == codeBehind)
@@ -1292,17 +1432,17 @@ public sealed class GraphBuilder
             .Where(n => n is { Type: NodeType.Type }
                         && n.Label.EndsWith("ViewModel", StringComparison.Ordinal)
                         && n.FilePath != codeBehind)
-            .DistinctBy(n => n!.Id)
+            .GroupBy(n => (DeclaredNamespace(n!.FilePath!), n.Label, n.Metadata?.GetValueOrDefault("ast")))
             .ToList();
-        if (used.Count == 1) return (used[0], GraphConfidence.Strong);
+        if (used is [var one]) return (one.First(), GraphConfidence.Strong);
 
         // Last: the naming convention. Weaker evidence than the file stating its type, and marked as such —
         // but name resolution is how every other cross-file edge in this graph is worked out, and a DataContext
-        // assigned from an injected field leaves nothing stronger to go on. A unique match only.
+        // assigned from an injected field leaves nothing stronger to go on. A unique type only.
         var stem = Path.GetFileNameWithoutExtension(rel);
         foreach (var candidate in new[] { stem + "Model", stem + "ViewModel" })
             if (candidate.EndsWith("ViewModel", StringComparison.Ordinal)
-                && typesByName.TryGetValue(candidate, out var byName) && byName.Count == 1)
+                && TypesCalled(candidate, typesByName) is [var byName])
                 return (byName[0], GraphConfidence.Reasonable);
 
         return (null, 0);

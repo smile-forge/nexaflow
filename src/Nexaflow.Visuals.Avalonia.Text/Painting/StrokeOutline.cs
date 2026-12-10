@@ -61,8 +61,11 @@ internal static class StrokeOutline
         using var dash = SKPathEffect.CreateDash(intervals, (float)(offset * width));
         using var paint = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 0, PathEffect = dash };
 
+        // GetFillPath answers whether what it made is to be filled rather than drawn as a hairline — false here, for a hairline's dashes —
+        // not whether it made anything; the dashes are in what it made either way.
         var dashed = new SKPath();
-        if (!paint.GetFillPath(path, dashed)) dashed.AddPath(path);
+        paint.GetFillPath(path, dashed);
+        if (dashed.IsEmpty) dashed.AddPath(path);
 
         return dashed;
     }

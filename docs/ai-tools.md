@@ -307,7 +307,7 @@ model names its kind from a list that includes what Mermaid cannot draw (a circu
 Mermaid draws is drawn; the drawing must be one Nexaflow draws as written (`IDiagramPictures.Draws`); the words the model
 reads in the picture must be the words the drawing draws (`IDiagramPictures.WordsAsync`); and shown the two side by side
 as one picture (`IDiagramPictures.SideBySideAsync`), the model must list nothing that differs — asked what differs, never
-whether they match. `IDiagramPictures` (Nexaflow.Markdown) is the platform's — the WPF app's is `WpfDiagramPictures`,
+whether they match. `IDiagramPictures` (Nexaflow.Markdown) is the platform's — the app's is `AvaloniaDiagramPictures`,
 measured and painted as the text surface does — so the feature lays out and paints nothing itself. An accepted drawing
 has the picture linked under it; `FigureDrawing` says why each stays a picture, kept beside the reading as
 `figures.json`. `PageMarkdown` writes a heading said again and again in one chapter as the bold title of its box, and a

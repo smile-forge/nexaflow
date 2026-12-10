@@ -1,14 +1,14 @@
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
+using Avalonia;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
@@ -30,7 +30,7 @@ public class DiagramNestingTests
 
     private static NexaTextSurface Drawn(string source)
     {
-        var element = (NexaTextSurface)Alone.Drawn("mermaid", source, WpfStyles.Dark);
+        var element = (NexaTextSurface)Alone.Drawn("mermaid", source, AvaloniaStyles.Dark);
 
         element.Measure(new Size(900, 900));
         element.Arrange(new Rect(0, 0, 900, 900));
@@ -47,7 +47,7 @@ public class DiagramNestingTests
                    .OfType<string>()];
 
     [TestMethod]
-    public void AFencedLabelIsDrawnAsTheLanguageItNames() => UiThread.Run(() =>
+    public void AFencedLabelIsDrawnAsTheLanguageItNames() => VisualsSession.OnUi(() =>
     {
         var element = Drawn(Src);
         var nested = Pieces(element, MermaidPiece.Nested).Single();
@@ -58,7 +58,7 @@ public class DiagramNestingTests
     });
 
     [TestMethod]
-    public void WhatItDrewStandsForTheCharactersItWasWrittenAs() => UiThread.Run(() =>
+    public void WhatItDrewStandsForTheCharactersItWasWrittenAs() => VisualsSession.OnUi(() =>
     {
         var element = Drawn(Src);
 
@@ -80,7 +80,7 @@ public class DiagramNestingTests
     });
 
     [TestMethod]
-    public void AndItDoesSoThreeLanguagesDeepInADocument() => UiThread.Run(() =>
+    public void AndItDoesSoThreeLanguagesDeepInADocument() => VisualsSession.OnUi(() =>
     {
         // The case the whole arrangement has to survive: a markdown document, holding a diagram, holding a
         // formula on one of its nodes. Three readings, each made from its own slice of source and told where
@@ -125,7 +125,7 @@ public class DiagramNestingTests
     });
 
     [TestMethod]
-    public void AFormulaOnANodeIsAsWideAsTheFormulaRatherThanAsWideAsThePage() => UiThread.Run(() =>
+    public void AFormulaOnANodeIsAsWideAsTheFormulaRatherThanAsWideAsThePage() => VisualsSession.OnUi(() =>
     {
         // In a document a fenced diagram stands as a block, and what a label holds inherited that standing — so the
         // formula centred itself across the room the page gave the whole diagram and came back that wide, the node drawn
@@ -142,7 +142,7 @@ public class DiagramNestingTests
     });
 
     [TestMethod]
-    public void ALabelPastedWithTheFenceThatClosedItIsStillThatLanguage() => UiThread.Run(() =>
+    public void ALabelPastedWithTheFenceThatClosedItIsStillThatLanguage() => VisualsSession.OnUi(() =>
     {
         // A block copied out of a document arrives with the fence that closed it. Nothing has to close a label's — what
         // holds the words does — but somebody pasting one means the same thing either way.
@@ -170,7 +170,7 @@ public class DiagramNestingTests
     }
 
     [TestMethod]
-    public void AnOrdinaryLabelIsStillJustWords() => UiThread.Run(() =>
+    public void AnOrdinaryLabelIsStillJustWords() => VisualsSession.OnUi(() =>
     {
         var element = Drawn("graph TD\n  a[\"Plain\"] --> b[\"Next\"]\n");
 
@@ -179,7 +179,7 @@ public class DiagramNestingTests
     });
 
     [TestMethod]
-    public void AFenceNamingALanguageNothingDrawsIsStillJustWords() => UiThread.Run(() =>
+    public void AFenceNamingALanguageNothingDrawsIsStillJustWords() => VisualsSession.OnUi(() =>
     {
         var element = Drawn("graph TD\n  a[\"```nosuchthing hello\"] --> b[\"Next\"]\n");
 
@@ -189,13 +189,13 @@ public class DiagramNestingTests
     });
 
     [TestMethod]
-    public void TheSourceIsUntouchedByWhatIsDrawnInsideIt() => UiThread.Run(() =>
+    public void TheSourceIsUntouchedByWhatIsDrawnInsideIt() => VisualsSession.OnUi(() =>
     {
         Assert.AreEqual(Src, Drawn(Src).Document.ToString());
     });
 
     [TestMethod]
-    public void ItReachesTheInnerLanguagesOwnTreeAndNotThisOne() => UiThread.Run(() =>
+    public void ItReachesTheInnerLanguagesOwnTreeAndNotThisOne() => VisualsSession.OnUi(() =>
     {
         var element = Drawn(Src);
 
@@ -213,7 +213,7 @@ public class DiagramNestingTests
     });
 
     [TestMethod]
-    public void TheOuterTreeHoldsOneNodeSayingWhatIsInsideIt() => UiThread.Run(() =>
+    public void TheOuterTreeHoldsOneNodeSayingWhatIsInsideIt() => VisualsSession.OnUi(() =>
     {
         var block = Nexaflow.Markdown.Mermaid.MermaidBlock.Of(Nexaflow.Markdown.Mermaid.Flowchart.FlowchartParser.Parse(Src));
 
@@ -233,7 +233,7 @@ public class DiagramNestingTests
     });
 
     [TestMethod]
-    public void EveryDiagramThatDrawsALabelDrawsOneThatIsAnotherContent() => UiThread.Run(() =>
+    public void EveryDiagramThatDrawsALabelDrawsOneThatIsAnotherContent() => VisualsSession.OnUi(() =>
     {
         // Nothing here was taught about nesting: every diagram's words go through one place, so a label that is a
         // block of something else is drawn as that block wherever labels are drawn.
@@ -253,7 +253,7 @@ public class DiagramNestingTests
     });
 
     [TestMethod]
-    public void WordsAreOnlyAnotherContentWhereTheGrammarSaidSo() => UiThread.Run(() =>
+    public void WordsAreOnlyAnotherContentWhereTheGrammarSaidSo() => VisualsSession.OnUi(() =>
     {
         // A state description is free text that no grammar has declared may hold another content, so a fence in it is
         // the characters it is. Nothing gets nesting by how its words happen to begin.
@@ -264,7 +264,7 @@ public class DiagramNestingTests
     });
 
     [TestMethod]
-    public void AWideBlockIsOneThingRatherThanBrokenIntoLines() => UiThread.Run(() =>
+    public void AWideBlockIsOneThingRatherThanBrokenIntoLines() => VisualsSession.OnUi(() =>
     {
         // A label wider than the wrapping width is broken into lines. A block of another language is not words, so
         // there is nothing in it to break — breaking a tune in half is not a smaller tune.

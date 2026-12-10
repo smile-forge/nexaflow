@@ -8,7 +8,7 @@ using System.IO.Compression;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nexaflow.Features.Compressed.Handlers;
 using Nexaflow.IO.Common;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.IO.Documents;
 using Nexaflow.Markdown.Engine;
 

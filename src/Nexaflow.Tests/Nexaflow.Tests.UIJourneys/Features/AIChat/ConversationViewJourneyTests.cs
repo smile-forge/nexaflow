@@ -10,7 +10,7 @@ namespace Nexaflow.Tests.Features.AIChat.UI;
 /// One-pass UI journey for the AI chat browser and the conversation view behind it: seeds a transcript with one attached file,
 /// exercises the browser row's controls and the analysis overlay, opens the conversation, pins a tab to it through the add-context
 /// menu, opens and closes that chip's preview, unpins it, removes the attachment, and works the banner's disclosure — soft-asserting
-/// each so a single gap does not hide the rest. The pages ship with the Avalonia app, so it runs with NEXAFLOW_TEST_JOURNEY_APP=Shell.
+/// each so a single gap does not hide the rest.
 /// <para>
 /// It also stands in for the check the ViewModel tests cannot give: that the views really load and bind (the user-bubble timestamp
 /// and rewind template, the context banner, the chips and the preview panel). A wrong resource key or a mistyped binding path draws

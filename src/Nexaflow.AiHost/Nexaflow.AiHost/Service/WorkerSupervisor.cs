@@ -69,14 +69,20 @@ internal sealed class WorkerSupervisor(Func<CancellationToken, Task<TakenClient>
             var live = LiveWorker();
             if (!live.IsCompleted) _demand.Release();   // none runs: one is started for this client
             var worker = await live.WaitAsync(ct).ConfigureAwait(false);
-            try
+
+            // A worker that has exited stays live until its going is taken in; it is handed no client, which would be lost with it.
+            if (worker.Exited.IsCompleted) log.Write($"worker {worker.Id} has gone as a client comes; the client waits for the next");
+            else
             {
-                worker.Hand(client);
-                return;
-            }
-            catch (Exception ex) when (ex is IOException or Win32Exception or ObjectDisposedException or InvalidOperationException)
-            {
-                log.Write($"worker {worker.Id} is going as a client comes: {ex.Message}; the client waits for the next");
+                try
+                {
+                    worker.Hand(client);
+                    return;
+                }
+                catch (Exception ex) when (ex is IOException or Win32Exception or ObjectDisposedException or InvalidOperationException)
+                {
+                    log.Write($"worker {worker.Id} is going as a client comes: {ex.Message}; the client waits for the next");
+                }
             }
             await worker.Exited.WaitAsync(ct).ConfigureAwait(false);
             while (LiveWorker() == live) await Task.Delay(10, ct).ConfigureAwait(false);   // its going taken in

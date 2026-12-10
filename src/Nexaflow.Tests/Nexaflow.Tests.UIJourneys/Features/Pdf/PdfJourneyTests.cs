@@ -29,7 +29,7 @@ namespace Nexaflow.Tests.Features.Pdf.UI;
 /// so every reader control is asserted on what it did: a Contents row and the page buttons move the page number,
 /// the zoom buttons change the zoom, and a search for a word the page carries reports its hit.
 /// </para>
-/// The reader's views are Avalonia's, so it ships with the Avalonia app and is driven with <c>NEXAFLOW_TEST_JOURNEY_APP=Shell</c>.
+
 /// Interactive desktop only — run with <c>--filter "TestCategory=UI"</c>.
 /// </summary>
 [TestClass]

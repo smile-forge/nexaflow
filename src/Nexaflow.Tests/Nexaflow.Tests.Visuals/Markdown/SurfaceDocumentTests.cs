@@ -3,8 +3,8 @@ using System.Linq;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -60,7 +60,7 @@ public class SurfaceDocumentTests
             MarkdownEditorHarness.PlaceCaret(editor, "Some".Length);
             MarkdownEditorHarness.Type(editor, " more");
 
-            editor.Palette = WpfStyles.Light;
+            editor.Palette = AvaloniaStyles.Light;
             editor.UpdateLayout();
 
             Assert.IsTrue(editor.Document.IsDirty, "made again to be drawn in other colours, it is the same document");

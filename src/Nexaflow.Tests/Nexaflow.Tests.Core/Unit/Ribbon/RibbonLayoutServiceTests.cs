@@ -1,13 +1,14 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Windows.Media;
-using Nexaflow.Core.Models;
-using Nexaflow.Core.Services;
+
+using Nexaflow.Shell.Models;
+using Nexaflow.Shell.Services;
 using Nexaflow.Icons;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Common.Theming;
-using Nexaflow.Visuals.Icons;
+using Nexaflow.Visuals.Avalonia.Common.Theming;
+using Nexaflow.Visuals.Avalonia.Icons;
+using Avalonia.Media;
 
 namespace Nexaflow.Tests.Core.Unit.Ribbon;
 

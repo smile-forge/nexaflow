@@ -1,8 +1,9 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using SkiaSharp;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -37,22 +38,32 @@ internal sealed class GrayImage
 
     public float this[int x, int y] => this.Ink[(y * this.Width) + x];
 
+    /// <summary>The picture at <paramref name="path"/>, read whatever its format as Skia reads it.</summary>
     public static GrayImage Load(string path)
     {
-        using var stream = File.OpenRead(path);
-        var decoder = BitmapDecoder.Create(
-            stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
-        return FromBitmap(decoder.Frames[0]);
+        using var decoded = SKBitmap.Decode(path) ?? throw new InvalidDataException($"{path} could not be read as a picture");
+        using var straight = decoded.Copy(SKColorType.Bgra8888) ?? throw new InvalidDataException($"{path} could not be read as colour");
+
+        var (width, height) = (straight.Width, straight.Height);
+        var ink = new float[width * height];
+        for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++)
+            {
+                var colour = straight.GetPixel(x, y);
+                // Over white paper, so a transparent pixel is blank rather than black.
+                var alpha = colour.Alpha / 255f;
+                var luminance = ((0.114f * colour.Blue) + (0.587f * colour.Green) + (0.299f * colour.Red)) / 255f;
+                ink[(y * width) + x] = 1f - ((alpha * luminance) + (1f - alpha));
+            }
+
+        return new GrayImage(width, height, ink);
     }
 
-    public static GrayImage FromBitmap(BitmapSource source)
+    public static GrayImage FromBitmap(Bitmap source)
     {
-        var converted = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
-        var width = converted.PixelWidth;
-        var height = converted.PixelHeight;
-        var stride = width * 4;
-        var pixels = new byte[stride * height];
-        converted.CopyPixels(pixels, stride, 0);
+        var width = source.PixelSize.Width;
+        var height = source.PixelSize.Height;
+        var pixels = source.Bgra(premultiplied: false);
 
         var ink = new float[width * height];
         for (var i = 0; i < ink.Length; i++)

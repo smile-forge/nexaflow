@@ -55,6 +55,20 @@ public class TreeSitterLanguagesTests
     }
 
     [TestMethod]
+    public void AnAvaloniaView_IsAXamlView_AndItsCodeBehindIsTheOtherHalf()
+    {
+        // Avalonia's .axaml is the same language as WPF's .xaml: one grammar id, one view rule, one pairing.
+        Assert.AreEqual("xaml", TreeSitterLanguages.ForEdit("MainWindow.axaml"));
+        Assert.IsTrue(TreeSitterLanguages.IsXamlView("src/App/MainWindow.axaml"));
+        Assert.IsTrue(TreeSitterLanguages.IsXamlView("src/App/MainWindow.xaml"));
+        Assert.IsFalse(TreeSitterLanguages.IsXamlView("src/App/data.xml"), "plain XML is not a view");
+
+        Assert.AreEqual("src/App/MainWindow.axaml", TreeSitterLanguages.ViewOfCodeBehind("src/App/MainWindow.axaml.cs"));
+        Assert.AreEqual("src/App/MainWindow.xaml", TreeSitterLanguages.ViewOfCodeBehind("src/App/MainWindow.xaml.cs"));
+        Assert.IsNull(TreeSitterLanguages.ViewOfCodeBehind("src/App/MainWindowViewModel.cs"), "a .cs beside no view is no code-behind");
+    }
+
+    [TestMethod]
     public void Ruby_ResolvesToTreeSitter() => Assert.AreEqual("ruby", TreeSitterLanguages.ForEdit("app.rb"));
 
     [TestMethod]

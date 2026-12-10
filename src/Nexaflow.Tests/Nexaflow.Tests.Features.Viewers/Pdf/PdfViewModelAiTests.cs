@@ -13,6 +13,7 @@ using Nexaflow.Features.Common.Conversion;
 using Nexaflow.Features.Common.Jobs;
 using Nexaflow.Features.Conversion;
 using NSubstitute;
+using SkiaSharp;
 
 namespace Nexaflow.Tests.Features.Pdf;
 
@@ -389,9 +390,8 @@ public class PdfViewModelAiTests
         var pictures = new List<(int Width, int Height)>();
         reading.ReadPageAsync(Arg.Any<string>(), Arg.Any<IProgress<PageBlock>?>(), Arg.Any<CancellationToken>()).Returns(call =>
         {
-            var frame = System.Windows.Media.Imaging.BitmapDecoder.Create(new Uri(call.Arg<string>()),
-                System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad).Frames[0];
-            pictures.Add((frame.PixelWidth, frame.PixelHeight));
+            using var codec = SKCodec.Create(call.Arg<string>()) ?? throw new InvalidDataException("not a picture");
+            pictures.Add((codec.Info.Width, codec.Info.Height));
             return Task.FromResult<IReadOnlyList<PageBlock>>([new PageBlock(PageBlockKind.Text, 0, 0, 1, 1, "A page of its own.")]);
         });
         var shell = RunningShell();

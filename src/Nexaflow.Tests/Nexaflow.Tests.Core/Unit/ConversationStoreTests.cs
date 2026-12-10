@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
-using Nexaflow.Core.Services;
+using Nexaflow.Shell.Services;
 using Nexaflow.Features.Common;
 using Nexaflow.Tests.Fixtures;
 

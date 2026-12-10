@@ -1,5 +1,5 @@
 # Hand-rolled modals — a scrim around a centred card — that predate the rule (arch review §E1).
-# A yes/no question or one line of text goes through IShellServices; a form goes in Visuals.Common's
+# A yes/no question or one line of text goes through IShellServices; a form goes in Visuals.Avalonia.Common's
 # ModalCard. HandRolledModalRatchetTests fails on a scaffold that is not listed here, and on a line whose
 # scaffold has moved onto ModalCard — so when you move one, delete its line. This file can only shrink.
 # Key: <view>#<the property its Visibility binds>.

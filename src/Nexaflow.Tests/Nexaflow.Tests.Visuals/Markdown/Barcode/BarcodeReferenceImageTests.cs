@@ -2,8 +2,8 @@ using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Barcode;
 using Nexaflow.Markdown.Layout.Barcode;
 using System.IO;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Barcode;
 
@@ -180,21 +180,31 @@ public class BarcodeReferenceImageTests
     {
         // Sniffed rather than assumed: a corpus gathered from several generators arrives with more than one
         // format behind the .png, and one file the decoder cannot read must not take the whole run with it.
-        BitmapSource frame;
+        Bitmap frame;
         try
         {
-            frame = BitmapDecoder.Create(new Uri(path), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
+            frame = new Bitmap(path);
         }
         catch (Exception ex)
         {
             throw new InvalidDataException($"{Path.GetFileName(path)} could not be read as an image: {ex.Message}", ex);
         }
 
-        var gray = new FormatConvertedBitmap(frame, PixelFormats.Gray8, null, 0);
-
-        int width = gray.PixelWidth, height = gray.PixelHeight;
-        var pixels = new byte[width * height];
-        gray.CopyPixels(pixels, width, 0);
+        int width, height;
+        byte[] pixels;
+        using (frame)
+        {
+            (width, height) = (frame.PixelSize.Width, frame.PixelSize.Height);
+            var colour = frame.Bgra(premultiplied: false);
+            pixels = new byte[width * height];
+            for (var at = 0; at < pixels.Length; at++)
+            {
+                // Over white, as the reference is printed, and weighted as the eye weighs the three.
+                var (b, g, r, a) = (colour[at * 4], colour[(at * 4) + 1], colour[(at * 4) + 2], colour[(at * 4) + 3] / 255.0);
+                var luminance = (0.114 * b) + (0.587 * g) + (0.299 * r);
+                pixels[at] = (byte)Math.Round((luminance * a) + (255 * (1 - a)));
+            }
+        }
 
         var readings = new Dictionary<string, int>();
         for (int y = 0; y < height; y++)

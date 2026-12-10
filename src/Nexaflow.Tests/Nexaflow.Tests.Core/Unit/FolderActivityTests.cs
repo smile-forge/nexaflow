@@ -1,7 +1,7 @@
 using System;
 using System.IO;
-using System.Windows.Threading;
-using Nexaflow.Core.Models;
+
+using Nexaflow.Shell.Models;
 using Nexaflow.Features.Common;
 using Nexaflow.Tests.Fixtures;
 
@@ -32,7 +32,7 @@ public class FolderActivityTests
     [TestMethod]
     [TestCategory("Desktop")]
     [DoNotParallelize]
-    public void AFileTwoWorkspacesWatch_IsStillWatchedForTheOneRunning_WhenTheOtherEnds() => UiThread.Run(() =>
+    public void AFileTwoWorkspacesWatch_IsStillWatchedForTheOneRunning_WhenTheOtherEnds() => UiTurns.OnUi(async () =>
     {
         var factory = TestRuntimes.FactoryWith(tasks: null, notify: _ => { });
         var home    = factory.CreateUnstarted(TestRuntimes.Saved(new Workspace { Name = "Home" }));
@@ -46,20 +46,8 @@ public class FolderActivityTests
 
         _ = home.DisposeAsync();
         File.WriteAllText(file, "second");
-        PumpUntil(() => videosTold > 0);
+        await UiTurns.Until(() => videosTold > 0, "the change arrived", seconds: 10);
 
         Assert.AreEqual(0, homeTold, "an ended workspace's page hears nothing more");
     });
-
-    private static void PumpUntil(Func<bool> done)
-    {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
-        var frame = new DispatcherFrame();
-        var check = new DispatcherTimer(TimeSpan.FromMilliseconds(10), DispatcherPriority.Background,
-                                        (_, _) => { if (done() || DateTime.UtcNow > deadline) frame.Continue = false; },
-                                        Dispatcher.CurrentDispatcher);
-        try { if (!done()) Dispatcher.PushFrame(frame); }
-        finally { check.Stop(); }
-        Assert.IsTrue(done(), "the change did not arrive");
-    }
 }

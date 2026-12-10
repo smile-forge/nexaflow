@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
 
-using System.Windows.Input;
+using Avalonia.Input;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals;
 
@@ -58,11 +58,7 @@ internal static class SurfaceHands
         {
             foreach (var character in text)
             {
-                var composition = new TextComposition(InputManager.Current, surface, character.ToString());
-                surface.RaiseEvent(new TextCompositionEventArgs(InputManager.Current.PrimaryKeyboardDevice, composition)
-                {
-                    RoutedEvent = TextCompositionManager.TextInputEvent,
-                });
+                surface.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = character.ToString() });
             }
         }
     }

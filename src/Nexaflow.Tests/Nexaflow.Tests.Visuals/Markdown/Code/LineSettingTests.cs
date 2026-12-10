@@ -1,13 +1,13 @@
 using System.Linq;
-using System.Windows.Controls;
+using Avalonia.Controls;
 
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Lines;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Editing;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Code;
@@ -26,7 +26,7 @@ public class LineSettingTests
     {
         foreach (var width in new[] { 2, 4, 8 })
         {
-            var engine = Laid("a\tb", WpfStyles.Dark with { TabWidth = width });
+            var engine = Laid("a\tb", AvaloniaStyles.Dark with { TabWidth = width });
 
             var one = engine.Laid.Root.CaretRect(1).X;
             var past = engine.Laid.Root.CaretRect(2).X;
@@ -38,7 +38,7 @@ public class LineSettingTests
     [TestMethod]
     public void ATab_IsOneCharacterACaretStandsEitherSideOf() => UiThread.Run(() =>
     {
-        var engine = Laid("\tx", WpfStyles.Dark);
+        var engine = Laid("\tx", AvaloniaStyles.Dark);
 
         var stops = engine.Laid.Stops;
         CollectionAssert.Contains(stops.ToList(), 0, "nowhere to stand in front of a tab at a line's start");
@@ -59,8 +59,8 @@ public class LineSettingTests
     public void WhitespaceShown_IsMarkedOver_AndChangesNothingACaretOrTheTextMeets() => UiThread.Run(() =>
     {
         const string text = "if (x)\n\treturn  y;\n";
-        var plain = Laid(text, WpfStyles.Dark);
-        var shown = Laid(text, WpfStyles.Dark with { ShowsWhitespace = true });
+        var plain = Laid(text, AvaloniaStyles.Dark);
+        var shown = Laid(text, AvaloniaStyles.Dark with { ShowsWhitespace = true });
 
         Assert.IsTrue(shown.Laid.Root.SelfAndDescendants().Any(piece => piece.Kind == LinedSetting.WhitespaceKind), "nothing was marked");
         Assert.IsFalse(plain.Laid.Root.SelfAndDescendants().Any(piece => piece.Kind == LinedSetting.WhitespaceKind), "whitespace was marked unasked");
@@ -85,13 +85,13 @@ public class LineSettingTests
         }, surface =>
         {
             surface.WrittenIn = ContentLanguages.AsTyped;
-            surface.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
+            surface.HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
         });
     });
 
     private static ContentEngine Laid(string text, LayoutStyle style)
     {
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
         engine.EditedDocument = new EditedDocument(text);
         engine.Show(new ShownAs(style) { Language = ContentLanguages.AsTyped });
         engine.Fit(400);

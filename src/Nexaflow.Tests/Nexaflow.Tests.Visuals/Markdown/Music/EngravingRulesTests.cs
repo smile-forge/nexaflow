@@ -1,14 +1,14 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows.Media;
+using Avalonia.Media;
 using Nexaflow.Markdown.Music;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Scores.Model;
 using Nexaflow.Markdown.Scores.Rendering;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Music.Abc;
@@ -186,7 +186,7 @@ public class EngravingRulesTests
     // ── Reading the picture ─────────────────────────────────────────────────
 
     private static List<LayoutPiece> Systems(string abc, double width) =>
-        All(Laying.Engraved("abc", abc, width, WpfStyles.Light).Root, "system");
+        All(Laying.Engraved("abc", abc, width, AvaloniaStyles.Light).Root, "system");
 
     private static List<LayoutPiece> All(LayoutPiece root, string kind) => [.. root.SelfAndDescendants().Where(p => p.Kind == kind)];
 

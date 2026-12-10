@@ -1,6 +1,6 @@
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Matrix.Qr;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Matrix;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Settings;

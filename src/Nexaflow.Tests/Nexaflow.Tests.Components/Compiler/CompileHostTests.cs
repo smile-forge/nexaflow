@@ -65,9 +65,10 @@ public class CompileHostTests
         // Names an analyzer by path, as a project does once the analyzer project it references is built.
         Write(Linted("Linted.csproj"),
               "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>"
-        + "<ItemGroup><Analyzer Include=\"..\\rules\\Rules.dll\" /><AdditionalFiles Include=\"View.xaml\" /></ItemGroup></Project>");
+        + "<ItemGroup><Analyzer Include=\"..\\rules\\Rules.dll\" /><AdditionalFiles Include=\"View.xaml\" /><AdditionalFiles Include=\"Panel.axaml\" /></ItemGroup></Project>");
         Write(Linted("Linted.cs"), "public class Linted { }\n");
         Write(Linted("View.xaml"), "<Grid>\n  TODO\n</Grid>\n");
+        Write(Linted("Panel.axaml"), "<Grid>\n  TODO\n</Grid>\n");
         BuildRule("NXT001");
 
         foreach (var project in new[] { App("App.csproj"), Linted("Linted.csproj") })
@@ -370,7 +371,7 @@ public class CompileHostTests
     {
         var report = _host.Diagnostics([], [Linted("Linted.csproj")], new Regex(@"^NXT\d+$"), Budget);
 
-        StringAssert.Matches(report.Checked.Single(), new Regex(@"^Linted \(\d+ C# file\(s\), 1 additional\) by Rule$"));
+        StringAssert.Matches(report.Checked.Single(), new Regex(@"^Linted \(\d+ C# file\(s\), 2 additional\) by Rule$"));
     }
 
     [TestMethod]
@@ -385,9 +386,11 @@ public class CompileHostTests
 
     [TestMethod]
     [CoversNode("syntax-compile-check")]
-    public void AnEditToAView_IsCheckedByTheAnalyzersItIsHandedTo_BeforeAndAfter()
+    [DataRow("View.xaml")]
+    [DataRow("Panel.axaml")]
+    public void AnEditToAView_IsCheckedByTheAnalyzersItIsHandedTo_BeforeAndAfter(string name)
     {
-        var view = Linted("View.xaml");
+        var view = Linted(name);
 
         var fixing = _host.Check([new SourceChange(view, "<Grid>\n  TODO\n  TODO\n</Grid>\n", "<Grid>\n  TODO\n</Grid>\n")], [], Budget);
         Assert.IsNotNull(fixing.Views, string.Join("\n", fixing.NotChecked));

@@ -1,18 +1,18 @@
 using System.IO;
 using System.Runtime.ExceptionServices;
 using System.Text.Json.Nodes;
-using System.Windows.Threading;
 
-using Nexaflow.Core.Models;
-using Nexaflow.Core.Services;
 
-using Nexaflow.Core.ViewModels;
+using Nexaflow.Shell.Models;
+using Nexaflow.Shell.Services;
+
+using Nexaflow.Shell.ViewModels;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Providers.Common;
 using Nexaflow.Tests.Fixtures;
 using TaskStatus = Nexaflow.Session.Models.TaskStatus;
-using static Nexaflow.Tests.Core.Unit.UiTurns;
+using static Nexaflow.Tests.Core.UiTurns;
 
 namespace Nexaflow.Tests.Core.Unit;
 

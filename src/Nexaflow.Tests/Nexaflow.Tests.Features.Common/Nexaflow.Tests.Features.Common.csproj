@@ -15,7 +15,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
-    <UseWPF>true</UseWPF>
     <!-- Files here keep the Nexaflow.Tests.Features.<Folder> namespaces they had inside the single
          project, so no consumer's `using` changed when they moved out. -->
     <RootNamespace>Nexaflow.Tests.Features</RootNamespace>
@@ -38,8 +37,8 @@
     <!-- Contracts only (ISearchable, the search query language) plus the sample dataset. -->
     <ProjectReference Include="..\..\Nexaflow.Features\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Search\Nexaflow.Search.csproj" />
-    <!-- Str, for EnglishStrings: a shared visual leaf, not a feature. -->
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
+    <!-- Str, for EnglishStrings. -->
+    <ProjectReference Include="..\..\Nexaflow.Localization\Nexaflow.Localization.csproj" />
     <ProjectReference Include="..\Nexaflow.Tests.Fixtures\Nexaflow.Tests.Fixtures.csproj" />
   </ItemGroup>
 

@@ -92,6 +92,10 @@ public sealed record StateConfig
             ForkWidth = states.Number("forkWidth") is { } forked and > 0 ? forked : Forked,
             ForkHeight = states.Number("forkHeight") is { } thick and > 0 ? thick : Thick,
             Wraps = config.Shared.Flag("markdownAutoWrap") ?? true,
+            Connector = ConnectorCurves.Read(config, "state"),
         };
     }
+
+    /// <summary>How the line of a step is drawn: rounded at its corners, unless the front matter's <c>curve</c> or <c>look</c> asks otherwise.</summary>
+    public ConnectorCurve Connector { get; init; } = ConnectorCurve.Rounded;
 }

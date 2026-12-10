@@ -1,10 +1,10 @@
 using System.Linq;
-using System.Windows;
+using Avalonia;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 
 namespace Nexaflow.Tests.Visuals.Editing;
@@ -33,7 +33,7 @@ public class LayoutQueryTests
     {
         //                    \frac{x^2}{2}+y
         //  offsets            0    6 8  11 13 14
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
 
         build.At(new LayoutRect(0, 0, 100, 44), new TestPart(0, 15), "row");
 
@@ -60,7 +60,7 @@ public class LayoutQueryTests
     /// <summary>A 3x3 grid: rows of cells, the shape a matrix lays out as.</summary>
     private static LayoutPiece Matrix()
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
 
         build.At(new LayoutRect(0, 0, 70, 60), new TestPart(0, 9), "grid");
 
@@ -222,7 +222,7 @@ public class LayoutQueryTests
     [TestMethod]
     public void ThereIsNoVerticalMoveOffASingleRow()
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
 
         build.At(new LayoutRect(0, 0, 30, 13), new TestPart(0, 3), "row");
         build.Leaf(new LayoutRect(0, 0, 10, 13), new TestPart(0, 1), "char");
@@ -253,7 +253,7 @@ public class LayoutQueryTests
     [TestMethod]
     public void AnOrdinaryRunOfTermsIsOneRow()
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
 
         build.At(new LayoutRect(0, 0, 40, 13), new TestPart(0, 4), "row");
         build.Leaf(new LayoutRect(0, 0, 10, 13), new TestPart(0, 1), "char");

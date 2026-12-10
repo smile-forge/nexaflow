@@ -1,12 +1,14 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.LogicalTree;
+using Avalonia.Media;
+using Avalonia.VisualTree;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine.Music.Abc;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 
 namespace Nexaflow.Tests.Visuals.Markdown;
@@ -64,29 +66,11 @@ public class SingleBlockEditorTests
 
     // ── Finding what it drew ────────────────────────────────────────────────
 
-    private static T? Find<T>(DependencyObject root) where T : DependencyObject =>
+    private static T? Find<T>(Visual root) where T : Visual =>
         Descendants(root).OfType<T>().FirstOrDefault();
 
-    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
-    {
-        var seen = new HashSet<DependencyObject>();
-        var stack = new Stack<DependencyObject>();
-        stack.Push(root);
-
-        while (stack.Count > 0)
-        {
-            var at = stack.Pop();
-            if (!seen.Add(at)) continue;
-            yield return at;
-
-            // Both trees, because an element that has never been measured has no visual children and is
-            // only reachable logically — and each thing once, because the two overlap.
-            if (at is Visual or System.Windows.Media.Media3D.Visual3D)
-                for (var i = 0; i < VisualTreeHelper.GetChildrenCount(at); i++)
-                    stack.Push(VisualTreeHelper.GetChild(at, i));
-
-            foreach (var child in LogicalTreeHelper.GetChildren(at).OfType<DependencyObject>())
-                stack.Push(child);
-        }
-    }
+    // Both trees, because an element that has never been measured has no visual children and is only reachable logically — and each
+    // thing once, because the two overlap.
+    private static IEnumerable<Visual> Descendants(Visual root) =>
+        root.GetSelfAndVisualDescendants().Concat(((ILogical)root).GetSelfAndLogicalDescendants().OfType<Visual>()).Distinct();
 }

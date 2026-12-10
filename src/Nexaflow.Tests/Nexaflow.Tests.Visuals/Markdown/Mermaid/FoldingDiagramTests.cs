@@ -1,21 +1,21 @@
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.Flowchart;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
+using Avalonia;
 
 using System;
 using Nexaflow.Markdown.Binding;
 using System.Threading.Tasks;
-using System.Windows.Threading;
+using Avalonia.Threading;
 using System.Text;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Flowchart;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
@@ -71,7 +71,7 @@ public class FoldingDiagramTests
 
     /// <summary>Where each piece of a kind was placed, in the order they were drawn.</summary>
     private static List<Rect> Placed(ShownEngine surface, string kind) =>
-        [.. surface.Laid.Tree.Root.Placed().Where(at => at.Piece.Kind == kind).Select(at => at.Where.ToWpf())];
+        [.. surface.Laid.Tree.Root.Placed().Where(at => at.Piece.Kind == kind).Select(at => at.Where.ToAvalonia())];
 
     private static Point Middle(Rect where) => new(where.X + (where.Width / 2), where.Y + (where.Height / 2));
 
@@ -84,7 +84,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void AnOrdinaryFlowchartDrawsNoChips() => UiThread.Run(() =>
+    public void AnOrdinaryFlowchartDrawsNoChips() => VisualsSession.OnUi(() =>
     {
         var surface = Shown("graph TD\n  a[\"A\"] --> b[\"B\"]\n");
 
@@ -94,7 +94,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void WhatIsPastTheFrontierIsNotDrawnAndWhatHoldsItCarriesAChip() => UiThread.Run(() =>
+    public void WhatIsPastTheFrontierIsNotDrawnAndWhatHoldsItCarriesAChip() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Src);
         var words = Words(surface);
@@ -109,7 +109,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("diagram-bound-content")]
-    public void PickingOutASuppliedNodeSaysWhichNode() => UiThread.Run(() =>
+    public void PickingOutASuppliedNodeSaysWhichNode() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Src + "\n  {{More}}",  new ReflectionDataContext(new { More = "root --> other[\"Other\"]\n" }));
 
@@ -123,11 +123,11 @@ public class FoldingDiagramTests
 
     /// <summary>Whether the node drawn at <paramref name="where"/> says <paramref name="words"/>.</summary>
     private static bool Says(ShownEngine surface, Rect where, string words) =>
-        surface.Laid.Tree.Root.Placed().Any(at => at.Piece.Words?.Glyphs.Text == words && where.Contains(at.Where.ToWpf()));
+        surface.Laid.Tree.Root.Placed().Any(at => at.Piece.Words?.Glyphs.Text == words && where.Contains(at.Where.ToAvalonia()));
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void WhatWasOpenedIsForgottenOnlyWhenTheHostSaysSo() => UiThread.Run(() =>
+    public void WhatWasOpenedIsForgottenOnlyWhenTheHostSaysSo() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Src);
 
@@ -140,7 +140,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void AClickLineIsFollowedOnOnePressWithNoChipInSight() => UiThread.Run(() =>
+    public void AClickLineIsFollowedOnOnePressWithNoChipInSight() => VisualsSession.OnUi(() =>
     {
         var surface = Shown("graph TD\n  a[\"A\"] --> b[\"B\"]\n  click a \"https://example.com/a\"\n");
 
@@ -152,7 +152,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("diagram-bound-content")]
-    public void AndTwoPressesOnOneSayTheSameNodeAndThatThereWereTwo() => UiThread.Run(() =>
+    public void AndTwoPressesOnOneSayTheSameNodeAndThatThereWereTwo() => VisualsSession.OnUi(() =>
     {
         // A node is not a link. The content says which node was pressed and how often, and nothing about what either
         // comes to: one press on a module of an import tree picks it out and fills the detail pane, two open it in a
@@ -180,7 +180,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void RightClickingOffersWhatThatOneThingCanDo() => UiThread.Run(() =>
+    public void RightClickingOffersWhatThatOneThingCanDo() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Src);
 
@@ -197,7 +197,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void SomethingThatMeansNothingOffersNothingOfItsOwn() => UiThread.Run(() =>
+    public void SomethingThatMeansNothingOffersNothingOfItsOwn() => VisualsSession.OnUi(() =>
     {
         var surface = Shown("graph TD\n  a[\"A\"] --> b[\"B\"]\n");
 
@@ -225,7 +225,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void TooManyChildrenDrawTheFirstOfThemAndOneNodeOfferingTheRest() => UiThread.Run(() =>
+    public void TooManyChildrenDrawTheFirstOfThemAndOneNodeOfferingTheRest() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Wide(10));
         var words = Words(surface);
@@ -239,7 +239,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void ASetOfChildrenWithinTheCapDrawsNoSuchNode() => UiThread.Run(() =>
+    public void ASetOfChildrenWithinTheCapDrawsNoSuchNode() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Wide(3));
 
@@ -249,7 +249,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void ItIsDrawnAndNobodyWroteIt() => UiThread.Run(() =>
+    public void ItIsDrawnAndNobodyWroteIt() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Wide(10));
         var offering = surface.Laid.Root.SelfAndDescendants().First(piece => piece.Kind == MermaidPiece.More);
@@ -262,7 +262,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void PressingAChipShowsWhatIsFoldedBehindIt() => UiThread.Run(() =>
+    public void PressingAChipShowsWhatIsFoldedBehindIt() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Src);
         Assert.IsFalse(Words(surface).Contains("Hidden"), "it starts folded, or there is nothing to open");
@@ -275,7 +275,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void AndPressingItAgainFoldsItAway() => UiThread.Run(() =>
+    public void AndPressingItAgainFoldsItAway() => VisualsSession.OnUi(() =>
     {
         var surface = Shown(Src);
 
@@ -289,7 +289,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void AndEverythingElseOnThePageIsLeftWhereItWas() => UiThread.Run(() =>
+    public void AndEverythingElseOnThePageIsLeftWhereItWas() => VisualsSession.OnUi(() =>
     {
         var surface = new ShownEngine("Before it.\n\n```mermaid\n" + Src + "\n```\n\nAfter it.\n", readOnly: true, room: 900);
         Settled(surface);
@@ -408,7 +408,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void AChipOnASuppliedDiagramTellsWhateverSuppliedIt() => UiThread.Run(() =>
+    public void AChipOnASuppliedDiagramTellsWhateverSuppliedIt() => VisualsSession.OnUi(() =>
     {
         var surface = Grown(out var walker);
         Assert.IsFalse(Words(surface).Contains("deep.dll"), "what is behind the module has not been fetched yet");
@@ -422,7 +422,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void AndTheNodeOfferingWhatIsLeftOverOpensWithoutTellingAnybody() => UiThread.Run(() =>
+    public void AndTheNodeOfferingWhatIsLeftOverOpensWithoutTellingAnybody() => VisualsSession.OnUi(() =>
     {
         var surface = Grown(out var walker);
         Assert.IsFalse(Words(surface).Contains("fourth.dll"), "what is past the width it draws at is not drawn");
@@ -436,7 +436,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
-    public void APressOnASuppliedNodeSaysTheNameItsProducerGaveIt() => UiThread.Run(() =>
+    public void APressOnASuppliedNodeSaysTheNameItsProducerGaveIt() => VisualsSession.OnUi(() =>
     {
         var surface = Grown(out _);
 
@@ -458,7 +458,7 @@ public class FoldingDiagramTests
     {
         var drawn = surface.Laid.Tree.Root.Placed()
                            .Where(at => at.Piece.Region is not null || at.Piece.Words is not null)
-                           .Select(at => at.Where.ToWpf()).ToList();
+                           .Select(at => at.Where.ToAvalonia()).ToList();
         var size = surface.Laid.Size;
 
         for (var down = 3.0; down < size.Height; down += 4)
@@ -473,7 +473,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("executable-dependency-viewport")]
-    public void APressOnTheEmptyPartOfADrawingIsNotTheDrawings() => UiThread.Run(() =>
+    public void APressOnTheEmptyPartOfADrawingIsNotTheDrawings() => VisualsSession.OnUi(() =>
     {
         var surface = Grown(out _);
 
@@ -481,7 +481,7 @@ public class FoldingDiagramTests
         surface.SelectionSaid += change => told = change;
 
         var node = Placed(surface, FlowchartPiece.Node).First();
-        Assert.IsTrue(surface.BeginPointerSelect(Middle(node), System.Windows.Input.ModifierKeys.None),
+        Assert.IsTrue(surface.BeginPointerSelect(Middle(node), Avalonia.Input.KeyModifiers.None),
                       "a press on a node is the drawing's");
         surface.EndPointerSelect();
         Assert.IsNotNull(told, "and it says what was picked out");
@@ -490,21 +490,21 @@ public class FoldingDiagramTests
         var nowhere = Nowhere(surface);
         Assert.AreNotEqual(default, nowhere, "there is somewhere in it nothing was drawn");
 
-        Assert.IsFalse(surface.BeginPointerSelect(nowhere, System.Windows.Input.ModifierKeys.None),
+        Assert.IsFalse(surface.BeginPointerSelect(nowhere, Avalonia.Input.KeyModifiers.None),
                        $"a press at {nowhere} landed on nothing anybody drew, so it is not the drawing's");
         Assert.IsNull(told, "nothing is picked out by it, and nothing is said about a selection");
     });
 
     [TestMethod]
     [CoversNode("executable-dependency-viewport")]
-    public void AndTheDrawingLetsGoOfAPressWhoseCaptureIsTakenAway() => UiThread.Run(() =>
+    public void AndTheDrawingLetsGoOfAPressWhoseCaptureIsTakenAway() => VisualsSession.OnUi(() =>
     {
         // What left a selection following the pointer about: a host that decides the gesture is its own takes the
         // capture, so the button-up goes to it and never reaches the content.
         var surface = Grown(out _);
         var node = Placed(surface, FlowchartPiece.Node).First();
 
-        Assert.IsTrue(surface.BeginPointerSelect(Middle(node), System.Windows.Input.ModifierKeys.None));
+        Assert.IsTrue(surface.BeginPointerSelect(Middle(node), Avalonia.Input.KeyModifiers.None));
 
         // What the control tells the engine when the capture is taken from it (ShownEngine.OnLostMouseCapture): the press let go.
         surface.EndPointerSelect();
@@ -518,7 +518,7 @@ public class FoldingDiagramTests
 
     [TestMethod]
     [CoversNode("diagram-bound-content")]
-    public void AndNothingIsCarriedAcrossADrawingNobodyMayWriteIn() => UiThread.Run(() =>
+    public void AndNothingIsCarriedAcrossADrawingNobodyMayWriteIn() => VisualsSession.OnUi(() =>
     {
         // What crashed the inspector. A drawing is only read, and most of this one was never written here at all: the
         // lines came from a binding. Picking out the header — which *is* written — and then pressing on that and
@@ -530,14 +530,14 @@ public class FoldingDiagramTests
         var written = surface.Document.ToString();
 
         surface.BeginPointerSelect(new Point(header.X + 1, header.Y + (header.Height / 2)),
-                                         System.Windows.Input.ModifierKeys.None);
+                                         Avalonia.Input.KeyModifiers.None);
         surface.ExtendPointerSelect(new Point(header.Right - 1, header.Y + (header.Height / 2)));
         surface.EndPointerSelect();
 
         // Pressed on what was picked out, then carried out over the drawing.
         var over = Placed(surface, FlowchartPiece.Node).Last();
         surface.BeginPointerSelect(new Point(header.X + 2, header.Y + (header.Height / 2)),
-                                         System.Windows.Input.ModifierKeys.None);
+                                         Avalonia.Input.KeyModifiers.None);
         surface.ExtendPointerSelect(Middle(over));
         surface.EndPointerSelect();
         Settled(surface);

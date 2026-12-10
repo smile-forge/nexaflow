@@ -46,6 +46,20 @@ public class GraphMentionsTests
         Assert.IsNull(found[1].Owner, "the graph records nothing inside a view's line, and nothing is guessed");
     }
 
+    [TestMethod]
+    public void AnAvaloniaView_IsReadAsAView()
+    {
+        var files = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["src/Panel.axaml"] = "<StackPanel>\n  <TextBlock Text=\"Plan\" />\n  <Button Click=\"Plan\" />\n</StackPanel>\n",
+        };
+
+        var found = GraphMentions.Of(new KnowledgeGraph(), ["Plan"], files.Keys, rel => files.GetValueOrDefault(rel));
+
+        CollectionAssert.AreEqual(new[] { "src/Panel.axaml:3" }, found.Select(m => $"{m.RelativePath}:{m.Line}").ToArray(),
+                                  "the handler names the code; the caption is words for a person, in an .axaml as in a .xaml");
+    }
+
     /// <summary>
     /// A deleted file names every member it held, common words among them, and the list was cut at 2000 lines in path order.
     /// The test projects sort last, so the compile check never followed the delete into them and said it found nothing.

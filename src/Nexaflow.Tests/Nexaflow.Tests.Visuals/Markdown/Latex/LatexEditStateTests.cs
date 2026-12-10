@@ -1,11 +1,11 @@
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Latex;
 using Nexaflow.Markdown.Ast;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Latex;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
@@ -35,7 +35,7 @@ public class EditStateTests
 
         foreach (var character in text)
         {
-            var edit = new ContentEdit(EditKind.Typing, character.ToString(), new Landing(state, Laid.Nothing(WpfHandles.Medium), -1), default, null, formula);
+            var edit = new ContentEdit(EditKind.Typing, character.ToString(), new Landing(state, Laid.Nothing(AvaloniaHandles.Medium), -1), default, null, formula);
             state = LatexEdits.Instance.Edit(edit) is { } change ? state.Made(change) : state.Type(character);
         }
 

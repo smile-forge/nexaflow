@@ -1,15 +1,15 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows.Media;
+using Avalonia.Media;
 
 using Nexaflow.Markdown.Pipeline;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Stages;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
@@ -31,7 +31,7 @@ namespace Nexaflow.Tests.Visuals.Markdown.Prose;
 public class MarkdownLinkTests
 {
     [TestMethod]
-    public void ALinkSaysWhereItGoesAndNothingAboutWhatGoingThereMeans() => UiThread.Run(() =>
+    public void ALinkSaysWhereItGoesAndNothingAboutWhatGoingThereMeans() => VisualsSession.OnUi(() =>
     {
         var laid = Lay("see [the page](https://example.org/x)\n");
 
@@ -42,7 +42,7 @@ public class MarkdownLinkTests
     });
 
     [TestMethod]
-    public void AHeadingAnswersToTheNameALinkCanPointAt() => UiThread.Run(() =>
+    public void AHeadingAnswersToTheNameALinkCanPointAt() => VisualsSession.OnUi(() =>
     {
         var (engine, laid) = Laying.LaidBy(null, "## Getting Started\n\nwords\n", 480);
 
@@ -53,7 +53,7 @@ public class MarkdownLinkTests
     });
 
     [TestMethod]
-    public void AndTwoHeadingsSayingTheSameThingAreStillToldApart() => UiThread.Run(() =>
+    public void AndTwoHeadingsSayingTheSameThingAreStillToldApart() => VisualsSession.OnUi(() =>
     {
         // Which one a name means is settled by reading the whole document, and nothing looking at one
         // heading's characters could see it.
@@ -68,7 +68,7 @@ public class MarkdownLinkTests
     });
 
     [TestMethod]
-    public void AnInPageLinkIsTheViewsToResolveAndNeverTheHosts() => UiThread.Run(() =>
+    public void AnInPageLinkIsTheViewsToResolveAndNeverTheHosts() => VisualsSession.OnUi(() =>
     {
         var asked = new List<string>();
         var element = Element("## Getting Started\n\nsee [the start](#getting-started) and [the web](https://example.org)\n",
@@ -83,7 +83,7 @@ public class MarkdownLinkTests
     });
 
     [TestMethod]
-    public void AndANameNothingIsCalledIsStillNotTheHostsToAnswer() => UiThread.Run(() =>
+    public void AndANameNothingIsCalledIsStillNotTheHostsToAnswer() => VisualsSession.OnUi(() =>
     {
         // A link into this document stays this document's even when the section it named has been deleted.
         // Handing it on would have the host try to open a page called #gone.
@@ -96,7 +96,7 @@ public class MarkdownLinkTests
     });
 
     [TestMethod]
-    public void TheHostHasItsSayInHowALinkLooksWithoutTouchingTheWords() => UiThread.Run(() =>
+    public void TheHostHasItsSayInHowALinkLooksWithoutTouchingTheWords() => VisualsSession.OnUi(() =>
     {
         // What the help pane does with a locate: link — put a pin in front of it so a reader can tell it
         // points at the screen, and leave the words the writer wrote exactly as they were.
@@ -116,7 +116,7 @@ public class MarkdownLinkTests
     });
 
     [TestMethod]
-    public void AndTheHostIsOfferedTheUrlAsWrittenWithTheWordsItWasWrittenAs() => UiThread.Run(() =>
+    public void AndTheHostIsOfferedTheUrlAsWrittenWithTheWordsItWasWrittenAs() => VisualsSession.OnUi(() =>
     {
         var offered = new List<(string Where, string Words)>();
 
@@ -137,7 +137,7 @@ public class MarkdownLinkTests
     });
 
     [TestMethod]
-    public void AHostThatThrewCostsThatLinkItsLookAndNothingElse() => UiThread.Run(() =>
+    public void AHostThatThrewCostsThatLinkItsLookAndNothingElse() => VisualsSession.OnUi(() =>
     {
         var laid = Lay("[one](a) and [two](b)\n", (_, _) => throw new System.InvalidOperationException("host bug"));
 
@@ -149,7 +149,7 @@ public class MarkdownLinkTests
     });
 
     [TestMethod]
-    public void AndAHostWithNothingToSayLeavesEveryLinkAsItWasWritten() => UiThread.Run(() =>
+    public void AndAHostWithNothingToSayLeavesEveryLinkAsItWasWritten() => VisualsSession.OnUi(() =>
     {
         const string source = "[the Help button](locate:Chrome_HelpButton), [the web](https://example.com/x) and <https://example.com/auto>\n";
 
@@ -162,7 +162,7 @@ public class MarkdownLinkTests
     });
 
     [TestMethod]
-    public void AndTheViewHandsItsHookOnToWhatItIsShowing() => UiThread.Run(() =>
+    public void AndTheViewHandsItsHookOnToWhatItIsShowing() => VisualsSession.OnUi(() =>
     {
         // The hook is the host's and the asking is the stage's, so the one thing the view has to do is carry
         // it between them — which is the thing that quietly stops working when a surface is swapped underneath.
@@ -181,8 +181,8 @@ public class MarkdownLinkTests
         view.Document.Load("[one](a) and [two](b)\n");
 
         // The stage is asked while the document is being laid out, so nothing has asked it until something has.
-        view.Measure(new System.Windows.Size(640, 2000));
-        view.Arrange(new System.Windows.Rect(0, 0, 640, 2000));
+        view.Measure(new Avalonia.Size(640, 2000));
+        view.Arrange(new Avalonia.Rect(0, 0, 640, 2000));
         view.UpdateLayout();
 
         // Asked each time the document is laid out, which the view does as often as the room it is given changes.
@@ -211,7 +211,7 @@ public class MarkdownLinkTests
         var piece = element.Laid.Root.SelfAndDescendants()
             .First(one => one.Words is { } said && said.Glyphs.Text.Contains(words));
 
-        element.BeginPointerSelect(new System.Windows.Point(piece.Bounds.X + (piece.Bounds.Width / 2), piece.Bounds.Y + (piece.Bounds.Height / 2)));
+        element.BeginPointerSelect(new Avalonia.Point(piece.Bounds.X + (piece.Bounds.Width / 2), piece.Bounds.Y + (piece.Bounds.Height / 2)));
         element.EndPointerSelect();
     }
 

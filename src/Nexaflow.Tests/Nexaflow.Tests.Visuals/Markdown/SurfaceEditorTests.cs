@@ -1,11 +1,11 @@
 using System.Linq;
-using System.Windows;
-using System.Windows.Controls;
+using Avalonia;
+using Avalonia.Controls;
 
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -23,11 +23,11 @@ public class SurfaceEditorTests
     private static readonly string Code = string.Join("\n", Enumerable.Range(1, 400).Select(line => $"var line{line} = {line};"));
 
     [TestMethod]
-    public void TheCaretAPagePut_StaysWhereItPutIt_TheLanguageToldAfterTheView() => UiThread.Run(() =>
+    public void TheCaretAPagePut_StaysWhereItPutIt_TheLanguageToldAfterTheView() => VisualsSession.OnUi(() =>
         Shown(surface => surface.WrittenIn = "c-sharp"));
 
     [TestMethod]
-    public void TheCaretAPagePut_StaysWhereItPutIt_TheLanguageToldBeforeTheView() => UiThread.Run(() =>
+    public void TheCaretAPagePut_StaysWhereItPutIt_TheLanguageToldBeforeTheView() => VisualsSession.OnUi(() =>
         Shown(surface => surface.WrittenIn = "c-sharp", editorLast: true));
 
     /// <summary>
@@ -42,12 +42,12 @@ public class SurfaceEditorTests
         var put = document.Current.OffsetOf(3);
         editor.MoveCaretTo(put);
 
-        var surface = new NexaTextSurface { IsReadOnly = false, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Width = 600, Height = 400 };
+        var surface = new NexaTextSurface { IsReadOnly = false, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, Width = 600, Height = 400 };
         if (!editorLast) surface.Editor = editor;
         setUp(surface);
         if (editorLast) surface.Editor = editor;
 
-        var window = new Window { Width = 640, Height = 480, Content = surface, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual, Left = -2000, Top = -2000 };
+        var window = new Window { Width = 640, Height = 480, Content = surface, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual, Position = new PixelPoint(-2000, -2000) };
 
         try
         {

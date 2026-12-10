@@ -95,9 +95,16 @@ internal sealed class ScriptedWorker(int id, bool stopsWhenAsked = true) : IWork
 
     public bool WasKilled { get; private set; }
 
-    public void ExitWith(int code) => _exited.TrySetResult(code);
+    private int? _exitsOnceServed;
 
-    public void Hand(TakenClient client) { }
+    /// <summary>The worker serves the client it is handed, then exits with <paramref name="code"/> — as one that lingered unused, took up a
+    /// new runtime or failed does once its client is done.</summary>
+    public void ExitsOnceServed(int code) => _exitsOnceServed = code;
+
+    public void Hand(TakenClient client)
+    {
+        if (_exitsOnceServed is { } code) _exited.TrySetResult(code);
+    }
 
     public void Stop()
     {

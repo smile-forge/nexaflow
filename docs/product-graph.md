@@ -173,7 +173,7 @@ note saying why. An absent concern is the weaker and correct statement for a nod
 visual at all. The practical difference shows up later: when such a component *does* grow a visual
 aspect, adding the concern is obvious, whereas someone facing a `theming=shouldnt` first has to work out
 whether it means "no UI here" or "we decided against theming this UI" — and only one of those is safe to
-flip. A WPF-free backend, a console tool, a pure grammar or a parser has no `theming` concern at all.
+flip. A toolkit-free backend, a console tool, a pure grammar or a parser has no `theming` concern at all.
 
 What each `tests` concern should be backed by — one journey on the UI node, one unit test per leaf — is
 [testing.md → What a feature's tests look like](testing.md#what-a-features-tests-look-like).
@@ -350,8 +350,8 @@ it headlessly:
 The **installer build runs the same check and fails on any broken link** (`nexaflowSetup.wixproj` →
 `ValidateSnaplinks`), so `NexaflowSetup.slnx` is the release gate; a plain `dotnet build Nexaflow.slnx` never runs it.
 Results persist to the gitignored `.product/integrity.json` (derived — safe to delete). A file whose extension has no
-tree-sitter grammar (`.txt`) is treated as **unverifiable, not broken** — never make the validator guess. **`.xaml` is
-verifiable** (the `xml` grammar is built from `external/tree-sitter-xml`): a link may name an `x:Class`, an `x:Name`,
+tree-sitter grammar (`.txt`) is treated as **unverifiable, not broken** — never make the validator guess. **A view is
+verifiable** — WPF's `.xaml` and Avalonia's `.axaml` alike (the `xml` grammar is built from `external/tree-sitter-xml`): a link may name an `x:Class`, an `x:Name` or bare `Name`,
 an `x:Key`, an `AutomationProperties.AutomationId` or an event handler, and a rename breaks it loudly instead of
 rotting.
 
@@ -461,8 +461,10 @@ carries **no** matching `[CoversNode]` for the leaf is drift. This keeps the two
 — which is where drift actually happens (a control or tool added and the tree/tests never updated).
 
 **Build guards like these on the graph, not on a second scanner:** every `AutomationProperties.AutomationId` in the repo is
-already a node — `code:<view>.xaml#A:<id>` — carrying its file and line, and the graph sees the code-behind and its
-`handles`/`references` edges back to the element.
+already a node — `code:<view>.axaml#A:<id>` (or `.xaml`) — carrying its file and line, and the graph sees the code-behind
+and its `handles`/`references` edges back to the element. A binding is a `binds_to` edge to the view-model member it
+names, resolved against the type the view states with `x:DataType`, scope by scope — a template that states none binds
+to nothing rather than to the view's model.
 
 **(f) AI-tool ↔ act-node cross-check.** Per feature, the set of names from `GetClientTools()` must equal the
 titles of the `<feature>-ai-act-*` leaves — catching a tool added / renamed / removed in code with no matching
@@ -649,7 +651,7 @@ The weakest area: **the graph understands the application better than the buildi
 | What are the entry points? | `ask 'grep "static.*void Main" \| source'` | 🟡 — text search; **there is no `entrypoints` verb and no entry-point node kind** |
 | What scheduled/background jobs exist? | `graph search BackgroundActivity` — naming convention, not structure | 🟡 |
 | What build/deployment entry points exist? | The installer (`.wxs`/`.wixproj`) and MSBuild logic read as XML; build scripts (`.ps1`) and CI (`.yml`) are unparsed | 🟡 |
-| What HTTP endpoints exist? | — | ❌ none in a WPF app; also no extractor if there were |
+| What HTTP endpoints exist? | — | ❌ none in a desktop app; also no extractor if there were |
 | What message/event consumers exist? | — | ❌ C# `event`/`+=` wiring produces no edge (`graph-event-edges`) |
 | What public APIs does it expose? | `visibility` is on every type and member node, but there is no verb that assembles "the public surface of assembly X" | 🟡 |
 | For each entry point, what code does it reach? | — | ❌ needs an entry-point kind to start `paths` from |

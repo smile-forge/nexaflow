@@ -1,10 +1,12 @@
 using System.Buffers.Binary;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using Nexaflow.Features.Pdf.Rendering;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Engine;
@@ -15,9 +17,10 @@ using Nexaflow.Markdown.Layout.Printing;
 using Nexaflow.Markdown.Pdf;
 using Nexaflow.Markdown.Pdf.Drawing;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Painting;
-using Nexaflow.Visuals.Text.Printing;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Printing;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using SkiaSharp;
 
 namespace Nexaflow.Tests.Features.Pdf;
 
@@ -207,19 +210,21 @@ public class PdfPageReadingTests
         try
         {
             using var session = await PdfSessions.OpenedAsync(path);
-            UiThread.Run(() =>
+            await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 var sheet = new LayoutSize(400, 600);
                 var surface = new NexaTextSurface { WrittenIn = "pdf", PdfResources = session.Resources, Document = session.Text };
-                using var sheets = surface.Printable("square.pdf").LayAsync(new PrintSheet(sheet, 600), WpfMedium.OnThisThread, CancellationToken.None)
+                using var sheets = surface.Printable("square.pdf").LayAsync(new PrintSheet(sheet, 600), AvaloniaMedium.OnThisThread, CancellationToken.None)
                                           .GetAwaiter().GetResult()!;
 
                 Assert.AreEqual(1, sheets.Count);
-                var printed = new SheetPaginator(sheets, sheet, CancellationToken.None).GetPage(0);
-                Assert.AreEqual(new Size(400, 600), printed.Size);
+                // Painted as the printer paints it: the laid sheet, the whole of it, on white paper.
+                var laid = sheets.SheetAsync(0, CancellationToken.None).AsTask().GetAwaiter().GetResult();
+                using var painted = AvaloniaPainter.Painted(laid, new LayoutRect(0, 0, sheet.Width, sheet.Height), 1, Brushes.Black, Brushes.White)!;
+                using var picture = SkiaPictures.Of(painted);
 
                 // A square page on a tall sheet: as wide as the sheet, centred down it.
-                var bounds = VisualTreeHelper.GetDescendantBounds(printed.Visual);
+                var bounds = Inked(picture);
                 Assert.AreEqual(400, bounds.Width, 1);
                 Assert.AreEqual(100, bounds.Top, 1);
             });
@@ -228,6 +233,20 @@ public class PdfPageReadingTests
         {
             File.Delete(path);
         }
+    }
+
+    /// <summary>The box around every pixel of <paramref name="picture"/> that is not the white of the paper.</summary>
+    private static LayoutRect Inked(SKBitmap picture)
+    {
+        var (left, top, right, bottom) = (picture.Width, picture.Height, 0, 0);
+        for (var y = 0; y < picture.Height; y++)
+        for (var x = 0; x < picture.Width; x++)
+        {
+            if (picture.GetPixel(x, y) == SKColors.White) continue;
+            (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x + 1), Math.Max(bottom, y + 1));
+        }
+
+        return right <= left ? LayoutRect.Empty : new LayoutRect(left, top, right - left, bottom - top);
     }
 
     [TestMethod]
@@ -565,7 +584,7 @@ public class PdfPageReadingTests
         var expected = ThroughWindows("ProPhoto.icm", 128);
         var drawn = page.Pixel(100, 100);
         Assert.IsTrue(expected > 140, $"ProPhoto's grey is lighter than sRGB's, not {expected}");
-        Assert.AreEqual(expected, drawn.R, 2, "drawn as Windows converts it");
+        Assert.AreEqual(expected, drawn.R, 2, "drawn as its profile converts it");
         Assert.AreEqual(expected, drawn.G, 2);
         Assert.AreEqual(expected, drawn.B, 2);
     }
@@ -793,17 +812,28 @@ public class PdfPageReadingTests
     }
 
     /// <summary>
-    /// A grey of <paramref name="level"/> in the RGB of the profile Windows installs as <paramref name="name"/>, in sRGB as
-    /// WPF's own colour conversion makes it: one channel, the three being equal.
+    /// A grey of <paramref name="level"/> in the RGB of the profile Windows installs as <paramref name="name"/>, in sRGB as Skia's colour
+    /// management converts it: one channel, the three being equal.
     /// </summary>
     private static byte ThroughWindows(string name, byte level)
     {
-        var source = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Rgb24, null, new[] { level, level, level }, 3);
-        var converted = new ColorConvertedBitmap(source,
-            new ColorContext(new Uri(Path.Combine(Environment.SystemDirectory, "spool", "drivers", "color", name))),
-            new ColorContext(PixelFormats.Bgra32), PixelFormats.Bgra32);
+        using var profile = SKColorSpace.CreateIcc(File.ReadAllBytes(Path.Combine(Environment.SystemDirectory, "spool", "drivers", "color", name)))
+                            ?? throw new InvalidDataException($"{name} is no profile Skia reads");
+        using var grey = new SKBitmap(new SKImageInfo(1, 1, SKColorType.Bgra8888, SKAlphaType.Opaque, profile));
+        Marshal.Copy(new[] { level, level, level, (byte)255 }, 0, grey.GetPixels(), 4);
+
         var bgra = new byte[4];
-        converted.CopyPixels(bgra, 4, 0);
+        var pinned = GCHandle.Alloc(bgra, GCHandleType.Pinned);
+        try
+        {
+            using var pixels = grey.PeekPixels();
+            pixels.ReadPixels(new SKImageInfo(1, 1, SKColorType.Bgra8888, SKAlphaType.Opaque, SKColorSpace.CreateSrgb()), pinned.AddrOfPinnedObject(), 4);
+        }
+        finally
+        {
+            pinned.Free();
+        }
+
         return bgra[1];
     }
 
@@ -885,7 +915,7 @@ public class PdfPageReadingTests
     /// A page as the reader reads and draws it: drawn by the engine with every picture it draws, laid as the reader shows it,
     /// painted one pixel a point, and its text as the document writes it from <see cref="Start"/>.
     /// </summary>
-    private sealed record ReadPage(PdfDrawnPage Drawn, LayoutPiece Sheet, Laid Laid, LayoutPoint Standing, BitmapSource Picture, string Written, int Start)
+    private sealed record ReadPage(PdfDrawnPage Drawn, LayoutPiece Sheet, Laid Laid, LayoutPoint Standing, SKBitmap Picture, string Written, int Start)
     {
         /// <summary>Where <paramref name="onPage"/>, a point on the page, stands in what was laid, where the page stands where its builder put it.</summary>
         public LayoutPoint Laying(LayoutPoint onPage) => new(Standing.X + onPage.X, Standing.Y + onPage.Y);
@@ -894,9 +924,8 @@ public class PdfPageReadingTests
         /// <summary>The pixel at <paramref name="x"/>, <paramref name="y"/> — the page's own point, counted down from its top.</summary>
         public Color Pixel(int x, int y)
         {
-            var pixel = new byte[4];
-            Picture.CopyPixels(new Int32Rect(x, y, 1, 1), pixel, 4, 0);
-            return Color.FromRgb(pixel[2], pixel[1], pixel[0]);
+            var pixel = Picture.GetPixel(x, y);
+            return Color.FromRgb(pixel.Red, pixel.Green, pixel.Blue);
         }
 
         /// <summary>The text written at <paramref name="place"/> of the page drawn alone, which counts from where the page starts.</summary>
@@ -923,15 +952,15 @@ public class PdfPageReadingTests
             // The page's own sheet, as large as the page: where its pieces stand is where they stand on the page.
             var points = pages.Size(0);
             var area = new LayoutSize(points.Width * PdfPageMeasure.DipsPerPoint, points.Height * PdfPageMeasure.DipsPerPoint);
-            var print = new ContentPrint("page", pages.Document, WpfStyles.Light, new ContentInputs(PdfResources: session.Resources), PdfParser.Language);
-            using var sheets = print.Lay(area, WpfMedium.OnThisThread);
+            var print = new ContentPrint("page", pages.Document, AvaloniaStyles.Light, new ContentInputs(PdfResources: session.Resources), PdfParser.Language);
+            using var sheets = print.Lay(area, AvaloniaMedium.OnThisThread);
             var sheet = await sheets.SheetAsync(0, CancellationToken.None);
 
             // And the page laid alone, as the engine lays it for that sheet, for what asks its layout where a press lands.
-            var laid = print.LaidPage(0, area.Width, WpfMedium.OnThisThread, CancellationToken.None);
+            var laid = print.LaidPage(0, area.Width, AvaloniaMedium.OnThisThread, CancellationToken.None);
             var standing = laid.Root.Placed().Single(static placed => placed.Piece.PageOn is not null).Where.Location;
 
-            return new ReadPage(drawn, sheet, laid, standing, AvaloniaPlatform.ToWpf(picture!), PdfSessions.Written(pages, 0), start);
+            return new ReadPage(drawn, sheet, laid, standing, SkiaPictures.Of(picture!), PdfSessions.Written(pages, 0), start);
         }
         finally
         {
@@ -970,11 +999,5 @@ public class PdfPageReadingTests
     }
 
     /// <summary>Every pixel of <paramref name="picture"/>, so two pictures are compared whole.</summary>
-    private static byte[] Pixels(BitmapSource picture)
-    {
-        var stride = picture.PixelWidth * 4;
-        var pixels = new byte[stride * picture.PixelHeight];
-        new FormatConvertedBitmap(picture, PixelFormats.Bgra32, null, 0).CopyPixels(pixels, stride, 0);
-        return pixels;
-    }
+    private static byte[] Pixels(SKBitmap picture) => SkiaPictures.Bgra(picture, picture.Width, picture.Height);
 }

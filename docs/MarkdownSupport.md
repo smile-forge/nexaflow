@@ -1,6 +1,6 @@
 # Markdown Support
 
-What the Nexaflow markdown renderer (`Nexaflow.Visuals.Text`) currently supports, checked against
+What the Nexaflow markdown renderer (`Nexaflow.Markdown`, drawn by `Nexaflow.Visuals.Avalonia.Text`) currently supports, checked against
 [CommonMark's specification](https://spec.commonmark.org/0.31.2/) and the specifications of the extensions it reads —
 copied in as test data (`Tests.Markdown/Prose/Corpus/Specs`), each extension's as Markdig defines it.
 
@@ -29,7 +29,7 @@ copied in as test data (`Tests.Markdown/Prose/Corpus/Specs`), each extension's a
   the tree into the shared layout tree; another language's content is laid by that language's builder when the
   markdown builder asks for it, and grafted in where its fence was, so its pieces are selectable in the document that
   holds them.
-- **Surface:** [`NexaTextSurface`](../src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.cs) is the one control every
+- **Surface:** [`NexaTextSurface`](../src/Nexaflow.Visuals.Avalonia.Text/Surface/NexaTextSurface.cs) is the one control every
   markdown host uses — read-only or written in, a whole document or content in one language (`WrittenIn`). It
   draws the whole document on one element; there is no text box underneath. What it shows is the page's
   [`EditedDocument`](../src/Nexaflow.Markdown/Editing/EditedDocument.cs) (`Document`), which says what changed and whether it
@@ -103,7 +103,7 @@ characters (`MarkdownTokenizer`, `MarkdownDelimiters`) — **and** drawn by the 
 | Figures | `FigureRule` | ✅ | ✅ | `^^^` figure block, caption under the middle. |
 | Footers | `QuoteRule` (`^^`) | ✅ | ✅ | `^^ footer`, ruled off from the document above. |
 | SmartyPants | `MarkdownTokenizer`, `MarkdownQuotes` | ✅ | ✅ | `--` an en dash, `---` an em dash, `...` an ellipsis, and a pair of `'…'`, `"…"` or `<<…>>` curled — on every surface, the CommonMark examples it changes named in the HTML writer's ledger. A quote opens or closes by the flanking `_` has, so `it's` keeps its apostrophe; quotes pair across emphasis and links as Markdig pairs them, and one nothing pairs is the character typed. Each is drawn as other characters than were typed, as an entity is, so a press on one shows the source; a heading's anchor is named by what was written. |
-| Emoji shortcodes | `MarkdownTokenizer`, `MarkdownShortcodes` | ✅ | ✅ | `:rocket:` → 🚀 — GitHub's gemoji names, never straight after a letter or digit (`10:30:00` is a time). Drawn in one colour, through WPF's font fallback. Smileys (`:)`) are the characters typed. |
+| Emoji shortcodes | `MarkdownTokenizer`, `MarkdownShortcodes` | ✅ | ✅ | `:rocket:` → 🚀 — GitHub's gemoji names, never straight after a letter or digit (`10:30:00` is a time). Drawn in one colour, through the system's font fallback. Smileys (`:)`) are the characters typed. |
 | Citations | `MarkdownTokenizer` (runs of `"`) | ✅ | ✅ | `""text""` → raised, coloured citation text. **Delimiter is a doubled double-quote, not `^^`** (see note below). |
 | Mathematics | `FenceRule` (`$$`), `MarkdownTokenizer` (`$…$`) | ✅ | ✅ | Block `$$…$$` and inline `$…$`, typeset by the repo's own LaTeX engine as the `latex` language. A formula keeps its typesetting while it is being written, whatever is wrong with it — maths under a caret is invalid most of the time — and a wave goes under what could not be read; only being read, or with nothing it could set, it is shown as written, delimiters and all, with what is wrong marked and why beneath. **Inline and display are the same**; a sentence reads on round an inline formula shown as written. |
 | Diagrams | — (a fenced language) | ✅ (custom) | ✅ | `MarkdownSampleRenderTests`. Drawn **natively** (see below). |
@@ -120,7 +120,7 @@ characters (`MarkdownTokenizer`, `MarkdownDelimiters`) — **and** drawn by the 
 ## Diagrams — sub-support
 
 Diagram fences are laid by their language ([`ContentLanguage`](../src/Nexaflow.Markdown/Engine/ContentLanguage.cs),
-found in [`ContentLanguages`](../src/Nexaflow.Markdown/Engine/ContentLanguages.cs)) and drawn natively in WPF (no
+found in [`ContentLanguages`](../src/Nexaflow.Markdown/Engine/ContentLanguages.cs)) and drawn natively by the app (no
 JS/Mermaid.js, no browser).
 
 **Languages:**
@@ -221,8 +221,13 @@ says; and a `class` line naming nothing, or a class no `classDef` writes, styles
 what was written**: a node for the node written for it, a line for the link that was written, and what is drawn on a node is the
 characters written — its label, or its id where nothing else says anything — typed into where it is drawn. **The front matter is
 applied** ([`FlowchartConfig`](../src/Nexaflow.Markdown/Mermaid/Flowchart/FlowchartConfig.cs)): `config: flowchart:`
-`nodeSpacing`, `rankSpacing`, `diagramPadding`, `wrappingWidth`, `subGraphTitleMargin` and `curve` (`linear` draws straight lines,
-anything else curves them), and the shared `markdownAutoWrap`. **Divergences from Mermaid:** a label is written on one line, where
+`nodeSpacing`, `rankSpacing`, `diagramPadding`, `wrappingWidth`, `subGraphTitleMargin` and `curve`, and the shared
+`markdownAutoWrap`. **How a link is drawn** ([`ConnectorCurve`](../src/Nexaflow.Markdown/Mermaid/ConnectorCurve.cs)): with
+straight runs and rounded corners where nothing asks otherwise, which keeps to the route the layout chose and runs straight into
+what it meets; `curve: basis` sweeps a B-spline inside the corners, `catmullRom`, `cardinal` or `natural` passes through every
+point as a pen would, `linear` draws straight lines, and `look: handDrawn` draws by hand where no `curve` is named. A link's own
+`curve` beats the front matter's. State, C4, requirement, mind-map and Cynefin diagrams read the same `curve` under their own
+section, and `look`. **Divergences from Mermaid:** a label is written on one line, where
 Mermaid lets a markdown string run across several — `<br/>` breaks a line here; `htmlLabels`, `defaultRenderer` and `useMaxWidth`
 have nothing to ask for, since labels are drawn by the layout tree, there is one layout, and the chart is drawn at the size its
 nodes come to; nothing is fetched, so an `icon:` node is drawn in its `form:` as an icon of a pack the app ships, where it names
@@ -1054,7 +1059,7 @@ the diagram it was pressed in: the engine's view state for that diagram, and wha
 content is told, because what that content supplies is read into the diagram again once it has walked (the PE inspector
 walks one module further) and an opening made here has to survive that; where nothing is bound, the diagram lays itself
 out again and opens the node from its own source. A right-click asks the piece under the pointer, and the language drawn there,
-what can be done to it and offers exactly that ([`DiagramRibbon`](../src/Nexaflow.Visuals.Text/Surface/DiagramRibbon.cs)).
+what can be done to it and offers exactly that ([`DiagramRibbon`](../src/Nexaflow.Visuals.Avalonia.Text/Surface/DiagramRibbon.cs)).
 In the document's own words that is Insert, which opens a row of icons, one for every language a block can be started in —
 each diagram, barcode and QR-style symbol, tune, formula, chemical structure, plot and word cloud — and writes a small block of it that already draws, to start from.
 
@@ -1066,9 +1071,9 @@ sits under its parent — and a rank too wide for the room wraps onto further ro
 **A graph shown on its own is laid out at its own size.** In a page a diagram fits the room it is given — reshaped to it
 first, drawn smaller last — and there is no honest way to wrap a twelve-way fan into a panel, so set into one it only
 comes out too small to read. A host showing nothing but a graph writes it in alone
-([`NexaTextSurface.WrittenIn`](../src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.cs)) with its width unlimited
+([`NexaTextSurface.WrittenIn`](../src/Nexaflow.Visuals.Avalonia.Text/Surface/NexaTextSurface.cs)) with its width unlimited
 (`UnlimitedWidth`), so it is laid out as the graph it is, stops making the panel hold it, and puts the surface on the shared
-[`PanZoomSurface`](../src/Nexaflow.Visuals.Viewport/PanZoomSurface.cs) instead — the one the scratchpad's
+[`PanZoomSurface`](../src/Nexaflow.Visuals.Avalonia.Common/Viewport/PanZoomSurface.cs) instead — the one the scratchpad's
 corkboard and the image viewer's collage use. The surface asks for its layout's full size, the viewport fits that
 (scaling down, never past 1:1), and the reader zooms with the wheel and recentres from the overview, which is a
 picture of the content itself (`CapturePicture`, `MiniMapPicture`) because a graph is recognised by its shape. The PE
@@ -1489,7 +1494,7 @@ solid; `--` and `-/-` are dashed. A ball and socket is drawn as the class diagra
 
 A **`qr`** fence ([syntax](https://markdown.org/tools/diagrams/qr/)) generates a QR symbol. It is not a
 diagram, but it arrives the same way — a fenced block rendered to an element in place of its source — so
-it is registered as an [`IDiagramHandler`](../src/Nexaflow.Visuals.Text/Markdown/Handlers/QrDiagramHandler.cs)
+it is registered as a [`ContentLanguage`](../src/Nexaflow.Markdown/Engine/ContentLanguage.cs)
 and reaches both markdown surfaces through the one dispatcher.
 
 The body is a flat `key: value` list; the key is everything before the first colon, so a URL on the right
@@ -1503,7 +1508,7 @@ nothing would render a plausible-looking code that is not the one the author ask
 | [`MatrixParser`](../src/Nexaflow.Markdown/Matrix/MatrixParser.cs) | lines → a lossless tree of fields, shared by every 2D code; a line that is not a field is held with the reason |
 | [`QrBlockReader`](../src/Nexaflow.Markdown/Matrix/Qr/QrBlockReader.cs) | the tree → a `QrBlock` (payload + settings), or the line that is wrong and why |
 | [`QrPayload`](../src/Nexaflow.Markdown/Matrix/Qr/QrPayload.cs) | `type:` + fields → the one string that gets encoded, in the convention its scanners expect |
-| [`QrEncoder`](../src/Nexaflow.Markdown/Matrix/Qr/QrEncoder.cs) | string → a `QrMatrix`. WPF-free, so a symbol can be asserted on without a UI thread |
+| [`QrEncoder`](../src/Nexaflow.Markdown/Matrix/Qr/QrEncoder.cs) | string → a `QrMatrix`. toolkit-free, so a symbol can be asserted on without a UI thread |
 | [`EncodeQr`](../src/Nexaflow.Markdown/Matrix/Qr/Stages/EncodeQr.cs) | the stage: reads and encodes the block and names the parts the symbol is made of — its three finders and its timing lines — for [`MatrixBuilder`](../src/Nexaflow.Markdown/Layout/Matrix/MatrixBuilder.cs) to lay out on a quiet-zone ground |
 
 **The encoder is ours** (ISO/IEC 18004 model 2), not a package: versions 1–40, all four error-correction
@@ -1549,8 +1554,8 @@ centres (including version 32, the one that breaks the spacing rule), and the Ta
 ## Barcodes — sub-support
 
 A **`barcode`** fence ([syntax](https://markdown.org/tools/diagrams/barcode/)) generates a linear
-barcode. Like `qr` it is not a diagram but arrives as one, so it is registered as an
-[`IDiagramHandler`](../src/Nexaflow.Visuals.Text/Markdown/Handlers/BarcodeDiagramHandler.cs)
+barcode. Like `qr` it is not a diagram but arrives as one, so it is registered as a
+[`ContentLanguage`](../src/Nexaflow.Markdown/Engine/ContentLanguage.cs)
 and reaches both markdown surfaces through the one dispatcher.
 
 The body is a flat `key: value` list, and **unrecognised keys are refused rather than ignored** — the
@@ -1649,7 +1654,7 @@ QR was the first matrix symbology and everything about its block that was not th
 to be the same for the next three: a rectangular grid of modules drawn as merged runs on a quiet-zone
 ground, a flat `key: value` body, `cellSize` / `margin` / `dark` / `light`, and Reed–Solomon parity over
 some Galois field. Those live in [`Nexaflow.Markdown/Matrix`](../src/Nexaflow.Markdown/Matrix), with the
-one builder in [`Markdown/Matrix`](../src/Nexaflow.Visuals.Text/Markdown/Matrix).
+one builder in [`Layout/Matrix`](../src/Nexaflow.Markdown/Layout/Matrix).
 
 They render the way formulas and scores do — [docs/markdown-ast.md](markdown-ast.md). `MatrixParser`
 reads the fence into a tree, and the code's own stage (`EncodeQr`, `EncodeAztec`, `EncodeDataMatrix`,
@@ -1675,8 +1680,8 @@ it retunes them all, which is the intent: they are "scannable dark on light", no
 
 ## Data Matrix — sub-support
 
-A **`datamatrix`** fence generates an ECC 200 symbol. Registered as an
-[`IDiagramHandler`](../src/Nexaflow.Visuals.Text/Markdown/Handlers/DataMatrixDiagramHandler.cs)
+A **`datamatrix`** fence generates an ECC 200 symbol. Registered as a
+[`ContentLanguage`](../src/Nexaflow.Markdown/Engine/ContentLanguage.cs)
 beside `qr` for the same reason.
 
 **The encoder is ours** (ISO/IEC 16022), in
@@ -1716,8 +1721,8 @@ digit pairing in one figure.
 
 ## PDF417 — sub-support
 
-A **`pdf417`** fence generates a PDF417 symbol (ISO/IEC 15438), registered as an
-[`IDiagramHandler`](../src/Nexaflow.Visuals.Text/Markdown/Handlers/Pdf417DiagramHandler.cs)
+A **`pdf417`** fence generates a PDF417 symbol (ISO/IEC 15438), registered as a
+[`ContentLanguage`](../src/Nexaflow.Markdown/Engine/ContentLanguage.cs)
 beside `qr` and `datamatrix`. It is the first stacked symbology here, and the first user of
 `MatrixBuilder`'s row-height multiplier.
 
@@ -1759,8 +1764,8 @@ compaction decoded. The rendered picture is rasterised and read back too.
 
 ## Aztec Code — sub-support
 
-An **`aztec`** fence generates an Aztec Code (ISO/IEC 24778), registered as an
-[`IDiagramHandler`](../src/Nexaflow.Visuals.Text/Markdown/Handlers/AztecDiagramHandler.cs) beside
+An **`aztec`** fence generates an Aztec Code (ISO/IEC 24778), registered as a
+[`ContentLanguage`](../src/Nexaflow.Markdown/Engine/ContentLanguage.cs) beside
 `qr`, `datamatrix` and `pdf417`. Both families are supported: **compact** (11-module core, 1–4 layers,
 15×15 to 27×27) and the **full range** (15-module core, 1–32 layers, 19×19 to 151×151, with a reference
 grid through the larger sizes). `format:` picks one; left alone the encoder takes compact while the
@@ -1820,8 +1825,8 @@ the standard's.
 A **`smiles`** fence draws molecules from SMILES strings, in the format described at
 [markdown.org](https://markdown.org/tools/diagrams/chemistry/): a molecule per line, an optional caption in
 double quotes after it, `#` comments, and the `chemistry` keyword, which may open the block and may be
-left out. It is registered as an
-[`IDiagramHandler`](../src/Nexaflow.Visuals.Text/Markdown/Handlers/SmilesDiagramHandler.cs), and is the
+left out. It is registered as a
+[`ContentLanguage`](../src/Nexaflow.Markdown/Engine/ContentLanguage.cs), and is the
 fourth language on the shared syntax tree ([markdown-ast.md](markdown-ast.md#smiles)).
 
 | Piece | What it does |
@@ -1873,8 +1878,8 @@ first word closes them — after it, every line is a word and what it counts for
 That rule is what lets a cloud count `shape`, `scale`, `colour` and `gap`, which are ordinary English as
 well as settings; the one case it cannot reach — a cloud whose *heaviest* word is named like a setting — is
 written in quotes, `"shape": 40`, which makes a word of it wherever it stands. `#` starts a comment. It is
-registered as an
-[`IDiagramHandler`](../src/Nexaflow.Visuals.Text/Markdown/Handlers/WordCloudDiagramHandler.cs), and is
+registered as a
+[`ContentLanguage`](../src/Nexaflow.Markdown/Engine/ContentLanguage.cs), and is
 on the shared syntax tree ([markdown-ast.md](markdown-ast.md#word-clouds)).
 
 | Piece | What it does |
@@ -2054,7 +2059,7 @@ strongest claim available.
 
 
 **One engraver, two readings.** Both notations are drawn with the bundled **Bravura** SMuFL font (SIL OFL)
-plus WPF geometry — no browser, no JS, matching the diagram engine's native approach. Ink follows the
+plus the medium's outlines — no browser, no JS, matching the diagram engine's native approach. Ink follows the
 `LayoutStyle`; the score sizes to **40–80% of the column, centred**, and wraps by width (honouring
 notation line breaks first). Where nothing can be drawn the source is shown instead; where part of it
 cannot, the rest is drawn and that part is marked where it was written.
@@ -2089,7 +2094,7 @@ maths is one of them.
 | Which extensions are one block, and in what language | [`SingleBlockFiles`](../src/Nexaflow.Features/Nexaflow.Features.Markdown/SingleBlockFiles.cs) — one row per file type |
 | The tab that opens | [`ShowMusicAction`](../src/Nexaflow.Features/Nexaflow.Features.Markdown/FileActions/ShowMusicAction.cs), experience `/text/music` |
 | The extension → experience mapping | `default-filemap.json` |
-| The editor property | [`NexaTextSurface.WrittenIn`](../src/Nexaflow.Visuals.Text/Surface/NexaTextSurface.cs) |
+| The editor property | [`NexaTextSurface.WrittenIn`](../src/Nexaflow.Visuals.Avalonia.Text/Surface/NexaTextSurface.cs) |
 
 Adding another notation is a row in `SingleBlockFiles`, a filemap entry, and nothing else — the reading,
 the rendering, the inline editing, the dirty tracking and the saving are the markdown tab's, unchanged.
@@ -2189,7 +2194,7 @@ drawing so they can be asserted rather than eyeballed:
   staff clears its top line.
 - **Lyrics** charge a note only *half* its syllable plus half its neighbour's, because a syllable is centred
   under its head. Charging the full width made a line of long and short words lurch.
-- **Glyphs** are drawn as filled outlines, not as text: WPF's text pipeline gamma-corrects glyph coverage,
+- **Glyphs** are drawn as filled outlines, not as text: a text pipeline gamma-corrects glyph coverage,
   which visibly fattens a music font's thin strokes.
 
 **A score's words are pieces like its notes.** The title, subtitles, credits and the notes under the score
@@ -2228,8 +2233,8 @@ against a pair of axes. They share one grammar
 ([`PlotParser`](../src/Nexaflow.Markdown/Plot/PlotParser.cs) →
 [`PlotPipeline`](../src/Nexaflow.Markdown/Plot/PlotPipeline.cs) →
 [`PlotBuilder`](../src/Nexaflow.Markdown/Layout/Plot/PlotBuilder.cs)), because they differ in what
-is drawn rather than in what is written — the division ggplot2 makes. Registered as an
-[`IDiagramHandler`](../src/Nexaflow.Visuals.Text/Markdown/Handlers/PlotDiagramHandler.cs), one
+is drawn rather than in what is written — the division ggplot2 makes. Registered as a
+[`ContentLanguage`](../src/Nexaflow.Markdown/Engine/ContentLanguage.cs), one
 instance per fence, and drawn on the **shared layout tree**
 ([markdown-ast.md](markdown-ast.md#correlation-plots)).
 
@@ -2285,7 +2290,7 @@ of the answers changes as the next line is typed. The builder reads those nodes 
 it draws, and asks what it lays out — how far a channel reaches, what its names are — of the marks of the
 panel it is drawing.
 
-**The statistics are neither the parser's nor the builder's to define** — WPF-free, so they are tested
+**The statistics are neither the parser's nor the builder's to define** — toolkit-free, so they are tested
 without a desktop and held against R's own numbers. The ones worked out from the numbers written are
 stages; binning, densities and fits are worked out on the panel, so the builder asks for them as it lays
 it out:
@@ -2339,8 +2344,8 @@ Tests live in `Nexaflow.Tests.Visuals`, beside the `Nexaflow.Visuals.*` code the
 | [`Markdown/Prose/MarkdownBuilderTests.cs`](../src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Prose/MarkdownBuilderTests.cs) | A document on the layout tree: every document draws and keeps drawing while typed, everything drawn stands for characters that are there, headings, lists, ticks, tables, fences, formulas (display and inline, readable or not), alerts, definition lists, figures, footers, front matter, raw HTML, escapes, citations. (UI category.) |
 | [`Markdown/Prose/MarkdownParityTests.cs`](../src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Prose/MarkdownParityTests.cs) | The corners of CommonMark and its extensions: setext headings, rules, quotes, loose lists, indented code, code spans, reference links wherever their definition is, autolinks bare and bracketed, remote pictures never fetched, emphasis extras, abbreviations, the Important alert, and every pipe- and grid-table edge case. (UI category.) |
 | [`Markdown/Prose/MarkdownLinkTests.cs`](../src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/Prose/MarkdownLinkTests.cs) · [`MarkdownAnchorTests.cs`](../src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/MarkdownAnchorTests.cs) | Where a link goes, in-page anchors resolved by the document and never the host, relative links inert, and the host's say in how a link looks. (UI category.) |
-| [`Visuals/Markdown/DiagramRendererTests.cs`](../src/Nexaflow.Tests/Nexaflow.Tests.Core/Visuals/Markdown/DiagramRendererTests.cs) | WPF render smoke tests for state, class, requirement and sequence drawn on the shared layout tree; sankey (CSV routing, front-matter config + node colours); ER drawn on the shared layout tree; architecture (grid routing not raw text, groups/icons/cross-group edges/junction); block (grid routing not raw text, nested groups + every shape + block arrows + edges + front-matter padding); front-matter pie routing. (UI category.) |
-| [`Unit/Markdown/DiagramParsersTests.cs`](../src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/Markdown/DiagramParsersTests.cs) | WPF-free parser tests: the legacy sequence reader a C4 sequence still uses (extensive), flowchart, sankey + `SankeyConfig` (CSV quoting/doubled-quotes/comments, shared nodes, enums + `nodeColors`), architecture + `ArchitectureConfig` (groups/services/icons/membership, nested groups, edge sides + all four arrow forms, cross-group edges, junctions, alignment, custom icon packs); swimlane (direction, top-level subgraph lanes, node shapes, edge styles/labels, cross-lane edges, accessibility lines); block + `BlockConfig` (columns/widths/shapes, every bracket shape, nested groups with own columns, spaces + block arrows incl. combined directions, edges with labels + inline shapes, style/classDef/class incl. forward references, entity/`<br>` labels, header variants); front-matter. |
+| [`Markdown/DiagramRendererTests.cs`](../src/Nexaflow.Tests/Nexaflow.Tests.Visuals/Markdown/DiagramRendererTests.cs) | Render smoke tests for state, class, requirement and sequence drawn on the shared layout tree; sankey (CSV routing, front-matter config + node colours); ER drawn on the shared layout tree; architecture (grid routing not raw text, groups/icons/cross-group edges/junction); block (grid routing not raw text, nested groups + every shape + block arrows + edges + front-matter padding); front-matter pie routing. (UI category.) |
+| [`Unit/Markdown/DiagramParsersTests.cs`](../src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/Markdown/DiagramParsersTests.cs) | toolkit-free parser tests: the legacy sequence reader a C4 sequence still uses (extensive), flowchart, sankey + `SankeyConfig` (CSV quoting/doubled-quotes/comments, shared nodes, enums + `nodeColors`), architecture + `ArchitectureConfig` (groups/services/icons/membership, nested groups, edge sides + all four arrow forms, cross-group edges, junctions, alignment, custom icon packs); swimlane (direction, top-level subgraph lanes, node shapes, edge styles/labels, cross-lane edges, accessibility lines); block + `BlockConfig` (columns/widths/shapes, every bracket shape, nested groups with own columns, spaces + block arrows incl. combined directions, edges with labels + inline shapes, style/classDef/class incl. forward references, entity/`<br>` labels, header variants); front-matter. |
 | [`Visuals/Markdown/MarkdownSampleRenderTests.cs`](../src/Nexaflow.Tests/Nexaflow.Tests.Core/Visuals/Markdown/MarkdownSampleRenderTests.cs) | End-to-end: every diagram in the sample dataset parses + renders, plus the `extensions.md` sample (emphasis extras, abbreviations, alert blocks) renders every block. (UI category.) |
 | [`Unit/Markdown/MarkdownBlocksTests.cs`](../src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/Markdown/MarkdownBlocksTests.cs) | **Editor** block model (split/join/compact) — *not* renderer coverage. |
 | [`Unit/Markdown/HtmlToMarkdownTests.cs`](../src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/Markdown/HtmlToMarkdownTests.cs) | **HTML→markdown paste** conversion — *not* renderer coverage. |
@@ -2394,8 +2399,8 @@ limitation nothing tracks is indistinguishable from a limitation nobody wants fi
 |---|---|---|
 
 | **No remote images** — local files only; remote URLs degrade to alt text | `md-remote-images` | Needs a cache, a size cap and a failure state, and would be the first picture fetched from the network — policy as much as feature. Pages read their pictures through one reader (`DocumentPictures`), so it is one place to change |
-| **Raw HTML is not rendered** — inline HTML dropped, HTML blocks shown as source | `md-raw-html` | CommonMark passes HTML through; deciding how much of it a WPF page should honour is the real question |
-| **Emoji draw in one colour** | `emoji-and-smilies` | WPF's font fallback draws a glyph's outline, not its colour layers; colour needs COLR/CPAL glyphs drawn through DirectWrite, for every surface that sets text |
+| **Raw HTML is not rendered** — inline HTML dropped, HTML blocks shown as source | `md-raw-html` | CommonMark passes HTML through; deciding how much of it a page should honour is the real question |
+| **Emoji draw in one colour** | `emoji-and-smilies` | The font fallback draws a glyph's outline, not its colour layers; colour needs COLR/CPAL glyphs drawn in their colours, for every surface that sets text |
 
 
 - **Every Mermaid family now renders** — nothing falls back to raw source.

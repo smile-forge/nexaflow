@@ -41,13 +41,13 @@ languages and their parsers, stages and builders, and under `Engine/` the engine
 table and each language's edits and ribbon models, the stages the engine adds, find, the view's numbers (the room content
 is laid in, where the page stands, which lines, marks and carets stand near the screen), what a copy holds, and the walk
 that writes a document out — with each view's editing state (`ContentEditor`, `ContentFind`) and a document read by
-characters, words and lines (`ContentTextUnits`) in `Editing/`. What draws it is `Nexaflow.Visuals.Text`: the surface
-(`NexaTextSurface`), turning a toolkit's keys, pointer, properties, scrolling, commands and screen reader into the engine's
-calls; the element, which paints; the margins; the clipboard's formats; and the medium and painters (`Painting/`). So
-another toolkit's surface is a second painter over the same engine, and `EngineAssemblyRulesTests` holds the engine to
-reaching no toolkit. `Nexaflow.Visuals.Avalonia.Text` is that second painter: the same surface on Avalonia, its medium setting
-words by the rules WPF sets them by — a face's lines stood as DirectWrite stands them, a character the face lacks set in the face
-the system falls back to, whatever was set before it — so the same source and room give the same tree in either.
+characters, words and lines (`ContentTextUnits`) in `Editing/`. What draws it is `Nexaflow.Visuals.Avalonia.Text`: the surface
+(`NexaTextSurface`), turning Avalonia's keys, pointer, properties, scrolling, commands and the screen reader's text pattern into
+the engine's calls; the element, which paints; the margins; the clipboard's formats; and the medium and painter (`Painting/`).
+Its medium sets words as Windows sets them — a face's lines stood as DirectWrite stands them, a character the face lacks set in
+the face the system falls back to, whatever was set before it — so the same source and room give the same tree on any machine.
+Another toolkit's surface would be a second painter over the same engine, and `EngineAssemblyRulesTests` holds the engine to
+reaching no toolkit.
 
 ## 1. The two trees
 
@@ -57,8 +57,8 @@ mistake available here.
 - The **AST** says *what we are talking about*. `src/Nexaflow.Markdown/` — `Ast/` holds the tree and what every
   language shares; each language has a folder of its parser, kinds, stages and model.
 - The **layout tree** says *what will be on the screen*. `src/Nexaflow.Markdown/Layout/`, free of any renderer: a mark is
-  made by the medium the tree is laid out in (`ILayoutMedium`), which in the app paints onto a WPF `DrawingContext`
-  (`src/Nexaflow.Visuals.Text/Painting/`).
+  made by the medium the tree is laid out in (`ILayoutMedium`), which in the app paints onto an Avalonia `DrawingContext`
+  (`src/Nexaflow.Visuals.Avalonia.Text/Painting/`).
 
 A pie chart shows the difference. Its AST holds data: a list of names, values and percentages. Its layout tree holds a
 pie graph containing slices, and a legend containing rows and columns. Nodes in both point back at the same AST nodes,
@@ -71,7 +71,7 @@ AST node got a layout node" is not a sign of a correct builder; it is a sign of 
 has no concept of — rules, axes, decorations, connectors — which stand for nothing anybody typed, carry no meaning of
 their own, and are not selectable. A piece must be allowed to point nowhere; nothing may require otherwise.
 
-**R3 — A layout is made at a standard size, in the content's own units.** Text is measured at `WpfMedium.Density` and
+**R3 — A layout is made at a standard size, in the content's own units.** Text is measured at `AvaloniaMedium.Density` and
 the element scales the finished tree as it paints (`Zoom`). The same source and the same room give the same tree on any
 display, which is what makes a layout something a test can measure.
 
@@ -803,7 +803,7 @@ the stretch shown as written within it and the inputs stand, and the laying whil
 folds reaching into it do. What is kept of a reading's laying — its units worked over, where each stood and which stood
 laid, a character's height — is kept on the reading's window (`ContentWindow`), the same window from one version of the
 content to the next; every method that lays stays in the engine and takes the window, and it lays in whatever medium the
-engine is handed (`ILayoutMedium`), naming nothing of WPF. What is laid is a document piece holding a mount for each unit
+engine is handed (`ILayoutMedium`), naming no UI toolkit. What is laid is a document piece holding a mount for each unit
 laid (`LayoutMount`), each where the heights above it put it and shifted to where its unit now starts, its parts restated
 only when asked, and the gap at each seam between two laid units said by the language from the blocks either side
 (`ContentLanguage.Seam`, from what each unit laid says it began and ended with: `Laid.Ends`); the units not laid leave room
@@ -984,7 +984,7 @@ whatever that language drew. So the walk (`LayoutExport`, the engine's, laying o
 read-only and walks it into a format-neutral document (`ExportDocument`, in `Nexaflow.Markdown/Export`): what each piece
 *is* comes from the part it was laid from — a heading's rank and anchor, a list's counting and looseness, a cell's
 alignment and span, a link's address — and what it *looks like* from the pieces laid from it. Content in another language
-is its source and, where the occasion keeps pictures, the picture its piece paints (`WpfPainter.Painted`, the painting *Save
+is its source and, where the occasion keeps pictures, the picture its piece paints (`AvaloniaPainter.Painted`, the painting *Save
 as a picture* uses), so a SMILES structure in a cell is that cell's picture. A writer per format spells it
 (`Nexaflow.IO.Documents`: `TextDocumentWriter`, `HtmlDocumentWriter`) and takes what it can use: HTML for a page that runs
 scripts writes a Mermaid diagram as its source for mermaid.js and a formula for a typesetter, and otherwise the picture or

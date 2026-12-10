@@ -1,17 +1,17 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Journey;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.Journey;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -76,7 +76,7 @@ public class JourneyBuilderTests : MermaidBuilderContract
     public void AFaceFloatsHigherTheBetterItScored() => UiThread.Run(() =>
     {
         var faces = Pieces(Build("journey\n  Best: 5: Me\n  Middling: 3: Me\n  Worst: 1: Me\n  Unscored: "), JourneyPiece.Face)
-            .Select(face => Middle(face.Bounds.ToWpf()).Y).ToList();
+            .Select(face => Middle(face.Bounds.ToAvalonia()).Y).ToList();
 
         Assert.IsTrue(faces[0] < faces[1], "five over three");
         Assert.IsTrue(faces[1] < faces[2], "three over one");
@@ -115,7 +115,8 @@ public class JourneyBuilderTests : MermaidBuilderContract
         var laid = Build("---\nconfig:\n  journey:\n    actorColours: [\"#ff0000\"]\n    sectionFills: [\"#101010\"]\n---\njourney\n  section Go to work\n    Make tea: 5: Me");
 
         Assert.AreEqual(Color.FromRgb(0xFF, 0, 0), Fill(Pieces(laid, JourneyPiece.Actor).Single()));
-        Assert.AreEqual(Color.FromRgb(0x10, 0x10, 0x10), Fill(Pieces(laid, JourneyPiece.Section).Single())!.Value with { A = 0xFF },
+        var band = Fill(Pieces(laid, JourneyPiece.Section).Single())!.Value;
+        Assert.AreEqual(Color.FromRgb(0x10, 0x10, 0x10), Color.FromRgb(band.R, band.G, band.B),
             "the band is its fill, tinted");
     });
 
