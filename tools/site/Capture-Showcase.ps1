@@ -39,7 +39,7 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not $Output) { $Output = Join-Path $repo 'docs/images/showcase' }
 
 $project = Join-Path $repo 'src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Nexaflow.Tests.UIJourneys.csproj'
-$app     = Join-Path $repo 'src/Nexaflow.Core/Nexaflow.Core.csproj'
+$app     = Join-Path $repo 'src/Nexaflow.Shell/Nexaflow.Shell.csproj'
 
 # The journeys start whatever Nexaflow.exe was last built in their own configuration and never build it, so a stale
 # Debug build would be photographed - and a theme newer than it drawn as Dark without a word.

@@ -1,11 +1,10 @@
 using System.IO;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using SkiaSharp;
 using Nexaflow.Features.Common;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Features.Conversion.Pages;
 using Nexaflow.Markdown.Mermaid;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using NSubstitute;
 
 namespace Nexaflow.Tests.Features.Conversion;
@@ -222,7 +221,7 @@ public class DiagramDrawingTests
     private const string Drawing = "```mermaid\nflowchart LR\n    A[Source] --> B[Load]\n```";
 
     /// <summary>Diagrams laid out and painted as the app lays out and paints them.</summary>
-    private static readonly IDiagramPictures Diagrams = new WpfDiagramPictures();
+    private static readonly IDiagramPictures Diagrams = new AvaloniaDiagramPictures();
 
     /// <summary>The diagram in a model's reply, as the app draws it.</summary>
     private static string? Diagram(string? reply) => DiagramDrawing.Diagram(reply, Diagrams);
@@ -247,12 +246,9 @@ public class DiagramDrawingTests
     /// <summary>A small white picture, as a figure cut from a page.</summary>
     private static byte[] Figure()
     {
-        var pixels = new byte[60 * 40 * 4];
-        Array.Fill(pixels, (byte)255);
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(60, 40, 96, 96, PixelFormats.Bgra32, null, pixels, 60 * 4)));
-        using var png = new MemoryStream();
-        encoder.Save(png);
+        using var blank = new SKBitmap(60, 40);
+        blank.Erase(SKColors.White);
+        using var png = blank.Encode(SKEncodedImageFormat.Png, 100);
         return png.ToArray();
     }
 
@@ -314,8 +310,8 @@ public class DiagramDrawingTests
 
         await DiagramDrawing.DrawAsync(ai, Diagrams, Figure(), CancellationToken.None);
 
-        var both = BitmapDecoder.Create(new MemoryStream(shown.Single().Bytes), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
-        Assert.IsTrue(both.PixelWidth > both.PixelHeight, "side by side");
+        using var both = SKCodec.Create(new MemoryStream(shown.Single().Bytes));
+        Assert.IsTrue(both.Info.Width > both.Info.Height, "side by side");
     }
 
     [TestMethod]

@@ -42,6 +42,8 @@
     <!-- The engraver's internals (stem and beam rules, staff geometry) and the diagrams' ribbons are asserted directly by the
          text engine's tests — the parts a rendered bitmap can't tell you are right. -->
     <InternalsVisibleTo Include="Nexaflow.Tests.Visuals" />
+    <!-- The print bench writes sheets as the printer is handed them, through the XPS writer. -->
+    <InternalsVisibleTo Include="Nexaflow.Tests.Features.Viewers" />
   </ItemGroup>
 
 </Project>

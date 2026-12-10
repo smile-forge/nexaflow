@@ -2,12 +2,12 @@
 
   <!-- Builds the GitHub Pages site from the help pages the app ships. Deliberately outside
        Nexaflow.slnx (as the installer is): it is release tooling, not part of the app, and nothing in
-       the app may depend on it. WPF, because a page is laid out as the app lays it and written from that
-       layout (Visuals.Text's LayoutExport), so the site renders what the app renders. -->
+       the app may depend on it. Avalonia, headless with Skia, because a page is laid out as the app lays it
+       in its text medium and written from that layout (the engine's LayoutExport), so the site renders what
+       the app renders. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
-    <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Nexaflow.SiteGenerator</RootNamespace>
@@ -16,13 +16,13 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 
-  <!-- A WPF project leaves System.IO out of the implicit usings, for the Path WPF draws with; nothing here draws one. -->
   <ItemGroup>
-    <Using Include="System.IO" />
+    <PackageReference Include="Avalonia.Headless" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\..\src\Nexaflow.Visuals.Text\Nexaflow.Visuals.Text.csproj" />
+    <ProjectReference Include="..\..\..\src\Nexaflow.Visuals.Avalonia.Text\Nexaflow.Visuals.Avalonia.Text.csproj" />
     <ProjectReference Include="..\..\..\src\Nexaflow.IO.Documents\Nexaflow.IO.Documents.csproj" />
   </ItemGroup>
 
