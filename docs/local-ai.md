@@ -60,7 +60,7 @@ sherpa-onnx 1.13.8, Foundry Local 2.1.0.
 
 ### The model
 
-**Gemma 4 E4B** (text, image and audio in; text out) runs on llama.cpp b13016 from Google's
+**Gemma 4 E4B** (text, image and audio in; text out) runs on llama.cpp b13132 from Google's
 [QAT Q4_0 GGUF](https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf) and its multimodal projector, through the
 host's own decode loop over llama.cpp's C API and its multimodal library.
 
