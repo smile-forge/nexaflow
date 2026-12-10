@@ -3,6 +3,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using FlaUI.Core;
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
 using FlaUI.UIA3;
@@ -297,7 +298,7 @@ public abstract class UITestBase
     /// <summary>
     /// Tries to open a tab that contains <paramref name="targetAutomationId"/> by:
     /// 1. Checking whether the element is already on screen.
-    /// 2. Clicking each ribbon button in turn and checking after each click.
+    /// 2. Pressing each of the ribbon's page buttons (<see cref="RibbonPageButtons"/>) in turn and checking after each press.
     /// 3. If <paramref name="aiInputFallback"/> is supplied, typing that text into
     ///    AiInputBox and pressing Enter — useful for features that the AI input bar
     ///    can route to (e.g. a glob pattern routes to Windows Search).
@@ -311,22 +312,16 @@ public abstract class UITestBase
         var existing = MainWindow.FindFirstDescendant(cf => cf.ByAutomationId(targetAutomationId));
         if (existing is not null && !existing.IsOffscreen) return existing;
 
-        // 2. Ribbon buttons
-        var ribbon = MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("RibbonControl"));
-        if (ribbon is not null)
+        // 2. The ribbon's page buttons — only those: the ribbon's chrome opens popups that hold on to the next click.
+        foreach (var btn in RibbonPageButtons())
         {
-            var buttons = ribbon.FindAllDescendants(
-                cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Button));
-            foreach (var btn in buttons)
-            {
-                try { btn.AsButton().Invoke(); } catch { continue; }
-                System.Threading.Thread.Sleep(600);
+            try { btn.AsButton().Invoke(); } catch { continue; }
+            System.Threading.Thread.Sleep(600);
 
-                var found = MainWindow.FindFirstDescendant(
-                    cf => cf.ByAutomationId(targetAutomationId));
-                if (found is not null && !found.IsOffscreen) return found;
+            var found = MainWindow.FindFirstDescendant(
+                cf => cf.ByAutomationId(targetAutomationId));
+            if (found is not null && !found.IsOffscreen) return found;
             }
-        }
 
         // 3. AI input bar fallback
         if (aiInputFallback is not null)
@@ -349,4 +344,12 @@ public abstract class UITestBase
 
         return null;
     }
+
+    /// <summary>The ribbon's page buttons, known by their <c>Ribbon_</c> ids — not every button on the ribbon: the workspace selector,
+    /// the overflow and the customise button sit there too, and pressing one opens a picker, a list or the ribbon editor rather than a page.</summary>
+    protected IEnumerable<AutomationElement> RibbonPageButtons() =>
+        MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("RibbonControl"))
+                  ?.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
+                  .Where(b => b.Properties.AutomationId.ValueOrDefault?.StartsWith("Ribbon_", StringComparison.Ordinal) == true)
+        ?? [];
 }
