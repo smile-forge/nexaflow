@@ -72,6 +72,8 @@ public abstract class UsbJourneyBase : OptionsOverlayJourney
     /// detail pane shows it.</summary>
     protected bool GoTo(string path)
     {
+        // Only where the USB page is in front: anywhere else '>' is not its, and the words would go to the assistant.
+        if (WaitForId("UsbProbeView", 2) is null) return false;
         if (WaitForId("AiInputBox", Affordable(10)) is not { } ai) return false;
         ai.Click();
         if (!WaitForFs(() => ai.Properties.HasKeyboardFocus.ValueOrDefault, 2)) return false;
@@ -117,8 +119,7 @@ public abstract class UsbJourneyBase : OptionsOverlayJourney
             for (int open = CountOf($"CloseTab_{kind}"); open > 0; open--)
             {
                 if (MainWindow.FindFirstDescendant(cf => cf.ByAutomationId($"CloseTab_{kind}")) is not { } close) break;
-                if (close.Patterns.Invoke.PatternOrDefault is { } invoke) invoke.Invoke();
-                else close.Click();
+                close.Click();
                 int before = open;
                 if (!WaitForFs(() => CountOf($"CloseTab_{kind}") < before, 3)) return false;
             }

@@ -39,6 +39,19 @@ public partial class UsbProbeView : UserControl, IDisposable
         _structureColumns = [NameColumn, TypeColumn, SummaryColumn, OffsetColumn, LengthColumn];
         ShowColumns();
         model.PropertyChanged += OnModelChanged;
+        // Heard even where the grid has handled the press itself, so a press on no row always lands here.
+        Listing.AddHandler(PointerPressedEvent, OnListingPressed, RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    /// <summary>A left press on the listing's blank space — below the last row, not a header or a scroll bar — clears the
+    /// selection, so the detail pane shows the place open.</summary>
+    void OnListingPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_model is null || !e.GetCurrentPoint(Listing).Properties.IsLeftButtonPressed) return;
+        if (e.Source is not Visual source || Listing.RowUnder(source) is not null) return;
+        if (source.FindAncestorOfType<NexaGridColumnHeader>(includeSelf: true) is not null
+            || source.FindAncestorOfType<Avalonia.Controls.Primitives.ScrollBar>(includeSelf: true) is not null) return;
+        _model.SelectedRow = null;
     }
 
     protected override async void OnLoaded(RoutedEventArgs e)
