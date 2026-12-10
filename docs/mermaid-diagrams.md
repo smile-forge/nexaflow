@@ -234,8 +234,8 @@ handler names what was meant, and the write half spells it.
 
 Every diagram is laid on the renderer-free layout tree (`LayoutTree`, in `src/Nexaflow.Markdown/Layout/`), by a builder of
 its own in `src/Nexaflow.Markdown/Layout/Mermaid/<Type>/`, made from the kit beside it, with every outline, ink and run of words
-asked of the medium the block is laid out in (`ILayoutMedium`) rather than made. The app's medium is `WpfMedium`, and
-`WpfPainter` paints the tree (`src/Nexaflow.Visuals.Text/Painting/`); no builder knows either.
+asked of the medium the block is laid out in (`ILayoutMedium`) rather than made. The app's medium is `AvaloniaMedium`, and
+`AvaloniaPainter` paints the tree (`src/Nexaflow.Visuals.Avalonia.Text/Painting/`); no builder knows either.
 
 **A builder uses the kit; nothing drives the builder.** Each is a `ContentBuilder` that makes the pieces it draws with — its
 ink (`DiagramInk`), its words (`DiagramText`: `Written`, `Worked`, `Wrapped`, `Iconed`), the sheet it is drawn on

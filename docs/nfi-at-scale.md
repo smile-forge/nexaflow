@@ -276,7 +276,7 @@ Most of what assumes this repository is hard-coded. It sorts three ways.
 | Test framework | MSTest/xUnit/NUnit attribute patterns, VSTest filters, `dotnet test`, metadata scans of test DLLs |
 | Lint rules | one modelling convention compiled into `StructureLinter` |
 
-**Nexaflow's own plugin** — stays out of the core: WPF/XAML pairing, bindings and `view_of`/`binds_to` edges;
+**Nexaflow's own plugin** — stays out of the core: view/XAML pairing, bindings and `view_of`/`binds_to` edges;
 AutomationId-based journey selection and `NXUI001`; the UI / Functionality / AI Integration backbone lint and
 `AI Ready`; the Features/Providers project-family inventory in `SnaplinkValidator`; the CommunityToolkit and
 `IPageRegistration` orphan excuses; `tools/graph-cli` staleness warnings.

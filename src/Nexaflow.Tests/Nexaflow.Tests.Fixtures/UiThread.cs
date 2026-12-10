@@ -4,10 +4,10 @@ using System.Collections.Generic;
 namespace Nexaflow.Tests.Fixtures;
 
 /// <summary>
-/// Runs a body on a fresh STA thread and rethrows whatever it threw. WPF elements can only be constructed
-/// and driven from an STA thread, so every UI-category test that builds a control goes through here.
-/// <para>Lives in Tests.Fixtures because three suites now need it — Visuals renders off-screen, Core
-/// builds theme dictionaries, and neither can reference the other. One copy, like <see cref="AsyncPumpCore"/>.</para>
+/// Runs a body on a fresh STA thread and rethrows whatever it threw: for work that belongs to the thread it is done on — a
+/// medium's words and outlines set, a formula measured — and needs no UI thread.
+/// <para>Lives in Tests.Fixtures because several suites need it and none can reference another. One copy, like
+/// <see cref="AsyncPumpCore"/>.</para>
 /// </summary>
 public static class UiThread
 {
@@ -31,9 +31,9 @@ public static class UiThread
     /// Runs a body over every item, on as many STA threads as there are processors, and rethrows the
     /// first thing any of them threw.
     /// <para>
-    /// For work that is per-item and finished with when the item is: measuring one formula, say. WPF
-    /// objects belong to the thread that made them, which is fine as long as each thread makes its own
-    /// and lets go of them, and is why these are STA threads rather than the thread pool's.
+    /// For work that is per-item and finished with when the item is: measuring one formula, say. What a
+    /// medium makes belongs to the thread that made it, which is fine as long as each thread makes its own
+    /// and lets go of them, and is why these are threads of their own rather than the thread pool's.
     /// </para>
     /// <para>
     /// The first item is done alone before the rest start. Everything behind this — symbol tables, font

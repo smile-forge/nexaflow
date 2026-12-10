@@ -14,7 +14,7 @@ namespace Nexaflow.Tests.Core.Unit;
 /// </summary>
 internal sealed class HelpFixture : IDisposable
 {
-    // A 1×1 PNG — the smallest picture WPF will decode.
+    // A 1×1 PNG — the smallest picture a decoder will read.
     public static readonly byte[] Png = Convert.FromBase64String(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=");
 

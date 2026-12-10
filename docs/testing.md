@@ -897,7 +897,7 @@ a deleted line, and a new error fails the journey that made it. A signature is c
 
 ### View-models that name WPF (`ViewModelWpfRatchetTests`)
 
-A view-model that names WPF has to be rewritten, not reused, when the views move to another UI toolkit.
+A view-model that names WPF (`System.Windows`) cannot be drawn by the app's views, nor by any other toolkit's.
 `ViewModelWpfRatchetTests` (in `Tests.Features.Architecture`) counts them: any C# file under
 `src/Nexaflow.Features` or a `src/Nexaflow.Visuals.*` library that sits in a `ViewModels` folder or whose name
 says `ViewModel`, and mentions `System.Windows` in its code — a `using` or a type written out in full; comments
