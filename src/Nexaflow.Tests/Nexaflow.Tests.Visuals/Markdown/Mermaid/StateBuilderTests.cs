@@ -1,16 +1,16 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.State;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.State;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -115,7 +115,7 @@ public class StateBuilderTests : MermaidBuilderContract
         var steps = Pieces(laid, StatePiece.Step).ToDictionary(step => Written(Intro, step.Part).Trim());
         var (down, up) = (steps["Still --> Moving"].Bounds, steps["Moving --> Still"].Bounds);
 
-        Assert.IsTrue(Math.Abs(Middle(down.ToWpf()).X - Middle(up.ToWpf()).X) > 20, $"the two lie apart rather than one along the other: {down} and {up}");
+        Assert.IsTrue(Math.Abs(Middle(down.ToAvalonia()).X - Middle(up.ToAvalonia()).X) > 20, $"the two lie apart rather than one along the other: {down} and {up}");
     });
 
     [TestMethod]
@@ -126,10 +126,9 @@ public class StateBuilderTests : MermaidBuilderContract
         var moving = Pieces(laid, StatePiece.State).Single(piece => Said(piece).Any(said => said.Words!.Glyphs.Text == "Moving"));
 
         var outline = moving.Children.First(piece => piece.Kind == MermaidPiece.Shape).Marks.ToArray().OfType<GeometryMark>().First().Shape;
-        var line = PathGeometry.CreateFromGeometry(step.Marks.ToArray().OfType<GeometryMark>().First().Shape.Geometry()).GetFlattenedPathGeometry();
-        var points = line.Figures.SelectMany(figure => figure.Segments.OfType<PolyLineSegment>().SelectMany(segment => segment.Points));
+        var points = step.Marks.ToArray().OfType<GeometryMark>().First().Shape.Points();
 
-        Assert.IsFalse(points.Any(outline.Geometry().FillContains), "the line from Still to where the diagram stops passes Moving by rather than through it");
+        Assert.IsFalse(points.Any(point => outline.Contains(point.ToLayout())), "the line from Still to where the diagram stops passes Moving by rather than through it");
     });
 
     [TestMethod]

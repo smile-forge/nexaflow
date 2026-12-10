@@ -1,17 +1,18 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Latex;
 
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Latex;
-using System.Windows.Input;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Latex;
 
@@ -65,7 +66,7 @@ public class CaretIsDrawnTests
         var formula = Measured(string.Empty);
         formula.TakeCaret(0);
         // The keyboard gone elsewhere, as a reader clicking away takes it: the caret goes with it.
-        formula.RaiseEvent(new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, 0, formula, null) { RoutedEvent = Keyboard.LostKeyboardFocusEvent });
+        formula.RaiseEvent(new RoutedEventArgs(InputElement.LostFocusEvent));
 
         Assert.AreEqual(0, LinesDrawnBy(formula), "one caret on the page, and only where it is");
     });
@@ -73,7 +74,7 @@ public class CaretIsDrawnTests
     /// <summary>A formula laid out and measured, so it has a render size to draw into.</summary>
     private static NexaTextSurface Measured(string latex)
     {
-        var formula = Alone.Drawn("latex", latex, WpfStyles.Dark with { TextSize = 16 });
+        var formula = Alone.Drawn("latex", latex, AvaloniaStyles.Dark with { TextSize = 16 });
         formula.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         formula.Arrange(new Rect(formula.DesiredSize));
         return formula;

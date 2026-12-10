@@ -2,17 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Threading;
+using Avalonia;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Latex;
 
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Latex;
@@ -53,11 +53,10 @@ public class MatrixSelectionPicture
             ("a press, which puts the caret down", Shot("5", "5")),
         };
 
-        var width = (int)shots.Max(s => s.Item2.Width) + 20;
-        var height = shots.Sum(s => (int)s.Item2.Height + 26) + 10;
+        var width = (int)shots.Max(s => s.Item2.Size.Width) + 20;
+        var height = shots.Sum(s => (int)s.Item2.Size.Height + 26) + 10;
 
-        var visual = new DrawingVisual();
-        using (var dc = visual.RenderOpen())
+        using var page = AvaloniaHandles.Drawn(width, height, dc =>
         {
             dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, width, height));
             double y = 6;
@@ -66,44 +65,36 @@ public class MatrixSelectionPicture
             {
                 dc.DrawText(
                     new FormattedText(what, System.Globalization.CultureInfo.InvariantCulture,
-                        FlowDirection.LeftToRight, new Typeface("Segoe UI"), 12, Brushes.DimGray, 1.0),
+                        FlowDirection.LeftToRight, new Typeface("Segoe UI"), 12, Brushes.DimGray),
                     new Point(10, y));
 
                 y += 20;
-                dc.DrawImage(shot, new Rect(10, y, shot.Width, shot.Height));
-                y += shot.Height + 6;
+                dc.DrawImage(shot, new Rect(10, y, shot.Size.Width, shot.Size.Height));
+                y += shot.Size.Height + 6;
             }
-        }
+        });
 
-        var page = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
-        page.Render(visual);
-
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(page));
-        using var stream = File.Create(Path.Combine(into, "matrix-selection.png"));
-        encoder.Save(stream);
+        page.Save(Path.Combine(into, "matrix-selection.png"));
     });
 
     private static RenderTargetBitmap Shot(string from, string to)
     {
-        var formula = Alone.Drawn("latex", Latex, WpfStyles.Light with { TextSize = 26 });
+        var formula = Alone.Drawn("latex", Latex, AvaloniaStyles.Light with { TextSize = 26 });
         formula.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         formula.Arrange(new Rect(formula.DesiredSize));
 
         // The drag is the engine's to take, on the same formula laid the same way; what it picked out is shown on the surface, which is
         // what paints the wash.
-        var dragged = new ShownEngine(Latex, "latex", WpfStyles.Light with { TextSize = 26 }, room: double.PositiveInfinity);
+        var dragged = new ShownEngine(Latex, "latex", AvaloniaStyles.Light with { TextSize = 26 }, room: double.PositiveInfinity);
         dragged.BeginPointerSelect(Middle(Cell(dragged.Laid, from)));
         dragged.ExtendPointerSelect(Middle(Cell(dragged.Laid, to)));
         dragged.EndPointerSelect();
         formula.Restore(formula.Current with { Caret = dragged.Caret, Selected = dragged.Current.Selected });
 
-        // The selection asked for a repaint and nothing has painted: off a live window there is no render
-        // pass, so the bitmap would show the drawing made during Arrange, with nothing selected.
-        Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Render);
+        // What the selection set going is run first, so the picture is of the formula as the selection left it.
+        Dispatcher.UIThread.RunJobs(DispatcherPriority.Render);
 
-        var shot = new RenderTargetBitmap((int)formula.DesiredSize.Width, (int)formula.DesiredSize.Height,
-                                          96, 96, PixelFormats.Pbgra32);
+        var shot = new RenderTargetBitmap(new PixelSize((int)formula.DesiredSize.Width, (int)formula.DesiredSize.Height), new Vector(96, 96));
         shot.Render(formula);
         return shot;
     }

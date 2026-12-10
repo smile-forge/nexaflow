@@ -1,8 +1,8 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -39,20 +39,15 @@ internal sealed class GrayImage
 
     public static GrayImage Load(string path)
     {
-        using var stream = File.OpenRead(path);
-        var decoder = BitmapDecoder.Create(
-            stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
-        return FromBitmap(decoder.Frames[0]);
+        using var picture = new Bitmap(path);
+        return FromBitmap(picture);
     }
 
-    public static GrayImage FromBitmap(BitmapSource source)
+    public static GrayImage FromBitmap(Bitmap source)
     {
-        var converted = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
-        var width = converted.PixelWidth;
-        var height = converted.PixelHeight;
-        var stride = width * 4;
-        var pixels = new byte[stride * height];
-        converted.CopyPixels(pixels, stride, 0);
+        var width = source.PixelSize.Width;
+        var height = source.PixelSize.Height;
+        var pixels = source.Bgra(premultiplied: false);
 
         var ink = new float[width * height];
         for (var i = 0; i < ink.Length; i++)

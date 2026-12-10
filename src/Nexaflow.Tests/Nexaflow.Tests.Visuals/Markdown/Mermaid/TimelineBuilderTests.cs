@@ -1,17 +1,17 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Timeline;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.Timeline;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -102,7 +102,7 @@ public class TimelineBuilderTests : MermaidBuilderContract
         var events = Pieces(laid, TimelinePiece.Event);
 
         Assert.AreEqual("Dolor Sit", Written(Pizzas, events[1].Part));
-        Assert.AreEqual(Middle(periods[0].Bounds.ToWpf()).X, Middle(events[1].Bounds.ToWpf()).X, 0.5, "under the period it goes on from");
+        Assert.AreEqual(Middle(periods[0].Bounds.ToAvalonia()).X, Middle(events[1].Bounds.ToAvalonia()).X, 0.5, "under the period it goes on from");
     });
 
     [TestMethod]
@@ -143,7 +143,7 @@ public class TimelineBuilderTests : MermaidBuilderContract
             Assert.AreEqual(Fill(periods[at]), Fill(dots[at]), "in the period's own colour");
 
         var name = Pieces(laid, TimelinePiece.Section)[0].SelfAndDescendants().SelectMany(piece => piece.Marks.ToArray()).OfType<TextMark>().First();
-        Assert.AreSame(WpfStyles.Dark.Heading, name.Ink, "a section's name heads what it holds, as the title does");
+        Assert.AreSame(AvaloniaStyles.Dark.Heading, name.Ink, "a section's name heads what it holds, as the title does");
     });
 
     [TestMethod]
@@ -191,7 +191,7 @@ public class TimelineBuilderTests : MermaidBuilderContract
         var events = Pieces(laid, TimelinePiece.Event);
 
         CollectionAssert.AreEqual(new[] { "Facebook", "Google", "Orkut" }, events.Select(said => Written(source, said.Part)).ToArray());
-        Assert.IsTrue(events.All(said => Middle(said.Bounds.ToWpf()).X == Middle(period.Bounds.ToWpf()).X), "every one under the period");
+        Assert.IsTrue(events.All(said => Middle(said.Bounds.ToAvalonia()).X == Middle(period.Bounds.ToAvalonia()).X), "every one under the period");
     });
 
     [TestMethod]

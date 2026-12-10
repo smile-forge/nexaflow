@@ -1,16 +1,17 @@
 using System;
 using System.Linq;
-using System.Windows;
-using System.Windows.Automation;
-using System.Windows.Automation.Peers;
-using System.Windows.Automation.Provider;
-using System.Windows.Controls;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+
+using Avalonia.Controls;
 
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
+using Avalonia.Automation.Provider;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -60,7 +61,7 @@ public class SourceHalfTests
     [TestMethod]
     public void ToAutomation_ItIsAFieldWhoseValueIsTheDocument_WrittenAsAStepToTakeBack() => UiThread.Run(() => Halves(Document, (_, source) =>
     {
-        var value = (IValueProvider)UIElementAutomationPeer.CreatePeerForElement(source).GetPattern(PatternInterface.Value);
+        var value = ControlAutomationPeer.CreatePeerForElement(source).GetProvider<IValueProvider>()!;
 
         Assert.AreEqual(Document, value.Value);
         Assert.IsFalse(value.IsReadOnly);
@@ -195,9 +196,9 @@ public class SourceHalfTests
     {
         bool Offered(bool page)
         {
-            var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+            var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
             engine.EditedDocument = new EditedDocument("one\ntwo\n");
-            engine.Show(new ShownAs(WpfStyles.Dark) { Language = ContentLanguages.AsTyped, WrapsLines = page });
+            engine.Show(new ShownAs(AvaloniaStyles.Dark) { Language = ContentLanguages.AsTyped, WrapsLines = page });
             engine.Fit(400);
 
             var box = engine.Where(engine.Blocked(1)!);
@@ -217,11 +218,11 @@ public class SourceHalfTests
     private static void Halves(string text, Action<NexaTextSurface, NexaTextSurface> test)
     {
         var document = new EditedDocument(text);
-        var rendered = new NexaTextSurface { IsReadOnly = false, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var rendered = new NexaTextSurface { IsReadOnly = false, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
         var source = new NexaTextSurface
         {
             IsReadOnly = false,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             WrittenIn = ContentLanguages.AsTyped,
             WrapsLines = true,
         };
@@ -235,7 +236,7 @@ public class SourceHalfTests
         var window = new Window
         {
             Width = 800, Height = 400, Content = halves, ShowActivated = false,
-            WindowStartupLocation = WindowStartupLocation.Manual, Left = -2000, Top = -2000,
+            WindowStartupLocation = WindowStartupLocation.Manual, Position = new PixelPoint(-2000, -2000),
         };
 
         try

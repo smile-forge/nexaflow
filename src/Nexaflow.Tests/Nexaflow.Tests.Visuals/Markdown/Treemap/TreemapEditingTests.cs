@@ -1,19 +1,21 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Treemap;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
+using Avalonia.LogicalTree;
+using Avalonia.Interactivity;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Treemap;
 
@@ -291,7 +293,7 @@ public class TreemapEditingTests
 
             Assert.IsFalse(treemap.ShowsCarriedResult, "nothing is laid out again while it is carried, so no tile moves under the pointer");
             Assert.IsNotNull(treemap.Marking, "the group it would go into is outlined");
-            Assert.AreEqual(group, treemap.Marking!.Value.ToWpf(), "T, which C is in");
+            Assert.AreEqual(group, treemap.Marking!.Value.ToAvalonia(), "T, which C is in");
 
             treemap.EndPointerSelect();
             MarkdownEditorHarness.Pump();
@@ -355,10 +357,10 @@ public class TreemapEditingTests
                                                           && treemap.Source.Substring(part.Start, part.Length).TrimStart().StartsWith($"\"{label}\"", StringComparison.Ordinal));
 
     /// <summary>Where the tile of the item labelled <paramref name="label"/> is drawn.</summary>
-    private static Rect Tile(DocumentBlock treemap, string label) => Drawn(treemap, label).Children.First(piece => piece.Kind == MermaidPiece.Shape).Bounds.ToWpf();
+    private static Rect Tile(DocumentBlock treemap, string label) => Drawn(treemap, label).Children.First(piece => piece.Kind == MermaidPiece.Shape).Bounds.ToAvalonia();
 
     /// <summary>Where the whole of the section labelled <paramref name="label"/> stands.</summary>
-    private static Rect Section(DocumentBlock treemap, string label) => Drawn(treemap, label).Bounds.ToWpf();
+    private static Rect Section(DocumentBlock treemap, string label) => Drawn(treemap, label).Bounds.ToAvalonia();
 
     /// <summary>A point inside a tile, clear of its words and its edges, where a press means the tile.</summary>
     private static Point Inside(Rect tile) => new(tile.X + 4, tile.Bottom - 4);
@@ -377,7 +379,7 @@ public class TreemapEditingTests
     /// <summary>Ctrl+click on a tile: the item added to what is picked out.</summary>
     private static void Pick(DocumentBlock treemap, string label)
     {
-        treemap.BeginPointerSelect(Inside(Tile(treemap, label)), ModifierKeys.Control);
+        treemap.BeginPointerSelect(Inside(Tile(treemap, label)), KeyModifiers.Control);
         treemap.EndPointerSelect();
         MarkdownEditorHarness.Pump();
     }
@@ -430,21 +432,14 @@ public class TreemapEditingTests
 
     private static void Click(DiagramRibbon ribbon, string named)
     {
-        var button = Logical(ribbon).OfType<Button>().Single(button => System.Windows.Automation.AutomationProperties.GetAutomationId(button) == "Diagram_Ribbon_" + named);
-        button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        var button = Logical(ribbon).OfType<Button>().Single(button => Avalonia.Automation.AutomationProperties.GetAutomationId(button) == "Diagram_Ribbon_" + named);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         MarkdownEditorHarness.Pump();
     }
 
     /// <summary>Whether the button <paramref name="named"/> is drawn so it can be pressed.</summary>
     private static bool Pressable(DiagramRibbon ribbon, string named) =>
-        Logical(ribbon).OfType<Button>().Single(button => System.Windows.Automation.AutomationProperties.GetAutomationId(button) == "Diagram_Ribbon_" + named).IsEnabled;
+        Logical(ribbon).OfType<Button>().Single(button => Avalonia.Automation.AutomationProperties.GetAutomationId(button) == "Diagram_Ribbon_" + named).IsEnabled;
 
-    private static IEnumerable<DependencyObject> Logical(DependencyObject from)
-    {
-        foreach (var child in LogicalTreeHelper.GetChildren(from).OfType<DependencyObject>())
-        {
-            yield return child;
-            foreach (var further in Logical(child)) yield return further;
-        }
-    }
+    private static IEnumerable<ILogical> Logical(ILogical from) => from.GetLogicalDescendants();
 }

@@ -1,19 +1,19 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Flowchart;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.Flowchart;
 using Nexaflow.Markdown.Layout.Mermaid.Swimlane;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -170,9 +170,9 @@ public class SwimlaneBuilderTests : MermaidBuilderContract
 
         var (on, yes, up) = (links[1].Bounds, links[2].Bounds, links[3].Bounds);
 
-        Assert.AreEqual(Middle(nodes["Tests pass?"].ToWpf()).X, Middle(up.ToWpf()).X, 2, "the line straight up leaves by the point at the top");
+        Assert.AreEqual(Middle(nodes["Tests pass?"].ToAvalonia()).X, Middle(up.ToAvalonia()).X, 2, "the line straight up leaves by the point at the top");
         Assert.IsTrue(yes.Left >= nodes["Tests pass?"].Right - 2, $"and the other by the corner on the side it heads for: {yes} from {nodes["Tests pass?"]}");
-        Assert.AreEqual(Middle(nodes["Build"].ToWpf()).Y, Middle(on.ToWpf()).Y, 2, "a line on to the next rank leaves from the middle of the side it leaves by");
+        Assert.AreEqual(Middle(nodes["Build"].ToAvalonia()).Y, Middle(on.ToAvalonia()).Y, 2, "a line on to the next rank leaves from the middle of the side it leaves by");
     });
 
     [TestMethod]
@@ -240,7 +240,7 @@ public class SwimlaneBuilderTests : MermaidBuilderContract
 
         Assert.IsTrue(Stands(lane, new LayoutPoint(lane.Bounds.Left + 2, lane.Bounds.Bottom - 2)),
                       "a press in the band where nothing else is drawn means the lane");
-        Assert.IsFalse(Stands(lane, Middle(node.Bounds.ToWpf()).ToLayout()), "and where a node is drawn it means the node");
+        Assert.IsFalse(Stands(lane, Middle(node.Bounds.ToAvalonia()).ToLayout()), "and where a node is drawn it means the node");
     });
 
     [TestMethod]
@@ -300,7 +300,7 @@ public class SwimlaneBuilderTests : MermaidBuilderContract
     /// <summary>What a lane's band is called, which is what is written in the strip drawn over it.</summary>
     private static string Named(Laid laid, string source, LayoutPiece band) =>
         Pieces(laid, FlowchartPiece.Title)
-            .Where(strip => band.Bounds.Contains(Middle(strip.Bounds.ToWpf()).ToLayout()))
+            .Where(strip => band.Bounds.Contains(Middle(strip.Bounds.ToAvalonia()).ToLayout()))
             .SelectMany(Said)
             .Select(said => said.Words!.Glyphs.Text)
             .FirstOrDefault() ?? Written(source, band.Part) ?? band.Bounds.ToString();

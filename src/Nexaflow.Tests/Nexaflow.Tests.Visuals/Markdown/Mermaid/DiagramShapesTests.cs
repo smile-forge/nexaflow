@@ -1,8 +1,8 @@
 using System;
 using System.Globalization;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Tests.Fixtures;
@@ -10,7 +10,7 @@ using Nexaflow.Tests.Visuals.Editing;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Layout.Mermaid;
 using Nexaflow.Markdown.Engine.Editing;
 
@@ -40,7 +40,7 @@ public class DiagramShapesTests
                 Assert.IsTrue(inside.Width >= words.Width - 1e-6 && inside.Height >= words.Height - 1e-6,
                               $"{shape}: {words} fits in {inside}");
 
-                var outline = DiagramShapes.Outline(WpfHandles.Medium, shape, bounds);
+                var outline = DiagramShapes.Outline(AvaloniaHandles.Medium, shape, bounds);
                 var room = new LayoutRect(inside.X + (inside.Width / 2) - (words.Width / 2) + 0.5, inside.Y + (inside.Height / 2) - (words.Height / 2) + 0.5,
                                     Math.Max(0, words.Width - 1), Math.Max(0, words.Height - 1));
 
@@ -56,8 +56,8 @@ public class DiagramShapesTests
 
         foreach (var shape in Shapes)
         {
-            var outline = DiagramShapes.Outline(WpfHandles.Medium, shape, bounds);
-            Assert.IsTrue(outline.Geometry().IsFrozen, $"{shape} is frozen, so it can be drawn from any thread");
+            var outline = DiagramShapes.Outline(AvaloniaHandles.Medium, shape, bounds);
+            Assert.IsFalse(((AvaloniaShape)outline).Path.IsEmpty, $"{shape} is drawn as an outline of its own");
             Assert.AreEqual(bounds.Width, outline.Bounds.Width, 1, $"{shape}: as wide as its bounds");
             Assert.AreEqual(bounds.Height, outline.Bounds.Height, 1.5, $"{shape}: as tall as its bounds");
         }
@@ -77,7 +77,7 @@ public class DiagramShapesTests
                      DiagramShape.SmallCircle, DiagramShape.CrossedCircle,
                  })
         {
-            var outline = DiagramShapes.Outline(WpfHandles.Medium, shape, bounds).Geometry();
+            var outline = DiagramShapes.Outline(AvaloniaHandles.Medium, shape, bounds).Geometry();
 
             for (var turn = 0; turn < 16; turn++)
             {
@@ -85,7 +85,7 @@ public class DiagramShapesTests
                 var toward = new LayoutPoint(60 + (500 * Math.Cos(angle)), 30 + (500 * Math.Sin(angle)));
                 var met = DiagramShapes.Edge(shape, bounds, toward);
 
-                Assert.IsTrue(outline.StrokeContains(edge, met.ToWpf()), $"{shape}: a line toward {toward.ToWpf().ToString(CultureInfo.InvariantCulture)} meets it at {met}, on its outline");
+                Assert.IsTrue(outline.StrokeContains(edge, met.ToAvalonia()), $"{shape}: a line toward {toward} meets it at {met}, on its outline");
             }
         }
     });
@@ -96,7 +96,7 @@ public class DiagramShapesTests
         var words = Words("Decide", new TestPart(0, 6));
         var bounds = new LayoutRect(new LayoutPoint(40, 30), DiagramShapes.Around(DiagramShape.Diamond, new LayoutSize(words.Width, words.Height), pad: 6));
 
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("page");
 
         // Something under it, so a press that misses the diamond has something else to mean.
@@ -121,8 +121,9 @@ public class DiagramShapesTests
     /// <summary>Words worked out, which stand for nothing.</summary>
     internal static DiagramWords Words(string text, ISourcePart? part = null)
     {
-        var set = WpfHandles.Medium.Shape(text, new Typeface("Segoe UI"), 12, Brushes.Black, null, CultureInfo.InvariantCulture);
-        var letter = WpfHandles.Medium.Shape("x", new Typeface("Segoe UI"), 12, Brushes.Black, null, CultureInfo.InvariantCulture);
+        var face = AvaloniaHandles.Medium.Face(new Typeface("Segoe UI"));
+        var set = AvaloniaHandles.Medium.Shape(text, face, 12, Brushes.Black);
+        var letter = AvaloniaHandles.Medium.Shape("x", face, 12, Brushes.Black);
         return new DiagramWords(set, part, hole: null, letter, Brushes.Black.Ink(), maps: part is not null, writes: part is not null);
     }
 
@@ -131,9 +132,9 @@ public class DiagramShapesTests
     {
         var bounds = new LayoutRect(0, 0, 200, 120);
         var title = Words("Title", new TestPart(0, 5));
-        var covered = new RectangleGeometry(new Rect(20, 60, 160, 40)).Shape();
+        var covered = AvaloniaHandles.Medium.Rectangle(new LayoutRect(20, 60, 160, 40));
 
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("page");
         DiagramShapes.Draw(build, "Column", new TestPart(10, 3), DiagramShape.Rectangle, bounds, Brushes.White.Ink(), new DiagramStroke(Brushes.Black.Ink()),
                            [(title, new LayoutPoint(10, 10), "Title")], covered);
@@ -159,7 +160,7 @@ public class DiagramShapesTests
         var bounds = new LayoutRect(0, 0, 200, 120);
         var title = Words("Title", new TestPart(0, 5));
 
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("page");
         DiagramShapes.Draw(build, "Group", new TestPart(10, 3), DiagramShape.Rounded, bounds, Brushes.White.Ink(), new DiagramStroke(Brushes.Black.Ink()),
                            [(title, new LayoutPoint(10, 6), "Title")], band: Brushes.Navy.Ink());
@@ -198,7 +199,7 @@ public class DiagramShapesTests
             var size = DiagramShapes.Around(shape, new LayoutSize(200, 40), pad: 6);
             Assert.IsTrue(size.Width < 70 && size.Height < 70, $"{shape} is its own size, {size}, whatever its words");
 
-            var build = new LayoutBuilder(WpfMedium.OnThisThread);
+            var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
             build.Open("page");
             DiagramShapes.Draw(build, "Node", new TestPart(0, 6), shape, new LayoutRect(new LayoutPoint(10, 10), size), Brushes.White.Ink(),
                                new DiagramStroke(Brushes.Navy.Ink()), Words("Unseen", new TestPart(0, 6)));
@@ -218,7 +219,7 @@ public class DiagramShapesTests
     {
         var bounds = new LayoutRect(0, 0, 120, 40);
 
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("page");
         DiagramShapes.Draw(build, "Node", new TestPart(0, 6), DiagramShape.Braces, bounds, Brushes.White.Ink(), new DiagramStroke(Brushes.Black.Ink()));
         build.Close();

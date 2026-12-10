@@ -1,13 +1,13 @@
-using System.Windows.Media;
+using Avalonia.Media;
 
 using Nexaflow.IO.Documents;
 using Nexaflow.Markdown.Export;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Export;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Export;
@@ -26,7 +26,7 @@ public class MarkdownExportTests
     public void AnAlertIsWrittenInTheColourAndUnderTheWordItIsDrawnWith() => UiThread.Run(() =>
     {
         var quote = (ExportQuote)Exported("> [!WARNING]\n> Careful.\n").Blocks.Single();
-        var warning = ((SolidColorBrush)WpfStyles.Light.Warning.Brush()).Color;
+        var warning = ((SolidColorBrush)AvaloniaStyles.Light.Warning.Brush()).Color;
 
         Assert.AreEqual(new ExportCallout("WARNING", "Warning", Argb(warning)), quote.Callout);
         StringAssert.Contains(new HtmlDocumentWriter().Written(Exported("> [!WARNING]\n> Careful.\n")), $"#{warning.R:X2}{warning.G:X2}{warning.B:X2}");
@@ -48,7 +48,7 @@ public class MarkdownExportTests
     [TestMethod]
     public void WhatAnotherLanguageDrawsInACellIsThePictureThatCellHolds_WhereTheOccasionKeepsPictures() => UiThread.Run(() =>
     {
-        var document = Exported("| f |\n|---|\n| $x^2$ |\n", new ExportOccasion { Style = WpfStyles.Light, Pictures = true });
+        var document = Exported("| f |\n|---|\n| $x^2$ |\n", new ExportOccasion { Style = AvaloniaStyles.Light, Pictures = true });
         var cell = ((ExportTable)document.Blocks.Single()).Rows[1].Cells.Single();
         var drawn = ((ExportWords)cell.Blocks.Single()).Words.OfType<ExportDrawnSpan>().Single().Drawing;
 
@@ -85,7 +85,7 @@ public class MarkdownExportTests
     [TestMethod]
     public void ACopyCarriesTheWordsAndTheMarkedUpTextOfWhatWasCopied() => UiThread.Run(() =>
     {
-        var copy = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Light).CopyOf("# Title\n\nSome **bold** and `code`.\n");
+        var copy = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light).CopyOf("# Title\n\nSome **bold** and `code`.\n");
 
         Assert.AreEqual("Title\n\nSome bold and code.\n", ContentClipboard.PlainWords(copy));
         StringAssert.Contains(ContentClipboard.MarkedUp(copy), "<!--StartFragment--><h1 id=\"title\">Title</h1>");
@@ -93,7 +93,7 @@ public class MarkdownExportTests
     });
 
     private static ExportDocument Exported(string markdown, ExportOccasion? occasion = null) =>
-        LayoutExport.Exported(markdown, occasion ?? new ExportOccasion { Style = WpfStyles.Light }, WpfMedium.OnThisThread);
+        LayoutExport.Exported(markdown, occasion ?? new ExportOccasion { Style = AvaloniaStyles.Light }, AvaloniaMedium.OnThisThread);
 
     private static uint Argb(Color colour) => ((uint)colour.A << 24) | ((uint)colour.R << 16) | ((uint)colour.G << 8) | colour.B;
 }

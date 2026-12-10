@@ -1,18 +1,18 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Cynefin;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Localization;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.Cynefin;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -54,8 +54,8 @@ public class CynefinBuilderTests : MermaidBuilderContract
     public void TheDomainsGoInTheCorners_AndDisorderInTheMiddle() => UiThread.Run(() =>
     {
         var laid = Build(Sense);
-        var cells = Pieces(laid, CynefinPiece.Domain).Select(piece => Middle(piece.Bounds.ToWpf())).ToList();
-        var cloud = Middle(Pieces(laid, CynefinPiece.Centre).Single().Bounds.ToWpf());
+        var cells = Pieces(laid, CynefinPiece.Domain).Select(piece => Middle(piece.Bounds.ToAvalonia())).ToList();
+        var cloud = Middle(Pieces(laid, CynefinPiece.Centre).Single().Bounds.ToAvalonia());
 
         Assert.IsTrue(cells[0].X < cells[1].X && cells[0].Y < cells[2].Y, "complex top left");
         Assert.IsTrue(cells[1].X > cells[0].X && cells[1].Y < cells[3].Y, "complicated top right");
@@ -103,7 +103,7 @@ public class CynefinBuilderTests : MermaidBuilderContract
     {
         var laid = Build(Sense);
         var moves = Pieces(laid, CynefinPiece.Move);
-        var cloud = Middle(Pieces(laid, CynefinPiece.Centre).Single().Bounds.ToWpf()).ToLayout();
+        var cloud = Middle(Pieces(laid, CynefinPiece.Centre).Single().Bounds.ToAvalonia()).ToLayout();
 
         Assert.AreEqual(2, moves.Count);
         Assert.AreEqual("complex --> clear : \"Learned\"", Written(Sense, moves[1].Part));
@@ -111,7 +111,7 @@ public class CynefinBuilderTests : MermaidBuilderContract
         // complex to clear runs corner to corner, which would take it under the cloud: it bends round instead.
         var line = moves[1].Marks.ToArray().OfType<GeometryMark>().First().Shape;
 
-        Assert.IsFalse(line.Geometry().StrokeContains(new Pen(Brushes.Black, 20), (cloud - (LayoutVector)moves[1].Anchor).ToWpf()),
+        Assert.IsFalse(line.Geometry().StrokeContains(new Pen(Brushes.Black, 20), (cloud - (LayoutVector)moves[1].Anchor).ToAvalonia()),
             "the movement keeps clear of the disorder in the middle");
     });
 

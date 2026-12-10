@@ -1,12 +1,12 @@
 using System;
 using System.Linq;
-using System.Windows;
+using Avalonia;
 
 using Nexaflow.Interaction;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -97,6 +97,6 @@ public class MarkdownDropTests
 
         var box = piece.Bounds;
 
-        return editor.TranslatePoint(new Point(box.Left + (box.Width / 2), box.Top + (box.Height / 2)), editor);
+        return editor.TranslatePoint(new Point(box.Left + (box.Width / 2), box.Top + (box.Height / 2)), editor)!.Value;
     }
 }

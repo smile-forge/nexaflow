@@ -2,16 +2,16 @@ using System;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Threading;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 
 using Nexaflow.Markdown.Ast;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Pipeline;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Visuals.Markdown;
@@ -110,7 +110,7 @@ internal static class HandLaid
         var named = Laying + Interlocked.Increment(ref _made).ToString(CultureInfo.InvariantCulture);
         Lays[named] = lay;
 
-        return Alone.Shown(source, named, WpfStyles.Dark, readOnly: readOnly);
+        return Alone.Shown(source, named, AvaloniaStyles.Dark, readOnly: readOnly);
     }
 
     /// <summary>The same, shown by an engine of the test's own and laid in <paramref name="room"/>, for a test of what the engine does with it.</summary>
@@ -123,23 +123,23 @@ internal static class HandLaid
     }
 
     /// <summary>A surface showing <paramref name="source"/> in a language whose reading falls over before anything is laid out.</summary>
-    public static NexaTextSurface Unreadable(string source) => Alone.Shown(source, Unreading, WpfStyles.Dark);
+    public static NexaTextSurface Unreadable(string source) => Alone.Shown(source, Unreading, AvaloniaStyles.Dark);
 
     /// <summary>A surface showing <paramref name="source"/> in a language one of whose stages falls over.</summary>
-    public static NexaTextSurface Unstageable(string source) => Alone.Shown(source, Unstaging, WpfStyles.Dark);
+    public static NexaTextSurface Unstageable(string source) => Alone.Shown(source, Unstaging, AvaloniaStyles.Dark);
 
     /// <summary>A surface showing <paramref name="source"/> in a language whose binding falls over.</summary>
-    public static NexaTextSurface Unbindable(string source) => Alone.Shown(source, Unbinding, WpfStyles.Dark);
+    public static NexaTextSurface Unbindable(string source) => Alone.Shown(source, Unbinding, AvaloniaStyles.Dark);
 
     /// <summary>A surface showing <paramref name="source"/> in a language whose builder is not one.</summary>
-    public static NexaTextSurface Unbuildable(string source) => Alone.Shown(source, Unbuilding, WpfStyles.Dark);
+    public static NexaTextSurface Unbuildable(string source) => Alone.Shown(source, Unbuilding, AvaloniaStyles.Dark);
 
     /// <summary>A fixed box, so a block in a test language is something drawn and something to hover over.</summary>
     private static Laid Boxed()
     {
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("hand-boxed");
-        build.Draw(new RuleMark(new LayoutRect(0, 0, 60, 20), WpfMedium.OnThisThread.Ink(Brushes.Blue)));
+        build.Draw(new RuleMark(new LayoutRect(0, 0, 60, 20), AvaloniaMedium.OnThisThread.Ink(Brushes.Blue)));
         build.Close();
 
         return new Laid(build.Seal(), 60, 20, []);

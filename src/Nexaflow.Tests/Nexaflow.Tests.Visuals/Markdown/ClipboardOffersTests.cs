@@ -1,12 +1,12 @@
 using System;
 using System.Linq;
-using System.Windows;
+using Avalonia;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -28,7 +28,7 @@ public class ClipboardOffersTests
             var at = code.Source.IndexOf("total", code.Start, StringComparison.Ordinal);
             code.Select(at, "total".Length);
 
-            var over = code.Laid.Root.SelfAndDescendants().First(piece => piece.Words is { Maps: true } && piece.Sits().Start <= at && at < piece.Sits().End).Bounds.ToWpf();
+            var over = code.Laid.Root.SelfAndDescendants().First(piece => piece.Words is { Maps: true } && piece.Sits().Start <= at && at < piece.Sits().End).Bounds.ToAvalonia();
             var ribbon = editor.BuildRibbon(new Point(over.X + 2, over.Y + (over.Height / 2))) as DiagramRibbon;
 
             Assert.IsNotNull(ribbon, "a right-click opens the ribbon");

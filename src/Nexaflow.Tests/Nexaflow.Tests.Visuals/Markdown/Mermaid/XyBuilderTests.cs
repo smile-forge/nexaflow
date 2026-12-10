@@ -1,18 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Xy;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.Xy;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -215,7 +215,7 @@ public class XyBuilderTests : MermaidBuilderContract
 
         double Apart(string source)
         {
-            var dots = Pieces(Build(source), XyPiece.Dot).Select(dot => Middle(dot.Bounds.ToWpf()).Y).ToList();
+            var dots = Pieces(Build(source), XyPiece.Dot).Select(dot => Middle(dot.Bounds.ToAvalonia()).Y).ToList();
             return dots[0] - dots[1];
         }
 
@@ -227,8 +227,8 @@ public class XyBuilderTests : MermaidBuilderContract
     public void WithNoCategoriesTheSlotsAreTheLongestSeries() => UiThread.Run(() =>
     {
         var laid = Build("xychart\n  x-axis 0 --> 10\n  bar [1, 2]\n  line [1 \"a\", 2, 3, 4]");
-        var dots = Pieces(laid, XyPiece.Dot).Select(dot => Middle(dot.Bounds.ToWpf()).X).ToList();
-        var bars = Pieces(laid, XyPiece.Bar).Select(bar => Middle(bar.Bounds.ToWpf()).X).ToList();
+        var dots = Pieces(laid, XyPiece.Dot).Select(dot => Middle(dot.Bounds.ToAvalonia()).X).ToList();
+        var bars = Pieces(laid, XyPiece.Bar).Select(bar => Middle(bar.Bounds.ToAvalonia()).X).ToList();
 
         Assert.AreEqual(4, dots.Count);
         Assert.AreEqual(dots[1], bars[1], 1, "the bar series' second value stands at the second of the four places");

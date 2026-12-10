@@ -1,15 +1,17 @@
 using System;
 using System.Linq;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.EventModeling;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
+using Avalonia.LogicalTree;
+using Avalonia.Interactivity;
 
 namespace Nexaflow.Tests.Visuals.Markdown.EventModeling;
 
@@ -164,7 +166,7 @@ public class EventModelingEditingTests
     /// <summary>The ribbon a right-click inside <paramref name="frame"/>, clear of its words, opens.</summary>
     private static DiagramRibbon Ribbon(ShownEngine editor, LayoutPiece frame)
     {
-        var box = frame.Bounds.ToWpf();
+        var box = frame.Bounds.ToAvalonia();
         var ribbon = editor.BuildRibbon(new Point(box.X + 3, box.Bottom - 3)) as DiagramRibbon;
         Assert.IsNotNull(ribbon, "a right-click opens the ribbon");
         return ribbon!;
@@ -172,17 +174,10 @@ public class EventModelingEditingTests
 
     private static void Click(DiagramRibbon ribbon, string named)
     {
-        var button = Logical(ribbon).OfType<Button>().Single(button => System.Windows.Automation.AutomationProperties.GetAutomationId(button) == "Diagram_Ribbon_" + named);
-        button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        var button = Logical(ribbon).OfType<Button>().Single(button => Avalonia.Automation.AutomationProperties.GetAutomationId(button) == "Diagram_Ribbon_" + named);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         MarkdownEditorHarness.Pump();
     }
 
-    private static System.Collections.Generic.IEnumerable<DependencyObject> Logical(DependencyObject from)
-    {
-        foreach (var child in LogicalTreeHelper.GetChildren(from).OfType<DependencyObject>())
-        {
-            yield return child;
-            foreach (var further in Logical(child)) yield return further;
-        }
-    }
+    private static IEnumerable<ILogical> Logical(ILogical from) => from.GetLogicalDescendants();
 }

@@ -1,23 +1,27 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Engine.Mermaid;
 using System;
-using System.Windows.Input;
-using System.Windows.Controls;
-using Nexaflow.Visuals.Text.Surface;
+using Avalonia.Input;
+using Avalonia.Controls;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid.Pie;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Pie;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Interaction;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Editing;
+using Avalonia.VisualTree;
+using Avalonia.LogicalTree;
+using KeyModifiers = Avalonia.Input.KeyModifiers;
+using Avalonia.Interactivity;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Mermaid;
 
@@ -118,7 +122,7 @@ public class PieEditingTests
             for (var down = 1; down < 20; down++)
             {
                 var at = new LayoutPoint(box.X + (box.Width * across / 20), box.Y + (box.Height * down / 20));
-                if (wedge.Region!.Contains(at - wedge.Anchor) && !shares.Any(share => share.Contains(at))) return at.ToWpf();
+                if (wedge.Region!.Contains(at - wedge.Anchor) && !shares.Any(share => share.Contains(at))) return at.ToAvalonia();
             }
 
         Assert.Fail("no point inside the wedge");
@@ -159,7 +163,7 @@ public class PieEditingTests
         Edited((editor, pie) =>
         {
             PressPastTheValue(pie, "30");
-            MarkdownEditorHarness.RaiseKey(editor, System.Windows.Input.Key.Back);
+            MarkdownEditorHarness.RaiseKey(editor, Avalonia.Input.Key.Back);
             MarkdownEditorHarness.Pump();
 
             StringAssert.Contains(pie.Source, "\"Dogs\" : 3", $"the block now reads {pie.Source}");
@@ -177,7 +181,7 @@ public class PieEditingTests
             pie.BeginPointerSelect(new Point(label.Bounds.Right - 1, label.Bounds.Y + (label.Bounds.Height / 2)));
             pie.EndPointerSelect();
 
-            MarkdownEditorHarness.RaiseKey(editor, System.Windows.Input.Key.Back);
+            MarkdownEditorHarness.RaiseKey(editor, Avalonia.Input.Key.Back);
             MarkdownEditorHarness.Pump();
 
             StringAssert.Contains(pie.Source, "\"Dog\" : 30", $"the block now reads {pie.Source}");
@@ -295,10 +299,10 @@ public class PieEditingTests
             LayoutPiece First(string kind) => pie.Laid.Root.SelfAndDescendants().First(piece => piece.Kind == kind);
             static Point Middle(Rect box) => new(box.X + (box.Width / 2), box.Y + (box.Height / 2));
 
-            Assert.AreEqual(PointerShape.Text, block.PointerAt(Middle(First(PiePiece.Label).Bounds.ToWpf())), "a label is written in");
-            Assert.AreEqual(PointerShape.Text, block.PointerAt(Middle(First(PiePiece.Value).Bounds.ToWpf())), "and so is a value");
-            Assert.AreEqual(PointerShape.Arrow, block.PointerAt(Middle(First(PiePiece.Share).Bounds.ToWpf())), "a share is worked out");
-            Assert.AreEqual(PointerShape.Arrow, block.PointerAt(Middle(First(MermaidPiece.Swatch).Bounds.ToWpf())), "a swatch is drawing");
+            Assert.AreEqual(PointerShape.Text, block.PointerAt(Middle(First(PiePiece.Label).Bounds.ToAvalonia())), "a label is written in");
+            Assert.AreEqual(PointerShape.Text, block.PointerAt(Middle(First(PiePiece.Value).Bounds.ToAvalonia())), "and so is a value");
+            Assert.AreEqual(PointerShape.Arrow, block.PointerAt(Middle(First(PiePiece.Share).Bounds.ToAvalonia())), "a share is worked out");
+            Assert.AreEqual(PointerShape.Arrow, block.PointerAt(Middle(First(MermaidPiece.Swatch).Bounds.ToAvalonia())), "a swatch is drawing");
             Assert.AreEqual(PointerShape.Arrow, block.PointerAt(InsideAWedge(pie)), "and so is a wedge");
             Assert.AreEqual(PointerShape.Arrow, block.PointerAt(new Point(1, 1)), "and the card round it all is nothing");
         }));
@@ -361,15 +365,7 @@ public class PieEditingTests
         return area <= 0 ? 0 : mine.Bounds.Width * mine.Bounds.Height / area;
     }
 
-    private static T? Find<T>(DependencyObject root) where T : DependencyObject
-    {
-        if (root is T hit) return hit;
-
-        for (var at = 0; at < VisualTreeHelper.GetChildrenCount(root); at++)
-            if (Find<T>(VisualTreeHelper.GetChild(root, at)) is { } found) return found;
-
-        return null;
-    }
+    private static T? Find<T>(Visual root) where T : Visual => root.GetSelfAndVisualDescendants().OfType<T>().FirstOrDefault();
 
     // ── Keys in the legend ──────────────────────────────────────────────────
 
@@ -378,7 +374,7 @@ public class PieEditingTests
         InADocument((editor, pie) =>
         {
             PressPastTheLabel(pie, "Dogs");
-            Press(editor, Key.Enter, ModifierKeys.Shift);
+            Press(editor, Key.Enter, KeyModifiers.Shift);
 
             StringAssert.Contains(pie.Source, "\"Dogs<br>\" : 30\n", pie.Source);
             Assert.AreEqual(0, pie.Diagnostics.Count);
@@ -536,8 +532,8 @@ public class PieEditingTests
         {
             ChooseTheRow(pie, "Dogs");
 
-            var from = Middle(Row(pie, "Dogs").SelfAndDescendants().First(piece => piece.Kind == MermaidPiece.Swatch).Bounds.ToWpf());
-            var to = Middle(Row(pie, "Birds").Bounds.ToWpf());
+            var from = Middle(Row(pie, "Dogs").SelfAndDescendants().First(piece => piece.Kind == MermaidPiece.Swatch).Bounds.ToAvalonia());
+            var to = Middle(Row(pie, "Birds").Bounds.ToAvalonia());
 
             pie.BeginPointerSelect(from);
             pie.ExtendPointerSelect(new Point(from.X, from.Y + ((to.Y - from.Y) / 2)));
@@ -566,7 +562,7 @@ public class PieEditingTests
     public void TheLegendsRibbonSaysWhereItGoes_AndChoosingMovesIt() => UiThread.Run(() =>
         InADocument((editor, pie) =>
         {
-            var ribbon = Ribbon(editor, Row(pie, "Dogs").Bounds.ToWpf());
+            var ribbon = Ribbon(editor, Row(pie, "Dogs").Bounds.ToAvalonia());
 
             CollectionAssert.AreEqual(new[] { "pie.legend.left", "pie.legend.top", "pie.legend.right", "pie.legend.bottom", "pie.legend.center" },
                                       Options(ribbon, "pie.legend"));
@@ -575,7 +571,7 @@ public class PieEditingTests
             Click(ribbon, "pie.legend.left");
             StringAssert.Contains(editor.Document.ToString(), "```mermaid\n---\nconfig:\n  pie:\n    legendPosition: left\n---\npie showData", editor.Document.ToString());
 
-            Click(Ribbon(editor, Row(MarkdownEditorHarness.Block(editor)!, "Dogs").Bounds.ToWpf()), "pie.legend.top");
+            Click(Ribbon(editor, Row(MarkdownEditorHarness.Block(editor)!, "Dogs").Bounds.ToAvalonia()), "pie.legend.top");
             StringAssert.Contains(editor.Document.ToString(), "    legendPosition: top\n---", $"the one field given its new value: {editor.Document.ToString()}");
         }));
 
@@ -620,7 +616,7 @@ public class PieEditingTests
             Holding(editor, " \"good\"\ndogs");
             PressPastTheLabel(pie, "Dogs");
 
-            Assert.IsTrue(editor.Pressed(Key.V, ModifierKeys.Control));
+            Assert.IsTrue(editor.Pressed(Key.V, KeyModifiers.Control));
             Write(editor, "!");
 
             StringAssert.Contains(editor.Document.ToString(), "  \"Dogs #quot;good#quot;<br>dogs!\" : 30\n", editor.Document.ToString());
@@ -634,13 +630,13 @@ public class PieEditingTests
             Holding(editor, "5");
 
             PressPastTheValue(pie, "30");
-            editor.Pressed(Key.V, ModifierKeys.Control);
+            editor.Pressed(Key.V, KeyModifiers.Control);
             StringAssert.Contains(editor.Document.ToString(), "\"Dogs\" : 305\n", editor.Document.ToString());
 
             Holding(editor, "five");
-            editor.Pressed(Key.V, ModifierKeys.Control);
+            editor.Pressed(Key.V, KeyModifiers.Control);
             Holding(editor, ".5.");
-            editor.Pressed(Key.V, ModifierKeys.Control);
+            editor.Pressed(Key.V, KeyModifiers.Control);
             StringAssert.Contains(editor.Document.ToString(), "\"Dogs\" : 305\n", "what is not a number is not pasted into one");
         }));
 
@@ -651,10 +647,10 @@ public class PieEditingTests
             Holding(editor, " and\nfriends");
             PressInTheTitle(pie, atEnd: true);
 
-            Assert.IsTrue(Ribbon(editor, pie.Laid.Root.SelfAndDescendants().First(piece => piece.Kind == MermaidPiece.Title).Bounds.ToWpf())
+            Assert.IsTrue(Ribbon(editor, pie.Laid.Root.SelfAndDescendants().First(piece => piece.Kind == MermaidPiece.Title).Bounds.ToAvalonia())
                               .Controls.Any(control => control.Id == LayoutVerbs.Paste), "the title holds words");
 
-            editor.Pressed(Key.V, ModifierKeys.Control);
+            editor.Pressed(Key.V, KeyModifiers.Control);
 
             StringAssert.Contains(editor.Document.ToString(), "  title Pets and friends\n  \"Dogs\" : 30", editor.Document.ToString());
             Assert.AreEqual(0, MarkdownEditorHarness.Block(editor)!.Diagnostics.Count);
@@ -670,7 +666,7 @@ public class PieEditingTests
             // From inside a label into its value: past the quote that holds the slice together, so no one place takes the words.
             var from = before.IndexOf("Dogs", StringComparison.Ordinal) + 2;
             editor.Select(from, before.IndexOf("30", StringComparison.Ordinal) + 1 - from);
-            editor.Pressed(Key.V, ModifierKeys.Control);
+            editor.Pressed(Key.V, KeyModifiers.Control);
 
             Assert.AreEqual(before, editor.Document.ToString(), "a paste over a label's end and a value's start writes nothing");
         }));
@@ -682,7 +678,7 @@ public class PieEditingTests
             Holding(editor, "Big ");
             PressPastTheLabel(pie, "Cats");
 
-            var ribbon = Ribbon(editor, Row(pie, "Cats").Bounds.ToWpf());
+            var ribbon = Ribbon(editor, Row(pie, "Cats").Bounds.ToAvalonia());
             Assert.IsTrue(Ids(ribbon).Contains(LayoutVerbs.Paste), "the caret is in a label");
             Assert.IsFalse(Ids(ribbon).Contains(LayoutVerbs.Cut), "nothing is cut from a pie");
 
@@ -691,7 +687,7 @@ public class PieEditingTests
 
             pie = MarkdownEditorHarness.Block(editor)!;
             ChooseTheRow(pie, "Dogs");
-            var chosen = Ribbon(editor, Row(pie, "Dogs").Bounds.ToWpf());
+            var chosen = Ribbon(editor, Row(pie, "Dogs").Bounds.ToAvalonia());
             Assert.IsFalse(Ids(chosen).Any(id => id is LayoutVerbs.Paste or LayoutVerbs.Cut), "with a slice chosen there is no caret to paste at");
         }));
 
@@ -699,14 +695,14 @@ public class PieEditingTests
     public void EveryOptionOnThePiesRibbonIsDrawn_AndSaysInWordsWhatItIs() => UiThread.Run(() =>
         InADocument((editor, pie) =>
         {
-            var offers = Ribbon(editor, Row(pie, "Dogs").Bounds.ToWpf()).Controls
+            var offers = Ribbon(editor, Row(pie, "Dogs").Bounds.ToAvalonia()).Controls
                 .Concat(Ribbon(editor, new Rect(InsideAWedge(pie), new Size(0, 0))).Controls)
                 .OfType<MiniRibbonChoice>()
                 .SelectMany(choice => choice.Options)
                 .ToList();
 
             Assert.AreEqual(12, offers.Count, "five places, four holes, three strokes");
-            Assert.IsTrue(offers.All(option => option.Shape is WpfShape { Geometry: { IsFrozen: true } shape } && !shape.IsEmpty()), "each drawn as what it would make");
+            Assert.IsTrue(offers.All(option => option.Shape is AvaloniaShape { Path.IsEmpty: false }), "each drawn as what it would make");
             Assert.IsTrue(offers.All(option => option.Name is { Length: > 0 }), "and named, for whoever hovers or hears the screen read");
         }));
 
@@ -743,21 +739,14 @@ public class PieEditingTests
     /// <summary>Clicks the ribbon's button for <paramref name="verb"/>.</summary>
     private static void Click(DiagramRibbon ribbon, string verb)
     {
-        var button = Logical(ribbon).OfType<Button>().Single(button => System.Windows.Automation.AutomationProperties.GetAutomationId(button) == "Diagram_Ribbon_" + verb);
-        button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        var button = Logical(ribbon).OfType<Button>().Single(button => Avalonia.Automation.AutomationProperties.GetAutomationId(button) == "Diagram_Ribbon_" + verb);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         MarkdownEditorHarness.Pump();
     }
 
-    private static IEnumerable<DependencyObject> Logical(DependencyObject from)
-    {
-        foreach (var child in LogicalTreeHelper.GetChildren(from).OfType<DependencyObject>())
-        {
-            yield return child;
-            foreach (var further in Logical(child)) yield return further;
-        }
-    }
+    private static IEnumerable<ILogical> Logical(ILogical from) => from.GetLogicalDescendants();
 
-    private static void Press(ShownEngine editor, Key key, ModifierKeys modifiers)
+    private static void Press(ShownEngine editor, Key key, KeyModifiers modifiers)
     {
         editor.Pressed(key, modifiers);
         MarkdownEditorHarness.Pump();

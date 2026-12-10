@@ -1,11 +1,11 @@
 using System.Linq;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Languages;
 using Nexaflow.Markdown.Engine.Music;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Layout.Scores;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
@@ -26,7 +26,7 @@ namespace Nexaflow.Tests.Visuals.Markdown.Music;
 [TestCategory("UI")]
 public class MusicRendererTests
 {
-    private static Laid Lay(string md) => Laying.Lay(null, md, 700, WpfStyles.Dark);
+    private static Laid Lay(string md) => Laying.Lay(null, md, 700, AvaloniaStyles.Dark);
 
     private static bool Engraved(Laid laid) =>
         laid.Root.SelfAndDescendants().Any(piece => piece.Kind == MusicBuilder.Page)

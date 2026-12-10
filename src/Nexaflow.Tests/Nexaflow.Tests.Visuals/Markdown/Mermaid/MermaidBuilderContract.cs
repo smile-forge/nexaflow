@@ -1,17 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
+using Avalonia;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
-using System.Windows.Media;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Localization;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -126,14 +126,14 @@ public abstract class MermaidBuilderContract
     public void ItIsWhatTheMarkdownRendererShows() => UiThread.Run(() =>
     {
         var (what, source) = Drawn.First();
-        var element = Alone.Drawn(Language, source, WpfStyles.Dark);
+        var element = Alone.Drawn(Language, source, AvaloniaStyles.Dark);
 
         Assert.IsInstanceOfType<NexaTextSurface>(element, $"{what}: drawn on the shared layout tree");
 
         var block = (NexaTextSurface)element;
         block.Measure(new Size(700, double.PositiveInfinity));
         block.Arrange(new Rect(block.DesiredSize));
-        Assert.IsTrue(block.CapturePicture(new System.Windows.Size(double.MaxValue, double.MaxValue))!.PixelWidth > 0, $"{what}: and has a picture to copy");
+        Assert.IsTrue(block.CapturePicture(new Avalonia.Size(double.MaxValue, double.MaxValue))!.PixelSize.Width > 0, $"{what}: and has a picture to copy");
     });
 
     // ── What a diagram's own tests ask of what it drew ──────────────────────

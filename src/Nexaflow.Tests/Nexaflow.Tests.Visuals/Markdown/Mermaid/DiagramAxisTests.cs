@@ -1,13 +1,13 @@
 using System.Globalization;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Layout.Mermaid;
 using Nexaflow.Markdown.Engine.Editing;
 
@@ -44,7 +44,7 @@ public class DiagramAxisTests
     {
         var ticks = new[] { 0.0, 0.5, 1 }.Select(at => new DiagramTick(at, DiagramShapesTests.Words(at.ToString(CultureInfo.InvariantCulture)))).ToList();
 
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("page");
         DiagramAxis.Draw(build, "Axis", null, new LayoutPoint(20, 100), new LayoutPoint(220, 100), ticks, new DiagramStroke(Brushes.Black.Ink()), "Tick");
         DiagramAxis.Draw(build, "Side", null, new LayoutPoint(20, 100), new LayoutPoint(20, 0), ticks, new DiagramStroke(Brushes.Black.Ink()), "Value", after: false);

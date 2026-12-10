@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
 using Nexaflow.Interaction;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
@@ -12,12 +12,14 @@ using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Packet;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Packet;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.IO.Documents;
+using Avalonia.LogicalTree;
+using Avalonia.Interactivity;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Packet;
 
@@ -169,14 +171,14 @@ public class PacketEditingTests
         InADocument((editor, packet) =>
         {
             var ribbon = Ribbon(editor, Box(packet, "B"));
-            var window = new Window { Content = ribbon, ShowActivated = false, WindowStyle = WindowStyle.None, Left = -10000, Top = -10000 };
+            var window = new Window { Content = ribbon, ShowActivated = false, WindowDecorations = WindowDecorations.None, Position = new PixelPoint(-10000, -10000) };
             window.Show();
 
             try
             {
-                var box = Logical(ribbon).OfType<TextBox>().Single(found => System.Windows.Automation.AutomationProperties.GetAutomationId(found) == "Diagram_Ribbon_packet.bits");
+                var box = Logical(ribbon).OfType<TextBox>().Single(found => Avalonia.Automation.AutomationProperties.GetAutomationId(found) == "Diagram_Ribbon_packet.bits");
                 box.Text = "12";
-                box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(box)!, 0, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent });
+                box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
                 MarkdownEditorHarness.Pump();
             }
             finally
@@ -232,7 +234,7 @@ public class PacketEditingTests
     private static Rect End(DocumentBlock packet, string label) =>
         packet.Laid.Root.SelfAndDescendants().First(piece => piece.Kind == PacketPiece.End && piece.Part is { } part
                                                              && packet.Source.Substring(part.Start, part.Length).Contains($"\"{label}\"", StringComparison.Ordinal))
-              .Bounds.ToWpf();
+              .Bounds.ToAvalonia();
 
     [TestMethod]
     public void ChoosingToTakeAFieldOutTakesItsLine_AndTheFieldsAfterItCloseUp() => UiThread.Run(() =>
@@ -422,7 +424,7 @@ public class PacketEditingTests
     private static Rect Label(DocumentBlock packet, string words)
     {
         var at = packet.Source.IndexOf(words, packet.Start, StringComparison.Ordinal);
-        return packet.Laid.Root.SelfAndDescendants().First(piece => piece.Kind == PacketPiece.Label && piece.Words is { Maps: true } && piece.Sits().Start == at).Bounds.ToWpf();
+        return packet.Laid.Root.SelfAndDescendants().First(piece => piece.Kind == PacketPiece.Label && piece.Words is { Maps: true } && piece.Sits().Start == at).Bounds.ToAvalonia();
     }
 
     /// <summary>Where the box of the field labelled <paramref name="label"/> is drawn — on the row it starts on.</summary>
@@ -431,7 +433,7 @@ public class PacketEditingTests
         var field = packet.Laid.Root.SelfAndDescendants().First(piece => piece.Kind == PacketPiece.Field && piece.Part is { } part
                                                                          && packet.Source.Substring(part.Start, part.Length).Contains($"\"{label}\"", StringComparison.Ordinal));
 
-        return field.Children.First(piece => piece.Kind == MermaidPiece.Shape).Bounds.ToWpf();
+        return field.Children.First(piece => piece.Kind == MermaidPiece.Shape).Bounds.ToAvalonia();
     }
 
     /// <summary>A point inside a box but clear of its label and its edges, where a press means the box.</summary>
@@ -465,19 +467,12 @@ public class PacketEditingTests
     /// <summary>Clicks the ribbon's button named <c>Diagram_Ribbon_</c> and <paramref name="named"/>.</summary>
     private static void Click(DiagramRibbon ribbon, string named)
     {
-        var button = Logical(ribbon).OfType<Button>().Single(button => System.Windows.Automation.AutomationProperties.GetAutomationId(button) == "Diagram_Ribbon_" + named);
-        button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        var button = Logical(ribbon).OfType<Button>().Single(button => Avalonia.Automation.AutomationProperties.GetAutomationId(button) == "Diagram_Ribbon_" + named);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         MarkdownEditorHarness.Pump();
     }
 
-    private static IEnumerable<DependencyObject> Logical(DependencyObject from)
-    {
-        foreach (var child in LogicalTreeHelper.GetChildren(from).OfType<DependencyObject>())
-        {
-            yield return child;
-            foreach (var further in Logical(child)) yield return further;
-        }
-    }
+    private static IEnumerable<ILogical> Logical(ILogical from) => from.GetLogicalDescendants();
 
     [TestMethod]
     public void WhatEndsALabelIsKeptByABackslash_InTheQuoteTheLabelIsWrittenIn()

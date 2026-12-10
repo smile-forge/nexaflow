@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Input;
+using Avalonia;
+using Avalonia.Input;
 
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -57,7 +57,7 @@ public class SelectedTests
         var box = surface.Laid.Root.SelfAndDescendants().First(piece => piece.Acts?.Select?.Target == "child");
         var middle = new Point(box.Bounds.X + (box.Bounds.Width / 2), box.Bounds.Y + (box.Bounds.Height / 2));
 
-        surface.BeginPointerSelect(middle, ModifierKeys.Control);
+        surface.BeginPointerSelect(middle, KeyModifiers.Control);
         surface.EndPointerSelect();
 
         var pick = told.Last().Picked.Single(one => one.Id is not null);

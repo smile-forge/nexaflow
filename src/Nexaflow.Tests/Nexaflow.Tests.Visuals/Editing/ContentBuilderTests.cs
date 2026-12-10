@@ -1,15 +1,15 @@
 using System;
 using System.Globalization;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
@@ -38,7 +38,7 @@ public class ContentBuilderTests
     /// <summary>A builder that draws nothing, however it is asked.</summary>
     private sealed class Unwilling(string source, Func<Laid?> read)
         : ContentBuilder(ContentReading.Of(ContentNode.Leaf(Kinds.Verbatim, source)), EditState.For(source),
-                                 WpfStyles.Dark, isReadOnly: true, WpfMedium.OnThisThread, Nexaflow.Tests.Visuals.Markdown.Laying.Hosting)
+                                 AvaloniaStyles.Dark, isReadOnly: true, AvaloniaMedium.OnThisThread, Nexaflow.Tests.Visuals.Markdown.Laying.Hosting)
     {
         protected override Laid? Build() => read();
 
@@ -97,9 +97,9 @@ public class ContentBuilderTests
         // A tree the builder was given: it names the part it could not draw, and the helper finds where that part's characters are.
         var tree = ContentPart.Of(ContentNode.Branch("line", [ContentNode.Leaf("word", "one "), ContentNode.Leaf("word", "two"), ContentNode.Leaf("word", " three")]));
         var two = tree.Children[1];
-        var medium = WpfMedium.OnThisThread;
-        var laid = SourceShown.Lay(tree, [(two, "Two is not a word here.")], medium, medium.Face("Consolas"), 13, WpfStyles.Dark.Text,
-                                           WpfStyles.Dark);
+        var medium = AvaloniaMedium.OnThisThread;
+        var laid = SourceShown.Lay(tree, [(two, "Two is not a word here.")], medium, medium.Face("Consolas"), 13, AvaloniaStyles.Dark.Text,
+                                           AvaloniaStyles.Dark);
 
         var unread = laid.Root.SelfAndDescendants().Single(piece => piece.Kind == SourceShown.Unread);
         var letters = laid.Root.SelfAndDescendants().Where(piece => piece.Kind == LayoutText.SourceKind + "-letter").ToList();

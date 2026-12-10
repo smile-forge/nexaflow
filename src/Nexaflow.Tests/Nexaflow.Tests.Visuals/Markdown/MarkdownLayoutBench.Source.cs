@@ -5,14 +5,14 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
-using System.Windows;
-using System.Windows.Controls;
+using Avalonia;
+using Avalonia.Controls;
 
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -151,7 +151,7 @@ public partial class MarkdownLayoutBench
     /// </summary>
     private static ShownEngine EngineHalf(EditedDocument document, bool shown)
     {
-        var half = new ShownEngine(document, ContentLanguages.AsTyped, WpfStyles.Dark, room: Room,
+        var half = new ShownEngine(document, ContentLanguages.AsTyped, AvaloniaStyles.Dark, room: Room,
                                    view: shown ? new Size(Room, Screen.Height) : null, wraps: true);
 
         ReadAll(half);

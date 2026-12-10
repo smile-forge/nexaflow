@@ -1,14 +1,14 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -51,13 +51,13 @@ public class SourceLettersTests
         foreach (var written in Written)
         {
             var tree = ContentPart.Of(ContentNode.Leaf("source", written));
-            var medium = WpfMedium.OnThisThread;
-            var laid = SourceShown.Lay(tree, [(tree, "Not read.")], medium, medium.Face(setting.Face), setting.Size, WpfStyles.Dark.Text,
-                                               WpfStyles.Dark);
+            var medium = AvaloniaMedium.OnThisThread;
+            var laid = SourceShown.Lay(tree, [(tree, "Not read.")], medium, medium.Face(setting.Face), setting.Size, AvaloniaStyles.Dark.Text,
+                                               AvaloniaStyles.Dark);
 
             var letters = laid.Root.SelfAndDescendants()
                 .Where(piece => piece.Kind == LayoutText.SourceKind + "-letter")
-                .ToDictionary(piece => piece.Part!.Start, piece => piece.Bounds.ToWpf());
+                .ToDictionary(piece => piece.Part!.Start, piece => piece.Bounds.ToAvalonia());
             var drawn = Drawn(written, setting);
 
             CollectionAssert.AreEquivalent(drawn.Keys.ToList(), letters.Keys.ToList(),
@@ -88,7 +88,7 @@ public class SourceLettersTests
             var line = shown > start ? Set(written[start..shown], setting) : null;
 
             for (var at = start; at < shown; at++)
-                if (line!.BuildHighlightGeometry(new Point(0, top), at - start, 1)?.Bounds is { IsEmpty: false, Width: > 0, Height: > 0 } box)
+                if (line!.BuildHighlightGeometry(new Point(0, top), at - start, 1)?.Bounds is { Width: > 0, Height: > 0 } box)
                     boxes[at] = box;
 
             top += line?.Height ?? blank;
@@ -100,7 +100,7 @@ public class SourceLettersTests
 
     /// <summary>A line set by WPF's type engine as one run, in the face and size it is asked in.</summary>
     private static FormattedText Set(string text, (Typeface Face, double Size) setting) =>
-        new(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, setting.Face, setting.Size, Brushes.Black, 1.0);
+        new(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, setting.Face, setting.Size, Brushes.Black);
 
     private static bool Close(Rect a, Rect b) =>
         new[] { a.X - b.X, a.Y - b.Y, a.Width - b.Width, a.Height - b.Height }.All(d => System.Math.Abs(d) < 0.01);

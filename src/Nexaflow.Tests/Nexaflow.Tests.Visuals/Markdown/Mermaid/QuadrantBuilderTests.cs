@@ -1,18 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Quadrant;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.Quadrant;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -51,7 +51,7 @@ public class QuadrantBuilderTests : MermaidBuilderContract
     [TestMethod]
     public void TheFirstQuadrantIsTopRight_AndTheRestGoAnticlockwise() => UiThread.Run(() =>
     {
-        var cells = Pieces(Build(Campaigns), QuadrantPiece.Quadrant).Select(piece => Middle(piece.Bounds.ToWpf())).ToList();
+        var cells = Pieces(Build(Campaigns), QuadrantPiece.Quadrant).Select(piece => Middle(piece.Bounds.ToAvalonia())).ToList();
 
         Assert.IsTrue(cells[0].X > cells[1].X && cells[0].Y < cells[3].Y, "first top right");
         Assert.IsTrue(cells[1].X < cells[0].X && cells[1].Y < cells[2].Y, "second top left");
@@ -87,8 +87,8 @@ public class QuadrantBuilderTests : MermaidBuilderContract
         var name = Pieces(laid, QuadrantPiece.Name)[1];
 
         Assert.AreEqual("Campaign B: [0.8, 0.2]", Written(Campaigns, point.Part));
-        Assert.AreEqual(plot.Left + (0.8 * plot.Width), Middle(point.Bounds.ToWpf()).X, 2);
-        Assert.AreEqual(plot.Bottom - (0.2 * plot.Height), Middle(point.Bounds.ToWpf()).Y, 2);
+        Assert.AreEqual(plot.Left + (0.8 * plot.Width), Middle(point.Bounds.ToAvalonia()).X, 2);
+        Assert.AreEqual(plot.Bottom - (0.2 * plot.Height), Middle(point.Bounds.ToAvalonia()).Y, 2);
         Assert.IsTrue(name.Bounds.Top > point.Bounds.Bottom - 0.5, "the name under its dot");
     });
 
@@ -157,7 +157,7 @@ public class QuadrantBuilderTests : MermaidBuilderContract
             Assert.IsFalse(axes.Any(axis => axis.IntersectsWith(name)), $"name {at} covers an axis's words");
 
             // A dot is round: a name off its corner is clear of it.
-            Assert.IsFalse(dots.Any(dot => (new LayoutPoint(Math.Clamp(Middle(dot.ToWpf()).ToLayout().X, name.Left, name.Right), Math.Clamp(Middle(dot.ToWpf()).ToLayout().Y, name.Top, name.Bottom)) - Middle(dot.ToWpf()).ToLayout()).Length < dot.Width / 2),
+            Assert.IsFalse(dots.Any(dot => (new LayoutPoint(Math.Clamp(Middle(dot.ToAvalonia()).ToLayout().X, name.Left, name.Right), Math.Clamp(Middle(dot.ToAvalonia()).ToLayout().Y, name.Top, name.Bottom)) - Middle(dot.ToAvalonia()).ToLayout()).Length < dot.Width / 2),
                 $"name {at} covers a dot");
         }
     });
@@ -170,13 +170,13 @@ public class QuadrantBuilderTests : MermaidBuilderContract
         var captions = Pieces(laid, QuadrantPiece.Caption).ToDictionary(caption => caption.Words!.Glyphs.Text, caption => caption.Bounds);
         var taken = Pieces(laid, QuadrantPiece.Point).Concat(Pieces(laid, QuadrantPiece.Name)).Select(piece => piece.Bounds).ToList();
 
-        Assert.AreEqual(Middle(cells[1].ToWpf()).X, Middle(captions["Promote"].ToWpf()).X, 1, "a clear quadrant's caption in its middle");
-        Assert.AreEqual(Middle(cells[1].ToWpf()).Y, Middle(captions["Promote"].ToWpf()).Y, 1);
+        Assert.AreEqual(Middle(cells[1].ToAvalonia()).X, Middle(captions["Promote"].ToAvalonia()).X, 1, "a clear quadrant's caption in its middle");
+        Assert.AreEqual(Middle(cells[1].ToAvalonia()).Y, Middle(captions["Promote"].ToAvalonia()).Y, 1);
         Assert.IsTrue(cells[0].Contains(captions["Expand"]), "a crowded quadrant's caption still in it");
         Assert.IsFalse(taken.Any(what => what.IntersectsWith(captions["Expand"])), "clear of the point in its middle, and its name");
     });
 
-    private static Brush? Ink(LayoutPiece words) =>
+    private static IBrush? Ink(LayoutPiece words) =>
         words.SelfAndDescendants().SelectMany(piece => piece.Marks.ToArray()).OfType<TextMark>().First().Ink?.Brush();
 
     [TestMethod]

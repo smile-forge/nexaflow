@@ -2,15 +2,17 @@ using System;
 
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Automation;
-using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
+using Avalonia.LogicalTree;
+using Avalonia.Interactivity;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -116,7 +118,7 @@ public class DocumentTypingTests
 
             CollectionAssert.AreEqual(ContentLanguages.Insertable.Select(language => language.DisplayName?.Invoke() ?? language.Name).ToArray(),
                                       adds.Select(option => option.Name).ToArray(), "one for each language, in the table's order");
-            Assert.IsTrue(adds.All(option => option.Shape is WpfShape { Geometry: { IsFrozen: true } shape } && !shape.IsEmpty()), "each drawn as its icon");
+            Assert.IsTrue(adds.All(option => option.Shape is AvaloniaShape { Path.IsEmpty: false }), "each drawn as its icon");
         }));
 
     [TestMethod]
@@ -167,16 +169,9 @@ public class DocumentTypingTests
     private static void Press(DiagramRibbon ribbon, string id)
     {
         var button = Logical(ribbon).OfType<Button>().Single(button => AutomationProperties.GetAutomationId(button) == id);
-        button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         MarkdownEditorHarness.Pump();
     }
 
-    private static IEnumerable<DependencyObject> Logical(DependencyObject from)
-    {
-        foreach (var child in LogicalTreeHelper.GetChildren(from).OfType<DependencyObject>())
-        {
-            yield return child;
-            foreach (var further in Logical(child)) yield return further;
-        }
-    }
+    private static IEnumerable<ILogical> Logical(ILogical from) => from.GetLogicalDescendants();
 }

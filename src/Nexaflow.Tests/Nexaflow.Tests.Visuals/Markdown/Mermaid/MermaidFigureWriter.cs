@@ -2,13 +2,13 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
-using System.Windows;
-using System.Windows.Media.Imaging;
+using Avalonia;
+using Avalonia.Media.Imaging;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Mermaid;
@@ -84,23 +84,17 @@ public class MermaidFigureWriter
 
         Directory.CreateDirectory(folder);
 
-        UiThread.Run(() =>
+        VisualsSession.OnUi(() =>
         {
             foreach (var (heading, file) in Figures)
-            {
-                var encoder = new PngBitmapEncoder();
-                encoder.Frames.Add(BitmapFrame.Create(Drawn(Example(heading)).CapturePicture(new System.Windows.Size(double.MaxValue, double.MaxValue))!));
-
-                using var stream = File.Create(Path.Combine(folder, file));
-                encoder.Save(stream);
-            }
+                Drawn(Example(heading)).CapturePicture(new Avalonia.Size(double.MaxValue, double.MaxValue))!.Save(Path.Combine(folder, file));
         });
     }
 
     /// <summary>A block drawn as the help page's own figures are: in the dark theme, laid out for the page's width.</summary>
     private static NexaTextSurface Drawn(string source)
     {
-        var block = (NexaTextSurface)Alone.Drawn("mermaid", source, WpfStyles.Dark);
+        var block = (NexaTextSurface)Alone.Drawn("mermaid", source, AvaloniaStyles.Dark);
         block.Measure(new Size(720, double.PositiveInfinity));
         block.Arrange(new Rect(block.DesiredSize));
         return block;

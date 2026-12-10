@@ -1,21 +1,22 @@
 using System;
 using System.Globalization;
-using System.Windows;
-using System.Windows.Input;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Input;
+using Avalonia.Media;
 
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Languages;
 using Nexaflow.Markdown.Engine.Music;
 using Nexaflow.Markdown.Layout.Scores;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Music.Abc;
 using Nexaflow.Markdown.Binding;
 using System.Collections.Generic;
+using Avalonia.VisualTree;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -35,10 +36,10 @@ internal static class Alone
     {
         if (!ContentLanguages.Reads(language)) throw new ArgumentException($"no language reads '{language}'", nameof(language));
 
-        var surface = Shown(source, language, palette ?? WpfStyles.FromTheme());
+        var surface = Shown(source, language, palette ?? AvaloniaStyles.FromTheme());
         surface.DataSource = data;
-        surface.Cursor = Cursors.Arrow;
-        surface.HorizontalAlignment = HorizontalAlignment.Left;
+        surface.Cursor = new Cursor(StandardCursorType.Arrow);
+        surface.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
         surface.Margin = new Thickness(0, 4, 0, 10);
 
         return surface;
@@ -50,7 +51,7 @@ internal static class Alone
 
     /// <summary>A markdown document on a surface of its own, in the dark palette, answered by <paramref name="host"/>.</summary>
     public static NexaTextSurface Document(string markdown, ILayoutActions? host = null, bool readOnly = false) =>
-        Shown(markdown, null, WpfStyles.Dark, host, readOnly);
+        Shown(markdown, null, AvaloniaStyles.Dark, host, readOnly);
 
     /// <summary>
     /// <paramref name="source"/> on a surface of its own, written in <paramref name="language"/> — a document where that is null — drawn in
@@ -73,31 +74,19 @@ internal static class Alone
     }
 
     /// <summary>
-    /// Everything painted inside <paramref name="surface"/>, each in the frame of what painted it, once all of it is painted afresh — what a
-    /// test of what the content draws reads: the caret, the wash, the words.
+    /// Everything painted inside <paramref name="surface"/>, each visual's own drawing in its own frame — what a test of what the content
+    /// draws reads: the caret, the wash, the words. Asked of each visual afresh, as the renderer asks it.
     /// </summary>
     public static IReadOnlyList<DrawingGroup> Painted(NexaTextSurface surface)
     {
-        Repainted(surface);
         surface.UpdateLayout();
 
         var drawn = new List<DrawingGroup>();
-        Gathered(surface, drawn);
+        foreach (var visual in surface.GetSelfAndVisualDescendants())
+        {
+    if (visual.OwnDrawing() is { Children.Count: > 0 } drawing) drawn.Add(drawing);
+        }
 
         return drawn;
-    }
-
-    private static void Repainted(Visual visual)
-    {
-        (visual as UIElement)?.InvalidateVisual();
-        for (var at = 0; at < VisualTreeHelper.GetChildrenCount(visual); at++)
-            if (VisualTreeHelper.GetChild(visual, at) is Visual child) Repainted(child);
-    }
-
-    private static void Gathered(Visual visual, List<DrawingGroup> into)
-    {
-        if (VisualTreeHelper.GetDrawing(visual) is { } drawing) into.Add(drawing);
-        for (var at = 0; at < VisualTreeHelper.GetChildrenCount(visual); at++)
-            if (VisualTreeHelper.GetChild(visual, at) is Visual child) Gathered(child, into);
     }
 }

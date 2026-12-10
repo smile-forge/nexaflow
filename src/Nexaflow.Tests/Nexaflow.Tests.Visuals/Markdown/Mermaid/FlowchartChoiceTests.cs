@@ -1,16 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Controls;
+using Avalonia;
+using Avalonia.Controls;
 
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid.Flowchart;
 using Nexaflow.Markdown.Mermaid.Flowchart;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
+using Avalonia.LogicalTree;
+using Avalonia.Interactivity;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Mermaid;
 
@@ -48,7 +50,7 @@ public class FlowchartChoiceTests
             Assert.IsTrue(shapes.All(option => option.Name is { Length: > 0 }), "each named, for whoever hovers or hears the screen read");
 
             // Every shape is drawn as itself, bar the one whose whole shape is having none, which is drawn as letters instead.
-            Assert.IsTrue(shapes.All(option => option.Shape is WpfShape { Geometry: { IsFrozen: true } drawn } && !drawn.IsEmpty() || option.Letters is { Length: > 0 }),
+            Assert.IsTrue(shapes.All(option => option.Shape is AvaloniaShape { Path.IsEmpty: false } || option.Letters is { Length: > 0 }),
                           "each drawn as itself");
             CollectionAssert.AreEqual(new[] { "text" }, shapes.Where(option => option.Shape is null).Select(option => option.Id).ToArray());
 
@@ -179,15 +181,15 @@ public class FlowchartChoiceTests
         chart.Laid.Root.SelfAndDescendants()
              .First(piece => piece.Kind == FlowchartPiece.Node
                              && piece.SelfAndDescendants().Any(inner => inner.Words?.Glyphs.Text == words))
-             .Bounds.ToWpf();
+             .Bounds.ToAvalonia();
 
     /// <summary>Where some words the chart drew stand, whatever drew them.</summary>
     private static Rect Words(DocumentBlock chart, string words) =>
-        chart.Laid.Root.SelfAndDescendants().First(piece => piece.Words?.Glyphs.Text == words).Bounds.ToWpf();
+        chart.Laid.Root.SelfAndDescendants().First(piece => piece.Words?.Glyphs.Text == words).Bounds.ToAvalonia();
 
     /// <summary>Where the first link stands.</summary>
     private static Rect Link(DocumentBlock chart) =>
-        chart.Laid.Root.SelfAndDescendants().First(piece => piece.Kind == FlowchartPiece.Link).Bounds.ToWpf();
+        chart.Laid.Root.SelfAndDescendants().First(piece => piece.Kind == FlowchartPiece.Link).Bounds.ToAvalonia();
 
     /// <summary>The ribbon a right-click in the middle of somewhere opens, or nothing where it opens none.</summary>
     private static DiagramRibbon? Opened(ShownEngine editor, Rect over) =>
@@ -218,20 +220,13 @@ public class FlowchartChoiceTests
     private static void Click(DiagramRibbon ribbon, string verb)
     {
         var button = Logical(ribbon).OfType<Button>()
-            .Single(one => System.Windows.Automation.AutomationProperties.GetAutomationId(one) == "Diagram_Ribbon_" + verb);
+            .Single(one => Avalonia.Automation.AutomationProperties.GetAutomationId(one) == "Diagram_Ribbon_" + verb);
 
-        button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         MarkdownEditorHarness.Pump();
     }
 
-    private static IEnumerable<DependencyObject> Logical(DependencyObject from)
-    {
-        foreach (var child in LogicalTreeHelper.GetChildren(from).OfType<DependencyObject>())
-        {
-            yield return child;
-            foreach (var further in Logical(child)) yield return further;
-        }
-    }
+    private static IEnumerable<ILogical> Logical(ILogical from) => from.GetLogicalDescendants();
 
     /// <summary>How many times something is written.</summary>
     private static int Times(string source, string said)
@@ -269,32 +264,22 @@ public class FlowchartChoiceTests
         const int pixels = 48;
         const double side = 16;
 
-        var visual = new System.Windows.Media.DrawingVisual();
-
-        using (var ink = visual.RenderOpen())
+        using var shot = AvaloniaHandles.Drawn(pixels, pixels, ink =>
         {
             if (offer.Shape is { } shape)
             {
-                ink.DrawGeometry(System.Windows.Media.Brushes.White, null, ((WpfShape)shape).Geometry);
+                ink.DrawGeometry(Avalonia.Media.Brushes.White, null, ((AvaloniaShape)shape).Geometry);
             }
             else
             {
-                var typed = new System.Windows.Media.FormattedText(
-                    offer.Letters!, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                    new System.Windows.Media.Typeface("Segoe UI"), side * 0.7, System.Windows.Media.Brushes.White, 1);
+                var typed = new Avalonia.Media.FormattedText(
+                    offer.Letters!, System.Globalization.CultureInfo.InvariantCulture, Avalonia.Media.FlowDirection.LeftToRight,
+                    new Avalonia.Media.Typeface("Segoe UI"), side * 0.7, Avalonia.Media.Brushes.White);
 
                 ink.DrawText(typed, new Point(0, 0));
             }
-        }
+        }, dpi: 96.0 * pixels / side);
 
-        var shot = new System.Windows.Media.Imaging.RenderTargetBitmap(
-            pixels, pixels, 96.0 * pixels / side, 96.0 * pixels / side, System.Windows.Media.PixelFormats.Pbgra32);
-
-        shot.Render(visual);
-
-        var dots = new byte[pixels * pixels * 4];
-        shot.CopyPixels(dots, pixels * 4, 0);
-
-        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(dots));
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(shot.Bgra()));
     }
 }

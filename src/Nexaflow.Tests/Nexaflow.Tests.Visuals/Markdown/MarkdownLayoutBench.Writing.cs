@@ -6,17 +6,17 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
 
-using System.Windows.Media;
+using Avalonia.Media;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -199,8 +199,8 @@ public partial class MarkdownLayoutBench
         var surface = new NexaTextSurface
         {
             IsReadOnly = false,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Palette = WpfStyles.Dark,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            Palette = AvaloniaStyles.Dark,
             WrittenIn = writtenIn,
         };
 
@@ -351,7 +351,7 @@ foreach (var (place, at) in places)
 
     said($"{name}: pasting {PasteSize / 1024} KB");
             surface.Pasting += Supplied;
-            row["paste"] = Taken(Pastes, () => surface.Document.History.Break(), () => surface.Pressed(Key.V, ModifierKeys.Control), Source, Undo);
+            row["paste"] = Taken(Pastes, () => surface.Document.History.Break(), () => surface.Pressed(Key.V, KeyModifiers.Control), Source, Undo);
             surface.Pasting -= Supplied;
 
     said($"{name}: carrying a word");

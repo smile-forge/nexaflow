@@ -1,15 +1,15 @@
 using System.Linq;
 using Nexaflow.Markdown.Matrix;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout.Matrix;
 using Nexaflow.Markdown.Matrix.DataMatrix;
 using Nexaflow.Markdown.Matrix.DataMatrix.Stages;
-using System.Windows;
+using Avalonia;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -100,7 +100,7 @@ public class DataMatrixBuilderTests
         var block = Read(source);
         var symbol = Encoded(source);
 
-        var drawn = MatrixLayouts.ReadBack(Alone.Drawn("datamatrix", source, WpfStyles.Dark),
+        var drawn = MatrixLayouts.ReadBack(Alone.Drawn("datamatrix", source, AvaloniaStyles.Dark),
                                            symbol.Width, symbol.Height, block.Settings);
         var decoded = DataMatrixTestDecoder.Decode(drawn);
 
@@ -121,7 +121,7 @@ public class DataMatrixBuilderTests
 
     // ── Helpers ─────────────────────────────────────────────────────────────
 
-    private static Laid Build(string source) => Laying.Lay("datamatrix", source, style: WpfStyles.Dark);
+    private static Laid Build(string source) => Laying.Lay("datamatrix", source, style: AvaloniaStyles.Dark);
 
     private static DataMatrixBlock Read(string source)
     {

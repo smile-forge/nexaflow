@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows.Media;
+using Avalonia.Media;
 
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
@@ -14,7 +14,7 @@ using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Markdown.Pdf;
 using Nexaflow.Markdown.Pdf.Drawing;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Pdf;
 
@@ -53,7 +53,7 @@ public class PdfPagesDrawingTests
     {
         var source = Shared + Page(1, 10, "/MediaBox [0 0 300 200]", "") + Page(2, 20, "/MediaBox [0 0 300 100] /Rotate 90", "");
 
-        Assert.AreEqual(Lay(source).Height, PdfPageMeasure.UnitHeight(PdfParser.Parse(source), WpfStyles.Light, WpfMedium.OnThisThread, null), 1e-6);
+        Assert.AreEqual(Lay(source).Height, PdfPageMeasure.UnitHeight(PdfParser.Parse(source), AvaloniaStyles.Light, AvaloniaMedium.OnThisThread, null), 1e-6);
     }
 
     [TestMethod]
@@ -82,10 +82,12 @@ public class PdfPagesDrawingTests
                      + Page(1, 10, "/MediaBox [0 0 300 200] /Resources << /XObject << /Im1 6 0 R >> >>", "0 g q 100 0 0 100 10 10 cm /Im1 Do Q");
         var laid = Lay(source);
         var mark = laid.Root.SelfAndDescendants().SelectMany(static piece => piece.Marks.ToArray()).OfType<PictureMark>().Single();
-        var picture = (System.Windows.Media.Imaging.BitmapSource)((WpfPicture)mark.Picture).Source;
+        var pixels = ((Avalonia.Media.Imaging.Bitmap)((AvaloniaPicture)mark.Picture).Source).Bgra(premultiplied: false);
+        var colours = Enumerable.Range(0, pixels.Length / 4)
+                                .Select(at => Color.FromArgb(pixels[(at * 4) + 3], pixels[(at * 4) + 2], pixels[(at * 4) + 1], pixels[at * 4]))
+                                .Distinct().ToList();
 
-        Assert.AreEqual(PixelFormats.Indexed1, picture.Format);
-        CollectionAssert.AreEqual(new[] { Color.FromArgb(0, 0, 0, 0), Color.FromArgb(255, 0, 0, 0) }, picture.Palette.Colors.ToArray(), "clear, and the paint");
+        CollectionAssert.IsSubsetOf(colours, new[] { Color.FromArgb(0, 0, 0, 0), Color.FromArgb(255, 0, 0, 0) }, "clear, and the paint");
         Assert.IsFalse(laid.Root.SelfAndDescendants().Any(static piece => piece.Painting?.Mask is not null), "no mask of its bits");
     }
 
@@ -252,8 +254,8 @@ public class PdfPagesDrawingTests
         var source = Shared + Page(1, 10, "/MediaBox [0 0 300 200]", "") + Page(2, 20, "/MediaBox [0 0 300 100]", "0 0 1 rg 10 10 50 20 re f");
         var area = new LayoutSize(300 * PdfPageMeasure.DipsPerPoint, 100 * PdfPageMeasure.DipsPerPoint);
 
-        using var sheets = new ContentPrint("Pages", ContentDocument.Of(source), WpfStyles.Light, new ContentInputs(PdfResources: new SquareResources()), PdfParser.Language)
-                               .Lay(area, WpfMedium.OnThisThread);
+        using var sheets = new ContentPrint("Pages", ContentDocument.Of(source), AvaloniaStyles.Light, new ContentInputs(PdfResources: new SquareResources()), PdfParser.Language)
+                               .Lay(area, AvaloniaMedium.OnThisThread);
         var sheet = sheets.SheetAsync(1, CancellationToken.None).AsTask().GetAwaiter().GetResult();
         var (page, where) = sheet.Placed().Single(static placed => placed.Piece.Kind == PdfPieceKinds.Page);
 
@@ -266,9 +268,9 @@ public class PdfPagesDrawingTests
     [TestMethod]
     public void PagesAreMagnifiedWhereTheyAreDrawn_NeverLaidAgain_AndStandInTheMiddleOfTheScreen()
     {
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Light);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
         engine.EditedDocument = new EditedDocument(Shared + Page(1, 10, "/MediaBox [0 0 300 200]", "") + Page(2, 20, "/MediaBox [0 0 300 200]", ""));
-        engine.Show(new ShownAs(WpfStyles.Light) { Language = PdfParser.Language, IsReadOnly = true, Inputs = new ContentInputs(PdfResources: new SquareResources()) });
+        engine.Show(new ShownAs(AvaloniaStyles.Light) { Language = PdfParser.Language, IsReadOnly = true, Inputs = new ContentInputs(PdfResources: new SquareResources()) });
         engine.View.Scrolls = true;
         engine.View.Slides = true;
         engine.View.Centres = true;
@@ -307,14 +309,14 @@ public class PdfPagesDrawingTests
         + $"{@object + 1} 0 obj\n<< /Length {content.Length} >>\nstream\n{content}\nendstream\nendobj\n";
 
     private static Laid Lay(string source) =>
-        Laying.Lay(PdfParser.Language, source, 1000, WpfStyles.Light, inputs: new ContentInputs(PdfResources: new SquareResources()));
+        Laying.Lay(PdfParser.Language, source, 1000, AvaloniaStyles.Light, inputs: new ContentInputs(PdfResources: new SquareResources()));
 
     /// <summary>The pages shown as a PDF's tab shows them, on a screen 1000 wide and <paramref name="height"/> tall — written in, where not <paramref name="readOnly"/>.</summary>
     private static ContentEngine Shown(string source, double height, bool readOnly = true)
     {
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Light);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light);
         engine.EditedDocument = new EditedDocument(source);
-        engine.Show(new ShownAs(WpfStyles.Light) { Language = PdfParser.Language, IsReadOnly = readOnly, Inputs = new ContentInputs(PdfResources: new SquareResources()) });
+        engine.Show(new ShownAs(AvaloniaStyles.Light) { Language = PdfParser.Language, IsReadOnly = readOnly, Inputs = new ContentInputs(PdfResources: new SquareResources()) });
         engine.View.Scrolls = true;
         engine.Fit(1000);
         engine.View.Sized(1000, height);

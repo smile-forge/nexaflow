@@ -1,15 +1,15 @@
 using System.Linq;
-using System.Windows.Controls;
-using System.Windows.Documents;
-using System.Windows.Media;
+using Avalonia.Controls;
+
+using Avalonia.Media;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Latex;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Latex;
 using Nexaflow.Markdown.Engine.Editing;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Latex;
 
@@ -88,7 +88,7 @@ public class SingleFormulaEditorTests
             Assert.AreEqual(@"x + \alpha", formula.Latex);
             Assert.AreEqual((4, 6), formula.ShownAsWritten, "the command is standing as its own letters");
 
-            MarkdownEditorHarness.RaiseKey(editor, System.Windows.Input.Key.Space);
+            MarkdownEditorHarness.RaiseKey(editor, Avalonia.Input.Key.Space);
 
             Assert.AreEqual(@"x + \alpha ", formula.Latex, "the space is kept — LaTeX needs it to know "
                 + "where the command's name stopped");
@@ -105,16 +105,16 @@ public class SingleFormulaEditorTests
         RunInFormula("x", editor =>
         {
             var formula = Focused(editor);
-            MarkdownEditorHarness.RaiseKey(editor, System.Windows.Input.Key.Space);
-            MarkdownEditorHarness.RaiseKey(editor, System.Windows.Input.Key.Space);
-            MarkdownEditorHarness.RaiseKey(editor, System.Windows.Input.Key.Enter);
+            MarkdownEditorHarness.RaiseKey(editor, Avalonia.Input.Key.Space);
+            MarkdownEditorHarness.RaiseKey(editor, Avalonia.Input.Key.Space);
+            MarkdownEditorHarness.RaiseKey(editor, Avalonia.Input.Key.Enter);
 
             Assert.AreEqual("x", formula.Latex, "three settling keys, nothing added");
 
             // Except where LaTeX needs it: the space is what says where a command's name stopped, and
             // without it \alpha followed by x would read as the unknown command \alphax.
             MarkdownEditorHarness.Type(editor, @"\alpha");
-            MarkdownEditorHarness.RaiseKey(editor, System.Windows.Input.Key.Space);
+            MarkdownEditorHarness.RaiseKey(editor, Avalonia.Input.Key.Space);
             Assert.AreEqual(@"x\alpha ", formula.Latex);
 
             MarkdownEditorHarness.Type(editor, "y");
@@ -129,7 +129,7 @@ public class SingleFormulaEditorTests
         {
             var formula = Focused(editor);
             MarkdownEditorHarness.Type(editor, @"\nosuchcommand");
-            MarkdownEditorHarness.RaiseKey(editor, System.Windows.Input.Key.Space);
+            MarkdownEditorHarness.RaiseKey(editor, Avalonia.Input.Key.Space);
 
             // Reassessed and found wanting — which costs it nothing. The part that reads still reads.
             Assert.AreEqual(@"x + \nosuchcommand ", formula.Latex);
@@ -139,7 +139,7 @@ public class SingleFormulaEditorTests
 
             // The whole point of leaving it there: you keep writing.
             MarkdownEditorHarness.Type(editor, " + y");
-            MarkdownEditorHarness.RaiseKey(editor, System.Windows.Input.Key.Space);
+            MarkdownEditorHarness.RaiseKey(editor, Avalonia.Input.Key.Space);
             StringAssert.EndsWith(formula.Latex, "+ y");
         });
     }
@@ -150,7 +150,7 @@ public class SingleFormulaEditorTests
         RunInFormula("x", editor =>
         {
             var formula = Focused(editor);
-            MarkdownEditorHarness.RaiseKey(editor, System.Windows.Input.Key.Enter);
+            MarkdownEditorHarness.RaiseKey(editor, Avalonia.Input.Key.Enter);
 
             // You are inside one expression, not between two paragraphs, so there is nowhere to split to.
             Assert.IsNotNull(ContentIn(editor), "still one formula");
@@ -206,7 +206,7 @@ public class SingleFormulaEditorTests
 
             Assert.IsTrue(formula.Laid.Exists, "drawn");
             Assert.AreEqual(1, formula.Diagnostics.Count, "and reported, once per hole");
-            Assert.IsFalse(LatexSyntax.IsWellFormed(WpfMedium.OnThisThread, WpfStyles.Light, formula.Latex),
+            Assert.IsFalse(LatexSyntax.IsWellFormed(AvaloniaMedium.OnThisThread, AvaloniaStyles.Light, formula.Latex),
                 "so a solver is never handed a formula with a hole in it");
         });
     }
@@ -222,8 +222,8 @@ public class SingleFormulaEditorTests
         RunInFormula(@"\frac{4}{7+5}", editor =>
         {
             var formula = Focused(editor);
-            MarkdownEditorHarness.RaiseKey(editor, System.Windows.Input.Key.Left);   // in past the closing brace
-            MarkdownEditorHarness.RaiseKey(editor, System.Windows.Input.Key.Back);
+            MarkdownEditorHarness.RaiseKey(editor, Avalonia.Input.Key.Left);   // in past the closing brace
+            MarkdownEditorHarness.RaiseKey(editor, Avalonia.Input.Key.Back);
 
             Assert.AreEqual(@"\frac{4}{7+}", formula.Latex, "the 5 went, and nothing else changed");
         });
@@ -241,7 +241,7 @@ public class SingleFormulaEditorTests
             var formula = Focused(editor);
             var end = formula.Latex.Length;
 
-            for (var i = 0; i < 3; i++) MarkdownEditorHarness.RaiseKey(editor, System.Windows.Input.Key.Right);
+            for (var i = 0; i < 3; i++) MarkdownEditorHarness.RaiseKey(editor, Avalonia.Input.Key.Right);
 
             Assert.IsTrue(formula.HasCaret, "the formula still has the caret");
             Assert.AreEqual(end, formula.Caret - formula.Origin, "and it is still at the end, where it ran out of formula");
@@ -279,8 +279,8 @@ public class SingleFormulaEditorTests
         {
             Focused(editor);
             MarkdownEditorHarness.Type(editor, "+1");
-            MarkdownEditorHarness.RaiseKey(editor, System.Windows.Input.Key.Space);
-            MarkdownEditorHarness.RaiseKey(editor, System.Windows.Input.Key.Left);
+            MarkdownEditorHarness.RaiseKey(editor, Avalonia.Input.Key.Space);
+            MarkdownEditorHarness.RaiseKey(editor, Avalonia.Input.Key.Left);
 
             Assert.IsNotNull(ContentIn(editor), "still typeset");
             Assert.IsFalse(editor.Document.ToString().Contains("$$"), "and no fence was ever exposed to the host");
@@ -341,7 +341,7 @@ public class SingleFormulaEditorTests
 
             Assert.AreEqual(@"\frac{a}{b}", editor.Document.ToString(), "and it still holds what it was given");
         },
-        e => { e.WrittenIn = "latex"; e.Visibility = System.Windows.Visibility.Collapsed; }));
+        e => { e.WrittenIn = "latex"; e.IsVisible = false; }));
     }
 
     // ── One caret ───────────────────────────────────────────────────────────

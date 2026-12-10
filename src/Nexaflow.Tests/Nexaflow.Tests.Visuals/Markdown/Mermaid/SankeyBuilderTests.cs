@@ -1,16 +1,16 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Sankey;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.Sankey;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -161,8 +161,8 @@ public class SankeyBuilderTests : MermaidBuilderContract
         var laid = Build(source);
         var bars = Pieces(laid, SankeyPiece.Node).ToDictionary(piece => Written(source, piece.Part), piece => piece.Bounds);
 
-        Assert.AreEqual(Middle(bars["A"].ToWpf()).Y, Middle(bars["W"].ToWpf()).Y, 2, "W is level with A");
-        Assert.AreEqual(Middle(bars["B"].ToWpf()).Y, Middle(bars["Y"].ToWpf()).Y, 2, "and Y with B, far below it");
+        Assert.AreEqual(Middle(bars["A"].ToAvalonia()).Y, Middle(bars["W"].ToAvalonia()).Y, 2, "W is level with A");
+        Assert.AreEqual(Middle(bars["B"].ToAvalonia()).Y, Middle(bars["Y"].ToAvalonia()).Y, 2, "and Y with B, far below it");
     });
 
     [TestMethod]

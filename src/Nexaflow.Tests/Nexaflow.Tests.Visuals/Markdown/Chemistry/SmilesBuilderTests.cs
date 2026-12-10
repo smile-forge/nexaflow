@@ -1,14 +1,14 @@
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout.Chemistry;
 using Nexaflow.Markdown.Chemistry;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -35,7 +35,7 @@ public class SmilesBuilderTests
     [TestMethod]
     public void ASmilesFenceIsDrawnByItsLanguage() => UiThread.Run(() =>
     {
-        var content = (NexaTextSurface)Alone.Drawn("smiles", "chemistry\nCCO \"Ethanol\"", WpfStyles.Dark);
+        var content = (NexaTextSurface)Alone.Drawn("smiles", "chemistry\nCCO \"Ethanol\"", AvaloniaStyles.Dark);
         content.Measure(new Size(600, double.PositiveInfinity));
 
         Assert.AreEqual(0, content.LaidOut.Trouble.Count);
@@ -97,7 +97,7 @@ public class SmilesBuilderTests
         var oxygen = Pieces(laid, MoleculePiece.Atom).Last();
 
         var ink = oxygen.Marks.ToArray().OfType<TextMark>().First().Ink;
-        Assert.AreEqual(((SolidColorBrush)WpfStyles.Light.Elements["O"].Brush()).Color, ((SolidColorBrush)ink!.Brush()).Color);
+        Assert.AreEqual(((SolidColorBrush)AvaloniaStyles.Light.Elements["O"].Brush()).Color, ((SolidColorBrush)ink!.Brush()).Color);
     });
 
     [TestMethod]
@@ -146,7 +146,7 @@ public class SmilesBuilderTests
     });
 
     private static Laid Build(string source, double room = double.PositiveInfinity) =>
-        Laying.Lay("smiles", source, room, WpfStyles.Light);
+        Laying.Lay("smiles", source, room, AvaloniaStyles.Light);
 
     private static IEnumerable<LayoutPiece> Pieces(Laid laid, string kind) =>
         laid.Root.SelfAndDescendants().Where(piece => piece.Kind == kind).ToList();

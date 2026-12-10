@@ -39,6 +39,9 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Nexaflow.Tests.Visuals.Avalonia" />
+    <!-- The engraver's internals (stem and beam rules, staff geometry) and the diagrams' ribbons are asserted directly by the
+         text engine's tests — the parts a rendered bitmap can't tell you are right. -->
+    <InternalsVisibleTo Include="Nexaflow.Tests.Visuals" />
   </ItemGroup>
 
 </Project>

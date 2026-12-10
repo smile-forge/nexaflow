@@ -1,15 +1,17 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
 
+using Avalonia.VisualTree;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.PlainText;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -43,8 +45,8 @@ public class ViewportPrecisionTests
 
             var tall = surface.ViewportHeight;
             foreach (var run in drawn)
-                Assert.IsTrue(run.Bounds.Top > -2 * tall && run.Bounds.Bottom < 3 * tall,
-                              $"a line was drawn at {run.Bounds.Top:0}, not near a view {tall:0} tall");
+                Assert.IsTrue(run.GlyphRun.Bounds.Top > -2 * tall && run.GlyphRun.Bounds.Bottom < 3 * tall,
+                              $"a line was drawn at {run.GlyphRun.Bounds.Top:0}, not near a view {tall:0} tall");
         }, Typed);
     });
 
@@ -132,7 +134,7 @@ public class ViewportPrecisionTests
             var clock = System.Diagnostics.Stopwatch.StartNew();
             for (var press = 0; press < 40; press++)
             {
-                surface.Pressed(System.Windows.Input.Key.Down, System.Windows.Input.ModifierKeys.None);
+                surface.Pressed(Avalonia.Input.Key.Down, Avalonia.Input.KeyModifiers.None);
                 surface.UpdateLayout();
             }
 
@@ -155,10 +157,10 @@ public class ViewportPrecisionTests
             file.Scan();
             var document = new EditedDocument(ContentDocument.Of(file));
 
-            var surface = new NexaTextSurface { IsReadOnly = true, VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto };
+            var surface = new NexaTextSurface { IsReadOnly = true, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
             Typed(surface);
             surface.LeadingMargins.Add(new LineNumberMargin());
-            var window = new Window { Width = 600, Height = 400, Content = surface, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual, Left = -2000, Top = -2000 };
+            var window = new Window { Width = 600, Height = 400, Content = surface, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual, Position = new PixelPoint(-2000, -2000) };
 
             try
             {
@@ -186,9 +188,9 @@ public class ViewportPrecisionTests
 
                 // And drawn so: a number beside every line on the page, not where the lines stood before the page moved.
                 var margin = surface.LeadingMargins[0];
-                var drawn = Glyphs(margin).Where(run => run.Bounds.Bottom > 0 && run.Bounds.Top < margin.ActualHeight).ToList();
+                var drawn = Glyphs(margin).Where(run => run.GlyphRun.Bounds.Bottom > 0 && run.GlyphRun.Bounds.Top < margin.Bounds.Height).ToList();
                 Assert.IsTrue(drawn.Count >= lines.Count - 1, $"{drawn.Count} numbers drawn beside the {lines.Count} lines on the page");
-                Assert.IsTrue(drawn.Min(run => run.Bounds.Top) < atTop.Height, $"the first number is drawn {drawn.Min(run => run.Bounds.Top):0} down, not beside the top line");
+                Assert.IsTrue(drawn.Min(run => run.GlyphRun.Bounds.Top) < atTop.Height, $"the first number is drawn {drawn.Min(run => run.GlyphRun.Bounds.Top):0} down, not beside the top line");
             }
             finally { window.Close(); }
         }
@@ -276,14 +278,8 @@ public class ViewportPrecisionTests
     }
 
     /// <summary>Every run of glyphs drawn on <paramref name="root"/> and on everything inside it, each in its own visual's frame.</summary>
-    private static List<GlyphRunDrawing> Glyphs(Visual root)
-    {
-        var found = new List<GlyphRunDrawing>(Runs(VisualTreeHelper.GetDrawing(root)));
-        for (var at = 0; at < VisualTreeHelper.GetChildrenCount(root); at++)
-            if (VisualTreeHelper.GetChild(root, at) is Visual child) found.AddRange(Glyphs(child));
-
-        return found;
-    }
+    private static List<GlyphRunDrawing> Glyphs(Visual root) =>
+        [.. root.GetSelfAndVisualDescendants().SelectMany(visual => Runs(visual.OwnDrawing()))];
 
     private static IEnumerable<GlyphRunDrawing> Runs(Drawing? drawing) => drawing switch
     {

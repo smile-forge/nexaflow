@@ -1,14 +1,14 @@
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Layout.Mermaid;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
@@ -95,7 +95,7 @@ public class MermaidBuilderTests
     private abstract class Sheeted : ContentBuilder
     {
         protected Sheeted(string source, bool isReadOnly)
-            : base(Laying.Read("pie", source), EditState.For(source), WpfStyles.Dark, isReadOnly, WpfMedium.OnThisThread, Laying.Hosting)
+            : base(Laying.Read("pie", source), EditState.For(source), AvaloniaStyles.Dark, isReadOnly, AvaloniaMedium.OnThisThread, Laying.Hosting)
         {
             Words = new DiagramText(Reading, State, Style, Medium, part => Nested(part, double.PositiveInfinity, LayoutStanding.Inline));
             Sheet = new DiagramSheet(State, Style, Medium, isReadOnly, Words, AsSource);
@@ -153,7 +153,7 @@ public class MermaidBuilderTests
     public void AHeaderNamingNoTypeDispatchesToTheBlockAsWritten() => UiThread.Run(() =>
     {
         const string source = "---\ntitle: T\n---\nwibble TD\n  a --> b";
-        var content = (NexaTextSurface)Alone.Drawn("mermaid", source, WpfStyles.Dark);
+        var content = (NexaTextSurface)Alone.Drawn("mermaid", source, AvaloniaStyles.Dark);
 
         content.Measure(new Size(600, double.PositiveInfinity));
         Assert.IsTrue(content.DesiredSize.Width > 0 && content.DesiredSize.Height > 0);
@@ -186,7 +186,7 @@ public class MermaidBuilderTests
                      "---\nconfig:\n  nexaflow:\n    collapsed:\n      - b\n---\nflowchart TD\n  a --> b",
                  })
         {
-            var drawn = (NexaTextSurface)Alone.Drawn("mermaid", source, WpfStyles.Dark);
+            var drawn = (NexaTextSurface)Alone.Drawn("mermaid", source, AvaloniaStyles.Dark);
             Assert.IsFalse(drawn.LaidOut.Root.SelfAndDescendants().Any(piece => piece.Kind == LayoutText.SourceKind), source);
         }
     });

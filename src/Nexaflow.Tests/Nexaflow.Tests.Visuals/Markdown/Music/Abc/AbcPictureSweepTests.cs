@@ -6,19 +6,20 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Music.Abc;
 using Nexaflow.Markdown.Scores.Rendering;
 using Nexaflow.Markdown.Engine.Music;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Music.Abc;
+using Avalonia.Controls;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Music.Abc;
 
@@ -211,14 +212,14 @@ public class AbcPictureSweepTests
             UiThread.Run(() =>
             {
                 var name = Path.GetFileNameWithoutExtension(tune.Abc);
-                var theirs = new BitmapImage(new Uri(tune.Image));
+                using var theirs = new Bitmap(tune.Image);
                 var reference = GrayImage.Load(tune.Image).CropToInk();
                 var width = reference.Width + Margin;
                 var staff = TheirStaffInOurs(reference);
 
                 // Engraved at our own size — see Score. The reference is brought down to ours for the
                 // picture, which is the same direction the measurement goes.
-                var element = Alone.Engraved(MusicDialect.Abc, Text(tune.Abc), WpfStyles.Light);
+                var element = Alone.Engraved(MusicDialect.Abc, Text(tune.Abc), AvaloniaStyles.Light);
                 element.Measure(new Size(width / staff, double.PositiveInfinity));
                 element.Arrange(new Rect(new Point(0, 0), element.DesiredSize));
 
@@ -230,49 +231,35 @@ public class AbcPictureSweepTests
 
     /// <summary>Ours over theirs, on one white page, each labelled — theirs brought down to our size.</summary>
     /// <param name="staff">How big their staff is in our units, which is what theirs is divided by.</param>
-    private static BitmapSource Stack(FrameworkElement ours, Size size, BitmapSource theirs, double staff)
+    private static Bitmap Stack(Control ours, Size size, Bitmap theirs, double staff)
     {
         const double Gap = 14;
         const double Label = 16;
 
-        var shown = new Size(theirs.PixelWidth / staff, theirs.PixelHeight / staff);
+        var shown = new Size(theirs.PixelSize.Width / staff, theirs.PixelSize.Height / staff);
         var width = Math.Max(size.Width, shown.Width);
         var height = Label + size.Height + Gap + Label + shown.Height;
 
-        var drawing = new DrawingVisual();
-        using (var dc = drawing.RenderOpen())
+        return AvaloniaHandles.Drawn((int)Math.Ceiling(width), (int)Math.Ceiling(height), dc =>
         {
             dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, width, height));
 
             Caption(dc, "ours", 0);
-            dc.PushTransform(new TranslateTransform(0, Label));
-            dc.DrawRectangle(new VisualBrush(ours), null, new Rect(0, 0, size.Width, size.Height));
-            dc.Pop();
+            using (dc.PushTransform(Avalonia.Matrix.CreateTranslation(0, Label)))
+                dc.DrawRectangle(new VisualBrush(ours), null, new Rect(0, 0, size.Width, size.Height));
 
             var below = Label + size.Height + Gap;
             Caption(dc, "the engraver’s", below);
             dc.DrawImage(theirs, new Rect(0, below + Label, shown.Width, shown.Height));
-        }
-
-        var bitmap = new RenderTargetBitmap(
-            (int)Math.Ceiling(width), (int)Math.Ceiling(height), 96, 96, PixelFormats.Pbgra32);
-        bitmap.Render(drawing);
-        return bitmap;
+        });
 
         static void Caption(DrawingContext dc, string what, double y) =>
             dc.DrawText(
-                new FormattedText(what, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                                  new Typeface("Segoe UI"), 11, Brushes.Gray, 1.0),
+                new FormattedText(what, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 11, Brushes.Gray),
                 new Point(2, y + 1));
     }
 
-    private static void Save(BitmapSource bitmap, string path)
-    {
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        using var stream = File.Create(path);
-        encoder.Save(stream);
-    }
+    private static void Save(Bitmap bitmap, string path) => bitmap.Save(path);
 
     // ── Scoring one tune ────────────────────────────────────────────────────
 
@@ -295,7 +282,7 @@ public class AbcPictureSweepTests
             // Engraved at our own size, into their page width expressed in our units — so the systems break
             // where theirs broke. The comparison itself brings both pages to one height (InkOverlap), which
             // is why nothing here has to be drawn at their size to be compared with it.
-            var element = Alone.Engraved(MusicDialect.Abc, abc, WpfStyles.Light);
+            var element = Alone.Engraved(MusicDialect.Abc, abc, AvaloniaStyles.Light);
             element.Measure(new Size(width / staff, double.PositiveInfinity));
 
             var size = element.DesiredSize;
@@ -371,14 +358,12 @@ public class AbcPictureSweepTests
     /// was made.
     /// </para>
     /// </summary>
-    private static GrayImage Raster(FrameworkElement element, Size size)
+    private static GrayImage Raster(Control element, Size size)
     {
         var wide = Math.Max(1, (int)Math.Ceiling(size.Width));
         var tall = Math.Max(1, (int)Math.Ceiling(size.Height));
 
-        var bitmap = new RenderTargetBitmap(
-            wide * Supersample, tall * Supersample,
-            96 * Supersample, 96 * Supersample, PixelFormats.Pbgra32);
+        using var bitmap = new RenderTargetBitmap(new PixelSize(wide * Supersample, tall * Supersample), new Vector(96 * Supersample, 96 * Supersample));
 
         bitmap.Render(element);
         return GrayImage.FromBitmap(bitmap).ResampleToHeight(tall);

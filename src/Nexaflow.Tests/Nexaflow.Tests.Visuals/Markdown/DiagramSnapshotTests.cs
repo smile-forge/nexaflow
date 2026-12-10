@@ -1,15 +1,15 @@
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using System.IO;
 using System.Text.RegularExpressions;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using System.Globalization;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -107,8 +107,8 @@ public class DiagramSnapshotTests
                     index++;
                     foreach (var (theme, palette) in new[]
                     {
-                        ("dark",  WpfStyles.Dark),
-                        ("light", WpfStyles.Light),
+                        ("dark",  AvaloniaStyles.Dark),
+                        ("light", AvaloniaStyles.Light),
                     })
                     {
                         string name = $"{stem}-{index}-{theme}.png";
@@ -233,17 +233,7 @@ public class DiagramSnapshotTests
         int w = Math.Max(1, (int)Math.Ceiling(width));
         int h = Math.Max(1, (int)Math.Ceiling(surface.DesiredSize.Height));
 
-        var bitmap = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
-        var ground = new DrawingVisual();
-        using (var dc = ground.RenderOpen()) dc.DrawRectangle(Brushes.Black, null, new Rect(0, 0, w, h));
-        bitmap.Render(ground);
-        bitmap.Render(surface);
-
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        using var stream = new MemoryStream();
-        encoder.Save(stream);
-        return stream.ToArray();
+        return OnGround(surface, w, h, Brushes.Black);
     }
 
     /// <summary>Renders one fence at the fixed host width and returns the PNG bytes.</summary>
@@ -258,17 +248,14 @@ public class DiagramSnapshotTests
         int h = Math.Max(1, (int)Math.Ceiling(host.DesiredSize.Height));
 
         // An opaque ground, so an unpainted background is a visible difference rather than alpha noise.
-        var bitmap = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
-        var ground = new DrawingVisual();
-        using (var dc = ground.RenderOpen())
-            dc.DrawRectangle(palette == WpfStyles.Light ? Brushes.White : Brushes.Black, null, new Rect(0, 0, w, h));
-        bitmap.Render(ground);
-        bitmap.Render(host);
+        return OnGround(host, w, h, palette == AvaloniaStyles.Light ? Brushes.White : Brushes.Black);
+    }
 
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        using var stream = new MemoryStream();
-        encoder.Save(stream);
-        return stream.ToArray();
+    /// <summary><paramref name="drawn"/> painted over <paramref name="ground"/>, <paramref name="width"/> by <paramref name="height"/>, as PNG bytes.</summary>
+    private static byte[] OnGround(Visual drawn, int width, int height, IBrush ground)
+    {
+        using var bitmap = AvaloniaHandles.Drawn(width, height, dc => dc.DrawRectangle(ground, null, new Rect(0, 0, width, height)));
+        bitmap.Render(drawn);
+        return bitmap.Png();
     }
 }

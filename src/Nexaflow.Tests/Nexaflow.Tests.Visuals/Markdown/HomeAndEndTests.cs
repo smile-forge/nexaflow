@@ -1,13 +1,13 @@
 using System;
 using System.Linq;
-using System.Windows.Input;
+using Avalonia.Input;
 
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -71,9 +71,9 @@ public class HomeAndEndTests
     public void APressPastTheEndOfAShortLine_PutsTheCaretAtItsEnd_NotOnTheLongerLineAbove(string shape, string? language) => UiThread.Run(() =>
     {
         var document = string.Format(shape, "a much longer line written above the one under it\nbrief\n");
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
         engine.EditedDocument = new EditedDocument(document);
-        engine.Show(new ShownAs(WpfStyles.Dark) { Language = language, WrapsLines = language is not null });
+        engine.Show(new ShownAs(AvaloniaStyles.Dark) { Language = language, WrapsLines = language is not null });
         engine.Fit(400);
 
         var end = At(document, "brief") + "brief".Length;
@@ -86,9 +86,9 @@ public class HomeAndEndTests
     /// <summary><paramref name="document"/> laid in a room narrower than its widest paragraph, to be written in, the caret at <paramref name="caret"/>.</summary>
     private static ContentEngine Written(string document, int caret)
     {
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
         engine.EditedDocument = new EditedDocument(document);
-        engine.Show(new ShownAs(WpfStyles.Dark));
+        engine.Show(new ShownAs(AvaloniaStyles.Dark));
         engine.Fit(400);
         engine.Apply(engine.State.MoveCaretTo(caret), notify: false);
 

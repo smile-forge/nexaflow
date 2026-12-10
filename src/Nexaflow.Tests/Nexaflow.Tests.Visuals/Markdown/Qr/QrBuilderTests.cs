@@ -1,17 +1,17 @@
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Matrix;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Tests.Visuals.Markdown.Matrix;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout.Matrix;
 using Nexaflow.Markdown.Matrix.Qr;
 using Nexaflow.Markdown.Matrix.Qr.Stages;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -67,7 +67,7 @@ public class QrBuilderTests
         // The palette's QR tokens rather than its text and surface brushes: a code that follows the theme onto a
         // dark background stops being scannable.
         var themed = Build(Source);
-        Assert.AreEqual(((SolidColorBrush)WpfStyles.Dark.QrLight.Brush()).Color,
+        Assert.AreEqual(((SolidColorBrush)AvaloniaStyles.Dark.QrLight.Brush()).Color,
                         ((SolidColorBrush)MatrixLayouts.Ground(themed).Ink!.Brush()).Color);
 
         var overridden = Build($"{Source}\ndark: #123456\nlight: #fedcba");
@@ -152,7 +152,7 @@ public class QrBuilderTests
 
     // ── Helpers ─────────────────────────────────────────────────────────────
 
-    private static Laid Build(string source) => Laying.Lay("qr", source, style: WpfStyles.Dark);
+    private static Laid Build(string source) => Laying.Lay("qr", source, style: AvaloniaStyles.Dark);
 
     private static QrMatrix Encoded(string source)
     {

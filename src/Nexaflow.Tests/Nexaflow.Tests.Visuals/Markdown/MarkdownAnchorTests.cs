@@ -1,12 +1,12 @@
-using System.Windows;
-using System.Windows.Controls;
+using Avalonia;
+using Avalonia.Controls;
 using Nexaflow.Markdown.Mermaid.Flowchart;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
 
@@ -29,7 +29,7 @@ public class MarkdownAnchorTests
     [TestMethod]
     public void Headings_CarryGitHubStyleIds_ARepeatNumbered() => UiThread.Run(() =>
     {
-        var (engine, laid) = Laying.LaidBy(null, Doc, 640, WpfStyles.Dark);
+        var (engine, laid) = Laying.LaidBy(null, Doc, 640, AvaloniaStyles.Dark);
 
         foreach (var id in new[] { "intro", "opening-and-closing-help", "searching", "searching-1" })
             Assert.IsTrue(engine.Sought(laid, id).Exists, $"a heading answers to #{id}");
@@ -58,7 +58,7 @@ public class MarkdownAnchorTests
         // Mermaid lets the address be written on a line of its own, so nothing where the node is written says where it leads. The
         // chart's own reading of itself puts the two together, and puts it there as a link — which is what lets whoever draws a
         // link, and whoever follows one, do it the same way in every language.
-        var read = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark).Read("flowchart", "graph TD\n  a[\"A\"] --> b[\"B\"]\n  click a \"https://example.com\"\n");
+        var read = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark).Read("flowchart", "graph TD\n  a[\"A\"] --> b[\"B\"]\n  click a \"https://example.com\"\n");
 
         var node = read.Root.SelfAndDescendants()
             .Where(part => MarkdownLinks.Goes(part.Node) == "https://example.com")
@@ -85,7 +85,7 @@ public class MarkdownAnchorTests
     [TestMethod]
     public void ScrollToAnchor_FindsItsHeading_AndSaysWhenThereIsNone() => UiThread.Run(() =>
     {
-        var view = new NexaTextSurface { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var view = new NexaTextSurface { VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
 
         view.Document.Load(Doc);
 

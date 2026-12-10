@@ -1,22 +1,22 @@
 using System;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Documents;
-using System.Windows.Input;
+using Avalonia;
+using Avalonia.Controls;
+
+using Avalonia.Input;
 using System.Reflection;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using System.Linq;
-using System.Windows.Media;
+using Avalonia.Media;
 using System.Collections.Generic;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Markdown.Latex;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Layout.Maths;
 using Nexaflow.Interaction;
-using Nexaflow.Visuals.Common.Dropping;
+using Nexaflow.Visuals.Avalonia.Common.Dropping;
 using Nexaflow.Tests.Visuals.Dropping;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Editing;
@@ -24,6 +24,10 @@ using Nexaflow.Markdown.Engine.Prose;
 using Nexaflow.Markdown.Engine.Latex;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.IO.Documents;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using KeyModifiers = Avalonia.Input.KeyModifiers;
+using Avalonia.Media.Imaging;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -41,35 +45,37 @@ internal static class MarkdownEditorHarness
     /// <summary>
     /// Runs whatever the editor has queued. A heading scrolled to waits for the page to be laid out, so nothing has
     /// happened yet when the call returns. Waiting at a <em>lower</em> priority than the work is what makes this a wait
-    /// rather than a race.
+    /// rather than a race. On the UI thread that is its dispatcher; on a test thread of its own, the thread's turns.
     /// </summary>
-    public static void Pump() =>
-        System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(
-            () => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
+    public static void Pump()
+    {
+        if (Dispatcher.UIThread.CheckAccess()) Dispatcher.UIThread.RunJobs(DispatcherPriority.ContextIdle);
+        else ThreadTurns.OnThisThread().Pump();
+    }
 
-    /// <summary>Shows an editor loaded with <paramref name="markdown"/>, runs <paramref name="test"/>, closes it.</summary>
+    /// <summary>Shows an editor loaded with <paramref name="markdown"/>, runs <paramref name="test"/>, closes it — on the UI thread, where a
+    /// control lives.</summary>
     /// <param name="configure">
     /// Applied before the text is loaded, for the properties that change what the document even is —
     /// <see cref="NexaTextSurface.WrittenIn"/> decides whether the text is a document or maths, so setting it afterwards
     /// would mean loading the text once as the wrong thing.
     /// </param>
-    public static void Run(string markdown, Action<NexaTextSurface> test, Action<NexaTextSurface>? configure = null)
+    public static void Run(string markdown, Action<NexaTextSurface> test, Action<NexaTextSurface>? configure = null) => VisualsSession.OnUi(() =>
     {
         var editor = new NexaTextSurface
         {
             IsReadOnly = false,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             Width = 600,
             Height = 400,
         };
         configure?.Invoke(editor);
 
-        // Shown but never activated. The editor has to be in a shown window for keys to have somewhere to come from, but
-        // taking the foreground as well snatches focus from whoever is using the machine.
+        // Shown but never activated: the editor has to be in a shown window for keys to have somewhere to come from.
         var window = new Window
         {
             Width = 640, Height = 480, Content = editor, ShowActivated = false,
-            WindowStartupLocation = WindowStartupLocation.Manual, Left = -2000, Top = -2000,
+            WindowStartupLocation = WindowStartupLocation.Manual, Position = new PixelPoint(-2000, -2000),
         };
 
         // What the application does for every window, done for this one with a clipboard of its own — so a test that
@@ -87,12 +93,11 @@ internal static class MarkdownEditorHarness
             editor.UpdateLayout();
 
             editor.Focus();
-            Keyboard.Focus(editor);
 
             test(editor);
         }
         finally { window.Close(); }
-    }
+    });
 
     /// <summary>
     /// Shows <paramref name="markdown"/> — content in <paramref name="language"/>, where that is said — on an engine of the test's own that holds
@@ -116,7 +121,7 @@ internal static class MarkdownEditorHarness
     }
 
     /// <summary>Presses <paramref name="key"/>, unmodified, as the control hands it a key.</summary>
-    public static void RaiseKey(ShownEngine editor, Key key) => editor.Engine.Input(new ContentKey(WpfInput.Editing(key)));
+    public static void RaiseKey(ShownEngine editor, Key key) => editor.Engine.Input(new ContentKey(AvaloniaInput.Editing(key)));
 
     /// <summary>Puts the caret <paramref name="at"/> characters into what was shown.</summary>
     public static void PlaceCaret(ShownEngine editor, int at) => editor.TakeCaret(Math.Clamp(at, 0, editor.Markdown.Length));
@@ -172,14 +177,8 @@ internal static class MarkdownEditorHarness
     }
 
     /// <summary>Raises a genuine keystroke's worth of text on the editor.</summary>
-    public static void RaiseTextInput(NexaTextSurface editor, string text)
-    {
-        var composition = new TextComposition(InputManager.Current, editor, text);
-        editor.RaiseEvent(new TextCompositionEventArgs(InputManager.Current.PrimaryKeyboardDevice, composition)
-        {
-            RoutedEvent = TextCompositionManager.TextInputEvent,
-        });
-    }
+    public static void RaiseTextInput(NexaTextSurface editor, string text) =>
+        editor.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = text });
 
     /// <summary>Types <paramref name="text"/> into the editor one character at a time.</summary>
     public static void Type(NexaTextSurface editor, string text)
@@ -188,20 +187,15 @@ internal static class MarkdownEditorHarness
     }
 
     /// <summary>
-    /// Presses <paramref name="key"/> on the editor — a real <see cref="Keyboard.PreviewKeyDownEvent"/>, because Space
+    /// Presses <paramref name="key"/> on the editor — a real key-down, tunnelling and bubbling as the keyboard's does, because Space
     /// and Enter are decided by the key and never reach the document as typed text.
     /// </summary>
-    /// <remarks>
-    /// Unmodified presses only. <see cref="Keyboard.Modifiers"/> is read from the real keyboard, not carried on the event,
-    /// so a synthetic Shift or Ctrl cannot be pressed from in here — anything that turns on a modifier belongs in a UI
-    /// journey, where the keys are real.
-    /// </remarks>
+    /// <remarks>Unmodified presses only; anything that turns on a modifier belongs in a UI journey, where the keys are real.</remarks>
     public static void RaiseKey(NexaTextSurface editor, Key key)
     {
-        var source = PresentationSource.FromVisual(editor)
-                     ?? throw new InvalidOperationException("the editor must be in a shown window");
+        if (TopLevel.GetTopLevel(editor) is null) throw new InvalidOperationException("the editor must be in a shown window");
 
-        editor.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+        editor.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, KeyModifiers = KeyModifiers.None });
     }
 
     /// <summary>Puts the caret <paramref name="at"/> characters into the markdown the editor was handed.</summary>
@@ -277,15 +271,7 @@ internal static class MarkdownEditorHarness
             .OrderBy(part => part.Start)];
 
     /// <summary>The first thing of its kind the editor drew, or null where it drew none.</summary>
-    public static T? Drawn<T>(DependencyObject root) where T : DependencyObject
-    {
-        if (root is T hit) return hit;
-
-        for (var at = 0; at < VisualTreeHelper.GetChildrenCount(root); at++)
-            if (Drawn<T>(VisualTreeHelper.GetChild(root, at)) is { } found) return found;
-
-        return null;
-    }
+    public static T? Drawn<T>(Visual root) where T : Visual => root.GetSelfAndVisualDescendants().OfType<T>().FirstOrDefault();
 }
 
 /// <summary>
@@ -394,7 +380,7 @@ internal sealed class DocumentBlock(ShownEngine editor, int index)
 
     public void BeginPointerSelect(Point at) => editor.BeginPointerSelect(at);
 
-    public void BeginPointerSelect(Point at, ModifierKeys modifiers) => editor.BeginPointerSelect(at, modifiers);
+    public void BeginPointerSelect(Point at, KeyModifiers modifiers) => editor.BeginPointerSelect(at, modifiers);
 
     public void ExtendPointerSelect(Point at) => editor.ExtendPointerSelect(at);
 
@@ -404,6 +390,6 @@ internal sealed class DocumentBlock(ShownEngine editor, int index)
     public PointerShape PointerAt(Point at) => editor.PointerAt(at);
 
     /// <summary>A picture of the block as it is on the page.</summary>
-    public System.Windows.Media.Imaging.BitmapSource? Picture(Brush? ground = null) =>
-        WpfPainter.Painted(editor.Laid.Root, editor.Engine.Places.Where(Holder).ToWpf(), 1, WpfStyles.Dark.Text.Brush(), ground, 96, 96);
+    public Bitmap? Picture(IBrush? ground = null) =>
+        AvaloniaPainter.Painted(editor.Laid.Root, editor.Engine.Places.Where(Holder), 1, AvaloniaStyles.Dark.Text.Brush(), ground, 96, 96);
 }

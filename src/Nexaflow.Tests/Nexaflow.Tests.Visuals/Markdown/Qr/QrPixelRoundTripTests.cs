@@ -2,14 +2,14 @@ using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Matrix;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Tests.Visuals.Markdown.Matrix;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Matrix.Qr;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Qr;
@@ -89,7 +89,7 @@ public class QrPixelRoundTripTests
     /// </summary>
     private static QrMatrix ReadBackFromPixels(string source, QrBlock block, QrMatrix matrix)
     {
-        var drawn = MatrixLayouts.ReadBack(Alone.Drawn("qr", source, WpfStyles.Dark),
+        var drawn = MatrixLayouts.ReadBack(Alone.Drawn("qr", source, AvaloniaStyles.Dark),
                                            matrix.Size, matrix.Size, block.Settings);
 
         var modules = new bool[matrix.Size * matrix.Size];

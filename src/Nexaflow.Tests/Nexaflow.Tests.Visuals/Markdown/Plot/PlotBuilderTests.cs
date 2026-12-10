@@ -1,12 +1,12 @@
 using System.Linq;
-using System.Windows.Media;
+using Avalonia.Media;
 using Nexaflow.Markdown.Plot;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout.Plot;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -268,7 +268,7 @@ public class PlotBuilderTests
     [CoversNode("correlation-plots-render")]
     public void AScatterBlockDispatchesThroughTheDiagramRenderer() => UiThread.Run(() =>
     {
-        var element = Alone.Drawn("scatter", Cars, WpfStyles.Dark);
+        var element = Alone.Drawn("scatter", Cars, AvaloniaStyles.Dark);
 
         Assert.IsInstanceOfType<NexaTextSurface>(element,
             "a plot is rendered content, not the source text it was written as");

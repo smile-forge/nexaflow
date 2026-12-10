@@ -1,15 +1,15 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows.Media;
+using Avalonia.Media;
 
 using Nexaflow.Markdown.Pipeline;
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Stages;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
@@ -181,8 +181,8 @@ public class MarkdownLinkTests
         view.Document.Load("[one](a) and [two](b)\n");
 
         // The stage is asked while the document is being laid out, so nothing has asked it until something has.
-        view.Measure(new System.Windows.Size(640, 2000));
-        view.Arrange(new System.Windows.Rect(0, 0, 640, 2000));
+        view.Measure(new Avalonia.Size(640, 2000));
+        view.Arrange(new Avalonia.Rect(0, 0, 640, 2000));
         view.UpdateLayout();
 
         // Asked each time the document is laid out, which the view does as often as the room it is given changes.
@@ -211,7 +211,7 @@ public class MarkdownLinkTests
         var piece = element.Laid.Root.SelfAndDescendants()
             .First(one => one.Words is { } said && said.Glyphs.Text.Contains(words));
 
-        element.BeginPointerSelect(new System.Windows.Point(piece.Bounds.X + (piece.Bounds.Width / 2), piece.Bounds.Y + (piece.Bounds.Height / 2)));
+        element.BeginPointerSelect(new Avalonia.Point(piece.Bounds.X + (piece.Bounds.Width / 2), piece.Bounds.Y + (piece.Bounds.Height / 2)));
         element.EndPointerSelect();
     }
 

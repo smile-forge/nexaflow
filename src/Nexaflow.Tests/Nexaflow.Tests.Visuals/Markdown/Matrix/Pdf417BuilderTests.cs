@@ -1,15 +1,15 @@
 using System.Linq;
 using Nexaflow.Markdown.Matrix;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout.Matrix;
 using Nexaflow.Markdown.Matrix.Pdf417;
 using Nexaflow.Markdown.Matrix.Pdf417.Stages;
-using System.Windows;
+using Avalonia;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -125,7 +125,7 @@ public class Pdf417BuilderTests
         var block = Read(source);
         var symbol = Encoded(source);
 
-        var drawn = MatrixLayouts.ReadBack(Alone.Drawn("pdf417", source, WpfStyles.Dark),
+        var drawn = MatrixLayouts.ReadBack(Alone.Drawn("pdf417", source, AvaloniaStyles.Dark),
                                            symbol.Width, symbol.Height, block.Settings, block.RowHeight);
         var decoded = Pdf417TestDecoder.Decode(drawn);
 
@@ -147,7 +147,7 @@ public class Pdf417BuilderTests
 
     // ── Helpers ─────────────────────────────────────────────────────────────
 
-    private static Laid Build(string source) => Laying.Lay("pdf417", source, style: WpfStyles.Dark);
+    private static Laid Build(string source) => Laying.Lay("pdf417", source, style: AvaloniaStyles.Dark);
 
     private static Pdf417Block Read(string source)
     {

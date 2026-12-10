@@ -1,12 +1,12 @@
 using System;
 using System.Linq;
-using System.Windows.Input;
+using Avalonia.Input;
 
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Editing;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
@@ -143,9 +143,9 @@ public class SlidingBoxTests
     [TestMethod]
     public void OnPaper_NothingSlides_AndTheLinesWrapInsideTheBox() => UiThread.Run(() =>
     {
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark) { Slides = false };
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark) { Slides = false };
         engine.EditedDocument = new EditedDocument(Document);
-        engine.Show(new ShownAs(WpfStyles.Dark));
+        engine.Show(new ShownAs(AvaloniaStyles.Dark));
         engine.Fit(Room);
 
         Assert.IsFalse(Slides(engine).Any(), "paper slides nothing");
@@ -156,9 +156,9 @@ public class SlidingBoxTests
     /// <summary><paramref name="document"/> laid to be written in at <see cref="Room"/>.</summary>
     private static ContentEngine Written(string document)
     {
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
         engine.EditedDocument = new EditedDocument(document);
-        engine.Show(new ShownAs(WpfStyles.Dark));
+        engine.Show(new ShownAs(AvaloniaStyles.Dark));
         engine.Fit(Room);
 
         return engine;

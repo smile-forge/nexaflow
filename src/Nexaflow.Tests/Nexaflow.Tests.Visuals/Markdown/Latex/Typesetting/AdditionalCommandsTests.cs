@@ -1,12 +1,12 @@
 using System.Linq;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Fonts;
+using Nexaflow.Visuals.Avalonia.Text.Fonts;
 
 using static Nexaflow.Tests.Visuals.Markdown.Latex.Typesetting.Typeset;
 using Nexaflow.Markdown.Latex;
 
 using Nexaflow.Markdown.Layout;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Latex.Typesetting;
 
@@ -72,16 +72,16 @@ public class AdditionalCommandsTests
     public void AColourReachesTheGlyphsItColours_AndASwitchReachesTheRestOfItsGroup() => UiThread.Run(() =>
     {
         // The ink each glyph chose, in the order drawn — null where it chose none and takes the theme's.
-        System.Windows.Media.Color? Ink(string markup, int glyph) =>
+        Avalonia.Media.Color? Ink(string markup, int glyph) =>
             (Marks(markup).Select(one => one.Mark).OfType<GlyphMark>().ElementAt(glyph).Ink?.Brush()
-                as System.Windows.Media.SolidColorBrush)?.Color;
+                as Avalonia.Media.SolidColorBrush)?.Color;
 
-        Assert.AreEqual(System.Windows.Media.Colors.Red, Ink(@"\textcolor{red}{a} b", 0));
+        Assert.AreEqual(Avalonia.Media.Colors.Red, Ink(@"\textcolor{red}{a} b", 0));
         Assert.IsNull(Ink(@"\textcolor{red}{a} b", 1), "what follows the argument is not coloured");
 
         Assert.IsNull(Ink(@"{a \color{blue} b c} d", 0), "a switch colours nothing before it");
-        Assert.AreEqual(System.Windows.Media.Colors.Blue, Ink(@"{a \color{blue} b c} d", 1));
-        Assert.AreEqual(System.Windows.Media.Colors.Blue, Ink(@"{a \color{blue} b c} d", 2), "and everything after it in its group");
+        Assert.AreEqual(Avalonia.Media.Colors.Blue, Ink(@"{a \color{blue} b c} d", 1));
+        Assert.AreEqual(Avalonia.Media.Colors.Blue, Ink(@"{a \color{blue} b c} d", 2), "and everything after it in its group");
         Assert.IsNull(Ink(@"{a \color{blue} b c} d", 3), "and nothing past the group's end");
     });
 

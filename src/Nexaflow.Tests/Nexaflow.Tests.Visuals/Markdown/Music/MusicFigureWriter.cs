@@ -1,17 +1,18 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media.Imaging;
+using Avalonia;
+using Avalonia.Media.Imaging;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Music;
-using System.Windows.Controls;
-using System.Windows.Media;
+using Avalonia.Controls;
+using Avalonia.Media;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine;
+using Avalonia.Media.Immutable;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Music;
 
@@ -71,31 +72,19 @@ public class MusicFigureWriter
             host.Arrange(new Rect(host.DesiredSize));
             host.UpdateLayout();
 
-            var bitmap = new RenderTargetBitmap((int)Math.Ceiling(host.ActualWidth), (int)Math.Ceiling(host.ActualHeight),
-                                                96, 96, PixelFormats.Pbgra32);
+            using var bitmap = new RenderTargetBitmap(new PixelSize((int)Math.Ceiling(host.Bounds.Width), (int)Math.Ceiling(host.Bounds.Height)), new Vector(96, 96));
             bitmap.Render(host);
-
-            var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(bitmap));
-
-            using var stream = File.Create(Path.Combine(folder, "music-abc.png"));
-            encoder.Save(stream);
+            bitmap.Save(Path.Combine(folder, "music-abc.png"));
         });
     }
 
     /// <summary>The dark theme's paper, the same near-black the other dark figures are drawn on.</summary>
-    private static readonly Brush Ground = Freeze(new SolidColorBrush(Color.FromRgb(0x0E, 0x11, 0x16)));
-
-    private static Brush Freeze(Brush brush)
-    {
-        brush.Freeze();
-        return brush;
-    }
+    private static readonly IBrush Ground = new ImmutableSolidColorBrush(Color.FromRgb(0x0E, 0x11, 0x16));
 
     /// <summary>Engraved as the help page's own figures are drawn: in the dark theme, laid out for the page's width.</summary>
     private static NexaTextSurface Drawn(string source)
     {
-        var block = Alone.Engraved(MusicDialect.Abc, source, WpfStyles.Dark);
+        var block = Alone.Engraved(MusicDialect.Abc, source, AvaloniaStyles.Dark);
         block.Measure(new Size(720, double.PositiveInfinity));
         block.Arrange(new Rect(block.DesiredSize));
         return block;

@@ -1,16 +1,16 @@
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Layout.Mermaid.Venn;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Venn;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Layout.Mermaid;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
@@ -51,14 +51,14 @@ public class VennBuilderTests : MermaidBuilderContract
     private static (Point Centre, double Radius) Round(LayoutPiece circle)
     {
         foreach (var mark in circle.Marks)
-            if (mark is GeometryMark { Shape: WpfShape { Geometry: EllipseGeometry shape } })
+            if (mark is GeometryMark { Shape: AvaloniaShape { Geometry: EllipseGeometry shape } })
                 return (shape.Center + new Vector(circle.Anchor.X, circle.Anchor.Y), shape.RadiusX);
 
         Assert.Fail("a circle is drawn as a circle");
         return default;
     }
 
-    private static Brush? Paint(LayoutPiece piece)
+    private static IBrush? Paint(LayoutPiece piece)
     {
         foreach (var mark in piece.Marks)
             if (mark is GeometryMark { Fill: { } fill }) return fill.Brush();
@@ -92,7 +92,7 @@ public class VennBuilderTests : MermaidBuilderContract
         var circles = Pieces(Build(Sized), VennPiece.Circle).Select(Round).ToList();
         var (a, b) = (circles[0], circles[1]);
 
-        var shared = VennLayout.Lens(a.Radius, b.Radius, (a.Centre - b.Centre).Length);
+        var shared = VennLayout.Lens(a.Radius, b.Radius, ((Vector)(a.Centre - b.Centre)).Length);
         Assert.AreEqual(3.0 / 20, shared / (Math.PI * a.Radius * a.Radius), 0.005, "three twentieths of Alpha is shared with Beta");
     });
 
@@ -101,7 +101,7 @@ public class VennBuilderTests : MermaidBuilderContract
     {
         var circles = Pieces(Build("venn-beta\n  set A\n  set B"), VennPiece.Circle).Select(Round).ToList();
 
-        Assert.IsTrue((circles[0].Centre - circles[1].Centre).Length >= circles[0].Radius + circles[1].Radius);
+        Assert.IsTrue(((Vector)(circles[0].Centre - circles[1].Centre)).Length >= circles[0].Radius + circles[1].Radius);
     });
 
     [TestMethod]
@@ -125,9 +125,9 @@ public class VennBuilderTests : MermaidBuilderContract
         var (a, b) = (Round(circles[0]), Round(circles[1]));
 
         // Towards the top of the lens, and of the part of A nothing else covers — clear of the labels set in the middle of each.
-        var apart = b.Centre - a.Centre;
+        var apart = (Vector)(b.Centre - a.Centre);
         var along = apart / apart.Length;
-        var chord = ((apart.LengthSquared) + (a.Radius * a.Radius) - (b.Radius * b.Radius)) / (2 * apart.Length);
+        var chord = ((apart.SquaredLength) + (a.Radius * a.Radius) - (b.Radius * b.Radius)) / (2 * apart.Length);
         var lens = a.Centre + (along * chord) + (new Vector(along.Y, -along.X) * Math.Sqrt((a.Radius * a.Radius) - (chord * chord)) * 0.7);
         var alone = a.Centre + new Vector(0, -a.Radius * 0.9);
 
@@ -165,8 +165,8 @@ public class VennBuilderTests : MermaidBuilderContract
         var circles = Pieces(laid, VennPiece.Circle).Select(Round).ToList();
 
         var middle = new Point(item.Bounds.X + (item.Bounds.Width / 2), item.Bounds.Y + (item.Bounds.Height / 2));
-        Assert.IsTrue((middle - circles[0].Centre).Length < circles[0].Radius, "inside Alpha");
-        Assert.IsTrue((middle - circles[1].Centre).Length > circles[1].Radius, "and clear of Beta");
+        Assert.IsTrue(((Vector)(middle - circles[0].Centre)).Length < circles[0].Radius, "inside Alpha");
+        Assert.IsTrue(((Vector)(middle - circles[1].Centre)).Length > circles[1].Radius, "and clear of Beta");
         Assert.AreEqual("text A1[\"React\"]", Written(Sized, item.Part));
     });
 
@@ -235,7 +235,7 @@ public class VennBuilderTests : MermaidBuilderContract
     [TestMethod]
     public void ItDispatchesThroughTheDiagramRenderer() => UiThread.Run(() =>
     {
-        var content = (NexaTextSurface)Alone.Drawn("mermaid", Sized, WpfStyles.Dark);
+        var content = (NexaTextSurface)Alone.Drawn("mermaid", Sized, AvaloniaStyles.Dark);
 
         content.Measure(new Size(700, double.PositiveInfinity));
         Assert.IsTrue(content.DesiredSize.Width > 0 && content.DesiredSize.Height > 0);
@@ -251,7 +251,7 @@ public class VennBuilderTests : MermaidBuilderContract
             .GroupBy(piece => piece.Words!.Glyphs.Text)
             .ToDictionary(same => same.Key, same => same.First().Bounds is var box ? new Point(box.X + (box.Width / 2), box.Y + (box.Height / 2)) : default);
 
-    private static bool Inside(Point at, (Point Centre, double Radius) circle) => (at - circle.Centre).Length < circle.Radius;
+    private static bool Inside(Point at, (Point Centre, double Radius) circle) => ((Vector)(at - circle.Centre)).Length < circle.Radius;
 
     [TestMethod]
     public void TheDocumentedFeaturesDrawAsTheyAreWritten() => UiThread.Run(() =>
@@ -305,7 +305,7 @@ public class VennBuilderTests : MermaidBuilderContract
     {
         var circles = Pieces(Build("venn-beta\n  set A:20\n  set B:12\n  set C\n  union A,B,C"), VennPiece.Circle).Select(Round).ToList();
 
-        Assert.IsTrue((circles[0].Centre - circles[1].Centre).Length < circles[0].Radius + circles[1].Radius,
+        Assert.IsTrue(((Vector)(circles[0].Centre - circles[1].Centre)).Length < circles[0].Radius + circles[1].Radius,
                       "A and B are only two of the sets a larger union overlaps, which still overlaps them");
     });
 

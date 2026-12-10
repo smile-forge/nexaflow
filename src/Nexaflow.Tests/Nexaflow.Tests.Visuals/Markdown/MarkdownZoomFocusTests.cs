@@ -1,12 +1,13 @@
 using System.Linq;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Documents;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Controls;
+
+using Avalonia.Media;
+using Avalonia.VisualTree;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -35,7 +36,7 @@ public class MarkdownZoomFocusTests
         var window = new Window
         {
             Content = editor, Width = 600, Height = 400,
-            WindowStartupLocation = WindowStartupLocation.Manual, Left = -4000, Top = -4000,
+            WindowStartupLocation = WindowStartupLocation.Manual, Position = new PixelPoint(-4000, -4000),
         };
         window.Show();
         try
@@ -57,18 +58,9 @@ public class MarkdownZoomFocusTests
 
 
 
-    private static System.Collections.Generic.IEnumerable<DependencyObject> Descendants(DependencyObject root)
-    {
-        var count = VisualTreeHelper.GetChildrenCount(root);
-        for (var i = 0; i < count; i++)
-        {
-            var child = VisualTreeHelper.GetChild(root, i);
-            yield return child;
-            foreach (var d in Descendants(child)) yield return d;
-        }
-    }
+    private static IEnumerable<Visual> Descendants(Visual root) => root.GetVisualDescendants();
 
-    private static void Settle(FrameworkElement fe)
+    private static void Settle(Control fe)
     {
         fe.Measure(new Size(600, 400));
         fe.Arrange(new Rect(0, 0, 600, 400));

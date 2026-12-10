@@ -1,21 +1,21 @@
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Engine.Mermaid.Flowchart;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
+using Avalonia;
 
 using System;
 using Nexaflow.Markdown.Binding;
 using System.Threading.Tasks;
-using System.Windows.Threading;
+using Avalonia.Threading;
 using System.Text;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Markdown.Mermaid.Flowchart;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
@@ -71,7 +71,7 @@ public class FoldingDiagramTests
 
     /// <summary>Where each piece of a kind was placed, in the order they were drawn.</summary>
     private static List<Rect> Placed(ShownEngine surface, string kind) =>
-        [.. surface.Laid.Tree.Root.Placed().Where(at => at.Piece.Kind == kind).Select(at => at.Where.ToWpf())];
+        [.. surface.Laid.Tree.Root.Placed().Where(at => at.Piece.Kind == kind).Select(at => at.Where.ToAvalonia())];
 
     private static Point Middle(Rect where) => new(where.X + (where.Width / 2), where.Y + (where.Height / 2));
 
@@ -123,7 +123,7 @@ public class FoldingDiagramTests
 
     /// <summary>Whether the node drawn at <paramref name="where"/> says <paramref name="words"/>.</summary>
     private static bool Says(ShownEngine surface, Rect where, string words) =>
-        surface.Laid.Tree.Root.Placed().Any(at => at.Piece.Words?.Glyphs.Text == words && where.Contains(at.Where.ToWpf()));
+        surface.Laid.Tree.Root.Placed().Any(at => at.Piece.Words?.Glyphs.Text == words && where.Contains(at.Where.ToAvalonia()));
 
     [TestMethod]
     [CoversNode("graph-expandable-nodes")]
@@ -458,7 +458,7 @@ public class FoldingDiagramTests
     {
         var drawn = surface.Laid.Tree.Root.Placed()
                            .Where(at => at.Piece.Region is not null || at.Piece.Words is not null)
-                           .Select(at => at.Where.ToWpf()).ToList();
+                           .Select(at => at.Where.ToAvalonia()).ToList();
         var size = surface.Laid.Size;
 
         for (var down = 3.0; down < size.Height; down += 4)
@@ -481,7 +481,7 @@ public class FoldingDiagramTests
         surface.SelectionSaid += change => told = change;
 
         var node = Placed(surface, FlowchartPiece.Node).First();
-        Assert.IsTrue(surface.BeginPointerSelect(Middle(node), System.Windows.Input.ModifierKeys.None),
+        Assert.IsTrue(surface.BeginPointerSelect(Middle(node), Avalonia.Input.KeyModifiers.None),
                       "a press on a node is the drawing's");
         surface.EndPointerSelect();
         Assert.IsNotNull(told, "and it says what was picked out");
@@ -490,7 +490,7 @@ public class FoldingDiagramTests
         var nowhere = Nowhere(surface);
         Assert.AreNotEqual(default, nowhere, "there is somewhere in it nothing was drawn");
 
-        Assert.IsFalse(surface.BeginPointerSelect(nowhere, System.Windows.Input.ModifierKeys.None),
+        Assert.IsFalse(surface.BeginPointerSelect(nowhere, Avalonia.Input.KeyModifiers.None),
                        $"a press at {nowhere} landed on nothing anybody drew, so it is not the drawing's");
         Assert.IsNull(told, "nothing is picked out by it, and nothing is said about a selection");
     });
@@ -504,7 +504,7 @@ public class FoldingDiagramTests
         var surface = Grown(out _);
         var node = Placed(surface, FlowchartPiece.Node).First();
 
-        Assert.IsTrue(surface.BeginPointerSelect(Middle(node), System.Windows.Input.ModifierKeys.None));
+        Assert.IsTrue(surface.BeginPointerSelect(Middle(node), Avalonia.Input.KeyModifiers.None));
 
         // What the control tells the engine when the capture is taken from it (ShownEngine.OnLostMouseCapture): the press let go.
         surface.EndPointerSelect();
@@ -530,14 +530,14 @@ public class FoldingDiagramTests
         var written = surface.Document.ToString();
 
         surface.BeginPointerSelect(new Point(header.X + 1, header.Y + (header.Height / 2)),
-                                         System.Windows.Input.ModifierKeys.None);
+                                         Avalonia.Input.KeyModifiers.None);
         surface.ExtendPointerSelect(new Point(header.Right - 1, header.Y + (header.Height / 2)));
         surface.EndPointerSelect();
 
         // Pressed on what was picked out, then carried out over the drawing.
         var over = Placed(surface, FlowchartPiece.Node).Last();
         surface.BeginPointerSelect(new Point(header.X + 2, header.Y + (header.Height / 2)),
-                                         System.Windows.Input.ModifierKeys.None);
+                                         Avalonia.Input.KeyModifiers.None);
         surface.ExtendPointerSelect(Middle(over));
         surface.EndPointerSelect();
         Settled(surface);

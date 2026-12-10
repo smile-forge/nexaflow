@@ -1,13 +1,13 @@
 using System;
 using System.Linq;
-using System.Windows;
+using Avalonia;
 
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Code;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Languages;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Editing;
 
@@ -34,7 +34,7 @@ public class WrappedLinesTests
         var engine = Shown(text, wraps: true);
 
         var root = engine.Laid.Root;
-        var advance = CodeSetting.LineHeight(WpfStyles.Dark, WpfMedium.OnThisThread);
+        var advance = CodeSetting.LineHeight(AvaloniaStyles.Dark, AvaloniaMedium.OnThisThread);
         // Each character where it is drawn — a caret where a row breaks stands at the end of the row above, so it is no help here.
         LayoutRect Drawn(int at) => root.RangeRects(at, 1)[0];
         var rows = Enumerable.Range(0, text.Length).Select(at => Drawn(at).Y).Distinct().Count();
@@ -129,9 +129,9 @@ public class WrappedLinesTests
     /// <summary><paramref name="text"/> shown on a screen <see cref="Room"/> wide, read and laid — as typed unless a language is named.</summary>
     private static ContentEngine Shown(string text, bool wraps, string? language = ContentLanguages.AsTyped)
     {
-        var engine = new ContentEngine(WpfMedium.OnThisThread, WpfStyles.Dark);
+        var engine = new ContentEngine(AvaloniaMedium.OnThisThread, AvaloniaStyles.Dark);
         engine.View.OnScreen = Screen.ToLayout();
-        engine.Show(new ShownAs(WpfStyles.Dark) { Language = language, WrapsLines = wraps });
+        engine.Show(new ShownAs(AvaloniaStyles.Dark) { Language = language, WrapsLines = wraps });
         engine.EditedDocument = new EditedDocument(text);
         // The caret at the end, where writing goes on: the end is laid from the first, and what stands between is what is said.
         engine.Apply(engine.State.MoveCaretTo(text.Length), notify: false);

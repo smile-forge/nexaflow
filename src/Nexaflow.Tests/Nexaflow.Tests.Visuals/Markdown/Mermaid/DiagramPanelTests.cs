@@ -1,12 +1,12 @@
 using System.Globalization;
 using System.Linq;
-using System.Windows;
+using Avalonia;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Layout.Mermaid;
 using Nexaflow.Markdown.Engine.Editing;
 
@@ -104,7 +104,7 @@ public class DiagramPanelTests
     {
         var panel = new DiagramPanel(new LayoutRect(40, 10, 400, 260), 500, 300);
 
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("page");
         panel.Titles(build, "AxisTitle", DiagramShapesTests.Words("Miles per gallon"),
                      DiagramShapesTests.Words("Weight"), below: 20);
@@ -130,7 +130,7 @@ public class DiagramPanelTests
     {
         var panel = new DiagramPanel(new LayoutRect(40, 10, 30, 260), 500, 300);
 
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("page");
         panel.Titles(build, "AxisTitle", null, DiagramShapesTests.Words("A title far wider than its panel"), below: 20);
         build.Close();

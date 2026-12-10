@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
+using Avalonia;
 
-using System.Windows.Input;
+using Avalonia.Input;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Documents;
 using Nexaflow.Markdown.Ast;
@@ -12,7 +12,8 @@ using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine.Prose;
 using Nexaflow.Markdown.Rtf;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
+using KeyModifiers = Avalonia.Input.KeyModifiers;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -152,7 +153,7 @@ public class NexaTextSurfaceTests
         surface.Copying += (_, e) => { asked.Add(e.Copy); e.Placed = Task.FromResult(true); };
 
         Picked(surface);
-        Assert.IsTrue(surface.Pressed(Key.C, ModifierKeys.Control), "Ctrl+C was taken");
+        Assert.IsTrue(surface.Pressed(Key.C, KeyModifiers.Control), "Ctrl+C was taken");
 
         Assert.AreEqual(1, asked.Count);
         StringAssert.Contains(asked[0].Markdown, "firefox", "with what would go on the clipboard already worked out");
@@ -168,7 +169,7 @@ public class NexaTextSurfaceTests
 
         Picked(surface);
 
-        Assert.IsFalse(surface.Pressed(Key.C, ModifierKeys.Control), "Ctrl+C was taken with nobody to place the copy");
+        Assert.IsFalse(surface.Pressed(Key.C, KeyModifiers.Control), "Ctrl+C was taken with nobody to place the copy");
         Assert.AreEqual(1, asked, "and the page was still asked");
     });
 
@@ -190,7 +191,7 @@ public class NexaTextSurfaceTests
         surface.Copying += (_, e) => { asked.Add(e.Copy); e.Handled = true; };
 
         Picked(surface);
-        surface.Pressed(Key.C, ModifierKeys.Control);
+        surface.Pressed(Key.C, KeyModifiers.Control);
 
         Assert.IsNotNull(asked[0].Picture, "the picture the diagram draws");
         StringAssert.Contains(asked[0].Markdown, "firefox", "and the lines it is written as");
@@ -229,7 +230,7 @@ public class NexaTextSurfaceTests
         surface.Copying += (_, e) => { asked.Add(e.Copy); e.Handled = true; };
 
         surface.Select(0, source.IndexOf("```\n", 3, StringComparison.Ordinal) + 4);
-        surface.Pressed(Key.C, ModifierKeys.Control);
+        surface.Pressed(Key.C, KeyModifiers.Control);
 
         Assert.IsNull(asked[0].Picture);
         StringAssert.Contains(asked[0].Markdown, "var x = 1;", "the code, which is the best copy of code there is");
@@ -298,7 +299,7 @@ public class NexaTextSurfaceTests
         surface.PointerDoubleClick(Middle(surface, "bold"));
         surface.Type('!');
 
-        Assert.IsTrue(surface.Pressed(Key.Escape, ModifierKeys.None));
+        Assert.IsTrue(surface.Pressed(Key.Escape, KeyModifiers.None));
         Assert.IsNull(surface.ShownAsWritten);
         StringAssert.Contains(surface.Document.ToString(), "!", "what was typed stays typed");
     });
@@ -369,7 +370,7 @@ public class NexaTextSurfaceTests
         surface.TakeCaret(0);
 
         var walked = new List<int> { surface.Caret };
-        for (var step = 0; step < 100 && surface.Pressed(Key.Right, ModifierKeys.None); step++) walked.Add(surface.Caret);
+        for (var step = 0; step < 100 && surface.Pressed(Key.Right, KeyModifiers.None); step++) walked.Add(surface.Caret);
 
         Assert.IsTrue(walked.Contains(opens + 1), $"into the formula's first character: {string.Join(",", walked)}");
         Assert.IsTrue(walked.Contains(closes + 1), $"and out again past its last: {string.Join(",", walked)}");

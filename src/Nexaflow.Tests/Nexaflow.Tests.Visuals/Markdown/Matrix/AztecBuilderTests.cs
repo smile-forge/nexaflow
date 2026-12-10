@@ -1,15 +1,15 @@
 using System.Linq;
-using System.Windows;
+using Avalonia;
 using Nexaflow.Markdown.Matrix;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Layout.Matrix;
 using Nexaflow.Markdown.Matrix.Aztec;
 using Nexaflow.Markdown.Matrix.Aztec.Stages;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 
@@ -142,7 +142,7 @@ public class AztecBuilderTests
         var block = Read(source);
         Assert.IsTrue(AztecEncoder.TryEncode(block.Payload, block.Options, out var symbol, out string? error), error);
 
-        var drawn = MatrixLayouts.ReadBack(Alone.Drawn("aztec", source, WpfStyles.Light),
+        var drawn = MatrixLayouts.ReadBack(Alone.Drawn("aztec", source, AvaloniaStyles.Light),
                                            symbol!.Size, symbol.Size, block.Settings);
 
         for (int y = 0; y < symbol.Size; y++)
@@ -166,7 +166,7 @@ public class AztecBuilderTests
 
     // ── Helpers ─────────────────────────────────────────────────────────────
 
-    private static Laid Build(string source) => Laying.Lay("aztec", source, style: WpfStyles.Light);
+    private static Laid Build(string source) => Laying.Lay("aztec", source, style: AvaloniaStyles.Light);
 
     private static AztecBlock Read(string source)
     {

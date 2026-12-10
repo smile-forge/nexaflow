@@ -1,22 +1,23 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using Avalonia;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 
 using Nexaflow.Markdown.Prose;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Tests.Visuals.Editing;
 using Nexaflow.Markdown.Ast;
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Engine;
 using Nexaflow.Markdown.Engine.Prose;
+using Avalonia.Controls;
 
 namespace Nexaflow.Tests.Visuals.Markdown;
 
@@ -164,10 +165,10 @@ public class BlockCornerTests
         {
             var box = Box(editor, 0);
             var picture = editor.CapturePicture(MarkdownEditorHarness.Blocks(editor)[0], Brushes.White)!;
-            var scale = VisualTreeHelper.GetDpi(editor).PixelsPerDip;
+            var scale = TopLevel.GetTopLevel(editor)!.RenderScaling;
 
-            Assert.AreEqual(Math.Ceiling(box.Width * scale), picture.PixelWidth, 2, "as big as the block is drawn");
-            Assert.AreEqual(Math.Ceiling(box.Height * scale), picture.PixelHeight, 2);
+            Assert.AreEqual(Math.Ceiling(box.Width * scale), picture.PixelSize.Width, 2, "as big as the block is drawn");
+            Assert.AreEqual(Math.Ceiling(box.Height * scale), picture.PixelSize.Height, 2);
         }));
 
     [TestMethod]
@@ -188,9 +189,9 @@ public class BlockCornerTests
                           "precondition: the paragraph made the document much wider than the chart");
 
             var picture = editor.CapturePicture(pie, Brushes.White)!;
-            var scale = VisualTreeHelper.GetDpi(editor).PixelsPerDip;
+            var scale = TopLevel.GetTopLevel(editor)!.RenderScaling;
 
-            Assert.AreEqual(Math.Ceiling(box.Width * scale), picture.PixelWidth, 2, "the chart's width, not the paragraph's");
+            Assert.AreEqual(Math.Ceiling(box.Width * scale), picture.PixelSize.Width, 2, "the chart's width, not the paragraph's");
         });
     });
 
@@ -388,10 +389,5 @@ public class BlockCornerTests
         public IReadOnlyList<LayoutIntent> Menu(LayoutAct act) => [];
     }
 
-    private static byte[] Pixels(BitmapSource picture)
-    {
-        var pixels = new byte[picture.PixelWidth * picture.PixelHeight * 4];
-        picture.CopyPixels(pixels, picture.PixelWidth * 4, 0);
-        return pixels;
-    }
+    private static byte[] Pixels(Bitmap picture) => picture.Bgra();
 }

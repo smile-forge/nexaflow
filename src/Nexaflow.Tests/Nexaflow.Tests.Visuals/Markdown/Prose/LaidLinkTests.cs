@@ -1,17 +1,19 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Automation;
-using System.Windows.Automation.Peers;
-using System.Windows.Automation.Provider;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+
+using Avalonia.Media;
 
 using Nexaflow.Markdown.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Tests.Fixtures;
-using Nexaflow.Visuals.Text.Surface;
+using Nexaflow.Visuals.Avalonia.Text.Surface;
 using Nexaflow.Markdown.Engine.Stages;
 using Nexaflow.Markdown.Engine;
+using Avalonia.Automation.Provider;
+using Nexaflow.Visuals.Avalonia.Automation;
 
 namespace Nexaflow.Tests.Visuals.Markdown.Prose;
 
@@ -35,7 +37,7 @@ public class LaidLinkTests
         CollectionAssert.AreEqual(new[] { "the bold page", "two" }, links.Select(link => link.GetName()).ToArray(),
             "a link whose words change face is still one link, and its name is all of its words");
         CollectionAssert.AreEqual(new[] { "https://example.org/a", "https://example.org/b" },
-            links.Select(link => ((IValueProvider)link.GetPattern(PatternInterface.Value)!).Value).ToArray(),
+            links.Select(link => link.GetProvider<IValueProvider>()!.Value).ToArray(),
             "where it goes is its value, as a hyperlink's is");
     });
 
@@ -121,7 +123,7 @@ public class LaidLinkTests
     private static List<AutomationPeer> Hyperlinks(NexaTextSurface view)
     {
         var found = new List<AutomationPeer>();
-        Walk(UIElementAutomationPeer.CreatePeerForElement(view));
+        Walk(ControlAutomationPeer.CreatePeerForElement(view));
         return found;
 
         void Walk(AutomationPeer? peer)
@@ -132,6 +134,5 @@ public class LaidLinkTests
         }
     }
 
-    private static void Invoke(AutomationPeer link) =>
-        ((IInvokeProvider)link.GetPattern(PatternInterface.Invoke)!).Invoke();
+    private static void Invoke(AutomationPeer link) => link.GetProvider<IInvokeProvider>()!.Invoke();
 }

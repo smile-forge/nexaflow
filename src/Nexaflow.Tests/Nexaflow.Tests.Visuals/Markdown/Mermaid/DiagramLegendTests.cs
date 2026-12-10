@@ -1,13 +1,13 @@
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Media;
 using Nexaflow.Markdown.Mermaid;
 using Nexaflow.Tests.Fixtures;
 using Nexaflow.Tests.Visuals.Editing;
 using Nexaflow.Markdown.Engine.Mermaid;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
-using Nexaflow.Visuals.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Text.Painting;
 using Nexaflow.Markdown.Layout.Mermaid;
 using Nexaflow.Markdown.Engine.Editing;
 
@@ -29,7 +29,7 @@ public class DiagramLegendTests
             new DiagramKey(new TestPart(6, 5), null, [DiagramShapesTests.Words("Hamsters and gerbils"), DiagramShapesTests.Words("15")]),
         ], Columns, across, Brushes.Gray.Ink());
 
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("page");
         legend.Draw(build, new LayoutPoint(10, 10));
         build.Close();
@@ -79,7 +79,7 @@ public class DiagramLegendTests
             Square = 30,
         };
 
-        var build = new LayoutBuilder(WpfMedium.OnThisThread);
+        var build = new LayoutBuilder(AvaloniaMedium.OnThisThread);
         build.Open("page");
         legend.Draw(build, default);
         build.Close();
