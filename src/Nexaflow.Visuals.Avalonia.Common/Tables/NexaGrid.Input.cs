@@ -315,8 +315,9 @@ public partial class NexaGrid
         base.OnTextInput(e);
         if (e.Handled || _editing is not null || string.IsNullOrEmpty(e.Text) || char.IsControl(e.Text[0]) || !HearsKeysFrom(e.Source)) return;
 
-        // In a list of rows, letters typed go to the row whose name they begin; in a sheet, they open the cell with them.
-        if (SelectionUnit != GridSelectionUnit.Cell)
+        // In a list of rows — and in a sheet none of whose cells takes writing, as a table only read is — letters typed go to the row whose
+        // name they begin; in a sheet that is written in, they open the cell with them.
+        if (SelectionUnit != GridSelectionUnit.Cell || !_columns.Any(CanEdit))
         {
             e.Handled = FindByTyping(e.Text);
             return;
