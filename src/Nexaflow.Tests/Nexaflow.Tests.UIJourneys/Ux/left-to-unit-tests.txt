@@ -1,0 +1,3 @@
+# Items of the UX suite a unit test proves whole, so no UX journey does them again: the key, then the test that proves it
+# (Class.Method). JourneySuiteLedger counts each as covered; an entry naming no test fails.
+
