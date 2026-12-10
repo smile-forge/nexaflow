@@ -87,16 +87,12 @@ public static class KeyboardRegion
     /// </summary>
     private static InputElement? EntryOf(Control region)
     {
-        if (CanTakeFocus(region)) return region;
+        if (FocusTargets.CanTakeFocus(region)) return region;
 
         if (region.GetValue(LastFocusedProperty) is { } last && last.TryGetTarget(out var was)
-            && region.IsVisualAncestorOf(was) && CanTakeFocus(was))
+            && region.IsVisualAncestorOf(was) && FocusTargets.CanTakeFocus(was))
             return was;
 
-        return region.GetVisualDescendants().OfType<InputElement>()
-                     .FirstOrDefault(element => CanTakeFocus(element) && KeyboardNavigation.GetIsTabStop(element));
+        return FocusTargets.FirstTabStop(region);
     }
-
-    private static bool CanTakeFocus(InputElement element)
-        => element.Focusable && element.IsEffectivelyEnabled && element.IsEffectivelyVisible && TopLevel.GetTopLevel(element) is not null;
 }

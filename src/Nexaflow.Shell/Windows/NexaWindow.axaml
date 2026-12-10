@@ -478,20 +478,20 @@
         </Popup>
 
         <!-- RIBBON EDITOR — holds nothing until the editor opens. -->
-        <ContentControl x:Name="RibbonEditorHost" Grid.Row="0" Grid.RowSpan="5" ZIndex="60" Focusable="False"
+        <ContentControl x:Name="RibbonEditorHost" Grid.Row="0" Grid.RowSpan="5" ZIndex="60" Focusable="False" beh:ModalFocus.IsEnabled="True"
                         Content="{Binding #RibbonControl.ViewModel.Editor}"/>
 
         <!-- OVERLAY HOST — whichever modal panel is open: Options and Configure by their data templates above, a feature's by the
              view marked as drawing it, which the window's view registry makes (NexaWindow's constructor). -->
         <Grid Grid.Row="0" Grid.RowSpan="5" ZIndex="150" IsVisible="{Binding ActiveOverlay, Converter={x:Static ObjectConverters.IsNotNull}}">
             <Border Background="{DynamicResource ScrimBrush}" PointerPressed="OnOverlayBackdropPressed"/>
-            <ContentControl x:Name="OverlayHost" Content="{Binding ActiveOverlay}"/>
+            <ContentControl x:Name="OverlayHost" Content="{Binding ActiveOverlay}" beh:ModalFocus.IsEnabled="True"/>
         </Grid>
 
         <!-- MODAL HOST — a confirmation or prompt, above the overlay host so a question raised from a panel answers for it. -->
         <Grid Grid.Row="0" Grid.RowSpan="5" ZIndex="160" IsVisible="{Binding ActiveModal, Converter={x:Static ObjectConverters.IsNotNull}}">
             <Border Background="{DynamicResource ScrimBrush}"/>
-            <ContentControl Content="{Binding ActiveModal}"/>
+            <ContentControl Content="{Binding ActiveModal}" beh:ModalFocus.IsEnabled="True"/>
         </Grid>
 
         <!-- TOAST — the active message, coloured by its severity, fading once its time is up. -->
