@@ -50,12 +50,12 @@ internal static class DiagramConnector
 
     /// <summary>
     /// Draws a connector through <paramref name="route"/>, as a piece of <paramref name="kind"/> standing for
-    /// <paramref name="part"/>: straight from point to point, or <paramref name="curved"/> through them, ending in
+    /// <paramref name="part"/>: along it in <paramref name="curve"/> — straight from point to point unless a diagram asks otherwise — ending in
     /// <paramref name="start"/> at its first point and <paramref name="end"/> at its last — each head <paramref name="heads"/>
     /// times its usual size.
     /// </summary>
     public static void Draw(LayoutBuilder build, string kind, ISourcePart? part, IReadOnlyList<LayoutPoint> route, DiagramStroke stroke,
-                            DiagramHead start = DiagramHead.None, DiagramHead end = DiagramHead.Arrow, bool curved = false, double heads = 1)
+                            DiagramHead start = DiagramHead.None, DiagramHead end = DiagramHead.Arrow, ConnectorCurve curve = ConnectorCurve.Straight, double heads = 1)
     {
         if (route.Count < 2) throw new ArgumentException("A connector runs between two points at least.", nameof(route));
 
@@ -68,7 +68,7 @@ internal static class DiagramConnector
         Capped(build.Medium, points, start, stroke.Thickness, heads, lines: headed, filled);
         points.Reverse();
 
-        var line = Line(build.Medium, points, curved);
+        var line = Line(build.Medium, points, curve);
 
         build.Open(kind, part, stops: LayoutStops.None);
         build.Draw(DiagramMarks.Outlined(build.Medium, line, null, stroke.Ink, stroke.Thickness, dashes: stroke.Dashes));
@@ -214,8 +214,8 @@ internal static class DiagramConnector
     /// The band a route stands in — how near a press must be to mean it (<see cref="Reach"/>) — for a shape drawn under one to
     /// leave it out of what it stands in itself.
     /// </summary>
-    public static LayoutShape Band(ILayoutMedium medium, IReadOnlyList<LayoutPoint> route, double thickness = 1, bool curved = false) =>
-        medium.Widen(Line(medium, route, curved), Math.Max(Reach, thickness));
+    public static LayoutShape Band(ILayoutMedium medium, IReadOnlyList<LayoutPoint> route, double thickness = 1, ConnectorCurve curve = ConnectorCurve.Straight) =>
+        medium.Widen(Line(medium, route, curve), Math.Max(Reach, thickness));
 
     /// <summary>
     /// A join's route with its ends brought in from the middles of the cells to their edges.
@@ -410,53 +410,31 @@ internal static class DiagramConnector
     // ── Lines ───────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// The line a route is drawn as: straight from point to point, or curved through every one of them.
+    /// The line a route is drawn as, in <paramref name="curve"/> (<see cref="ConnectorPath"/>).
     ///
     /// <para>
-    /// Curved, it is a Catmull-Rom spline written as cubic Béziers, so the line passes through the route rather than near it, with each
-    /// handle held to a third of the run it belongs to — the tangent at a corner points the way the route turns, and left to its own
-    /// length it would carry the line past the corner and back.
-    /// </para>
-    /// <para>
     /// <strong>A stub at either end is straight.</strong> A line turns in the air between two ranks, so the run from that turn to what
-    /// it joins is about as long as the head it carries; a corner's tangent across a run that short bows it right where the head is, and
-    /// the hook shows. So a run no longer than twice a head goes straight into what it meets, and every longer run keeps its curve.
+    /// it joins can be about as long as the head it carries; a curve's sweep across a run that short bends it right where the head is,
+    /// and the hook shows. So a route whose first or last run is no longer than twice a head is drawn with its corners rounded instead,
+    /// which keeps every run straight.
     /// </para>
     /// </summary>
-    private static LayoutShape Line(ILayoutMedium medium, IReadOnlyList<LayoutPoint> points, bool curved)
+    private static LayoutShape Line(ILayoutMedium medium, IReadOnlyList<LayoutPoint> points, ConnectorCurve curve)
     {
+        var stub = points.Count >= 3 && ((points[1] - points[0]).Length <= HeadLength * 2 || (points[^1] - points[^2]).Length <= HeadLength * 2);
+        if (stub && curve is ConnectorCurve.Spline or ConnectorCurve.Hand) curve = ConnectorCurve.Rounded;
+
         var pen = medium.Outline();
         pen.Begin(points[0], filled: false, closed: false);
 
-        if (!curved || points.Count < 3)
+        foreach (var stretch in ConnectorPath.Of(points, curve))
         {
-            pen.PolyLineTo([.. points.Skip(1)], stroked: true, smooth: true);
-        }
-        else
-        {
-            for (var at = 0; at < points.Count - 1; at++)
-            {
-                var (before, from, to, after) = (points[Math.Max(0, at - 1)], points[at], points[at + 1], points[Math.Min(points.Count - 1, at + 2)]);
-                var run = to - from;
-                var most = run.Length / 3;
-                var stub = run.Length <= HeadLength * 2;
-
-                var lead = stub && at == points.Count - 2 ? run / 3 : Held((to - before) / 6, most);
-                var trail = stub && at == 0 ? run / 3 : Held((after - from) / 6, most);
-
-                pen.BezierTo(from + lead, to - trail, to, stroked: true, smooth: true);
-            }
+            if (stretch.Second is { } second) pen.BezierTo(stretch.First!.Value, second, stretch.To, stroked: true, smooth: true);
+            else if (stretch.First is { } handle) pen.QuadraticTo(handle, stretch.To, stroked: true, smooth: true);
+            else pen.LineTo(stretch.To, stroked: true, smooth: true);
         }
 
         return pen.Close();
-    }
-
-    /// <summary>A handle held to how far it may reach, keeping its direction — what stops a curve overshooting its own corner.</summary>
-    private static LayoutVector Held(LayoutVector handle, double most)
-    {
-        var reach = handle.Length;
-
-        return reach <= most || reach < 1e-9 ? handle : handle * (most / reach);
     }
 
     private static LayoutVector Direction(LayoutPoint from, LayoutPoint to)

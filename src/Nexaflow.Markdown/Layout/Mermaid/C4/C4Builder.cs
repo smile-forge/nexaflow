@@ -124,7 +124,7 @@ internal sealed partial class C4Builder : ContentBuilder
         build.Open(C4Piece.Elements, part: null, stops: LayoutStops.None);
         foreach (var box in diagram.Within(null)) Held(build, diagram, plan, room, box, over, routes);
         foreach (var node in diagram.Inside(null)) Drawn(build, plan, room, node, over);
-        Relations(build, routes, group: null);
+        Relations(build, routes, group: null, diagram.Config.Connector);
         plan.Spill.Draw(build, room, Ink.Surface, new DiagramStroke(Style.CodeBorder, 1, DiagramStroke.Dotted));
         build.Close();
 
@@ -611,7 +611,7 @@ internal sealed partial class C4Builder : ContentBuilder
     }
 
     /// <summary>The relationships, drawn over the diagram.</summary>
-    private void Relations(LayoutBuilder build, IReadOnlyList<Route> routes, string? group)
+    private void Relations(LayoutBuilder build, IReadOnlyList<Route> routes, string? group, ConnectorCurve curve)
     {
         var held = routes.Where(route => string.Equals(route.Group, group, StringComparison.Ordinal)).ToList();
         if (held.Count == 0) return;
@@ -626,7 +626,7 @@ internal sealed partial class C4Builder : ContentBuilder
 
             // A relationship runs from the first end to the second; a BiRel draws a head at each.
             DiagramConnector.Draw(build, C4Piece.Relation, route.Link.Part, route.Along, stroke,
-                                          route.Link.Both ? DiagramHead.Arrow : DiagramHead.None, DiagramHead.Arrow, curved: true);
+                                          route.Link.Both ? DiagramHead.Arrow : DiagramHead.None, DiagramHead.Arrow, curve);
         }
 
         // Held off the line in a box of its own: what is written on a relationship has a diagram running under it, and an
@@ -687,7 +687,7 @@ internal sealed partial class C4Builder : ContentBuilder
 
         foreach (var inner in diagram.Within(box.Key)) Held(build, diagram, plan, room, inner, over, routes);
         foreach (var node in Inside(diagram, plan, box.Key)) Drawn(build, plan, room, node.Node, over);
-        Relations(build, routes, box.Key);
+        Relations(build, routes, box.Key, diagram.Config.Connector);
         build.Close();
     }
 
