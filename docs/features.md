@@ -296,7 +296,7 @@ Implement any of them on the `UserControl` or the ViewModel. None names a UI too
       examples: `FileSystemViewModel` (a page), `ScratchpadView` (a view sharing its drop's notes).
     - **Text:** a page's `NexaTextSurface`s copy and paste only if the page answers them — `NexaTextSurface.AddCopyingHandler`
       (and, where the text is written in, `AddPastingHandler`) on the view, placing and reading with IO.Documents'
-      `ContentClipboard`. Canonical examples: `MarkdownView` (both), `HelpView` (copy only), `PostItControl` (a paste that keeps
+      `ContentClipboard`. Canonical examples: `WritingView` (both), `HelpView` (copy only), `PostItControl` (a paste that keeps
       pictures).
 
 ---
@@ -326,9 +326,9 @@ reflect the tab's current state (set it after in-tab navigation so `FindTab` and
 | Feature | Params |
 |---------|--------|
 | Search | `query`, `root` |
-| Markdown | `path` |
+| Writing | `path`, `format` (optional — a format's id, `markdown` \| `rtf` \| `plain`; else the first format whose extensions take the file's, else plain text), `heading` (optional — titles to land at), `place` (optional — a saved place in the document), `draft` (optional — the folder a draft's Save as starts in) |
 | Code | `path`, `ast` (optional — member to jump to) |
-| Notebook / Model3D / Svg / Rtf / Compressed | `path` |
+| Notebook / Model3D / Svg / Compressed | `path` |
 | Email | `path` (a `.eml` or `.msg` file) |
 | Dicom | `path` (a `DICOMDIR`, a folder of instances, or one `.dcm`) or `paths` (pipe-separated selection) |
 | Hdf5 | `path` (an `.h5`, `.hdf5` or `.he5` file, on disk or inside an archive; a path continuing into the file also selects that object), `node` (optional — the object to select, e.g. `/group/dataset`; location, not identity: an open re-points the tab) |
@@ -373,6 +373,31 @@ the feature DI builds that one per `WorkspaceRuntime` and hands it to any featur
 contract — null where no feature ships one, so the asker takes it as optional, and refused where two do. `IPageTexts`
 is one: the Conversion feature serves the text of pictured pages, and the PDF and image viewers hand it to their
 assistants without referencing that feature.
+
+## A feature's plug-ins — `[Subfeature]`
+
+Where a feature has several backends of one kind — Network's discovery layers, USB Probe's tools, the Writing page's formats —
+each is a **sub-feature**: a class in an assembly of its own (`Nexaflow.Features.<Host>.<Name>`) that implements a contract the
+host defines and is marked `[Subfeature("<host>", "<id>")]` (`Nexaflow.Plugins.Contracts`), with a `DisplayName`, an `Order`
+and a `Description` written for the reader and the assistant alike. The host never names one. `FeatureCatalog` reads the
+attribute in its scan without building the type, and the host asks for its plug-ins as `IReadOnlyList<ISubfeatureHandle<T>>` in
+its constructor: listed and ordered while their assemblies are still unloaded, each built through the feature DI the first time
+its `Value` is read.
+
+- **Where the contract lives.** No feature references another — a plug-in its host included — so the contract sits in a leaf
+  both reference: `Nexaflow.IO.Network` for Network's probes, `Nexaflow.IO.Documents` for Writing's `IWritingFormat`.
+- **Shipping one.** The app references the plug-in's project beside its host's (`Nexaflow.Shell.csproj`), and so does the test
+  suite of its subject. Its `Localization/` folder is packed into the language packs as any project's is.
+- **Its id is stable.** It keys the reader's choice to turn a plug-in off, anything kept for it, and whatever the host names it
+  by — a Writing tab's `format` parameter is a format's id.
+- **Guarded** by the host's plug-in rules (`NetworkPluginRulesTests`, `WritingPluginRulesTests`): every plug-in assembly
+  declares one, its ids are its own, and each describes itself.
+
+The Writing page is the worked example. One page kind, `Writing`, opens, holds, watches and saves a document, and asks its
+format only what differs between formats: the language it is written in and read by, its views, whether it has an outline, its
+footer (`IWritingTally`), the units the assistant reads and edits it in (`UnitsOf`), and what Save as offers. Markdown
+(`Nexaflow.Features.Writing.Markdown`) and rich text (`Nexaflow.Features.Writing.Rtf`) are its sub-features; plain text is
+built in, for a text file opened **As Writing**. Each format is toolkit-free — it says what a document is, and the page draws it.
 
 ## Converting content — `IContentConversion`
 

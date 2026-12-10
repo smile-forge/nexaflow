@@ -35,6 +35,13 @@ Reload asks before your changes are lost. [Show me](locate:Writing_Reload)
   follows the new file.
 - An unsaved document shows `*` in its tab title and **Unsaved changes** in the footer.
 
+## Asking the assistant
+
+The assistant reads and writes the document a line of its source at a time — a paragraph at a time for a rich-text
+document, whose formatting it never sees or types. What it writes starts editing, just as pressing **Edit** does, and goes
+into the same document you write in: you see it as it is written, `Ctrl`+`Z` takes it back, and nothing reaches the file
+until it is saved. While another program is writing the file, it writes nothing, and says why.
+
 ## Opening a text file as writing
 
 A `.txt` file opens as text by default. Choose **As Writing** in the file's actions to open it on a Writing page instead:
