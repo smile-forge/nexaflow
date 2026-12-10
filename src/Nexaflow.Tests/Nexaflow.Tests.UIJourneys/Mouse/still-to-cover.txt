@@ -7,20 +7,16 @@
 # page
 
 # shell
-shell:background-tasks
-shell:binding-error-log
-shell:chat-interface
-shell:chrome-jumplist
-shell:chrome-prompts
-shell:crash-log
-shell:feature-startup
-shell:safety-log
-shell:shell-clipboard
-shell:shell-session
-shell:shell-ui-timers
-shell:window-handling
+shell:background-tasks   only an AI request, a WSL start or a local model's conversion starts one; the AI suite's journeys reach them
+shell:binding-error-log  internal: nothing on screen to click
+shell:chrome-jumplist    on the taskbar's menu, outside the app's window
+shell:crash-log          internal: nothing on screen to click
+shell:feature-startup    internal: nothing on screen to click
+shell:safety-log         an Options switch and a file; the UX suite's Options journey reaches the switch
+shell:shell-session      internal: nothing on screen to click
+shell:shell-ui-timers    internal: nothing on screen to click
 
-# viewer
+# viewer — extensions the sample corpus has no file of: each is covered by the sweep once test-samples holds one
 viewer:.3d
 viewer:.3ds
 viewer:.3gp
