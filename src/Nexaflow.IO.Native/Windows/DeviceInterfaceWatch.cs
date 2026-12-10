@@ -1,7 +1,9 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
-namespace Nexaflow.IO.Common.Hardware;
+using Nexaflow.IO.Common.Hardware;
+
+namespace Nexaflow.IO.Native.Windows;
 
 /// <summary>
 /// Windows telling of a device interface of one class arriving or going (CM_Register_Notification with a device-interface

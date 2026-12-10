@@ -1,6 +1,7 @@
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 
+using Nexaflow.IO.Common.Shell;
 using Nexaflow.Localization;
 using Nexaflow.Shell.Themes;
 using Nexaflow.Visuals.Avalonia.Common.Theming;
@@ -70,13 +71,18 @@ public sealed partial class ShellConfigViewModel : ObservableObject
     private readonly SessionLogProvider _sessionLog;
     private readonly ShellAppearance _appearance;
 
+    private readonly ILoginStartup _loginStartup;
+
     /// <param name="cfg">The config the page shows and saves into.</param>
     /// <param name="language">The session's UI language, whose installed packs the picker offers.</param>
     /// <param name="sessionLog">The session's log, which the safety-logging choice opens and closes as it is applied.</param>
     /// <param name="appearance">How windows look, which the theme, battery and size choices apply to as they are saved.</param>
-    public ShellConfigViewModel(ShellConfig cfg, LanguageManager language, SessionLogProvider sessionLog, ShellAppearance appearance)
+    /// <param name="loginStartup">The sign-in entry the start-at-login toggle writes.</param>
+    public ShellConfigViewModel(ShellConfig cfg, LanguageManager language, SessionLogProvider sessionLog, ShellAppearance appearance,
+                                ILoginStartup loginStartup)
     {
         Config          = cfg;
+        _loginStartup   = loginStartup;
         _sessionLog     = sessionLog;
         _appearance     = appearance;
         LanguageOptions = language.Available;
@@ -126,7 +132,7 @@ public sealed partial class ShellConfigViewModel : ObservableObject
         cfg.SafetyLogging              = SafetyLogging;
 
         // The login Run entry follows the toggle (it takes effect next login).
-        LoginAutoStartService.Set(PrestartAtLogin);
+        _loginStartup.Set(PrestartAtLogin);
 
         _appearance.Apply(cfg);
         _sessionLog.Apply(SafetyLogging);

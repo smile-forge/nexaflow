@@ -1,4 +1,6 @@
 
+using Nexaflow.IO.Common.Shell;
+
 namespace Nexaflow.Session.Services;
 
 /// <summary>What a shell window is given of the session it runs in.</summary>
@@ -34,4 +36,5 @@ public sealed record WindowServices(
     WorkspaceManager SavedWorkspaces,
     AppUpdates Updates,
     ShellLogging Logging,
-    WorkspaceWindows WorkspaceWindows);
+    WorkspaceWindows WorkspaceWindows,
+    ILoginStartup LoginStartup);

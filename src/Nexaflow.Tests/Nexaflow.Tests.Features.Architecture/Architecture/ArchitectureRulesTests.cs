@@ -166,7 +166,7 @@ public class ArchitectureRulesTests
     /// with none in the tree it says that nothing was checked rather than passing.
     /// </summary>
     [TestMethod]
-    public void Location_backends_reference_only_IO_Common_and_IO_Terminal()
+    public void Location_backends_reference_only_IO_Common_IO_Native_and_IO_Terminal()
     {
         var inTree = Directory.GetDirectories(Path.Combine(RepoRoot.Locate(), "src"), "Nexaflow.IO.Location.*")
                               .Select(Path.GetFileName)
@@ -184,8 +184,8 @@ public class ArchitectureRulesTests
             Assert.Inconclusive("No Nexaflow.IO.Location.* backend exists yet, so nothing was checked.");
 
         // IO.Common for the contract; IO.Terminal for a shell on this computer's own ConPTY, which a backend whose host is
-        // this PC (WSL) runs its shell in.
-        string[] allowed = ["Nexaflow.IO.Common", "Nexaflow.IO.Terminal"];
+        // this PC (WSL) runs its shell in; IO.Native for a backend of one OS (WPD, WSL), which uses its OS's parts directly.
+        string[] allowed = ["Nexaflow.IO.Common", "Nexaflow.IO.Native", "Nexaflow.IO.Terminal"];
         var offenders = backends
             .SelectMany(a => a.GetReferencedAssemblies()
                               .Where(r => r.Name!.StartsWith("Nexaflow.", StringComparison.Ordinal) && !allowed.Contains(r.Name))
@@ -193,8 +193,33 @@ public class ArchitectureRulesTests
             .ToList();
 
         Assert.AreEqual(0, offenders.Count,
-            "A location backend references IO.Common, IO.Terminal and its own packages, nothing else of Nexaflow's. " +
+            "A location backend references IO.Common, IO.Native, IO.Terminal and its own packages, nothing else of Nexaflow's. " +
             $"Offenders: {string.Join(", ", offenders)}");
+    }
+
+    /// <summary>
+    /// <c>Nexaflow.IO.Native</c> is this OS's answer to what .NET does not answer, and what is portable reaches it through the
+    /// interfaces IO.Common defines, handed in. So only what composes the app (Host, and the app itself), the tests, and a project
+    /// that exists for one OS (<see cref="NativeCallsRatchetTests.OneOsProjects"/>) reference it.
+    /// </summary>
+    [TestMethod]
+    public void Only_the_composition_the_tests_and_one_OS_projects_reference_IO_Native()
+    {
+        string[] composing = ["Nexaflow.Host", "Nexaflow.Shell", "Nexaflow.IO.Native"];
+        var offenders = Directory.EnumerateFiles(Path.Combine(RepoRoot.Locate(), "src"), "*.csproj", SearchOption.AllDirectories)
+            .Where(project => !CodeWithoutComments.IsBuildOutput(project))
+            .Where(project => CodeWithoutComments.Read(project).Contains(@"Nexaflow.IO.Native\Nexaflow.IO.Native.csproj", StringComparison.OrdinalIgnoreCase))
+            .Select(project => Path.GetFileNameWithoutExtension(project))
+            .Where(name => !name.StartsWith("Nexaflow.Tests", StringComparison.Ordinal)
+                           && !composing.Contains(name, StringComparer.Ordinal)
+                           && !NativeCallsRatchetTests.OneOsProjects.Contains(name, StringComparer.Ordinal))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.AreEqual(0, offenders.Count,
+            "These reference Nexaflow.IO.Native, which only the composition, the tests and a one-OS project may: "
+          + string.Join(", ", offenders)
+          + ". Take the IO.Common interface instead, handed in by the host (a feature: by its constructor).");
     }
 
     /// <summary>

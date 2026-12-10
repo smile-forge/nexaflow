@@ -1,6 +1,8 @@
 using System.Runtime.Versioning;
 
-namespace Nexaflow.IO.Common.Hardware;
+using Nexaflow.IO.Common.Hardware;
+
+namespace Nexaflow.IO.Native.Windows;
 
 /// <summary>
 /// The phones and cameras Windows makes portable devices of (Windows Portable Devices, over MTP or PTP), as the configuration

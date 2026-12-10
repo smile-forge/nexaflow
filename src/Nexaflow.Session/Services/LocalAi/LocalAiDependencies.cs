@@ -3,6 +3,7 @@ using Nexaflow.AiHost.Client;
 using Nexaflow.Features.Common.Dependencies;
 using Nexaflow.Localization.Formatting;
 using Nexaflow.Localization;
+using Nexaflow.IO.Common.Hardware;
 
 namespace Nexaflow.Session.Services.LocalAi;
 
@@ -12,7 +13,8 @@ namespace Nexaflow.Session.Services.LocalAi;
 
 /// <summary>An NVIDIA GPU with memory of its own: where Nexaflow's own models run, where there is one.</summary>
 /// <param name="host">The AI host's reading of the machine, which the GPU is judged from.</param>
-internal sealed class NvidiaGpuDependency(AiHostReading host) : IExternalDependency
+/// <param name="hardware">The adapters on this machine, read each time the component is probed.</param>
+internal sealed class NvidiaGpuDependency(AiHostReading host, IComputeHardware hardware) : IExternalDependency
 {
     public string Id          => "nvidia-gpu";
     public string DisplayName => Str.Get("Shell.Components.NvidiaGpu.Name");
@@ -20,7 +22,7 @@ internal sealed class NvidiaGpuDependency(AiHostReading host) : IExternalDepende
     public ExternalDependencyKind Kind => ExternalDependencyKind.Optional;
     public string? InstallUrl => null;
 
-    public ExternalDependencyStatus Probe() => LocalAiRequirements.Judged(host.Now(), host => LocalAiRequirements.Gpu(host.Machine, LocalAiRequirements.Adapters));
+    public ExternalDependencyStatus Probe() => LocalAiRequirements.Judged(host.Now(), host => LocalAiRequirements.Gpu(host.Machine, hardware.Probe()));
 }
 
 /// <summary>NVIDIA's driver, new enough for the CUDA the pack's libraries are built for.</summary>

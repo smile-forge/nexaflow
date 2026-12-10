@@ -20,8 +20,7 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.15" />
     <PackageReference Include="StageKit.Updatum" Version="0.4.1" />
-    <!-- The configuration's secrets, sealed to this user with DPAPI. -->
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.13" />
+
   </ItemGroup>
 
   <ItemGroup>

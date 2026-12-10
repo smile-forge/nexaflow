@@ -34,6 +34,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- Whether a folder is a sync root (CloudPlaceholders): the Windows file system's own meaning, used directly. -->
+    <ProjectReference Include="..\..\Nexaflow.IO.Native\Nexaflow.IO.Native.csproj" />
     <!-- [ViewFor], ModelHost, ModalCard, {loc:Str}, the drop and clipboard routing, the menus at the pointer and the
          grid (NexaGrid) with its theme. -->
     <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />

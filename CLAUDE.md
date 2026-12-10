@@ -70,7 +70,8 @@ src/
   Nexaflow.Visuals.Avalonia.Text/     the text surface over that engine — NexaTextSurface paints and maps input; never hand-roll a text control
   Nexaflow.Terminal/                  the terminal engine, toolkit- and IO-free: the VT screen, its colours, and the display a terminal surface draws
   Nexaflow.Visuals.Avalonia.Terminal/ the Avalonia terminal surface (NexaTerminalSurface) over that display, handing what is typed to the page
-  Nexaflow.IO.Common/                 toolkit-free IO leaves: encoding, glob, hashing, codec/archive contracts, VFS, file watching, the shell's file types, icons and cloud statuses
+  Nexaflow.IO.Common/                 toolkit-free, OS-free IO leaves: encoding, glob, hashing, codec/archive contracts, VFS, file watching, the caches of the shell's file types, icons and cloud statuses — and the interfaces for what only the OS answers
+  Nexaflow.IO.Native/                 what this OS answers that .NET does not: IO.Common's OS interfaces implemented, a folder per OS (Windows/), made once as NativeSystem
   Nexaflow.IO.Terminal/               PTY host, shells, a shell's life as a TerminalSession, and the console's toolkit-free logic
   Nexaflow.Media/                     toolkit-free media: codecs carried as our own memory-safe source, a folder each with its licence (Jbig2, Jpeg, Jpeg2000), and Windows' own sound and video stack — Audio (WASAPI speech; any sound file decoded, converted and played, Ogg Vorbis and Opus by NVorbis and Concentus), Video (MP4 written)
   Nexaflow.Syntax/                    tree-sitter engine + StructuralEdit; grammars built from submodules (externals.md)
@@ -306,6 +307,9 @@ how many steps it takes far more than by how fast nfi is. Fewer, larger steps �
   instead). Read [externals.md](docs/externals.md) before touching one; use `git -C external/<name> …`.
 - Shared non-contract code goes in `Nexaflow.Visuals.*` / `Nexaflow.IO.*` / `Nexaflow.Media` / `Nexaflow.Syntax`,
   never `Features.Common`.
+- The OS is called from `Nexaflow.IO.Native` (a folder per OS), the Shell's `Platform/`, or a project that exists for
+  one OS — nowhere else. What is portable takes the IO.Common interface, handed in by the host
+  (`NativeCallsRatchetTests`, a ratchet over `native-calls-elsewhere.txt` that can only shrink).
 - `Nexaflow.Visuals.*` renders: it never references `Nexaflow.IO.*` or a feature. What it needs read is a contract its
   engine defines (`IContentPictures` in `Nexaflow.Markdown`), filled by the feature through IO
   (`AssemblyBoundaryRatchetTests`, a ratchet over `rendering-reaching-io.txt` that can only shrink).

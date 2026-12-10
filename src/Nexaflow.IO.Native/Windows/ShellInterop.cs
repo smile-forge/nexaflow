@@ -2,7 +2,9 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Nexaflow.Icons;
 
-namespace Nexaflow.IO.Common.Shell;
+using Nexaflow.IO.Common.Shell;
+
+namespace Nexaflow.IO.Native.Windows;
 
 /// <summary>
 /// What the shell says about a file, or about a kind of file: its icon and its type name, through <c>SHGetFileInfo</c>,

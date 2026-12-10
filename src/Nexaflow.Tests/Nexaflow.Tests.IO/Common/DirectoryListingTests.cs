@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using Nexaflow.IO.Common.Cloud;
 using Nexaflow.IO.Common.Listing;
+using Nexaflow.IO.Native.Windows;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.IO.Common;
@@ -38,7 +39,7 @@ public class DirectoryListingTests
     [TestMethod]
     public void ItListsWhatDirectoryInfoLists_NameForName()
     {
-        var listed = DirectoryListing.Enumerate(_folder).ToDictionary(entry => entry.Name);
+        var listed = new DirectoryListing().Enumerate(_folder).ToDictionary(entry => entry.Name);
         var known  = new DirectoryInfo(_folder).EnumerateFileSystemInfos().ToList();
 
         Assert.AreEqual(known.Count, listed.Count, "and nothing else — not '.' or '..'");
@@ -54,7 +55,7 @@ public class DirectoryListingTests
     [TestMethod]
     public void OutsideASyncedFolder_NothingIsACloudFile()
     {
-        Assert.IsTrue(DirectoryListing.Enumerate(_folder).All(entry => entry.CloudState == CloudFileState.None));
+        Assert.IsTrue(new DirectoryListing().Enumerate(_folder).All(entry => entry.CloudState == CloudFileState.None));
         Assert.IsFalse(CloudPlaceholders.IsInSyncRoot(_folder));
     }
 
@@ -63,7 +64,7 @@ public class DirectoryListingTests
     {
         var missing = Path.Combine(_folder, "nowhere");
 
-        Assert.ThrowsExactly<DirectoryNotFoundException>(() => DirectoryListing.Enumerate(missing).ToList());
+        Assert.ThrowsExactly<DirectoryNotFoundException>(() => new DirectoryListing().Enumerate(missing).ToList());
     }
 
     // ── What a listing's placeholder state says ─────────────────────────────────

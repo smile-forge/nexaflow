@@ -61,7 +61,8 @@ internal sealed class ShellRequestQueue<TKey, TResult> where TKey : notnull wher
             if (_worker is null)
             {
                 _worker = new Thread(Work) { IsBackground = true, Name = _threadName, Priority = ThreadPriority.BelowNormal };
-                _worker.SetApartmentState(ApartmentState.STA);
+                // The shell's COM objects want a single-threaded apartment; no other OS has apartments to ask for.
+                if (OperatingSystem.IsWindows()) _worker.SetApartmentState(ApartmentState.STA);
                 _worker.Start();
             }
             Monitor.Pulse(_gate);

@@ -72,6 +72,11 @@ A platform may carry a version (`windows10.0.19041`): the OS must be at least th
 each assembly declared and the runtime it was built on, so an index from another OS, or from before an update that
 brings a passed-over feature's version within reach, is built again.
 
+A feature that needs what only the OS answers takes the IO.Common interface by its constructor — the host provides
+`ISerialPorts` and `IPictureDecoder` — and so runs wherever `Nexaflow.IO.Native` implements it. A feature that exists for
+one OS (the Windows file system, a portable device) may reference `Nexaflow.IO.Native` and use that OS's folder directly;
+it is named in `NativeCallsRatchetTests.OneOsProjects`, which both architecture rules read.
+
 ---
 
 ## The entry point — `IPageRegistration`
@@ -570,8 +575,9 @@ its `Fallback` glyph until the shell's icon is in hand. Behind it, `ShellFileIco
 each file that draws its own icon (a program, a shortcut, a customised folder) by its path, on one background thread
 that waits for a scroll to settle and draws the rows on screen first — so a virtualised list asks only for what is in
 view, and a recycled row is never handed its old path's icon. A Type column takes its text from
-`ShellFileTypes.NameFor`, the shell's own name for the kind ("Text Document"), safe to call from a background enumerator.
-`ShellFileIcons`, `ShellResourceIcons` and `ShellFileTypes` name no UI toolkit (`IO.Common`'s Shell namespace): an icon
+`NativeBinding.FileTypes.NameFor`, the OS's own name for the kind ("Text Document"), safe to call from a background
+enumerator. `ShellFileIcons`, `ShellResourceIcons` and the type names name no UI toolkit and no OS (`IO.Common`'s Shell
+namespace; what draws and names them is `Nexaflow.IO.Native`'s): an icon
 arrives as a `ShellIconPixels`, posted to the asking thread through its `IAnswerThread` — both `Nexaflow.Icons`', with
 the `FileIconQuery` a row asks with — and `FileIcon` and `ResourceIcon` turn each buffer into a bitmap once with
 `ShellIconBitmaps`.
@@ -579,7 +585,8 @@ the `FileIconQuery` a row asks with — and `FileIcon` and `ResourceIcon` turn e
 
 **A file list in a cloud-synced folder shows sync status with `CloudStatusIcon`** (`Nexaflow.Visuals.Avalonia.Icons`), beside
 `FileIcon`. Read the folder
-with `DirectoryListing` (`IO.Common.Listing`), not `DirectoryInfo`: it keeps each entry's reparse tag, so every
+through the file system (`VirtualFileSystem`), whose `IDirectoryLister` (`IO.Common.Listing`) is the OS's, not with
+`DirectoryInfo`: on Windows it keeps each entry's reparse tag, so every
 `ListedEntry` already carries its `CloudState` — online only, available, always kept, sync pending — with no call per
 file. Bind that as `Listed`, the path as `Path`, and a revision the list moves on when the shell says the file changed
 as `Revision`. The provider's own word (errors, transfers, excluded, sharing) costs a property read per file, so the

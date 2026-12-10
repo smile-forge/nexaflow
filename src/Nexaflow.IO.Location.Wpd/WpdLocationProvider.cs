@@ -2,6 +2,7 @@ using System.Runtime.Versioning;
 
 using Nexaflow.IO.Common.Hardware;
 using Nexaflow.IO.Common.Locations;
+using Nexaflow.IO.Native.Windows;
 
 namespace Nexaflow.IO.Location.Wpd;
 

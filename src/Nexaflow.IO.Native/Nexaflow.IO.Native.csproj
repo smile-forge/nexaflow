@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    What the operating system answers that .NET does not, one folder per OS (Windows/), each type in it marked for its OS.
+    NativeSystem.ForThisMachine() is the one way in: the whole surface a new OS has to answer is that one record. The
+    interfaces it fills live in Nexaflow.IO.Common, so what uses them references IO.Common alone and is handed them; only
+    what is Windows by nature (a Windows feature, a WPD or WSL backend, the terminal's ConPTY host) uses Windows/ directly.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <!-- A call into an OS's folder from outside one, unguarded, is an error: that is the line this project keeps. -->
+    <WarningsAsErrors>$(WarningsAsErrors);CA1416</WarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The configuration's secrets, sealed to this user with DPAPI. -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.13" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nexaflow.Tests.IO" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Core" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Features.WindowsOS" />
+  </ItemGroup>
+
+</Project>

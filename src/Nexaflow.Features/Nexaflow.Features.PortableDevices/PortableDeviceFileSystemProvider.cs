@@ -3,7 +3,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.FileSystems;
 using Nexaflow.FilePane;
 using Nexaflow.IO.Common;
-using Devices = Nexaflow.IO.Common.Hardware.PortableDevices;
+using Devices = Nexaflow.IO.Native.Windows.PortableDevices;
 using Nexaflow.Localization;
 
 namespace Nexaflow.Features.PortableDevices;

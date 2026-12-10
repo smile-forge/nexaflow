@@ -10,7 +10,8 @@ namespace Nexaflow.Features.Serial;
 /// Advertises the serial terminal: one tab per COM port (<c>port</c> says which), or a tab that picks one. Defining it
 /// opens nothing — the port is opened only when the user, or the agent with the user's approval, connects.
 /// </summary>
-public sealed class SerialPageRegistration(IShellServices shell) : IPageRegistration
+/// <param name="ports">The machine's serial ports, as the OS lists them.</param>
+public sealed class SerialPageRegistration(IShellServices shell, ISerialPorts ports) : IPageRegistration
 {
     public const string PortParam = "port";
 
@@ -36,7 +37,7 @@ public sealed class SerialPageRegistration(IShellServices shell) : IPageRegistra
 
         page.ViewModelFactory = () =>
         {
-            var vm = new SerialViewModel(new SystemSerialLink(), SerialPortCatalog.List, shell, port);
+            var vm = new SerialViewModel(new SystemSerialLink(), ports.List, shell, port);
             vm.PortChanged += () =>
             {
                 page.Title = vm.Title;

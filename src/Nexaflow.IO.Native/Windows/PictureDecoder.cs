@@ -2,13 +2,9 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Runtime.Versioning;
 
-namespace Nexaflow.IO.Common.Imaging;
+using Nexaflow.IO.Common.Imaging;
 
-/// <summary>A picture as 8-bit RGB: <see cref="Rgb"/> row by row, three bytes a pixel.</summary>
-public sealed record RgbPicture(int Width, int Height, byte[] Rgb);
-
-/// <summary>A picture's transparency: <see cref="Alpha"/> row by row, a byte a pixel, 255 opaque.</summary>
-public sealed record AlphaPicture(int Width, int Height, byte[] Alpha);
+namespace Nexaflow.IO.Native.Windows;
 
 /// <summary>
 /// Reads a picture in any format Windows reads — PNG, JPEG, WebP, and whatever codecs are installed — through the
@@ -17,7 +13,7 @@ public sealed record AlphaPicture(int Width, int Height, byte[] Alpha);
 /// the first frame of an animated or multi-page picture is the one read.
 /// </summary>
 [SupportedOSPlatform("windows")]
-public static class PictureDecoder
+public sealed class PictureDecoder : IPictureDecoder
 {
     private static readonly Guid FactoryClass = new("cacaf262-9370-4615-a13b-9f5539da4c0a");
     private static readonly Guid Rgb24 = new("6fddc324-4e03-4bfe-b185-3d77768dc90d");
@@ -28,7 +24,7 @@ public static class PictureDecoder
     private const int PaletteCustom = 0;
 
     /// <exception cref="InvalidDataException">Windows reads no picture from <paramref name="encoded"/>.</exception>
-    public static RgbPicture DecodeRgb(byte[] encoded)
+    public RgbPicture DecodeRgb(byte[] encoded)
     {
         var (width, height, rgb) = Decode(encoded, Rgb24, 3);
         return new RgbPicture(width, height, rgb);
@@ -37,7 +33,7 @@ public static class PictureDecoder
     /// <summary>A picture's transparency alone: a byte a pixel, row by row, 0 where it is wholly transparent and 255 where it
     /// is opaque — for a mask whose transparent part says what is drawn again. A picture with no transparency is opaque.</summary>
     /// <exception cref="InvalidDataException">Windows reads no picture from <paramref name="encoded"/>.</exception>
-    public static AlphaPicture DecodeAlpha(byte[] encoded)
+    public AlphaPicture DecodeAlpha(byte[] encoded)
     {
         var (width, height, rgba) = Decode(encoded, Rgba32, 4);
         var alpha = new byte[width * height];

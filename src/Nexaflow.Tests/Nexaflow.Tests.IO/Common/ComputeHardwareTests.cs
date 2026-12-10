@@ -1,4 +1,5 @@
 using Nexaflow.IO.Common.Hardware;
+using Nexaflow.IO.Native.Windows;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.IO.Common;
@@ -12,7 +13,7 @@ public class ComputeHardwareTests
     public void ProbingThisMachine_NeverThrows()
     {
         if (!OperatingSystem.IsWindows()) return;
-        var report = ComputeHardware.Probe();
+        var report = new ComputeHardware().Probe();
         Assert.IsNotNull(report.Adapters);
     }
 

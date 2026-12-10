@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.ClientTools;
+using Nexaflow.IO.Common.Shell;
 
 namespace Nexaflow.Assistant.ShellAi;
 
@@ -10,7 +11,8 @@ namespace Nexaflow.Assistant.ShellAi;
 /// "Allow AI to view other windows" security setting: withheld entirely on <c>No</c>, and confirmed
 /// with the user at invoke time on <c>Prompt</c>.
 /// </summary>
-public sealed class GetOpenWindowsTool(IShellServices shell, SecurityConfig security) : IClientTool
+/// <param name="windows">The desktop's windows, as the OS lists them.</param>
+public sealed class GetOpenWindowsTool(IShellServices shell, SecurityConfig security, IDesktopWindowList windows) : IClientTool
 {
     public string Name => "get_open_windows";
     public string Description => "List the titles of other application windows the user currently has open on their desktop.";
@@ -31,7 +33,7 @@ public sealed class GetOpenWindowsTool(IShellServices shell, SecurityConfig secu
                     "The user declined to share the list of their open windows.");
         }
 
-        var titles = DesktopWindows.VisibleTitles();
+        var titles = windows.VisibleTitles(cap: 100);
         if (titles.Count == 0)
             return ToolResult.Ok("no windows", "No other titled windows are currently open.");
 

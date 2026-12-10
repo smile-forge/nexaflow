@@ -1,4 +1,5 @@
 using Nexaflow.IO.Common.Hardware;
+using Nexaflow.IO.Native.Windows;
 using Nexaflow.Tests.Fixtures;
 
 namespace Nexaflow.Tests.IO.Common;
@@ -11,7 +12,7 @@ public class SerialPortCatalogTests
     [TestMethod]
     public void EveryPort_IsListedOnce_InNumberOrder()
     {
-        var ports = SerialPortCatalog.List();
+        var ports = new SerialPortCatalog().List();
         if (ports.Count == 0) Assert.Inconclusive("no COM ports on this machine");
 
         Assert.AreEqual(ports.Count, ports.Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count());
