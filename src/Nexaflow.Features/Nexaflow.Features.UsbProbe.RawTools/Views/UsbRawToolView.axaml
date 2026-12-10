@@ -1,0 +1,230 @@
+<!--
+    The raw access tile: what sending to a device can do; while the function is held, the way to let it go; its endpoints; a
+    control-transfer console with the standard reads ready-made (an OUT transfer asks first, a class or vendor one warns); a
+    reader for an IN endpoint; a writer for an OUT one, once or repeated (asks first); and the session's every transfer, newest
+    first, saved as text.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:r="using:Nexaflow.Features.UsbProbe.RawTools"
+             xmlns:raw="using:Nexaflow.IO.Usb.Raw"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
+             x:Class="Nexaflow.Features.UsbProbe.RawTools.Views.UsbRawToolView"
+             x:DataType="r:UsbRawTool">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.heading">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Margin" Value="0,10,0,4"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.label">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="0,0,0,2"/>
+        </Style>
+        <Style Selector="StackPanel.field">
+            <Setter Property="Margin" Value="0,0,8,6"/>
+        </Style>
+        <Style Selector="TextBox.hex">
+            <Setter Property="FontFamily" Value="Consolas"/>
+        </Style>
+        <Style Selector="SelectableTextBlock.note">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style Selector="SelectableTextBlock.warning">
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style Selector="TextBlock.cell">
+            <Setter Property="Margin" Value="8,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.cell.muted">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.cell.fixed">
+            <Setter Property="FontFamily" Value="Consolas"/>
+        </Style>
+        <Style Selector="TextBlock.cell.failed">
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel>
+        <SelectableTextBlock Classes="warning" Text="{loc:Str RawTools.Raw.Warning}"/>
+        <DockPanel Margin="0,6,0,0" IsVisible="{Binding IsOpen}">
+            <Button DockPanel.Dock="Right" Classes="row" Margin="8,0,0,0" Content="{loc:Str RawTools.Raw.Button.LetGo}" Command="{Binding LetGoCommand}"
+                    AutomationProperties.AutomationId="UsbRaw_LetGo"/>
+            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{loc:Str RawTools.Raw.Held}" Foreground="{DynamicResource TextMutedBrush}"/>
+        </DockPanel>
+
+        <!-- ══ Its endpoints ══ -->
+        <TextBlock Classes="heading" Text="{loc:Str RawTools.Raw.Section.Endpoints}"/>
+        <tables:NexaGrid ItemsSource="{Binding Pipes}" MaxHeight="130" RowHeight="24" CanCopyRows="True"
+                         Background="{DynamicResource Surface2Brush}" BorderThickness="0"
+                         AutomationProperties.AutomationId="UsbRaw_Pipes">
+            <tables:NexaGridTemplateColumn x:DataType="r:RawPipeRow" Header="{loc:Str RawTools.Raw.Column.Endpoint}" Width="80" SortKey="Address" Text="{Binding Endpoint}" NamesRow="True">
+                <DataTemplate x:DataType="r:RawPipeRow"><TextBlock Classes="cell fixed" Text="{Binding Endpoint}"/></DataTemplate>
+            </tables:NexaGridTemplateColumn>
+            <tables:NexaGridTemplateColumn x:DataType="r:RawPipeRow" Header="{loc:Str RawTools.Raw.Field.Direction}" Width="80" SortKey="Direction" Text="{Binding Direction}">
+                <DataTemplate x:DataType="r:RawPipeRow"><TextBlock Classes="cell muted" Text="{Binding Direction}"/></DataTemplate>
+            </tables:NexaGridTemplateColumn>
+            <tables:NexaGridTemplateColumn x:DataType="r:RawPipeRow" Header="{loc:Str RawTools.Raw.Field.Type}" Width="100" SortKey="Type" Text="{Binding Type}">
+                <DataTemplate x:DataType="r:RawPipeRow"><TextBlock Classes="cell muted" Text="{Binding Type}"/></DataTemplate>
+            </tables:NexaGridTemplateColumn>
+            <tables:NexaGridTemplateColumn x:DataType="r:RawPipeRow" Header="{loc:Str RawTools.Raw.Column.MaxPacket}" Width="110" SortKey="MaxPacketSize" Text="{Binding MaxPacketSize}">
+                <DataTemplate x:DataType="r:RawPipeRow"><TextBlock Classes="cell muted fixed" Text="{Binding MaxPacketSize}"/></DataTemplate>
+            </tables:NexaGridTemplateColumn>
+            <tables:NexaGridTemplateColumn x:DataType="r:RawPipeRow" Header="{loc:Str RawTools.Raw.Column.Interface}" Width="90" SortKey="InterfaceNumber" Text="{Binding InterfaceNumber}">
+                <DataTemplate x:DataType="r:RawPipeRow"><TextBlock Classes="cell muted fixed" Text="{Binding InterfaceNumber}"/></DataTemplate>
+            </tables:NexaGridTemplateColumn>
+        </tables:NexaGrid>
+
+        <!-- ══ R3: a control transfer, from a ready-made standard read or typed in. OUT asks first. ══ -->
+        <TextBlock Classes="heading" Text="{loc:Str RawTools.Raw.Section.Console}"/>
+        <WrapPanel>
+            <StackPanel Classes="field">
+                <TextBlock Classes="label" Text="{loc:Str RawTools.Raw.Field.Template}"/>
+                <ComboBox Width="230" ItemsSource="{Binding Templates}" SelectedItem="{Binding SelectedTemplate}"
+                          DisplayMemberBinding="{Binding Name, x:DataType=raw:UsbRequestTemplate}"
+                          AutomationProperties.AutomationId="UsbRaw_Template"/>
+            </StackPanel>
+            <StackPanel Classes="field">
+                <TextBlock Classes="label" Text="{loc:Str RawTools.Raw.Field.Direction}"/>
+                <ComboBox Width="80" ItemsSource="{Binding Directions}" SelectedValue="{Binding Direction}"
+                          DisplayMemberBinding="{ReflectionBinding Label}" SelectedValueBinding="{ReflectionBinding Value}"
+                          AutomationProperties.AutomationId="UsbRaw_Direction"/>
+            </StackPanel>
+            <StackPanel Classes="field">
+                <TextBlock Classes="label" Text="{loc:Str RawTools.Raw.Field.Type}"/>
+                <ComboBox Width="100" ItemsSource="{Binding RequestTypes}" SelectedValue="{Binding RequestType}"
+                          DisplayMemberBinding="{ReflectionBinding Label}" SelectedValueBinding="{ReflectionBinding Value}"
+                          AutomationProperties.AutomationId="UsbRaw_Type"/>
+            </StackPanel>
+            <StackPanel Classes="field">
+                <TextBlock Classes="label" Text="{loc:Str RawTools.Raw.Field.Recipient}"/>
+                <ComboBox Width="100" ItemsSource="{Binding Recipients}" SelectedValue="{Binding Recipient}"
+                          DisplayMemberBinding="{ReflectionBinding Label}" SelectedValueBinding="{ReflectionBinding Value}"
+                          AutomationProperties.AutomationId="UsbRaw_Recipient"/>
+            </StackPanel>
+            <StackPanel Classes="field">
+                <TextBlock Classes="label" Text="bRequest"/>
+                <TextBox Classes="hex" Width="80" Text="{Binding Request}" ToolTip.Tip="{loc:Str RawTools.Raw.NumberTip}"
+                         AutomationProperties.AutomationId="UsbRaw_Request"/>
+            </StackPanel>
+            <StackPanel Classes="field">
+                <TextBlock Classes="label" Text="wValue"/>
+                <TextBox Classes="hex" Width="100" Text="{Binding Value}" ToolTip.Tip="{loc:Str RawTools.Raw.NumberTip}"
+                         AutomationProperties.AutomationId="UsbRaw_Value"/>
+            </StackPanel>
+            <StackPanel Classes="field">
+                <TextBlock Classes="label" Text="wIndex"/>
+                <TextBox Classes="hex" Width="100" Text="{Binding Index}" ToolTip.Tip="{loc:Str RawTools.Raw.NumberTip}"
+                         AutomationProperties.AutomationId="UsbRaw_Index"/>
+            </StackPanel>
+            <StackPanel Classes="field" IsVisible="{Binding !IsOut}">
+                <TextBlock Classes="label" Text="wLength"/>
+                <TextBox Classes="hex" Width="80" Text="{Binding Length}" ToolTip.Tip="{loc:Str RawTools.Raw.NumberTip}"
+                         AutomationProperties.AutomationId="UsbRaw_Length"/>
+            </StackPanel>
+        </WrapPanel>
+        <DockPanel>
+            <Button DockPanel.Dock="Right" Classes="row" Content="{loc:Str RawTools.Raw.Button.SendControl}" Command="{Binding SendControlCommand}"
+                    AutomationProperties.AutomationId="UsbRaw_SendControl"/>
+            <TextBox Classes="hex" Margin="0,0,6,0" Text="{Binding Data}" IsVisible="{Binding IsOut}"
+                     PlaceholderText="{loc:Str RawTools.Raw.HexTip}" ToolTip.Tip="{loc:Str RawTools.Raw.HexTip}"
+                     AutomationProperties.AutomationId="UsbRaw_Data"/>
+        </DockPanel>
+        <SelectableTextBlock Classes="warning" Margin="0,4,0,0" Text="{loc:Str RawTools.Raw.VendorWarning}" IsVisible="{Binding NeedsWarning}"/>
+        <SelectableTextBlock Classes="note" Margin="0,4,0,0" FontFamily="Consolas" Text="{Binding ControlResult}"
+                             IsVisible="{Binding ControlResult, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+
+        <!-- ══ R4: an IN endpoint, read until paused ══ -->
+        <StackPanel IsVisible="{Binding HasInPipes}">
+            <TextBlock Classes="heading" Text="{loc:Str RawTools.Raw.Section.Reader}"/>
+            <WrapPanel>
+                <ComboBox Width="280" Margin="0,0,6,0" ItemsSource="{Binding InPipes}" SelectedItem="{Binding ReadPipe}"
+                          DisplayMemberBinding="{Binding Label, x:DataType=r:RawPipeRow}" IsEnabled="{Binding CanChooseReadPipe}"
+                          AutomationProperties.AutomationId="UsbRaw_ReadPipe"/>
+                <Button Classes="row" Content="{loc:Str RawTools.Raw.Button.Read}" Command="{Binding StartReadingCommand}"
+                        IsVisible="{Binding !IsReading}" AutomationProperties.AutomationId="UsbRaw_StartRead"/>
+                <Button Classes="row" Content="{loc:Str RawTools.Raw.Button.Pause}" Command="{Binding StopReadingCommand}"
+                        IsVisible="{Binding IsReading}" AutomationProperties.AutomationId="UsbRaw_StopRead"/>
+                <TextBlock VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource TextMutedBrush}">
+                    <Run Text="{Binding ReadCount}"/>
+                    <Run Text="{loc:Str RawTools.Raw.Packets}"/>
+                </TextBlock>
+            </WrapPanel>
+        </StackPanel>
+
+        <!-- ══ R5: an OUT endpoint, written once or repeatedly; asks first ══ -->
+        <StackPanel IsVisible="{Binding HasOutPipes}">
+            <TextBlock Classes="heading" Text="{loc:Str RawTools.Raw.Section.Writer}"/>
+            <WrapPanel>
+                <ComboBox Width="280" Margin="0,0,6,6" ItemsSource="{Binding OutPipes}" SelectedItem="{Binding WritePipe}"
+                          DisplayMemberBinding="{Binding Label, x:DataType=r:RawPipeRow}" IsEnabled="{Binding CanChooseWritePipe}"
+                          AutomationProperties.AutomationId="UsbRaw_WritePipe"/>
+                <ToggleButton Margin="0,0,6,6" IsChecked="{Binding PayloadIsText}" Content="{loc:Str RawTools.Raw.Field.AsText}"
+                              ToolTip.Tip="{loc:Str RawTools.Raw.TextTip}" AutomationProperties.AutomationId="UsbRaw_PayloadText"/>
+                <TextBlock Text="{loc:Str RawTools.Raw.Field.Repeat}" VerticalAlignment="Center" Margin="0,0,4,6" Foreground="{DynamicResource TextMutedBrush}"/>
+                <TextBox Classes="hex" Width="64" Margin="0,0,6,6" Text="{Binding Repeat}" AutomationProperties.AutomationId="UsbRaw_Repeat"/>
+                <TextBlock Text="{loc:Str RawTools.Raw.Field.Interval}" VerticalAlignment="Center" Margin="0,0,4,6" Foreground="{DynamicResource TextMutedBrush}"/>
+                <TextBox Classes="hex" Width="64" Margin="0,0,6,6" Text="{Binding IntervalMs}" AutomationProperties.AutomationId="UsbRaw_Interval"/>
+            </WrapPanel>
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Classes="row" Content="{loc:Str RawTools.Raw.Button.Write}" Command="{Binding WriteCommand}"
+                            IsVisible="{Binding !IsWriting}" AutomationProperties.AutomationId="UsbRaw_Write"/>
+                    <Button Classes="row" Content="{loc:Str RawTools.Raw.Button.StopWrite}" Command="{Binding StopWritingCommand}"
+                            IsVisible="{Binding IsWriting}" AutomationProperties.AutomationId="UsbRaw_StopWrite"/>
+                </StackPanel>
+                <TextBox Classes="hex" Margin="0,0,6,0" Text="{Binding Payload}" PlaceholderText="{loc:Str RawTools.Raw.HexTip}"
+                         ToolTip.Tip="{loc:Str RawTools.Raw.HexTip}" AutomationProperties.AutomationId="UsbRaw_Payload"/>
+            </DockPanel>
+            <SelectableTextBlock Classes="note" Margin="0,4,0,0" Text="{Binding WriteResult}"
+                                 IsVisible="{Binding WriteResult, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+        </StackPanel>
+
+        <!-- ══ R6: every transfer, newest first; the whole session is saved as text ══ -->
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,10,0,4">
+                <Button Classes="row" Content="{loc:Str RawTools.Raw.Button.Clear}" Command="{Binding ClearSessionCommand}"
+                        AutomationProperties.AutomationId="UsbRaw_ClearSession"/>
+                <Button Classes="row" Content="{loc:Str RawTools.Raw.Button.Save}" Command="{Binding SaveSessionCommand}"
+                        AutomationProperties.AutomationId="UsbRaw_SaveSession"/>
+            </StackPanel>
+            <TextBlock Classes="heading">
+                <Run Text="{loc:Str RawTools.Raw.Section.Session}"/>
+                <Run Text="{Binding TransferCount}" FontWeight="Normal" Foreground="{DynamicResource TextMutedBrush}"/>
+            </TextBlock>
+        </DockPanel>
+        <tables:NexaGrid ItemsSource="{Binding Transfers}" Height="200" RowHeight="24" SelectionMode="Extended" CanCopyRows="True"
+                         Background="{DynamicResource Surface2Brush}" BorderThickness="0"
+                         AutomationProperties.AutomationId="UsbRaw_Session">
+            <tables:NexaGridTemplateColumn x:DataType="r:RawTransferRow" Header="{loc:Str RawTools.Raw.Column.Time}" Width="96" Text="{Binding Time}" CanSort="False">
+                <DataTemplate x:DataType="r:RawTransferRow"><TextBlock Classes="cell muted fixed" Text="{Binding Time}"/></DataTemplate>
+            </tables:NexaGridTemplateColumn>
+            <tables:NexaGridTemplateColumn x:DataType="r:RawTransferRow" Header="" Width="44" Text="{Binding Direction}" CanSort="False">
+                <DataTemplate x:DataType="r:RawTransferRow"><TextBlock Classes="cell muted fixed" Text="{Binding Direction}"/></DataTemplate>
+            </tables:NexaGridTemplateColumn>
+            <tables:NexaGridTemplateColumn x:DataType="r:RawTransferRow" Header="{loc:Str RawTools.Raw.Column.Target}" Width="240" Text="{Binding Target}" NamesRow="True" CanSort="False">
+                <DataTemplate x:DataType="r:RawTransferRow"><TextBlock Classes="cell" Text="{Binding Target}" ToolTip.Tip="{Binding Target}"/></DataTemplate>
+            </tables:NexaGridTemplateColumn>
+            <tables:NexaGridTemplateColumn x:DataType="r:RawTransferRow" Header="{loc:Str RawTools.Raw.Column.Size}" Width="70" Text="{Binding Size}" CanSort="False">
+                <DataTemplate x:DataType="r:RawTransferRow"><TextBlock Classes="cell muted fixed" Text="{Binding Size}"/></DataTemplate>
+            </tables:NexaGridTemplateColumn>
+            <tables:NexaGridTemplateColumn x:DataType="r:RawTransferRow" Header="{loc:Str RawTools.Raw.Column.Result}" Width="120" Text="{Binding Result}" CanSort="False">
+                <DataTemplate x:DataType="r:RawTransferRow"><TextBlock Classes="cell muted" Classes.failed="{Binding Failed}" Text="{Binding Result}" ToolTip.Tip="{Binding Result}"/></DataTemplate>
+            </tables:NexaGridTemplateColumn>
+            <tables:NexaGridTemplateColumn x:DataType="r:RawTransferRow" Header="{loc:Str RawTools.Raw.Column.Bytes}" Width="360" Text="{Binding Hex}" CanSort="False">
+                <DataTemplate x:DataType="r:RawTransferRow"><TextBlock Classes="cell fixed" Text="{Binding Hex}" ToolTip.Tip="{Binding Hex}"/></DataTemplate>
+            </tables:NexaGridTemplateColumn>
+        </tables:NexaGrid>
+    </StackPanel>
+</UserControl>

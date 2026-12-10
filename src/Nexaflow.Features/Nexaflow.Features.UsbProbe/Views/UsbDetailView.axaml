@@ -1,0 +1,108 @@
+<!--
+    The detail pane: one location's name, path and summary; its facts; and — for anything a descriptor describes — the decoded
+    fields beside the blob they came from, the two linked by the pointer in both directions, with what the byte or field under
+    it is spelt out below.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.UsbProbe.ViewModels"
+             xmlns:v="using:Nexaflow.Features.UsbProbe.Views"
+             xmlns:ctl="using:Nexaflow.Features.UsbProbe.Controls"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             xmlns:icons="using:Nexaflow.Visuals.Avalonia.Icons"
+             xmlns:tables="using:Nexaflow.Visuals.Avalonia.Common.Tables"
+             x:Class="Nexaflow.Features.UsbProbe.Views.UsbDetailView"
+             x:DataType="v:UsbDetailView"
+             AutomationProperties.AutomationId="Usb_Detail">
+
+    <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+        <ContentControl Content="{Binding $parent[v:UsbDetailView].Detail}">
+            <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType="vm:UsbDetailViewModel">
+                    <Grid Margin="10,8,10,6" RowDefinitions="Auto,*">
+
+                        <DockPanel Grid.Row="0" Margin="0,0,0,6">
+                            <icons:IconGlyph DockPanel.Dock="Left" Icon="{Binding Icon}" FontSize="20" Foreground="{DynamicResource AccentBrush}"
+                                             Margin="0,0,10,0" VerticalAlignment="Top"/>
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <SelectableTextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                    <SelectableTextBlock Classes="note fixed" Text="{Binding Path}" Margin="10,1,0,0" VerticalAlignment="Center"
+                                                         AutomationProperties.AutomationId="Usb_DetailPath"/>
+                                </StackPanel>
+                                <SelectableTextBlock Classes="note" Text="{Binding Summary}"/>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <TabControl Grid.Row="1" Classes="sections" IsVisible="{Binding HasContent}"
+                                    SelectedIndex="{Binding $parent[v:UsbDetailView].SelectedTab, Mode=TwoWay}">
+
+                            <TabItem Header="{loc:Str UsbProbe.Detail.Overview}" IsVisible="{Binding HasFacts}"
+                                     AutomationProperties.AutomationId="Usb_Tab_Overview">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <v:UsbFactsView Margin="0,6,0,0" Groups="{Binding FactGroups}"/>
+                                </ScrollViewer>
+                            </TabItem>
+
+                            <TabItem Header="{loc:Str UsbProbe.Detail.Descriptor}" IsVisible="{Binding HasDescriptor}"
+                                     AutomationProperties.AutomationId="Usb_Tab_Descriptor">
+                                <Grid Margin="0,6,0,0" RowDefinitions="Auto,*,Auto" ColumnDefinitions="*,5,Auto">
+                                    <TextBlock Grid.Row="0" Grid.ColumnSpan="3" Classes="muted" Text="{Binding BlobCaption}" Margin="0,0,0,4"/>
+
+                                    <!-- Each field: hovering it lights its bytes. -->
+                                    <tables:NexaGrid Grid.Row="1" Grid.Column="0" MinWidth="280" ItemsSource="{Binding Fields}" RowHeight="24"
+                                                     SelectionMode="Extended" CanCopyRows="True"
+                                                     Background="{DynamicResource SurfaceBrush}" BorderThickness="0"
+                                                     PointerMoved="OnFieldsPointerMoved" PointerExited="OnFieldsPointerExited"
+                                                     AutomationProperties.AutomationId="Usb_Fields">
+                                        <tables:NexaGridTemplateColumn x:DataType="vm:UsbFieldRow" Header="{loc:Str UsbProbe.Field.Offset}" Width="48"
+                                                                       SortKey="Offset" Text="{Binding Offset}">
+                                            <DataTemplate x:DataType="vm:UsbFieldRow"><TextBlock Classes="cell muted fixed" Text="{Binding Offset}"/></DataTemplate>
+                                        </tables:NexaGridTemplateColumn>
+                                        <tables:NexaGridTemplateColumn x:DataType="vm:UsbFieldRow" Header="{loc:Str UsbProbe.Field.Name}" Width="160"
+                                                                       SortKey="Name" Text="{Binding Name}" NamesRow="True">
+                                            <DataTemplate x:DataType="vm:UsbFieldRow"><TextBlock Classes="cell fixed" Text="{Binding Name}"/></DataTemplate>
+                                        </tables:NexaGridTemplateColumn>
+                                        <tables:NexaGridTemplateColumn x:DataType="vm:UsbFieldRow" Header="{loc:Str UsbProbe.Field.Size}" Width="44"
+                                                                       SortKey="Size" Text="{Binding Size}">
+                                            <DataTemplate x:DataType="vm:UsbFieldRow"><TextBlock Classes="cell muted fixed" Text="{Binding Size}"/></DataTemplate>
+                                        </tables:NexaGridTemplateColumn>
+                                        <tables:NexaGridTemplateColumn x:DataType="vm:UsbFieldRow" Header="{loc:Str UsbProbe.Field.Value}" Width="130"
+                                                                       SortKey="Value" Text="{Binding Value}">
+                                            <DataTemplate x:DataType="vm:UsbFieldRow"><TextBlock Classes="cell fixed" Text="{Binding Value}"/></DataTemplate>
+                                        </tables:NexaGridTemplateColumn>
+                                        <tables:NexaGridTemplateColumn x:DataType="vm:UsbFieldRow" Header="{loc:Str UsbProbe.Field.Meaning}" Width="300"
+                                                                       SortKey="Meaning" Text="{Binding Meaning}">
+                                            <DataTemplate x:DataType="vm:UsbFieldRow"><TextBlock Classes="cell muted" Text="{Binding Meaning}" ToolTip.Tip="{Binding Meaning}"/></DataTemplate>
+                                        </tables:NexaGridTemplateColumn>
+                                    </tables:NexaGrid>
+
+                                    <GridSplitter Grid.Row="1" Grid.Column="1" ResizeDirection="Columns" Background="Transparent"/>
+
+                                    <!-- The blob: the descriptor washed, the field under the pointer lit, the byte under it framed. -->
+                                    <ScrollViewer Grid.Row="1" Grid.Column="2" Padding="6,4" Background="{DynamicResource SurfaceBrush}"
+                                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                                  AutomationProperties.AutomationId="Usb_Hex">
+                                        <ctl:ByteFieldView Bytes="{Binding Bytes}"
+                                                           Selection="{Binding Selection}"
+                                                           Highlight="{Binding Highlight}"
+                                                           HoveredOffset="{Binding HoveredOffset, Mode=TwoWay}"
+                                                           FontFamily="Consolas" FontSize="12"
+                                                           Foreground="{DynamicResource TextBrush}"
+                                                           OffsetForeground="{DynamicResource TextMutedBrush}"
+                                                           SelectionBrush="{DynamicResource AccentSubtleBrush}"
+                                                           HighlightBrush="{DynamicResource Search.Match}"
+                                                           HoverBrush="{DynamicResource AccentBrush}"/>
+                                    </ScrollViewer>
+
+                                    <SelectableTextBlock Grid.Row="2" Grid.ColumnSpan="3" Margin="0,4,0,0" MinHeight="16" Classes="value fixed"
+                                                         TextWrapping="NoWrap" Text="{Binding HoverText}"/>
+                                </Grid>
+                            </TabItem>
+                        </TabControl>
+                    </Grid>
+                </DataTemplate>
+            </ContentControl.ContentTemplate>
+        </ContentControl>
+    </Border>
+</UserControl>

@@ -88,18 +88,23 @@ public class UsbJourneyTests : UsbJourneyBase
         Shoot("01-opened");
         Check("Up is greyed at the top", () => WaitForId("Usb_Up", 10) is { IsEnabled: false });
         Check("Open device is greyed with no device in view", () => WaitForId("Usb_OpenDevice", 5) is { IsEnabled: false });
-        var tree = CheckPresent("the tree of places", "Usb_Tree", 10)?.AsTree();
+        var tree = CheckPresent("the tree of places", "Usb_Tree", 10);
         CheckPresent("the listing", "Usb_Listing");
         CheckPresent("the detail pane", "Usb_Detail");
         CheckPresent("the open place's path", "Usb_DetailPath");
+        CheckPresent("the status line", "Usb_Status");
         CheckInvoke("Refresh", "Usb_Refresh");
 
-        if (tree is not null && tree.Items.Length > 0)
+        // The tree shows its open places as rows one under another, the top first: opened, a bus is the next row. A machine
+        // with no bus has nothing to open the top onto.
+        var opener = tree is null ? null : TreeRows(tree).FirstOrDefault()?.Patterns.ExpandCollapse.PatternOrDefault;
+        if (tree is not null && opener is not null
+            && opener.ExpandCollapseState.ValueOrDefault != FlaUI.Core.Definitions.ExpandCollapseState.LeafNode)
         {
-            tree.Items[0].Expand();
-            if (WaitForFs(() => tree.Items[0].Items.Length > 0, 3))
+            if (opener.ExpandCollapseState.ValueOrDefault != FlaUI.Core.Definitions.ExpandCollapseState.Expanded) opener.Expand();
+            if (WaitForFs(() => TreeRows(tree).Length > 1, 3))
             {
-                var bus = tree.Items[0].Items[0];
+                var bus = TreeRows(tree)[1];
                 Check("right-click on a tree node offers Copy USB path", () =>
                     RightClick(CentreOf(bus)) && MenuItemNamed("Copy USB path") is { IsEnabled: true });
                 ShootWindowArea(ShotFolder, "02-tree-menu");
@@ -109,8 +114,8 @@ public class UsbJourneyTests : UsbJourneyBase
         }
 
         // A device row: its own menu, with the IDs to copy — one that is not a hub, so inside it the listing is short.
-        var list = WaitForId("Usb_Listing", 5)!.AsListBox();
-        WaitForFs(() => list.Items.Any(r => IdsOf(r) is not null), 3);
+        var list = WaitForId("Usb_Listing", 5)!;
+        WaitForFs(() => RowsOf(list).Any(r => IdsOf(r) is not null), 3);
         if (DeviceRow(list) is { } device)
         {
             string ids = IdsOf(device)!;
@@ -121,28 +126,59 @@ public class UsbJourneyTests : UsbJourneyBase
                 MenuItemNamed("Copy debug details") is { IsEnabled: true } && MenuItemNamed("Save debug details…") is { IsEnabled: true });
             ShootWindowArea(ShotFolder, "03-device-menu");
             Keyboard.Type(VirtualKeyShort.ESCAPE);
-            Check("the right-clicked row is the one selected", () => device.AsListBoxItem().IsSelected);
+            Check("the right-clicked row is the one selected", () => IsSelected(device));
 
-            device.DoubleClick();
-            WaitForFs(() => !list.Items.Any(r => IdsOf(r) == ids), 3);
-            list.Items[0].Click();
-            WaitForFs(() => list.Items[0].AsListBoxItem().IsSelected, 2);
+            // A device opens on its own page, not into what it is made of; its tab is left open, and the USB page brought back.
+            Check("double-clicking a device opens its page", () =>
+            {
+                device.DoubleClick();
+                return WaitForId("UsbDeviceView", Affordable(15)) is not null;
+            });
+            MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("TabItem_UsbProbe"))?.Click();
+            WaitForId("UsbProbeView", 5);
+            // Inside the device the listing is its few configurations, so there is blank space below them for the checks after.
+            if (Devices.FirstOrDefault(d => !d.IsHub) is { } small) GoTo(small.Location.PortPath);
+            list = WaitForId("Usb_Listing", 5)!;
+            WaitForFs(() => RowsOf(list).Length > 0, 3);
+            RowsOf(list)[0].Click();
+            WaitForFs(() => IsSelected(RowsOf(list)[0]), 2);
         }
 
-        // The blank space just below the last row, clear of the scroll bar: the selection clears, and the menu is the
-        // open place's.
-        var last = list.Items[^1].BoundingRectangle;
-        var blank = new System.Drawing.Point(last.X + last.Width / 2, last.Bottom + 24);
+        // The blank space just below the last row, clear of the scroll bar — or, with no rows (a machine with no bus), the
+        // middle of the listing: the selection clears, and the menu is the open place's.
+        var lastRow = RowsOf(list).LastOrDefault();
+        var blank = lastRow is null
+            ? CentreOf(list)
+            : new System.Drawing.Point(lastRow.BoundingRectangle.X + lastRow.BoundingRectangle.Width / 2, lastRow.BoundingRectangle.Bottom + 24);
         Check("a click on blank space clears the selection", () =>
         {
             Mouse.Click(blank);
-            return WaitForFs(() => list.Items.All(i => !i.AsListBoxItem().IsSelected), 2);
+            return WaitForFs(() => RowsOf(list).All(row => !IsSelected(row)), 2);
         });
         Check("right-click on blank space offers Refresh", () => RightClick(blank) && MenuItemNamed("Refresh") is not null);
         ShootWindowArea(ShotFolder, "04-blank-menu");
         Keyboard.Type(VirtualKeyShort.ESCAPE);
 
-        // '>' on this page goes to a place, as it does in the file browser.
+        // The filter narrows what the open place lists to what matches, says when nothing does, and clears.
+        Check("the filter narrows the listing, and clears", () =>
+        {
+            int before = RowsOf(list).Length;
+            if (WaitForId("Usb_Search", 5) is not { } filter) return false;
+            filter.Click();
+            Keyboard.Type("no device is called this");
+            bool narrowed = WaitForFs(() => RowsOf(list).Length == 0, 3);
+            Shoot("04b-filtered");
+            WaitForId("Usb_SearchClear", 2)?.AsButton().Invoke();
+            return narrowed && WaitForFs(() => RowsOf(list).Length == before, 3);
+        });
+
+        // '>' on this page goes to a place, as it does in the file browser — given a bus to go to. A machine with none (Windows
+        // Sandbox has no USB) lists nothing at the top, and the steps below it are said to be skipped.
+        if (RowsOf(list).Length == 0)
+        {
+            global::System.Console.WriteLine("[skip] bus 1, its devices' descriptors and Up from there: this machine has no USB bus");
+            return;
+        }
         Check("'> 1' opens bus 1", () => GoTo("1"));
         Shoot("05-bus");
 
@@ -172,17 +208,30 @@ public class UsbJourneyTests : UsbJourneyBase
         Shoot("07-up");
     }
 
+    /// <summary>The tree's rows as it shows them, each open place followed by what it holds.</summary>
+    static AutomationElement[] TreeRows(AutomationElement tree) =>
+        tree.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.TreeItem));
+
     /// <summary>The VID:PID of every device here that is not a hub.</summary>
     static readonly HashSet<string> NotHubs =
         [.. Devices.Where(d => !d.IsHub).Select(d => $"{d.VendorId:X4}:{d.ProductId:X4}")];
 
     /// <summary>A device's row in the listing — one that is not a hub first.</summary>
-    static AutomationElement? DeviceRow(ListBox list) =>
-        list.Items.Where(r => IdsOf(r) is not null).OrderBy(r => NotHubs.Contains(IdsOf(r)!) ? 0 : 1).FirstOrDefault();
+    /// <remarks>Only a row wholly in view: the grid makes a few rows past its edges, and a click on one lands outside it.</remarks>
+    static AutomationElement? DeviceRow(AutomationElement list) =>
+        RowsOf(list).Where(r => IdsOf(r) is not null && InView(list, r)).OrderBy(r => NotHubs.Contains(IdsOf(r)!) ? 0 : 1).FirstOrDefault();
+
+    /// <summary>Whether <paramref name="row"/> lies wholly inside the list's rows, clear of its scroll bar.</summary>
+    static bool InView(AutomationElement list, AutomationElement row)
+    {
+        var area = list.BoundingRectangle;
+        area.Height -= 20;
+        return area.Contains(row.BoundingRectangle);
+    }
 
     /// <summary>A row's VID:PID, which only a device's row has; null for any other.</summary>
     static string? IdsOf(AutomationElement row) =>
-        row.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.Text))
+        row.FindAllDescendants()
             .Select(t => t.Name ?? "")
             .FirstOrDefault(n => System.Text.RegularExpressions.Regex.IsMatch(n, "^[0-9A-F]{4}:[0-9A-F]{4}$"));
 
@@ -237,7 +286,7 @@ public class UsbJourneyTests : UsbJourneyBase
         CheckInvoke("Read device again", "UsbDevice_ReRead");
         // The debug details are read from the device and its tools, then copied; the status line says so once they are.
         CheckDoes("Copy debug details", "UsbDevice_CopyDebug",
-                  () => WaitForFs(() => WaitForId("UsbDevice_Status", 1)?.AsTextBox().Text.Contains("copied") == true, Affordable(30)));
+                  () => WaitForFs(() => TextOf("UsbDevice_Status")?.Contains("copied") == true, Affordable(30)));
         CheckPresent("Save debug details", "UsbDevice_SaveDebug");
         Shoot("13-diagnostics");
 

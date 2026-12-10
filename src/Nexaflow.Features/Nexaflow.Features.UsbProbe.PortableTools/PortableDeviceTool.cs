@@ -32,8 +32,6 @@ public sealed class PortableToolProvider : IUsbToolProvider
     /// <param name="interfacesOf">The portable-device interface paths Windows gives a devnode.</param>
     internal PortableToolProvider(Func<string, IReadOnlyList<string>> interfacesOf) => _interfacesOf = interfacesOf;
 
-    public Uri Templates { get; } = new("/Nexaflow.Features.UsbProbe.PortableTools;component/Views/PortableTemplates.xaml", UriKind.Relative);
-
     public IReadOnlyList<IUsbTool> Offer(UsbDeviceNode device, IUsbToolHost host) =>
     [
         .. device.Functions

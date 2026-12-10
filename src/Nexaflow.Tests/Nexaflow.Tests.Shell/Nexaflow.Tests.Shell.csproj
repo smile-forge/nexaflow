@@ -40,6 +40,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The USB pages' machine and tool fakes, shared with Tests.Features.WindowsOS, where the view-models are tested. -->
+    <Compile Include="..\Nexaflow.Tests.Features.WindowsOS\UsbProbe\UsbProbeSamples.cs" Link="Features\UsbProbe\UsbProbeSamples.cs" />
+    <Compile Include="..\Nexaflow.Tests.Features.WindowsOS\UsbProbe\UsbToolFakes.cs" Link="Features\UsbProbe\UsbToolFakes.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
   </ItemGroup>
 

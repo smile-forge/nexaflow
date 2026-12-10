@@ -33,6 +33,9 @@ public sealed partial class SerialLinkTool(UsbDeviceNode device, UsbFunctionNode
     public string Driver => function.Driver.Service ?? "";
     public string Kind => device.ClassOf(function).Name;
 
+    /// <summary>"Communications · usbser": what it is and its driver, under the port.</summary>
+    public string Heading => $"{Kind} · {Driver}";
+
     public Task ActivateAsync(CancellationToken ct) => Task.CompletedTask;
 
     public void Deactivate() { }
@@ -62,8 +65,6 @@ public sealed partial class SerialLinkTool(UsbDeviceNode device, UsbFunctionNode
     Order = 3)]
 public sealed class UsbSerialToolProvider : IUsbToolProvider
 {
-    public Uri Templates { get; } = new("/Nexaflow.Features.UsbProbe.SerialLink;component/Views/SerialTemplates.xaml", UriKind.Relative);
-
     public IReadOnlyList<IUsbTool> Offer(UsbDeviceNode device, IUsbToolHost host) =>
     [
         .. device.Functions

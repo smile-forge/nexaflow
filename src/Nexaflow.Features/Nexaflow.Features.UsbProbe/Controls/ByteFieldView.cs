@@ -1,10 +1,11 @@
 using System.Globalization;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Media;
+using Nexaflow.Features.UsbProbe.Models;
 
 namespace Nexaflow.Features.UsbProbe.Controls;
 
@@ -17,86 +18,75 @@ namespace Nexaflow.Features.UsbProbe.Controls;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Only the rows in view are drawn: the control scrolls itself (<see cref="IScrollInfo"/>) when hosted in a
-/// <see cref="ScrollViewer"/> with <c>CanContentScroll="True"</c>, so a buffer of any size costs the same per frame,
-/// and moving the highlight repaints without re-measuring. A highlight or selection that changes scrolls itself
-/// into view.
+/// Only the rows in view are drawn: the control scrolls itself (<see cref="ILogicalScrollable"/>) inside a
+/// <see cref="ScrollViewer"/>, a whole row at a time, so a buffer of any size costs the same per frame and moving the
+/// highlight repaints without re-measuring. A highlight or selection that changes scrolls itself into view.
 /// </para>
 /// <para>
-/// It hard-codes no colour: the brushes are properties for the host to bind to theme tokens, as
-/// <see cref="SparklineChart"/>'s are. Text uses the inherited <see cref="TextElement.FontSize"/> with
-/// <see cref="FontFamily"/>, so a page's zoom reaches it.
+/// It hard-codes no colour: the brushes are properties for the host to give theme tokens. Text uses the inherited font
+/// size with <see cref="FontFamily"/>, so a page's zoom reaches it.
 /// </para>
 /// </remarks>
-public sealed class ByteFieldView : FrameworkElement, IScrollInfo
+public sealed class ByteFieldView : Control, ILogicalScrollable
 {
-    public static readonly DependencyProperty BytesProperty = DependencyProperty.Register(
-        nameof(Bytes), typeof(byte[]), typeof(ByteFieldView),
-        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsMeasure, (d, _) => ((ByteFieldView)d).OnContentChanged()));
+    public static readonly StyledProperty<byte[]?> BytesProperty =
+        AvaloniaProperty.Register<ByteFieldView, byte[]?>(nameof(Bytes));
 
-    public static readonly DependencyProperty BytesPerRowProperty = DependencyProperty.Register(
-        nameof(BytesPerRow), typeof(int), typeof(ByteFieldView),
-        new FrameworkPropertyMetadata(16, FrameworkPropertyMetadataOptions.AffectsMeasure, (d, _) => ((ByteFieldView)d).OnContentChanged()),
-        v => v is int n && n is >= 1 and <= 64);
+    public static readonly StyledProperty<int> BytesPerRowProperty =
+        AvaloniaProperty.Register<ByteFieldView, int>(nameof(BytesPerRow), 16, validate: n => n is >= 1 and <= 64);
 
-    public static readonly DependencyProperty SelectionProperty = DependencyProperty.Register(
-        nameof(Selection), typeof(ByteSpan?), typeof(ByteFieldView),
-        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender, (d, e) => ((ByteFieldView)d).Reveal(e.NewValue as ByteSpan?)));
+    public static readonly StyledProperty<ByteSpan?> SelectionProperty =
+        AvaloniaProperty.Register<ByteFieldView, ByteSpan?>(nameof(Selection));
 
-    public static readonly DependencyProperty HighlightProperty = DependencyProperty.Register(
-        nameof(Highlight), typeof(ByteSpan?), typeof(ByteFieldView),
-        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender, (d, e) => ((ByteFieldView)d).OnHighlightChanged(e.NewValue as ByteSpan?)));
+    public static readonly StyledProperty<ByteSpan?> HighlightProperty =
+        AvaloniaProperty.Register<ByteFieldView, ByteSpan?>(nameof(Highlight));
 
-    public static readonly DependencyProperty HoveredOffsetProperty = DependencyProperty.Register(
-        nameof(HoveredOffset), typeof(int), typeof(ByteFieldView),
-        new FrameworkPropertyMetadata(-1, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault | FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly StyledProperty<int> HoveredOffsetProperty =
+        AvaloniaProperty.Register<ByteFieldView, int>(nameof(HoveredOffset), -1, defaultBindingMode: Avalonia.Data.BindingMode.TwoWay);
 
-    public static readonly DependencyProperty FontFamilyProperty = TextElement.FontFamilyProperty.AddOwner(
-        typeof(ByteFieldView), new FrameworkPropertyMetadata(new FontFamily("Consolas"), FrameworkPropertyMetadataOptions.AffectsMeasure, (d, _) => ((ByteFieldView)d).ResetMetrics()));
+    public static readonly StyledProperty<FontFamily> FontFamilyProperty = TextElement.FontFamilyProperty.AddOwner<ByteFieldView>();
+    public static readonly StyledProperty<double> FontSizeProperty = TextElement.FontSizeProperty.AddOwner<ByteFieldView>();
+    public static readonly StyledProperty<IBrush?> ForegroundProperty = TextElement.ForegroundProperty.AddOwner<ByteFieldView>();
 
-    public static readonly DependencyProperty FontSizeProperty = TextElement.FontSizeProperty.AddOwner(
-        typeof(ByteFieldView), new FrameworkPropertyMetadata(12.0, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.Inherits, (d, _) => ((ByteFieldView)d).ResetMetrics()));
+    public static readonly StyledProperty<IBrush?> OffsetForegroundProperty = AvaloniaProperty.Register<ByteFieldView, IBrush?>(nameof(OffsetForeground));
+    public static readonly StyledProperty<IBrush?> SelectionBrushProperty = AvaloniaProperty.Register<ByteFieldView, IBrush?>(nameof(SelectionBrush));
+    public static readonly StyledProperty<IBrush?> HighlightBrushProperty = AvaloniaProperty.Register<ByteFieldView, IBrush?>(nameof(HighlightBrush));
+    public static readonly StyledProperty<IBrush?> HoverBrushProperty = AvaloniaProperty.Register<ByteFieldView, IBrush?>(nameof(HoverBrush));
 
-    public static readonly DependencyProperty ForegroundProperty = RegisterBrush(nameof(Foreground));
-    public static readonly DependencyProperty OffsetForegroundProperty = RegisterBrush(nameof(OffsetForeground));
-    public static readonly DependencyProperty SelectionBrushProperty = RegisterBrush(nameof(SelectionBrush));
-    public static readonly DependencyProperty HighlightBrushProperty = RegisterBrush(nameof(HighlightBrush));
-    public static readonly DependencyProperty HoverBrushProperty = RegisterBrush(nameof(HoverBrush));
-
-    static DependencyProperty RegisterBrush(string name) => DependencyProperty.Register(
-        name, typeof(Brush), typeof(ByteFieldView), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+    static ByteFieldView()
+    {
+        AffectsMeasure<ByteFieldView>(BytesProperty, BytesPerRowProperty, FontFamilyProperty, FontSizeProperty);
+        AffectsRender<ByteFieldView>(SelectionProperty, HighlightProperty, HoveredOffsetProperty, ForegroundProperty,
+            OffsetForegroundProperty, SelectionBrushProperty, HighlightBrushProperty, HoverBrushProperty);
+        ClipToBoundsProperty.OverrideDefaultValue<ByteFieldView>(true);
+        FocusableProperty.OverrideDefaultValue<ByteFieldView>(false);
+    }
 
     /// <summary>The buffer shown. Replaced, never mutated in place.</summary>
-    public byte[]? Bytes { get => (byte[]?)GetValue(BytesProperty); set => SetValue(BytesProperty, value); }
+    public byte[]? Bytes { get => GetValue(BytesProperty); set => SetValue(BytesProperty, value); }
 
-    public int BytesPerRow { get => (int)GetValue(BytesPerRowProperty); set => SetValue(BytesPerRowProperty, value); }
+    public int BytesPerRow { get => GetValue(BytesPerRowProperty); set => SetValue(BytesPerRowProperty, value); }
 
     /// <summary>The record in view — a descriptor in its blob, say. Washed under everything else.</summary>
-    public ByteSpan? Selection { get => (ByteSpan?)GetValue(SelectionProperty); set => SetValue(SelectionProperty, value); }
+    public ByteSpan? Selection { get => GetValue(SelectionProperty); set => SetValue(SelectionProperty, value); }
 
     /// <summary>The field in view, drawn over the selection.</summary>
-    public ByteSpan? Highlight { get => (ByteSpan?)GetValue(HighlightProperty); set => SetValue(HighlightProperty, value); }
+    public ByteSpan? Highlight { get => GetValue(HighlightProperty); set => SetValue(HighlightProperty, value); }
 
     /// <summary>The byte under the pointer, or -1. Written by the control; bind it to learn which field to highlight.</summary>
-    public int HoveredOffset { get => (int)GetValue(HoveredOffsetProperty); set => SetValue(HoveredOffsetProperty, value); }
+    public int HoveredOffset { get => GetValue(HoveredOffsetProperty); set => SetValue(HoveredOffsetProperty, value); }
 
-    public FontFamily FontFamily { get => (FontFamily)GetValue(FontFamilyProperty); set => SetValue(FontFamilyProperty, value); }
-    public double FontSize { get => (double)GetValue(FontSizeProperty); set => SetValue(FontSizeProperty, value); }
-    public Brush? Foreground { get => (Brush?)GetValue(ForegroundProperty); set => SetValue(ForegroundProperty, value); }
-    public Brush? OffsetForeground { get => (Brush?)GetValue(OffsetForegroundProperty); set => SetValue(OffsetForegroundProperty, value); }
-    public Brush? SelectionBrush { get => (Brush?)GetValue(SelectionBrushProperty); set => SetValue(SelectionBrushProperty, value); }
-    public Brush? HighlightBrush { get => (Brush?)GetValue(HighlightBrushProperty); set => SetValue(HighlightBrushProperty, value); }
-    public Brush? HoverBrush { get => (Brush?)GetValue(HoverBrushProperty); set => SetValue(HoverBrushProperty, value); }
+    public FontFamily FontFamily { get => GetValue(FontFamilyProperty); set => SetValue(FontFamilyProperty, value); }
+    public double FontSize { get => GetValue(FontSizeProperty); set => SetValue(FontSizeProperty, value); }
+    public IBrush? Foreground { get => GetValue(ForegroundProperty); set => SetValue(ForegroundProperty, value); }
+    public IBrush? OffsetForeground { get => GetValue(OffsetForegroundProperty); set => SetValue(OffsetForegroundProperty, value); }
+    public IBrush? SelectionBrush { get => GetValue(SelectionBrushProperty); set => SetValue(SelectionBrushProperty, value); }
+    public IBrush? HighlightBrush { get => GetValue(HighlightBrushProperty); set => SetValue(HighlightBrushProperty, value); }
+    public IBrush? HoverBrush { get => GetValue(HoverBrushProperty); set => SetValue(HoverBrushProperty, value); }
 
     double _charWidth, _lineHeight;
     Vector _offset;
     Size _viewport, _extent;
-
-    public ByteFieldView()
-    {
-        ClipToBounds = true;
-        Focusable = false;
-    }
 
     int Rows => Bytes is { Length: > 0 } b ? (b.Length + BytesPerRow - 1) / BytesPerRow : 0;
 
@@ -109,10 +99,20 @@ public sealed class ByteFieldView : FrameworkElement, IScrollInfo
     double TextLeft => ByteLeft(BytesPerRow) + 2 * _charWidth;
     double ContentWidth => TextLeft + BytesPerRow * _charWidth;
 
-    void ResetMetrics()
+    double Line => _lineHeight > 0 ? _lineHeight : 16;
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
-        _charWidth = 0;
-        InvalidateMeasure();
+        base.OnPropertyChanged(change);
+        if (change.Property == BytesProperty || change.Property == BytesPerRowProperty)
+        {
+            _offset = default;
+            RaiseScrollInvalidated(EventArgs.Empty);
+        }
+        else if (change.Property == FontFamilyProperty || change.Property == FontSizeProperty) _charWidth = 0;
+        else if (change.Property == SelectionProperty) Reveal(Selection);
+        // A highlight the pointer made is already under the pointer; one made elsewhere (a table row) may not be.
+        else if (change.Property == HighlightProperty && Highlight is { } span && !span.Contains(HoveredOffset)) Reveal(span);
     }
 
     void EnsureMetrics()
@@ -123,15 +123,8 @@ public sealed class ByteFieldView : FrameworkElement, IScrollInfo
         _lineHeight = Math.Ceiling(probe.Height + 2);
     }
 
-    FormattedText Text(string text, Brush? brush) =>
-        new(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(FontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
-            FontSize, brush ?? System.Windows.Media.Brushes.Transparent, VisualTreeHelper.GetDpi(this).PixelsPerDip);
-
-    void OnContentChanged()
-    {
-        _offset = default;
-        ScrollOwner?.InvalidateScrollInfo();
-    }
+    FormattedText Text(string text, IBrush? brush) =>
+        new(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(FontFamily), FontSize, brush ?? Brushes.Transparent);
 
     protected override Size MeasureOverride(Size available)
     {
@@ -156,39 +149,38 @@ public sealed class ByteFieldView : FrameworkElement, IScrollInfo
         _extent = extent;
         _viewport = viewport;
         _offset = new Vector(Clamp(_offset.X, extent.Width - viewport.Width), Clamp(_offset.Y, extent.Height - viewport.Height));
-        ScrollOwner?.InvalidateScrollInfo();
+        RaiseScrollInvalidated(EventArgs.Empty);
     }
 
     static double Clamp(double value, double max) => Math.Max(0, Math.Min(value, Math.Max(0, max)));
 
-    protected override void OnRender(DrawingContext dc)
+    public override void Render(DrawingContext context)
     {
-        var bytes = Bytes;
-        dc.DrawRectangle(System.Windows.Media.Brushes.Transparent, null, new Rect(RenderSize)); // hit-testable everywhere
-        if (bytes is not { Length: > 0 }) return;
+        context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size)); // hit-testable everywhere
+        if (Bytes is not { Length: > 0 } bytes) return;
         EnsureMetrics();
 
         int perRow = BytesPerRow;
         int first = Math.Max(0, (int)(_offset.Y / _lineHeight));
         int last = Math.Min(Rows - 1, (int)((_offset.Y + _viewport.Height) / _lineHeight));
-        dc.PushTransform(new TranslateTransform(-_offset.X, -_offset.Y));
+        using var scrolled = context.PushTransform(Matrix.CreateTranslation(-_offset.X, -_offset.Y));
 
         for (int row = first; row <= last; row++)
         {
             double y = row * _lineHeight;
             int start = row * perRow, count = Math.Min(perRow, bytes.Length - start);
 
-            Wash(dc, Selection, SelectionBrush, start, count, y);
-            Wash(dc, Highlight, HighlightBrush, start, count, y);
+            Wash(context, Selection, SelectionBrush, start, count, y);
+            Wash(context, Highlight, HighlightBrush, start, count, y);
             if (HoveredOffset >= start && HoveredOffset < start + count && HoverBrush is { } hover)
             {
                 int column = HoveredOffset - start;
                 var pen = new Pen(hover, 1);
-                dc.DrawRectangle(null, pen, new Rect(ByteLeft(column) - _charWidth * 0.25, y + 0.5, _charWidth * 2.5, _lineHeight - 1));
-                dc.DrawRectangle(null, pen, new Rect(TextLeft + column * _charWidth, y + 0.5, _charWidth, _lineHeight - 1));
+                context.DrawRectangle(null, pen, new Rect(ByteLeft(column) - _charWidth * 0.25, y + 0.5, _charWidth * 2.5, _lineHeight - 1));
+                context.DrawRectangle(null, pen, new Rect(TextLeft + column * _charWidth, y + 0.5, _charWidth, _lineHeight - 1));
             }
 
-            dc.DrawText(Text(start.ToString(OffsetDigits == 8 ? "X8" : "X4", CultureInfo.InvariantCulture), OffsetForeground ?? Foreground), new Point(0, y + 1));
+            context.DrawText(Text(start.ToString(OffsetDigits == 8 ? "X8" : "X4", CultureInfo.InvariantCulture), OffsetForeground ?? Foreground), new Point(0, y + 1));
             var hex = new char[count * 3 + 1];
             var text = new char[count];
             int at = 0;
@@ -201,24 +193,23 @@ public sealed class ByteFieldView : FrameworkElement, IScrollInfo
                 if (i < count - 1) hex[at++] = ' ';
                 text[i] = b is >= 0x20 and < 0x7F ? (char)b : '·';
             }
-            dc.DrawText(Text(new string(hex, 0, at), Foreground), new Point(HexLeft, y + 1));
-            dc.DrawText(Text(new string(text), OffsetForeground ?? Foreground), new Point(TextLeft, y + 1));
+            context.DrawText(Text(new string(hex, 0, at), Foreground), new Point(HexLeft, y + 1));
+            context.DrawText(Text(new string(text), OffsetForeground ?? Foreground), new Point(TextLeft, y + 1));
         }
-        dc.Pop();
     }
 
     static char HexDigit(int nibble) => (char)(nibble < 10 ? '0' + nibble : 'A' + nibble - 10);
 
     /// <summary>Washes the part of <paramref name="span"/> on one row, in both the hex and the text columns.</summary>
-    void Wash(DrawingContext dc, ByteSpan? span, Brush? brush, int rowStart, int count, double y)
+    void Wash(DrawingContext context, ByteSpan? span, IBrush? brush, int rowStart, int count, double y)
     {
         if (span is not { Length: > 0 } s || brush is null) return;
         int from = Math.Max(s.Offset, rowStart), to = Math.Min(s.End, rowStart + count);
         if (from >= to) return;
         int c0 = from - rowStart, c1 = to - rowStart - 1;
         double left = ByteLeft(c0) - _charWidth * 0.5, right = ByteLeft(c1) + _charWidth * 2.5;
-        dc.DrawRectangle(brush, null, new Rect(left, y, right - left, _lineHeight));
-        dc.DrawRectangle(brush, null, new Rect(TextLeft + c0 * _charWidth, y, (c1 - c0 + 1) * _charWidth, _lineHeight));
+        context.FillRectangle(brush, new Rect(left, y, right - left, _lineHeight));
+        context.FillRectangle(brush, new Rect(TextLeft + c0 * _charWidth, y, (c1 - c0 + 1) * _charWidth, _lineHeight));
     }
 
     /// <summary>The byte at a point, in either column, or -1.</summary>
@@ -239,23 +230,17 @@ public sealed class ByteFieldView : FrameworkElement, IScrollInfo
         return column < 0 || offset >= bytes.Length ? -1 : offset;
     }
 
-    protected override void OnMouseMove(MouseEventArgs e)
+    protected override void OnPointerMoved(PointerEventArgs e)
     {
-        base.OnMouseMove(e);
+        base.OnPointerMoved(e);
         int offset = OffsetAt(e.GetPosition(this));
         if (offset != HoveredOffset) SetCurrentValue(HoveredOffsetProperty, offset);
     }
 
-    protected override void OnMouseLeave(MouseEventArgs e)
+    protected override void OnPointerExited(PointerEventArgs e)
     {
-        base.OnMouseLeave(e);
+        base.OnPointerExited(e);
         SetCurrentValue(HoveredOffsetProperty, -1);
-    }
-
-    void OnHighlightChanged(ByteSpan? span)
-    {
-        // A highlight the pointer made is already under the pointer; one made elsewhere (a table row) may not be.
-        if (span is { } s && !s.Contains(HoveredOffset)) Reveal(span);
     }
 
     /// <summary>Scrolls just enough to show the start of <paramref name="span"/>.</summary>
@@ -265,54 +250,39 @@ public sealed class ByteFieldView : FrameworkElement, IScrollInfo
         double top = s.Offset / BytesPerRow * _lineHeight;
         double bottom = ((s.End - 1) / BytesPerRow + 1) * _lineHeight;
         if (top >= _offset.Y && bottom <= _offset.Y + _viewport.Height) return;
-        SetVerticalOffset(bottom - top > _viewport.Height || top < _offset.Y ? top : bottom - _viewport.Height);
+        Offset = new Vector(_offset.X, bottom - top > _viewport.Height || top < _offset.Y ? top : bottom - _viewport.Height);
     }
 
-    // ── IScrollInfo ─────────────────────────────────────────────────────────────────────────────────────────
+    // ── ILogicalScrollable ─────────────────────────────────────────────────────────────────────────────────
 
-    public bool CanVerticallyScroll { get; set; }
     public bool CanHorizontallyScroll { get; set; }
-    public double ExtentWidth => _extent.Width;
-    public double ExtentHeight => _extent.Height;
-    public double ViewportWidth => _viewport.Width;
-    public double ViewportHeight => _viewport.Height;
-    public double HorizontalOffset => _offset.X;
-    public double VerticalOffset => _offset.Y;
-    public ScrollViewer? ScrollOwner { get; set; }
+    public bool CanVerticallyScroll { get; set; }
+    public bool IsLogicalScrollEnabled => true;
+    public Size ScrollSize => new(Math.Max(1, _charWidth * 3), Line);
+    public Size PageScrollSize => new(_viewport.Width, Math.Max(Line, Math.Floor(_viewport.Height / Line) * Line));
+    public Size Extent => _extent;
+    public Size Viewport => _viewport;
 
-    double Line => _lineHeight > 0 ? _lineHeight : 16;
-
-    public void LineUp() => SetVerticalOffset(_offset.Y - Line);
-    public void LineDown() => SetVerticalOffset(_offset.Y + Line);
-    public void LineLeft() => SetHorizontalOffset(_offset.X - _charWidth * 3);
-    public void LineRight() => SetHorizontalOffset(_offset.X + _charWidth * 3);
-    public void PageUp() => SetVerticalOffset(_offset.Y - _viewport.Height);
-    public void PageDown() => SetVerticalOffset(_offset.Y + _viewport.Height);
-    public void PageLeft() => SetHorizontalOffset(_offset.X - _viewport.Width);
-    public void PageRight() => SetHorizontalOffset(_offset.X + _viewport.Width);
-    public void MouseWheelUp() => SetVerticalOffset(_offset.Y - Line * SystemParameters.WheelScrollLines);
-    public void MouseWheelDown() => SetVerticalOffset(_offset.Y + Line * SystemParameters.WheelScrollLines);
-    public void MouseWheelLeft() => LineLeft();
-    public void MouseWheelRight() => LineRight();
-
-    public void SetVerticalOffset(double offset)
+    /// <summary>Where the view stands in the dump: whole rows down, so a row is never cut across the top edge.</summary>
+    public Vector Offset
     {
-        // Whole rows, so a row is never cut across the top edge.
-        double snapped = Math.Round(Clamp(offset, _extent.Height - _viewport.Height) / Line) * Line;
-        if (snapped == _offset.Y) return;
-        _offset.Y = Clamp(snapped, _extent.Height - _viewport.Height);
-        ScrollOwner?.InvalidateScrollInfo();
-        InvalidateVisual();
+        get => _offset;
+        set
+        {
+            double y = Math.Round(Clamp(value.Y, _extent.Height - _viewport.Height) / Line) * Line;
+            var next = new Vector(Clamp(value.X, _extent.Width - _viewport.Width), Clamp(y, _extent.Height - _viewport.Height));
+            if (next == _offset) return;
+            _offset = next;
+            InvalidateVisual();
+            RaiseScrollInvalidated(EventArgs.Empty);
+        }
     }
 
-    public void SetHorizontalOffset(double offset)
-    {
-        double clamped = Clamp(offset, _extent.Width - _viewport.Width);
-        if (clamped == _offset.X) return;
-        _offset.X = clamped;
-        ScrollOwner?.InvalidateScrollInfo();
-        InvalidateVisual();
-    }
+    public event EventHandler? ScrollInvalidated;
 
-    public Rect MakeVisible(Visual visual, Rect rectangle) => rectangle;
+    public bool BringIntoView(Control target, Rect targetRect) => false;
+
+    public Control? GetControlInDirection(NavigationDirection direction, Control? from) => null;
+
+    public void RaiseScrollInvalidated(EventArgs e) => ScrollInvalidated?.Invoke(this, e);
 }

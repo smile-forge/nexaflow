@@ -4,6 +4,7 @@
 
   "UsbProbe.Toolbar.UpTip": "Monter (Retour arrière)",
   "UsbProbe.Toolbar.RefreshTip": "Actualiser (F5)",
+  "UsbProbe.Toolbar.Filter": "Filtrer la liste…",
   "UsbProbe.Toolbar.ReRead": "Relire l'appareil",
   "UsbProbe.Toolbar.ReReadTip": "Redemande à l'appareil ses chaînes et ses descripteurs, en le réveillant s'il est en veille",
   "UsbProbe.Menu.Open": "Ouvrir",
@@ -23,6 +24,7 @@
   "UsbProbe.Status.DebugFailed": "Les détails de débogage n'ont pas pu être enregistrés : {0}",
 
   "UsbProbe.Listing.New": "NOUVEAU",
+  "UsbProbe.Listing.NoMatch": "Rien ici ne correspond.",
   "UsbProbe.Kind.Root": "Racine",
   "UsbProbe.Kind.Bus": "Bus",
   "UsbProbe.Kind.Port": "Port",

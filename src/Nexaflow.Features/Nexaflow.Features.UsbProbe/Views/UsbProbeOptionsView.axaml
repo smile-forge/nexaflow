@@ -1,0 +1,48 @@
+<!--
+    Options → USB: whether device names are kept current monthly, which copy of usb.ids is in use and when it was last checked,
+    and a check that runs at once. Bound to the edit model rather than to the config: the config is the live one, and a change
+    the user then cancelled would already have happened.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Nexaflow.Features.UsbProbe.ViewModels"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.UsbProbe.Views.UsbProbeOptionsView"
+             x:DataType="vm:UsbProbeOptionsModel">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.section">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+        </Style>
+        <Style Selector="TextBlock.note">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel>
+        <TextBlock Classes="section" Text="{loc:Str UsbProbe.Options.Heading}"/>
+        <TextBlock Classes="note" Text="{loc:Str UsbProbe.Options.Explain}" Margin="0,0,0,8"/>
+
+        <ToggleSwitch Margin="0,0,0,12" IsChecked="{Binding CheckMonthly}" Content="{loc:Str UsbProbe.Options.CheckMonthly}"
+                      OnContent="{x:Null}" OffContent="{x:Null}"
+                      AutomationProperties.AutomationId="UsbOpt_CheckMonthly"/>
+
+        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                CornerRadius="4" Padding="10,8">
+            <StackPanel>
+                <TextBlock Text="{Binding InUse}" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap"/>
+                <TextBlock Classes="note" Text="{Binding LastChecked}" Margin="0,2,0,8"/>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Button Classes="row" Content="{loc:Str UsbProbe.Options.CheckNow}" Command="{Binding CheckNowCommand}"
+                            AutomationProperties.AutomationId="UsbOpt_CheckNow"/>
+                    <TextBlock Classes="note" Text="{Binding CheckResult}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <TextBlock Classes="note" Text="{loc:Str UsbProbe.Options.Licence}" FontSize="11" Margin="0,8,0,0"/>
+    </StackPanel>
+</UserControl>

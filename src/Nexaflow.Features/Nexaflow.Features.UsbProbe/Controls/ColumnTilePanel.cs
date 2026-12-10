@@ -1,5 +1,5 @@
-using System.Windows;
-using System.Windows.Controls;
+using Avalonia;
+using Avalonia.Controls;
 
 namespace Nexaflow.Features.UsbProbe.Controls;
 
@@ -14,33 +14,36 @@ namespace Nexaflow.Features.UsbProbe.Controls;
 /// </remarks>
 public sealed class ColumnTilePanel : Panel
 {
-    public static readonly DependencyProperty MinColumnWidthProperty = DependencyProperty.Register(
-        nameof(MinColumnWidth), typeof(double), typeof(ColumnTilePanel),
-        new FrameworkPropertyMetadata(360.0, FrameworkPropertyMetadataOptions.AffectsMeasure));
+    public static readonly StyledProperty<double> MinColumnWidthProperty =
+        AvaloniaProperty.Register<ColumnTilePanel, double>(nameof(MinColumnWidth), 360.0);
 
-    public static readonly DependencyProperty SpacingProperty = DependencyProperty.Register(
-        nameof(Spacing), typeof(double), typeof(ColumnTilePanel),
-        new FrameworkPropertyMetadata(10.0, FrameworkPropertyMetadataOptions.AffectsMeasure));
+    public static readonly StyledProperty<double> SpacingProperty =
+        AvaloniaProperty.Register<ColumnTilePanel, double>(nameof(Spacing), 10.0);
 
     /// <summary>Set on a child (or its item container) to give it the full width.</summary>
-    public static readonly DependencyProperty IsWideProperty = DependencyProperty.RegisterAttached(
-        "IsWide", typeof(bool), typeof(ColumnTilePanel),
-        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsParentMeasure));
+    public static readonly AttachedProperty<bool> IsWideProperty =
+        AvaloniaProperty.RegisterAttached<ColumnTilePanel, Control, bool>("IsWide");
 
-    public static bool GetIsWide(DependencyObject element) => (bool)element.GetValue(IsWideProperty);
-    public static void SetIsWide(DependencyObject element, bool value) => element.SetValue(IsWideProperty, value);
+    static ColumnTilePanel()
+    {
+        AffectsMeasure<ColumnTilePanel>(MinColumnWidthProperty, SpacingProperty);
+        AffectsParentMeasure<ColumnTilePanel>(IsWideProperty);
+    }
+
+    public static bool GetIsWide(Control element) => element.GetValue(IsWideProperty);
+    public static void SetIsWide(Control element, bool value) => element.SetValue(IsWideProperty, value);
 
     /// <summary>The narrowest a column may be before the panel uses one column fewer.</summary>
     public double MinColumnWidth
     {
-        get => (double)GetValue(MinColumnWidthProperty);
+        get => GetValue(MinColumnWidthProperty);
         set => SetValue(MinColumnWidthProperty, value);
     }
 
     /// <summary>The gap between columns and between tiles.</summary>
     public double Spacing
     {
-        get => (double)GetValue(SpacingProperty);
+        get => GetValue(SpacingProperty);
         set => SetValue(SpacingProperty, value);
     }
 
@@ -63,7 +66,7 @@ public sealed class ColumnTilePanel : Panel
     protected override Size ArrangeOverride(Size final)
     {
         Layout(final.Width, measure: false);
-        for (int i = 0; i < InternalChildren.Count && i < _placed.Length; i++) InternalChildren[i].Arrange(_placed[i]);
+        for (int i = 0; i < Children.Count && i < _placed.Length; i++) Children[i].Arrange(_placed[i]);
         return final;
     }
 
@@ -73,12 +76,12 @@ public sealed class ColumnTilePanel : Panel
         int columns = ColumnsFor(width);
         double spacing = Spacing, column = (width - spacing * (columns - 1)) / columns;
         var heights = new double[columns];
-        _placed = new Rect[InternalChildren.Count];
+        _placed = new Rect[Children.Count];
 
-        for (int i = 0; i < InternalChildren.Count; i++)
+        for (int i = 0; i < Children.Count; i++)
         {
-            var child = InternalChildren[i];
-            if (child.Visibility == Visibility.Collapsed) continue;
+            var child = Children[i];
+            if (!child.IsVisible) continue;
 
             bool wide = GetIsWide(child) || columns == 1;
             double childWidth = wide ? width : column;

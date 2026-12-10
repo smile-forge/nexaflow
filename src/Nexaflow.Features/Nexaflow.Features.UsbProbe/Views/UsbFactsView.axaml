@@ -1,0 +1,30 @@
+<!--
+    A place's facts in groups — what it is, its identity, its connection, its driver — each fact's label beside its value, which
+    can be selected and copied. A fact with no label (a line of the plain-language summary) takes the whole width.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:Nexaflow.Features.UsbProbe.Views"
+             xmlns:usb="using:Nexaflow.IO.Usb.Browsing"
+             x:Class="Nexaflow.Features.UsbProbe.Views.UsbFactsView"
+             x:DataType="v:UsbFactsView">
+    <ItemsControl ItemsSource="{Binding $parent[v:UsbFactsView].Groups}">
+        <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="usb:UsbFactGroup">
+                <StackPanel Margin="0,0,0,10">
+                    <TextBlock Classes="factGroup" Text="{Binding Title}"/>
+                    <ItemsControl ItemsSource="{Binding Facts}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="usb:UsbFact">
+                                <Grid Margin="0,1" ColumnDefinitions="170,*">
+                                    <TextBlock Classes="factLabel" Text="{Binding Label}" IsVisible="{Binding !!Label.Length}"/>
+                                    <SelectableTextBlock Classes="factValue" Classes.whole="{Binding !Label.Length}" Text="{Binding Value}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

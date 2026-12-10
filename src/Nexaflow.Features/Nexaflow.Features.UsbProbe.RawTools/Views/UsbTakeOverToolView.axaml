@@ -1,0 +1,56 @@
+<!--
+    The take-over tile: the driver the function has now; while Nexaflow holds a binding for it, how that stands and the way back;
+    otherwise what taking it over would stop, and the way there; and a way to give back every interface Nexaflow took over.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:r="using:Nexaflow.Features.UsbProbe.RawTools"
+             xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
+             x:Class="Nexaflow.Features.UsbProbe.RawTools.Views.UsbTakeOverToolView"
+             x:DataType="r:UsbTakeOverTool">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.label">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Margin" Value="0,0,0,2"/>
+        </Style>
+        <Style Selector="SelectableTextBlock.note">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel>
+        <TextBlock Classes="label" Text="{loc:Str RawTools.TakeOver.Section.Driver}"/>
+        <SelectableTextBlock Text="{Binding Driver}" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"/>
+
+        <StackPanel Margin="0,8,0,0" IsVisible="{Binding IsTakenOver}">
+            <SelectableTextBlock Classes="note" Text="{Binding BindingState}"/>
+            <Button Classes="row" HorizontalAlignment="Left" Margin="0,6,0,0" Content="{loc:Str RawTools.TakeOver.Button.Restore}"
+                    Command="{Binding RestoreCommand}" IsEnabled="{Binding IsIdle}"
+                    AutomationProperties.AutomationId="UsbTakeOver_Restore"/>
+        </StackPanel>
+
+        <StackPanel Margin="0,8,0,0" IsVisible="{Binding CanTakeOver}">
+            <TextBlock Classes="label" Text="{loc:Str RawTools.TakeOver.Section.Impact}"/>
+            <SelectableTextBlock Classes="note" Text="{Binding Impact}"/>
+            <Button Classes="row" HorizontalAlignment="Left" Margin="0,6,0,0" Content="{loc:Str RawTools.TakeOver.Button.TakeOver}"
+                    Command="{Binding TakeOverCommand}" IsEnabled="{Binding IsIdle}"
+                    AutomationProperties.AutomationId="UsbTakeOver_TakeOver"/>
+        </StackPanel>
+
+        <DockPanel Margin="0,8,0,0" IsVisible="{Binding HasOtherBindings}">
+            <Button DockPanel.Dock="Right" Classes="row" Margin="8,0,0,0" Content="{loc:Str RawTools.TakeOver.Button.RestoreAll}"
+                    Command="{Binding RestoreAllCommand}" IsEnabled="{Binding IsIdle}"
+                    AutomationProperties.AutomationId="UsbTakeOver_RestoreAll"/>
+            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}">
+                <Run Text="{Binding OtherBindings}"/>
+                <Run Text="{loc:Str RawTools.TakeOver.Others}"/>
+            </TextBlock>
+        </DockPanel>
+
+        <SelectableTextBlock Classes="note" Margin="0,6,0,0" Text="{Binding Outcome}"
+                             IsVisible="{Binding Outcome, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+    </StackPanel>
+</UserControl>

@@ -3,19 +3,24 @@
   <!--
     The USB page: every bus, hub, port and device on the machine as places to go, down to a single descriptor
     field and its bytes; and the device page, one device with its live tools. It owns no USB code of its own — the
-    inventory, the descriptor maps and the browsing model all live in the WPF-free Nexaflow.IO.Usb leaf, which the
+    inventory, the descriptor maps and the browsing model all live in the toolkit-free Nexaflow.IO.Usb leaf, which the
     agent's tools read through the same model.
 
     It references NO tool. Live tools arrive as IReadOnlyList<ISubfeatureHandle<IUsbToolProvider>>, resolved by
     FeatureManager from [Subfeature("usbprobe", ...)] attributes, so a new kind of tool is a new assembly
     (Nexaflow.Features.UsbProbe.StorageTools, .PortableTools, .AudioTools, .HidTools, .SerialLink, .RawTools) and never
         an edit here.
+
+    Its pages are drawn by Avalonia views (Views/, [ViewFor]) and it ships with the Avalonia shell, which finds it in its
+    catalog. A device page draws each live tool with the view the tool's own assembly marks as drawing it (ModelHost), so
+    the page names no tool's view either. What the pages keep that no view needs — following a device, what is wrong with
+    it, what no tool covers, the names upkeep — is in Models/.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <UseWPF>true</UseWPF>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
   </PropertyGroup>
@@ -24,12 +29,14 @@
     <ProjectReference Include="..\Nexaflow.Features.Common\Nexaflow.Features.Common.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Usb\Nexaflow.IO.Usb.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Plugins.Contracts\Nexaflow.Plugins.Contracts.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Icons\Nexaflow.Visuals.Icons.csproj" />
+    <!-- [ViewFor], ModelHost, {loc:Str}, NexaGrid and NexaTree, the copy a list's rows are put on the clipboard by. -->
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Icons\Nexaflow.Visuals.Avalonia.Icons.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Nexaflow.Tests.Features.WindowsOS" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
 
 </Project>

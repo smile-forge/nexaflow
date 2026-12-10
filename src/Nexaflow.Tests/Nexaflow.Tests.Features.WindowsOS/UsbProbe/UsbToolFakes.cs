@@ -37,7 +37,8 @@ internal sealed class FakeHandle<T>(T value, string id) : ISubfeatureHandle<T> w
 internal sealed class FakeProvider(string name, Func<UsbDeviceNode, IUsbToolHost, IReadOnlyList<IUsbTool>> offer) : IUsbToolProvider
 {
     public int Offers;
-    public Uri Templates { get; } = new($"/Tests;component/{name}.xaml", UriKind.Relative);
+    /// <summary>What the test calls it.</summary>
+    public string Name => name;
 
     public IReadOnlyList<IUsbTool> Offer(UsbDeviceNode device, IUsbToolHost host)
     {

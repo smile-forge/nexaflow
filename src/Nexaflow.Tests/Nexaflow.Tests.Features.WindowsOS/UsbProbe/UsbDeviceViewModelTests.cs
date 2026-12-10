@@ -79,7 +79,7 @@ public class UsbDeviceViewModelTests
         Assert.IsFalse(vm.FactGroups.Any(g => g.Topic is UsbFactTopic.Functions or UsbFactTopic.Diagnostics),
             "the functions and the problems have tabs of their own, so the Overview does not repeat them");
         Assert.AreEqual("1-2.4/config1", vm.Structure[0].Path);
-        Assert.IsTrue(vm.Structure.Any(r => r.Path.Contains("/if")), "its interfaces are listed under the configuration");
+        Assert.IsTrue(vm.Structure[0].Children.Any(r => r.Path.Contains("/if")), "its interfaces are under the configuration");
         Assert.IsNotNull(vm.StructureDetail, "an interface is shown, with its facts and its descriptor");
         Assert.IsTrue(vm.SelectedStructure!.Path.Contains("/if"));
     }
@@ -95,19 +95,19 @@ public class UsbDeviceViewModelTests
     public async Task EachProvidersTools_AreOffered_AndWhatNoToolCovers_IsSaid()
     {
         var broken = new FakeProvider("broken", (_, _) => throw new InvalidOperationException("no driver for this"));
-        var templates = new List<Uri>();
+
         var hid = HidTools();
 
         var handles = new IUsbToolProvider[] { hid, broken }.Select((p, i) => (ISubfeatureHandle<IUsbToolProvider>)new FakeHandle<IUsbToolProvider>(p, $"p{i}")).ToList();
         var vm = new UsbDeviceViewModel(_inventory, new UsbIdsStore(_dir, () => null), handles, _shell, new FakeBroker(), "1-2.4");
-        vm.TemplatesNeeded += templates.Add;
+
         await vm.StartAsync();
         await vm.Offered;
 
         var tile = vm.Tiles.OfType<UsbToolTile>().Single();
         Assert.AreEqual("test.hid", tile.Tool.ToolId);
         StringAssert.Contains(tile.FunctionName, "interface 0", "a tile says which function it works through");
-        CollectionAssert.AreEqual(new[] { hid.Templates }, templates, "the templates are merged once, before the tile");
+
 
         var uncovered = vm.Tiles.OfType<UsbUncoveredTile>().Single().Functions.Single();
         StringAssert.Contains(uncovered.Name, "interface 1", "the serial function had no tool here");

@@ -5,7 +5,7 @@
     attributes, so the device page references none of it. Two tools: take-over and restore (R1, R2), which put one
     interface on Windows' WinUSB driver and give it back through the page's driver broker; and raw access (R3-R6) — a
     control-transfer console, an endpoint reader and writer, and the session log — on any function on WinUSB. Both are
-    headless view-models; WPF is on only for the DataTemplates that draw them, which the page merges from here.
+    headless view-models, each drawn by the Avalonia view marked [ViewFor] its type (Views/), which the app's catalog finds here.
 
     Transfers go through Nexaflow.IO.Usb's IRawUsbTransport (WinUSB P/Invoke); bindings through its IUsbDeviceBroker,
     whose changes run in the elevated bridge. It references no feature.
@@ -14,7 +14,7 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <UseWPF>true</UseWPF>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
   </PropertyGroup>
@@ -23,11 +23,12 @@
     <ProjectReference Include="..\..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
     <ProjectReference Include="..\..\Nexaflow.IO.Usb\Nexaflow.IO.Usb.csproj" />
     <ProjectReference Include="..\..\Nexaflow.Plugins.Contracts\Nexaflow.Plugins.Contracts.csproj" />
-    <ProjectReference Include="..\..\Nexaflow.Visuals.Common\Nexaflow.Visuals.Common.csproj" />
+    <ProjectReference Include="..\..\Nexaflow.Visuals.Avalonia.Common\Nexaflow.Visuals.Avalonia.Common.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Nexaflow.Tests.Features.WindowsOS" />
+    <InternalsVisibleTo Include="Nexaflow.Tests.Shell" />
   </ItemGroup>
 
 </Project>

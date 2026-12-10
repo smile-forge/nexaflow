@@ -6,8 +6,9 @@ Every USB bus, hub, port and device on this PC, and everything each one says abo
 
 ## Getting around
 - The tree on the left holds the buses and the devices plugged in, a hub opening onto what hangs off it; what a device is made of is in the list and on its own page. [Show me](locate:Usb_Tree)
-- The list shows what the open place holds. Double-click a row, or press Enter, to open it; click its blank space to clear the selection. [Show me](locate:Usb_Listing)
-- Right-click a place in the tree or a row in the list for what it offers: open it, open its device page, read it again, or copy its USB path, its device instance ID or its VID:PID.
+- The list shows what the open place holds. Double-click a bus or hub, or press Enter, to go into it; a device opens on its own page, with its live tools. Click the list's blank space to clear the selection. Click a column's header to sort by it. [Show me](locate:Usb_Listing)
+- The box above the list narrows it to the rows whose name, VID:PID, port, type or driver hold every word typed — the list says so when nothing does. Esc or its ✕ clears it, and going somewhere else starts unfiltered. [Show me](locate:Usb_Search)
+- Right-click a place in the tree or a row in the list for what it offers: open it, open its device page, read it again, or copy its USB path, its device instance ID or its VID:PID. Right-clicking a place in the tree goes to it, as a left click does.
 - A device's right-click also copies or saves its debug details: everything it and Windows report about it, raw, with what each live tool sees. They are for the Nexaflow developers — send them when a device is not supported as it should be. Serial numbers and volume labels are left out.
 - [Up](locate:Usb_Up) (or Backspace) goes to the place that holds this one; the breadcrumbs above the page go anywhere along the way.
 - Type `>` in the AI bar followed by a place to go there: `> 3-10.2`, `> 046d:0843`, `> webcam`, `> COM5`.
