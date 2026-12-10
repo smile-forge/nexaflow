@@ -137,7 +137,7 @@ public class ServiceSupervisorTests
         await using var service = SuperviseTaking(n =>
         {
             var worker = new ScriptedWorker(n);
-            worker.ExitWith(n % 2 == 0 ? WorkerExit.RuntimeChanged : WorkerExit.Idle);
+            worker.ExitsOnceServed(n % 2 == 0 ? WorkerExit.RuntimeChanged : WorkerExit.Idle);
             return worker;
         });
 
@@ -155,7 +155,7 @@ public class ServiceSupervisorTests
         await using var service = SuperviseTaking(n =>
         {
             var worker = new ScriptedWorker(n);
-            worker.ExitWith(1);
+            worker.ExitsOnceServed(1);
             return worker;
         }, restarts);
 
