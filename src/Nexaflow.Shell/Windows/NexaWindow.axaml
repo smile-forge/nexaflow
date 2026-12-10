@@ -354,14 +354,19 @@
                                                          IsEnabled="{Binding !AiIsBusy}"
                                                          FontSize="13" Padding="8,3,28,3" TextWrapping="Wrap" AcceptsReturn="True"
                                                          SendCommand="{Binding SendAiMessageCommand}"
-                                                         CompletionText="{Binding AiCompletionSuggestion}">
-                                    <!-- The box is the field's: it keeps the field's colour as it takes focus or the pointer. -->
-                                    <ctrl:PlaceholderTextBox.Resources>
-                                        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent"/>
-                                        <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent"/>
-                                        <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="Transparent"/>
-                                    </ctrl:PlaceholderTextBox.Resources>
-                                </ctrl:PlaceholderTextBox>
+                                                                                  CompletionText="{Binding AiCompletionSuggestion}">
+                                                             <!-- The box is the field's: it keeps the field's colour and draws no border of its own as it takes
+                                                                  the focus or the pointer, so the field is the one frame, as on WPF. -->
+                                                             <ctrl:PlaceholderTextBox.Resources>
+                                                                 <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent"/>
+                                                                 <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent"/>
+                                                                 <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="Transparent"/>
+                                                                 <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent"/>
+                                                                 <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent"/>
+                                                                 <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="Transparent"/>
+                                                                 <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+                                                             </ctrl:PlaceholderTextBox.Resources>
+                                                         </ctrl:PlaceholderTextBox>
                             </DockPanel>
                             <!-- Clear: a red ✕ at the box's right, shown while the pointer is over the box. -->
                             <Button Classes="icon clear" AutomationProperties.AutomationId="AiBar_Clear" ToolTip.Tip="{loc:Str Shell.AiBar.Clear}"

@@ -144,10 +144,12 @@ public class RegistryViewTests
             var window = Show(new RegistryView(vm), theme);
             var tree = Named<NexaTree>((Control)window.Content!, "Registry_KeyTree");
 
-            var frame = (Border)tree.ItemOf(vm.SelectedNode)!.Header!;
+            var row = tree.ItemOf(vm.SelectedNode)!;
+            var frame = (Border)row.Header!;
+            var outline = row.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "Outline");
 
             Assert.AreEqual(Token(window, "Surface2Brush"), ((ISolidColorBrush)frame.Background!).Color, theme.ToString());
-            Assert.AreEqual(Token(window, "AccentBrush"), ((ISolidColorBrush)frame.BorderBrush!).Color, theme.ToString());
+            Assert.AreEqual(Token(window, "AccentBrush"), ((ISolidColorBrush)outline.BorderBrush!).Color, theme.ToString());
             window.Close();
         }
         new ThemeManager(Application.Current!).Apply(ThemeOption.Dark);

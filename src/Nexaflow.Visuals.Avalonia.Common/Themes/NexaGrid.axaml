@@ -1,8 +1,9 @@
 <!--
-    NexaGrid and its parts in the shell's tokens: a deep header band in muted semibold with a rule beneath it, rows that keep the
-    surface they sit on, a wash under the pointer and a deeper one while selected, and an optional rule under each row in the
-    border tone. A row or cell with the keyboard on it is outlined in the accent colour, so focus can always be seen. Cells
-    where cells are selected take the wash themselves, and the keyboard's cell is outlined.
+    NexaGrid and its parts in the shell's tokens: a header band in the surface tone, its words muted and semibold, each column
+    parted from the next by a hairline and a rule beneath them all; rows that keep the surface they sit on, a rounded wash set
+    in from the row's edges under the pointer and a deeper one, outlined in the accent colour, while selected; and an optional
+    rule under each row in the border tone. A row or cell with the keyboard on it is outlined in the accent colour, so focus can
+    always be seen. Cells where cells are selected take the wash themselves, and the keyboard's cell is outlined.
 
     Merged by Generic.axaml, so an app that merges that draws every page's grid alike. A page sets only what is its own — its
     columns, its row height, whether rules show.
@@ -25,20 +26,24 @@
         </Setter>
     </ControlTheme>
 
-    <!-- ══ Column header ══ Muted semibold words on the band, a chevron while the column is sorted. -->
+    <!-- ══ Column header ══ Muted semibold words on the band, a hairline at its right edge, a chevron while the column is sorted;
+         the surface's raised tone under the pointer. -->
     <ControlTheme x:Key="{x:Type g:NexaGridColumnHeader}" TargetType="g:NexaGridColumnHeader">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        <Setter Property="BorderThickness" Value="0,0,1,0"/>
         <Setter Property="FontSize" Value="11"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Padding" Value="8,0"/>
-        <Setter Property="MinHeight" Value="32"/>
+        <Setter Property="Padding" Value="8,6"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="Template">
             <ControlTemplate>
-                <Panel Background="{TemplateBinding Background}">
+                <Panel>
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"/>
                     <Grid Margin="{TemplateBinding Padding}" ColumnDefinitions="*,Auto">
                         <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -54,6 +59,7 @@
             </ControlTemplate>
         </Setter>
         <Style Selector="^:pointerover">
+            <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         </Style>
         <Style Selector="^:selected">
@@ -133,7 +139,8 @@
         </Style>
     </ControlTheme>
 
-    <!-- ══ Row ══ The surface it sits on; Surface under the pointer, Surface2 while selected; outlined while it has the keyboard. -->
+    <!-- ══ Row ══ The surface it sits on; a rounded wash set in from its edges — Surface under the pointer, Surface2 outlined in
+         the accent while selected; outlined too while it has the keyboard. -->
     <ControlTheme x:Key="{x:Type g:NexaGridRow}" TargetType="g:NexaGridRow">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
@@ -143,7 +150,8 @@
         <Setter Property="Template">
             <ControlTemplate>
                 <Panel>
-                    <Border Name="Wash" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1"/>
+                    <Border Name="Wash" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1"
+                            Margin="2,1" CornerRadius="4"/>
                     <g:NexaGridCellsPresenter Name="PART_Cells"/>
                     <!-- A row whose item is not read yet: a quiet bar where its words will be, rather than nothing. -->
                     <Border Name="Placeholder" IsVisible="False" Margin="8,7" CornerRadius="3" Opacity="0.6"
@@ -161,6 +169,7 @@
         </Style>
         <Style Selector="^:selected /template/ Border#Wash">
             <Setter Property="Background" Value="{DynamicResource Surface2Brush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
         </Style>
         <Style Selector="^:focus /template/ Border#Wash">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
@@ -197,7 +206,7 @@
                         BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
                         Padding="{TemplateBinding Padding}">
                     <Grid RowDefinitions="Auto,Auto,*,Auto" ClipToBounds="True">
-                        <g:NexaGridHeadersPresenter Name="PART_Headers" Background="{DynamicResource DeepBgBrush}"/>
+                        <g:NexaGridHeadersPresenter Name="PART_Headers" Background="{DynamicResource SurfaceBrush}"/>
                         <Rectangle Grid.Row="1" Height="1" Fill="{DynamicResource BorderBrush}"/>
                         <ScrollViewer Name="PART_Scroller" Grid.Row="2" HorizontalScrollBarVisibility="Auto"
                                       VerticalScrollBarVisibility="Auto" BringIntoViewOnFocusChange="False">
