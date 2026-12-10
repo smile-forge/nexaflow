@@ -134,10 +134,11 @@ public class JsonViewModelTests
             vm.SetTextModeCommand.Execute(null);
 
             var inline = vm.DisplayItems.OfType<JsonInlineTextDisplayItem>().Single();
+            var document = inline.Document;
 
-            Assert.AreEqual(inline.RawJson, inline.Document.ToString());
-            Assert.IsFalse(inline.Document.IsDirty);
-            Assert.AreSame(inline.Document, inline.Document, "the row keeps its one document, which a recycled editor is given again");
+            Assert.AreEqual(inline.RawJson, document.ToString());
+            Assert.IsFalse(document.IsDirty);
+            Assert.AreSame(document, inline.Document, "the row keeps its one document, which a recycled editor is given again");
         }
         finally { File.Delete(path); }
     }

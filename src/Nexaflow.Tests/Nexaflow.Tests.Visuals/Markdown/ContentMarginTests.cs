@@ -115,7 +115,7 @@ public class ContentMarginTests
 
             Assert.IsTrue(Left(far) < Left(near), "the second margin leading the page does not stand outside the first");
             Assert.IsTrue(Left(after) < Left(beyond), "the second margin trailing the page does not stand outside the first");
-            Assert.AreEqual(near.ActualWidth, 10, 0.5, "a margin is not as wide as it measures");
+            Assert.AreEqual(10, near.ActualWidth, 0.5, "a margin is not as wide as it measures");
 
             var shift = surface.TranslatePoint(default, near).Y;
             var lines = surface.LinesShown();
