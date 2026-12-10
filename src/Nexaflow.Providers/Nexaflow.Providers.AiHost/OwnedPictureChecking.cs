@@ -4,6 +4,7 @@ using Nexaflow.AiHost.Contracts;
 
 using Nexaflow.AiHost.Provisioning;
 using Nexaflow.IO.Common.Imaging;
+using Nexaflow.IO.Native.Windows;
 using Nexaflow.Providers.Common;
 
 namespace Nexaflow.Providers.AiHost;
@@ -34,7 +35,7 @@ public sealed class OwnedPictureChecking : OwnedToolFront
         try
         {
             RgbPicture rgb;
-            try { rgb = PictureDecoder.DecodeRgb(picture); }
+            try { rgb = new PictureDecoder().DecodeRgb(picture); }
             catch (InvalidDataException ex) { throw new InvalidOperationException($"The picture to check could not be read: {ex.Message}", ex); }
             var tool = ToolId();
             using var shared = await Owned.Host.ShareAsync(rgb.Rgb, ct);

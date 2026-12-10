@@ -3,6 +3,7 @@ using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.Conversion;
 using Nexaflow.Features.Common.Jobs;
 using Nexaflow.IO.Common;
+using Nexaflow.IO.Common.Imaging;
 using Nexaflow.Markdown.Mermaid;
 
 namespace Nexaflow.Features.Conversion.Pages;
@@ -27,7 +28,7 @@ public sealed record FigureDrawing(int Figure, string File, DiagramVerdict Verdi
 /// </para>
 /// </summary>
 [LocalDiskOnly("page pictures and the figures cut from them, in the reading's own folder in the app's cache")]
-public sealed class PageReader(IPageReading reading, IAIService? ai, IDiagramPictures? diagrams)
+public sealed class PageReader(IPageReading reading, IPictureDecoder pictures, IAIService? ai, IDiagramPictures? diagrams)
 {
     private readonly Lock _gate = new();
 
@@ -193,7 +194,7 @@ public sealed class PageReader(IPageReading reading, IAIService? ai, IDiagramPic
         var figureBlocks = blocks.Select((block, at) => (block, at)).Where(f => f.block.Kind == PageBlockKind.Figure).ToList();
         if (figureBlocks.Count == 0) return;
         Directory.CreateDirectory(figures);
-        var cut = await Task.Run(() => PageFigures.Cut(picture, [.. figureBlocks.Select(f => f.block)]), ct);
+        var cut = await Task.Run(() => PageFigures.Cut(pictures, picture, [.. figureBlocks.Select(f => f.block)]), ct);
         for (int f = 0; f < figureBlocks.Count; f++)
         {
             if (cut[f] is not { } png) continue;

@@ -1,14 +1,15 @@
+using System.Runtime.Versioning;
 using Microsoft.Win32;
+using Nexaflow.IO.Common.Shell;
 
-namespace Nexaflow.Session.Services;
+namespace Nexaflow.IO.Native.Windows;
 
 /// <summary>
-/// Manages the per-user "start with Windows" entry under
-/// <c>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</c>. When enabled, Nexaflow launches at
-/// login with <c>--prestart</c> as a windowless daemon (see <see cref="App.IsResident"/>) so the
-/// first window the user opens appears instantly — all app init is already done.
+/// The per-user "start with Windows" entry under <c>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</c>: when there, Nexaflow
+/// launches at sign-in with <c>--prestart</c>, a windowless daemon, so the first window the user opens appears at once.
 /// </summary>
-public static class LoginAutoStartService
+[SupportedOSPlatform("windows")]
+public sealed class RunKeyLoginStartup : ILoginStartup
 {
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ValueName  = "Nexaflow";
@@ -16,8 +17,7 @@ public static class LoginAutoStartService
     /// <summary>The launch command written to the Run key: the current exe plus <c>--prestart</c>.</summary>
     private static string Command => $"\"{Environment.ProcessPath}\" --prestart";
 
-    /// <summary>True when the Run entry is currently present.</summary>
-    public static bool IsEnabled
+    public bool IsEnabled
     {
         get
         {
@@ -30,14 +30,10 @@ public static class LoginAutoStartService
         }
     }
 
-    /// <summary>
-    /// Adds or removes the login entry. Best-effort — a missing or locked Run key must never crash
-    /// the config-save flow.
-    /// </summary>
-    public static void Set(bool enabled)
+    public void Set(bool enabled)
     {
-        // A portable / isolated-config run (NEXAFLOW_CONFIG_DIR set, e.g. UI tests) must never touch
-        // the machine's real per-user login entry.
+        // A portable / isolated-config run (NEXAFLOW_CONFIG_DIR set, e.g. UI tests) must never touch the machine's real per-user
+        // login entry.
         if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("NEXAFLOW_CONFIG_DIR")))
             return;
 
@@ -51,6 +47,6 @@ public static class LoginAutoStartService
             else if (key.GetValue(ValueName) is not null)
                 key.DeleteValue(ValueName, throwOnMissingValue: false);
         }
-        catch { /* best effort */ }
+        catch { /* best effort: a missing or locked Run key must never fail a settings save */ }
     }
 }

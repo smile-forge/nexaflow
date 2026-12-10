@@ -46,7 +46,7 @@ public class WindowsFileSystemProviderTests
     {
         var row = await RowAsync("docs");
 
-        Assert.AreEqual(ShellFileTypes.NameFor(string.Empty, isFolder: true), row.TypeLabel);
+        Assert.AreEqual(NativeBinding.FileTypes.NameFor(string.Empty, isFolder: true), row.TypeLabel);
         Assert.IsFalse(string.IsNullOrWhiteSpace(row.TypeLabel));
     }
 
@@ -55,7 +55,7 @@ public class WindowsFileSystemProviderTests
     {
         var row = await RowAsync("notes.txt");
 
-        Assert.AreEqual(ShellFileTypes.NameFor(".txt", isFolder: false), row.TypeLabel);
+        Assert.AreEqual(NativeBinding.FileTypes.NameFor(".txt", isFolder: false), row.TypeLabel);
         Assert.AreNotEqual("TXT", row.TypeLabel);
     }
 
@@ -64,7 +64,7 @@ public class WindowsFileSystemProviderTests
     {
         var row = await RowAsync("Makefile");
 
-        Assert.AreEqual(ShellFileTypes.NameFor(string.Empty, isFolder: false), row.TypeLabel);
+        Assert.AreEqual(NativeBinding.FileTypes.NameFor(string.Empty, isFolder: false), row.TypeLabel);
         Assert.IsFalse(string.IsNullOrWhiteSpace(row.TypeLabel));
     }
 }

@@ -5,26 +5,22 @@ using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 using Nexaflow.IO.Common.Cloud;
 
-namespace Nexaflow.IO.Common.Listing;
+using Nexaflow.IO.Common.Listing;
 
-/// <summary>One entry of a directory, as its listing gave it — with the cloud sync state the listing carries for free.</summary>
-public readonly record struct ListedEntry(string Name, FileAttributes Attributes, long Size, DateTime LastWriteTime, CloudFileState CloudState)
-{
-    public bool IsDirectory => (Attributes & FileAttributes.Directory) != 0;
-}
+namespace Nexaflow.IO.Native.Windows;
 
 /// <summary>
 /// A directory's entries read straight from the file system (<c>FindFirstFileExW</c>, basic information, large fetches).
 /// Unlike <see cref="DirectoryInfo"/> it keeps each entry's reparse tag, which is where a cloud sync provider's placeholder
 /// state lives, so a synced folder's listing names every file's sync state in the same pass that names the file.
 /// </summary>
-public static class DirectoryListing
+public sealed class DirectoryListing : IDirectoryLister
 {
     /// <summary>
     /// The entries of <paramref name="directory"/>, lazily. Opening it throws as <see cref="DirectoryInfo"/> would — not
     /// found, access denied — and a failure part way through ends the listing with what was read.
     /// </summary>
-    public static IEnumerable<ListedEntry> Enumerate(string directory) => new Listing(directory);
+    public IEnumerable<ListedEntry> Enumerate(string directory) => new Listing(directory);
 
     private sealed class Listing(string directory) : IEnumerable<ListedEntry>
     {

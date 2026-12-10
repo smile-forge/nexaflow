@@ -6,6 +6,7 @@ using Nexaflow.Features.SystemInfo.Models;
 using Nexaflow.IO.Common.Hardware;
 using Nexaflow.Localization.Formatting;
 using Nexaflow.Localization;
+using Nexaflow.IO.Native.Windows;
 
 namespace Nexaflow.Features.SystemInfo.Services;
 
@@ -24,7 +25,7 @@ public sealed class SystemInfoCollector : ISystemInfoCollector
         snapshot.Sections.Add(CollectOperatingSystem());
         snapshot.Sections.Add(CollectHardware());
         snapshot.Sections.Add(CollectDisplay());
-        snapshot.Sections.Add(snapshot.LocalAi = CollectLocalAi(ComputeHardware.Probe(), localAi));
+        snapshot.Sections.Add(snapshot.LocalAi = CollectLocalAi(new ComputeHardware().Probe(), localAi));
         snapshot.Sections.Add(CollectStorage());
         snapshot.Sections.Add(CollectSecurity());
         return snapshot;

@@ -1,7 +1,9 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 
-namespace Nexaflow.IO.Common.Locations;
+using Nexaflow.IO.Common.Locations;
+
+namespace Nexaflow.IO.Native.Windows;
 
 /// <summary>
 /// Connections' secrets in Windows Credential Manager, as generic credentials of the signed-in user: each under its
@@ -10,8 +12,7 @@ namespace Nexaflow.IO.Common.Locations;
 /// </summary>
 public sealed class CredentialManagerStore : ISecretStore
 {
-    /// <summary>The signed-in user's Credential Manager.</summary>
-    public static CredentialManagerStore Default { get; } = new();
+
 
     private const int GenericCredential   = 1;      // CRED_TYPE_GENERIC
     private const int PersistLocalMachine = 2;      // CRED_PERSIST_LOCAL_MACHINE: this computer, this user

@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using Nexaflow.IO.Common.Locations;
-using Nexaflow.IO.Common.Processes;
+using Nexaflow.IO.Native.Windows;
 
 namespace Nexaflow.IO.Location.Wsl;
 

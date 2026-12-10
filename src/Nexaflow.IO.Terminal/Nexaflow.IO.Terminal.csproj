@@ -9,8 +9,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- KillOnCloseJob: the process-wide kill-on-close job every child shell is bound to. -->
     <ProjectReference Include="..\Nexaflow.IO.Common\Nexaflow.IO.Common.csproj" />
+    <!-- KillOnCloseJob: the process-wide kill-on-close job every child shell is bound to, beside the ConPTY host it serves. -->
+    <ProjectReference Include="..\Nexaflow.IO.Native\Nexaflow.IO.Native.csproj" />
     <!-- The terminal engine the shell's output is fed to: the VT screen, its colours, the display a surface draws (TerminalSession). -->
     <ProjectReference Include="..\Nexaflow.Terminal\Nexaflow.Terminal.csproj" />
     <!-- What a drop on a terminal carries, typed in as quoted paths (TerminalDropLogic). -->

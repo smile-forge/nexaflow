@@ -1,13 +1,14 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 
-namespace Nexaflow.Session.Services;
+namespace Nexaflow.IO.Native.Windows;
 
 /// <summary>
 /// A message-only Win32 window, made on the UI thread and pumped by whatever message loop that thread runs — any toolkit's
 /// dispatches to every window on its thread: how the session hears what Windows tells a window, such as a watched folder
 /// changing. Use and dispose it on the thread that made it.
 /// </summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal sealed class MessageWindow : IDisposable
 {
     private const string ClassName = "Nexaflow.Session.MessageWindow";

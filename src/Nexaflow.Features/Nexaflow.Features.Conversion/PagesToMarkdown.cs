@@ -1,6 +1,7 @@
 using Nexaflow.Features.Common;
 using Nexaflow.Features.Common.Conversion;
 using Nexaflow.Features.Common.Jobs;
+using Nexaflow.IO.Common.Imaging;
 using Nexaflow.Localization;
 using Nexaflow.Markdown.Mermaid;
 
@@ -18,22 +19,27 @@ public sealed class PagesToMarkdown : IContentConversion
     private readonly PageReadings _readings;
     private readonly IDiagramPictures? _diagrams;
     private readonly IPageReading? _reading;
+    private readonly IPictureDecoder _pictures;
 
     /// <summary>Where drafts are made: the app's own drafts folder, unless told otherwise.</summary>
     private readonly string? _drafts;
 
     /// <param name="ai">The workspace's AI, whose image model draws the pages' figures again as diagrams.</param>
     /// <param name="diagrams">The platform's diagrams, which a drawing is checked against; none leaves every figure a picture.</param>
+    /// <param name="pictures">What reads a page's picture, for the figures cut from it.</param>
     /// <param name="reading">Page reading, where the app has it.</param>
-    public PagesToMarkdown(IShellServices shell, IAIService ai, PageReadings readings, IDiagramPictures? diagrams = null, IPageReading? reading = null)
-        : this(shell, ai, readings, diagrams, reading, drafts: null) { }
+    public PagesToMarkdown(IShellServices shell, IAIService ai, PageReadings readings, IPictureDecoder pictures, IDiagramPictures? diagrams = null,
+                           IPageReading? reading = null)
+        : this(shell, ai, readings, pictures, diagrams, reading, drafts: null) { }
 
     /// <param name="drafts">Where drafts are made: the app's drafts folder, unless told otherwise.</param>
-    internal PagesToMarkdown(IShellServices shell, IAIService ai, PageReadings readings, IDiagramPictures? diagrams, IPageReading? reading, string? drafts)
+    internal PagesToMarkdown(IShellServices shell, IAIService ai, PageReadings readings, IPictureDecoder pictures, IDiagramPictures? diagrams,
+                             IPageReading? reading, string? drafts)
     {
         _shell    = shell;
         _ai       = ai;
         _readings = readings;
+        _pictures = pictures;
         _diagrams = diagrams;
         _reading  = reading;
         _drafts   = drafts;
@@ -51,7 +57,7 @@ public sealed class PagesToMarkdown : IContentConversion
 
     public IWorkspaceJob Convert(ConvertibleContent content, Page? caller) => content switch
     {
-        PagePictures pages => new PagesToMarkdownJob(pages, caller, PageTexts.Ready(_reading), _ai, _diagrams, _readings, _shell, _drafts),
+        PagePictures pages => new PagesToMarkdownJob(pages, caller, PageTexts.Ready(_reading), _ai, _pictures, _diagrams, _readings, _shell, _drafts),
         _ => throw new ArgumentException($"Pages are converted to Markdown, not {content.GetType().Name}.", nameof(content)),
     };
 }

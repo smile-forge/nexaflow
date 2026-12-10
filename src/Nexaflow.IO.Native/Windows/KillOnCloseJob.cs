@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices;
 
-namespace Nexaflow.IO.Common.Processes;
+
+
+namespace Nexaflow.IO.Native.Windows;
 
 /// <summary>
 /// A process-wide Win32 job object with <c>JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE</c>. A child assigned to it the instant

@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Nexaflow.Icons;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Hardware;
+using Nexaflow.IO.Native.Windows;
 using Nexaflow.IO.Usb.Descriptors;
 using Nexaflow.IO.Usb.Diagnostics;
 using Nexaflow.IO.Usb.Inventory;

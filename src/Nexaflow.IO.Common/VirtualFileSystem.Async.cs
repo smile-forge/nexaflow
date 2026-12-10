@@ -73,7 +73,7 @@ public sealed partial class VirtualFileSystem
             if (Directory.Exists(real))
             {
                 // Straight from the file system, so a synced folder's rows carry their cloud state from this one pass.
-                foreach (var listed in DirectoryListing.Enumerate(real))
+                foreach (var listed in NativeBinding.Listing.Enumerate(real))
                     await page.WriteAsync(LocationEntry.FromListed(listed, real), ct).ConfigureAwait(false);
             }
             else

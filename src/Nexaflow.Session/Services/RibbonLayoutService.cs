@@ -4,6 +4,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Nexaflow.Icons;
+using Nexaflow.IO.Common;
+using Nexaflow.IO.Common.Shell;
 
 namespace Nexaflow.Session.Services;
 
@@ -97,12 +99,12 @@ public sealed class RibbonLayoutService
             kv => kv.Key,
             kv => kv.Value switch
             {
-                "{Documents}" => KnownFolderService.DocumentsPath,
-                "{Pictures}"  => KnownFolderService.PicturesPath,
-                "{Videos}"    => KnownFolderService.VideosPath,
-                "{Music}"     => KnownFolderService.MusicPath,
-                "{Desktop}"   => KnownFolderService.DesktopPath,
-                "{Downloads}" => KnownFolderService.DownloadsPath,
+                "{Documents}" => NativeBinding.KnownFolders.PathOf(KnownFolderKind.Documents),
+                "{Pictures}"  => NativeBinding.KnownFolders.PathOf(KnownFolderKind.Pictures),
+                "{Videos}"    => NativeBinding.KnownFolders.PathOf(KnownFolderKind.Videos),
+                "{Music}"     => NativeBinding.KnownFolders.PathOf(KnownFolderKind.Music),
+                "{Desktop}"   => NativeBinding.KnownFolders.PathOf(KnownFolderKind.Desktop),
+                "{Downloads}" => NativeBinding.KnownFolders.PathOf(KnownFolderKind.Downloads),
                 var v         => v
             });
         return dto;

@@ -14,6 +14,7 @@ using Nexaflow.Media.Audio;
 using Nexaflow.Markdown.Layout.Printing;
 using Nexaflow.Features.Common.Help;
 using Nexaflow.Markdown.Mermaid;
+using Nexaflow.IO.Native;
 
 namespace Nexaflow.Host;
 
@@ -105,6 +106,9 @@ public sealed class ShellHost : IAsyncDisposable
     /// <summary>The session's inbox: every window shows every message.</summary>
     public MessageCenter Inbox { get; }
 
+    /// <summary>What this OS answers that .NET does not, made once as the session starts.</summary>
+    public NativeSystem Native { get; }
+
     /// <summary>What each shell window is given of the session.</summary>
     public WindowServices Windows { get; }
 
@@ -166,9 +170,14 @@ public sealed class ShellHost : IAsyncDisposable
         _options = options;
         var logs = options.Logging.Factory;
         _log     = logs.CreateLogger<ShellHost>();
+        // What this OS answers, before anything lists a folder, draws an icon or reads a secret: IO.Common's process-wide parts are
+        // bound to it here, and the rest is handed on below.
+        Native = NativeSystem.ForThisMachine();
+        Native.Bind();
+
         Ui       = platform.Ui;
         Activities = new BackgroundActivityManager(platform.Ui);
-        Folders  = new FolderActivity(platform.Ui);
+        Folders  = new FolderActivity(platform.Ui, Native.FolderChanges);
         Inbox    = new MessageCenter(platform.Ui);
         Discovered = new DiscoveredLocations(LocationProviders);
 
@@ -177,8 +186,11 @@ public sealed class ShellHost : IAsyncDisposable
         // old (exiting) instance is held. The empty dir then drives a clean first-run.
         if (options.Reset) DeleteDirectoryWithRetry(options.Folders.BaseDir);
 
+
+
         // A stored value that could not be read goes on record in the crash log, which writes into the same folders.
-        Config = new ConfigManager(options.Folders.BaseDir, options.Folders.LocalDir, logs.CreateLogger<ConfigManager>());
+        Config = new ConfigManager(options.Folders.BaseDir, options.Folders.LocalDir, Native.Protector, Native.Secrets,
+                                   logs.CreateLogger<ConfigManager>());
         // The feature catalogue's index is cached under the configuration.
         Catalog = new FeatureCatalog(Config.BaseDir, options.Version, platform.ViewMarker,
                                      [platform.App, typeof(FeatureCatalog).Assembly, typeof(AIService).Assembly], logs.CreateLogger<FeatureCatalog>());
@@ -263,7 +275,7 @@ public sealed class ShellHost : IAsyncDisposable
 
         // The components the features declare, and what Nexaflow's own models need, judged from the host's own reading of its
         // runtime. A page that could not be made names those missing, and offers the About page that lists them all.
-        Dependencies = new ExternalDependencyRegistry(platform.Ui, Catalog, [new AiHostReading(holds)]);
+        Dependencies = new ExternalDependencyRegistry(platform.Ui, Catalog, [new AiHostReading(holds), Native.ComputeHardware]);
         Views = platform.Views(Catalog, Dependencies, ShowComponents, options.Logging);
 
         // Load each workspace's AI config (stored per-workspace on disk) to discover which provider
@@ -313,6 +325,9 @@ public sealed class ShellHost : IAsyncDisposable
         Features.ProvideTool<ISceneDepth>(sceneDepth);
         Features.ProvideTool(platform.Printing);
         Features.ProvideTool(platform.Diagrams);
+        // What the OS answers that a feature may ask for by its contract: the serial ports, and pictures decoded by the OS's codecs.
+        Features.ProvideTool(Native.SerialPorts);
+        Features.ProvideTool(Native.Pictures);
 
         // UI-test automation (--uiTest) drives the app far faster than a human and would outrun the
         // post-paint background warm-up, racing features that haven't loaded yet. Force every feature
@@ -324,8 +339,8 @@ public sealed class ShellHost : IAsyncDisposable
         RuntimeFactory = new WorkspaceRuntimeFactory(new RuntimeSessionServices(
             Config, Shell, Security, Providers, SavedWorkspaces, Features, Activities, Inbox.Post, VirtualFileSystem.Instance,
             LocationProviders, Discovered,
-            new StoredCredentialSource(CredentialManagerStore.Default), () => _firstDiscovery,
-            platform.Ui, Folders, new ElevatedBridgeLauncher(), platform.Clipboard, platform.Pickers,
+            new StoredCredentialSource(Native.Secrets), () => _firstDiscovery,
+            platform.Ui, Folders, new ElevatedBridgeLauncher(), platform.Clipboard, platform.Pickers, Native.DesktopWindows,
             Dependencies, Language, Views,
             new WorkspaceAssistants(Features, Providers, Shell, Security, Language, platform.Framing, platform.Speech,
                                     Activities, Inbox.Post).Create,
@@ -334,7 +349,7 @@ public sealed class ShellHost : IAsyncDisposable
         Workspaces = new WorkspaceRuntimes(RuntimeFactory, platform.Ui, () => TimeSpan.FromMinutes(Shell.DormantWorkspaceMinutes),
                                            SavedWorkspaces.Workspaces.Contains, TimeProvider.System, logs.CreateLogger<WorkspaceRuntimes>());
         Windows = new WindowServices(Config, Shell, Activities, Workspaces, Inbox, Dependencies, Language, Features, Providers, SavedWorkspaces,
-        updates, options.Logging, new WorkspaceWindows(SavedWorkspaces, Workspaces, platform.Ui));
+        updates, options.Logging, new WorkspaceWindows(SavedWorkspaces, Workspaces, platform.Ui), Native.LoginStartup);
         _log.StartupMilestone("Init.Workspaces");
 
         // ── 7. Damaged config: say so, say what came back ────────────────────

@@ -1,3 +1,5 @@
+using Nexaflow.IO.Common;
+using Nexaflow.IO.Common.Shell;
 using Nexaflow.Session.Services;
 using Nexaflow.Shell.Services;
 using Nexaflow.Tests.Fixtures;
@@ -42,17 +44,17 @@ public class SavePickingTests
     {
         // A folder that is not there is one where pressing Save could only fail, so the dialog opens where this kind of file
         // belongs instead. The same fallback catches a folder that refuses this user a write.
-        Assert.AreEqual(KnownFolderService.PicturesPath,  SavePicking.Start(Path.Combine(_root, "gone", "deeper", "chart.png"), [".png"]));
-        Assert.AreEqual(KnownFolderService.DocumentsPath, SavePicking.Start(Path.Combine(_root, "gone", "deeper", "notes.reg"), [".reg"]));
+        Assert.AreEqual(Known(KnownFolderKind.Pictures),  SavePicking.Start(Path.Combine(_root, "gone", "deeper", "chart.png"), [".png"]));
+        Assert.AreEqual(Known(KnownFolderKind.Documents), SavePicking.Start(Path.Combine(_root, "gone", "deeper", "notes.reg"), [".reg"]));
     }
 
     [TestMethod]
     public void WithNothingSuggestedTheExtensionDecidesWhereItBelongs()
     {
         // Registry export passes no folder at all.
-        Assert.AreEqual(KnownFolderService.DocumentsPath, SavePicking.Start(null, [".reg"]));
-        Assert.AreEqual(KnownFolderService.PicturesPath,  SavePicking.Start(null, [".PNG"]));
-        Assert.AreEqual(KnownFolderService.DocumentsPath, SavePicking.Start(null, null));
+        Assert.AreEqual(Known(KnownFolderKind.Documents), SavePicking.Start(null, [".reg"]));
+        Assert.AreEqual(Known(KnownFolderKind.Pictures),  SavePicking.Start(null, [".PNG"]));
+        Assert.AreEqual(Known(KnownFolderKind.Documents), SavePicking.Start(null, null));
     }
 
     [TestMethod]
@@ -111,4 +113,7 @@ public class SavePickingTests
         Assert.IsNull(SavePicking.Named(null, "chart", [".png"]));
         Assert.AreEqual(@"D:\chart.png", SavePicking.Named(null, @"D:\chart", [".png"]));
     }
+
+    /// <summary>Where the OS puts the user's <paramref name="kind"/> folder, as the app reads it.</summary>
+    private static string Known(KnownFolderKind kind) => NativeBinding.KnownFolders.PathOf(kind);
 }

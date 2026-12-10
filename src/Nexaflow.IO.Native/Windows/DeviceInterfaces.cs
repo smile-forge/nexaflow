@@ -1,7 +1,9 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
-namespace Nexaflow.IO.Common.Hardware;
+using Nexaflow.IO.Common.Hardware;
+
+namespace Nexaflow.IO.Native.Windows;
 
 /// <summary>
 /// The configuration manager's device interfaces: the present interfaces of a class, the devnode that owns one, and the name

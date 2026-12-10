@@ -58,7 +58,7 @@ public sealed class FileSystemPageRegistration(
         return pages;
     }
 
-    // GUIDs match Core's KnownFolderService so the resolved paths equal the {Token}-expanded
+    // GUIDs match IO.Native's ShellKnownFolders so the resolved paths equal the {Token}-expanded
     // default-ribbon paths — letting the editor exclude folders already on the ribbon.
     private static readonly Guid Documents = new("FDD39AD0-238F-46AF-ADB4-6C85480369C7");
     private static readonly Guid Pictures  = new("33E28130-4E1E-4676-835A-98395C3BC3BB");

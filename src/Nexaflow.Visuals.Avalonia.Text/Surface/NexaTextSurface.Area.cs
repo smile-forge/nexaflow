@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -11,6 +10,7 @@ using Nexaflow.Markdown.Engine.Editing;
 using Nexaflow.Markdown.Layout;
 using Nexaflow.Markdown.Layout.Prose;
 using Nexaflow.Visuals.Avalonia.Text.Painting;
+using Nexaflow.Visuals.Avalonia.Common.Behaviors;
 
 namespace Nexaflow.Visuals.Avalonia.Text.Surface;
 
@@ -373,9 +373,7 @@ public sealed partial class NexaTextSurface
         /// Whether the pointer has moved far enough from the press for this to be a drag rather than a click — Windows' own distances, so it
         /// matches every other drag the reader makes, and the WPF surface's.
         /// </summary>
-        private bool HasDragged(Point pointInElement) =>
-            Math.Abs(pointInElement.X - _pressedAt.X) >= Native.GetSystemMetrics(Native.DragAcross)
-            || Math.Abs(pointInElement.Y - _pressedAt.Y) >= Native.GetSystemMetrics(Native.DragDown);
+        private bool HasDragged(Point pointInElement) => DragThreshold.Exceeded(_pressedAt, pointInElement);
 
         /// <summary>The press was let go.</summary>
         public void EndPointerSelect()
@@ -796,14 +794,5 @@ public sealed partial class NexaTextSurface
         /// <summary>The mini ribbon a right-click opens where the pointer is, as the engine builds it (<see cref="ContentEngine.RibbonAt"/>) — drawn here, and nothing more.</summary>
         public Control? BuildRibbon(Point? at = null) =>
             at is { } pointer && _engine.RibbonAt(InContent(pointer)) is { } ribbon ? new DiagramRibbon(ribbon.Controls, ribbon.Use) : null;
-
-        private static class Native
-        {
-            /// <summary><c>SM_CXDRAG</c> and <c>SM_CYDRAG</c>: how far the pointer moves from a press, across and down, before it is a drag.</summary>
-            public const int DragAcross = 68, DragDown = 69;
-
-            [DllImport("user32.dll")]
-            public static extern int GetSystemMetrics(int index);
-        }
     }
 }

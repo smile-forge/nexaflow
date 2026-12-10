@@ -1,5 +1,5 @@
 using Microsoft.Win32.SafeHandles;
-using Nexaflow.IO.Common.Processes;
+using Nexaflow.IO.Native.Windows;
 using Nexaflow.IO.Common.Terminal;
 using System.IO;
 using System.Runtime.InteropServices;

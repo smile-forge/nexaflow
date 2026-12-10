@@ -1,4 +1,5 @@
 using Nexaflow.IO.Common.Imaging;
+using Nexaflow.IO.Native.Windows;
 using Nexaflow.Media.Png;
 using Nexaflow.Tests.Fixtures;
 
@@ -64,7 +65,7 @@ public class PngEncoderTests
         var rgb = new byte[width * height * 3];
         new Random(11).NextBytes(rgb);
 
-        var picture = PictureDecoder.DecodeRgb(PngEncoder.EncodeRgb(rgb, width, height));
+        var picture = new PictureDecoder().DecodeRgb(PngEncoder.EncodeRgb(rgb, width, height));
 
         Assert.AreEqual((width, height), (picture.Width, picture.Height));
         CollectionAssert.AreEqual(rgb, picture.Rgb);

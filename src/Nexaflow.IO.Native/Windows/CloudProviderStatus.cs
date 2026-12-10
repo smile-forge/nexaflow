@@ -1,7 +1,9 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
-namespace Nexaflow.IO.Common.Cloud;
+using Nexaflow.IO.Common.Cloud;
+
+namespace Nexaflow.IO.Native.Windows;
 
 /// <summary>
 /// What a file's sync provider says of it — the state behind Explorer's Status column icon (<c>System.StorageProviderState</c>)

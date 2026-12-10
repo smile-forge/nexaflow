@@ -71,7 +71,7 @@ feature, owning its paths, with an `Order` above `windows`; nothing else changes
 
 A place that is not a Windows path is a **location** (`ILocationProvider` in an `Nexaflow.IO.Location.<Kind>` backend,
 mounted on the runtime's file system as `::{id}`): a WSL distro, a phone or camera (`Nexaflow.IO.Location.Wpd`, found as
-Windows lists portable devices — `PortableDevices` in IO.Common names the location a devnode's device is), a server. A
+Windows lists portable devices — `PortableDevices` in IO.Native's `Windows/` names the location a devnode's device is), a server. A
 backend says how to reach it; the feature owning its provider says what it means.
 
 ## Tests

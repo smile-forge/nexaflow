@@ -4,6 +4,7 @@ using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Interaction;
 using Nexaflow.IO.Common;
 using Nexaflow.IO.Common.Locations;
+using Nexaflow.IO.Common.Shell;
 
 namespace Nexaflow.Session.Services;
 
@@ -50,6 +51,7 @@ public sealed record RuntimeSessionServices(
     ElevatedBridgeLauncher Elevation,
     IShellClipboard Clipboard,
     IFilePickers Pickers,
+    IDesktopWindowList DesktopWindows,
     ExternalDependencyRegistry Dependencies,
     LanguageManager Language,
     IPageViews Views,

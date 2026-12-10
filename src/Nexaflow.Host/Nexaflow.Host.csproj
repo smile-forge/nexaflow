@@ -16,6 +16,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Nexaflow.Session\Nexaflow.Session.csproj" />
     <ProjectReference Include="..\Nexaflow.Assistant\Nexaflow.Assistant.csproj" />
+    <!-- What this OS answers (NativeSystem), made once here and handed to the session, the features and IO.Common's process-wide parts. -->
+    <ProjectReference Include="..\Nexaflow.IO.Native\Nexaflow.IO.Native.csproj" />
   </ItemGroup>
 
   <ItemGroup>
